@@ -1399,6 +1399,9 @@ components:
           type: string
         student_name:
           type: string
+        photo:
+          type: string
+          description: Optional base64 JPEG of the pupil displaying their own card.
         qr_rows:
           type: array
           description: Square QR module grid. 0 is light and 1 is dark. Draw a four-module quiet zone.

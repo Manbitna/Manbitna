@@ -1014,13 +1014,14 @@ async fn add_invitation(
     State(config): State<Config>,
     Extension(db): Extension<Db>,
     Extension(services): Extension<Services>,
+    headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageInvitations)?;
     let tr = translator_for_actor(&req.actor);
-    let form = Form::parse(&body);
+    let (form, photo) = crate::profile_photos::form(&headers, &body, &auth)?;
     let mut values = InviteValues {
         person_id: form.text("person_id"),
         role: form.text("role"),
@@ -1056,9 +1057,16 @@ async fn add_invitation(
         starts_on,
         ends_on,
     };
+    if photo.is_some() && !crate::profile_photos::eligible_role(role) {
+        return Err(crate::profile_photos::invalid(&auth));
+    }
     let now_ms = (config.now_ms)();
     match invite(&req, &input, &services.settings.app_origin, now_ms).await {
         Ok(sent) => {
+            if let Some(photo) = photo {
+                crate::profile_photos::set(&req, &auth, &services, person_id, photo,
+                    db::profile_photos::Change::Invitation, now_ms).await?;
+            }
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
             let record = dispatch(&db, conn, &services.invitations, sent, now_ms)

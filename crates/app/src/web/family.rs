@@ -99,6 +99,7 @@ struct FamilyHome {
 #[template(path = "family/child.html")]
 #[allow(dead_code)]
 struct ChildPage {
+    photo: Option<String>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -347,6 +348,7 @@ async fn child(
     let memberships =
         db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     let (statement_columns, statement_rows) = if statement { statement::child_charges(&req, &auth, student_id).await? } else { Default::default() };
+    let photo = crate::profile_photos::photo_url_of(&actor, crate::profile_photos::Subject::Student(student_id), record.photo.map(|(revision, _)| revision));
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
@@ -358,6 +360,7 @@ async fn child(
         .unwrap_or_default();
     let history_only = !is_current(record.status);
     let page = ChildPage {
+        photo,
         layout: layout_for_actor(&actor, tr, &name),
         tr,
         shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
@@ -393,6 +396,7 @@ async fn child(
 #[template(path = "family/student_profile.html")]
 #[allow(dead_code)]
 struct StudentProfilePage {
+    photo: Option<String>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -419,11 +423,13 @@ async fn student_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Res
     };
     let actor = req.actor.clone();
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let photo = crate::profile_photos::photo_url_of(&actor, crate::profile_photos::Subject::Student(record.student_id), record.photo.map(|(revision, _)| revision));
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
     let name = display_name(record.name_ar.as_deref(), record.name_latin.as_deref());
     let page = StudentProfilePage {
+        photo,
         layout: layout_for_actor(&actor, tr, &name),
         tr,
         shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),

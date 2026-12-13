@@ -13,7 +13,8 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% import "components/navigation.html" as nav %}
-{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% import "components/profile_photo.html" as portrait %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/profile-photo.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
@@ -27,7 +28,7 @@
   <div id="search-results">{% include "students/_new_results.html" %}</div>
 </section>
 
-<form method="post" action="{{ action }}" class="stack student-form form-body" novalidate>
+<form method="post" action="{{ action }}" enctype="multipart/form-data" class="stack student-form form-body" novalidate>
   {% if let Some(c) = conflict %}
   <section class="stack" role="alert" aria-label="{{ tr.t("students-conflict-hint") }}">
     {% if !c.duplicates.is_empty() %}
@@ -45,6 +46,7 @@
   {% endif %}
 
   {% call inputs::section(tr.t("students-section-student"), 2) %}
+    {{ portrait::picker(tr) }}
     {% call inputs::field("name_ar", tr.t("field-name-ar"), "text", form.name_ar, "", errors.get("name_ar")) %}{% endcall %}
     {% call inputs::field("name_latin", tr.t("field-name-latin"), "ltr", form.name_latin, "", errors.get("name_latin")) %}{% endcall %}
     {% call choices::radio_group("sex", tr.t("students-field-sex"), sexes, form.sex, errors.get("sex")) %}{% endcall %}

@@ -421,6 +421,7 @@ class HttpAttendanceApi(
             result.getString("school_name"),
             result.getString("student_name"),
             result.getJSONArray("qr_rows").strings(),
+            optStr(result, "photo"),
         )
     }
 

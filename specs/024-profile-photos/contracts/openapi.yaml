@@ -1,0 +1,77 @@
+openapi: 3.0.3
+info:
+  title: School profile photos
+  version: 1.0.0
+paths:
+  /api/v1/m/{membershipId}/profile-photos/{kind}/{id}:
+    parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: kind
+        in: path
+        required: true
+        schema: {type: string, enum: [student, staff, self]}
+      - name: id
+        in: path
+        required: true
+        description: Student or staff record ID, or the current school person ID for self.
+        schema: {type: string, format: uuid}
+    get:
+      operationId: readProfilePhoto
+      parameters:
+        - name: revision
+          in: query
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The current authorised portrait.
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: ['private, no-store']}
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '404':
+          description: Missing, superseded or inaccessible portrait.
+    put:
+      operationId: setProfilePhoto
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: {type: string, format: binary}
+          application/json:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  $ref: '#/components/schemas/PortraitInput'
+      responses:
+        '204':
+          description: Portrait saved.
+        '404':
+          description: Unavailable record or insufficient record edit access.
+        '422':
+          description: Invalid portrait.
+        '503':
+          description: Photo storage unavailable.
+    delete:
+      operationId: clearProfilePhoto
+      responses:
+        '204':
+          description: Portrait cleared or already absent.
+        '404':
+          description: Unavailable record or insufficient record edit access.
+components:
+  schemas:
+    PortraitInput:
+      type: string
+      description: Optional base64 JPEG, up to 96 KiB decoded. Omitted on creation or invitation to preserve any existing portrait.
+    PortraitRevision:
+      type: string
+      format: uuid
+      description: Current portrait revision. Absent when a person has no portrait.

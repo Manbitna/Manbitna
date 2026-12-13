@@ -124,7 +124,7 @@ private class StubScheduleApi(private val sessions: List<SessionView>) : Schedul
     override suspend fun listStaff(q: String?, kind: String?, directory: StaffDirectory?): List<StaffSummary> = emptyList()
     override suspend fun getStaff(id: String): StaffDetail = error("unused")
     override suspend fun getMyStaff(): StaffDetail = error("unused")
-    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean): StaffDetail = error("unused")
+    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean, photo: String?): StaffDetail = error("unused")
     override suspend fun endStaff(id: String, effectiveOn: String, reason: String): StaffEndResult = error("unused")
     override suspend fun replaceAvailability(id: String, windows: List<AvailabilityWindow>): List<AvailabilityWindow> = emptyList()
     override suspend fun setStaffContact(id: String, phone: String, reason: String): StaffContact = error("unused")

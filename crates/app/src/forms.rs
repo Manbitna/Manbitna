@@ -9,6 +9,10 @@
 pub struct Form(Vec<(String, String)>);
 
 impl Form {
+    pub(crate) fn from_fields(fields: Vec<(String, String)>) -> Self {
+        Self(fields)
+    }
+
     pub fn parse(body: &[u8]) -> Form {
         Form(
             form_urlencoded::parse(body)

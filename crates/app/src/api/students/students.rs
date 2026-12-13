@@ -95,6 +95,7 @@ pub struct ApiStudentCreate {
     pub enrolled_on: Option<String>,
     pub guardians: Option<Vec<ApiAttach>>,
     pub confirmations: Option<ApiConfirmations>,
+    pub photo: Option<String>,
 }
 
 /// A `GuardianAttach` as the shared input of `crate::students`.
@@ -341,6 +342,9 @@ pub fn detail_json_with_groups(req: &db::context::Request<'_>, loaded: &Loaded, 
         };
     }
     out["groups"] = groups;
+    if let Some((revision, _)) = r.photo {
+        out["photo_revision"] = json!(revision);
+    }
     if !warnings.is_empty() {
         out["warnings"] = json!(warnings);
     }
@@ -469,16 +473,20 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
 // ---------------------------------------------------------------------------------------------
 // Handlers
 
-async fn read(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn read(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
     let student_id = student_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
-    let body = detail_json(&req, &loaded, &[]).await.map_err(|e| auth.internal(e))?;
+    let groups = groups_json(&req, student_id).await.map_err(|e| auth.internal(e))?;
+    let mut body = detail_json_with_groups(&req, &loaded, &[], groups);
+    if let Some(photo) = crate::profile_photos::inline_media(&req.actor, &services, loaded.record.person_id, loaded.record.photo).await {
+        body["photo"] = json!(photo);
+    }
     Ok(reply(StatusCode::OK, &body))
 }
 
-async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if !may(&req.actor, Action::WriteStudents) {
@@ -486,6 +494,7 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
     }
     let tr = translator_for_actor(&req.actor);
     let b: ApiStudentCreate = read_json(&headers, &body)?;
+    let photo = crate::profile_photos::decode_json(b.photo.as_deref(), &auth)?;
     let confirmations = b.confirmations.unwrap_or_default();
     let input = EnrolInput {
         name_ar: b.name_ar.unwrap_or_default(),
@@ -501,8 +510,13 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
         all_distinct: false,
         shared_phone: confirmations.shared_phone.unwrap_or(false),
     };
-    match crate::students::enrol(&req, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
+    let now_ms = (config.now_ms)();
+    match crate::students::enrol(&req, &input, now_ms).await.map_err(|e| auth.internal(e))? {
         EnrolOutcome::Created { enrolled, warnings } => {
+            if let Some(photo) = photo {
+                crate::profile_photos::set(&req, &auth, &services, enrolled.person_id, photo,
+                    db::profile_photos::Change::Enrolment, now_ms).await?;
+            }
             let loaded = crate::students::load(&req, enrolled.student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
             let body = detail_json_with_groups(&req, &loaded, &warnings, json!([]));
             req.commit().await.map_err(|e| auth.internal(e))?;

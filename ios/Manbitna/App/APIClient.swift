@@ -234,6 +234,9 @@ struct API: Sendable {
     let home: Home012.Client
     let inventory: Inventory021.Client
     let directories: Directories018.Client
+    private let baseURL: URL
+    private let transport: URLSessionTransport
+    private let middleware: ManbitnaMiddleware
 
     /// 10 s to connect and 20 s per request, as Android (`CONNECT_TIMEOUT_MS`, `READ_TIMEOUT_MS`).
     init(baseURL: URL = API.configuredBaseURL, credentials: any APICredentials, session: URLSession? = nil) {
@@ -247,7 +250,11 @@ struct API: Sendable {
             return URLSession(configuration: c)
         }()
         let transport = URLSessionTransport(configuration: .init(session: session))
-        let middlewares: [any ClientMiddleware] = [ManbitnaMiddleware(credentials: credentials)]
+        let middleware = ManbitnaMiddleware(credentials: credentials)
+        self.baseURL = baseURL
+        self.transport = transport
+        self.middleware = middleware
+        let middlewares: [any ClientMiddleware] = [middleware]
         let configuration = Configuration(dateTranscoder: LenientISO8601())
         workspace = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         students = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
@@ -259,6 +266,32 @@ struct API: Sendable {
         home = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         inventory = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         directories = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+    }
+
+    enum PortraitSubject: String, Sendable {
+        case student, staff
+    }
+
+    func updateProfilePhoto(membershipId: String, subject: PortraitSubject, id: String, jpeg: String?) async throws(APIError) {
+        try await Self.run {
+            guard let membershipId = UUID(uuidString: membershipId), let id = UUID(uuidString: id) else {
+                throw APIError.transport(.unrecognized)
+            }
+            let path = "/m/\(membershipId.uuidString.lowercased())/profile-photos/\(subject.rawValue)/\(id.uuidString.lowercased())"
+            var request = HTTPRequest(method: jpeg == nil ? .delete : .put, scheme: nil, authority: nil, path: path)
+            var body: HTTPBody? = nil
+            if let jpeg {
+                guard let data = Data(base64Encoded: jpeg) else { throw APIError.transport(.unrecognized) }
+                request.headerFields[.contentType] = "image/jpeg"
+                body = HTTPBody(data)
+            }
+            let operation = "updateProfilePhoto"
+            let (response, _) = try await middleware.intercept(request, body: body, baseURL: baseURL, operationID: operation) {
+                request, body, url in
+                try await transport.send(request, body: body, baseURL: url, operationID: operation)
+            }
+            guard response.status.code == 204 else { throw APIError.transport(.unrecognized) }
+        }
     }
 
     /// `ManbitnaAPIURL` from Info.plist, set per configuration in `ios/Config/*.xcconfig`. A UI test

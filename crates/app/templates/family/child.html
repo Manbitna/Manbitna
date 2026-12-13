@@ -9,8 +9,10 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
+{% import "components/profile_photo.html" as portrait %}
 {% block page %}
 {{ nav::page_header(title, actions, back_href, back_label) }}
+{{ portrait::avatar(title, photo) }}
 {% include "students/_child_profile.html" %}
 {% if show_attendance %}
 <section class="home-section" data-section="child-attendance" aria-label="{{ attendance_title }}">

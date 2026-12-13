@@ -232,6 +232,7 @@ impl BudgetHarness {
             mailer: Arc::new(NoMail),
             inbox: None,
             invitations: InvitationSender::new(Arc::new(NoQueue), Quota::default()),
+            profile_photos: None,
             logos: Arc::new(NoLogos),
             code_limiter: Arc::new(NoLimiter),
             background: Arc::new(NoBackground),

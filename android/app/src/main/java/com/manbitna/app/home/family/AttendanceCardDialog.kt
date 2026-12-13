@@ -1,13 +1,18 @@
 package com.manbitna.app.home.family
 
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -19,9 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +82,22 @@ internal fun AttendanceCardDialog(api: AttendanceApi, onClose: () -> Unit) {
             when {
                 shown != null -> {
                     BasicText(shown.schoolName, style = type.body.copy(color = colors.fg))
+                    val portrait = remember(shown.photo) {
+                        shown.photo?.let { encoded ->
+                            runCatching {
+                                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                            }.getOrNull()
+                        }
+                    }
+                    if (portrait != null) {
+                        Image(
+                            bitmap = portrait,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(56.dp).clip(CircleShape),
+                        )
+                    }
                     BasicText(shown.studentName, style = type.bodyStrong.copy(color = colors.fg))
                     AttendanceCardQr(shown.qrRows)
                     BasicText(stringResource(R.string.attendance_card_show_hint), style = type.small.copy(color = colors.fg2))

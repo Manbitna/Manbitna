@@ -78,6 +78,7 @@ struct FamilyProfile: Equatable, Sendable {
     var status: String
     var relationship: String?
     var groups: [FamilyGroupMembership]
+    var photo: String? = nil
 
     /// The Arabic name when there is one, else the Latin name.
     var displayName: String {

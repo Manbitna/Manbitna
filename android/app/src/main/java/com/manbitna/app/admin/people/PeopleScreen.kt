@@ -1,5 +1,7 @@
 package com.manbitna.app.admin.people
 
+import com.manbitna.app.ui.components.MbProfilePhotoPicker
+import com.manbitna.app.ui.components.ProfilePhotoDraft
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -233,9 +235,9 @@ fun PeopleAdminScreen(
         InviteDialog(
             person = person,
             onDismiss = { inviteTarget = null },
-            onSubmit = { role, grants, startsOn, endsOn ->
+            onSubmit = { role, grants, startsOn, endsOn, photo ->
                 inviteTarget = null
-                viewModel.invite(person.personId, role, grants, startsOn, endsOn)
+                viewModel.invite(person.personId, role, grants, startsOn, endsOn, photo)
             },
             monthNames = monthNames,
             weekendDays = weekendDays,
@@ -332,10 +334,11 @@ private fun EditEmailDialog(initial: String, onDismiss: () -> Unit, onSubmit: (S
 private fun InviteDialog(
     person: Person,
     onDismiss: () -> Unit,
-    onSubmit: (String, List<String>, String?, String?) -> Unit,
+    onSubmit: (String, List<String>, String?, String?, String?) -> Unit,
     monthNames: String? = null,
     weekendDays: List<Int> = emptyList(),
 ) {
+    val photo = remember { ProfilePhotoDraft() }
     var role by rememberSaveable { mutableStateOf("teacher") }
     var grants by rememberSaveable { mutableStateOf(setOf<String>()) }
     // The dates are optional and chosen on a calendar in the school's language and digits, not typed.
@@ -366,6 +369,7 @@ private fun InviteDialog(
                         )
                     }
                 }
+                if (role != "guardian") MbProfilePhotoPicker(photo)
                 Text(stringResource(R.string.invite_initial_grants_label), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s1)) {
                     ALL_GRANTS.forEach { g ->
@@ -401,8 +405,8 @@ private fun InviteDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSubmit(role, grants.toList(), startsOn, endsOn) },
-                enabled = start == null || end == null || !end.isBefore(start),
+                onClick = { onSubmit(role, grants.toList(), startsOn, endsOn, photo.jpeg.takeUnless { role == "guardian" }) },
+                enabled = !photo.loading && (start == null || end == null || !end.isBefore(start)),
             ) {
                 Text(stringResource(R.string.invite_submit))
             }

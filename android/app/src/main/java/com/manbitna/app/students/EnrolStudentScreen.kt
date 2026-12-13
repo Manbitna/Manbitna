@@ -1,5 +1,7 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.ui.components.MbProfilePhotoPicker
+import com.manbitna.app.ui.components.ProfilePhotoDraft
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,6 +56,7 @@ fun EnrolStudentScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val photo = androidx.compose.runtime.remember { ProfilePhotoDraft() }
     val state = viewModel.uiState
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -106,6 +109,7 @@ fun EnrolStudentScreen(
 
             // 2. Student details
             MbSectionHeader(text = stringResource(R.string.students_section_student))
+            MbProfilePhotoPicker(photo)
             MbTextField(
                 value = state.nameAr,
                 onValueChange = { viewModel.updateStudent(nameAr = it) },
@@ -205,7 +209,8 @@ fun EnrolStudentScreen(
                 text = stringResource(R.string.students_submit_enrol),
                 size = MbButtonSize.Wide,
                 loading = state.submitting,
-                onClick = { scope.launch { studentRequest { viewModel.submit() } } },
+                enabled = !photo.loading,
+                onClick = { scope.launch { studentRequest { viewModel.submit(photo.jpeg) } } },
             )
         }
     }

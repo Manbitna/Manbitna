@@ -2702,4 +2702,9 @@
     <string name="groups_field_active_until">First day inactive (optional)</string>
     <string name="groups_error_activity_period">Use dates within the academic year. The last active day must fall before the first inactive day.</string>
     <string name="calendar_error_year_excludes_groups">Some groups would fall outside the new academic year dates.</string>
+    <string name="profile_photo_optional">Profile photo (optional)</string>
+    <string name="profile_photo_save">Save photo</string>
+    <string name="profile_photo_remove">Remove photo</string>
+    <string name="profile_photo_invalid">This image could not be used. Choose another still photo.</string>
+    <string name="profile_photo_unavailable">The photo could not be saved or loaded right now. Try again.</string>
 </resources>

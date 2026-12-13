@@ -360,6 +360,7 @@ pub enum ProblemCode {
     Internal,
     RequestTimeout,
     DatabaseUnavailable,
+    ProfilePhotoUnavailable,
     // Feature 003 (contracts/openapi.yaml, schema `Problem`).
     EffectiveDateInPast,
     SlotClash,
@@ -507,6 +508,7 @@ impl ProblemCode {
             ProblemCode::Internal => "internal_error",
             ProblemCode::RequestTimeout => "request_timeout",
             ProblemCode::DatabaseUnavailable => "database_unavailable",
+            ProblemCode::ProfilePhotoUnavailable => "profile_photo_unavailable",
             ProblemCode::EffectiveDateInPast => "effective_date_in_past",
             ProblemCode::SlotClash => "slot_clash",
             ProblemCode::TeacherNotAssigned => "teacher_not_assigned",
@@ -580,7 +582,7 @@ impl ProblemCode {
             ProblemCode::NotFound => StatusCode::NOT_FOUND,
             ProblemCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             ProblemCode::RequestTimeout => StatusCode::GATEWAY_TIMEOUT,
-            ProblemCode::DatabaseUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+            ProblemCode::DatabaseUnavailable | ProblemCode::ProfilePhotoUnavailable => StatusCode::SERVICE_UNAVAILABLE,
             ProblemCode::EffectiveDateInPast => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::SlotClash => StatusCode::CONFLICT,
             ProblemCode::TeacherNotAssigned => StatusCode::CONFLICT,
@@ -654,6 +656,7 @@ impl ProblemCode {
             ProblemCode::Internal => "server-error-title",
             ProblemCode::RequestTimeout => "request-timeout-title",
             ProblemCode::DatabaseUnavailable => "database-unavailable-title",
+            ProblemCode::ProfilePhotoUnavailable => "profile-photo-unavailable",
             ProblemCode::EffectiveDateInPast => "problem-effective-date-in-past",
             ProblemCode::SlotClash => "problem-slot-clash",
             ProblemCode::TeacherNotAssigned => "problem-teacher-not-assigned",
@@ -722,6 +725,7 @@ impl ProblemCode {
             ProblemCode::Internal => ("server-error-title", "server-error-body"),
             ProblemCode::RequestTimeout => ("request-timeout-title", "request-timeout-read"),
             ProblemCode::DatabaseUnavailable => ("database-unavailable-title", "request-timeout-read"),
+            ProblemCode::ProfilePhotoUnavailable => ("server-error-title", "profile-photo-unavailable"),
             // A refusal of the timetable: its own title over a shared hint, never the generic error.
             code if ProblemCode::FEATURE_003.contains(&code) || ProblemCode::FEATURE_004.contains(&code)
                 || ProblemCode::FEATURE_006.contains(&code)

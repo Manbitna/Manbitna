@@ -85,6 +85,7 @@ async fn site_with_queue(single: bool, failure: Arc<AtomicU8>) -> Option<Site> {
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone(), failure)), Quota::default()),
+        profile_photos: Some(Arc::new(MemoryLogoStore::default())),
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),

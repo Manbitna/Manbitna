@@ -327,11 +327,21 @@ async fn print_batch(auth: Auth, db: &Db, body: &[u8], secret: Option<&str>) -> 
     let tr = crate::page::translator_for_actor(&req.actor);
     let mut rows = Vec::new();
     let mut cards = secret.map(|_| Vec::new());
+    let photos = if cards.is_some() {
+        let people: Vec<_> = hits.iter().map(|hit| hit.person_id).collect();
+        db::profile_photos::current_many(&req, &people).await.map_err(|e| auth.internal(e))?
+    } else {
+        Default::default()
+    };
     for hit in &hits {
         let row = row_of(hit, tr, &req.actor, false);
         if let (Some(secret), Some(cards)) = (secret, cards.as_mut()) {
             let code = crate::check_in::card_code(secret, req.actor.school_id, hit.student_id);
-            cards.push(directory_print::Card::new(row.name, row.number, &code).map_err(|e| auth.internal(e))?);
+            let photo = photos.get(&hit.person_id).map(|revision| {
+                let path = crate::profile_photos::photo_path(&req.actor, crate::profile_photos::Subject::Student(hit.student_id));
+                format!("{path}?revision={revision}")
+            });
+            cards.push(directory_print::Card::new(row.name, row.number, &code, photo).map_err(|e| auth.internal(e))?);
         } else {
             rows.push(vec![row.name, row.number, row.status]);
         }

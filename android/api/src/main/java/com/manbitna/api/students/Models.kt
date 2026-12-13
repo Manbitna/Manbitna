@@ -190,6 +190,7 @@ data class StudentCreate(
     val enrolledOn: String? = null,
     val guardians: List<GuardianAttach> = emptyList(),
     val confirmations: Confirmations? = null,
+    val photo: String? = null,
 )
 
 data class StudentUpdate(
@@ -295,6 +296,7 @@ data class StudentDetail(
     val groups: List<GroupEnrolmentSummary> = emptyList(),
     val permissions: StudentPermissions = StudentPermissions(),
     val warnings: List<String> = emptyList(),
+    val photo: String? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
@@ -541,6 +543,7 @@ data class ChildProfile(
     val status: StudentStatus,
     val relationship: Relationship? = null,
     val groups: List<GroupEnrolmentSummary> = emptyList(),
+    val photo: String? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }

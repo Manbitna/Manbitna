@@ -118,6 +118,9 @@ pub struct GuardiansView {
 #[template(path = "students/record.html")]
 #[allow(dead_code)]
 struct RecordPage {
+    photo: Option<String>,
+    photo_action: String,
+    photo_edit: bool,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -637,6 +640,9 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         tabs.push(tab_link("history", "students-tab-history"));
     }
     let page = RecordPage {
+        photo: crate::profile_photos::photo_url_of(actor, crate::profile_photos::Subject::Student(student_id), r.photo.map(|(revision, _)| revision)),
+        photo_action: crate::profile_photos::photo_path(actor, crate::profile_photos::Subject::Student(student_id)),
+        photo_edit: loaded.perms.write,
         layout,
         tr,
         shell,

@@ -88,11 +88,12 @@ final class PeopleModel: Failing {
     }
 
     @discardableResult
-    func invite(personId: String, role: String, grants: [String], startsOn: String?, endsOn: String?) async -> Bool {
+    func invite(personId: String, role: String, grants: [String], startsOn: String?, endsOn: String?, photo: String? = nil) async -> Bool {
         notice = nil
         let ok = await attempt {
             let sent = try await service.invite(Admin.InvitationRequest(
-                personId: personId, role: role, grants: grants, startsOn: startsOn?.adminNilIfBlank, endsOn: endsOn?.adminNilIfBlank
+                personId: personId, role: role, grants: grants, startsOn: startsOn?.adminNilIfBlank,
+                endsOn: endsOn?.adminNilIfBlank, photo: photo
             ))
             notice = sent.status == "queued" ? .inviteQueued : .inviteSent
             recentInvitations = [sent] + recentInvitations.filter { $0.id != sent.id }

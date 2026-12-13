@@ -2758,4 +2758,9 @@
     <string name="groups_field_active_until">أول يوم بعد انتهاء نشاط المجموعة (اختياري)</string>
     <string name="groups_error_activity_period">اختر فترة ضمن السنة الدراسية يكون تاريخ بدايتها قبل تاريخ انتهائها.</string>
     <string name="calendar_error_year_excludes_groups">ستقع بعض المجموعات خارج التواريخ الجديدة للسنة الدراسية.</string>
+    <string name="profile_photo_optional">الصورة الشخصية (اختيارية)</string>
+    <string name="profile_photo_save">حفظ الصورة</string>
+    <string name="profile_photo_remove">إزالة الصورة</string>
+    <string name="profile_photo_invalid">تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.</string>
+    <string name="profile_photo_unavailable">تعذّر حفظ الصورة أو عرضها الآن. حاول مرة أخرى.</string>
 </resources>

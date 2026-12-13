@@ -2702,4 +2702,9 @@
     <string name="groups_field_active_until">Premier jour hors activité (facultatif)</string>
     <string name="groups_error_activity_period">Choisissez une période dans l’année scolaire dont le début précède la fin.</string>
     <string name="calendar_error_year_excludes_groups">Certains groupes seraient en dehors des nouvelles dates de l’année scolaire.</string>
+    <string name="profile_photo_optional">Photo de profil (facultative)</string>
+    <string name="profile_photo_save">Enregistrer la photo</string>
+    <string name="profile_photo_remove">Retirer la photo</string>
+    <string name="profile_photo_invalid">Impossible d’utiliser cette image. Choisissez une autre photo fixe.</string>
+    <string name="profile_photo_unavailable">Impossible d’enregistrer ou d’afficher la photo pour le moment. Réessayez.</string>
 </resources>

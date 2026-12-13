@@ -27,6 +27,7 @@ import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.components.MbProfilePortrait
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
@@ -82,6 +83,7 @@ fun ChildProfileScreen(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(space.s3),
             ) {
+                MbProfilePortrait(current.displayName, current.photo, Modifier.padding(horizontal = space.s4))
                 if (current.status.isArchived) {
                     MbBanner(
                         kind = MbBannerKind.Info,

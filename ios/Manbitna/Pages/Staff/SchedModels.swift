@@ -41,6 +41,7 @@ enum Sched {
         /// Present only when the school returned the contact (003 FR-005): the page never invents one.
         var phone: String?
         var availability: [Window]
+        var photo: String? = nil
     }
 
     struct StaffEnd: Equatable, Sendable {
@@ -244,7 +245,7 @@ protocol StaffService: Sendable {
     func listStaff(query: String?, kind: String?, directory: Sched.StaffDirectory?) async throws -> [Sched.StaffMember]
     func staff(id: String) async throws -> Sched.StaffRecord
     func myStaff() async throws -> Sched.StaffRecord
-    func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Bool) async throws -> Sched.StaffRecord
+    func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Bool, photo: String?) async throws -> Sched.StaffRecord
     func endStaff(id: String, effectiveOn: String, reason: String) async throws -> Sched.StaffEnd
     func replaceAvailability(id: String, windows: [Sched.Window]) async throws -> [Sched.Window]
 }

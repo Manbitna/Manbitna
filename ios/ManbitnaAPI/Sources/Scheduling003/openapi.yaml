@@ -2743,6 +2743,9 @@ components:
         ends_on:
           $ref: '#/components/schemas/EndDate'
           description: Required for occasional and external staff (FR-006).
+        photo:
+          type: string
+          description: Optional base64 JPEG portrait (024 FR-002).
     StaffUpdate:
       type: object
       properties:
@@ -2919,6 +2922,13 @@ components:
           $ref: '#/components/schemas/StaffContact'
           description: Present only for a holder of `contact_visibility` or the staff member themselves; otherwise
             the key is absent (never null).
+        photo_revision:
+          type: string
+          format: uuid
+          description: Optional current portrait revision (024 FR-001).
+        photo:
+          type: string
+          description: Optional base64 JPEG portrait (024 FR-001).
     StaffPage:
       type: object
       required:

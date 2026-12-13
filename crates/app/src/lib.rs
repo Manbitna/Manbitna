@@ -59,6 +59,7 @@ pub mod links;
 pub mod mail;
 pub mod memberships;
 pub mod multipart;
+mod profile_photos;
 pub mod nav;
 pub mod ops;
 pub mod render;

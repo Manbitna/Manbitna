@@ -124,6 +124,7 @@ data class StaffDetail(
     val availability: List<AvailabilityWindow>,
     /** Present ONLY when the API returned `contact` (holder of `contact_visibility` or self). */
     val contact: StaffContact? = null,
+    val photo: String? = null,
 )
 
 data class StaffEndResult(

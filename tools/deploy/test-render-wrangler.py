@@ -24,6 +24,7 @@ def fixture(environment):
         "worker_hostname": hostname,
         "hyperdrive_id": "33333333333333333333333333333333",
         "logos_bucket": f"{prefix}-logos",
+        "profile_photos_bucket": f"{prefix}-profile-photos",
         "email_consumer": None if environment == "demo" else consumer,
         "timetable_consumer": consumer,
         "events_consumer": {"enabled": False, **consumer},
@@ -60,6 +61,10 @@ def main():
             variables["SCHOOL_HOSTS_ENABLED"] = "true"
         assert config["routes"] == routes
         assert config["vars"] == variables
+        assert config["r2_buckets"] == [
+            {"binding": "LOGOS", "bucket_name": deploy["logos_bucket"]},
+            {"binding": "PROFILE_PHOTOS", "bucket_name": deploy["profile_photos_bucket"]},
+        ]
         observability = {
             "logs": {"enabled": True, "invocation_logs": True},
             "traces": {"enabled": True},
@@ -67,6 +72,12 @@ def main():
         assert config["observability"] == observability
         deploy["observability"] = observability
         assert render(deploy)["observability"] == observability
+
+    deploy = fixture("staging")
+    del deploy["profile_photos_bucket"]
+    assert render(deploy)["r2_buckets"] == [
+        {"binding": "LOGOS", "bucket_name": deploy["logos_bucket"]},
+    ]
 
     for absent in (True, False):
         deploy = fixture("production")

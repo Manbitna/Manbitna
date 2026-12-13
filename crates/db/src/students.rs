@@ -882,6 +882,7 @@ pub struct Record {
     pub status_since: NaiveDate,
     pub created_at: DateTime<Utc>,
     pub account: Option<AccountState>,
+    pub photo: Option<(Uuid, bool)>,
 }
 
 /// The student record with its current guardians, scheduled link changes and (for a teacher)
@@ -943,9 +944,10 @@ pub async fn get_bundle(
     include_scheduled: bool,
     check_reach: bool,
 ) -> Result<Option<RecordBundle>> {
+    use crate::profile_photos::STUDENT_MEDIA_JOIN;
     let rows = tx
         .query_typed(
-            "SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.sex::text, s.date_of_birth, \
+            &format!("SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.sex::text, s.date_of_birth, \
                     s.adult_learner, s.status::text, s.status_since, s.created_at, m.id, m.status::text, \
                     CASE WHEN $3 THEN coalesce(( \
                         SELECT jsonb_agg(jsonb_build_object( \
@@ -998,14 +1000,16 @@ pub async fn get_bundle(
                           AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on) \
                           AND (px.id IS NOT NULL OR l.ends_on IS NOT NULL) \
                     ), '[]'::jsonb) ELSE '[]'::jsonb END, \
-                    ($5 AND EXISTS (SELECT 1 FROM app.student_ids_in_reach((SELECT app.current_membership_id()), $2) r WHERE r = s.id)) \
+                    ($5 AND EXISTS (SELECT 1 FROM app.student_ids_in_reach((SELECT app.current_membership_id()), $2) r WHERE r = s.id)), \
+                    photo.revision, photo.sample \
                FROM public.students s \
                JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
                LEFT JOIN LATERAL ( \
                     SELECT m.id, m.status FROM public.memberships m \
                      WHERE m.school_id = s.school_id AND m.person_id = s.person_id AND m.role = 'student' \
                      ORDER BY (m.status = 'ended'), m.created_at DESC LIMIT 1) m ON true \
-              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1",
+               {STUDENT_MEDIA_JOIN} \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1"),
             &[
                 (&student_id, Type::UUID),
                 (&on, Type::DATE),
@@ -1035,6 +1039,7 @@ pub async fn get_bundle(
             Some(membership_id) => Some(AccountState { membership_id, status: r.try_get(12)? }),
             None => None,
         },
+        photo: crate::profile_photos::media_columns(r, 16, 17)?,
     };
     let guardians_val: Value = r.try_get(13)?;
     let mut guardians = Vec::new();
@@ -1119,17 +1124,19 @@ pub async fn get_bundle(
 /// The student row with the person's names. `None` for an unknown id and for another school's
 /// (row-level security), which the caller answers 404.
 pub async fn get(tx: &impl GenericClient, student_id: Uuid) -> Result<Option<Record>> {
+    use crate::profile_photos::STUDENT_MEDIA_JOIN;
     let rows = tx
         .query_typed(
-            "SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.sex::text, s.date_of_birth, \
-                    s.adult_learner, s.status::text, s.status_since, s.created_at, m.id, m.status::text \
+            &format!("SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.sex::text, s.date_of_birth, \
+                    s.adult_learner, s.status::text, s.status_since, s.created_at, m.id, m.status::text, photo.revision, photo.sample \
                FROM public.students s \
                JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
                LEFT JOIN LATERAL ( \
                     SELECT m.id, m.status FROM public.memberships m \
                      WHERE m.school_id = s.school_id AND m.person_id = s.person_id AND m.role = 'student' \
                      ORDER BY (m.status = 'ended'), m.created_at DESC LIMIT 1) m ON true \
-              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1",
+               {STUDENT_MEDIA_JOIN} \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1"),
             &[(&student_id, Type::UUID)],
         )
         .await?;
@@ -1153,6 +1160,7 @@ pub async fn get(tx: &impl GenericClient, student_id: Uuid) -> Result<Option<Rec
             Some(membership_id) => Some(AccountState { membership_id, status: r.try_get(12)? }),
             None => None,
         },
+        photo: crate::profile_photos::media_columns(r, 13, 14)?,
     }))
 }
 

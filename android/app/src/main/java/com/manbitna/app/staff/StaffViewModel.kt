@@ -58,16 +58,22 @@ class StaffViewModel(private val api: SchedulingApi, val directoryFilter: StaffD
         draftAvailability = loaded.availability
     }
 
+    suspend fun updatePhoto(id: String, photo: String?): Boolean = runCatchingProblem {
+        api.updateStaffPhoto(id, photo)
+        detail = api.getStaff(id)
+    }
+
     suspend fun createStaff(
         nameAr: String,
         kind: String,
         title: String?,
         startsOn: String,
         endsOn: String?,
+        photo: String? = null,
     ): StaffDetail? {
         var created: StaffDetail? = null
         runCatchingProblem {
-            created = api.createStaff(nameAr, kind, title, startsOn, endsOn, teaching = directoryFilter == StaffDirectory.Teachers)
+            created = api.createStaff(nameAr, kind, title, startsOn, endsOn, teaching = directoryFilter == StaffDirectory.Teachers, photo = photo)
             detail = created
             draftAvailability = created!!.availability
             directory = api.listStaff(q = query.ifBlank { null }, kind = kindFilter, directory = directoryFilter)

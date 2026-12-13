@@ -3,21 +3,22 @@
 output "deploy" {
   description = "Everything the rendered wrangler.jsonc needs. Contains no secret."
   value = {
-    account_id         = var.account_id
-    worker_name        = local.worker_name
-    compatibility_date = var.compatibility_date
-    hyperdrive_id      = cloudflare_hyperdrive_config.db.id
-    logos_bucket       = cloudflare_r2_bucket.logos.name
-    exports_bucket     = cloudflare_r2_bucket.exports.name
-    email_queue        = var.enable_email_queue ? cloudflare_queue.email[0].queue_name : null
-    email_dlq          = var.enable_email_queue ? cloudflare_queue.email_dlq[0].queue_name : null
-    email_consumer     = var.enable_email_queue ? var.email_consumer : null
-    timetable_queue    = cloudflare_queue.timetable.queue_name
-    timetable_dlq      = cloudflare_queue.timetable_dlq.queue_name
-    timetable_consumer = var.timetable_consumer
-    events_queue       = cloudflare_queue.events.queue_name
-    events_dlq         = cloudflare_queue.events_dlq.queue_name
-    events_consumer    = local.events_consumer
+    account_id            = var.account_id
+    worker_name           = local.worker_name
+    compatibility_date    = var.compatibility_date
+    hyperdrive_id         = cloudflare_hyperdrive_config.db.id
+    logos_bucket          = cloudflare_r2_bucket.logos.name
+    exports_bucket        = cloudflare_r2_bucket.exports.name
+    profile_photos_bucket = cloudflare_r2_bucket.profile_photos.name
+    email_queue           = var.enable_email_queue ? cloudflare_queue.email[0].queue_name : null
+    email_dlq             = var.enable_email_queue ? cloudflare_queue.email_dlq[0].queue_name : null
+    email_consumer        = var.enable_email_queue ? var.email_consumer : null
+    timetable_queue       = cloudflare_queue.timetable.queue_name
+    timetable_dlq         = cloudflare_queue.timetable_dlq.queue_name
+    timetable_consumer    = var.timetable_consumer
+    events_queue          = cloudflare_queue.events.queue_name
+    events_dlq            = cloudflare_queue.events_dlq.queue_name
+    events_consumer       = local.events_consumer
     # The custom domain is created by `wrangler deploy` from this hostname: the Worker script must
     # exist before a custom domain can point at it (infra/README.md, "Worker domain ordering").
     worker_hostname = local.worker_hostname
