@@ -30,6 +30,7 @@ env:
 
 jobs:
   rust-unit:
+    needs: ios-changes
     name: rust unit tests and design tokens
     runs-on: ubuntu-latest
     steps:
@@ -42,6 +43,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: cargo test (non-DB workspace suites; access-tests runs in rust-access)
+        if: needs.ios-changes.outputs.backend == 'true'
         env:
           DATABASE_URL_OWNER: ""
         run: cargo test --workspace --exclude access-tests
@@ -79,6 +81,8 @@ jobs:
         run: cargo run -q -p tokens -- parity
 
   rust-wasm:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.backend == 'true'
     name: rust wasm build
     runs-on: ubuntu-latest
     steps:
@@ -94,6 +98,8 @@ jobs:
         run: cargo build -p app -p design -p db -p domain -p arabic -p i18n -p worker@0.1.0 --target wasm32-unknown-unknown
 
   rust-access:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.backend == 'true'
     name: rust access and budget suites
     runs-on: ubuntu-latest
     services:
@@ -151,6 +157,8 @@ jobs:
   # Feature 010 (T004): the demo school, built and tested apart from the product legs above,
   # which never see the feature. The deploy workflow's staging and production jobs must never turn it on.
   demo-wasm:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.backend == 'true'
     name: demo wasm and deploy guard
     runs-on: ubuntu-latest
     steps:
@@ -189,6 +197,8 @@ jobs:
           cargo build -p worker@0.1.0 --features demo --target wasm32-unknown-unknown
 
   demo-app:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.backend == 'true'
     name: demo migrations and app tests
     runs-on: ubuntu-latest
     services:
@@ -244,6 +254,8 @@ jobs:
         run: cargo test -p app --features demo --lib --test demo --test demo_mailbox
 
   demo-access:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.backend == 'true'
     name: demo access suite
     runs-on: ubuntu-latest
     services:
@@ -290,6 +302,8 @@ jobs:
   # local `docker compose up --build` still defaults to opt-level=2), starts the compose stack,
   # and follows a role pick to a home page with the demo bar.
   demo-compose:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.backend == 'true'
     name: demo with docker compose
     runs-on: ubuntu-latest
     steps:
@@ -338,6 +352,8 @@ jobs:
         run: docker compose down -v
 
   stylelint:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.backend == 'true'
     name: stylelint
     runs-on: ubuntu-latest
     steps:
@@ -349,6 +365,8 @@ jobs:
         run: npx --yes stylelint@18.1.0 "static/css/**/*.css"
 
   build-devserver:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.backend == 'true'
     name: build devserver (product)
     # Match mcr.microsoft.com/playwright:v1.63.0-noble (Ubuntu 24.04) glibc.
     runs-on: ubuntu-24.04
@@ -370,6 +388,8 @@ jobs:
           retention-days: 1
 
   build-devserver-demo:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.backend == 'true'
     name: build devserver (demo)
     # Match mcr.microsoft.com/playwright:v1.63.0-noble (Ubuntu 24.04) glibc.
     runs-on: ubuntu-24.04
@@ -461,6 +481,8 @@ jobs:
           npx playwright test --project demo --project demo-phone
 
   paparazzi:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.android == 'true'
     name: paparazzi
     runs-on: ubuntu-latest
     steps:
@@ -506,13 +528,15 @@ jobs:
           fi
 
   ios-changes:
-    # Run iOS checks only for relevant changes on pull requests and pushes to main.
-    # Server changes still run the contract tests against both devserver modes.
-    name: ios changes
+    # Determine relevant paths for mobile and server jobs on pull requests and pushes.
+    # A failed comparison runs all jobs.
+    name: changed paths
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.paths.outputs.app }}
       server: ${{ steps.paths.outputs.server }}
+      android: ${{ steps.paths.outputs.android }}
+      backend: ${{ steps.paths.outputs.backend }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -522,18 +546,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          if [ "$EVENT_NAME" = pull_request ]; then
-            base=HEAD^1 # the base parent of the pull request merge commit
-          else
-            base="$PUSH_BEFORE"
-          fi
-          # A new branch, missing commit, or failed diff must run checks rather than skip them.
-          if [ -z "$base" ] || ! files=$(git diff --name-only "$base" HEAD); then
-            echo "app=true" >> "$GITHUB_OUTPUT"; echo "server=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          has() { printf '%s\n' "$files" | grep -qE "$1" && echo true || echo false; }
-          echo "app=$(has '^(ios/|specs/[^/]+/contracts/|\.github/workflows/ci\.yml|\.github/actions/ios-setup/)')" >> "$GITHUB_OUTPUT"
-          echo "server=$(has '^(crates/|migrations/|tools/seed/|Cargo\.(toml|lock)$)')" >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/ci_changes.py --test
+          python3 .github/scripts/ci_changes.py
 
   ios-unit:
     # Feature 017 (T006, research R17): the iPhone app. The repository is public, so macOS minutes are
