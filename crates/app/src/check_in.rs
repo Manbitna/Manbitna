@@ -5,6 +5,10 @@ use uuid::Uuid;
 
 const PREFIX: &str = "mbc1:";
 
+pub fn card_qr(code: &str) -> Result<qrcodegen::QrCode, qrcodegen::DataTooLong> {
+    qrcodegen::QrCode::encode_text(code, qrcodegen::QrCodeEcc::Medium)
+}
+
 pub fn card_code(secret: &str, school: Uuid, student: Uuid) -> String {
     let mut payload = [0; 32];
     payload[..16].copy_from_slice(student.as_bytes());

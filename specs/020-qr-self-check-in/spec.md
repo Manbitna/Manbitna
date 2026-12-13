@@ -39,6 +39,15 @@ flagged linked guardian receives the configured arrival alert when the scan is a
 unmarked pupil, verify one arrival alert for their flagged guardian, manually change the mark, and
 submit. Check the original scan remains attributable and the demo alert is confined to the mailbox.
 
+### US4 · Show my attendance card (P1)
+
+A signed-in pupil who forgets their printed card can open **My attendance card** directly from
+their Android or iPhone home and show the QR to a teacher or office staff member.
+
+**Independent test** Open the card as a pupil and scan it from an authorized operator's register.
+Check that it identifies the same pupil as the printed card, that no attendance changes when the
+pupil opens the card, and that no other role or school context can open it.
+
 ## Functional requirements
 
 - **FR-001** The camera action belongs to the selected, writable register. The current teacher of
@@ -76,6 +85,10 @@ submit. Check the original scan remains attributable and the demo alert is confi
 - **FR-017** Scanning ships on Android and iPhone. The office prints from the web student directory.
 - **FR-018** Fictional demo pupils and registers support the card workflow.
 - **FR-019** Copy is Arabic first and localized, with RTL and isolated names and numbers.
+- **FR-020** The student home MUST offer quick access to the signed-in, currently enrolled pupil's
+  own digital attendance card when school card scanning is available. The card displays the
+  school, the student's name and the same reusable QR as the printed card. The app fetches the
+  card on demand with a connection. Displaying it cannot record attendance (FR-001, FR-005).
 
 ## Key entities
 

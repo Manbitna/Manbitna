@@ -2688,4 +2688,7 @@
     <string name="attendance_card_qr">Code QR de la carte élève</string>
     <string name="attendance_cards_unavailable">L’impression des cartes de présence est actuellement indisponible.</string>
     <string name="register_scanned_flag">Carte scannée</string>
+    <string name="attendance_card_my">Ma carte de présence</string>
+    <string name="attendance_card_show_hint">Montre ce code QR à ton enseignant ou au secrétariat.</string>
+    <string name="attendance_card_not_available">Ta carte de présence est indisponible pour le moment.</string>
 </resources>

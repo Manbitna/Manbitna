@@ -3003,3 +3003,7 @@ attendance-cards-print = Print student cards
 attendance-card-qr = Student card QR
 attendance-cards-unavailable = Printing attendance cards is currently unavailable.
 register-scanned-flag = Scanned
+
+attendance-card-my = My attendance card
+attendance-card-show-hint = Show this QR code to your teacher or school staff.
+attendance-card-not-available = Your attendance card is currently unavailable.

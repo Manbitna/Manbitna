@@ -3067,3 +3067,7 @@ attendance-cards-print = طباعة بطاقات الطلاب
 attendance-card-qr = رمز بطاقة الطالب
 attendance-cards-unavailable = طباعة بطاقات الحضور غير متاحة حاليًا.
 register-scanned-flag = سُجّل بالمسح
+
+attendance-card-my = بطاقة حضوري
+attendance-card-show-hint = اعرض هذا الرمز على معلّمك أو إدارة المدرسة.
+attendance-card-not-available = بطاقة حضورك غير متاحة حاليًا.

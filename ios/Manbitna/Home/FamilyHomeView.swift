@@ -13,6 +13,7 @@ struct FamilyHomeView: View {
 
     @State private var model: FamilyHomeModel
     @State private var dialUnavailable = false
+    @State private var showAttendanceCard = false
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -55,6 +56,13 @@ struct FamilyHomeView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 band
+                if app.context?.role == "student" {
+                    MbButton(l10n.t("attendance-card-my"), variant: .tinted, size: .wide) {
+                        showAttendanceCard = true
+                    }
+                    .accessibilityIdentifier("family.attendance-card")
+                    .padding(.horizontal, Tokens.Space.s4)
+                }
                 if let failure = model.failure {
                     MbBanner(
                         kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
@@ -91,6 +99,14 @@ struct FamilyHomeView: View {
         }
         .task { await home.load() }
         .task { await model.reload() }
+        .sheet(isPresented: $showAttendanceCard) {
+            if let context = app.context, context.role == "student" {
+                StudentAttendanceCardView(api: app.api, membershipId: context.membershipId)
+                    .environment(\.mbTheme, theme)
+                    .environment(\.l10n, l10n)
+            }
+        }
+        .onChange(of: app.context?.membershipId) { _, _ in showAttendanceCard = false }
 
     }
 

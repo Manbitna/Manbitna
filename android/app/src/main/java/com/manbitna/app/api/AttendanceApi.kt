@@ -39,6 +39,7 @@ interface AttendanceApi {
     suspend fun listMyRegisters(from: String, to: String): List<MyRegisterItemDto>
     suspend fun getRegister(sessionId: String): RegisterViewDto
     suspend fun checkIn(scanId: String, sessionId: String, code: String): CheckInResultDto
+    suspend fun getMyAttendanceCard(): AttendanceCardDto
     suspend fun syncRegister(sessionId: String, request: SyncRequestDto): SyncResultDto
     suspend fun correctRegister(sessionId: String, request: CorrectionRequestDto): CorrectionResultDto
 
@@ -412,6 +413,15 @@ class HttpAttendanceApi(
         val input = JSONObject().put("scan_id", scanId).put("session_id", sessionId).put("code", code)
         val result = request("POST", "/check-ins", input)!!
         return CheckInResultDto(result.getString("outcome"), optStr(result, "student_name"))
+    }
+
+    override suspend fun getMyAttendanceCard(): AttendanceCardDto {
+        val result = request("GET", "/me/attendance-card")!!
+        return AttendanceCardDto(
+            result.getString("school_name"),
+            result.getString("student_name"),
+            result.getJSONArray("qr_rows").strings(),
+        )
     }
 
     override suspend fun getRegister(sessionId: String): RegisterViewDto {

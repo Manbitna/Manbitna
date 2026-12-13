@@ -131,6 +131,7 @@ open class FakeAttendanceApi : AttendanceApi {
     override suspend fun getCoverHistory(sessionId: String): List<CoverDecisionDto> { maybeThrow(); return coverHistory.toList() }
     override suspend fun listMyRegisters(from: String, to: String): List<MyRegisterItemDto> { maybeThrow(); return myRegisters.toList() }
     var checkInResult = CheckInResultDto("accepted", "عمر")
+    override suspend fun getMyAttendanceCard() = AttendanceCardDto("مدرسة السدر", "عمر", emptyList())
     val scans = mutableListOf<Triple<String, String, String>>()
     override suspend fun checkIn(scanId: String, sessionId: String, code: String): CheckInResultDto {
         maybeThrow()

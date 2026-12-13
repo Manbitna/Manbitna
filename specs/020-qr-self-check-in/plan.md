@@ -19,6 +19,11 @@ For FR-004b, use a stylesheet loaded only on the student-card print view. Define
 in millimetres and lay out up to eight 85 × 55 mm cards on A4, with a quiet zone around each QR.
 Verify the box dimensions in print media and pagination at 100% scale.
 
+For FR-020, add a student-only GET operation without a pupil ID in the path. Resolve the enrolled
+pupil from the verified school and person on each request, check the school's card-scanning setting,
+and reuse the signed QR encoder. Send its module grid and the display names in the private response
+so both native homes can draw it without new dependencies. Keep it in memory only while displayed.
+
 ## Constitution check
 
 Use shared Fluent copy and RTL print markup. Scope all reads to the active school, current role,

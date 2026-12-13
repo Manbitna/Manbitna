@@ -42,9 +42,7 @@ impl Card {
     pub fn new(name: String, number: String, code: &str) -> Result<Self, qrcodegen::DataTooLong> {
         use std::fmt::Write as _;
         use base64::{Engine as _, engine::general_purpose::STANDARD};
-        use qrcodegen::{QrCode, QrCodeEcc};
-
-        let qr = QrCode::encode_text(code, QrCodeEcc::Medium)?;
+        let qr = crate::check_in::card_qr(code)?;
         let dimension = qr.size() + 8;
         let mut svg = format!(
             "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {dimension} {dimension}' shape-rendering='crispEdges'><rect width='100%' height='100%' fill='white'/><path d='"

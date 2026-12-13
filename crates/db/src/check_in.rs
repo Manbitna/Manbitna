@@ -10,6 +10,20 @@ use crate::outbox::{self, NewRow as OutboxNewRow};
 use crate::registers::{self, Refusal as RegisterRefusal};
 use crate::Error;
 
+/// Resolves only the active pupil's own card, in the verified school.
+pub async fn own_card(req: &Request<'_>) -> crate::Result<Option<(Uuid, Option<String>, Option<String>)>> {
+    let rows = req.tx.query_typed(
+        "SELECT st.id, p.name_ar, p.name_latin FROM students st \
+           JOIN persons p ON p.school_id = st.school_id AND p.id = st.person_id \
+           JOIN attendance_settings settings ON settings.school_id = st.school_id \
+          WHERE st.school_id = (SELECT app.current_school_id()) \
+            AND st.person_id = (SELECT app.current_person_id()) \
+            AND st.status = 'enrolled' AND settings.self_check_in",
+        &[],
+    ).await?;
+    rows.first().map(|row| Ok((row.try_get(0)?, row.try_get(1)?, row.try_get(2)?))).transpose()
+}
+
 pub struct Scan<'a> {
     pub scan_id: Uuid,
     pub session_id: Uuid,

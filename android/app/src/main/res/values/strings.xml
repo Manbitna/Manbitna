@@ -2688,4 +2688,7 @@
     <string name="attendance_card_qr">Student card QR</string>
     <string name="attendance_cards_unavailable">Printing attendance cards is currently unavailable.</string>
     <string name="register_scanned_flag">Scanned</string>
+    <string name="attendance_card_my">My attendance card</string>
+    <string name="attendance_card_show_hint">Show this QR code to your teacher or school staff.</string>
+    <string name="attendance_card_not_available">Your attendance card is currently unavailable.</string>
 </resources>

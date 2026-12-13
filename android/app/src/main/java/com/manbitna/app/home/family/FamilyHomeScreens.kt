@@ -183,6 +183,7 @@ fun StudentHomeScreen(
     onOpenProfile: (() -> Unit)? = null,
 ) {
     var ownId by remember(context.membershipId) { mutableStateOf<String?>(null) }
+    var showCard by remember(context.membershipId) { mutableStateOf(false) }
     val load = rememberFamilyData(
         api = api,
         clients = clients,
@@ -206,8 +207,12 @@ fun StudentHomeScreen(
         onMessageSchool = { onMessageSchool(null) },
         onOpenProfile = onOpenProfile,
         onRetry = load.retry,
+        onOpenCard = { showCard = true },
         modifier = modifier,
     )
+    if (showCard) {
+        AttendanceCardDialog(clients.attendance, onClose = { showCard = false })
+    }
 }
 
 /** Marker for "the signed-in student's own record" in [rememberFamilyData]. */
@@ -324,6 +329,7 @@ fun FamilyHomeContent(
     onOpenProfile: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
     onOpenStatement: (() -> Unit)? = null,
+    onOpenCard: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -340,6 +346,17 @@ fun FamilyHomeContent(
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
         item(key = "band") { FamilyBand(data, onSelectChild, onOpenAccount, onSwitchContext) }
+        onOpenCard?.let { openCard ->
+            item(key = "attendance-card") {
+                MbButton(
+                    text = stringResource(R.string.attendance_card_my),
+                    onClick = openCard,
+                    variant = MbButtonVariant.Tinted,
+                    size = MbButtonSize.Wide,
+                    modifier = Modifier.padding(horizontal = space.s4),
+                )
+            }
+        }
         if (data.unavailable) {
             item(key = "problem") {
                 MbBanner(
@@ -351,7 +368,6 @@ fun FamilyHomeContent(
                 )
             }
         }
-        // 020: only the student's own home offers it.
         item(key = "today") {
             Column(
                 Modifier

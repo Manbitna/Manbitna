@@ -4,7 +4,7 @@ use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::check_in::{self as scans, Refusal, Scan};
 use domain::Role;
@@ -22,7 +22,35 @@ use crate::jobs::{EventsQueue, enqueue_events};
 use crate::services::Services;
 
 pub fn routes() -> Router<Config> {
-    Router::new().route("/api/v1/m/{membershipId}/check-ins", post(check_in))
+    Router::new()
+        .route("/api/v1/m/{membershipId}/check-ins", post(check_in))
+        .route("/api/v1/m/{membershipId}/me/attendance-card", get(own_card))
+}
+
+async fn own_card(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let secret = &services.settings.check_in_secret;
+    let unavailable = || auth.problem(ProblemCode::NotFound);
+    if req.actor.role != Role::Student || secret.is_empty() {
+        return Err(unavailable());
+    }
+    let (student, name_ar, name_latin) = scans::own_card(&req)
+        .await.map_err(|e| auth.internal(e))?.ok_or_else(unavailable)?;
+    let code = crate::check_in::card_code(secret, req.actor.school_id, student);
+    let qr = crate::check_in::card_qr(&code).map_err(|e| auth.internal(e))?;
+    let qr_rows: Vec<String> = (0..qr.size()).map(|y| {
+        (0..qr.size()).map(|x| if qr.get_module(x, y) { '1' } else { '0' }).collect()
+    }).collect();
+    Ok(reply(StatusCode::OK, &json!({
+        "school_name": crate::page::display_name(Some(&req.actor.school.name_ar), req.actor.school.name_latin.as_deref()),
+        "student_name": crate::page::display_name(name_ar.as_deref(), name_latin.as_deref()),
+        "qr_rows": qr_rows,
+    })))
 }
 
 async fn check_in(

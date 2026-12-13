@@ -11,3 +11,6 @@
   duplicates, original marks, arrival delivery, print and platform parity (FR-006, FR-011–FR-019).
 - [x] T106 Set 85 × 55 mm cut boundaries in the student-card print view and verify the printed
   layout on A4 (FR-004b, SC-005).
+- [ ] T107 Add the own-card read contract and render the QR from a student-home shortcut on
+  Android and iPhone. Verify own-pupil identity, role and school isolation, and the absence of an
+  attendance write (FR-020).

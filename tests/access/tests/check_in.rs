@@ -343,3 +343,45 @@ async fn an_enrolled_pupil_without_an_account_can_use_a_card() {
     let session = open_session(&site, group, today).await;
     assert_eq!(scan(&site, Who::Amina, session, &card(ids::SIDR, student)).await, "accepted");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pupil_can_display_only_own_attendance_card_without_checking_in() {
+    use axum::body::Body;
+    use axum::http::Request;
+    use tower::ServiceExt;
+
+    let Some((site, today, student, group, _)) = omar().await else { return };
+    let path = "/me/attendance-card";
+    let response = site.api(Who::Omar, Method::GET, path, None).await;
+    assert_eq!(response.status, StatusCode::OK, "{}", response.body);
+    assert_eq!(response.headers["cache-control"], "no-store");
+    let result = response.json();
+    assert_eq!(result["student_name"], "عمر الشريف");
+    let code = card(ids::SIDR, student);
+    let qr = app::check_in::card_qr(&code).unwrap();
+    let expected: Vec<String> = (0..qr.size()).map(|y| {
+        (0..qr.size()).map(|x| if qr.get_module(x, y) { '1' } else { '0' }).collect()
+    }).collect();
+    assert_eq!(result["qr_rows"], json!(expected));
+
+    for who in [Who::Amina, Who::AminaGuardian, Who::Director] {
+        assert_eq!(site.api(who, Method::GET, path, None).await.status, StatusCode::NOT_FOUND);
+    }
+
+    let token = site.token_for(Who::Omar).await;
+    let wrong_context = Request::builder()
+        .uri(format!("/api/v1/m/{}{path}", Who::NourDirector.membership()))
+        .header("authorization", format!("Bearer {token}"))
+        .body(Body::empty()).unwrap();
+    let refused = site.app.clone().oneshot(wrong_context).await.unwrap();
+    assert!(matches!(refused.status(), StatusCode::FORBIDDEN | StatusCode::NOT_FOUND));
+
+    assert_eq!(count(&site, "SELECT count(*) FROM check_in_attempts").await, 0);
+    let session = open_session(&site, group, today).await;
+    assert_eq!(scan(&site, Who::Amina, session, &code).await, "accepted");
+
+    site.db.owner.execute(
+        "UPDATE attendance_settings SET self_check_in = false WHERE school_id = $1", &[&ids::SIDR],
+    ).await.unwrap();
+    assert_eq!(site.api(Who::Omar, Method::GET, path, None).await.status, StatusCode::NOT_FOUND);
+}

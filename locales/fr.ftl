@@ -3003,3 +3003,7 @@ attendance-cards-print = Imprimer les cartes élèves
 attendance-card-qr = Code QR de la carte élève
 attendance-cards-unavailable = L’impression des cartes de présence est actuellement indisponible.
 register-scanned-flag = Carte scannée
+
+attendance-card-my = Ma carte de présence
+attendance-card-show-hint = Montre ce code QR à ton enseignant ou au secrétariat.
+attendance-card-not-available = Ta carte de présence est indisponible pour le moment.

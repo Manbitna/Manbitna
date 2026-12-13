@@ -2744,4 +2744,7 @@
     <string name="attendance_card_qr">رمز بطاقة الطالب</string>
     <string name="attendance_cards_unavailable">طباعة بطاقات الحضور غير متاحة حاليًا.</string>
     <string name="register_scanned_flag">سُجّل بالمسح</string>
+    <string name="attendance_card_my">بطاقة حضوري</string>
+    <string name="attendance_card_show_hint">اعرض هذا الرمز على معلّمك أو إدارة المدرسة.</string>
+    <string name="attendance_card_not_available">بطاقة حضورك غير متاحة حاليًا.</string>
 </resources>
