@@ -129,3 +129,5 @@ session per [session rules](../../docs/SESSIONS.md).
 
 No constitution exception is needed. The APNs HTTP/2 spike, Apple membership, data-handling approval
 for APNs tokens, and device measurements are release gates in the quickstart.
+
+CI also skips Android jobs for unrelated changes and skips server, database, demo, style and browser jobs for mobile-only or documentation-only changes. Cross-platform token and parity checks continue to run on every change. Unknown paths run server checks.
