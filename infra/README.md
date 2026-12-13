@@ -152,8 +152,8 @@ stops until 00:00 UTC ([Cloudflare pricing](https://developers.cloudflare.com/ob
 For an HTTP timeout or database disconnect, search Worker logs for the response's `X-Request-ID`
 (also visible on the error page). The `db_wait` line gives the operation outstanding at the deadline
 or the operation whose connection failed, and its elapsed wall time. The statement fingerprint is
-hexadecimal FNV-1a of the first 16 KiB of the outgoing statement template (minus its protocol framing
-and terminator). Compare it against a candidate query from the deployed revision. The line contains no
+hexadecimal FNV-1a of the outgoing statement template (up to the 16 KiB protocol capture limit,
+excluding its framing and terminator). Compare it against a candidate query from the deployed revision. The line contains no
 SQL text, bind values or results. `http_wait` with `db_operation=none` means the timer fired with no
 database operation outstanding. Queue and scheduled jobs use their existing tracing and retry policy.
 

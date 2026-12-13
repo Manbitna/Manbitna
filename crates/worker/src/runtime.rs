@@ -69,10 +69,10 @@ pub fn http_db(env: &Env, context: Arc<worker::Context>, trace: DbTrace, abort: 
         let result = async {
             let socket = hyperdrive.connect()
                 .map_err(|error| db::Error::Data(format!("hyperdrive socket: {error}")))?;
-            let socket = TracedSocket::new(socket, context, trace.clone());
+            let socket = TracedSocket::new(socket, context.clone(), trace.clone());
             let (client, connection) = postgres_config(&hyperdrive).connect_raw(socket, NoTls).await?;
             let connection_trace = trace.clone();
-            worker::wasm_bindgen_futures::spawn_local(async move {
+            context.wait_until(async move {
                 tokio::select! {
                     biased;
                     _ = abort => {}

@@ -132,7 +132,7 @@ impl DbTrace {
     pub fn connection_failed(&self) {
         let mut state = self.0.lock().unwrap();
         state.transport_failed = true;
-        state.failed = state.queued.front().copied().or(state.building).or(state.writing).or(state.startup).or(state.failed);
+        state.failed = state.queued.front().copied().or(state.building).or(state.startup).or(state.writing).or(state.failed);
     }
 
     pub fn transport_failed(&self) -> bool {
@@ -146,7 +146,7 @@ impl DbTrace {
     pub fn log(&self, id: app::http::RequestId, outcome: &str, request_ms: u64) {
         let state = self.0.lock().unwrap();
         let operation = if outcome == "deadline" {
-            state.queued.front().copied().or(state.building).or(state.writing).or(state.startup)
+            state.queued.front().copied().or(state.building).or(state.startup).or(state.writing)
         } else {
             state.failed
         };
