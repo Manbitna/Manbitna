@@ -974,7 +974,7 @@
     <string name="sched_empty_rooms">لم تُضف أي قاعة بعد.</string>
     <string name="sched_empty_staff">لا يوجد موظفون مطابقون.</string>
     <string name="sched_empty_assignments">لا يوجد معلّمون مكلّفون بهذه المجموعة.</string>
-    <string name="sched_empty_groups">لا توجد مجموعات في هذا الفصل بعد.</string>
+    <string name="sched_empty_groups">لا توجد مجموعات.</string>
     <string name="sched_empty_roster">لا يوجد طلاب في هذه المجموعة في هذا التاريخ.</string>
     <string name="sched_empty_history">لا يوجد سجل بعد.</string>
     <string name="sched_empty_timetables">لم يُنشأ أي جدول بعد.</string>
@@ -1206,7 +1206,7 @@
     <string name="groups_teacher_empty">لا توجد مجموعات مكلّف بها اليوم.</string>
     <string name="groups_teacher_roster_help">أسماء الطلاب فقط.</string>
     <string name="groups_error_capacity">أدخل عددًا صحيحًا موجبًا أو اترك الحقل فارغًا.</string>
-    <string name="groups_error_label_taken">توجد مجموعة بهذا الاسم في الفصل والبرنامج نفسيهما.</string>
+    <string name="groups_error_label_taken">توجد مجموعة بهذا الاسم في البرنامج والفترة نفسيهما.</string>
     <string name="groups_error_programme_disabled">هذا البرنامج معطّل ولا تُضاف إليه مجموعات جديدة.</string>
     <string name="groups_error_assignment_overlap">هذا المعلّم مكلّف بالمجموعة في فترة تتداخل مع هذه التواريخ.</string>
     <string name="groups_error_archived">المجموعة مؤرشفة ولا تقبل تغييرًا.</string>
@@ -1286,14 +1286,14 @@
     <string name="timetable_warning_no_teacher">حصص بلا معلّم: %1$d</string>
     <string name="timetable_warning_no_room">حصص بلا قاعة: %1$d</string>
     <string name="timetable_warning_teacher_ends_during">حصص معلّم تنتهي مدة عمله خلال فترة الجدول: %1$d</string>
-    <string name="timetable_warning_group_term_ends">حصص مجموعة ينتهي فصلها خلال فترة الجدول: %1$d</string>
+    <string name="timetable_warning_group_term_ends">حصص مجموعة تنتهي فترة نشاطها خلال فترة الجدول: %1$d</string>
     <string name="timetable_warning_outside_teaching_days">حصص في يوم لم يعد من أيام التدريس: %1$d</string>
     <string name="timetable_mark_teacher_outside_availability">خارج التوفّر</string>
     <string name="timetable_mark_student_overlap">تداخل طلاب</string>
     <string name="timetable_mark_no_teacher">بلا معلّم</string>
     <string name="timetable_mark_no_room">بلا قاعة</string>
     <string name="timetable_mark_teacher_ends_during">ينتهي عمل المعلّم</string>
-    <string name="timetable_mark_group_term_ends">ينتهي الفصل</string>
+    <string name="timetable_mark_group_term_ends">تنتهي المجموعة</string>
     <string name="timetable_mark_outside_teaching_days">يوم غير تدريسي</string>
     <string name="timetable_clash_group">المجموعة %1$s محجوزة %2$s %3$s.</string>
     <string name="timetable_clash_room">القاعة %1$s محجوزة %2$s %3$s للمجموعة %4$s.</string>
@@ -1305,7 +1305,7 @@
     <string name="timetable_error_time_order">يجب أن يكون وقت النهاية بعد وقت البداية.</string>
     <string name="timetable_error_time_step">اختر وقتًا على فواصل خمس دقائق.</string>
     <string name="timetable_error_regular_open">الجدول العادي بلا تاريخ نهاية: يُنهيه نشر جدول عادي أحدث.</string>
-    <string name="timetable_error_group_term">فصل هذه المجموعة لا يتقاطع مع فترة الجدول.</string>
+    <string name="timetable_error_group_term">فترة نشاط المجموعة لا تتقاطع مع فترة الجدول.</string>
     <string name="timetable_error_not_published">يمكن سحب الجدول المنشور فقط.</string>
     <string name="timetable_error_confirm_one_offs">سيُسقط هذا النشر %1$d من تغييرات الحصص الفردية. أكّد ذلك للمتابعة.</string>
     <string name="timetable_preview_title">معاينة النشر</string>
@@ -1509,7 +1509,7 @@
     <string name="changes_no_room">بلا غرفة</string>
     <string name="changes_discard">تجاهل</string>
     <string name="changes_draft_action">حفظ المسودّة</string>
-    <string name="changes_error_outside_term">التاريخ خارج فصل المجموعة.</string>
+    <string name="changes_error_outside_term">هذا التاريخ خارج فترة نشاط المجموعة.</string>
     <string name="changes_error_empty">اختر مسودّة واحدة على الأقل للنشر.</string>
     <string name="changes_exception_withdraw">سحب</string>
     <string name="changes_exception_withdraw_title">سحب هذه العطلة أو هذا الإغلاق؟</string>
@@ -2729,4 +2729,10 @@
     <string name="check_in_explain">اطلب من معلّمك أن يعرض رمز الحصة، ثم اضغط «تسجيل حضوري» ووجّه الكاميرا نحوه.</string>
     <string name="check_in_when">يُفتح التسجيل قبل بداية الحصة بدقائق ويُغلق عند انتهائها. إن لم يعمل، يسجّل معلّمك حضورك.</string>
     <string name="family_today_group">حصة %1$s</string>
+    <string name="groups_field_year">السنة الدراسية</string>
+    <string name="groups_filter_all_years">كل السنوات الدراسية</string>
+    <string name="groups_field_active_from">أول يوم لنشاط المجموعة (اختياري)</string>
+    <string name="groups_field_active_until">أول يوم بعد انتهاء نشاط المجموعة (اختياري)</string>
+    <string name="groups_error_activity_period">اختر فترة ضمن السنة الدراسية يكون تاريخ بدايتها قبل تاريخ انتهائها.</string>
+    <string name="calendar_error_year_excludes_groups">ستقع بعض المجموعات خارج التواريخ الجديدة للسنة الدراسية.</string>
 </resources>

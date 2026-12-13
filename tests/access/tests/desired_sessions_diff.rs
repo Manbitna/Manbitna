@@ -74,7 +74,7 @@ async fn set_status(db: &TestDb, id: Uuid, status: &str, to: Option<NaiveDate>, 
         .unwrap_or_else(|e| panic!("status {status}: {e}"));
 }
 
-async fn generate(db: &TestDb, seed: u64, today: NaiveDate) {
+async fn generate(db: &TestDb, seed: u64, today: NaiveDate) -> Uuid {
     let mut rng = Lcg(seed);
     let day = |n: i64| today + Duration::days(n);
 
@@ -84,6 +84,23 @@ async fn generate(db: &TestDb, seed: u64, today: NaiveDate) {
     set_status(db, r1, "published", None, None).await;
     set_status(db, r1, "superseded", Some(switch), None).await;
     let r2 = draft_with_slots(db, &mut rng, "regular", "ر٢", switch, None, 8).await;
+    let year_group = new_id();
+    db.owner
+        .execute(
+            "INSERT INTO groups (id, school_id, programme_id, academic_year_id, label, created_by) \
+             VALUES ($1, $2, $3, $4, 'مجموعة السنة', $5)",
+            &[&year_group, &ids::SIDR, &cal::SIDR_FULL_TIME, &cal::SIDR_YEAR, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    db.owner
+        .execute(
+            "INSERT INTO timetable_slots (id, school_id, timetable_id, slot_key, group_id, weekday, start_time, end_time, created_by, updated_by) \
+             VALUES (app.uuid_v7(), $1, $2, app.uuid_v7(), $3, 1, '06:00', '07:00', $4, $4)",
+            &[&ids::SIDR, &r2, &year_group, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
     set_status(db, r2, "published", None, None).await;
     draft_with_slots(db, &mut rng, "regular", "ر٣", day(40), None, 5).await;
     // (A second draft regular is refused by its unique index: the draft above is the one.)
@@ -128,6 +145,7 @@ async fn generate(db: &TestDb, seed: u64, today: NaiveDate) {
             .await
             .unwrap();
     }
+    year_group
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -139,7 +157,7 @@ async fn the_sql_function_equals_the_pure_reference_over_generated_timetables() 
         let today_ = today(&req).await.unwrap();
         // The owner writes; the request reads in its own snapshot, started after the writes.
         drop(req);
-        generate(&db, seed, today_).await;
+        let year_group = generate(&db, seed, today_).await;
         let mut app = db.app().await;
         let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
 
@@ -174,7 +192,7 @@ async fn the_sql_function_equals_the_pure_reference_over_generated_timetables() 
         let groups: Vec<GroupData> = db
             .owner
             .query(
-                "SELECT g.id, g.programme_id, t.starts_on, t.ends_on, g.archived_at IS NOT NULL FROM groups g JOIN terms t ON t.school_id = g.school_id AND t.id = g.term_id WHERE g.school_id = $1",
+                "SELECT id, programme_id, active_from, active_until, archived_at IS NOT NULL FROM groups WHERE school_id = $1",
                 &[&ids::SIDR],
             )
             .await
@@ -193,6 +211,11 @@ async fn the_sql_function_equals_the_pure_reference_over_generated_timetables() 
 
         for (from, to) in [(today_ - Duration::days(5), today_ + Duration::days(140)), (today_ + Duration::days(20), today_ + Duration::days(34))] {
             let want = desired_sessions(&versions, &slots, &groups, &exceptions, from, to);
+            if from < today_ {
+                let second_term = today_ + Duration::days(60);
+                assert!(want.iter().any(|session| session.group_id == year_group && session.date < second_term));
+                assert!(want.iter().any(|session| session.group_id == year_group && session.date >= second_term));
+            }
             let got: Vec<DesiredSession> = req
                 .tx
                 .query(

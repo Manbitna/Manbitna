@@ -252,7 +252,7 @@ enters the database through `app.begin_job(school_id)`, and jobs stay inside one
   successor can start on the same date with no gap or overlap.
 - A withdrawal from 002 may be dated in the past; `end_enrolments_for_student` then ends the
   enrolments at `max(effective_on, today)`, never earlier, so a past roster is not rewritten.
-- FR-008a allows an earlier start for a new teaching assignment when the teacher's staff stint
+- FR-008c allows an earlier start for a new teaching assignment when the teacher's staff stint
   covers both the start date and today. This inserts an audited assignment and leaves existing
   session and register records intact. Other dates covered by this rule are refused with
   `effective_date_in_past` (HTTP 422) when they precede today. A start date in the future may be

@@ -362,6 +362,13 @@ Repository root, as in [plan.md](plan.md) → Source Code: `crates/`, `migration
 - [x] T129 [US2] Render localized access choices and recovery in `crates/app/templates/office/staff_new.html`, `crates/app/templates/office/staff_detail.html`, and `locales/{ar,fr,en}.ftl` using existing RTL components (FR-022, FR-023; after T128).
 - [x] T130 [US2] Verify single-connection handoff, transactional refusal, retry and tenant isolation with fictional data in `crates/app/tests/us4_us5.rs`, and exercise Arabic onboarding in `tests/e2e/auth/staff-invite.spec.ts` (V29; after T127–T129).
 
+## Academic-year groups amendment (US3)
+
+- [x] T131 [US3] Add the school-scoped year and immutable activity dates, backfill from each term, and exercise a year-wide demo group in `migrations/` and `tools/seed/src/demo/groups.rs` (`data-model.md` Group.academic_year_id, Group.active_from, Group.active_until; FR-008, FR-008b).
+- [x] T132 [US3] Use group activity dates in timetable, one-off change and office-home queries in `crates/db/src` (FR-008a, after T131).
+- [x] T133 [US3] Update group creation, filtering and display in `crates/app`, `locales/`, the scheduling contract and both phone apps (FR-008, after T131).
+- [ ] T134 [US3] Verify year-wide creation, period limits, another school's references and preserved legacy groups using fictional fixtures in `crates/app/tests/groups_us3.rs` and the access suite (FR-021, SC-007, after T132–T133).
+
 ## Dependencies & Execution Order
 
 ### Dependencies on other features
@@ -443,7 +450,7 @@ US1 → US2 → US3 → US4 (MVP) → US6 (visibility, the first moment teachers
 
 ## Follow-up — late teaching assignment entry
 
-- [x] T200 [US3] Allow a new assignment to start during a still-active staff stint (FR-008a).
+- [x] T200 [US3] Allow a new assignment to start during a still-active staff stint (FR-008c).
   Preserve the session and register history, complete rollback before redisplaying a refused web
   form, and show the inactive-date error beside the preserved date. Update V7 and the existing
   API, HTML and access checks for a successful past start and invalid dates.

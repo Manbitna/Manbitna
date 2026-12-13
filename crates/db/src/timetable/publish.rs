@@ -299,9 +299,8 @@ pub async fn withdraw(req: &Request<'_>, id: Uuid, publication_id: Uuid, today: 
     let furthest = {
         let rows = tx
             .query_typed(
-                "SELECT max(tm.ends_on) FROM timetable_slots sl \
+                "SELECT max(g.active_until) FROM timetable_slots sl \
                    JOIN groups g ON g.school_id = sl.school_id AND g.id = sl.group_id \
-                   JOIN terms tm ON tm.school_id = g.school_id AND tm.id = g.term_id \
                   WHERE sl.timetable_id = ANY ($1) AND sl.removed_at IS NULL",
                 &[(&ids, Type::UUID_ARRAY)],
             )

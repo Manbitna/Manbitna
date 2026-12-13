@@ -212,6 +212,52 @@ fn problem_code(reply: &Reply) -> String {
 // The API
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_academic_year_group_can_schedule_in_two_terms_with_the_same_id() {
+    let Some(site) = site().await else { return };
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let token = site.token_for(m).await;
+    let groups_path = api(m, "/groups");
+    let create = |year| json!({"programme_id": cal::SIDR_ARABIC, "academic_year_id": year, "label": "مجموعة السنة"});
+
+    let foreign = site.api(Method::POST, &groups_path, &token, Some(create(cal::NOUR_YEAR))).await;
+    assert_eq!(foreign.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(foreign.json()["errors"]["academic_year_id"].is_string());
+
+    let created = site.api(Method::POST, &groups_path, &token, Some(create(cal::SIDR_YEAR))).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let group = created.json();
+    assert_eq!(group["academic_year_id"], cal::SIDR_YEAR.to_string());
+    assert!(group["term_id"].is_null());
+
+    let legacy = site.api(Method::GET, &api(m, &format!("/groups/{}", gid::SIDR_ARABIC_BEGINNERS)), &token, None).await;
+    assert_eq!(legacy.status, StatusCode::OK, "{}", legacy.body);
+    let legacy = legacy.json();
+    assert_eq!(legacy["term_id"], cal::SIDR_TERM_1.to_string());
+    assert_ne!(legacy["active_until"], group["active_until"]);
+
+    let changes_path = api(m, "/session-changes");
+    let change = |date| json!({
+        "kind": "add", "reason": "حصة إضافية للمجموعة", "group_id": group["id"], "session_date": date,
+        "start_time": "10:00", "end_time": "10:30"
+    });
+    for day in [iso(2), legacy["active_until"].as_str().unwrap().to_owned()] {
+        let draft = site.api(Method::POST, &changes_path, &token, Some(change(day))).await;
+        assert_eq!(draft.status, StatusCode::CREATED, "{}", draft.body);
+    }
+
+    let outside = site.api(Method::POST, &changes_path, &token, Some(change(group["active_until"].as_str().unwrap().to_owned()))).await;
+    assert_eq!(outside.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(outside.json()["errors"]["session_date"].is_string());
+
+    let mut invalid_dates = create(cal::SIDR_YEAR);
+    invalid_dates["active_from"] = json!(iso(12));
+    invalid_dates["active_until"] = json!(iso(11));
+    let invalid = site.api(Method::POST, &groups_path, &token, Some(invalid_dates)).await;
+    assert_eq!(invalid.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(invalid.json()["errors"]["active_until"].is_string());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_office_runs_a_group_through_the_api_with_the_capacity_override_a_transfer_and_an_archive() {
     let Some(site) = site().await else { return };
     let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
@@ -456,14 +502,14 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
 
     // Create through the form (prefixed names, as the page posts them); a refused form comes back with its message.
     let created = site
-        .form(DIRECTOR, &cookie, &[("create_programme_id", &cal::SIDR_QURAN.to_string()), ("create_term_id", &cal::SIDR_TERM_1.to_string()), ("create_label", "حلقة المساء"), ("create_capacity", "2")])
+        .form(DIRECTOR, &cookie, &[("create_programme_id", &cal::SIDR_QURAN.to_string()), ("create_academic_year_id", &cal::SIDR_YEAR.to_string()), ("create_label", "حلقة المساء"), ("create_capacity", "2")])
         .await;
     assert_eq!(created.status, StatusCode::SEE_OTHER, "{}", created.body);
     let location = created.header("location");
     assert!(location.contains("?notice=created"), "{location}");
     let group = id_in(&location);
     let again = site
-        .form(DIRECTOR, &cookie, &[("create_programme_id", &cal::SIDR_QURAN.to_string()), ("create_term_id", &cal::SIDR_TERM_1.to_string()), ("create_label", "حلقة المساء"), ("create_capacity", "abc")])
+        .form(DIRECTOR, &cookie, &[("create_programme_id", &cal::SIDR_QURAN.to_string()), ("create_academic_year_id", &cal::SIDR_YEAR.to_string()), ("create_label", "حلقة المساء"), ("create_capacity", "abc")])
         .await;
     assert_eq!(again.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(again.body.contains(r#"id="new-group" aria-labelledby="new-group-title" open"#));

@@ -73,6 +73,8 @@ pub enum Refusal {
     TermOutsideYear,
     /// Some terms of the year would fall outside the year's new dates.
     YearExcludesTerms,
+    /// Some group activity dates would fall outside the year's new dates.
+    YearExcludesGroups,
     /// A taught session of a group of the term would fall outside the term's new dates (research
     /// R12).
     TermHasTaughtSessions,

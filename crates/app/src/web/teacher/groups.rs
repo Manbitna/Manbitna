@@ -71,12 +71,12 @@ async fn list(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension
     let actor = &req.actor;
     let tr_title = crate::page::translator_for_actor(actor).t("groups-teacher-title");
     let (tr, layout, shell) = chrome(&req, &auth, &tr_title).await?;
-    let listed = groups::list(&req, GroupQuery { term_id: None, programme_id: None, q: None, include_archived: false, taught_by_person: None, limit: groups::PAGE_SIZE, offset: 0 }).await.map_err(|e| auth.internal(e))?;
+    let listed = groups::list(&req, GroupQuery { term_id: None, academic_year_id: None, programme_id: None, q: None, include_archived: false, taught_by_person: None, limit: groups::PAGE_SIZE, offset: 0 }).await.map_err(|e| auth.internal(e))?;
     let base = school_path(&actor.school.slug, format_args!("/{}/groups", actor.role.as_str()));
     let rows = listed
         .iter()
         .map(|(g, _)| GroupRowView {
-            label: g.label.clone(), href: format!("{base}/{}", g.id), detail: format!("{} · {}", g.programme_name, g.term_label), count: tr.t_args("groups-count-plain", &Args::new().num("count", g.student_count))
+            label: g.label.clone(), href: format!("{base}/{}", g.id), detail: format!("{} · {}", g.programme_name, g.period_label()), count: tr.t_args("groups-count-plain", &Args::new().num("count", g.student_count))
         })
         .collect();
     let page = ListPage { layout, tr, shell, title: tr.t("groups-teacher-title"), no_actions: Vec::new(), back_href: String::new(), rows };
@@ -141,7 +141,7 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
         title: g.label.clone(),
         no_actions: Vec::new(),
         back_href: school_path(&actor.school.slug, format_args!("/{}/groups", actor.role.as_str())),
-        facts: vec![Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false }, Fact { label: tr.t("groups-fact-term"), value: g.term_label.clone(), ltr: false }],
+        facts: vec![Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false }, Fact { label: tr.t("groups-field-year"), value: g.period_label(), ltr: false }],
         count: tr.t_args("groups-roster-count", &Args::new().num("count", detail.roster.len() as i64).str("date", fmt.date(detail.on))),
         // Each pupil's week, on the shared student route (019 US3).
         names: detail.roster.iter().map(|r| RosterName { name: r.name.clone(), href: school_path(&actor.school.slug, format_args!("/teacher/students/{}/timetable", r.student_id)) }).collect(),

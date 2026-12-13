@@ -10,6 +10,9 @@ info:
     - Context is explicit: role-specific endpoints live under `/m/{membershipId}`.
     - Errors use RFC 9457 problem details; `title` is localised from `Accept-Language`
       (Arabic by default) and `code` is stable for the app.
+    - All production Worker routes may return 504 (`request_timeout`) or 503
+      (`database_unavailable`). For writes, verify the result before resubmitting.
+      The `X-Request-ID` response header identifies the request in support logs.
     - Responses never reveal whether an email address has an account.
 servers:
   - url: https://manbitna.com/api/v1
@@ -881,6 +884,13 @@ components:
           description: Localised, human-readable (Arabic by default).
         status:
           type: integer
+        detail:
+          type: string
+          description: Localised recovery instructions for a request or database interruption.
+        request_id:
+          type: string
+          format: uuid
+          description: The support reference for a request or database interruption.
         code:
           type: string
           description: 'Stable machine code. Open set: each feature contract lists its own codes, and clients treat unknown codes as a generic error with the localised `title`. 001 codes: code_invalid, code_expired, code_locked, rate_limited, invitation_unavailable, unauthenticated, forbidden, membership_ended, school_suspended, validation_failed, last_manager, file_too_large.'

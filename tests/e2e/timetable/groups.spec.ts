@@ -21,7 +21,7 @@ test.describe.configure({ mode: 'serial' });
 const NOUR_DIRECTOR = 'director@nour.example.test';
 const GROUPS = '/s/sidr/director/office/groups';
 // The fixtures' ids (tools/seed): the first term, the Arabic programme and the Qur'an circle programme.
-const TERM_1 = '01930000-0000-7000-8000-0000000a0002';
+const ACADEMIC_YEAR = '01930000-0000-7000-8000-0000000a0001';
 const ARABIC = '01930000-0000-7000-8000-0000000a0007';
 const QURAN = '01930000-0000-7000-8000-0000000a0008';
 const SECOND_B = '01930000-0000-7000-8000-0000000c0012';
@@ -62,7 +62,7 @@ async function createGroup(page: Page, g: { label: string; programme: string; ca
   const form = page.locator('form[data-testid=group-create]');
   await page.locator('.band-actions a[href="#new-group"]').click();
   await form.locator('#create_programme_id').selectOption(g.programme);
-  await form.locator('#create_term_id').selectOption(TERM_1);
+  await form.locator('#create_academic_year_id').selectOption(ACADEMIC_YEAR);
   await form.locator('#create_label').fill(g.label);
   await form.locator('#create_capacity').fill(g.capacity ?? '');
   await form.getByRole('button', { name: 'إضافة' }).click();
@@ -195,7 +195,7 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await page.goto(GROUPS);
       await page.locator('.band-actions a[href="#new-group"]').click();
       await page.locator('#create_programme_id').selectOption(ARABIC);
-      await page.locator('#create_term_id').selectOption(TERM_1);
+      await page.locator('#create_academic_year_id').selectOption(ACADEMIC_YEAR);
       await page.locator('#create_label').fill(arabicA);
       await page.locator('form[data-testid=group-create]').getByRole('button', { name: 'إضافة' }).click();
       await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('توجد مجموعة بهذا الاسم');

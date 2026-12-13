@@ -101,10 +101,12 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
 
 pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     let term = r.terms[0].id;
-    for g in &r.groups {
+    for (index, g) in r.groups.iter().enumerate() {
+        let legacy_term = (index != FIRST_A).then_some(term);
         tx.execute(
-            "INSERT INTO public.groups (id, school_id, programme_id, term_id, label, capacity, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-            &[&g.id, &SCHOOL, &g.programme, &term, &g.label, &g.capacity, &r.director],
+            "INSERT INTO public.groups (id, school_id, programme_id, term_id, label, capacity, created_by, academic_year_id) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            &[&g.id, &SCHOOL, &g.programme, &legacy_term, &g.label, &g.capacity, &r.director, &r.year],
         )
         .await?;
         tx.execute(
