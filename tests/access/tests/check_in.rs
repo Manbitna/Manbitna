@@ -307,7 +307,8 @@ async fn student_cards_are_private_audited_and_printable_by_the_office() {
     let Some(site) = AttendanceSite::start().await else { return };
     let name = "عمر الشريف";
     let query = format!("q={}", app::forms::url_encode(name));
-    let printed = site.web(Who::Director, Method::POST, "/s/sidr/director/students/print-cards", Some(&query)).await;
+    let same_origin = [("sec-fetch-site", "same-origin")];
+    let printed = site.web_with(Who::Director, Method::POST, "/s/sidr/director/students/print-cards", &same_origin, Some(&query)).await;
     assert_eq!(printed.status, StatusCode::OK, "{}", printed.body);
     assert!(printed.body.contains("dir=\"rtl\""));
     assert!(printed.body.contains(name));
@@ -319,9 +320,9 @@ async fn student_cards_are_private_audited_and_printable_by_the_office() {
     );
     assert_eq!(count(&site, &records).await, 1);
 
-    let refused = site.web(Who::Amina, Method::POST, "/s/sidr/teacher/students/print-cards", Some(&query)).await;
+    let refused = site.web_with(Who::Amina, Method::POST, "/s/sidr/teacher/students/print-cards", &same_origin, Some(&query)).await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
-    let elsewhere = site.web(Who::NourDirector, Method::POST, "/s/nour/director/students/print-cards", Some(&query)).await;
+    let elsewhere = site.web_with(Who::NourDirector, Method::POST, "/s/nour/director/students/print-cards", &same_origin, Some(&query)).await;
     assert_eq!(elsewhere.status, StatusCode::OK, "{}", elsewhere.body);
     assert!(!elsewhere.body.contains("data:image/svg+xml;base64,"));
 }

@@ -99,7 +99,7 @@ pub async fn scan(req: &Request<'_>, s: &Scan<'_>) -> Result<Receipt, Refusal> {
         Outcome::Closed
     } else if s.student.is_none() {
         Outcome::Invalid
-    } else if let Some(student) = student {
+    } else if student.is_some() {
         match row.try_get::<_, Option<String>>(5)?.as_deref() {
             Some("teacher") => Outcome::AlreadyTaken,
             Some(_) => Outcome::AlreadyRecorded,
