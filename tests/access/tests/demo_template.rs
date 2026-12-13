@@ -180,7 +180,7 @@ async fn the_template_holds_the_content_of_the_data_model() {
     assert_eq!(n("demo_personas", "").await, 7, "seven personas");
     // 020: three pupils with accounts, two checked in, and a guardian who is told.
     assert_eq!(n("memberships", " AND role = 'student' AND account_id IS NOT NULL").await, 4, "the persona, two classmates and the adult learner");
-    assert_eq!(n("attendance_marks", " AND source = 'check_in_phone'").await, 2);
+    assert_eq!(n("attendance_marks", " AND source = 'check_in_card'").await, 2);
     assert_eq!(n("check_in_attempts", "").await, 3);
     assert!(
         n("guardian_links", " AND receives_attendance AND student_id IN (SELECT student_id FROM check_in_attempts WHERE outcome = 'accepted')").await > 0,

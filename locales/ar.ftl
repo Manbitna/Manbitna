@@ -2072,8 +2072,8 @@ attendance-labels-error-key = يمكن تغيير تسمية العلامات ا
 attendance-labels-error-length = التسمية أطول من الحدّ المسموح (٢٤ حرفًا).
 attendance-settings-error-window = مهلة التصحيح من صفر إلى خمسة أيام تدريس.
 attendance-settings-error-grace = مهلة التسجيل بعد نهاية الحصة من صفر إلى ٢٤٠ دقيقة.
-attendance-settings-check-in-title = تسجيل الحضور برمز QR
-attendance-settings-self-check-in = يسجّل الطلاب أصحاب الحسابات حضورهم بمسح رمز الحصة
+attendance-settings-check-in-title = الحضور ببطاقات الطلاب
+attendance-settings-self-check-in = يسجّل المعلّمون والإداريون الحضور بمسح بطاقات الطلاب
 attendance-settings-arrival-notifications = إشعار الأولياء عند تسجيل الوصول
 attendance-settings-check-in-lead = يُقبل المسح قبل بداية الحصة بعدد الدقائق
 attendance-settings-error-check-in-lead = المهلة بين 0 و60 دقيقة.
@@ -2962,35 +2962,19 @@ tuition-home-recent = آخر الدفعات
 tuition-home-open = فتح المتابعة
 
 # 020: the teacher's check-in code
-check-in-show = عرض رمز الحضور
-check-in-hide = إخفاء الرمز
-check-in-hint = يمسح التلاميذ هذا الرمز بتطبيق منبتنا.
-check-in-closed = تسجيل الحضور غير مفتوح الآن.
-check-in-count =
-    { $count ->
-        [zero] لم يسجّل أي تلميذ حضوره
-        [one] تلميذ واحد سجّل حضوره
-        [two] تلميذان سجّلا حضورهما
-        [few] { $n } تلاميذ سجّلوا حضورهم
-        [many] { $n } تلميذًا سجّلوا حضورهم
-       *[other] { $n } تلميذ سجّلوا حضورهم
-    }
 
 # 020: the student's scan
-check-in-scan = تسجيل حضوري
-check-in-again = امسح مرة أخرى
-check-in-sending = جارٍ إرسال تسجيل حضورك…
-check-in-queued = لا يوجد اتصال. حُفظ المسح وسيُرسل تلقائيًا.
-check-in-unavailable = المسح غير متاح على هذا الهاتف. أخبر معلّمك.
-check-in-outcome-accepted = سُجّل حضورك.
-check-in-outcome-already-recorded = حضورك مسجّل من قبل.
-check-in-outcome-already-taken = سجّل معلّمك هذه الحصة من قبل.
-check-in-outcome-not-on-roster = لست في قائمة هذه الحصة.
-check-in-outcome-expired = انتهت صلاحية هذا الرمز. امسح الرمز المعروض الآن.
-check-in-outcome-invalid = هذا ليس رمز حضور لمدرستك.
-check-in-outcome-not-in-charge = لم يعد هذا الرمز صالحًا. اسأل معلّمك.
-check-in-outcome-closed = تسجيل الحضور مغلق لهذه الحصة.
-check-in-outcome-disabled = أوقفت مدرستك تسجيل الحضور من التلاميذ.
+check-in-scan = امسح بطاقة طالب
+check-in-again = امسح البطاقة التالية
+check-in-sending = جارٍ تسجيل الحضور…
+check-in-unavailable = الكاميرا غير متاحة. يمكنك تسجيل الحضور يدويًا.
+check-in-outcome-accepted = سُجّل الحضور.
+check-in-outcome-already-recorded = الحضور مسجّل من قبل.
+check-in-outcome-already-taken = سبق تسجيل حضور هذا الطالب.
+check-in-outcome-not-on-roster = هذا الطالب ليس في قائمة الحضور هذه.
+check-in-outcome-invalid = هذا الرمز لا يطابق بطاقة حضور من مدرستك.
+check-in-outcome-closed = المسح مغلق لسجل الحضور هذا.
+check-in-outcome-disabled = أوقفت المدرسة تسجيل الحضور بالبطاقات.
 
 ## 021: school inventory
 inventory-title = الجرد
@@ -3052,8 +3036,8 @@ tuition-payment-uncertain = لم نتأكد من تسجيل الدفعة. افت
 tuition-payment-check = تحقق من الحساب
 tuition-statement-empty = لا كشف حساب لك: لا رسوم ولا دفعات باسمك.
 register-scope-daily = سجل يومي
-check-in-explain = اطلب من معلّمك أن يعرض رمز الحصة، ثم اضغط «تسجيل حضوري» ووجّه الكاميرا نحوه.
-check-in-when = يُفتح التسجيل قبل بداية الحصة بدقائق ويُغلق عند انتهائها. إن لم يعمل، يسجّل معلّمك حضورك.
+check-in-explain = وجّه الكاميرا إلى رمز بطاقة الطالب.
+check-in-when = يلزم اتصال بالإنترنت لمسح البطاقات. يمكنك تسجيل الحضور يدويًا أيضًا.
 family-today-group = حصة { $group }
 
 ## 023 — Desktop installation
@@ -3084,6 +3068,14 @@ school-install-safari-steps = على ماك بإصدار 14 أو أحدث، اخ
 school-install-launch = ابحث عن اسم المدرسة في قائمة «ابدأ» على ويندوز أو في مجلّد التطبيقات على ماك. ثبّت الأيقونة في شريط المهام أو شريط الأيقونات لفتح المدرسة مباشرةً.
 school-install-shared = على حاسوب مشترك، سجّل الخروج من التطبيق ومن المتصفّح قبل المغادرة. إغلاق النافذة وحده لا يكفي.
 school-install-blocked = إذا تعذّر التثبيت، يمكنك متابعة العمل هنا في المتصفّح.
+attendance-cards-print = طباعة بطاقات الطلاب
+attendance-card-qr = رمز بطاقة الطالب
+attendance-cards-unavailable = طباعة بطاقات الحضور غير متاحة حاليًا.
+register-scanned-flag = سُجّل بالمسح
+
+attendance-card-my = بطاقة حضوري
+attendance-card-show-hint = اعرض هذا الرمز على معلّمك أو إدارة المدرسة.
+attendance-card-not-available = بطاقة حضورك غير متاحة حاليًا.
 
 groups-field-year = السنة الدراسية
 groups-filter-all-years = كل السنوات الدراسية

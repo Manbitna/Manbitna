@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +48,7 @@ val playServicesScanner: CodeScanner = { context, onCode, onUnavailable ->
     }.onFailure { onUnavailable() }
 }
 
-/** The student's check-in (020 FR-005, FR-009): scan, then one sentence saying what happened. */
+/** Scan a student card and show the result for the chosen register (020 FR-001, FR-009). */
 @Composable
 fun CheckInScreen(vm: CheckInViewModel, onBack: () -> Unit, modifier: Modifier = Modifier, scanner: CodeScanner = playServicesScanner) {
     val context = LocalContext.current
@@ -57,7 +56,6 @@ fun CheckInScreen(vm: CheckInViewModel, onBack: () -> Unit, modifier: Modifier =
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    LaunchedEffect(vm) { vm.open() }
     BackHandler(onBack = onBack)
     Column(modifier.fillMaxSize().background(colors.bg)) {
         MbHeaderBand {
@@ -69,16 +67,18 @@ fun CheckInScreen(vm: CheckInViewModel, onBack: () -> Unit, modifier: Modifier =
         Column(Modifier.fillMaxWidth().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
             val state = vm.state
             when (state) {
-                CheckInState.Ready -> Unit
+                CheckInState.Ready -> {
+                    BasicText(stringResource(R.string.check_in_explain), style = type.body.copy(color = colors.fg))
+                    BasicText(stringResource(R.string.check_in_when), style = type.small.copy(color = colors.fg2))
+                }
                 CheckInState.Sending -> {
                     BasicText(stringResource(R.string.check_in_sending), style = type.body.copy(color = colors.fg))
                     MbSkeleton(rows = 1)
                 }
-                CheckInState.Queued -> MbBanner(kind = MbBannerKind.Info, text = stringResource(R.string.check_in_queued))
                 CheckInState.Unavailable -> MbBanner(kind = MbBannerKind.Warning, text = stringResource(R.string.check_in_unavailable))
                 is CheckInState.Failed -> MbBanner(kind = MbBannerKind.Error, text = problemText(state.problem))
                 is CheckInState.Answered -> {
-                    state.groupLabel?.let { BasicText(it, style = type.bodyStrong.copy(color = colors.fg)) }
+                    state.studentName?.let { BasicText(it, style = type.bodyStrong.copy(color = colors.fg)) }
                     val accepted = state.outcome == "accepted" || state.outcome == "already_recorded"
                     MbBanner(kind = if (accepted) MbBannerKind.Info else MbBannerKind.Warning, text = stringResource(outcomeText(state.outcome)))
                 }
@@ -99,8 +99,6 @@ internal fun outcomeText(outcome: String): Int = when (outcome) {
     "already_recorded" -> R.string.check_in_outcome_already_recorded
     "already_taken" -> R.string.check_in_outcome_already_taken
     "not_on_roster" -> R.string.check_in_outcome_not_on_roster
-    "expired" -> R.string.check_in_outcome_expired
-    "not_in_charge" -> R.string.check_in_outcome_not_in_charge
     "closed" -> R.string.check_in_outcome_closed
     "disabled" -> R.string.check_in_outcome_disabled
     else -> R.string.check_in_outcome_invalid

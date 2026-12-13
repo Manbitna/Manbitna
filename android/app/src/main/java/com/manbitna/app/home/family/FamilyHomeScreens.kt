@@ -1,10 +1,6 @@
 package com.manbitna.app.home.family
 
 import com.manbitna.app.ui.components.MbButtonSize
-import com.manbitna.app.checkin.PrefsScanStore
-import com.manbitna.app.checkin.CheckInWorker
-import com.manbitna.app.checkin.CheckInViewModel
-import com.manbitna.app.checkin.CheckInScreen
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.DrawableRes
@@ -187,6 +183,7 @@ fun StudentHomeScreen(
     onOpenProfile: (() -> Unit)? = null,
 ) {
     var ownId by remember(context.membershipId) { mutableStateOf<String?>(null) }
+    var showCard by remember(context.membershipId) { mutableStateOf(false) }
     val load = rememberFamilyData(
         api = api,
         clients = clients,
@@ -199,15 +196,6 @@ fun StudentHomeScreen(
     )
     val data = load.data
     val dial = rememberSchoolDialer()
-    val android = LocalContext.current
-    var checkingIn by rememberSaveable(context.membershipId) { mutableStateOf(false) }
-    if (checkingIn) {
-        val vm = remember(clients, context.membershipId) {
-            CheckInViewModel(clients.attendance, PrefsScanStore(android), context.membershipId, onQueued = { CheckInWorker.schedule(android) })
-        }
-        CheckInScreen(vm, onBack = { checkingIn = false; load.retry() }, modifier = modifier)
-        return
-    }
     FamilyHomeContent(
         data = data.copy(childName = context.personName),
         onSelectChild = {},
@@ -219,9 +207,12 @@ fun StudentHomeScreen(
         onMessageSchool = { onMessageSchool(null) },
         onOpenProfile = onOpenProfile,
         onRetry = load.retry,
-        onCheckIn = { checkingIn = true },
+        onOpenCard = { showCard = true },
         modifier = modifier,
     )
+    if (showCard) {
+        AttendanceCardDialog(clients.attendance, onClose = { showCard = false })
+    }
 }
 
 /** Marker for "the signed-in student's own record" in [rememberFamilyData]. */
@@ -337,8 +328,8 @@ fun FamilyHomeContent(
     onMessageSchool: (() -> Unit)? = null,
     onOpenProfile: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
-    onCheckIn: (() -> Unit)? = null,
     onOpenStatement: (() -> Unit)? = null,
+    onOpenCard: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -355,6 +346,17 @@ fun FamilyHomeContent(
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
         item(key = "band") { FamilyBand(data, onSelectChild, onOpenAccount, onSwitchContext) }
+        onOpenCard?.let { openCard ->
+            item(key = "attendance-card") {
+                MbButton(
+                    text = stringResource(R.string.attendance_card_my),
+                    onClick = openCard,
+                    variant = MbButtonVariant.Tinted,
+                    size = MbButtonSize.Wide,
+                    modifier = Modifier.padding(horizontal = space.s4),
+                )
+            }
+        }
         if (data.unavailable) {
             item(key = "problem") {
                 MbBanner(
@@ -362,22 +364,6 @@ fun FamilyHomeContent(
                     text = stringResource(R.string.android_family_unavailable),
                     actionLabel = stringResource(R.string.sync_retry).takeIf { onRetry != null },
                     onAction = onRetry,
-                    modifier = Modifier.padding(horizontal = space.s4),
-                )
-            }
-        }
-        // 020: only the student's own home offers it.
-        if (onCheckIn != null) {
-            item(key = "check-in") {
-                BasicText(
-                    stringResource(R.string.check_in_explain),
-                    style = type.small.copy(color = colors.fg2),
-                    modifier = Modifier.padding(horizontal = space.s4).padding(bottom = space.s2),
-                )
-                MbButton(
-                    text = stringResource(R.string.check_in_scan),
-                    onClick = onCheckIn,
-                    size = MbButtonSize.Wide,
                     modifier = Modifier.padding(horizontal = space.s4),
                 )
             }

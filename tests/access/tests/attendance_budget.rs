@@ -15,7 +15,6 @@ use db::registers::{self, MarkOpInput, SubmitInput, SyncBatchInput};
 use db::tokio_postgres::config::{Host, SslMode};
 use db::tokio_postgres::{Client, Config, NoTls};
 use domain::attendance::Mark;
-use domain::attendance::check_in::{Code, CodeKind};
 use domain::cover::DecisionKind;
 use seed::ids;
 use seed::scheduling::groups::ids as gid;
@@ -230,16 +229,16 @@ async fn attendance_budget_hot_paths_stay_within_worker_limits() {
     assert!(cover_trips > 0 && cover_trips <= 16, "cover decision round trips {cover_trips} out of (0, 16]");
 }
 
-/// 020 T020 / FR-010: a student's accepted scan, the longest path, stays within 6 round trips.
+/// 020 FR-006: the first accepted scan opens a register and stays within six round trips.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_students_scan_stays_within_six_round_trips() {
+async fn a_card_scan_stays_within_six_round_trips() {
     let Some(db) = start().await else { return };
     // Keep the fixture on the school-local date, with a fixed session and a scan inside it.
     let row = db
         .owner
         .query_one(
             "SELECT ge.group_id, fixture.day, \
-                    (fixture.day + time '01:05') AT TIME ZONE sc.timezone \
+                    (fixture.day + time '01:05') AT TIME ZONE sc.timezone, st.id \
                FROM memberships m \
                JOIN schools sc ON sc.id = m.school_id \
                JOIN students st ON st.school_id = m.school_id AND st.person_id = m.person_id \
@@ -251,6 +250,7 @@ async fn a_students_scan_stays_within_six_round_trips() {
         .await
         .unwrap();
     let (group, date, now): (uuid::Uuid, NaiveDate, chrono::DateTime<Utc>) = (row.get(0), row.get(1), row.get(2));
+    let student = row.get(3);
     let session = new_id();
     db.owner
         .execute(
@@ -263,18 +263,17 @@ async fn a_students_scan_stays_within_six_round_trips() {
 
     let mut wire = WireCounter::connect(db.app_config()).await;
     let trips = wire.trips.clone();
-    let req = act_as(&db, &mut wire.client, Who::Omar).await;
+    let req = act_as(&db, &mut wire.client, Who::Amina).await;
     trips.store(0, Ordering::SeqCst);
     let receipt = db::check_in::scan(
         &req,
         &db::check_in::Scan {
             scan_id: new_id(),
-            code_text: "an authentic printed code",
-            scanned_at: now,
-            now,
-            code: Some(Code { kind: CodeKind::Print, session, teacher: None, step: None, mac: [0; 10] }),
+            session_id: session,
+            code_text: "an authentic student card",
+            student: Some(student),
             available: true,
-            grace_ends_at: &|_| Some(now + Duration::hours(1)),
+            now,
             register_id: new_id(),
             mark_id: new_id(),
             attempt_id: new_id(),

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>تستعمل منبتنا الكاميرا لمسح رمز الحضور الذي يعرضه معلّمك.</string>
+	<string>تستعمل منبتنا الكاميرا لمسح رموز بطاقات الطلاب عند تسجيل الحضور.</string>
 	<key>ManbitnaAPIURL</key>
 	<string>$(MANBITNA_API_URL)</string>
 	<key>CFBundleAllowMixedLocalizations</key>

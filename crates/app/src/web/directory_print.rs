@@ -29,6 +29,35 @@ struct Document {
     next: Option<String>,
     columns: Vec<String>,
     rows: Vec<Vec<String>>,
+    cards: Option<Vec<Card>>,
+}
+
+pub(crate) struct Card {
+    name: String,
+    number: String,
+    image: String,
+}
+
+impl Card {
+    pub fn new(name: String, number: String, code: &str) -> Result<Self, qrcodegen::DataTooLong> {
+        use std::fmt::Write as _;
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+        let qr = crate::check_in::card_qr(code)?;
+        let dimension = qr.size() + 8;
+        let mut svg = format!(
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {dimension} {dimension}' shape-rendering='crispEdges'><rect width='100%' height='100%' fill='white'/><path d='"
+        );
+        for y in 0..qr.size() {
+            for x in 0..qr.size() {
+                if qr.get_module(x, y) {
+                    let _ = write!(svg, "M{} {}h1v1h-1z", x + 4, y + 4);
+                }
+            }
+        }
+        svg.push_str("'/></svg>");
+        let image = format!("data:image/svg+xml;base64,{}", STANDARD.encode(svg));
+        Ok(Self { name, number, image })
+    }
 }
 
 pub(crate) struct Batch {
@@ -39,6 +68,7 @@ pub(crate) struct Batch {
     pub next: Option<String>,
     pub columns: Vec<String>,
     pub rows: Vec<Vec<String>>,
+    pub cards: Option<Vec<Card>>,
 }
 
 pub(crate) async fn prepare(
@@ -61,9 +91,11 @@ pub(crate) async fn prepare(
     } else {
         format!("{}?{filters}", batch.directory)
     };
+    let count = batch.cards.as_ref().map_or(batch.rows.len(), Vec::len);
+    let action = if batch.cards.is_some() { "print-cards" } else { "print" };
     let event = AuditEvent::new("directory.printed", "school", actor.school_id)
         .change("directory", Value::Null, json!(batch.kind))
-        .change("rows", Value::Null, json!(batch.rows.len()));
+        .change("rows", Value::Null, json!(count));
     let doc = Document {
         layout: layout_for_actor(actor, tr, title.clone()),
         tr,
@@ -73,11 +105,12 @@ pub(crate) async fn prepare(
             actor.school.name_latin.as_deref(),
         ),
         back_href,
-        action: format!("{}/print", batch.directory),
+        action: format!("{}/{action}", batch.directory),
         filters: batch.filters,
         next: batch.next,
         columns: batch.columns,
         rows: batch.rows,
+        cards: batch.cards,
     };
     let response = render(StatusCode::OK, &doc, &HeaderMap::new())?;
     audit(&req.tx, &req, req.request_id, &event)
@@ -104,6 +137,7 @@ mod tests {
             filters: vec![("q", "أمينة".into())],
             next: Some("100".into()),
             columns: vec![tr.t("ui-col-name")],
+            cards: None,
             rows: vec![vec!["أمينة بوزيد".into()]],
         };
         let html = document.render().unwrap();

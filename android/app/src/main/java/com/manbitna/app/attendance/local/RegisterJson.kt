@@ -1,7 +1,6 @@
 package com.manbitna.app.attendance.local
 
 import com.manbitna.app.api.AttendanceSessionRef
-import com.manbitna.app.api.CheckInDto
 import com.manbitna.app.api.GroupRef
 import com.manbitna.app.api.MarkLabelsDto
 import com.manbitna.app.api.MarkOpDto
@@ -51,9 +50,6 @@ private data class RosterJ(
 )
 
 @Serializable
-private data class CheckInJ(val key: String, val teacher: String, val opens: String, val closes: String, val serverTime: String)
-
-@Serializable
 private data class ViewJ(
     val session: SessionJ,
     val scope: String,
@@ -71,7 +67,6 @@ private data class ViewJ(
     val correctionWindowEndsAt: String,
     val can: List<Boolean>,
     val serverTime: String,
-    val checkIn: CheckInJ? = null,
 )
 
 @Serializable
@@ -125,7 +120,6 @@ fun encodeRegisterView(v: RegisterViewDto): String = storeJson.encodeToString(
         correctionWindowEndsAt = v.correctionWindowEndsAt,
         can = listOf(v.can.write, v.can.submit, v.can.correct, v.can.release, v.can.submitLate),
         serverTime = v.serverTime,
-        checkIn = v.checkIn?.let { CheckInJ(it.phoneKey, it.teacherMembershipId, it.windowOpensAt, it.windowClosesAt, it.serverTime) },
     ),
 )
 
@@ -147,7 +141,6 @@ fun decodeRegisterView(json: String?): RegisterViewDto? = json?.let {
             correctionWindowEndsAt = j.correctionWindowEndsAt,
             can = RegisterCanDto(j.can[0], j.can[1], j.can[2], j.can[3], j.can[4]),
             serverTime = j.serverTime,
-            checkIn = j.checkIn?.let { CheckInDto(it.key, it.teacher, it.opens, it.closes, it.serverTime) },
         )
     }.getOrNull()
 }

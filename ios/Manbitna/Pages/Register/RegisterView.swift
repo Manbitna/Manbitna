@@ -13,7 +13,7 @@ struct RegisterPage: View {
     let sessionId: String
 
     @State private var model: RegisterModel?
-    @State private var showCode = false
+    @State private var cardScanner: CheckInModel?
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -28,21 +28,23 @@ struct RegisterPage: View {
     var body: some View {
         Group {
             if let model, let register = model.register, register.session.id == sessionId {
-                let canShowCode = register.checkIn != nil && register.status != "submitted"
-                if showCode, canShowCode {
-                    // Reading the register again brings the scanned marks into the list.
-                    ShowCodeView(model: model, register: register) {
-                        showCode = false
-                        Task { await model.open(sessionId) }
-                    }
-                } else {
-                    RegisterContent(
-                        model: model, register: register, context: context,
-                        onShowCode: canShowCode ? { showCode = true } : nil
-                    )
-                }
+                let canScanCards = register.canScanCards == true && register.can.write && model.savedCopyAt == nil
+                RegisterContent(
+                    model: model, register: register, context: context,
+                    onScanCard: canScanCards ? { openCardScanner() } : nil
+                )
             } else {
                 RegisterLoading(model: model, sessionId: sessionId, context: context)
+            }
+        }
+        .fullScreenCover(
+            isPresented: Binding(get: { cardScanner != nil }, set: { if !$0 { cardScanner = nil } }),
+            onDismiss: { Task { await model?.open(sessionId) } }
+        ) {
+            if let cardScanner {
+                NavigationStack {
+                    CheckInView(model: cardScanner, onBack: { self.cardScanner = nil })
+                }
             }
         }
         .task(id: offline.contentRevision) { await model?.open(sessionId) }
@@ -52,6 +54,13 @@ struct RegisterPage: View {
         }
         .onDisappear { model?.screenLeft() }
     }
+    private func openCardScanner() {
+        guard let membershipId = context.app.context?.membershipId else { return }
+        cardScanner = CheckInModel(
+            api: LiveCheckInAPI(api: context.app.api), membershipId: membershipId, sessionId: sessionId
+        )
+    }
+
 }
 
 /// Task frame while the register loads, or with the reason it could not open. When the school refused the
@@ -101,7 +110,7 @@ private struct RegisterContent: View {
     let model: RegisterModel
     let register: RegisterSnapshot
     let context: PageContext
-    let onShowCode: (() -> Void)?
+    let onScanCard: (() -> Void)?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -141,8 +150,8 @@ private struct RegisterContent: View {
             .pullUp(Self.overlap)
             .accessibilityIdentifier("register-progress")
             EndedRoleNotice(offline: context.app.offline, monthNames: school?.monthNames)
-            if let onShowCode {
-                MbButton(l10n.t("check-in-show"), size: .wide, action: onShowCode)
+            if let onScanCard {
+                MbButton(l10n.t("check-in-scan"), size: .wide, action: onScanCard)
                     .padding(.horizontal, Tokens.Space.s4)
                     .padding(.top, Tokens.Space.s3)
                     .accessibilityIdentifier("register-show-code")
@@ -221,7 +230,7 @@ private struct RegisterContent: View {
     @ViewBuilder private func sections(words: MbAttendanceWords, counts: MbMarkCounts) -> some View {
         let first = Array(model.order.prefix(model.unmarkedAtOpen))
         let second = Array(model.order.dropFirst(model.unmarkedAtOpen))
-        let byId = Dictionary(register.roster.map { ($0.studentId, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let byId = Dictionary(register.roster.map { ($0.studentId, $0) }, uniquingKeysWith: { first, _ in first })
         let needsMark = Set(model.missingStudentIds)
         if !first.isEmpty {
             sectionHead(
@@ -239,7 +248,7 @@ private struct RegisterContent: View {
                 }
             }
             ForEach(first, id: \.self) { id in
-                pupilRow(id, name: byId[id] ?? "", words: words, last: id == first.last, needsMark: needsMark.contains(id))
+                pupilRow(id, pupil: byId[id], words: words, last: id == first.last, needsMark: needsMark.contains(id))
             }
         }
         if !second.isEmpty {
@@ -247,7 +256,7 @@ private struct RegisterContent: View {
                 Text(verbatim: l10n.t("register-section-marked-hint")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
             }
             ForEach(second, id: \.self) { id in
-                pupilRow(id, name: byId[id] ?? "", words: words, last: id == second.last, needsMark: needsMark.contains(id))
+                pupilRow(id, pupil: byId[id], words: words, last: id == second.last, needsMark: needsMark.contains(id))
             }
         }
         Color.clear.frame(height: Tokens.Space.s6)
@@ -275,13 +284,18 @@ private struct RegisterContent: View {
         .frame(maxWidth: .infinity, minHeight: Tokens.Size.touchTarget, alignment: .leading)
     }
 
-    @ViewBuilder private func pupilRow(_ id: String, name: String, words: MbAttendanceWords, last: Bool, needsMark: Bool) -> some View {
+    @ViewBuilder private func pupilRow(_ id: String, pupil: RosterPupil?, words: MbAttendanceWords, last: Bool, needsMark: Bool) -> some View {
+        let name = pupil?.name ?? ""
         let mark = model.marks[id]
+        let scanned = pupil?.source?.hasPrefix("check_in_") == true && pupil?.mark == mark
         if register.can.write {
             VStack(alignment: .leading, spacing: 0) {
                 // A tap on the selected mark keeps it: clearing a mark is not a register action (004).
                 MbRegisterRow(studentName: name, mark: mark?.uiMark, words: words, showDivider: !last) { tapped in
                     if let picked = RegisterMark(ui: tapped) { Task { await model.setMark(id, picked) } }
+                }
+                if scanned {
+                    Text(verbatim: l10n.t("register-scanned-flag")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
                 }
                 // The school still needs this pupil's mark before it takes the register (015 FR-025).
                 if needsMark && mark == nil {
@@ -294,6 +308,9 @@ private struct RegisterContent: View {
             MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) {
                 Text(verbatim: name).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
                 MbStatusChip(kind: MbStatusKind(mark: mark?.uiMark), label: words.label(of: mark?.uiMark))
+                if scanned {
+                    MbStatusChip(kind: .neutral, label: l10n.t("register-scanned-flag"))
+                }
                 if model.corrected.contains(id) {
                     MbStatusChip(kind: .neutral, label: l10n.t("register-corrected-flag"))
                 }

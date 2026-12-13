@@ -1,8 +1,11 @@
 {% extends "layouts/base.html" %}
-{% block head %}<script src="/js/directory-print.js" defer></script>{% endblock %}
+{% block head %}
+<script src="/js/directory-print.js" defer></script>
+{% if cards.is_some() %}<link rel="stylesheet" href="/css/student-cards.css">{% endif %}
+{% endblock %}
 {% block content %}
 <div class="page stack directory-print">
-  <header class="stack">
+  <header class="stack{% if cards.is_some() %} no-print{% endif %}">
     <p class="t-body-strong"><bdi>{{ school }}</bdi></p>
     <h1 class="t-heading">{{ title }}</h1>
   </header>
@@ -10,7 +13,22 @@
     <button class="btn" type="button" data-directory-print>{{ tr.t("directory-print-action") }}</button>
     <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
   </div>
-  {% if rows.is_empty() %}
+  {% if let Some(cards) = cards %}
+    {% if cards.is_empty() %}<p>{{ tr.t("directory-print-empty") }}</p>{% else %}
+    <div class="student-card-sheet">
+      {% for card in cards %}
+      <article class="student-card">
+        <div class="student-card-school"><bdi>{{ school }}</bdi></div>
+        <div>
+          <strong><bdi>{{ card.name }}</bdi></strong>
+          <div><bdi>{{ card.number }}</bdi></div>
+        </div>
+        <img src="{{ card.image }}" alt="{{ tr.t("attendance-card-qr") }}">
+      </article>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% else if rows.is_empty() %}
   <p>{{ tr.t("directory-print-empty") }}</p>
   {% else %}
   <table class="table doc-table">

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.checkin.CheckInScreen
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.MyRegisterItemDto
 import com.manbitna.app.api.RegisterViewDto
@@ -233,16 +234,20 @@ fun RegisterScreen(
     val names = remember(reg.roster) { reg.roster.associate { it.studentId to it.name } }
     val receivedAt = vm.lastReceivedAt?.let { clockOf(it, timezone, digits) }
 
-    var showCode by rememberSaveable(sessionId) { mutableStateOf(false) }
-    val canShowCode = reg.checkIn != null && reg.status != "submitted"
-    if (showCode && canShowCode) {
-        // Reading the register again brings the scanned marks into the list.
-        ShowCodeScreen(vm, reg, onHide = { showCode = false; scope.launch { vm.open(sessionId) } }, modifier = modifier)
+    var showScanner by rememberSaveable(sessionId) { mutableStateOf(false) }
+    val canScanCards = reg.canScanCards && reg.can.write && vm.savedCopyAtMs == null
+    if (showScanner && canScanCards) {
+        val scanner = remember(vm, sessionId) { vm.cardScanner(sessionId) }
+        CheckInScreen(
+            scanner,
+            onBack = { showScanner = false; scope.launch { vm.open(sessionId) } },
+            modifier = modifier,
+        )
         return
     }
 
     RegisterContent(
-        onShowCode = if (canShowCode) ({ showCode = true }) else null,
+        onScanCard = if (canScanCards) ({ showScanner = true }) else null,
         reg = reg,
         marks = vm.marks,
         order = order,
@@ -416,7 +421,7 @@ fun RegisterContent(
     modifier: Modifier = Modifier,
     banners: List<RegisterBanner> = emptyList(),
     needsMark: Set<String> = emptySet(),
-    onShowCode: (() -> Unit)? = null,
+    onScanCard: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -486,11 +491,11 @@ fun RegisterContent(
                 modifier = Modifier.padding(horizontal = space.s4).pullUp(PROGRESS_OVERLAP),
             )
         }
-        onShowCode?.let { show ->
-            item(key = "show-code") {
+        onScanCard?.let { scan ->
+            item(key = "scan-card") {
                 MbButton(
-                    text = stringResource(R.string.check_in_show),
-                    onClick = show,
+                    text = stringResource(R.string.check_in_scan),
+                    onClick = scan,
                     variant = MbButtonVariant.Tinted,
                     size = MbButtonSize.Wide,
                     modifier = Modifier.padding(start = space.s4, end = space.s4, top = space.s3),
@@ -536,7 +541,12 @@ fun RegisterContent(
                 }
             }
             items(firstSection, key = { "u-$it" }) { id ->
-                PupilRow(byId.getValue(id).name, id, marks[id], reg, words, onMark, onCorrect, last = id == firstSection.last(), needsMark = id in needsMark)
+                val pupil = byId.getValue(id)
+                PupilRow(
+                    pupil.name, id, marks[id], reg, words, onMark, onCorrect,
+                    last = id == firstSection.last(), needsMark = id in needsMark,
+                    scanned = pupil.source?.startsWith("check_in_") == true && marks[id] == pupil.mark,
+                )
             }
         }
         if (secondSection.isNotEmpty()) {
@@ -546,9 +556,11 @@ fun RegisterContent(
                 }
             }
             items(secondSection, key = { "m-$it" }) { id ->
+                val pupil = byId.getValue(id)
                 PupilRow(
-                    byId.getValue(id).name, id, marks[id], reg, words, onMark, onCorrect,
-                    last = id == secondSection.last(), needsMark = id in needsMark, corrected = byId.getValue(id).corrected,
+                    pupil.name, id, marks[id], reg, words, onMark, onCorrect,
+                    last = id == secondSection.last(), needsMark = id in needsMark, corrected = pupil.corrected,
+                    scanned = pupil.source?.startsWith("check_in_") == true && marks[id] == pupil.mark,
                 )
             }
         }
@@ -606,6 +618,7 @@ private fun PupilRow(
     last: Boolean,
     needsMark: Boolean = false,
     corrected: Boolean = false,
+    scanned: Boolean = false,
 ) {
     val space = LocalMbSpacing.current
     val colors = LocalMbColors.current
@@ -622,6 +635,13 @@ private fun PupilRow(
                 showDivider = !last,
                 modifier = Modifier.padding(horizontal = space.s4),
             )
+            if (scanned) {
+                BasicText(
+                    stringResource(R.string.register_scanned_flag),
+                    modifier = Modifier.padding(horizontal = space.s4),
+                    style = type.caption.copy(color = colors.fg2),
+                )
+            }
             // The school still needs this pupil's mark before it takes the register (015 FR-025).
             if (needsMark && mark == null) {
                 BasicText(
@@ -642,6 +662,9 @@ private fun PupilRow(
         ) {
             BasicText(name, modifier = Modifier.weight(1f).align(Alignment.CenterVertically), style = type.bodyStrong.copy(color = colors.fg))
             MbStatusChip(kind = mark.statusKind(), label = words.labelOf(mark), modifier = Modifier.align(Alignment.CenterVertically))
+            if (scanned) {
+                MbStatusChip(kind = MbStatusKind.Neutral, label = stringResource(R.string.register_scanned_flag))
+            }
             if (corrected) {
                 MbStatusChip(kind = MbStatusKind.Neutral, label = stringResource(R.string.register_corrected_flag), modifier = Modifier.align(Alignment.CenterVertically))
             }

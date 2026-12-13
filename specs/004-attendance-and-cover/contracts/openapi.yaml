@@ -931,14 +931,32 @@ paths:
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/me/attendance-card:
+    get:
+      tags: [registers]
+      operationId: getMyAttendanceCard
+      summary: Show the signed-in student's own attendance card (020 FR-020)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: The student's private QR and card display names.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceCard'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+
   /m/{membershipId}/check-ins:
     post:
       tags: [registers]
       operationId: checkIn
-      summary: A student's scan of a session's check-in code (feature 020, idempotent)
+      summary: Record a student card scan for a register (020, idempotent)
       description: |
-        Student memberships only; any other role gets the uniform 404. Every answered scan is a `200` with
-        an outcome, so a queued offline scan can tell the student what happened. The same `scan_id` with the
+        The current teacher of record or office staff can scan. The same scan ID with the
         same body returns the stored outcome; with another body it is `422 scan_id_reused`.
       parameters:
         - $ref: '#/components/parameters/MembershipId'
@@ -957,11 +975,12 @@ paths:
                 $ref: '#/components/schemas/CheckInResult'
         '401':
           $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
         '404':
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
-
 components:
   securitySchemes:
     bearerAuth:
@@ -1232,26 +1251,6 @@ components:
           type: string
           description: The 003 session status (`withdrawn` sessions are never returned).
           enum: [scheduled, changed, cancelled, taught]
-    CheckInKey:
-      type: object
-      description: Only for the teacher of record while self check-in is open to the school (feature 020).
-      required: [phone_key, teacher_membership_id, window_opens_at, window_closes_at, server_time]
-      properties:
-        phone_key:
-          type: string
-          format: byte
-        teacher_membership_id:
-          type: string
-          format: uuid
-        window_opens_at:
-          type: string
-          format: date-time
-        window_closes_at:
-          type: string
-          format: date-time
-        server_time:
-          type: string
-          format: date-time
     RosterEntry:
       type: object
       required: [student_id, name]
@@ -1275,7 +1274,8 @@ components:
         source:
           type: [string, 'null']
           description: >-
-            `teacher`, `check_in_phone` or `check_in_print` (feature 020); `null` without a mark.
+            `teacher` or `check_in_card` (020). Historical marks may use `check_in_phone` or
+            `check_in_print`. The source is `null` without a mark.
     RegisterSummary:
       type: object
       required: [session_id, status, revision]
@@ -1348,8 +1348,9 @@ components:
             correct: {type: boolean}
             release: {type: boolean}
             submit_late: {type: boolean}
-        check_in:
-          $ref: '#/components/schemas/CheckInKey'
+        can_scan_cards:
+          type: boolean
+          description: The operator is eligible to scan student cards for this register now.
         server_time:
           type: string
           format: date-time
@@ -1390,9 +1391,24 @@ components:
           minLength: 3
           maxLength: 280
           description: Required for a late submission by an administrator or director.
+    AttendanceCard:
+      type: object
+      required: [school_name, student_name, qr_rows]
+      properties:
+        school_name:
+          type: string
+        student_name:
+          type: string
+        qr_rows:
+          type: array
+          description: Square QR module grid. 0 is light and 1 is dark. Draw a four-module quiet zone.
+          items:
+            type: string
+            pattern: '^[01]+$'
+
     CheckInRequest:
       type: object
-      required: [scan_id, code, scanned_at]
+      required: [scan_id, code, session_id]
       properties:
         scan_id:
           type: string
@@ -1400,9 +1416,9 @@ components:
         code:
           type: string
           maxLength: 256
-        scanned_at:
+        session_id:
           type: string
-          format: date-time
+          format: uuid
 
     CheckInResult:
       type: object
@@ -1410,19 +1426,10 @@ components:
       properties:
         outcome:
           type: string
-          enum: [accepted, already_recorded, already_taken, not_on_roster, expired, invalid, not_in_charge, closed, disabled]
-        session:
-          $ref: '#/components/schemas/CheckInSession'
-
-    CheckInSession:
-      type: object
-      required: [group_label, starts_at]
-      properties:
-        group_label:
+          enum: [accepted, already_recorded, already_taken, not_on_roster, invalid, closed, disabled]
+        student_name:
           type: string
-        starts_at:
-          type: string
-          format: date-time
+          description: The pupil on this register for accepted or already marked attendance.
 
     SyncRequest:
       type: object
@@ -2229,7 +2236,7 @@ components:
           description: School-local time.
         self_check_in:
           type: boolean
-          description: Students with an account scan the session's code (feature 020).
+          description: Eligible staff scan school-issued student cards (feature 020).
         arrival_notifications:
           type: boolean
           description: Flagged guardians are told when a scan is accepted (feature 020).
@@ -2266,7 +2273,7 @@ components:
           format: time
         self_check_in:
           type: boolean
-          description: Students with an account scan the session's code (feature 020).
+          description: Eligible staff scan school-issued student cards (feature 020).
         arrival_notifications:
           type: boolean
           description: Flagged guardians are told when a scan is accepted (feature 020).
