@@ -15,7 +15,6 @@ use db::registers::{self, MarkOpInput, SubmitInput, SyncBatchInput};
 use db::tokio_postgres::config::{Host, SslMode};
 use db::tokio_postgres::{Client, Config, NoTls};
 use domain::attendance::Mark;
-use domain::attendance::check_in::{Code, CodeKind};
 use domain::cover::DecisionKind;
 use seed::ids;
 use seed::scheduling::groups::ids as gid;
@@ -230,15 +229,15 @@ async fn attendance_budget_hot_paths_stay_within_worker_limits() {
     assert!(cover_trips > 0 && cover_trips <= 16, "cover decision round trips {cover_trips} out of (0, 16]");
 }
 
-/// 020 T020: a student's accepted scan, the longest path, stays within 6 round trips.
+/// 020 FR-006: the first accepted scan opens a register and stays within six round trips.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_students_scan_stays_within_six_round_trips() {
+async fn a_card_scan_stays_within_six_round_trips() {
     let Some(db) = start().await else { return };
     let row = db
         .owner
         .query_one(
             "SELECT ge.group_id, (now() AT TIME ZONE 'Africa/Algiers')::date, \
-                    date_trunc('minute', now() AT TIME ZONE 'Africa/Algiers')::time \
+                    date_trunc('minute', now() AT TIME ZONE 'Africa/Algiers')::time, st.id \
                FROM memberships m \
                JOIN students st ON st.school_id = m.school_id AND st.person_id = m.person_id \
                JOIN group_enrolments ge ON ge.school_id = st.school_id AND ge.student_id = st.id AND ge.ends_on IS NULL \
@@ -248,8 +247,10 @@ async fn a_students_scan_stays_within_six_round_trips() {
         .await
         .unwrap();
     let (group, date, time): (uuid::Uuid, NaiveDate, chrono::NaiveTime) = (row.get(0), row.get(1), row.get(2));
+    let student = row.get(3);
     let session = new_id();
-    let end = time.overflowing_add_signed(Duration::minutes(30)).0.max(time);
+    let (end, overflow) = time.overflowing_add_signed(Duration::minutes(30));
+    let end = if overflow == 0 { end } else { chrono::NaiveTime::from_hms_opt(23, 59, 59).unwrap() };
     db.owner
         .execute(
             "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
@@ -261,19 +262,18 @@ async fn a_students_scan_stays_within_six_round_trips() {
 
     let mut wire = WireCounter::connect(db.app_config()).await;
     let trips = wire.trips.clone();
-    let req = act_as(&db, &mut wire.client, Who::Omar).await;
+    let req = act_as(&db, &mut wire.client, Who::Amina).await;
     trips.store(0, Ordering::SeqCst);
     let now = Utc::now();
     let receipt = db::check_in::scan(
         &req,
         &db::check_in::Scan {
             scan_id: new_id(),
-            code_text: "an authentic printed code",
-            scanned_at: now,
-            now,
-            code: Some(Code { kind: CodeKind::Print, session, teacher: None, step: None, mac: [0; 10] }),
+            session_id: session,
+            code_text: "an authentic student card",
+            student: Some(student),
             available: true,
-            grace_ends_at: &|_| Some(now + Duration::hours(1)),
+            now,
             register_id: new_id(),
             mark_id: new_id(),
             attempt_id: new_id(),

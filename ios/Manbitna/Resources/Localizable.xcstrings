@@ -15025,6 +15025,29 @@
         }
       }
     },
+    "email-invitation-app-store" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تطبيق منبتنا لآيفون متاح على App Store."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna for iPhone is available on the App Store."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna pour iPhone est disponible sur l’App Store."
+          }
+        }
+      }
+    },
     "email-invitation-body" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15044,6 +15067,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ vous invite à rejoindre Manbitna en tant que %2$@. Ouvrez le lien suivant pour accepter l'invitation."
+          }
+        }
+      }
+    },
+    "email-invitation-both-stores" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تطبيق منبتنا للهواتف متاح على Google Play وApp Store."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna for phones is available on Google Play and the App Store."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna pour mobile est disponible sur Google Play et l’App Store."
           }
         }
       }
@@ -15131,6 +15177,29 @@
         }
       }
     },
+    "email-invitation-google-play" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تطبيق منبتنا لهواتف أندرويد متاح على Google Play."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna for Android is available on Google Play."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna pour Android est disponible sur Google Play."
+          }
+        }
+      }
+    },
     "email-invitation-greeting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15173,6 +15242,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si vous n'attendiez pas cette invitation, ignorez ce message."
+          }
+        }
+      }
+    },
+    "email-invitation-install" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد تفعيل حسابك، يمكنك تثبيت تطبيق المدرسة على حاسوبك لفتحها من الأيقونة دون الحاجة إلى تذكّر عنوان الموقع."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After activating your account, you can install the school app on your computer and open it from its icon without remembering the web address."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après avoir activé votre compte, vous pouvez installer l’application de l’école sur votre ordinateur pour y accéder depuis son icône sans mémoriser l’adresse du site."
           }
         }
       }
@@ -41619,6 +41711,29 @@
         }
       }
     },
+    "register-scanned-flag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سُجّل بالمسح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanned"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte scannée"
+          }
+        }
+      }
+    },
     "register-scope-daily" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41684,29 +41799,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registre de séance"
-          }
-        }
-      }
-    },
-    "register-scanned-flag" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سُجّل بالمسح"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scanned"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carte scannée"
           }
         }
       }
@@ -43961,6 +44053,512 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Semaine précédente"
+          }
+        }
+      }
+    },
+    "school-install-action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تثبيت التطبيق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer l’application"
+          }
+        }
+      }
+    },
+    "school-install-blocked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا تعذّر التثبيت، يمكنك متابعة العمل هنا في المتصفّح."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If installation is unavailable, you can keep working here in the browser."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si l’installation est indisponible, vous pouvez continuer à travailler ici dans le navigateur."
+          }
+        }
+      }
+    },
+    "school-install-browser" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر متصفّحك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose your browser"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez votre navigateur"
+          }
+        }
+      }
+    },
+    "school-install-chrome" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جوجل كروم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Chrome"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Chrome"
+          }
+        }
+      }
+    },
+    "school-install-chrome-steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح قائمة المتصفّح، ثم «البثّ والحفظ والمشاركة». اختر تثبيت الصفحة كتطبيق وأكّد التثبيت."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the browser menu, then Cast, save and share. Choose Install page as app and confirm."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez le menu du navigateur, puis « Caster, enregistrer et partager ». Choisissez d’installer la page en tant qu’application et confirmez."
+          }
+        }
+      }
+    },
+    "school-install-edge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مايكروسوفت إيدج"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microsoft Edge"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microsoft Edge"
+          }
+        }
+      }
+    },
+    "school-install-edge-steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح قائمة المتصفّح، ثم «المزيد من الأدوات»، ثم «التطبيقات». اختر تثبيت هذا الموقع كتطبيق وأكّد التثبيت."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the browser menu, then More tools and Apps. Choose Install this site as an app and confirm."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez le menu du navigateur, puis « Autres outils » et « Applications ». Choisissez d’installer ce site en tant qu’application et confirmez."
+          }
+        }
+      }
+    },
+    "school-install-help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خطوات التثبيت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installation steps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étapes d’installation"
+          }
+        }
+      }
+    },
+    "school-install-intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ثبّت التطبيق على حاسوبك لفتح المدرسة من أيقونتها دون كتابة عنوان الموقع."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install the app on this computer to open your school from its icon without typing a web address."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installez l’application sur cet ordinateur pour ouvrir votre école depuis son icône sans saisir d’adresse."
+          }
+        }
+      }
+    },
+    "school-install-later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لاحقًا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        }
+      }
+    },
+    "school-install-launch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث عن اسم المدرسة في قائمة «ابدأ» على ويندوز أو في مجلّد التطبيقات على ماك. ثبّت الأيقونة في شريط المهام أو شريط الأيقونات لفتح المدرسة مباشرةً."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find the school by name in Start on Windows or Applications on Mac. Pin the icon to the taskbar or Dock for easy access."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrouvez votre école par son nom dans le menu Démarrer de Windows ou dans le dossier Applications du Mac. Épinglez son icône à la barre des tâches ou au Dock."
+          }
+        }
+      }
+    },
+    "school-install-safari" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سفاري على ماك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safari on Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safari sur Mac"
+          }
+        }
+      }
+    },
+    "school-install-safari-steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على ماك بإصدار 14 أو أحدث، اختر «ملف» ثم «إضافة إلى شريط الأيقونات» وأكّد الإضافة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On macOS 14 or later, choose File, then Add to Dock and confirm."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous macOS 14 ou version ultérieure, ouvrez « Fichier », puis « Ajouter au Dock » et confirmez."
+          }
+        }
+      }
+    },
+    "school-install-shared" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على حاسوب مشترك، سجّل الخروج من التطبيق ومن المتصفّح قبل المغادرة. إغلاق النافذة وحده لا يكفي."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a shared computer, sign out of both the app and the browser before leaving. Closing the window alone is not enough."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur un ordinateur partagé, déconnectez-vous de l’application et du navigateur avant de partir. Fermer la fenêtre ne suffit pas."
+          }
+        }
+      }
+    },
+    "school-install-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح مدرستك بضغطة واحدة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open your school in one click"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez votre école en un clic"
+          }
+        }
+      }
+    },
+    "school-native-android" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل من Google Play"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get it on Google Play"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger sur Google Play"
+          }
+        }
+      }
+    },
+    "school-native-android-soon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قريبًا على Google Play"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon to Google Play"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bientôt sur Google Play"
+          }
+        }
+      }
+    },
+    "school-native-intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد تثبيت التطبيق، سجّل الدخول بالبريد الإلكتروني نفسه للوصول إلى مدرستك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After installing, sign in with the same email address to access your school."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après l’installation, connectez-vous avec la même adresse e-mail pour retrouver votre école."
+          }
+        }
+      }
+    },
+    "school-native-iphone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل من App Store"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download on the App Store"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger sur l’App Store"
+          }
+        }
+      }
+    },
+    "school-native-iphone-soon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قريبًا على App Store"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon to the App Store"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bientôt sur l’App Store"
+          }
+        }
+      }
+    },
+    "school-native-preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتاح التطبيق قريبًا. يمكنك متابعة العمل في المتصفّح الآن."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon. You can keep using your browser for now."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’application sera bientôt disponible. Vous pouvez continuer dans votre navigateur."
+          }
+        }
+      }
+    },
+    "school-native-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تطبيق منبتنا لهاتفك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna for your phone"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna sur votre téléphone"
           }
         }
       }

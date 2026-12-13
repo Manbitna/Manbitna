@@ -11,19 +11,22 @@
     <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
   </div>
   {% if let Some(cards) = cards %}
-    {% if cards.is_empty() %}<p>{{ tr.t("directory-print-empty") }}</p>{% endif %}
-    <div class="attendance-cards">
-      {% for card in cards %}
-      <div class="attendance-card">
-        <div>
-          <div><bdi>{{ school }}</bdi></div>
-          <strong><bdi>{{ card.name }}</bdi></strong>
-          <div><bdi>{{ card.number }}</bdi></div>
-        </div>
-        <img src="{{ card.image }}" width="120" height="120" alt="{{ tr.t("attendance-card-qr") }}">
-      </div>
-      {% endfor %}
-    </div>
+    {% if cards.is_empty() %}<p>{{ tr.t("directory-print-empty") }}</p>{% else %}
+    <table class="table doc-table">
+      <tbody>
+        {% for card in cards %}
+        <tr>
+          <td>
+            <div><bdi>{{ school }}</bdi></div>
+            <strong><bdi>{{ card.name }}</bdi></strong>
+            <div><bdi>{{ card.number }}</bdi></div>
+          </td>
+          <td><img src="{{ card.image }}" width="96" height="96" alt="{{ tr.t("attendance-card-qr") }}"></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
   {% else if rows.is_empty() %}
   <p>{{ tr.t("directory-print-empty") }}</p>
   {% else %}

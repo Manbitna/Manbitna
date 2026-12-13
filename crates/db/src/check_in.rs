@@ -118,13 +118,6 @@ pub async fn scan(req: &Request<'_>, s: &Scan<'_>) -> Result<Receipt, Refusal> {
                     ).await?;
                     s.register_id
                 };
-                req.tx.execute_typed(
-                    "INSERT INTO attendance_marks \
-                         (id, school_id, register_id, student_id, mark, marked_by, marked_at, batch_id, source) \
-                     VALUES ($1, (SELECT app.current_school_id()), $2, $3, 'present', $4, $5, $6, 'check_in_card')",
-                    &[(&s.mark_id, Type::UUID), (&register, Type::UUID), (&student, Type::UUID),
-                      (&membership, Type::UUID), (&s.now, Type::TIMESTAMPTZ), (&s.scan_id, Type::UUID)],
-                ).await?;
                 register_id = Some(register);
                 Outcome::Accepted
             }
@@ -134,14 +127,20 @@ pub async fn scan(req: &Request<'_>, s: &Scan<'_>) -> Result<Receipt, Refusal> {
     };
 
     let text = outcome.as_str();
+    let mark_id = (outcome == Outcome::Accepted).then_some(s.mark_id);
     let logged = req.tx.execute_typed(
-        "INSERT INTO check_in_attempts (id, school_id, scan_id, membership_id, student_id, session_id, register_id, \
+        "WITH mark AS ( \
+             INSERT INTO attendance_marks \
+                 (id, school_id, register_id, student_id, mark, marked_by, marked_at, batch_id, source) \
+             SELECT $10, (SELECT app.current_school_id()), $6, $4, 'present', $3, $7, $2, 'check_in_card' \
+              WHERE $10::uuid IS NOT NULL) \
+         INSERT INTO check_in_attempts (id, school_id, scan_id, membership_id, student_id, session_id, register_id, \
                 code_kind, scanned_at, received_at, outcome, request_hash) \
          VALUES ($1, (SELECT app.current_school_id()), $2, $3, $4, $5, $6, 'card', $7, $7, $8::text::check_in_outcome, $9) \
          ON CONFLICT (school_id, scan_id) DO NOTHING",
         &[(&s.attempt_id, Type::UUID), (&s.scan_id, Type::UUID), (&membership, Type::UUID),
           (&student, Type::UUID), (&s.session_id, Type::UUID), (&register_id, Type::UUID),
-          (&s.now, Type::TIMESTAMPTZ), (&text, Type::TEXT), (&hash, Type::BYTEA)],
+          (&s.now, Type::TIMESTAMPTZ), (&text, Type::TEXT), (&hash, Type::BYTEA), (&mark_id, Type::UUID)],
     ).await?;
     if logged == 0 {
         // A concurrent request for another session claimed this ID. Reject and roll back the mark.

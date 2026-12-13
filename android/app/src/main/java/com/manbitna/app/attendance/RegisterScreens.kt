@@ -541,7 +541,12 @@ fun RegisterContent(
                 }
             }
             items(firstSection, key = { "u-$it" }) { id ->
-                PupilRow(byId.getValue(id).name, id, marks[id], reg, words, onMark, onCorrect, last = id == firstSection.last(), needsMark = id in needsMark)
+                val pupil = byId.getValue(id)
+                PupilRow(
+                    pupil.name, id, marks[id], reg, words, onMark, onCorrect,
+                    last = id == firstSection.last(), needsMark = id in needsMark,
+                    scanned = pupil.source?.startsWith("check_in_") == true && marks[id] == pupil.mark,
+                )
             }
         }
         if (secondSection.isNotEmpty()) {
