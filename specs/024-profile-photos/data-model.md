@@ -6,7 +6,7 @@
 |---|---|
 | `school_id` | Derived from established request context. Tenant isolation is enforced by forced RLS. |
 | `person_id` | Composite reference to the person in the same school. Shared across that person's eligible records and memberships within the school. |
-| `revision` | Server-issued UUID. Never reused. |
+| `id` | Server-issued revision UUID. Never reused. Exposed as `revision` on image URLs. |
 | `present` | True for adds and replacements. A clear event has no object. The object key is derived from school, person and revision. |
 | `position` | Database identity used to order a person's changes even when timestamps match. |
 | `actor_id` | Membership in that same school. |

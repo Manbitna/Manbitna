@@ -308,7 +308,7 @@ async fn student_cards_are_private_audited_and_printable_by_the_office() {
     let name = "عمر الشريف";
     let revision = new_id();
     let photos = site.db.owner.execute(
-        "INSERT INTO public.profile_photo_revisions (school_id, person_id, revision, present, actor_id, reason)
+        "INSERT INTO public.profile_photo_revisions (school_id, person_id, id, present, actor_id, reason)
          SELECT school_id, person_id, $1, true, $2, 'profile_update'
          FROM public.students WHERE school_id = $3 AND id = $4",
         &[&revision, &Who::Director.membership(), &ids::SIDR, &seed::students::ids::STUDENT_OMAR],

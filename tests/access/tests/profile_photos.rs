@@ -38,7 +38,7 @@ async fn photo_revisions_are_attributable_and_invisible_to_other_schools() {
     append(&req, sidr.student_person, remove, Change::ProfileRemove).await.unwrap();
     assert_eq!(current(&req, sidr.student_person).await.unwrap(), None);
     let rows = req.tx.query(
-        "SELECT revision, actor_id, reason FROM profile_photo_revisions ORDER BY position",
+        "SELECT id, actor_id, reason FROM profile_photo_revisions ORDER BY position",
         &[],
     ).await.unwrap();
     let observed: Vec<_> = rows.iter().map(|row| (
@@ -54,5 +54,5 @@ async fn photo_revisions_are_attributable_and_invisible_to_other_schools() {
     let count: i64 = app.query_one("SELECT count(*) FROM profile_photo_revisions", &[]).await.unwrap().get(0);
     assert_eq!(count, 0, "rows require verified request context");
     let req = db.act_as(&mut app, actor).await;
-    assert!(req.tx.execute("DELETE FROM profile_photo_revisions WHERE revision = $1", &[&first]).await.is_err());
+    assert!(req.tx.execute("DELETE FROM profile_photo_revisions WHERE id = $1", &[&first]).await.is_err());
 }

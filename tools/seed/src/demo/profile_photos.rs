@@ -13,7 +13,7 @@ pub async fn write(tx: &Transaction<'_>, rows: &Rows) -> crate::Result<()> {
     for (index, person) in [teacher_person, student.person].into_iter().enumerate() {
         let revision = Uuid::from_u128(0x0194_0000_0000_7000_8000_0000_0000_0900 + index as u128);
         tx.execute(
-            "INSERT INTO profile_photo_revisions (school_id, person_id, revision, present, actor_id, reason)
+            "INSERT INTO profile_photo_revisions (school_id, person_id, id, present, actor_id, reason)
              VALUES ($1, $2, $3, true, $4, 'demo_sample')",
             &[&SCHOOL, &person, &revision, &director],
         ).await?;

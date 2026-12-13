@@ -9,7 +9,7 @@ use crate::{Result, context::Request};
 
 /// Join the current revision when a statement already loads an authorised subject as `s`.
 pub(crate) const STUDENT_MEDIA_JOIN: &str = "LEFT JOIN LATERAL (
-    SELECT CASE WHEN present THEN revision END AS revision, reason = 'demo_sample' AS sample
+    SELECT CASE WHEN present THEN id END AS revision, reason = 'demo_sample' AS sample
     FROM public.profile_photo_revisions
     WHERE school_id = s.school_id AND person_id = s.person_id
     ORDER BY position DESC LIMIT 1
@@ -44,7 +44,7 @@ pub async fn current(req: &Request<'_>, person: Uuid) -> Result<Option<Uuid>> {
 pub async fn current_media(req: &Request<'_>, person: Uuid) -> Result<Option<(Uuid, bool)>> {
     let rows = req.tx
         .query_typed(
-            "SELECT revision, present, reason = 'demo_sample'
+            "SELECT id, present, reason = 'demo_sample'
                FROM profile_photo_revisions
               WHERE school_id = app.current_school_id() AND person_id = $1
               ORDER BY position DESC LIMIT 1",
@@ -62,8 +62,8 @@ pub async fn current_media(req: &Request<'_>, person: Uuid) -> Result<Option<(Uu
 /// Resolve an already authorised print batch in one statement.
 pub async fn current_many(req: &Request<'_>, people: &[Uuid]) -> Result<HashMap<Uuid, Uuid>> {
     let rows = req.tx.query_typed(
-        "SELECT person_id, revision FROM (
-            SELECT DISTINCT ON (person_id) person_id, revision, present
+        "SELECT person_id, id FROM (
+            SELECT DISTINCT ON (person_id) person_id, id, present
             FROM profile_photo_revisions
             WHERE school_id = app.current_school_id() AND person_id = ANY($1)
             ORDER BY person_id, position DESC
@@ -94,7 +94,7 @@ pub async fn append(req: &Request<'_>, person: Uuid, revision: Uuid, change: Cha
     let present = !matches!(change, Change::ProfileRemove);
     req.tx
         .query_typed(
-            "INSERT INTO profile_photo_revisions (school_id, person_id, revision, present, actor_id, reason)
+            "INSERT INTO profile_photo_revisions (school_id, person_id, id, present, actor_id, reason)
              VALUES (app.current_school_id(), $1, $2, $3, $4, $5)",
             &[
                 (&person, Type::UUID),

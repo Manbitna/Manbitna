@@ -5,7 +5,7 @@
 //! become a role that can.
 
 use access_tests::{
-    ACTIVE_MEMBERSHIPS, DEMO_GLOBAL_TABLES, DEMO_TENANT_TABLES, GLOBAL_TABLES, TENANT_TABLES, TIMETABLE_TABLES, TestDb,
+    ACTIVE_MEMBERSHIPS, DEMO_GLOBAL_TABLES, DEMO_TENANT_TABLES, GLOBAL_TABLES, PROFILE_PHOTO_TABLES, TENANT_TABLES, TIMETABLE_TABLES, TestDb,
     inbox::INBOX_TABLES, new_id, sqlstate,
 };
 use seed::ids;
@@ -93,6 +93,7 @@ async fn every_table_is_tenant_scoped_or_unreachable() {
             .chain(access_tests::attendance::ATTENDANCE_TABLES.iter())
             .chain(INBOX_TABLES.iter())
             .chain(access_tests::tuition::TUITION_TABLES.iter())
+            .chain(PROFILE_PHOTO_TABLES.iter())
             .chain(demo_tenant.iter())
             .find(|(t, _)| t == table);
         let global = GLOBAL_TABLES.contains(&table.as_str()) || demo_global.contains(&table.as_str());
@@ -136,6 +137,7 @@ async fn every_table_is_tenant_scoped_or_unreachable() {
         .chain(access_tests::attendance::ATTENDANCE_TABLES.iter())
         .chain(INBOX_TABLES.iter())
         .chain(access_tests::tuition::TUITION_TABLES.iter())
+        .chain(PROFILE_PHOTO_TABLES.iter())
     {
         assert!(tables.iter().any(|t| t == table), "tenant table `{table}` is missing");
     }
