@@ -23,6 +23,7 @@ struct Document {
     tr: Translator,
     title: String,
     school: String,
+    card_design: String,
     back_href: String,
     action: String,
     filters: Vec<(&'static str, String)>,
@@ -35,12 +36,13 @@ struct Document {
 pub(crate) struct Card {
     name: String,
     number: String,
+    birth_date: String,
     image: String,
     photo: Option<String>,
 }
 
 impl Card {
-    pub fn new(name: String, number: String, code: &str, photo: Option<String>) -> Result<Self, qrcodegen::DataTooLong> {
+    pub fn new(name: String, number: String, birth_date: String, code: &str, photo: Option<String>) -> Result<Self, qrcodegen::DataTooLong> {
         use std::fmt::Write as _;
         use base64::{Engine as _, engine::general_purpose::STANDARD};
         let qr = crate::check_in::card_qr(code)?;
@@ -57,7 +59,7 @@ impl Card {
         }
         svg.push_str("'/></svg>");
         let image = format!("data:image/svg+xml;base64,{}", STANDARD.encode(svg));
-        Ok(Self { name, number, image, photo })
+        Ok(Self { name, number, birth_date, image, photo })
     }
 }
 
@@ -97,6 +99,8 @@ pub(crate) async fn prepare(
     let event = AuditEvent::new("directory.printed", "school", actor.school_id)
         .change("directory", Value::Null, json!(batch.kind))
         .change("rows", Value::Null, json!(count));
+    let card_design = batch.filters.iter().find(|(key, _)| *key == "card_design")
+        .map_or("band", |(_, value)| value.as_str()).to_owned();
     let doc = Document {
         layout: layout_for_actor(actor, tr, title.clone()),
         tr,
@@ -105,6 +109,7 @@ pub(crate) async fn prepare(
             Some(&actor.school.name_ar),
             actor.school.name_latin.as_deref(),
         ),
+        card_design,
         back_href,
         action: format!("{}/{action}", batch.directory),
         filters: batch.filters,
@@ -133,6 +138,7 @@ mod tests {
             tr,
             title: tr.t("teachers-directory-title"),
             school: "مدرسة السدر".into(),
+            card_design: "band".into(),
             back_href: "/s/sidr/director/office/staff".into(),
             action: "/s/sidr/director/office/staff/print".into(),
             filters: vec![("q", "أمينة".into())],
