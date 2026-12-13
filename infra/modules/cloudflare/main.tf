@@ -91,6 +91,27 @@ resource "cloudflare_r2_bucket" "logos" {
   location   = var.r2_location
 }
 
+# 024 FR-007. Access goes through the Worker binding and school profile authorisation.
+resource "cloudflare_r2_bucket" "profile_photos" {
+  account_id = var.account_id
+  name       = "${local.name_prefix}-profile-photos"
+  location   = var.r2_location
+}
+
+resource "cloudflare_r2_bucket_lifecycle" "demo_profile_photos" {
+  count       = var.environment == "demo" ? 1 : 0
+  account_id  = var.account_id
+  bucket_name = cloudflare_r2_bucket.profile_photos.name
+  rules = [{
+    id         = "expire-demo-profile-photos"
+    enabled    = true
+    conditions = { prefix = "" }
+    delete_objects_transition = {
+      condition = { type = "Age", max_age = 604800 }
+    }
+  }]
+}
+
 resource "cloudflare_r2_bucket" "exports" {
   account_id = var.account_id
   name       = "${local.name_prefix}-exports"

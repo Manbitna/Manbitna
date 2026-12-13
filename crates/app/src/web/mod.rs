@@ -51,6 +51,7 @@ pub fn routes() -> Router<Config> {
         .merge(invitations::routes())
         .merge(ops::routes())
         .merge(logos::routes())
+        .merge(crate::profile_photos::web_routes())
         .merge(install::routes())
         .merge(well_known::routes())
         .merge(home::routes())

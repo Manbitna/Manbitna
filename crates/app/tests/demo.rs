@@ -75,6 +75,7 @@ async fn site_with(settings: Settings) -> Option<Site> {
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(NoQueue), Quota::default()),
+        profile_photos: Some(Arc::new(MemoryLogoStore::default())),
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),

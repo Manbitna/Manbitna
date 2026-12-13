@@ -186,7 +186,12 @@ data class TeacherOfRecordDto(
 /** The teacher's key for this session's changing code (feature 020), sent only to the teacher of record. */
 data class CheckInResultDto(val outcome: String, val studentName: String? = null)
 
-data class AttendanceCardDto(val schoolName: String, val studentName: String, val qrRows: List<String>)
+data class AttendanceCardDto(
+    val schoolName: String,
+    val studentName: String,
+    val qrRows: List<String>,
+    val photo: String? = null,
+)
 
 data class RegisterViewDto(
     val session: AttendanceSessionRef,

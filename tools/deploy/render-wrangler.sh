@@ -67,23 +67,27 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
       compatibility_date: $d.compatibility_date,
       workers_dev: false,
       preview_urls: false,
-      routes: [ { pattern: $d.worker_hostname, custom_domain: true } ]
+      routes: ([ { pattern: $d.worker_hostname, custom_domain: true } ]
         + (if $d.school_host_route != null then [{
             pattern: $d.school_host_route.pattern,
             zone_id: $d.school_host_route.zone_id
-          }] else [] end),
-      vars: {
+          }] else [] end)),
+      vars: ({
         ENVIRONMENT: $d.environment,
         APP_ORIGIN: $d.app_origin
-      } + (if $d.school_host_route != null then { SCHOOL_HOSTS_ENABLED: "true" } else {} end),
+      } + (if $d.school_host_route != null then { SCHOOL_HOSTS_ENABLED: "true" } else {} end)),
       hyperdrive: [ { binding: "DB", id: $d.hyperdrive_id } ],
-      r2_buckets: [ { binding: "LOGOS", bucket_name: $d.logos_bucket } ],
+      r2_buckets: ([ { binding: "LOGOS", bucket_name: $d.logos_bucket } ]
+        + (if $d.profile_photos_bucket != null then [{
+            binding: "PROFILE_PHOTOS",
+            bucket_name: $d.profile_photos_bucket
+          }] else [] end)),
       queues: {
-        producers: (if $d.email_queue != null then [{ binding: "EMAIL_QUEUE", queue: $d.email_queue }] else [] end) + [
+        producers: ((if $d.email_queue != null then [{ binding: "EMAIL_QUEUE", queue: $d.email_queue }] else [] end) + [
           { binding: "TIMETABLE_QUEUE", queue: $d.timetable_queue },
           { binding: "EVENTS_QUEUE", queue: $d.events_queue }
-        ],
-        consumers: (if $d.email_queue != null then [{
+        ]),
+        consumers: ((if $d.email_queue != null then [{
             queue: $d.email_queue,
             max_batch_size: $d.email_consumer.max_batch_size,
             max_concurrency: $d.email_consumer.max_concurrency,
@@ -103,7 +107,7 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
           max_concurrency: $d.events_consumer.max_concurrency,
           max_retries: $d.events_consumer.max_retries,
           dead_letter_queue: $d.events_dlq
-        }] else [] end)
+        }] else [] end))
       },
       triggers: { crons: $d.cron_schedules },
       assets: { directory: $assets },

@@ -306,6 +306,14 @@ async fn a_teachers_mark_beats_a_self_recorded_one_even_when_it_is_older() {
 async fn student_cards_are_private_audited_and_printable_by_the_office() {
     let Some(site) = AttendanceSite::start().await else { return };
     let name = "عمر الشريف";
+    let revision = new_id();
+    let photos = site.db.owner.execute(
+        "INSERT INTO public.profile_photo_revisions (school_id, person_id, id, present, actor_id, reason)
+         SELECT school_id, person_id, $1, true, $2, 'profile_update'
+         FROM public.students WHERE school_id = $3 AND id = $4",
+        &[&revision, &Who::Director.membership(), &ids::SIDR, &seed::students::ids::STUDENT_OMAR],
+    ).await.unwrap();
+    assert_eq!(photos, 1);
     let query = format!("q={}", app::forms::url_encode(name));
     let same_origin = [("sec-fetch-site", "same-origin")];
     let printed = site.web_with(Who::Director, Method::POST, "/s/sidr/director/students/print-cards", &same_origin, Some(&query)).await;
@@ -313,6 +321,9 @@ async fn student_cards_are_private_audited_and_printable_by_the_office() {
     assert!(printed.body.contains("dir=\"rtl\""));
     assert!(printed.body.contains(name));
     assert!(printed.body.contains("data:image/svg+xml;base64,"));
+    assert!(printed.body.contains("class=\"student-card-photo\""));
+    assert!(printed.body.contains(&format!("?revision={revision}")));
+    assert!(printed.body.contains("class=\"student-card-code\""));
     assert_eq!(printed.headers["cache-control"], "no-store");
     let records = format!(
         "SELECT count(*) FROM audit_events WHERE school_id = '{}' AND actor_membership_id = '{}' AND action = 'directory.printed'",
@@ -325,6 +336,7 @@ async fn student_cards_are_private_audited_and_printable_by_the_office() {
     let elsewhere = site.web_with(Who::NourDirector, Method::POST, "/s/nour/director/students/print-cards", &same_origin, Some(&query)).await;
     assert_eq!(elsewhere.status, StatusCode::OK, "{}", elsewhere.body);
     assert!(!elsewhere.body.contains("data:image/svg+xml;base64,"));
+    assert!(!elsewhere.body.contains(&revision.to_string()));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -226,6 +226,7 @@ struct InvitationCreate {
     grants: Vec<String>,
     starts_on: Option<String>,
     ends_on: Option<String>,
+    photo: Option<String>,
 }
 
 fn day(auth: &Auth, tr: i18n::Translator, field: &str, text: &Option<String>) -> Result<Option<NaiveDate>, Problem> {
@@ -273,9 +274,17 @@ async fn add_invitation(
         ends_on: day(&auth, tr, "ends_on", &input.ends_on)?,
     };
     let now_ms = (config.now_ms)();
+    let photo = crate::profile_photos::decode_json(input.photo.as_deref(), &auth)?;
+    if photo.is_some() && !crate::profile_photos::eligible_role(role) {
+        return Err(crate::profile_photos::invalid(&auth));
+    }
     let sent = invite(&req, &invite_input, &services.settings.app_origin, now_ms)
         .await
         .map_err(|e| invite_problem(&auth, tr, e))?;
+    if let Some(photo) = photo {
+        crate::profile_photos::set(&req, &auth, &services, input.person_id, photo,
+            db::profile_photos::Change::Invitation, now_ms).await?;
+    }
     req.commit().await.map_err(|e| auth.internal(e))?;
     let record = dispatch(&db, conn, &services.invitations, sent, now_ms)
         .await

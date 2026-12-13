@@ -40,6 +40,7 @@ pub mod inbox;
 pub mod names;
 pub mod people;
 pub mod personas;
+mod profile_photos;
 pub mod rng;
 pub mod school;
 pub mod timetable;
@@ -47,7 +48,7 @@ pub mod tuition;
 pub mod inventory;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 12;
+pub const VERSION: i32 = 13;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -471,6 +472,7 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     groups::write(tx, r).await?;
     timetable::write(tx, r).await?;
     personas::write(tx, r).await?;
+    profile_photos::write(tx, r).await?;
     // Feature 004: the registers need the sessions the timetable materialised, and the template's system context.
     attendance::write(tx, r).await?;
     inbox::write(tx, r).await?;

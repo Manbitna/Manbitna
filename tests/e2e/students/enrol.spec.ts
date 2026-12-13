@@ -85,11 +85,16 @@ test('the form in Nour: Arabic-Indic digits, and no number field without contact
 test('V1 and V2: a name with diacritics survives the round trip and the record shows the guardians in order', async ({ page }, info) => {
   await page.context().addCookies(sidrCookies);
   await page.goto(SIDR_NEW);
-  const name = `مُحَمَّد أَمِينٌ ${info.project.name === 'phone' ? 'الهَاتِف' : 'السَّطْح'}`;
-  await fillStudent(page, name, info.project.name === 'phone' ? '2014-04-04' : '2013-03-03');
+  const phone = info.project.name === 'phone';
+  // A later failure retries the entire serial group against the already populated database.
+  const attempt = info.retry ? ` إعادة ${info.retry}` : '';
+  const name = `مُحَمَّد أَمِينٌ ${phone ? 'الهَاتِف' : 'السَّطْح'}${attempt}`;
+  const suffix = 1 + Number(!phone) + info.retry * 2;
+  const guardianPhone = `0555 90 00 ${String(suffix).padStart(2, '0')}`.replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
+  await fillStudent(page, name, phone ? '2014-04-04' : '2013-03-03');
   await page.fill('#g0_name_ar', 'هُدَى الجَزَائِرِي');
   await page.locator('#g0_relationship').selectOption('mother');
-  await page.fill('#g0_phone', info.project.name === 'phone' ? '٠٥٥٥ ٩٠ ٠٠ ٠١' : '٠٥٥٥ ٩٠ ٠٠ ٠٢');
+  await page.fill('#g0_phone', guardianPhone);
   await page.fill('#g1_name_ar', 'عُمَر الجَزَائِرِي');
   await page.locator('#g1_relationship').selectOption('father');
   await page.getByLabel('الدافع').nth(1).check();

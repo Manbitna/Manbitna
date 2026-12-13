@@ -26,6 +26,12 @@ class HttpStudentsApi(
 
     private fun enc(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
 
+    override fun updateStudentPhoto(membershipId: String, studentId: String, photo: String?): ApiResult<Unit> {
+        val path = "/m/${enc(membershipId)}/profile-photos/student/${enc(studentId)}"
+        return if (photo == null) request("DELETE", path) { Unit }
+        else request("PUT", path, JSONObject().put("photo", photo)) { Unit }
+    }
+
     private fun queryString(vararg pairs: Pair<String, String?>): String {
         val parts = pairs.mapNotNull { (k, v) -> v?.takeIf { it.isNotEmpty() }?.let { "$k=${enc(it)}" } }
         return if (parts.isEmpty()) "" else "?" + parts.joinToString("&")
@@ -107,6 +113,7 @@ class HttpStudentsApi(
             put("status", request.status.wire)
             request.enrolledOn?.takeIf { it.isNotBlank() }?.let { put("enrolled_on", it) }
             put("guardians", JSONArray().apply { request.guardians.forEach { put(encodeAttach(it)) } })
+            request.photo?.let { put("photo", it) }
             request.confirmations?.takeIf { !it.isEmpty() }?.let { put("confirmations", encodeConfirmations(it)) }
         }
         return request("POST", "/m/$membershipId/students", json) { parseStudentDetail(JSONObject(it)) }
@@ -600,6 +607,7 @@ class HttpStudentsApi(
             )
         } ?: StudentPermissions(),
         warnings = o.optJSONArray("warnings").toStringList(),
+        photo = o.optNullableString("photo"),
     )
 
     private fun parseHistoryEvent(o: JSONObject): HistoryEvent = HistoryEvent(
@@ -726,6 +734,7 @@ class HttpStudentsApi(
         status = StudentStatus.fromWire(o.optNullableString("status")) ?: StudentStatus.Enrolled,
         relationship = Relationship.fromWire(o.optNullableString("relationship")),
         groups = o.optJSONArray("groups").mapObjects(::parseGroupEnrolment),
+        photo = o.optNullableString("photo"),
     )
 
     private fun JSONObject.optNullableString(key: String): String? =

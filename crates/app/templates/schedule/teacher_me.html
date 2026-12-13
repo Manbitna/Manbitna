@@ -5,8 +5,10 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
+{% import "components/profile_photo.html" as portrait %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
+{{ portrait::avatar(photo_name, photo) }}
 <p class="t-small">{{ tr.t("staff-me-help") }}</p>
 <section class="stack" aria-labelledby="facts-h" data-testid="staff-facts">
   <h2 class="t-heading" id="facts-h">{{ title }}</h2>

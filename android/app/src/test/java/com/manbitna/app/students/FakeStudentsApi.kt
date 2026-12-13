@@ -33,6 +33,7 @@ import com.manbitna.api.students.StudentsApi
 
 /** Minimal programmable test double for [StudentsApi] used across 002 ViewModel tests. */
 open class FakeStudentsApi : StudentsApi {
+    override fun updateStudentPhoto(membershipId: String, studentId: String, photo: String?): ApiResult<Unit> = unimplemented()
     private fun unimplemented(): ApiResult<Nothing> =
         ApiResult.Err(ApiProblem(title = "unimplemented", status = 500, code = "unimplemented"))
 

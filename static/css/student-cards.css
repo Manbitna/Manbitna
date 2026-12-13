@@ -26,9 +26,22 @@
   grid-column: 1 / -1;
 }
 
-.student-card img {
+.student-card-code {
   inline-size: 28mm;
   block-size: 28mm;
+}
+
+.student-card-photo {
+  display: block;
+  inline-size: 15mm;
+  block-size: 15mm;
+  object-fit: cover;
+  border-radius: 2mm;
+  margin-block-end: 1mm;
+}
+
+.student-card-photo[hidden] {
+  display: none;
 }
 
 @media screen {

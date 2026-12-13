@@ -96,6 +96,7 @@ enum Admin {
         var grants: [String]
         var startsOn: String?
         var endsOn: String?
+        var photo: String? = nil
     }
 }
 
@@ -183,7 +184,7 @@ struct LiveAdminService: AdminService {
             guard let role = Wire.Role(rawValue: request.role) else { throw APIError.transport(.unrecognized) }
             let body = Wire.InvitationCreate(
                 personId: request.personId, role: role, grants: request.grants.compactMap(Wire.Permission.init(rawValue:)),
-                startsOn: request.startsOn, endsOn: request.endsOn
+                startsOn: request.startsOn, endsOn: request.endsOn, photo: request.photo
             )
             return Admin.Invitation(try await client.createInvitation(path: .init(membershipId: membershipId), body: .json(body)).created.body.json)
         }

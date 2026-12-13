@@ -651,6 +651,7 @@ async fn create(
     State(config): State<Config>,
     Extension(db): Extension<Db>,
     Extension(services): Extension<Services>,
+    headers: HeaderMap,
     body: Bytes,
 ) -> Response {
     let started = (config.now_ms)();
@@ -661,7 +662,11 @@ async fn create(
         phases.push((phase, now.saturating_sub(previous)));
         previous = now;
     };
-    let result = create_staff(&auth, &config, &db, &services, body, &mut mark).await;
+    let (form, photo) = match crate::profile_photos::form(&headers, &body, &auth) {
+        Ok(fields) => fields,
+        Err(problem) => return problem.into_response(),
+    };
+    let result = create_staff(&auth, &config, &db, &services, form, photo, &mut mark).await;
     let mut response = result.unwrap_or_else(IntoResponse::into_response);
     if response.status().is_server_error() || previous.saturating_sub(started) >= 1_000 {
         response.extensions_mut().insert(StaffSaveTiming(phases));
@@ -674,7 +679,8 @@ async fn create_staff(
     config: &Config,
     db: &Db,
     services: &Services,
-    body: Bytes,
+    form: Form,
+    photo: Option<Vec<u8>>,
     mark: &mut (impl FnMut(&'static str) + Send),
 ) -> Result<Response, Problem> {
     let lease = db.lease().await;
@@ -684,7 +690,6 @@ async fn create_staff(
     mark("begin");
     let req = entered?;
     allow(auth, &req.actor, Action::ManageStaff)?;
-    let form = Form::parse(&body);
     let requested = form.text("access_role");
     if !requested.is_empty() {
         allow(auth, &req.actor, Action::ManageInvitations)?;
@@ -710,7 +715,7 @@ async fn create_staff(
         let row = staff::create(&req, now_ms, id, &staff_form).await?;
         if let Some(role) = role {
             let input = InviteInput { person_id: row.person_id, role, grants: Vec::new(), starts_on: None, ends_on: None };
-            invite(&req, &input, &services.settings.app_origin, now_ms).await.map(Some).map_err(|error| {
+            invite(&req, &input, &services.settings.app_origin, now_ms).await.map(|sent| (row.person_id, Some(sent))).map_err(|error| {
                 let Some((field, key)) = invite_error_message(&error) else {
                     return Refused::Internal(error.to_string());
                 };
@@ -723,11 +728,11 @@ async fn create_staff(
                 Refused::Invalid(BTreeMap::from([(field, key)]))
             })
         } else {
-            Ok(None)
+            Ok((row.person_id, None))
         }
     }.await;
     mark("save");
-    let sent = match attempt {
+    let (person_id, sent) = match attempt {
         Ok(sent) => sent,
         Err(Refused::Internal(cause)) => return Err(auth.internal(cause)),
         Err(Refused::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
@@ -740,6 +745,10 @@ async fn create_staff(
             return response;
         }
     };
+    if let Some(photo) = photo {
+        crate::profile_photos::set(&req, auth, services, person_id, photo,
+            db::profile_photos::Change::StaffCreation, now_ms).await?;
+    }
     let tr = crate::page::translator_for_actor(&req.actor);
     let committed = req.commit().await;
     mark("commit");
@@ -796,6 +805,8 @@ pub struct ContactForm {
 struct DetailPage {
     layout: Layout,
     tr: Translator,
+    photo: Option<String>,
+    photo_action: String,
     shell: Shell,
     title: String,
     no_actions: Vec<HeaderAction>,
@@ -900,6 +911,9 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     Ok(DetailPage {
         layout,
         tr,
+        photo: crate::profile_photos::photo_url(req, crate::profile_photos::Subject::Staff(id), row.person_id)
+            .await.map_err(|e| auth.internal(e))?,
+        photo_action: crate::profile_photos::photo_path(actor, crate::profile_photos::Subject::Staff(id)),
         shell,
         title: row.name(),
         // 019 FR-001: a teacher's week (teacher of record, cover marked), from their page.

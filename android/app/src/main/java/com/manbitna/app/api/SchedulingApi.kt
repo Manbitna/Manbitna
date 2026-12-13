@@ -31,7 +31,8 @@ interface SchedulingApi {
     suspend fun listStaff(q: String? = null, kind: String? = null, directory: StaffDirectory? = null): List<StaffSummary>
     suspend fun getStaff(id: String): StaffDetail
     suspend fun getMyStaff(): StaffDetail
-    suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean = false): StaffDetail
+    suspend fun updateStaffPhoto(id: String, photo: String?) { error("Unavailable") }
+    suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean = false, photo: String? = null): StaffDetail
     suspend fun endStaff(id: String, effectiveOn: String, reason: String): StaffEndResult
     suspend fun replaceAvailability(id: String, windows: List<AvailabilityWindow>): List<AvailabilityWindow>
     suspend fun setStaffContact(id: String, phone: String, reason: String): StaffContact
@@ -284,7 +285,12 @@ class HttpSchedulingApi(
     override suspend fun getMyStaff(): StaffDetail =
         parseStaffDetail(JSONObject(request("GET", "/my/staff")))
 
-    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean): StaffDetail =
+    override suspend fun updateStaffPhoto(id: String, photo: String?) {
+        val path = "/profile-photos/staff/${URLEncoder.encode(id, "UTF-8")}"
+        if (photo == null) request("DELETE", path) else request("PUT", path, JSONObject().put("photo", photo))
+    }
+
+    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean, photo: String?): StaffDetail =
         parseStaffDetail(
             JSONObject(
                 request(
@@ -298,6 +304,7 @@ class HttpSchedulingApi(
                         .apply {
                             if (!title.isNullOrBlank()) put("title", title)
                             if (!endsOn.isNullOrBlank()) put("ends_on", endsOn)
+                            if (photo != null) put("photo", photo)
                         },
                 ),
             ),
@@ -809,6 +816,7 @@ private fun parseStaffDetail(o: JSONObject) = StaffDetail(
     assignments = o.optJSONArray("assignments")?.mapObjects(::parseAssignment).orEmpty(),
     availability = o.optJSONArray("availability")?.mapObjects(::parseWindow).orEmpty(),
     contact = if (o.has("contact") && !o.isNull("contact")) parseContact(o.getJSONObject("contact")) else null,
+    photo = o.optNullableString("photo"),
 )
 
 private fun parseGroupSummary(o: JSONObject) = GroupSummary(

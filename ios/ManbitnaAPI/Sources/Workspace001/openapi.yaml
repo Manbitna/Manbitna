@@ -1463,6 +1463,9 @@ components:
           type: string
           format: date
           description: Exclusive end of the membership window, the first day without the role (half-open, like `Membership.ends_on`). Omitted means open-ended. Must be after `starts_on`.
+        photo:
+          type: string
+          description: Optional base64 JPEG portrait (024 FR-002).
     EndMembership:
       type: object
       required: [ends_on, reason]

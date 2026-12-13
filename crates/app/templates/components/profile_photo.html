@@ -1,0 +1,28 @@
+{% macro avatar(name, photo) %}
+<span class="avatar profile-avatar" aria-hidden="true">
+  {% if let Some(initial) = name.chars().next() %}{{ initial }}{% endif %}
+  {% if let Some(url) = photo %}<img src="{{ url }}" width="64" height="64" alt="">{% endif %}
+</span>
+{% endmacro %}
+
+{% macro picker(tr, required=false) %}
+<label class="stack">
+  <span>{{ tr.t("profile-photo-optional") }}</span>
+  <input type="file" name="photo" accept="image/*" data-profile-photo{% if required %} required{% endif %}
+         data-invalid="{{ tr.t("profile-photo-invalid") }}">
+</label>
+{% endmacro %}
+
+{% macro editor(tr, action, photo) %}
+<div class="stack">
+  <form method="post" action="{{ action }}" enctype="multipart/form-data" class="stack">
+    {{ picker(tr, true) }}
+    <button class="btn" data-variant="secondary" type="submit">{{ tr.t("profile-photo-save") }}</button>
+  </form>
+  {% if photo.is_some() %}
+  <form method="post" action="{{ action }}">
+    <button class="btn" data-variant="secondary" type="submit" name="remove" value="1">{{ tr.t("profile-photo-remove") }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endmacro %}

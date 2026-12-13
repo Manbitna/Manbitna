@@ -307,6 +307,7 @@ data class InvitationCreate(
     val grants: List<String> = emptyList(),
     @SerialName("starts_on") val startsOn: String? = null,
     @SerialName("ends_on") val endsOn: String? = null,
+    val photo: String? = null,
 )
 
 @Serializable

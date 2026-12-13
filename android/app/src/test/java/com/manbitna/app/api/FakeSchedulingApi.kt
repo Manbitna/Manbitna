@@ -111,7 +111,7 @@ open class FakeSchedulingApi : SchedulingApi {
     }
     override suspend fun getStaff(id: String): StaffDetail { failIfSet("getStaff"); return staffDetails.getValue(id) }
     override suspend fun getMyStaff(): StaffDetail { failIfSet("getMyStaff"); return myStaff ?: error("myStaff not set") }
-    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean): StaffDetail {
+    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean, photo: String?): StaffDetail {
         failIfSet("createStaff")
         val id = nextId("st")
         val detail = StaffDetail(id, nextId("p"), nameAr, kind, title, startsOn, endsOn, null, false, emptyList(), emptyList(), emptyList(), null)

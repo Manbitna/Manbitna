@@ -60,10 +60,10 @@ final class StaffModel: Failing {
     }
 
     /// The id of the staff member created, nil when the school refused (the failure says why).
-    func create(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?) async -> String? {
+    func create(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, photo: String? = nil) async -> String? {
         var created: Sched.StaffRecord?
         let ok = await attempt {
-            let record = try await service.createStaff(nameAr: nameAr, kind: kind, title: title, startsOn: startsOn, endsOn: endsOn, teaching: directoryFilter == .teachers)
+            let record = try await service.createStaff(nameAr: nameAr, kind: kind, title: title, startsOn: startsOn, endsOn: endsOn, teaching: directoryFilter == .teachers, photo: photo)
             created = record
             detail = record
             draftAvailability = record.availability

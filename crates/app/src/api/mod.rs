@@ -49,6 +49,7 @@ pub fn routes() -> Router<Config> {
         .merge(auth::routes())
         .merge(context::routes())
         .merge(family::routes())
+        .merge(crate::profile_photos::api_routes())
         .merge(admin::routes())
         .merge(students::routes())
         .merge(calendar::routes())

@@ -37,6 +37,8 @@ pub fn routes() -> Router<Config> {
 #[template(path = "schedule/teacher_me.html")]
 #[allow(dead_code)]
 struct MePage {
+    photo: Option<String>,
+    photo_name: String,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -68,6 +70,9 @@ async fn me(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(d
     let fmt = SchoolFormat::new(&actor.school, tr);
     let order = domain::calendar::week_order(&actor.school.weekend_days, &[1, 2, 3, 4, 5, 6, 7]);
     let page = MePage {
+        photo: crate::profile_photos::photo_url(&req, crate::profile_photos::Subject::Staff(detail.row.id), detail.row.person_id)
+            .await.map_err(|e| auth.internal(e))?,
+        photo_name: detail.row.name(),
         layout,
         tr,
         shell,

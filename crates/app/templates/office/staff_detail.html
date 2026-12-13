@@ -12,9 +12,12 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% import "components/profile_photo.html" as portrait %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% if manage %}<script src="/js/profile-photo.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ portrait::avatar(title, photo) }}
+{% if manage %}{{ portrait::editor(tr, photo_action, photo) }}{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = invite_recovery %}
   {% if invite_recovery_href.is_empty() %}{{ fb::banner("warning", text) }}

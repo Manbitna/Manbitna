@@ -17,6 +17,7 @@ struct StudentRecordPage: View {
     @State private var adding: StudentAddGuardianRequest?
     @State private var statusTarget: StudentSchemas.StudentStatus?
     @State private var moveFailure: StudentFailure?
+    @State private var photoFailure: APIError?
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var digits
@@ -29,7 +30,17 @@ struct StudentRecordPage: View {
                 header
                 if let failure, detail == nil { MbBanner(kind: .error, text: failure.message(l10n)).padding(Tokens.Space.s4) }
                 if failure == nil && detail == nil { MbSkeleton().padding(Tokens.Space.s4) }
-                if let current = detail { content(current) }
+                if let current = detail {
+                    MbProfilePortrait(name: current.displayName, photo: current.photo).padding(.horizontal, Tokens.Space.s4)
+                    if let photoFailure {
+                        MbBanner(kind: .error, text: photoFailure.userMessage(l10n)).padding(.horizontal, Tokens.Space.s4)
+                    }
+                    if tab == "overview", current.permissions.canEdit {
+                        MbProfilePhotoEditor(hasPhoto: current.photo != nil, save: updatePhoto)
+                            .padding(.horizontal, Tokens.Space.s4)
+                    }
+                    content(current)
+                }
             }
         }
         .background(theme.colors.bg)
@@ -85,6 +96,19 @@ struct StudentRecordPage: View {
                     statusTarget = nil
                 }
             }
+        }
+    }
+
+    private func updatePhoto(_ photo: String?) async -> Bool {
+        photoFailure = nil
+        do {
+            try await page.app.api.updateProfilePhoto(membershipId: page.membershipId, subject: .student, id: studentId, jpeg: photo)
+            await load()
+            return true
+        } catch {
+            photoFailure = error
+            page.app.noteFailure(error)
+            return false
         }
     }
 

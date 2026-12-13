@@ -88,6 +88,9 @@ pub const TIMETABLE_TABLES: [(&str, &str); 5] = [
     ("session_changes", "school_id"),
 ];
 
+/// Feature 024's tenant data. The photo suite supplies its own revisions.
+pub const PROFILE_PHOTO_TABLES: [(&str, &str); 1] = [("profile_photo_revisions", "school_id")];
+
 /// Every tenant table of feature 003, seeded or not.
 pub const ALL_003_TABLES: [&str; 15] = [
     "academic_years",

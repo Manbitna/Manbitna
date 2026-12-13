@@ -68,6 +68,7 @@ pub mod numbers;
 pub mod operator;
 pub mod outbox;
 pub mod persons;
+pub mod profile_photos;
 pub mod registers;
 pub mod relationships;
 pub mod search;

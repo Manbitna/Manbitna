@@ -87,7 +87,7 @@ extension FamilyProfile {
                 return FamilyGroupMembership(
                     groupLabel: label, programmeName: group.programmeName ?? "", startsOn: start, endsOn: group.endsOn
                 )
-            }
+            }, photo: profile.photo
         )
     }
 }

@@ -145,6 +145,9 @@ fn profile_json_with_groups(record: &db::students::Record, birth_sex: bool, rela
         out["relationship"] = json!(r);
     }
     out["groups"] = groups;
+    if let Some((revision, _)) = record.photo {
+        out["photo_revision"] = json!(revision);
+    }
     out
 }
 
@@ -155,7 +158,7 @@ async fn profile_json(req: &db::context::Request<'_>, record: &db::students::Rec
 
 /// `GET /children/{studentId}`: a linked child's profile. 403 without a current link (the same answer
 /// for a sibling, another payer's child and an id that does not exist), so nothing is discoverable.
-async fn child(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn child(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
     let student_id = params.get("studentId").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -169,12 +172,15 @@ async fn child(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<Hash
         Err(crate::family::Refusal::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
     };
     let relationship = child.relationship.as_ref().map(|c| c.relationship.as_str());
-    let body = profile_json_with_groups(&child.record, child.birth_sex, relationship, child.groups);
+    let mut body = profile_json_with_groups(&child.record, child.birth_sex, relationship, child.groups);
+    if let Some(photo) = crate::profile_photos::inline_media(&req.actor, &services, child.record.person_id, child.record.photo).await {
+        body["photo"] = json!(photo);
+    }
     Ok(reply(StatusCode::OK, &body))
 }
 
 /// `GET /me/student`: the student's own profile. 403 for any other role.
-async fn own_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn own_profile(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if req.actor.role != Role::Student {
@@ -183,6 +189,9 @@ async fn own_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Respons
     let Some(own) = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    let body = profile_json(&req, &own.record, own.birth_sex, None).await.map_err(|e| auth.internal(e))?;
+    let mut body = profile_json(&req, &own.record, own.birth_sex, None).await.map_err(|e| auth.internal(e))?;
+    if let Some(photo) = crate::profile_photos::inline_media(&req.actor, &services, own.record.person_id, own.record.photo).await {
+        body["photo"] = json!(photo);
+    }
     Ok(reply(StatusCode::OK, &body))
 }

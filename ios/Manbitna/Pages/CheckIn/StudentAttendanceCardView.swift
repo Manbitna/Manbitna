@@ -1,5 +1,6 @@
 import Attendance004
 import SwiftUI
+import UIKit
 
 struct StudentAttendanceCardView: View {
     let api: API
@@ -18,6 +19,13 @@ struct StudentAttendanceCardView: View {
                 VStack(spacing: Tokens.Space.s3) {
                     if let card {
                         Text(verbatim: card.schoolName).mbText(theme.type.body)
+                        if let photo = card.photo, let bytes = Data(base64Encoded: photo), let portrait = UIImage(data: bytes) {
+                            Image(uiImage: portrait)
+                                .resizable().scaledToFill()
+                                .frame(width: 56, height: 56)
+                                .clipShape(Circle())
+                                .accessibilityHidden(true)
+                        }
                         Text(verbatim: card.studentName).mbText(theme.type.bodyStrong)
                         qr(card.qrRows)
                         Text(verbatim: l10n.t("attendance-card-show-hint"))

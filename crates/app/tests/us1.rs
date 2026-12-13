@@ -79,6 +79,7 @@ async fn site_at(code_limiter: Arc<dyn RateLimiter>, origin: WebOrigin) -> Optio
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
+        profile_photos: Some(Arc::new(MemoryLogoStore::default())),
         logos: logos.clone(),
         code_limiter,
         background: Arc::new(Inline),

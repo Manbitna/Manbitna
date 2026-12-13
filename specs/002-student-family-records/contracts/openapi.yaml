@@ -1313,6 +1313,9 @@ components:
             $ref: '#/components/schemas/GuardianAttach'
         confirmations:
           $ref: '#/components/schemas/Confirmations'
+        photo:
+          type: string
+          description: Optional base64 JPEG portrait (024 FR-002).
     StudentUpdate:
       type: object
       description: Only the fields sent are changed.
@@ -1583,6 +1586,13 @@ components:
             items:
               type: string
             description: Advisory codes, e.g. `dob_implausible` or `email_in_use` (a guardian email already used by another person was not stored).
+        photo_revision:
+          type: string
+          format: uuid
+          description: Optional current portrait revision (024 FR-001).
+        photo:
+          type: string
+          description: Optional base64 JPEG portrait (024 FR-001).
     HistoryEvent:
       type: object
       required:
@@ -2373,3 +2383,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GroupEnrolmentSummary'
+        photo_revision:
+          type: string
+          format: uuid
+          description: Optional current portrait revision (024 FR-001).
+        photo:
+          type: string
+          description: Optional base64 JPEG portrait (024 FR-001).

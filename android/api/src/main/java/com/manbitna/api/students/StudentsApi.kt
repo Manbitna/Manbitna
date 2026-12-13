@@ -17,6 +17,7 @@ interface StudentsApi {
 
     fun enrolStudent(membershipId: String, request: StudentCreate): ApiResult<StudentDetail>
     fun getStudent(membershipId: String, studentId: String): ApiResult<StudentDetail>
+    fun updateStudentPhoto(membershipId: String, studentId: String, photo: String?): ApiResult<Unit>
     fun updateStudent(membershipId: String, studentId: String, request: StudentUpdate): ApiResult<StudentDetail>
     fun changeStudentStatus(membershipId: String, studentId: String, request: StatusChange): ApiResult<StudentDetail>
     fun getStudentHistory(

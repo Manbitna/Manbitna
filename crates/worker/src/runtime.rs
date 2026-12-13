@@ -152,6 +152,13 @@ pub fn demo_settings(env: &Env) -> app::demo::Settings {
 /// Everything handlers need besides the database. A demo build has no email queue and no provider
 /// secret (feature 010 FR-012, research R6): what it would send is stored in the copy's demo mailbox
 /// through a connection of its own, because a request holds its own while it queues an invitation.
+fn profile_photos(env: &Env) -> Option<Arc<dyn app::services::LogoStore>> {
+    // Code deployments can precede the infrastructure apply in an existing environment.
+    env.bucket("PROFILE_PHOTOS")
+        .ok()
+        .map(|bucket| Arc::new(R2Logos::new(bucket)) as Arc<dyn app::services::LogoStore>)
+}
+
 #[cfg(feature = "demo")]
 pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services> {
     let (mailer, invitations, inbox) = app::demo::mailer::outbound(db(env)?, now_ms);
@@ -161,6 +168,7 @@ pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services
         inbox: Some(inbox),
         invitations,
         logos: Arc::new(R2Logos::new(env.bucket("LOGOS")?)),
+        profile_photos: profile_photos(env),
         code_limiter: Arc::new(BindingLimiter::new(env.rate_limiter("CODE_LIMITER")?)),
         background: Arc::new(crate::adapters::WaitUntil::new(ctx)),
     })
@@ -178,6 +186,7 @@ pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services
             Quota::default(),
         ),
         logos: Arc::new(R2Logos::new(env.bucket("LOGOS")?)),
+        profile_photos: profile_photos(env),
         code_limiter: Arc::new(BindingLimiter::new(env.rate_limiter("CODE_LIMITER")?)),
         background: Arc::new(crate::adapters::WaitUntil::new(ctx)),
     })

@@ -481,6 +481,7 @@ pub struct ChildProfileRow {
 /// Reads the child's record, the guardian's current link flags and the child's group enrolments in
 /// one statement, guarded by the active guardian link on `on`.
 pub async fn child_profile(tx: &impl GenericClient, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> Result<Option<ChildProfileRow>> {
+    use crate::profile_photos::STUDENT_MEDIA_JOIN;
     let sql = format!(
         "SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.sex::text, s.date_of_birth, \
                 s.adult_learner, s.status::text, s.status_since, s.created_at, \
@@ -495,11 +496,12 @@ pub async fn child_profile(tx: &impl GenericClient, person_id: Uuid, student_id:
                     JOIN public.groups gr ON gr.school_id = e.school_id AND gr.id = e.group_id \
                     JOIN public.programmes pr ON pr.school_id = gr.school_id AND pr.id = gr.programme_id \
                     WHERE e.school_id = s.school_id AND e.student_id = s.id \
-                ), '[]'::jsonb) \
+                ), '[]'::jsonb), CASE WHEN l.verified_at IS NOT NULL THEN photo.revision END, photo.sample \
            FROM public.guardian_links l \
            JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
            JOIN public.students s ON s.school_id = l.school_id AND s.id = l.student_id \
            JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+           {STUDENT_MEDIA_JOIN} \
           WHERE l.school_id = (SELECT app.current_school_id()) \
             AND g.person_id = $1 AND l.student_id = $2 AND {} \
           ORDER BY l.priority, l.starts_on, l.id LIMIT 1",
@@ -527,6 +529,7 @@ pub async fn child_profile(tx: &impl GenericClient, person_id: Uuid, student_id:
         status_since: r.try_get(9)?,
         created_at: r.try_get(10)?,
         account: None,
+        photo: crate::profile_photos::media_columns(r, 16, 17)?,
     };
     let link = LinkedChild {
         student_id: record.student_id,

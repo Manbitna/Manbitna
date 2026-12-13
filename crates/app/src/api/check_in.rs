@@ -46,11 +46,15 @@ async fn own_card(
     let qr_rows: Vec<String> = (0..qr.size()).map(|y| {
         (0..qr.size()).map(|x| if qr.get_module(x, y) { '1' } else { '0' }).collect()
     }).collect();
-    Ok(reply(StatusCode::OK, &json!({
+    let mut body = json!({
         "school_name": crate::page::display_name(Some(&req.actor.school.name_ar), req.actor.school.name_latin.as_deref()),
         "student_name": crate::page::display_name(name_ar.as_deref(), name_latin.as_deref()),
         "qr_rows": qr_rows,
-    })))
+    });
+    if let Ok(Some(photo)) = crate::profile_photos::own_card_photo(&req, &services).await {
+        body["photo"] = json!(photo);
+    }
+    Ok(reply(StatusCode::OK, &body))
 }
 
 async fn check_in(

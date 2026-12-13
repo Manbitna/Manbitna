@@ -109,6 +109,7 @@ private struct AddStaffForm: View {
     let onCreated: (String) -> Void
 
     @State private var nameAr = ""
+    @State private var photo = ProfilePhotoDraft()
     @State private var kind = "regular"
     @State private var title = ""
     @State private var startsOn: LocalDate?
@@ -120,6 +121,7 @@ private struct AddStaffForm: View {
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             MbSectionHeader(text: l10n.t("staff-add-title"))
             MbTextField(label: l10n.t("staff-person-new"), text: $nameAr, error: errors["name_ar"])
+            MbProfilePhotoPicker(draft: photo)
             MbSegmented(
                 options: ["regular", "occasional", "external"].map { MbOption(id: $0, label: l10n.t(kindKey($0))) },
                 selectedId: kind
@@ -130,12 +132,12 @@ private struct AddStaffForm: View {
                 label: l10n.t("staff-ends-label"), value: $endsOn, format: format, error: errors["ends_on"], optional: true
             )
             MbFieldMessage(text: l10n.t("staff-ends-help"))
-            MbButton(l10n.t("action-save"), loading: model.loading, enabled: startsOn != nil && !nameAr.schedTrimmed.isEmpty) {
+            MbButton(l10n.t("action-save"), loading: model.loading, enabled: startsOn != nil && !nameAr.schedTrimmed.isEmpty && !photo.loading) {
                 Task {
                     let trimmedTitle = title.schedTrimmed
                     let created = await model.create(
                         nameAr: nameAr.schedTrimmed, kind: kind, title: trimmedTitle.isEmpty ? nil : trimmedTitle,
-                        startsOn: SchedDates.iso(startsOn), endsOn: endsOn.map { SchedDates.iso($0) }
+                        startsOn: SchedDates.iso(startsOn), endsOn: endsOn.map { SchedDates.iso($0) }, photo: photo.jpeg
                     )
                     if let created { onCreated(created) }
                 }
@@ -153,16 +155,19 @@ struct StaffDetailView: View {
     let selfView: Bool
     let monthNames: String?
     var onOpenWeek: (() -> Void)?
+    var onSavePhoto: ((String, String?) async throws(APIError) -> Void)?
 
     @State private var endOpen = false
     @Environment(\.l10n) private var l10n
 
-    init(model: StaffModel, staffId: String?, selfView: Bool, monthNames: String?, onOpenWeek: (() -> Void)? = nil) {
+    init(model: StaffModel, staffId: String?, selfView: Bool, monthNames: String?, onOpenWeek: (() -> Void)? = nil,
+         onSavePhoto: ((String, String?) async throws(APIError) -> Void)? = nil) {
         _model = State(initialValue: model)
         self.staffId = staffId
         self.selfView = selfView
         self.monthNames = monthNames
         self.onOpenWeek = onOpenWeek
+        self.onSavePhoto = onSavePhoto
     }
 
     var body: some View {
@@ -172,6 +177,19 @@ struct StaffDetailView: View {
                 NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
                 if let detail = model.detail {
                     SchedHeading(text: selfView ? l10n.t("staff-me-title") : detail.name)
+                    MbProfilePortrait(name: detail.name, photo: detail.photo)
+                    if let onSavePhoto {
+                        MbProfilePhotoEditor(hasPhoto: detail.photo != nil) { photo in
+                            do {
+                                try await onSavePhoto(detail.id, photo)
+                                await load()
+                                return true
+                            } catch {
+                                model.failure = error
+                                return false
+                            }
+                        }
+                    }
                     if selfView { MbFieldMessage(text: l10n.t("staff-me-help")) }
                     if let onOpenWeek {
                         MbButton(l10n.t("subject-timetable-action"), variant: .secondary, action: onOpenWeek)

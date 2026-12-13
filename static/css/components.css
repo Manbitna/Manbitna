@@ -956,6 +956,19 @@ li > a:not([class]):active,
   block-size: 32px;
   font-size: var(--mb-small-size);
 }
+.profile-avatar {
+  position: relative;
+  inline-size: 64px;
+  block-size: 64px;
+  overflow: hidden;
+}
+.profile-avatar img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
 .section-head {
   display: flex;
   align-items: center;

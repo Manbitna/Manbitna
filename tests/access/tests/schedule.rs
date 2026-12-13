@@ -72,6 +72,7 @@ async fn site() -> Option<Site> {
         mailer: Arc::new(DevMailer::new(|_| {})),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(NoMail), Quota::default()),
+        profile_photos: Some(Arc::new(MemoryLogoStore::default())),
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),

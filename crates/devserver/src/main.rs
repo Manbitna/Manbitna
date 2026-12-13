@@ -470,6 +470,7 @@ impl DirLogoStore {
 
 fn content_type_of(key: &str) -> &'static str {
     match key.rsplit('.').next() {
+        Some("jpg") => "image/jpeg",
         Some("png") => "image/png",
         Some("svg") => "image/svg+xml",
         Some("webp") => "image/webp",
@@ -549,6 +550,7 @@ fn services(port: &str, db: Db, logos: PathBuf) -> Services {
         mailer,
         inbox: Some(inbox),
         invitations,
+        profile_photos: Some(Arc::new(DirLogoStore(logos.join("profile-photos")))),
         logos: Arc::new(DirLogoStore(logos)),
         code_limiter: code_limiter(),
         background: Arc::new(app::services::Inline),
@@ -588,6 +590,7 @@ fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
             email: Arc::new(app::inbox::delivery::MailTransport(Arc::new(mailer.clone()))),
         }),
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer)), Quota::default()),
+        profile_photos: Some(Arc::new(DirLogoStore(logos.join("profile-photos")))),
         logos: Arc::new(DirLogoStore(logos)),
         code_limiter: code_limiter(),
         background: Arc::new(app::services::Inline),

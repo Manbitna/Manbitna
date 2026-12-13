@@ -64,6 +64,7 @@ mod invitations;
 mod no_context;
 mod no_pay_fields;
 mod operator_school_setup;
+mod profile_photos;
 mod reconcile;
 mod request_context;
 mod revocation;

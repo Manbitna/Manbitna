@@ -273,7 +273,7 @@ archived one; verify rosters, history and the single person record.
 - Guardians are identified primarily by phone; email is optional.
 - No health, medical or disability information is stored in the pilot (data minimisation). If a
   school needs it, a separate spec must justify it.
-- Addresses and photos are not required for the pilot.
+- Addresses are outside the pilot. Optional portraits are governed by [024](../024-profile-photos/spec.md).
 - Spreadsheet imports are CSV or common spreadsheet formats exported from the school's current
   tools.
 - Phone calls happen through the staff member's own phone; the system does not place or record

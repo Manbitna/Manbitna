@@ -313,13 +313,15 @@ async fn create(
     auth: Auth,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::WriteStudents)?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let form = Form::parse(&body);
+    let (form, photo) = crate::profile_photos::form(&headers, &body, &auth)?;
     let input = read_student(&form);
     let with_phone = crate::page::may(&req.actor, Action::ChangeContactNumber);
 
@@ -346,6 +348,10 @@ async fn create(
     };
     match outcome {
         EnrolOutcome::Created { enrolled, warnings } => {
+            if let Some(photo) = photo {
+                crate::profile_photos::set(&req, &auth, &services, enrolled.person_id, photo,
+                    db::profile_photos::Change::Enrolment, now_ms).await?;
+            }
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
             let mut to = format!("{}?notice=students-created", record_path(&actor, enrolled.student_id));

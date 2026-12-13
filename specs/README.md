@@ -32,6 +32,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 021 | [School inventory](021-school-inventory/spec.md) | Numbered equipment (tables, computers) with an optional room, condition, retirement and history; office on the web (added 2026-12-11, founder request) | 001, 003 | 0 |
 | 022 | [Phone app readiness](022-phone-app-readiness/spec.md) | The UX audit of the Android and iPhone apps: finance screens, Waha office homes, office drawer and search, one header and system Back, web-only functions on the phone, accessibility, adaptivity, performance numbers; target 16 of 16 on the re-audit (added 2026-12-12, founder decision) | 004–006, 012, 017–021 | 0 |
 | 023 | [Install a school on Windows and Mac](023-install-school-app/spec.md) | Reopen a school from its own icon, Arabic installation guidance and separate school sessions (added 2026-12-12) | 001, 009, 012, 014 | 0 |
+| 024 | [School profile photos](024-profile-photos/spec.md) | Optional student, teacher and staff photos on profiles, creation and invitation forms, and student attendance cards | 001–003, 009, 010, 017, 018, 020 | 0 |
 
 **023 status (2026-12-12).** Implemented school-specific desktop installation for the existing
 web app, with an invitation note, first-home setup and sidebar retry. Android and iPhone

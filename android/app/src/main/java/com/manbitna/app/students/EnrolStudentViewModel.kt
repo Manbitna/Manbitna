@@ -145,7 +145,7 @@ class EnrolStudentViewModel(
         uiState = uiState.copy(confirmDistinct = distinct, confirmSharedPhone = sharedPhone)
     }
 
-    fun submit() {
+    fun submit(photo: String? = null) {
         val conflict = uiState.pendingConflict
         val confirmations = buildConfirmations(conflict)
         val attaches = uiState.guardians
@@ -191,6 +191,7 @@ class EnrolStudentViewModel(
             enrolledOn = uiState.enrolledOn.trim().ifEmpty { null },
             guardians = attaches,
             confirmations = confirmations,
+            photo = photo,
         )
 
         uiState = uiState.copy(submitting = true, fieldErrors = emptyMap(), errorBanner = null)

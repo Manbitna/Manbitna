@@ -159,7 +159,15 @@ macro_rules! begin {
 /// The detail of a record after a write, in the same transaction.
 async fn detail_after(req: &Request<'_>, auth: &Auth, id: Uuid) -> Result<Value, Problem> {
     let detail = staff::load_detail(req, id).await.map_err(|e| load_problem(e, auth))?;
-    Ok(detail_json(&detail, &req.actor))
+    detail_with_photo(req, auth, &detail).await
+}
+
+async fn detail_with_photo(req: &Request<'_>, auth: &Auth, detail: &Detail) -> Result<Value, Problem> {
+    let mut body = detail_json(detail, &req.actor);
+    if let Some(revision) = db::profile_photos::current(req, detail.row.person_id).await.map_err(|e| auth.internal(e))? {
+        body["photo_revision"] = json!(revision);
+    }
+    Ok(body)
 }
 
 /// A body field that is a string, or absent.
@@ -219,20 +227,30 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next })))
 }
 
-async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>) -> Result<Response, Problem> {
     let id = staff_id(&params, &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     // The office reads any record, anyone else only their own (decided per record, research R8).
-    let body = detail_after(&req, &auth, id).await?;
+    let detail = staff::load_detail(&req, id).await.map_err(|e| load_problem(e, &auth))?;
+    let body = detail_with_inline_photo(&req, &auth, &services, &detail).await?;
     Ok(reply(StatusCode::OK, &body))
 }
 
-async fn mine(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn mine(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let detail = staff::load_own(&req).await.map_err(|e| load_problem(e, &auth))?;
-    Ok(reply(StatusCode::OK, &detail_json(&detail, &req.actor)))
+    Ok(reply(StatusCode::OK, &detail_with_inline_photo(&req, &auth, &services, &detail).await?))
+}
+
+async fn detail_with_inline_photo(req: &Request<'_>, auth: &Auth, services: &crate::services::Services, detail: &Detail) -> Result<Value, Problem> {
+    let mut body = detail_json(detail, &req.actor);
+    if let Some(photo) = crate::profile_photos::inline_photo(req, services, detail.row.person_id)
+        .await.map_err(|e| auth.internal(e))? {
+        body["photo"] = json!(photo);
+    }
+    Ok(body)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -242,11 +260,17 @@ async fn create(
     auth: Auth,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
     headers: axum::http::HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let input = object(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageStaff);
+    let photo = match input.get("photo") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(value)) => crate::profile_photos::decode_json(Some(value), &auth)?,
+        _ => return Err(crate::profile_photos::invalid(&auth)),
+    };
     let teaching = input.get("teaching").map(|value| {
         value.as_bool().ok_or_else(|| crate::api::validation(
             &headers, &[("teaching", translator_for_actor(&req.actor).t("validation-choice-invalid"))],
@@ -268,9 +292,14 @@ async fn create(
         form_of_address: from_person("form_of_address"),
     };
     let tr = translator_for_actor(&req.actor);
-    let id = uuid_v7((config.now_ms)());
-    match staff::create(&req, (config.now_ms)(), id, &form).await {
-        Ok(_) => {
+    let now_ms = (config.now_ms)();
+    let id = uuid_v7(now_ms);
+    match staff::create(&req, now_ms, id, &form).await {
+        Ok(row) => {
+            if let Some(photo) = photo {
+                crate::profile_photos::set(&req, &auth, &services, row.person_id, photo,
+                    db::profile_photos::Change::StaffCreation, now_ms).await?;
+            }
             let body = detail_after(&req, &auth, id).await?;
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::CREATED, &body))

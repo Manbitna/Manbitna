@@ -32,6 +32,7 @@ struct FamilyProfilePage: View {
                         .padding(.horizontal, Tokens.Space.s4)
                     }
                     if let profile = model.profile {
+                        MbProfilePortrait(name: profile.displayName, photo: profile.photo).padding(.horizontal, Tokens.Space.s4)
                         details(profile)
                     } else if model.failure == nil {
                         MbSkeleton(rows: 4).padding(.horizontal, Tokens.Space.s4)

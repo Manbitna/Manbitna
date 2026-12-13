@@ -190,6 +190,7 @@ private struct InviteSheet: View {
     let onDone: () -> Void
 
     @State private var role = "teacher"
+    @State private var photo = ProfilePhotoDraft()
     @State private var grants: Set<String> = []
     @State private var startsOn: LocalDate?
     @State private var endsOn: LocalDate?
@@ -203,6 +204,7 @@ private struct InviteSheet: View {
                 label: l10n.t("invite-role-label"),
                 options: AdminChoices.roles.map { MbOption(id: $0, label: AdminWords.role($0, l10n)) }, selectedId: role
             ) { role = $0 }
+            if role != "guardian" { MbProfilePhotoPicker(draft: photo) }
             AdminLabel(text: l10n.t("invite-initial-grants-label"))
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(AdminChoices.invitationGrants, id: \.self) { grant in
@@ -219,11 +221,12 @@ private struct InviteSheet: View {
             optionalDate(l10n.t("android-invite-start-date"), $startsOn, error: nil)
             optionalDate(l10n.t("membership-end-date-label"), $endsOn, error: backwards ? l10n.t("android-absence-error-order") : nil)
             AdminFailure(failure: model.failure, onClose: { model.failure = nil })
-            MbButton(l10n.t("invite-submit"), loading: model.loading, enabled: !backwards) {
+            MbButton(l10n.t("invite-submit"), loading: model.loading, enabled: !backwards && !photo.loading) {
                 Task {
                     let chosen = AdminChoices.invitationGrants.filter(grants.contains)
                     if await model.invite(
-                        personId: person.id, role: role, grants: chosen, startsOn: startsOn?.absenceISO, endsOn: endsOn?.absenceISO
+                        personId: person.id, role: role, grants: chosen, startsOn: startsOn?.absenceISO,
+                        endsOn: endsOn?.absenceISO, photo: role == "guardian" ? nil : photo.jpeg
                     ) { onDone() }
                 }
             }

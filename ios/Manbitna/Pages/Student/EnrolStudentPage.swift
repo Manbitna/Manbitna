@@ -119,7 +119,7 @@ final class EnrolStudentModel {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    func request() -> StudentSchemas.StudentCreate {
+    func request(photo: String? = nil) -> StudentSchemas.StudentCreate {
         let attaches: [StudentSchemas.GuardianAttach] = guardians.filter { !$0.isBlank }.enumerated().map { index, g in
             let link = StudentSchemas.LinkSettings(
                 relationship: g.relationship, priority: index + 1, receivesAttendance: g.receivesAttendance,
@@ -140,7 +140,7 @@ final class EnrolStudentModel {
         return .init(
             nameAr: nonEmpty(nameAr), nameLatin: nonEmpty(nameLatin), sex: sex, dateOfBirth: studentAscii(dateOfBirth),
             schoolNumber: nonEmpty(studentAscii(schoolNumber)), adultLearner: adultLearner, status: status,
-            guardians: attaches, confirmations: confirmations()
+            guardians: attaches, confirmations: confirmations(), photo: photo
         )
     }
 
@@ -153,8 +153,8 @@ final class EnrolStudentModel {
         return .init(distinctFrom: distinct.isEmpty ? nil : distinct, sharedPhone: shared)
     }
 
-    func submit() async {
-        let body = request()
+    func submit(photo: String? = nil) async {
+        let body = request(photo: photo)
         submitting = true
         fieldErrors = [:]
         failure = nil
@@ -184,6 +184,7 @@ struct EnrolStudentPage: View {
     let page: StudentPageContext
 
     @State private var model: EnrolStudentModel
+    @State private var photo = ProfilePhotoDraft()
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
 
@@ -218,11 +219,12 @@ struct EnrolStudentPage: View {
                 }
 
                 studentSection
+                MbProfilePhotoPicker(draft: photo)
                 guardianSections
                 conflictSection
 
-                MbButton(l10n.t("students-submit-enrol"), size: .wide, loading: model.submitting) {
-                    Task { await model.submit() }
+                MbButton(l10n.t("students-submit-enrol"), size: .wide, loading: model.submitting, enabled: !photo.loading) {
+                    Task { await model.submit(photo: photo.jpeg) }
                 }
             }
             .padding(Tokens.Space.s4)

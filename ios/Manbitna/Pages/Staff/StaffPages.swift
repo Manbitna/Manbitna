@@ -36,9 +36,18 @@ enum StaffPages: PageArea {
             return AnyView(view)
         case .StaffDetail, .OwnStaff:
             let weekOf = route.page == .StaffDetail ? route.id : nil
+            let savePhoto: ((String, String?) async throws(APIError) -> Void)?
+            if !teacherMode, route.page == .StaffDetail {
+                savePhoto = { (id: String, photo: String?) async throws(APIError) in
+                    try await context.app.api.updateProfilePhoto(membershipId: school.membershipId, subject: .staff, id: id, jpeg: photo)
+                }
+            } else {
+                savePhoto = nil
+            }
             return AnyView(StaffDetailView(
                 model: StaffModel(service: service), staffId: route.id, selfView: route.page == .OwnStaff, monthNames: monthNames,
-                onOpenWeek: weekOf.map { id in { open(SubjectWeekRoute.route(.teacher, id: id)) } }
+                onOpenWeek: weekOf.map { id in { open(SubjectWeekRoute.route(.teacher, id: id)) } },
+                onSavePhoto: savePhoto
             ))
         case .Groups:
             return AnyView(GroupsListView(model: GroupsModel(service: service), teacherMode: teacherMode, monthNames: monthNames) {

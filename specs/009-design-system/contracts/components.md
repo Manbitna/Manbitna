@@ -379,8 +379,8 @@ optional.
 ### 26. Person avatar · صورة الشخص
 
 - **Use**: People in lists and threads.
-- **Anatomy**: a 32 or 40 circle with the person's initial in `fg2` on `surface`. No photos in the
-  pilot (data minimisation).
+- **Anatomy**: a 32 or 40 circle with the person's initial in `fg2` on `surface`. School profiles
+  can show an optional portrait under [024](../../024-profile-photos/spec.md).
 - **Web**: `ui::avatar(name, size)`. **Android**: `MbAvatar(name, size)`.
 
 ### 27. Mark · الشعار

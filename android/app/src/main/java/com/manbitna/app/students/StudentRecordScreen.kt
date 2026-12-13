@@ -36,6 +36,8 @@ import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.components.MbProfilePortrait
+import com.manbitna.app.ui.components.MbProfilePhotoEditor
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
@@ -112,6 +114,21 @@ fun StudentRecordScreen(
         if (error == null && current == null) MbSkeleton(modifier = Modifier.padding(space.s4))
 
         if (current != null) {
+            MbProfilePortrait(current.displayName, current.photo, Modifier.padding(horizontal = space.s4))
+            if (current.permissions.canEdit && selectedTab == "overview") {
+                Column(Modifier.padding(horizontal = space.s4)) {
+                    MbProfilePhotoEditor(current.photo != null) { photo ->
+                        error = null
+                        when (val update = studentRequest { api.updateStudentPhoto(membershipId, studentId, photo) }) {
+                            is ApiResult.Ok -> when (val refreshed = studentRequest { api.getStudent(membershipId, studentId) }) {
+                                is ApiResult.Ok -> { detail = refreshed.value; true }
+                                is ApiResult.Err -> { error = refreshed.problem.title; false }
+                            }
+                            is ApiResult.Err -> { error = update.problem.title; false }
+                        }
+                    }
+                }
+            }
             // Header chips & status transitions
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s2),

@@ -1,5 +1,9 @@
 package com.manbitna.app.staff
 
+import com.manbitna.app.ui.components.MbProfilePhotoPicker
+import com.manbitna.app.ui.components.MbProfilePortrait
+import com.manbitna.app.ui.components.MbProfilePhotoEditor
+import com.manbitna.app.ui.components.ProfilePhotoDraft
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -149,6 +153,7 @@ fun StaffDirectoryScreen(
 
 @Composable
 private fun AddStaffForm(vm: StaffViewModel, onCreated: (String) -> Unit) {
+    val photo = androidx.compose.runtime.remember { ProfilePhotoDraft() }
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
     var nameAr by rememberScreenDraft("staff-add-name") { mutableStateOf("") }
@@ -164,6 +169,7 @@ private fun AddStaffForm(vm: StaffViewModel, onCreated: (String) -> Unit) {
     ) {
         MbSectionHeader(text = stringResource(R.string.staff_add_title))
         MbTextField(nameAr, { nameAr = it }, label = stringResource(R.string.staff_person_new), error = errors["name_ar"])
+        MbProfilePhotoPicker(photo)
         MbSegmented(
             options = listOf(
                 MbOption("regular", stringResource(R.string.staff_kind_regular)),
@@ -180,11 +186,12 @@ private fun AddStaffForm(vm: StaffViewModel, onCreated: (String) -> Unit) {
             text = stringResource(R.string.action_save),
             onClick = {
                 scope.launch {
-                    val created = vm.createStaff(nameAr, kind, title.ifBlank { null }, startsOn, endsOn.ifBlank { null })
+                    val created = vm.createStaff(nameAr, kind, title.ifBlank { null }, startsOn, endsOn.ifBlank { null }, photo.jpeg)
                     if (created != null) onCreated(created.id)
                 }
             },
             loading = vm.loading,
+            enabled = !photo.loading,
         )
     }
 }
@@ -251,6 +258,14 @@ fun StaffDetailScreen(
                     .padding(bottom = space.s6),
                 verticalArrangement = Arrangement.spacedBy(space.s3),
             ) {
+                MbProfilePortrait(detail.name, detail.photo, Modifier.padding(horizontal = space.s4))
+                if (!selfView) {
+                    Column(Modifier.padding(horizontal = space.s4)) {
+                        androidx.compose.runtime.key(detail.id) {
+                            MbProfilePhotoEditor(detail.photo != null) { photo -> vm.updatePhoto(detail.id, photo) }
+                        }
+                    }
+                }
                 onOpenWeek?.let {
                     MbButton(stringResource(R.string.subject_timetable_action), it, variant = MbButtonVariant.Secondary, modifier = Modifier.padding(horizontal = space.s4))
                 }

@@ -61,6 +61,117 @@ struct Site {
     services: Services,
 }
 
+#[tokio::test]
+async fn profile_photo_access_tracks_the_current_relationship_and_revision() {
+    let Some(site) = site().await else { return };
+    clear_fixture_reach(&site.db.owner, ids::SIDR).await;
+    let student = sids::STUDENT_AMINE;
+    let membership = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let desk = site.token_for(membership).await;
+    let target = |member| format!("/api/v1/m/{member}/profile-photos/student/{student}");
+    let put = Request::builder().method(Method::PUT).uri(target(membership))
+        .header("content-type", "image/jpeg")
+        .header("authorization", format!("Bearer {desk}"))
+        .body(Body::from(&include_bytes!("../../../tools/seed/src/demo/profile_portrait.jpg")[..]))
+        .unwrap();
+    assert_eq!(site.send(put).await.status, StatusCode::NO_CONTENT);
+    let profile = site.api(Method::GET, &format!("/api/v1/m/{membership}/students/{student}"), &desk, None).await.json();
+    let revision = profile["photo_revision"].as_str().unwrap();
+    let image = |member| format!("{}?revision={revision}", target(member));
+    let response = site.api(Method::GET, &image(membership), &desk, None).await;
+    assert_eq!(response.status, StatusCode::OK);
+    assert_eq!(response.header("content-type"), "image/jpeg");
+    assert_eq!(response.header("cache-control"), "private, no-store");
+    assert_eq!(response.header("cross-origin-resource-policy"), "same-origin");
+    assert_eq!(site.api(Method::GET, &image(membership), "", None).await.status, StatusCode::UNAUTHORIZED);
+
+    let guardian = site.token_for(sids::MEMBERSHIP_SIDR_KARIM).await;
+    assert_eq!(site.api(Method::GET, &image(sids::MEMBERSHIP_SIDR_KARIM), &guardian, None).await.status, StatusCode::NOT_FOUND);
+    site.db.owner.execute(
+        "UPDATE guardian_links SET verified_at = now(), verified_by = $3, verification_document = 'id_card'
+         WHERE guardian_id = $1 AND student_id = $2",
+        &[&sids::GUARDIAN_KARIM, &student, &membership],
+    ).await.unwrap();
+    assert_eq!(site.api(Method::GET, &image(sids::MEMBERSHIP_SIDR_KARIM), &guardian, None).await.status, StatusCode::OK);
+    site.db.owner.execute(
+        "UPDATE guardian_links SET ends_on = current_date - 1, ended_reason = 'test'
+         WHERE guardian_id = $1 AND student_id = $2",
+        &[&sids::GUARDIAN_KARIM, &student],
+    ).await.unwrap();
+    assert_eq!(site.api(Method::GET, &image(sids::MEMBERSHIP_SIDR_KARIM), &guardian, None).await.status, StatusCode::NOT_FOUND);
+
+    let teacher_id = sids::MEMBERSHIP_SIDR_TEACHER2;
+    let teacher = site.token_for(teacher_id).await;
+    assert_eq!(site.api(Method::GET, &image(teacher_id), &teacher, None).await.status, StatusCode::NOT_FOUND);
+    give_reach(&site.db.owner, ids::SIDR, membership, teacher_id, &[student]).await;
+    assert_eq!(site.api(Method::GET, &image(teacher_id), &teacher, None).await.status, StatusCode::OK);
+    clear_fixture_reach(&site.db.owner, ids::SIDR).await;
+    assert_eq!(site.api(Method::GET, &image(teacher_id), &teacher, None).await.status, StatusCode::NOT_FOUND);
+
+    let nour_id = ids::MEMBERSHIP_NOUR_DIRECTOR;
+    let nour = site.token_for(nour_id).await;
+    assert_eq!(site.api(Method::GET, &image(nour_id), &nour, None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(site.api(Method::DELETE, &target(membership), &desk, None).await.status, StatusCode::NO_CONTENT);
+    assert_eq!(site.api(Method::GET, &image(membership), &desk, None).await.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn profile_photos_can_be_omitted_or_committed_with_enrolment_staff_and_invitations() {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use serde_json::json;
+
+    let Some(site) = site().await else { return };
+    let membership = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let desk = site.token_for(membership).await;
+    let base = format!("/api/v1/m/{membership}");
+    let photo = STANDARD.encode(include_bytes!("../../../tools/seed/src/demo/profile_portrait.jpg"));
+    let today: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date", &[]).await.unwrap().get(0);
+    for (index, pictured) in [false, true].into_iter().enumerate() {
+        let add_photo = |mut body: Value| {
+            if pictured { body["photo"] = json!(photo); }
+            body
+        };
+        let enrol = add_photo(json!({
+            "name_ar": (["علي البستان", "بلال القلم"][index]),
+            "sex": "male",
+            "date_of_birth": "2017-06-15",
+            "guardians": [{
+                "new_guardian": { "name_ar": (["سامي البستان", "فاروق القلم"][index]) },
+                "link": { "relationship": "father", "is_payer": true }
+            }]
+        }));
+        let enrolled = site.api(Method::POST, &format!("{base}/students"), &desk, Some(enrol)).await;
+        assert_eq!(enrolled.status, StatusCode::CREATED, "{}", enrolled.body);
+        assert_eq!(enrolled.json()["photo_revision"].is_string(), pictured);
+
+        let staff = add_photo(json!({
+            "person": { "name_ar": (["سمير الكرمة", "حكيم الروضة"][index]) },
+            "kind": "regular",
+            "starts_on": today.to_string(),
+            "teaching": true,
+        }));
+        let created = site.api(Method::POST, &format!("{base}/staff"), &desk, Some(staff)).await;
+        assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+        assert_eq!(created.json()["photo_revision"].is_string(), pictured);
+
+        let person = site.api(Method::POST, &format!("{base}/admin/people"), &desk, Some(json!({
+            "name_ar": (["سلمى الزهراء", "رجاء الخزامى"][index]),
+            "email": format!("portrait-{index}@example.test"),
+        }))).await;
+        assert_eq!(person.status, StatusCode::CREATED, "{}", person.body);
+        let person_id: Uuid = person.json()["person_id"].as_str().unwrap().parse().unwrap();
+        let invitation = add_photo(json!({ "person_id": person_id, "role": "teacher" }));
+        let sent = site.api(Method::POST, &format!("{base}/admin/invitations"), &desk, Some(invitation)).await;
+        assert_eq!(sent.status, StatusCode::CREATED, "{}", sent.body);
+        assert!(sent.json().get("photo").is_none());
+        let count: i64 = site.db.owner.query_one(
+            "SELECT count(*) FROM profile_photo_revisions WHERE person_id = $1 AND reason = 'invitation'",
+            &[&person_id],
+        ).await.unwrap().get(0);
+        assert_eq!(count, i64::from(pictured));
+    }
+}
+
 async fn site() -> Option<Site> {
     let db = Arc::new(TestDb::start().await?);
     let mailer = DevMailer::new(|_| {});
@@ -69,6 +180,7 @@ async fn site() -> Option<Site> {
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
+        profile_photos: Some(Arc::new(MemoryLogoStore::default())),
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
