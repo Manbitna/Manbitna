@@ -4352,6 +4352,23 @@ grid-column: 1 / -1;
 max-inline-size: 28rem;
 }
 }
+.ops-school-row {
+display: block;
+}
+.ops-school-actions {
+padding-inline: var(--mb-space-4);
+padding-block-end: var(--mb-space-2);
+}
+@media (min-width: 760px) {
+.ops-school-row {
+display: flex;
+align-items: center;
+}
+.ops-school-actions {
+padding-block-end: 0;
+max-inline-size: 55%;
+}
+}
 .att-reg-row {
 display: grid;
 gap: var(--mb-space-2);

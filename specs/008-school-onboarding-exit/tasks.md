@@ -38,3 +38,13 @@
 - Two simultaneous "send new link" submits racing an acceptance are not covered by a test.
 - Demo copy registration happens on first mailbox store; an interruption before it leaves the
   copy unregistered (startup guard fails closed).
+
+## Phase 4: User Story 3 - Find a school and act from the directory (P1)
+
+- [X] T010 [US3] Add operator directory search, filter and action rendering using existing metadata (FR-011 to FR-013).
+- [X] T011 [US3] Update Arabic, French and English directory copy (FR-009, FR-011, FR-012).
+- [X] T012 [US3] Verify the RTL directory, action eligibility in two schools, onboarding and support checks in the existing application suites (FR-011 to FR-013, SC-004).
+
+Verified on 2026-12-14 with 13 app integration tests on PostgreSQL with demo migrations,
+including the demo mailbox and support revocation. Translation export, design token checks,
+and asset budgets passed. Arabic-speaking school-user review remains pending.

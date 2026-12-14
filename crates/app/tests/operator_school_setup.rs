@@ -138,6 +138,10 @@ async fn operator_form_renders_the_slim_fields_and_list_action_in_rtl() {
     let (status, _, body) = request(&site, Method::GET, "/ops/", &operator, "").await;
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("href=\"/ops/schools/new\""));
+    assert!(body.contains("dir=\"rtl\""));
+    assert!(body.contains("href=\"https://sidr.manbitna.com/sign-in\""));
+    assert!(body.contains("href=\"https://nour.manbitna.com/sign-in\""));
+
     let (status, headers, body) = request(&site, Method::GET, "/ops/schools/new", &operator, "").await;
     assert_eq!(status, StatusCode::OK);
     assert!(headers["cache-control"].to_str().unwrap().contains("no-store"));
@@ -262,6 +266,26 @@ async fn resend_corrects_email_replaces_expired_link_and_is_refused_after_accept
     let site = router(db.clone(), queue.clone(), Quota::default());
     let (_, headers, _) = request(&site, Method::POST, "/ops/schools/new", &operator, &values("olive")).await;
     let path = headers["location"].to_str().unwrap();
+    let search = format!("/ops/?filter=provisioning&q={}", app::forms::url_encode("مَدْرَسَه الزَّيْتُون"));
+    let (status, headers, body) = request(&site, Method::GET, &search, &operator, "").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(headers["cache-control"].to_str().unwrap().contains("no-store"));
+    assert!(body.contains("مدرسة الزيتون") && body.contains("Olive School"));
+    assert!(body.contains("value=\"provisioning\" selected"));
+    assert!(body.contains("مَدْرَسَه الزَّيْتُون"));
+    assert!(body.contains(&format!("href=\"{path}#first-invitation\"")));
+    assert!(!body.contains("مدرسة السدر") && !body.contains("مدرسة النور"));
+    assert!(!body.contains("amina@olive.example.test") && !body.contains("olive.manbitna.com/sign-in"));
+    for query in ["OLIVE+SCHOOL", "OLIVE"] {
+        let (_, _, body) = request(&site, Method::GET, &format!("/ops/?q={query}"), &operator, "").await;
+        assert!(body.contains(&format!("href=\"{path}#first-invitation\"")));
+        assert!(!body.contains("مدرسة النور"));
+    }
+    let (_, _, empty) = request(&site, Method::GET, "/ops/?q=olive&filter=active", &operator, "").await;
+    assert!(!empty.contains("مدرسة الزيتون"));
+    assert!(empty.contains("لا توجد مدارس تطابق البحث أو التصفية."));
+    assert!(empty.contains("data-variant=\"quiet\" href=\"/ops/\""));
+
     let first = queue.messages.lock().unwrap()[0].0.clone();
     let old_hash: Vec<u8> = db
         .owner
@@ -315,6 +339,9 @@ async fn resend_corrects_email_replaces_expired_link_and_is_refused_after_accept
     );
     let before = counts(&db).await;
     assert_eq!(request(&site, Method::POST, &format!("{path}/invite"), &operator, "").await.0, StatusCode::FORBIDDEN);
+    let (_, _, directory) = request(&site, Method::GET, "/ops/?q=olive&filter=active", &operator, "").await;
+    assert!(directory.contains("href=\"https://olive.manbitna.com/sign-in\""));
+    assert!(!directory.contains(&format!("href=\"{path}#first-invitation\"")));
     let (_, _, body) = request(&site, Method::GET, path, &operator, "").await;
     assert!(!body.contains(&format!("action=\"{path}/invite\"")));
     assert_eq!(counts(&db).await, before);

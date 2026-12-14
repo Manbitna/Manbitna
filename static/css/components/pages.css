@@ -401,3 +401,25 @@
     max-inline-size: 28rem;
   }
 }
+
+/* The operator directory keeps school actions adjacent to their school link on small screens. */
+.ops-school-row {
+  display: block;
+}
+
+.ops-school-actions {
+  padding-inline: var(--mb-space-4);
+  padding-block-end: var(--mb-space-2);
+}
+
+@media (min-width: 760px) {
+  .ops-school-row {
+    display: flex;
+    align-items: center;
+  }
+
+  .ops-school-actions {
+    padding-block-end: 0;
+    max-inline-size: 55%;
+  }
+}

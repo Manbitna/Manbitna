@@ -869,7 +869,13 @@
     <string name="ops_nav_schools">Schools</string>
     <string name="ops_nav_usage">Usage</string>
     <string name="ops_schools_title">Schools</string>
-    <string name="ops_schools_intro">School metadata only. A school\'s records appear here only under a support grant that the school gives.</string>
+    <string name="ops_search_schools">Find a school by name or address label</string>
+    <string name="ops_filter_label">Show schools</string>
+    <string name="ops_filter_all">All schools</string>
+    <string name="ops_filter_support">Active support</string>
+    <string name="ops_search_empty">No schools match your search or filter.</string>
+    <string name="ops_review_onboarding">Review onboarding</string>
+    <string name="ops_open_school_sign_in">Open school sign-in</string>
     <string name="ops_schools_empty">No schools.</string>
     <string name="ops_status_provisioning">Being set up</string>
     <string name="ops_status_active">Active</string>
@@ -884,7 +890,7 @@
     <string name="ops_school_records">People of the school (read only)</string>
     <string name="ops_school_no_grant">You cannot view this school\'s records. The school must give you time-limited support access for a stated purpose.</string>
     <string name="ops_back">Back to the schools</string>
-    <string name="ops_people_title">People of the school</string>
+    <string name="ops_people_title">People at %1$s</string>
     <string name="ops_people_banner">Support access, purpose: %1$s. Ends on %2$s. Every request is recorded in the school\'s audit trail.</string>
     <string name="ops_people_empty">This school has no people.</string>
     <string name="ops_usage_title">Service usage</string>

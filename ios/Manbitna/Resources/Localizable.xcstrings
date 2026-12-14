@@ -35282,6 +35282,75 @@
         }
       }
     },
+    "ops-filter-all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل المدارس"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All schools"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les écoles"
+          }
+        }
+      }
+    },
+    "ops-filter-label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض المدارس"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show schools"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les écoles"
+          }
+        }
+      }
+    },
+    "ops-filter-support" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وصول دعم سارٍ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active support"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès d’assistance actif"
+          }
+        }
+      }
+    },
     "ops-first-corrected-email" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35696,6 +35765,29 @@
         }
       }
     },
+    "ops-open-school-sign-in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح صفحة دخول المدرسة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open school sign-in"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la connexion de l’école"
+          }
+        }
+      }
+    },
     "ops-people-banner" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35817,19 +35909,42 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أشخاص المدرسة"
+            "value" : "الأشخاص في %1$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "People of the school"
+            "value" : "People at %1$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Personnes de l'école"
+            "value" : "Personnes de %1$@"
+          }
+        }
+      }
+    },
+    "ops-review-onboarding" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متابعة إعداد المدرسة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review onboarding"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivre la mise en service"
           }
         }
       }
@@ -35995,29 +36110,6 @@
         }
       }
     },
-    "ops-schools-intro" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بيانات تعريفية عن المدارس فقط. لا تظهر هنا سجلّات المدارس إلا بوصول دعم تمنحه المدرسة."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "School metadata only. A school's records appear here only under a support grant that the school gives."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Métadonnées des écoles uniquement. Les dossiers d'une école n'apparaissent ici qu'avec un accès de support accordé par l'école."
-          }
-        }
-      }
-    },
     "ops-schools-title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -36037,6 +36129,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Écoles"
+          }
+        }
+      }
+    },
+    "ops-search-empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد مدارس تطابق البحث أو التصفية."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No schools match your search or filter."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune école ne correspond à la recherche ou au filtre."
+          }
+        }
+      }
+    },
+    "ops-search-schools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث باسم المدرسة أو معرّف عنوانها"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find a school by name or address label"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher par nom ou identifiant d’adresse"
           }
         }
       }

@@ -18,6 +18,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use arabic::digits::localise_digits;
+use arabic::normalise::normalise;
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
@@ -44,6 +45,7 @@ use crate::ops::{WINDOW_DAYS, gauges, metric_key};
 use crate::page::display_name;
 use crate::services::Services;
 use crate::ui::{Cell, Column, Detail, HeaderAction, Tab, TableRow};
+use crate::ui_forms::Choice;
 use crate::web::{no_store, render, see_other_with_cookie};
 
 impl IntoResponse for Box<Problem> {
@@ -128,7 +130,9 @@ macro_rules! ops_page {
     };
 }
 
-ops_page!(SchoolsPage, "ops/schools.html", { intro: String, empty_text: String, schools: Vec<SchoolRow> });
+ops_page!(SchoolsPage, "ops/schools.html", {
+    query: String, filter: String, filters: Vec<Choice>, filtered: bool, schools: Vec<SchoolRow>,
+});
 ops_page!(SchoolPage, "ops/school.html", {
     back_label: String, details: Vec<Detail>, records_href: Option<String>, records_label: String, no_grant: String,
     invitation: Option<FirstInvitation>, invitation_details: Vec<Detail>, resend_action: String,
@@ -159,10 +163,14 @@ pub struct DemoUsage {
 
 pub struct SchoolRow {
     pub name: String,
-    pub secondary: String,
+    pub name_latin: Option<String>,
+    pub slug: String,
     pub href: String,
-    pub chip_kind: String,
-    pub chip_label: String,
+    pub status_kind: &'static str,
+    pub status_label: String,
+    pub support_label: Option<String>,
+    pub sign_in: Option<String>,
+    pub provisioning: bool,
 }
 
 pub struct PersonRow {
@@ -526,7 +534,18 @@ async fn refused(session: &Session, client: &db::tokio_postgres::Client) -> Prob
     }
 }
 
-async fn schools_page(session: Session, Extension(db): Extension<Db>) -> Result<Response, Box<Problem>> {
+const SCHOOL_STATES: [&str; 4] = ["provisioning", "active", "suspended", "closed"];
+
+fn accessible_support(school: &OperatorSchool) -> Option<chrono::DateTime<chrono::Utc>> {
+    school.support_grant_ends_at.filter(|_| school.status != "closed")
+}
+
+async fn schools_page(
+    session: Session,
+    Extension(db): Extension<Db>,
+    services: Option<Extension<Services>>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Result<Response, Box<Problem>> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
     let Some(console) =
         begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
@@ -537,22 +556,52 @@ async fn schools_page(session: Session, Extension(db): Extension<Db>) -> Result<
     console.commit().await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
+    let query: String = params.get("q").map_or("", String::as_str).trim().chars().take(200).collect();
+    let needle = normalise(&query);
+    let filter = params
+        .get("filter")
+        .map(String::as_str)
+        .filter(|f| *f == "support" || SCHOOL_STATES.contains(f))
+        .unwrap_or_default();
+    let filters = std::iter::once(Choice::new("", tr.t("ops-filter-all")))
+        .chain(SCHOOL_STATES.map(|state| Choice::new(state, status_text(tr, state))))
+        .chain(std::iter::once(Choice::new("support", tr.t("ops-filter-support"))))
+        .collect();
+    let school_origin = services
+        .as_ref()
+        .map(|services| &services.settings.app_origin)
+        .filter(|origin| matches!(origin.zone(), Some((_, true))));
     let rows = list
         .iter()
-        .map(|s| {
-            let (chip_kind, chip_label) = match s.support_grant_ends_at {
-                Some(ends) => {
-                    ("present".to_string(), tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))))
-                }
-                None => (String::new(), String::new()),
-            };
-            SchoolRow {
-                name: school_name(s),
-                secondary: format!("{} · {}", status_text(tr, &s.status), s.slug),
-                href: format!("/ops/schools/{}", s.school_id),
-                chip_kind,
-                chip_label,
-            }
+        .filter(|s| match filter {
+            "" => true,
+            "support" => accessible_support(s).is_some(),
+            state => s.status == state,
+        })
+        .filter(|s| {
+            needle.is_empty()
+                || s.slug.contains(&needle)
+                || normalise(&s.name_ar).contains(&needle)
+                || s.name_latin.as_ref().is_some_and(|name| normalise(name).contains(&needle))
+        })
+        .map(|s| SchoolRow {
+            name: school_name(s),
+            name_latin: s.name_latin.clone(),
+            slug: s.slug.clone(),
+            href: format!("/ops/schools/{}", s.school_id),
+            status_kind: match s.status.as_str() {
+                "active" => "present",
+                "provisioning" => "late",
+                "suspended" => "absent",
+                _ => "neutral",
+            },
+            status_label: status_text(tr, &s.status),
+            support_label: accessible_support(s)
+                .map(|ends| tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr)))),
+            sign_in: school_origin
+                .filter(|_| s.status == "active")
+                .map(|origin| format!("{}/sign-in", origin.for_school(&s.slug))),
+            provisioning: s.status == "provisioning",
         })
         .collect();
     let mut chrome = shell(&session, "schools", tr.t("ops-schools-title"));
@@ -562,9 +611,8 @@ async fn schools_page(session: Session, Extension(db): Extension<Db>) -> Result<
         href: "/ops/schools/new".into(),
     });
     let page = build!(SchoolsPage, chrome, {
-        intro: tr.t("ops-schools-intro"),
-        empty_text: tr.t("ops-schools-empty"),
-        schools: rows,
+        filtered: !query.is_empty() || !filter.is_empty(),
+        query: query, filter: filter.to_owned(), filters: filters, schools: rows,
     });
     Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }
@@ -607,7 +655,7 @@ async fn render_school(
 
     let tr = session.translator;
     let detail = |label: &str, value: String, ltr: bool| Detail { label: tr.t(label), value, ltr };
-    let support = match school.support_grant_ends_at {
+    let support = match accessible_support(school) {
         Some(ends) => tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))),
         None => tr.t("ops-support-none"),
     };
@@ -638,7 +686,7 @@ async fn render_school(
             detail("ops-school-detail-created", localise_digits(&school.created_at.format("%Y-%m-%d").to_string(), tr.digits), true),
             detail("ops-school-detail-support", support, false),
         ],
-        records_href: school.support_grant_ends_at.map(|_| format!("/ops/schools/{}/people", school.school_id)),
+        records_href: accessible_support(school).map(|_| format!("/ops/schools/{}/people", school.school_id)),
         records_label: tr.t("ops-school-records"),
         no_grant: tr.t("ops-school-no-grant"),
         invitation: invitation, invitation_details: invitation_details, resend_action: format!("/ops/schools/{id}/invite"),
@@ -672,6 +720,7 @@ async fn people_page(
         .map_or(0, i64::from);
     let page = PeopleQuery { limit: LIMIT, offset, ..PeopleQuery::default() };
     let (people, facets) = list_people_with_facets(&access.tx, &page).await.map_err(|e| session.internal(e))?;
+    let school = db::settings::current(&access.tx).await.map_err(|e| session.internal(e))?;
     let (purpose, ends_at) = (access.purpose.clone(), access.ends_at);
     access.commit().await.map_err(|e| session.internal(e))?;
 
@@ -691,7 +740,11 @@ async fn people_page(
             roles: p.memberships.iter().map(|m| tr.t(m.role.message_key())).collect::<Vec<_>>().join("، "),
         })
         .collect();
-    let page = build!(PeoplePage, shell(&session, "schools", tr.t("ops-people-title")), {
+    let title = tr.t_args(
+        "ops-people-title",
+        &Args::new().str("school", display_name(Some(&school.name_ar), school.name_latin.as_deref())),
+    );
+    let page = build!(PeoplePage, shell(&session, "schools", title), {
         back_href: format!("/ops/schools/{id}"),
         back_label: tr.t("ops-back"),
         banner: tr.t_args(

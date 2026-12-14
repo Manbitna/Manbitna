@@ -1,13 +1,38 @@
 {% extends "ops/base.html" %}
-{# The schools of the platform (feature 001 T080, FR-021): metadata only. Component #22 list row. #}
+{% import "components/actions.html" as actions %}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
+{% import "components/inputs.html" as inputs %}
 {% block ops_page %}
-<p class="t-body">{{ intro }}</p>
-{% if schools.is_empty() %}{{ fb::empty(empty_text) }}{% endif %}
+<form class="filter-bar" method="get" action="/ops/">
+  {{ inputs::search("q", tr.t("ops-search-schools"), "", "", query) }}
+  {{ inputs::select("filter", tr.t("ops-filter-label"), filters, filter.as_str()) }}
+  {% call actions::button(tr.t("action-search"), "primary", "submit") %}{% endcall %}
+  {% if filtered %}<a class="btn" data-variant="quiet" href="/ops/">{{ tr.t("audit-filter-clear") }}</a>{% endif %}
+</form>
+{% if schools.is_empty() %}
+  {% if filtered %}{{ fb::empty(tr.t("ops-search-empty")) }}{% else %}{{ fb::empty(tr.t("ops-schools-empty")) }}{% endif %}
+{% else %}
 <ul class="rows" data-testid="schools">
   {% for s in schools %}
-  {{ content::row(s.name, s.secondary, s.href, "book-open", "", "", s.chip_kind, s.chip_label, true) }}
+  <li class="row ops-school-row">
+    <a class="row-main" href="{{ s.href }}">
+      <span class="row-text">
+        <bdi class="row-primary">{{ s.name }}</bdi>
+        <span class="row-secondary">{% if let Some(name) = s.name_latin %}<bdi>{{ name }}</bdi> · {% endif %}<bdi dir="ltr">{{ s.slug }}</bdi></span>
+        {% if let Some(label) = s.support_label %}<span class="row-secondary">{{ label }}</span>{% endif %}
+      </span>
+      {{ content::status(s.status_kind, s.status_label) }}
+    </a>
+    {% if s.provisioning || s.sign_in.is_some() || s.support_label.is_some() %}
+    <div class="cluster ops-school-actions">
+      {% if s.provisioning %}<a class="btn" data-variant="secondary" href="{{ s.href }}#first-invitation">{{ tr.t("ops-review-onboarding") }}</a>{% endif %}
+      {% if s.support_label.is_some() %}<a class="btn" data-variant="secondary" href="{{ s.href }}/people">{{ tr.t("ops-school-records") }}</a>{% endif %}
+      {% if let Some(href) = s.sign_in %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("ops-open-school-sign-in") }}</a>{% endif %}
+    </div>
+    {% endif %}
+  </li>
   {% endfor %}
 </ul>
+{% endif %}
 {% endblock %}

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Amended**: 2026-12-06 (scope cut to onboarding only, see "Scope amendment")
+**Amended**: 2026-12-14 (operator school directory and shortcuts)
 
 **Status**: Draft
 
@@ -25,6 +25,13 @@ needed: the branded demo workspace for a director considering Manbitna, the go-l
 reconciliation sign-off, term roll-forward, suspension, and export and exit. Subscription
 tracking is dropped, not deferred: schools are not billed (Session 2026-12-09). Exit is handled manually
 by the founder for now.
+
+## Scope amendment (2026-12-14)
+
+The operator's starting point is the school directory. Prioritise creating a school,
+following up on first-director invitations, checking a school's sign-in page and opening the
+read-only people view during approved support. School lifecycle changes and bulk actions are
+outside this release.
 
 ## Clarifications
 
@@ -112,6 +119,31 @@ directory.
 
 ---
 
+### User Story 3 - Find a school and act from the directory (Priority: P1)
+
+An operator finds a school by name or address label, can focus on pending onboarding or schools
+with active support, and reaches the next action directly from the directory.
+
+**Independent Test**: With two fictional schools, find the provisioning school, review its
+director invitation, and open the other school's people view after its director grants support.
+
+**Acceptance Scenarios**:
+
+1. **Given** schools with Arabic and Latin names, **When** the operator searches by either name
+   or address label, **Then** only matching schools appear and the original spellings are shown.
+2. **Given** an operator selects a lifecycle status or active support, **When** they search,
+   **Then** the directory applies both conditions, displays the selection, and offers a reset
+   when a filter is in use.
+3. **Given** a school is provisioning, **When** the operator selects its onboarding shortcut,
+   **Then** they land at the first-invitation section and can reissue the invitation if eligible.
+4. **Given** school-specific sign-in is enabled and a school is active, **When** the operator
+   opens its sign-in shortcut, **Then** they reach that school's public sign-in page.
+5. **Given** a school has granted support to the operator, **When** the operator opens its
+   people shortcut, **Then** the support view checks the grant, names the school and audits the access.
+   If the grant has expired or been revoked, the request is refused.
+
+---
+
 ### Edge Cases
 
 - Two schools choose the same name: allowed; their address labels differ.
@@ -157,6 +189,19 @@ directory.
 - **FR-010**: Existing data MUST come in through feature 002's roster import (students, guardians,
   links) and feature 006's opening-balance entry; this feature adds no separate import.
 
+- **FR-011**: Active platform operators MUST be able to search the existing school directory by
+  Arabic name (including common letter variants and diacritics), Latin name or address label.
+  Search MUST compose with an optional filter for provisioning, active, suspended, closed, or
+  the operator's active support. Results MUST show each school's lifecycle status, retain the
+  input and selection, and explain when a filtered search finds no schools.
+- **FR-012**: The directory MUST provide an onboarding shortcut for provisioning schools, a
+  public sign-in link for active schools where school-specific addresses are enabled, and a
+  read-only people shortcut for schools currently accessible under the operator's support grant.
+  Creating a school MUST remain a primary directory action.
+- **FR-013**: The directory MUST use only existing operator metadata. Each invitation or
+  support operation MUST retain the existing checks for the selected school (FR-005 to FR-008
+  and feature 001 FR-021/FR-022). No bulk operation or new record access is granted.
+
 ### Key Entities
 
 - **School** (existing, feature 001): created here in its provisioning state.
@@ -173,6 +218,9 @@ directory.
   record without a support grant.
 - **SC-003**: The new school's director imports a sample roster with the existing import without
   operator help.
+
+- **SC-004**: With two fictional schools, an operator can find either school with one directory
+  search, and go from its result to any available shortcut destination in one activation.
 
 ## Assumptions
 

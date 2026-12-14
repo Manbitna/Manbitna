@@ -35,3 +35,5 @@
 - All open questions were answered by the founder on 2026-11-30 (question page) and recorded with `/speckit-clarify`. Ready for `/speckit-plan`.
 - Validated on 2026-11-30 during conversion from `docs/Manbitna-Product-Spec.md`; all other items pass on the first iteration.
 - Amended on 2026-12-06: scope cut to onboarding (create school, invite director, existing-data path); re-validated, all items pass.
+- Amended on 2026-12-14 for the operator school directory. Reviewed the scenarios, FR-011 to FR-013,
+  and SC-004 against the above criteria. All items pass.
