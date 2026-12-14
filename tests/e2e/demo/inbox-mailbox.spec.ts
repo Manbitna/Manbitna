@@ -57,6 +57,8 @@ test('inbox push and fallback email appear in the publishing copy and reset clea
   await expect(page.locator('[data-inbox-staff]')).toBeHidden();
   await page.locator('button[value="preview"]').click();
   await expect(page.getByTestId('inbox-preview')).toBeVisible();
+  // Preview must include the last audience change and stay publishable while autosave settles (005 FR-007a).
+  await expect(page.locator('[data-inbox-publish] button')).toBeEnabled();
   await page.locator('[data-inbox-publish] button').click();
   await expect(page.getByTestId('inbox-notice')).toContainText(text);
 
