@@ -71,6 +71,7 @@ async fn show(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<
             .unwrap_or_default()
             .iter()
             .map(|p| TableRow {
+                primary_cell: 1,
                 cells: vec![
                     Cell { text: fmt.date(p.received_on), ..Cell::default() },
                     Cell { text: p.payer.clone(), href: format!("{b}/payers/{}", p.payer_guardian_id), ..Cell::default() },

@@ -39,7 +39,7 @@
   <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-notice") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("records-when") }}</th></tr></thead><tbody role="rowgroup">
   {% for row in rows %}
   <tr role="row">
-    <td role="cell"><a class="cell-link link" href="{{ row.href }}"><bdi>{{ row.label }}</bdi></a></td>
+    <td role="cell"><a class="cell-link link" href="{{ row.href }}" data-record-link><bdi>{{ row.label }}</bdi></a></td>
     <td role="cell"><div class="cluster">
       {{ content::status("neutral", row.state_label, "mail") }}
       {% if row.reminded %}{{ content::badge(tr.t("inbox-reminded"), "") }}{% endif %}

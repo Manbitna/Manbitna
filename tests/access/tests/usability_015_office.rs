@@ -82,8 +82,8 @@ async fn count(site: &AttendanceSite, sql: &str, params: &[&(dyn db::tokio_postg
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_daily_operations_tab_opens_for_the_office_and_the_cover_coordinator() {
-    // FR-003: Today and Sessions are offered, and open, on all six office attendance pages, and the
-    // coordinator keeps the two tabs that are hers.
+    // FR-003: Today and Sessions open from the daily operations pages. The coordinator keeps
+    // the two tabs that are hers. 013 FR-048 puts attendance settings in School Settings.
     let Some(site) = AttendanceSite::start().await else { return };
     let pages = [
         "cover",
@@ -91,7 +91,6 @@ async fn every_daily_operations_tab_opens_for_the_office_and_the_cover_coordinat
         "attendance/absent",
         "absences",
         "registers/release",
-        "admin/attendance-settings",
     ];
     for (who, role) in [(Who::Director, "director"), (Who::DeskAdmin, "administrator")] {
         for page in pages {
@@ -100,6 +99,7 @@ async fn every_daily_operations_tab_opens_for_the_office_and_the_cover_coordinat
             assert_eq!(reply.status, StatusCode::OK, "{role}: {url}");
             let bar = tabs(&reply.body);
             let hrefs: Vec<&str> = bar.iter().map(|(href, _)| href.as_str()).collect();
+            assert!(!hrefs.iter().any(|href| href.contains("/admin/")), "{role}: {url} has tabs outside Today: {hrefs:?}");
             for wanted in ["office/today", "office/sessions"] {
                 assert!(hrefs.contains(&format!("/s/sidr/{role}/{wanted}").as_str()), "{role}: {url} lacks {wanted} in {hrefs:?}");
             }
@@ -129,6 +129,28 @@ async fn every_daily_operations_tab_opens_for_the_office_and_the_cover_coordinat
 }
 
 // ---------------------------------------------------------------------------------------------
+// 013 FR-048: the attendance settings tab stays in School Settings.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn attendance_settings_tabs_stay_in_school_settings() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let root = "/s/sidr/director";
+    let paths = ["admin/settings", "admin/campuses", "admin/attendance-settings", "admin/settings/tuition"];
+    let expected = paths.map(|path| format!("{root}/{path}"));
+    for active in &expected {
+        let reply = site.web(Who::Director, Method::GET, active, None).await;
+        assert_eq!(reply.status, StatusCode::OK, "{active}");
+        let bar = tabs(&reply.body);
+        let destinations = bar.iter().map(|(href, _)| href).collect::<Vec<_>>();
+        assert_eq!(destinations, expected.iter().collect::<Vec<_>>(), "{active}");
+        assert_eq!(bar.iter().filter(|(_, selected)| *selected).map(|(href, _)| href).collect::<Vec<_>>(), [active]);
+    }
+
+    let desk = site.web(Who::DeskAdmin, Method::GET, "/s/sidr/administrator/admin/attendance-settings", None).await;
+    assert_eq!(desk.status, StatusCode::OK);
+    assert!(tabs(&desk.body).is_empty(), "the desk administrator has only one settings page");
+}
+
 // FR-013 and FR-035 (the teacher's greeting): finding the absence form without being sent an address
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -4,7 +4,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% block page %}
-{{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), "", true) }}
+{{ nav::page_header(title, header_actions, "", "") }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
@@ -36,7 +36,7 @@
   <tbody>
     {% for r in rows %}
     <tr data-testid="absence-row">
-      <td data-testid="absence-row-mobile"><a class="cell-link link" href="{{ r.href }}"><bdi>{{ r.staff_name }}</bdi></a></td>
+      <td data-testid="absence-row-mobile"><a class="cell-link link" href="{{ r.href }}" data-record-link><bdi>{{ r.staff_name }}</bdi></a></td>
       <td>{% if r.chip_class == "att-chip--ok" %}{{ content::status("present", r.status_label) }}{% else if r.chip_class == "att-chip--warn" %}{{ content::status("late", r.status_label) }}{% else %}{{ content::status("neutral", r.status_label, "x") }}{% endif %}</td>
       <td data-label="{{ tr.t("absence-field-starts") }}"><bdi dir="ltr">{{ r.starts_label }}</bdi></td>
       <td data-label="{{ tr.t("absence-field-ends") }}"><bdi dir="ltr">{{ r.ends_label }}</bdi></td>

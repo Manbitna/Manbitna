@@ -45,7 +45,7 @@ async function enrol(page: Page, slug: string) {
 /** Withdraws the student with this name through the status dialog of their record. */
 async function withdraw(page: Page, slug: string, name: string) {
   await page.goto(`${directory(slug)}?q=${encodeURIComponent(name)}`);
-  await page.locator('main table.table a.cell-link:visible, main .row a.row-main:visible').filter({ hasText: name }).first().click();
+  await page.locator('main table.table a.cell-link:visible, main .row a[data-record-link]:visible').filter({ hasText: name }).first().click();
   await page.getByRole('button', { name: 'تسجيل الانسحاب' }).click();
   const dialog = page.locator('dialog[data-testid="status-dialog"][data-status="withdrawn"][open]');
   await expect(dialog).toBeVisible();
@@ -57,7 +57,7 @@ async function withdraw(page: Page, slug: string, name: string) {
 /** How many rows of the directory (enrolled students) carry this name. */
 async function listed(page: Page, slug: string, name: string): Promise<number> {
   await page.goto(`${directory(slug)}?q=${encodeURIComponent(name)}`);
-  return page.locator('main .row a.row-main', { hasText: name }).count();
+  return page.locator('main .row a[data-record-link]', { hasText: name }).count();
 }
 
 test('V6: two visitors enrol the same name and withdraw different students and each sees only their own changes', async ({ browser, baseURL }, info) => {

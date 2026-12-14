@@ -30,7 +30,7 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::memberships::parse_day;
 use crate::page::{Shell, display_name, layout_for_actor, may, translator_for_actor};
-use crate::ui::{Cell, Column, HeaderAction, TableRow};
+use crate::ui::{Cell, Column, HeaderAction, Tab, TableRow};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::admin::people::date_cfg;
 use crate::web::{no_store, render};
@@ -50,6 +50,8 @@ struct AuditPage {
     shell: Shell,
     title: String,
     no_actions: Vec<HeaderAction>,
+    admin_nav_label: String,
+    admin_tabs: Vec<Tab>,
     action_path: String,
     clear_href: String,
     person_label: String,
@@ -242,11 +244,9 @@ async fn page(
         layout: layout_for_actor(&actor, tr, tr.t("audit-title")),
         shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&school_path(&actor.school.slug, format_args!("/{}/admin/audit", actor.role.as_str()))),
         title: tr.t("audit-title"),
-        no_actions: vec![HeaderAction {
-            icon: "users".into(),
-            label: tr.t("admin-nav-people"),
-            href: school_path(&actor.school.slug, format_args!("/{}/admin/people", actor.role.as_str())),
-        }],
+        no_actions: Vec::new(),
+        admin_nav_label: tr.t("admin-nav-label"),
+        admin_tabs: super::nav::tabs(&actor, tr, "audit"),
         action_path: base.clone(),
         clear_href: base,
         person_label: tr.t("audit-filter-person"),

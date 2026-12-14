@@ -18,7 +18,7 @@
   {% for item in items %}
   <tr data-testid="my-register-row" data-scope="{{ item.scope }}">
     <td>
-      <a class="cell-link link" href="{{ item.href }}" data-prefetch-register>
+      <a class="cell-link link" href="{{ item.href }}" data-record-link data-prefetch-register>
         <strong>{{ item.group_label }}</strong>
       </a>
       <p class="t-small">{{ item.scope_label }}</p>

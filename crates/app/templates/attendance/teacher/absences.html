@@ -16,7 +16,7 @@
   <tbody>
   {% for r in rows %}
   <tr data-testid="my-absence-row">
-    <td><a class="cell-link link" href="{{ r.href }}"><bdi dir="ltr">{{ r.starts_label }}</bdi></a></td>
+    <td><a class="cell-link link" href="{{ r.href }}" data-record-link><bdi dir="ltr">{{ r.starts_label }}</bdi></a></td>
     <td>{% if r.chip_class == "att-chip--ok" %}{{ content::status("present", r.status_label) }}{% else if r.chip_class == "att-chip--warn" %}{{ content::status("late", r.status_label) }}{% else %}{{ content::status("neutral", r.status_label, "x") }}{% endif %}</td>
     <td data-label="{{ tr.t("absence-field-ends") }}"><bdi dir="ltr">{{ r.ends_label }}</bdi></td>
     <td>{% if !r.reason.is_empty() %}{{ r.reason }}{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>

@@ -2,7 +2,7 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+{{ nav::page_header(title, no_actions) }}
 {{ nav::tabs(tr.t("inbox-title"), tabs) }}
 {% if office %}
 {{ nav::tabs(title, queue_tabs) }}

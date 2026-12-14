@@ -97,7 +97,7 @@ const DEFS: &[Def] = &[
     Def { id: "inventory", label: "inventory-title", icon: "layout-grid", path: "office/inventory", also: &[], action: Action::ManageInventory, hide_from: &[], section: Some(Admin) },
     Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[], section: Some(Admin) },
     Def { id: "pay", label: "area-pay-title", icon: "wallet", path: "finance/pay", also: &[], action: Action::ViewSalary, hide_from: &[], section: Some(Admin) },
-    Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
+    Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses", "admin/attendance-settings"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
 ];
 
 fn allowed(member: &Member, action: Action) -> bool {
@@ -127,6 +127,9 @@ pub fn items(member: &Member, slug: &str) -> Vec<Entry> {
         }
         let mut owns = vec![format!("{root}{}", d.path)];
         owns.extend(d.also.iter().map(|p| format!("{root}{p}")));
+        if d.id == "tuition" && !member.role.is_office() {
+            owns.push(format!("{root}admin/settings/tuition"));
+        }
         list.push(Entry {
             id: d.id.to_string(),
             label: d.label,
@@ -135,6 +138,18 @@ pub fn items(member: &Member, slug: &str) -> Vec<Entry> {
             section: d.section,
             current: false,
             owns,
+        });
+    }
+    if !allowed(member, Action::ManageSettings) && allowed(member, Action::ManageAttendanceSettings) {
+        let href = format!("{root}admin/attendance-settings");
+        list.push(Entry {
+            id: "settings".to_string(),
+            label: "settings-title",
+            icon: "settings",
+            href: href.clone(),
+            section: Some(Admin),
+            current: false,
+            owns: vec![href, format!("{root}admin/settings/tuition")],
         });
     }
     list
@@ -285,7 +300,7 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "employees", "inventory"]
+            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "employees", "inventory", "settings"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(

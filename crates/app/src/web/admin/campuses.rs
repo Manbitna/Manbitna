@@ -106,7 +106,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, view: View, status: StatusCode)
         shell: Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: tr.t("campuses-title"),
         no_actions: vec![HeaderAction { href: "#new-campus".into(), icon: "plus".into(), label: tr.t("campus-add") }],
-        tabs_label: tr.t("admin-title"),
+        tabs_label: tr.t("settings-title"),
         tabs: admin_tabs(actor, tr, "campuses"),
         notice: view.notice.map(|k| tr.t(k)),
         problem: view.archive_error.map(|key| tr.t(key)).or_else(|| (!view.name_error.is_empty()).then(|| tr.t("problem-validation-failed"))),

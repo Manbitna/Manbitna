@@ -224,6 +224,7 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
         charges: billed
             .iter()
             .map(|c| TableRow {
+                primary_cell: 1,
                 cells: vec![
                     text(name(&c.student_id)),
                     Cell { text: c.description.clone(), href: format!("{b}/charges/{}", c.charge_id), ..Cell::default() },

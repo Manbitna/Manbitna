@@ -37,7 +37,7 @@ use crate::web::attendance_ui::{
     allow_action, mark_label, now_utc, private_no_store, school_today,
 };
 use crate::web::students::call::{CallSheet, call_sheet as guardian_sheet};
-use crate::web::students::common::{chrome, home_path};
+use crate::web::students::common::chrome;
 use crate::web::{render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -72,7 +72,6 @@ struct AbsentPage {
     action: String,
     no_actions: Vec<HeaderAction>,
     tabs: Vec<Tab>,
-    back_href: String,
     items: Vec<AbsentRow>,
 }
 
@@ -186,7 +185,6 @@ async fn absent_list(
         action: format!("{root}/attendance/absent"),
         no_actions: Vec::new(),
         tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "absent"),
-        back_href: home_path(&req.actor),
         items,
     };
     Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))

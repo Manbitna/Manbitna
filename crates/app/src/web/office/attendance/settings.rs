@@ -25,7 +25,7 @@ use crate::layout::Layout;
 use crate::page::Shell;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
-use crate::web::students::common::{chrome, home_path};
+use crate::web::students::common::chrome;
 use crate::web::{render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -50,7 +50,6 @@ struct SettingsPage {
     title: String,
     no_actions: Vec<HeaderAction>,
     tabs: Vec<Tab>,
-    back_href: String,
     notice: Option<String>,
     problem: Option<String>,
     mode: String,
@@ -150,8 +149,7 @@ async fn build_page(
         shell,
         title,
         no_actions: Vec::new(),
-        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "settings"),
-        back_href: home_path(&req.actor),
+        tabs: crate::web::admin::settings::admin_tabs(&req.actor, tr, "attendance"),
         notice,
         problem,
         mode: req.actor.school.attendance_mode.clone(),

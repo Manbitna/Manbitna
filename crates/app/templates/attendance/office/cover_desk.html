@@ -5,7 +5,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% block page %}
-{{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), date_label, true) }}
+{{ nav::page_header(title, header_actions, "", "", date_label) }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 

@@ -21,7 +21,7 @@
     <tbody>
       {% for r in rows %}
       <tr data-guardian="{{ r.id }}">
-        <td><a class="link cell-link" href="{{ r.href }}">{{ r.name }}</a></td>
+        <td><a class="link cell-link" href="{{ r.href }}" data-record-link>{{ r.name }}</a></td>
         <td>{{ r.children }}</td>
         {% if contact %}
         <td>{% if r.number.is_empty() %}{{ tr.t("ui-empty-cell") }}{% else %}<bdi class="student-number" dir="ltr">{{ r.number }}</bdi> {{ content::status(r.number_chip_kind, r.number_verified_label) }}{% endif %}</td>
@@ -34,10 +34,10 @@
 </div>
 <ul class="rows table-list" aria-label="{{ tr.t("guardians-directory-list-label") }}">
   {% for r in rows %}
-  <li class="row" data-guardian="{{ r.id }}">
+  <li class="row" data-record-row data-guardian="{{ r.id }}">
     <div class="row-main">
       <span class="row-text">
-        <a class="row-primary link" href="{{ r.href }}">{{ r.name }}</a>
+        <a class="row-primary link" href="{{ r.href }}" data-record-link>{{ r.name }}</a>
         <span class="row-secondary">{{ r.children }} · {{ r.verified_label }}</span>
         {% if !r.number.is_empty() %}<span class="row-secondary"><bdi class="student-number" dir="ltr">{{ r.number }}</bdi> · {{ r.number_verified_label }}</span>{% endif %}
       </span>

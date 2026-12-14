@@ -21,7 +21,7 @@
   {% for p in people %}
     <tr id="person-{{ p.id }}" data-person="{{ p.id }}" data-testid="person-row">
       <td class="people-name">
-        {% if can_edit %}<a class="link" href="{{ p.edit_href }}" hx-get="{{ p.edit_href }}" hx-target="#person-edit-body" hx-swap="innerHTML" data-person-edit><bdi>{{ p.name }}</bdi></a>{% else %}<bdi>{{ p.name }}</bdi>{% endif %}
+        {% if can_edit %}<a class="link" href="{{ p.edit_href }}" data-record-link hx-get="{{ p.edit_href }}" hx-target="#person-edit-body" hx-swap="innerHTML" data-person-edit><bdi>{{ p.name }}</bdi></a>{% else %}<bdi>{{ p.name }}</bdi>{% endif %}
         {% if !p.latin.is_empty() %}<bdi class="cell-sub ltr">{{ p.latin }}</bdi>{% endif %}
       </td>
       <td data-label="{{ tr.t("erg-person-relation") }}">{{ p.relation }}</td>

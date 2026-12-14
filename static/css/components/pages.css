@@ -361,10 +361,15 @@
 }
 
 .disclosure-card > summary::after {
-  content: "+";
-  color: var(--mb-main-text);
-  font-size: var(--mb-title-size);
-  line-height: 1;
+  content: "";
+  flex: none;
+  inline-size: 0.6em;
+  block-size: 0.6em;
+  margin-inline: 0.25em;
+  margin-block-start: -0.3em;
+  border: solid var(--mb-main-text);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 .disclosure-card[open] > summary {
@@ -372,7 +377,8 @@
 }
 
 .disclosure-card[open] > summary::after {
-  content: "−";
+  margin-block-start: 0.3em;
+  transform: rotate(225deg);
 }
 
 .disclosure-body {

@@ -533,6 +533,10 @@ nav.tabs .tab {
   color: var(--mb-on-main);
 }
 
+.page-header {
+  min-block-size: calc(var(--mb-target) + 2 * var(--mb-space-4));
+}
+
 .app-page > .page-header:first-child,
 .app-page > :first-child > .page-header:first-child {
   margin-block-start: calc(-1 * var(--mb-space-6));
@@ -544,6 +548,10 @@ nav.tabs .tab {
   .band {
     padding: var(--mb-space-5) var(--mb-space-6);
     border-radius: var(--mb-radius-panel);
+  }
+
+  .page-header {
+    padding-block: var(--mb-space-4);
   }
 
   .app-page > .page-header:first-child,

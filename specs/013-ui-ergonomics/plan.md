@@ -158,3 +158,16 @@ new crate, module tree or route family.
 ## Complexity Tracking
 
 No constitution violations to justify.
+
+## Web navigation and record targets (FR-047–FR-050)
+
+Use native disclosure state and a geometric chevron. Keep stable page navigation in each
+area's own tab strip and retain accessible link semantics for full-page tabs. Separate
+Settings tabs from People tabs using the existing GET route permissions. Reserve the
+header Back button for detail pages and focused workflows. Use one shared header baseline and
+allow wrapping. The existing primary record anchors drive the delegated row enhancement.
+
+The constitution check passes with the existing translated labels, school and role paths,
+and route guards. The work changes no schema, school records, APIs or dependencies. Verify
+the role-filtered settings tabs, calendar and tuition journeys, RTL/LTR, phone layout,
+record controls, header baseline and asset budgets.

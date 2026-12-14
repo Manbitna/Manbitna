@@ -1,7 +1,7 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% block page %}
-{{ nav::page_header(tr.t("inbox-alert-preferences"), no_actions, back, tr.t("action-back")) }}
+{{ nav::page_header(tr.t("inbox-alert-preferences"), no_actions) }}
 {{ nav::tabs(tr.t("inbox-title"), tabs) }}
 <section class="stack form-body">
   <form method="post" action="{{ back }}/preferences/email" class="cluster form-body">

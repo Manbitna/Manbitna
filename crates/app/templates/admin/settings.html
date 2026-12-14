@@ -20,7 +20,7 @@
 {% block page_head %}<script src="/js/branding.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions) }}
-{{ nav::tabs(tabs_label, tabs) }}
+{% if tabs.len() > 1 %}{{ nav::tabs(tabs_label, tabs) }}{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 

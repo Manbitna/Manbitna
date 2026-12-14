@@ -61,7 +61,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, notice: bool, value: Option<Str
         shell: Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: tr.t("tuition-settings-title"),
         no_actions: Vec::new(),
-        tabs_label: tr.t("admin-title"),
+        tabs_label: tr.t("settings-title"),
         tabs: admin_tabs(actor, tr, "tuition"),
         notice: notice.then(|| tr.t("settings-saved")),
         problem: (!errors.is_empty()).then(|| tr.t("problem-validation-failed")),

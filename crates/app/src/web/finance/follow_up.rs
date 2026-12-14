@@ -184,6 +184,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<R
             };
             let href = if filter.by_student { String::new() } else { format!("{b}/charges/{}", r.key) };
             TableRow {
+                primary_cell: if filter.by_student { 2 } else { 0 },
                 cells: vec![
                     Cell { text: r.student.clone(), href, ..Cell::default() },
                     Cell { text: r.group.clone(), ..Cell::default() },

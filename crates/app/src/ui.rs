@@ -151,6 +151,8 @@ impl Cell {
 #[derive(Clone, Debug, Default)]
 pub struct TableRow {
     pub cells: Vec<Cell>,
+    /// Cell containing the primary record link, if that cell has a link.
+    pub primary_cell: usize,
     pub selected: bool,
     /// Accessible name of the row's selection checkbox; empty means the row has none.
     pub select_label: String,

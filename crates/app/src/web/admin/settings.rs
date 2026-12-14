@@ -263,21 +263,24 @@ fn base(actor: &Actor) -> String {
     school_path(&actor.school.slug, format_args!("/{}/admin", actor.role.as_str()))
 }
 
-/// The tabs of the school administration, with `selected` current.
+/// The school settings pages this role may open. People has its own navigation.
 pub fn admin_tabs(actor: &Actor, tr: Translator, selected: &str) -> Vec<Tab> {
     let b = base(actor);
-    // A finance officer reaches only the tuition tab; the others would answer 403 (006).
-    let admin = if may(actor, Action::ManageSettings) { &[("people", "admin-nav-people"), ("settings", "admin-nav-settings"), ("campuses", "admin-nav-campuses")][..] } else { &[] };
-    let mut tabs: Vec<Tab> = admin
-        .iter()
-        .copied()
-        .map(|(id, key)| Tab { label: tr.t(key), href: format!("{b}/{id}"), selected: id == selected, badge: String::new() })
-        .collect();
-    // 006: the approval limit, for the director and the finance officer (ManageTuitionSettings).
-    if may(actor, Action::ManageTuitionSettings) {
-        tabs.push(Tab { label: tr.t("tuition-settings-title"), href: format!("{b}/settings/tuition"), selected: selected == "tuition", badge: String::new() });
-    }
-    tabs
+    [
+        ("settings", "settings", "admin-nav-settings", Action::ManageSettings),
+        ("campuses", "campuses", "admin-nav-campuses", Action::ManageCampuses),
+        ("attendance", "attendance-settings", "ops-tab-settings", Action::ManageAttendanceSettings),
+        ("tuition", "settings/tuition", "tuition-settings-title", Action::ManageTuitionSettings),
+    ]
+    .into_iter()
+    .filter(|(_, _, _, action)| may(actor, *action))
+    .map(|(id, path, key, _)| Tab {
+        label: tr.t(key),
+        href: format!("{b}/{path}"),
+        selected: id == selected,
+        badge: String::new(),
+    })
+    .collect()
 }
 
 fn back(actor: &Actor, notice: &str) -> Response {
@@ -361,7 +364,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
         shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&school_path(&actor.school.slug, format_args!("/{}/admin/settings", actor.role.as_str()))),
         title: tr.t("settings-title"),
         no_actions: Vec::new(),
-        tabs_label: tr.t("admin-title"),
+        tabs_label: tr.t("settings-title"),
         tabs: admin_tabs(actor, tr, "settings"),
         notice: view.notice.map(|k| tr.t(k)),
         problem: view.problem.clone(),

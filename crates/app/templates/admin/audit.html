@@ -10,6 +10,7 @@
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions) }}
+{{ nav::tabs(admin_nav_label, admin_tabs) }}
 
 <section class="stack" aria-label="{{ title }}">
   <form method="get" action="{{ action_path }}" class="filter-bar" data-testid="audit-filters" novalidate>

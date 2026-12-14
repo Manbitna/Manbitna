@@ -2,7 +2,7 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/choices.html" as choices %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+{{ nav::page_header(title, no_actions) }}
 {{ nav::tabs(tr.t("inbox-title"), tabs) }}
 <form method="post" action="{{ action }}" class="stack form-body">
   <input type="hidden" name="command" value="{{ command }}">
