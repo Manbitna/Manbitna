@@ -8,7 +8,7 @@
 {% block page %}
 {% include "finance/_frame.html" %}
 <section class="money-figures" data-testid="tuition-figures">{{ content::stat_row(stats) }}</section>
-<form method="get" action="{{ action }}" class="stack" data-testid="followup-filter">
+<form method="get" action="{{ action }}" class="stack" data-testid="followup-filter" hx-get="{{ action }}" hx-trigger="input changed delay:250ms, change, search" hx-target="#followup-results" hx-select="#followup-results" hx-swap="outerHTML" hx-sync="this:replace">
   <div class="cluster">
     {{ inputs::select("status", tr.t("tuition-filter-status"), statuses, status, "", "", false) }}
     {% call inputs::field("month", tr.t("tuition-filter-month"), "text", month, "", "", false) %}{% endcall %}
@@ -19,7 +19,9 @@
   </div>
   <div>{% call actions::button(tr.t("tuition-filter-apply"), "secondary", "submit") %}{% endcall %}</div>
 </form>
+<div id="followup-results" aria-live="polite">
 <p class="t-small" data-testid="found">{{ found }}</p>
 {{ content::table(tr.t("tuition-followup-title"), columns, rows, tr.t("tuition-followup-empty"), true) }}
 {% if !next_href.is_empty() %}<p><a class="btn" data-variant="secondary" href="{{ next_href }}" data-testid="next-page">{{ tr.t("tuition-next-page") }}</a></p>{% endif %}
+</div>
 {% endblock %}

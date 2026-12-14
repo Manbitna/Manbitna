@@ -66,6 +66,7 @@ fun AuditTrailScreen(
     var nextCursor by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Throwable?>(null) }
+    var searchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val from = fromFilter?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val to = toFilter?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val pickerWeekend = remember(weekendDays) {
@@ -74,28 +75,36 @@ fun AuditTrailScreen(
     }
 
     fun load(cursor: String? = null, append: Boolean = false) {
-        scope.launch {
+        val requestedAction = actionFilter
+        val requestedFrom = fromFilter
+        val requestedTo = toFilter
+        searchJob?.cancel()
+        searchJob = scope.launch {
             loading = true
             failure = null
             runCatching {
                 api.audit(
                     membershipId = membershipId,
-                    action = actionFilter.trim().ifBlank { null },
-                    from = fromFilter,
-                    to = toFilter,
+                    action = requestedAction.trim().ifBlank { null },
+                    from = requestedFrom,
+                    to = requestedTo,
                     cursor = cursor,
                 )
             }
                 .onSuccess { page ->
+                    if (requestedAction != actionFilter || requestedFrom != fromFilter || requestedTo != toFilter) return@onSuccess
                     items = if (append) items + page.items else page.items
                     nextCursor = page.nextCursor
                 }
-                .onFailure { err -> failure = err }
+                .onFailure { err -> if (err is kotlinx.coroutines.CancellationException) throw err else if (requestedAction == actionFilter && requestedFrom == fromFilter && requestedTo == toFilter) failure = err }
             loading = false
         }
     }
 
-    LaunchedEffect(membershipId) { load() }
+    LaunchedEffect(membershipId, actionFilter, fromFilter, toFilter) {
+        if (actionFilter.isNotEmpty()) kotlinx.coroutines.delay(300)
+        if (from == null || to == null || !to.isBefore(from)) load()
+    }
 
     LazyColumn(
         modifier = modifier

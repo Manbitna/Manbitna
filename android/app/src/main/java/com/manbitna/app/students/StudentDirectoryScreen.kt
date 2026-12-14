@@ -58,8 +58,9 @@ fun StudentDirectoryScreen(
     val requests = remember { Mutex() }
     fun runQuery(block: () -> Unit) { scope.launch { requests.withLock { studentRequest(block) } } }
 
-    LaunchedEffect(Unit) {
-        if (state.items.isEmpty() && !state.loading) requests.withLock { studentRequest { viewModel.refresh() } }
+    LaunchedEffect(state.query) {
+        if (state.query.isNotEmpty()) kotlinx.coroutines.delay(300)
+        requests.withLock { studentRequest { viewModel.refresh() } }
     }
 
     val printFilters = com.manbitna.app.home.LocalPrintFilters.current
@@ -102,7 +103,7 @@ fun StudentDirectoryScreen(
         ) {
             MbSearchField(
                 query = state.query,
-                onQueryChange = { q -> runQuery { viewModel.setQuery(q) } },
+                onQueryChange = viewModel::setQueryInput,
                 label = stringResource(
                     if (state.hasContactVisibility) R.string.students_directory_search_label_contact
                     else R.string.students_directory_search_label,

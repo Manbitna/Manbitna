@@ -128,6 +128,8 @@ fun GroupDetailScreen(
     LaunchedEffect(query, searchStudents != null) {
         if (searchStudents != null && query.isNotBlank()) {
             searching = true
+            studentChoices = emptyList()
+            kotlinx.coroutines.delay(300)
             studentChoices = searchStudents(query.trim())
             searching = false
         } else {

@@ -92,7 +92,7 @@
   <span class="search-icon" aria-hidden="true">{% call ui::sym("search", "md") %}{% endcall %}</span>
   <span class="search-spin" aria-hidden="true"></span>
   <input class="search-input" id="{{ name }}" name="{{ name }}" type="search" value="{{ value }}" placeholder="{{ label }}" dir="auto" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
-    {%- if !url.is_empty() %} hx-get="{{ url }}" hx-trigger="input changed delay:250ms, search" hx-target="{{ target }}" hx-indicator="closest .search"{% endif %}>
+    {%- if !url.is_empty() %} hx-get="{{ url }}" hx-trigger="input changed delay:250ms, search" hx-target="{{ target }}" hx-indicator="closest .search" hx-sync="this:replace"{% endif %}>
   {%- if !clear_label.is_empty() %}<button class="search-clear" type="button" aria-label="{{ clear_label }}" data-clear="{{ name }}" hidden>{% call ui::sym("x", "md") %}{% endcall %}</button>{% endif %}
 </div>
 {% endmacro %}

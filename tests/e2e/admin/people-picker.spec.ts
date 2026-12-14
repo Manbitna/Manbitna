@@ -45,6 +45,12 @@ test('the picker searches by name, the list shows 30 staff to a page, and it wor
   expect(await page.locator('#person_id option').count()).toBe(31); // the placeholder and 30 people
   await page.locator('.band-actions a[href="#invite-person"]').click();
   await expect(page.locator('#invite-person .person-hint').first()).toContainText('حدّد البحث');
+  await page.locator('#role').selectOption('teacher');
+  await page.locator('#pq').fill(name(17));
+  await expect(page.locator('#person_id option').nth(1)).toHaveText(name(17));
+  await expect(page.locator('#role')).toHaveValue('teacher');
+  await page.locator('#pq').fill(name(18));
+  await expect(page.locator('#person_id option').nth(1)).toHaveText(name(18));
 
   // The family is not among the staff: the Benali and Bouzid children never drown the list.
   await page.goto('/s/sidr/director/admin/people?q=' + encodeURIComponent('سلمى بوزيد'));

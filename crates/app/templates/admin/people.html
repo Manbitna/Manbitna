@@ -56,14 +56,16 @@
 {% call fb::sheet("invite-person", invite_form_title, close_label, "action", invite_open, people_action) %}
 <div class="stack">
   <form method="post" action="{{ invitations_action }}" enctype="multipart/form-data" class="stack picker" data-profile-photo-invite novalidate>
-  <div class="filter-bar" role="search">
+  <div class="filter-bar" role="search" hx-get="{{ invite.picker.action }}" hx-trigger="input changed delay:250ms, change, search" hx-include="#pq, #pshow" hx-params="pq,pshow" hx-target="#invite-person-choices" hx-select="#invite-person-choices" hx-swap="outerHTML" hx-sync="this:replace">
     {% for c in list_context %}<input type="hidden" id="invite-list-{{ c.value }}" name="{{ c.value }}" value="{{ c.label }}">{% endfor %}
     {% call inputs::select("pshow", invite.picker.show_label, invite.picker.shows, invite.picker.show) %}{% endcall %}
     {{ inputs::search("pq", invite.picker.search_label, "", "", invite.picker.q, "") }}
     <button class="btn" data-variant="secondary" type="submit" formmethod="get" formaction="{{ invite.picker.action }}" formnovalidate>{{ invite.picker.submit_label }}</button>
   </div>
+    <div id="invite-person-choices" aria-live="polite">
     {% call inputs::select("person_id", person_label, invite.people, invite.person_id, "", invite.errors.person_id, true) %}{% endcall %}
     {% if !invite.picker.more_note.is_empty() %}<p class="t-small person-hint">{{ invite.picker.more_note }}</p>{% endif %}
+    </div>
     {% call inputs::select("role", role_label, invite.roles, invite.role, "", invite.errors.role, true) %}{% endcall %}
     {{ portrait::picker(tr) }}
     <fieldset class="stack invite-grants">

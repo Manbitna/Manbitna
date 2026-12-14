@@ -53,6 +53,7 @@ final class StudentDirectoryModel {
     private func fetch(cursor: String?) async {
         generation += 1
         let mine = generation
+        let requested = key
         loading = true
         failure = nil
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -61,13 +62,13 @@ final class StudentDirectoryModel {
                 query: text.isEmpty ? nil : text, statuses: statuses, attention: isOffice ? attention : nil,
                 cursor: cursor
             )
-            guard mine == generation else { return }
+            guard !Task.isCancelled, mine == generation, requested == key else { return }
             items = cursor == nil ? page.items : items + page.items
             nextCursor = page.nextCursor
             loading = false
             loaded = true
         } catch {
-            guard mine == generation else { return }
+            guard !Task.isCancelled, mine == generation, requested == key else { return }
             loading = false
             if !error.cancelled { failure = error }
         }

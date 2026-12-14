@@ -76,6 +76,7 @@ final class GroupsModel: Failing {
         defer { searching = false }
         do {
             let found = try await service.searchStudents(trimmed)
+            guard !Task.isCancelled else { return }
             studentChoices = found
             studentSearchWorked = true
         } catch {

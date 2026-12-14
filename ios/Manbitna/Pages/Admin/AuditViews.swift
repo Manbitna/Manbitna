@@ -35,7 +35,10 @@ struct AuditView: View {
                 }
             }
         }
-        .task { await model.load() }
+        .task(id: [model.action, model.from?.absenceISO ?? "", model.to?.absenceISO ?? ""]) {
+            if !model.action.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+            if !Task.isCancelled && !model.periodIsBackwards { await model.load() }
+        }
         .refreshable { await model.load() }
     }
 

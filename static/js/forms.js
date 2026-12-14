@@ -18,6 +18,17 @@
     s.replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 15));
   const onlyDigits = (s) => ASCII(s).replace(/\D/g, '');
 
+  // Cancel an older search as soon as the user edits, before the debounce for the new query.
+  // hx-sync replaces requests when they start; without this, a slow old answer can arrive
+  // during the debounce and briefly overwrite the newer query's results.
+  document.addEventListener('input', (event) => {
+    for (let node = event.target; node instanceof Element; node = node.parentElement) {
+      if (node.hasAttribute('hx-get') && (node.getAttribute('hx-trigger') || '').includes('input')) {
+        window.htmx?.trigger(node, 'htmx:abort');
+      }
+    }
+  }, true);
+
   const fmt = (n, style) => {
     try {
       return new Intl.NumberFormat(style === 'arab' ? 'ar-u-nu-arab' : 'en-u-nu-latn').format(n);

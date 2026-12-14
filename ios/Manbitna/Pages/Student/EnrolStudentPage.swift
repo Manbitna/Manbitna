@@ -89,7 +89,7 @@ final class EnrolStudentModel {
             query: text, statuses: StudentSchemas.StudentStatus.allCases, attention: nil, cursor: nil, limit: 10
         ))?.items ?? []
         let people = (try? await service.guardianCandidates(query: text)) ?? []
-        guard mine == searchGeneration else { return }
+        guard !Task.isCancelled, mine == searchGeneration, text == searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
         searchStudents = students
         searchCandidates = people
     }

@@ -3524,6 +3524,17 @@ font: inherit;
 color: var(--mb-fg2);
 opacity: 1;
 }
+.rail-search-results:empty {
+display: none;
+}
+.rail-search-results:not(:empty) {
+max-block-size: 40vh;
+overflow: auto;
+background: var(--mb-surface);
+border: var(--mb-hair) solid var(--mb-line);
+border-radius: var(--mb-radius-card);
+padding: var(--mb-space-2);
+}
 .rail-person {
 display: flex;
 align-items: center;

@@ -6,7 +6,7 @@
 {% import "components/actions.html" as actions %}
 {% block page %}
 {{ nav::page_header(tr.t("search-title"), no_actions, "", "", "", false) }}
-<form method="get" action="" class="filter-bar" role="search">
+<form method="get" action="{{ shell.search_href }}" class="filter-bar" role="search" hx-get="{{ shell.search_href }}" hx-trigger="input changed delay:250ms, search" hx-target="#search-results" hx-swap="outerHTML" hx-sync="this:replace">
   {{ inputs::search("q", shell.search_label, "", "", q, tr.t("action-close")) }}
   {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
 </form>

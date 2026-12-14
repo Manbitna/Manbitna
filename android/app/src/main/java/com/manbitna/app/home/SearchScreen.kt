@@ -29,6 +29,8 @@ import com.manbitna.app.ui.isolate
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 
 /** The characters a query needs before the server answers; the server says the same in `minChars`. */
 private const val MIN_CHARS = 2
@@ -60,6 +62,7 @@ internal fun SearchScreen(
     val text = query.trim()
 
     LaunchedEffect(text) {
+        results = null
         if (text.length < MIN_CHARS) {
             results = null
             failure = null
@@ -69,7 +72,9 @@ internal fun SearchScreen(
         delay(DEBOUNCE_MS)
         loading = true
         try {
-            results = office.search(text)
+            val found = office.search(text)
+            currentCoroutineContext().ensureActive()
+            results = found
             failure = null
         } catch (cancelled: CancellationException) {
             throw cancelled

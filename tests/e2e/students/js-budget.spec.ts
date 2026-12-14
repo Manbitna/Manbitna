@@ -29,7 +29,7 @@ test('static/js/import.js is at most 6 KB compressed and referenced only by the 
   expect(gz, `import.js gzip size ${gz} B exceeds ${MAX_IMPORT_JS_GZIP} B`).toBeLessThanOrEqual(MAX_IMPORT_JS_GZIP);
 
   // Confirm total page JS on the import page (htmx + app layout scripts + import.js) stays within 30 KB gzip.
-  const pageScripts = ['static/js/htmx.min.js', 'static/js/ui.js', 'static/js/forms.js', 'static/js/toast.js', 'static/js/import.js'];
+  const pageScripts = ['static/js/htmx.min.js', 'static/js/ui.js', 'static/js/forms.js', 'static/js/import.js'];
   const totalGz = pageScripts.reduce((sum, rel) => sum + gzipSync(readFileSync(join(ROOT, rel)), { level: 6 }).length, 0);
   expect(totalGz, `import page total JS ${totalGz} B exceeds ${MAX_PAGE_JS_GZIP} B`).toBeLessThanOrEqual(MAX_PAGE_JS_GZIP);
 

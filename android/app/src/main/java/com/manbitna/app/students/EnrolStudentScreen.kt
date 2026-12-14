@@ -66,6 +66,12 @@ fun EnrolStudentScreen(
         state.created?.let(onEnrolled)
     }
 
+    LaunchedEffect(state.searchQuery) {
+        val query = state.searchQuery
+        if (query.isNotBlank()) kotlinx.coroutines.delay(300)
+        studentRequest { viewModel.search(query) }
+    }
+
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
             title = stringResource(R.string.students_new_title),
@@ -88,7 +94,7 @@ fun EnrolStudentScreen(
             MbSectionHeader(text = stringResource(R.string.students_search_before_add))
             MbSearchField(
                 query = state.searchQuery,
-                onQueryChange = { text -> scope.launch { studentRequest { viewModel.updateSearch(text) } } },
+                onQueryChange = viewModel::setSearchQuery,
                 label = stringResource(R.string.students_search_label),
                 clearLabel = stringResource(R.string.action_close),
             )

@@ -51,6 +51,11 @@ final class GlobalSearchModel {
     /// The query that is worth sending; nil while it is too short.
     var effectiveQuery: String? { SearchRules.normalized(query) }
 
+    func prepare() {
+        generation += 1
+        phase = effectiveQuery == nil ? .idle : .loading
+    }
+
     /// Runs the current query; a newer query makes an older answer arrive unseen.
     func run(message: (Error) -> String) async {
         generation += 1
@@ -62,10 +67,10 @@ final class GlobalSearchModel {
         phase = .loading
         do {
             let results = try await service.search(text)
-            guard mine == generation else { return }
+            guard !Task.isCancelled, mine == generation, effectiveQuery == text else { return }
             phase = .done(results)
         } catch {
-            guard mine == generation, !(error is CancellationError) else { return }
+            guard !Task.isCancelled, mine == generation, effectiveQuery == text, !(error is CancellationError) else { return }
             phase = .failed(message(error))
         }
     }

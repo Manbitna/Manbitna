@@ -13,6 +13,28 @@ import org.junit.Test
 class StudentDirectoryViewModelTest {
 
     @Test
+    fun anOlderResponseCannotReplaceTheLatestTypedQuery() {
+        lateinit var vm: StudentDirectoryViewModel
+        val api = object : FakeStudentsApi() {
+            override fun listStudents(
+                membershipId: String,
+                q: String?,
+                statuses: List<StudentStatus>,
+                attention: Attention?,
+                cursor: String?,
+                limit: Int?,
+            ): ApiResult<StudentPage> {
+                vm.setQueryInput("جديد")
+                return ApiResult.Ok(StudentPage(listOf(StudentSummary("s-1", "p-1", "S1", nameAr = "قديم", status = StudentStatus.Enrolled))))
+            }
+        }
+        vm = StudentDirectoryViewModel(api, "m-desk")
+        vm.setQuery("قديم")
+        assertEquals("جديد", vm.uiState.query)
+        assertEquals(emptyList<StudentSummary>(), vm.uiState.items)
+    }
+
+    @Test
     fun searchFilterAndCursorPaginationWorkTogether() {
         val queries = mutableListOf<Triple<String?, List<StudentStatus>, String?>>()
         val api = object : FakeStudentsApi() {

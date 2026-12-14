@@ -69,6 +69,7 @@ fun StaffDirectoryScreen(
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
     var showAdd by rememberSaveable { mutableStateOf(false) }
+    var searchText by rememberSaveable(vm) { mutableStateOf(vm.query) }
 
     val title = stringResource(when (vm.directoryFilter) {
         StaffDirectory.Teachers -> R.string.teachers_directory_title
@@ -76,7 +77,10 @@ fun StaffDirectoryScreen(
         null -> if (selectionOnly) R.string.absence_field_teacher else R.string.staff_title
     })
 
-    LaunchedEffect(vm) { vm.search() }
+    LaunchedEffect(vm, searchText) {
+        if (searchText.isNotEmpty()) kotlinx.coroutines.delay(300)
+        vm.search(q = searchText)
+    }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
@@ -114,8 +118,8 @@ fun StaffDirectoryScreen(
             verticalArrangement = Arrangement.spacedBy(space.s2),
         ) {
             MbSearchField(
-                query = vm.query,
-                onQueryChange = { q -> scope.launch { vm.search(q = q) } },
+                query = searchText,
+                onQueryChange = { searchText = it },
                 label = stringResource(R.string.staff_search_label),
                 loading = vm.loading,
                 modifier = Modifier.padding(horizontal = space.s4),
@@ -131,7 +135,9 @@ fun StaffDirectoryScreen(
                 )
             }
 
-            if (vm.directory.isEmpty()) {
+            if (searchText != vm.query || vm.loading) {
+                // The visible results must belong to the current query.
+            } else if (vm.directory.isEmpty()) {
                 MbEmptyState(text = title)
             } else {
                 vm.directory.forEach { member ->

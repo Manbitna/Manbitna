@@ -18,7 +18,7 @@
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <section class="stack" aria-labelledby="groups-h">
   <h2 class="t-heading visually-hidden" id="groups-h">{{ title }}</h2>
-  <form method="get" action="{{ search_action }}" class="filter-bar" role="search">
+  <form method="get" action="{{ search_action }}" class="filter-bar" role="search" hx-get="{{ search_action }}" hx-trigger="input changed delay:250ms, change, search" hx-target="#group-rows" hx-select="#group-rows" hx-swap="outerHTML" hx-sync="this:replace">
     {{ inputs::search("q", tr.t("groups-search-label"), "", "", q, tr.t("action-close")) }}
     {% call inputs::select("year", tr.t("groups-field-year"), years, year) %}{% endcall %}
     {% call inputs::select("programme", tr.t("groups-filter-programme"), programmes, programme) %}{% endcall %}

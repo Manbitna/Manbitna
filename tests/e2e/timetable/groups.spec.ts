@@ -76,12 +76,13 @@ async function createGroup(page: Page, g: { label: string; programme: string; ca
 async function addStudent(page: Page, group: string, name: string, from: string, reason?: string) {
   await page.goto(`${GROUPS}/${group}`);
   await page.locator('.band-actions a[href="#add-pupil"]').click();
+  await page.locator('#add_starts_on').fill(from);
   await page.locator('[data-testid=group-add] #pq').fill(name);
-  await Promise.all([page.waitForURL(/[?&]pq=/), page.locator('[data-testid=group-add] form[role=search]').getByRole('button', { name: 'بحث' }).click()]);
+  await expect(page.locator('#add_student_id option', { hasText: name }).first()).toHaveCount(1);
+  await expect(page.locator('#add_starts_on')).toHaveValue(from);
   const value = await page.locator('#add_student_id option', { hasText: name }).first().getAttribute('value');
   expect(value, `${name} is found`).toBeTruthy();
   await page.locator('#add_student_id').selectOption(value!);
-  await page.locator('#add_starts_on').fill(from);
   if (reason !== undefined) await page.locator('#add_capacity_override_reason').fill(reason);
   await page.locator('[data-testid=add-form]').getByRole('button', { name: 'إضافة الطالب' }).click();
 }
