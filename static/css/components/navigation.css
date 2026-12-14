@@ -112,6 +112,10 @@
     opacity: 1;
   }
 
+  .rail-search-results:empty {
+    display: none;
+  }
+
   .rail-search-results:not(:empty) {
     max-block-size: 40vh;
     overflow: auto;

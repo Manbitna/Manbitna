@@ -44,7 +44,9 @@ test('the rail and search page update without submitting', async ({ browser, bas
   await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   const page = await context.newPage();
   await page.goto('/s/sidr/director/');
+  await expect(page.locator('#rail-search-results')).toBeHidden();
   await page.locator('.rail-search input').fill('أمين');
+  await expect(page.locator('#rail-search-results')).toBeVisible();
   await expect(page.locator('#rail-search-results')).toContainText('أمين');
   const searchHref = await page.locator('.rail-search').getAttribute('action');
   expect(searchHref).toBeTruthy();
