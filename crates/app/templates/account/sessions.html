@@ -46,5 +46,54 @@
     {{ fb::dialog_open("sign-out-all", sign_out_all_label, "secondary") }}
     {{ fb::dialog("sign-out-all", sign_out_all_title, sign_out_all_body, sign_out_all_label, cancel_label, sign_out_all_action, false, "", "", true) }}
   </section>
+
+  {% if !mcp_director_memberships.is_empty() || !mcp_tokens.is_empty() %}
+  <section class="stack" aria-labelledby="mcp-h" data-testid="mcp-tokens-section">
+    <h2 class="t-heading" id="mcp-h">{{ mcp_title }}</h2>
+    <p class="t-small">{{ mcp_help }}</p>
+    {% if let Some(tok) = created_mcp_token %}
+    <div class="banner banner-success stack" role="status" data-testid="mcp-token-created">
+      <p class="t-body-strong">{{ mcp_created_notice }}</p>
+      <code class="ltr t-body" data-testid="mcp-token-value">{{ tok }}</code>
+    </div>
+    {% endif %}
+    {% if !mcp_director_memberships.is_empty() %}
+    <form method="post" action="/account/mcp-tokens" class="stack" novalidate>
+      <div class="field">
+        <label class="field-label" for="mcp-membership">{{ mcp_school_label }}</label>
+        <select class="input" id="mcp-membership" name="membership_id">
+          {% for m in mcp_director_memberships %}
+          <option value="{{ m.id }}">{{ m.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="mcp-label">{{ mcp_label_label }}</label>
+        <input class="input" id="mcp-label" name="label" type="text" maxlength="80" placeholder="{{ mcp_label_placeholder }}" required>
+      </div>
+      <div class="field">
+        <label class="field-label" for="mcp-days">{{ mcp_expiry_label }}</label>
+        <input class="input ltr" id="mcp-days" name="expires_in_days" type="number" min="1" max="365" value="90" required>
+      </div>
+      {% call actions::button(mcp_create_label, "secondary", "submit") %}{% endcall %}
+    </form>
+    {% endif %}
+    {% if mcp_tokens.is_empty() %}
+    <p class="t-small">{{ mcp_empty_label }}</p>
+    {% else %}
+    <ul class="stack" data-testid="mcp-tokens">
+      {% for t in mcp_tokens %}
+      <li class="t-body">
+        <bdi class="t-body-strong">{{ t.label }}</bdi>
+        <span class="t-small">· {{ t.school_name }} · {{ mcp_expires_label }}: <bdi class="ltr">{{ t.expires_at }}</bdi> · {{ last_seen_label }}: <bdi class="ltr">{{ t.last_seen }}</bdi></span>
+        <form method="post" action="{{ t.revoke_action }}" class="inline">
+          {% call actions::button(mcp_revoke_label, "ghost", "submit") %}{% endcall %}
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

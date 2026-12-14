@@ -18,19 +18,20 @@ use std::collections::HashMap;
 use arabic::digits::localise_digits;
 use askama::Template;
 use axum::body::Bytes;
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
+use chrono::{DateTime, Utc};
 use db::account::{Account, PreferencesError, SessionInfo};
 use i18n::{Args, Translator};
 
 use crate::Config;
 use crate::account::{Preferences, Session, layout_for_account, sign_out_all, translator_for_account};
-use crate::auth::clear_session_cookie;
+use crate::auth::{Token, clear_session_cookie};
 use crate::forms::Form;
-use crate::http::{Db, Problem, ProblemCode};
+use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::ui::HeaderAction;
 use crate::ui_forms::Choice;
@@ -41,12 +42,28 @@ pub fn routes() -> Router<Config> {
         .route("/account", get(page))
         .route("/account/preferences", post(save_preferences))
         .route("/account/sign-out-all", post(sign_out_everywhere))
+        .route("/account/mcp-tokens", post(create_mcp_token_web))
+        .route("/account/mcp-tokens/{tokenId}/revoke", post(revoke_mcp_token_web))
 }
 
 pub struct SessionView {
     pub label: String,
     pub last_seen: String,
     pub current: bool,
+}
+
+pub struct McpTokenView {
+    pub id: String,
+    pub label: String,
+    pub school_name: String,
+    pub last_seen: String,
+    pub expires_at: String,
+    pub revoke_action: String,
+}
+
+pub struct DirectorMembershipChoice {
+    pub id: String,
+    pub label: String,
 }
 
 #[derive(Template)]
@@ -86,15 +103,30 @@ struct AccountPage {
     sign_out_all_body: String,
     sign_out_all_action: String,
     cancel_label: String,
+    mcp_director_memberships: Vec<DirectorMembershipChoice>,
+    mcp_tokens: Vec<McpTokenView>,
+    mcp_title: String,
+    mcp_help: String,
+    mcp_school_label: String,
+    mcp_label_label: String,
+    mcp_label_placeholder: String,
+    mcp_expiry_label: String,
+    mcp_create_label: String,
+    mcp_revoke_label: String,
+    mcp_expires_label: String,
+    mcp_empty_label: String,
+    mcp_created_notice: String,
+    created_mcp_token: Option<String>,
 }
 
 /// What the page shows besides the account itself: a notice or the errors of a refused save.
 #[derive(Default)]
 struct Shown {
-    notice: bool,
+    notice: Option<String>,
     language_error: String,
     appearance_error: String,
     problem: Option<String>,
+    created_mcp_token: Option<String>,
     /// The values the person submitted, kept in the form when the save was refused.
     language: Option<String>,
     appearance: Option<String>,
@@ -105,6 +137,12 @@ fn session_view(tr: Translator, s: &SessionInfo) -> SessionView {
         tr.t("account-session-client-android")
     } else if s.client == "ios" {
         tr.t("account-session-client-ios")
+    } else if s.client == "mcp" {
+        let base = tr.t("account-session-client-mcp");
+        match s.device_label.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
+            Some(name) => format!("{base} · {name}"),
+            None => base,
+        }
     } else {
         let label = super::browser_label(s.device_label.as_deref().unwrap_or_default());
         if label == "web" { tr.t("account-session-client-web") } else { label }
@@ -145,12 +183,35 @@ async fn build(
         return Err(session.problem(ProblemCode::Unauthenticated));
     };
     let sessions = db::account::my_sessions(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    let mut memberships = db::context::my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    if let Some(host) = &session.school_host { memberships.retain(|m| host.includes(m)); }
+    let mcp_tokens = db::mcp::list_tokens(&*conn, &hash).await.map_err(|e| session.internal(e))?;
     drop(conn);
 
     let tr = translator_for_account(account.preferred_language.as_deref(), session.translator);
     let language = shown.language.clone().unwrap_or_else(|| account.preferred_language.clone().unwrap_or_default());
     let appearance = shown.appearance.clone().unwrap_or_else(|| account.appearance.clone());
     let count = i64::try_from(sessions.len()).unwrap_or(0);
+    let director_memberships: Vec<DirectorMembershipChoice> = memberships
+        .iter()
+        .filter(|m| m.role.as_deref() == Some("director"))
+        .filter_map(|m| {
+            let id = m.membership_id?;
+            let school = m.school_name_ar.clone().or_else(|| m.school_slug.clone()).unwrap_or_default();
+            Some(DirectorMembershipChoice { id: id.to_string(), label: school })
+        })
+        .collect();
+    let mcp_token_views: Vec<McpTokenView> = mcp_tokens
+        .iter()
+        .map(|t| McpTokenView {
+            id: t.id.to_string(),
+            label: t.label.clone(),
+            school_name: t.school_name_ar.clone(),
+            last_seen: localise_digits(&t.last_seen_at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits),
+            expires_at: localise_digits(&t.expires_at.format("%Y-%m-%d").to_string(), tr.digits),
+            revoke_action: format!("/account/mcp-tokens/{}/revoke", t.id),
+        })
+        .collect();
     let page = AccountPage {
         // Session has already verified a current membership on this host.
         install_school: session.school_host.as_ref().and_then(|host| host.branding()).map(|s| s.name_ar.clone()),
@@ -159,7 +220,7 @@ async fn build(
         back_href: "/choose".to_string(),
         back_label: tr.t("action-back"),
         no_actions: Vec::new(),
-        notice: shown.notice.then(|| tr.t("account-preferences-saved")),
+        notice: shown.notice.as_deref().map(|key| tr.t(key)),
         problem: shown.problem.clone(),
         close_label: tr.t("action-close"),
         email_label: tr.t("account-email"),
@@ -185,6 +246,20 @@ async fn build(
         sign_out_all_body: tr.t("account-sign-out-all-confirm"),
         sign_out_all_action: "/account/sign-out-all".to_string(),
         cancel_label: tr.t("action-cancel"),
+        mcp_director_memberships: director_memberships,
+        mcp_tokens: mcp_token_views,
+        mcp_title: tr.t("account-mcp-title"),
+        mcp_help: tr.t("account-mcp-help"),
+        mcp_school_label: tr.t("account-mcp-school"),
+        mcp_label_label: tr.t("account-mcp-label"),
+        mcp_label_placeholder: tr.t("account-mcp-label-placeholder"),
+        mcp_expiry_label: tr.t("account-mcp-expiry"),
+        mcp_create_label: tr.t("account-mcp-create"),
+        mcp_revoke_label: tr.t("account-mcp-revoke"),
+        mcp_expires_label: tr.t("account-mcp-expires"),
+        mcp_empty_label: tr.t("account-mcp-empty"),
+        mcp_created_notice: tr.t("account-mcp-created-notice"),
+        created_mcp_token: shown.created_mcp_token,
         tr,
     };
     Ok((page, Some(account)))
@@ -195,7 +270,12 @@ async fn page(
     Extension(db): Extension<Db>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    let shown = Shown { notice: query.get("notice").is_some_and(|n| n == "saved"), ..Shown::default() };
+    let notice = match query.get("notice").map(String::as_str) {
+        Some("saved") => Some("account-preferences-saved".to_string()),
+        Some("mcp-revoked") => Some("account-mcp-revoked-notice".to_string()),
+        _ => None,
+    };
+    let shown = Shown { notice, ..Shown::default() };
     let (page, _) = build(&session, &db, shown).await?;
     Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }
@@ -272,4 +352,97 @@ async fn sign_out_everywhere(
         .await
         .map_err(|e| session.internal(e))?;
     Ok(no_store(see_other_with_cookie("/sign-in", &clear_session_cookie())))
+}
+
+async fn create_mcp_token_web(
+    session: Session,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let form = Form::parse(&body);
+    let tr = session.translator;
+    let membership_id = form
+        .get("membership_id")
+        .and_then(|s| uuid::Uuid::parse_str(s.trim()).ok());
+    let label = form.get("label").map(str::trim).unwrap_or_default();
+    let days = form
+        .get("expires_in_days")
+        .and_then(|s| s.trim().parse::<i64>().ok())
+        .unwrap_or(90);
+
+    let err_msg = if label.is_empty() || label.chars().count() > 80 {
+        Some(tr.t("validation-mcp-token-label"))
+    } else if !(1..=365).contains(&days) {
+        Some(tr.t("validation-mcp-token-expiry"))
+    } else if membership_id.is_none() {
+        Some(tr.t("problem-forbidden"))
+    } else {
+        None
+    };
+
+    if let Some(msg) = err_msg {
+        let (page, _) = build(&session, &db, Shown { problem: Some(msg), ..Shown::default() }).await?;
+        return Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &axum::http::HeaderMap::new())?));
+    }
+
+    let now = DateTime::<Utc>::from_timestamp_millis(i64::try_from((config.now_ms)()).unwrap_or(0))
+        .filter(|d| d.timestamp() > 0)
+        .unwrap_or_else(Utc::now);
+    let expires_at = now + chrono::Duration::days(days);
+    let pat = Token::generate();
+    let request_id = uuid_v7((config.now_ms)());
+
+    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let created = db::mcp::create_token(
+        &*conn,
+        &session.token.hash(),
+        membership_id.unwrap(),
+        &pat.hash(),
+        label,
+        expires_at,
+        request_id,
+    )
+    .await
+    .map_err(|e| session.internal(e))?;
+    drop(conn);
+
+    if created.is_none() {
+        let (page, _) = build(
+            &session,
+            &db,
+            Shown { problem: Some(tr.t("problem-forbidden")), ..Shown::default() },
+        )
+        .await?;
+        return Ok(no_store(render(StatusCode::FORBIDDEN, &page, &axum::http::HeaderMap::new())?));
+    }
+
+    let (page, _) = build(
+        &session,
+        &db,
+        Shown { created_mcp_token: Some(pat.encode()), ..Shown::default() },
+    )
+    .await?;
+    Ok(no_store(render(StatusCode::CREATED, &page, &axum::http::HeaderMap::new())?))
+}
+
+async fn revoke_mcp_token_web(
+    session: Session,
+    Path(token_id): Path<uuid::Uuid>,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
+    let request_id = uuid_v7((config.now_ms)());
+    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let _ = db::mcp::revoke_token(
+        &*conn,
+        &session.token.hash(),
+        token_id,
+        "revoked on account page",
+        request_id,
+    )
+    .await
+    .map_err(|e| session.internal(e))?;
+    drop(conn);
+    Ok(no_store(see_other("/account?notice=mcp-revoked")))
 }

@@ -58,6 +58,7 @@ pub mod groups;
 pub mod grants;
 pub mod guardians;
 pub mod homes;
+pub mod mcp;
 pub mod imports;
 pub mod inbox;
 pub mod inventory;

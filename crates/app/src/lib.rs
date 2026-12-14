@@ -57,6 +57,7 @@ pub mod layout;
 pub mod lifecycle;
 pub mod links;
 pub mod mail;
+pub mod mcp;
 pub mod memberships;
 pub mod multipart;
 mod profile_photos;
@@ -150,7 +151,11 @@ fn build_router(config: Config, school_zone: Option<(&str, bool)>) -> Router {
     // A path no route knows gets the not-found page (or problem document under /api), never an empty
     // body (012 T043). The Worker serves static files before the app; the devserver puts its static
     // files in front of this fallback.
-    app = app.merge(web::routes()).merge(api::routes()).fallback(not_found);
+    app = app
+        .merge(web::routes())
+        .merge(api::routes())
+        .merge(mcp::routes())
+        .fallback(not_found);
     // The demo school (feature 010): its routes and the closing of sign-in and invitation acceptance,
     // compiled only with the `demo` feature. Inside `secure`, so even a redirect carries the headers.
     #[cfg(feature = "demo")]
