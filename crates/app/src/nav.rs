@@ -98,6 +98,7 @@ const DEFS: &[Def] = &[
     Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[], section: Some(Admin) },
     Def { id: "pay", label: "area-pay-title", icon: "wallet", path: "finance/pay", also: &[], action: Action::ViewSalary, hide_from: &[], section: Some(Admin) },
     Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
+    Def { id: "support", label: "admin-nav-support", icon: "shield-check", path: "admin/support", also: &[], action: Action::ManageSupportGrants, hide_from: &[], section: Some(Admin) },
 ];
 
 fn allowed(member: &Member, action: Action) -> bool {
@@ -290,7 +291,7 @@ mod tests {
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "people", "employees", "inventory", "settings"]
+            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "people", "employees", "inventory", "settings", "support"]
         );
         // Both office roles get Employees and the inventory. Settings and People still need their own grant.
         assert_eq!(ids(Role::Administrator, &[]), ids(Role::Director, &[]));
@@ -302,6 +303,8 @@ mod tests {
         // FR-012: an entry exists only where the page would answer.
         let with = ids(Role::Administrator, &[Permission::ManageRoles]);
         assert!(with.contains(&"people".to_string()) && with.contains(&"settings".to_string()));
+        assert!(with.contains(&"support".to_string()));
+        assert!(!ids(Role::Administrator, &[]).contains(&"support".to_string()));
         assert!(!ids(Role::Administrator, &[Permission::Tuition]).contains(&"people".to_string()));
         // Money areas need their grant, for the office and for finance.
         assert!(ids(Role::Director, &[Permission::Tuition]).contains(&"tuition".to_string()));
@@ -383,6 +386,7 @@ mod tests {
         assert_eq!(at("/s/sidr/director/admin/employees/new").as_deref(), Some("employees"));
         assert_eq!(at("/s/sidr/director/admin/grants").as_deref(), Some("people"));
         assert_eq!(at("/s/sidr/director/admin/settings").as_deref(), Some("settings"));
+        assert_eq!(at("/s/sidr/director/admin/support").as_deref(), Some("support"));
         assert_eq!(at("/s/sidr/director/admin/campuses").as_deref(), Some("settings"));
         // 019 FR-004: a subject's week marks its own section; the timetable item still opens the timetables.
         assert_eq!(at("/s/sidr/director/office/groups/7/timetable").as_deref(), Some("groups"));
@@ -401,13 +405,13 @@ mod tests {
     fn the_phone_bar_folds_past_five_into_more() {
         let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
         let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr");
-        mark(&mut list, "/s/sidr/director/admin/settings");
+        mark(&mut list, "/s/sidr/director/admin/support");
         let v = view(&list, tr).unwrap();
-        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 12);
+        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), list.len());
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 12 - (BAR_MAX - 1));
+        assert_eq!(v.more.as_ref().unwrap().items.len(), list.len() - (BAR_MAX - 1));
         // Few entries: no folding.
         let teacher = items(&member(Role::Teacher, &[]), "sidr");
         let v = view(&teacher, tr).unwrap();
@@ -430,7 +434,7 @@ mod tests {
                 (String::new(), 2),
                 (tr.t("nav-section-today"), 3),
                 (tr.t("nav-section-community"), 4),
-                (tr.t("nav-section-admin"), 4),
+                (tr.t("nav-section-admin"), 5),
             ]
         );
     }

@@ -448,7 +448,17 @@ async fn an_operator_sees_metadata_and_opens_a_school_only_under_a_grant_the_sch
         format!("operator={}&purpose={}&duration={duration}", ids::ACCOUNT_OPERATOR, enc(purpose))
     };
     assert_eq!(site.form("/s/sidr/administrator/admin/support", &yusuf, &form("مساعدة في الاستيراد", "2h")).await.status, StatusCode::FORBIDDEN);
-    let page = site.get("/s/sidr/director/admin/support", &director).await;
+    let support_url = "/s/sidr/director/admin/support";
+    let settings = site.get("/s/sidr/director/admin/settings", &director).await;
+    assert_eq!(settings.status, StatusCode::OK);
+    assert!(settings.body.contains(&format!(r#"<a class="tab" href="{support_url}""#)));
+    let directory = site.get("/s/sidr/director/admin/people", &director).await;
+    assert_eq!(directory.status, StatusCode::OK);
+    assert!(directory.body.contains(&format!(r#"<a class="side-item" href="{support_url}""#)));
+    assert!(!directory.body.contains(&format!(r#"<a class="tab" href="{support_url}""#)));
+    let page = site.get(support_url, &director).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains(&format!(r#"href="{support_url}" aria-current="page""#)));
     assert_eq!(page.status, StatusCode::OK);
     assert!(page.body.contains("operator@example.test") && page.body.contains("وصول الدعم"));
     // A purpose is required; a duration outside the list is refused.

@@ -34,3 +34,7 @@
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
 - The sign-in question (FR-008) was resolved by the founder on 2026-11-30 via `/speckit-clarify`: email one-time codes first. Ready for `/speckit-plan`.
 - Validated on 2026-11-30 during conversion from `docs/Manbitna-Product-Spec.md`; all other items pass on the first iteration.
+
+- Revalidated on 2026-12-14 for Support access navigation and explicitly approved editable
+  support (FR-022a–FR-022c). Acceptance covers approval, writes, legacy grants, audit,
+  single-school scope, automatic expiry, revocation and preservation of school control.

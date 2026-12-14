@@ -42,7 +42,7 @@ use crate::support::{
 };
 use crate::ui::{HeaderAction, Tab};
 use crate::ui_forms::Choice;
-use crate::web::admin::nav;
+use crate::web::admin::settings::admin_tabs;
 use crate::web::admin::people::ActionDialog;
 use crate::web::{no_store, render, see_other};
 
@@ -200,7 +200,7 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<SupportP
         title: tr.t("support-title"),
         no_actions: vec![HeaderAction { href: "#new-support".into(), icon: "plus".into(), label: tr.t("support-submit") }],
         admin_nav_label: tr.t("admin-nav-label"),
-        admin_tabs: nav::tabs(actor, tr, "support"),
+        admin_tabs: admin_tabs(actor, tr, "support"),
         notice: shown.notice.map(|k| tr.t(k)),
         problem: shown.problem.clone(),
         close_label: tr.t("action-close"),
