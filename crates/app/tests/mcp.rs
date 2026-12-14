@@ -8,11 +8,12 @@ use std::sync::Arc;
 
 use access_tests::seed::ids;
 use access_tests::TestDb;
-use app::auth::Token;
+use app::auth::{SESSION_COOKIE, Token};
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
 use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
+use app::school_host::WebOrigin;
 use app::services::{Inline, MemoryLogoStore, Services, Settings, Unlimited};
-use app::{Config, router};
+use app::{Config, router, router_for_origin};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, Response, StatusCode};
@@ -331,4 +332,164 @@ async fn director_mcp_end_to_end_parity_isolation_and_live_revocation() {
         .mcp(&pat, json!({ "jsonrpc": "2.0", "id": 99, "method": "ping" }))
         .await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn school_subdomain_allows_account_mcp_tokens_and_scoped_mcp_endpoint() {
+    let Some(db) = TestDb::start().await else { return };
+    let db = Arc::new(db);
+    let mailer = DevMailer::new(|_| {});
+    let origin = WebOrigin::production("https://manbitna.com", true).unwrap();
+    let services = Services {
+        settings: Settings {
+            app_origin: origin.clone(),
+            otp_pepper: "test-pepper".into(),
+            check_in_secret: "fictional-check-in-secret".into(),
+        },
+        mailer: Arc::new(mailer.clone()),
+        inbox: None,
+        invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
+        profile_photos: Some(Arc::new(MemoryLogoStore::default())),
+        logos: Arc::new(MemoryLogoStore::default()),
+        code_limiter: Arc::new(Unlimited),
+        background: Arc::new(Inline),
+    };
+    let app = router_for_origin(Config::default(), &origin)
+        .layer(axum::Extension(services))
+        .layer(axum::Extension(Db::new(TestSource(Arc::clone(&db)))));
+
+    // Web session for Sidr director.
+    let web_token = Token::generate();
+    let hash = web_token.hash();
+    let account_id: Uuid = db
+        .owner
+        .query_one(
+            "SELECT account_id FROM memberships WHERE id = $1",
+            &[&ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    db.owner
+        .execute(
+            "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) \
+             VALUES (app.uuid_v7(), $1, $2, 'web', now() + interval '1 day')",
+            &[&account_id, &hash.as_slice()],
+        )
+        .await
+        .unwrap();
+
+    // 1. Create PAT via /account/mcp-tokens on school subdomain https://sidr.manbitna.com.
+    let form = format!(
+        "membership_id={}&label=Subdomain+AI&expires_in_days=30",
+        ids::MEMBERSHIP_SIDR_DIRECTOR
+    );
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("https://sidr.manbitna.com/account/mcp-tokens")
+                .header("host", "sidr.manbitna.com")
+                .header("sec-fetch-site", "same-origin")
+                .header("cookie", format!("{SESSION_COOKIE}={}", web_token.encode()))
+                .header("content-type", "application/x-www-form-urlencoded")
+                .body(Body::from(form))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::CREATED, "POST /account/mcp-tokens on school subdomain");
+    let html = String::from_utf8(
+        resp.into_body().collect().await.unwrap().to_bytes().to_vec(),
+    )
+    .unwrap();
+    let marker = "data-testid=\"mcp-token-value\">";
+    let start = html.find(marker).expect("token revealed on page") + marker.len();
+    let end = html[start..].find("</code>").expect("closing code tag") + start;
+    let pat = html[start..end].trim().to_string();
+    assert!(Token::parse(&pat).is_some(), "valid 32-byte token rendered");
+
+    // 2. Call POST https://sidr.manbitna.com/mcp with Sidr PAT -> 200 OK.
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("https://sidr.manbitna.com/mcp")
+                .header("host", "sidr.manbitna.com")
+                .header("authorization", format!("Bearer {pat}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    // 3. Call POST https://nour.manbitna.com/mcp with Sidr PAT -> 403 Forbidden.
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("https://nour.manbitna.com/mcp")
+                .header("host", "nour.manbitna.com")
+                .header("authorization", format!("Bearer {pat}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({ "jsonrpc": "2.0", "id": 2, "method": "ping" }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    // 4. Revoke via /account/mcp-tokens/{id}/revoke on school subdomain -> 303 See Other.
+    let token_id: Uuid = db
+        .owner
+        .query_one(
+            "SELECT id FROM auth_sessions WHERE client = 'mcp' AND account_id = $1 LIMIT 1",
+            &[&account_id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri(format!("https://sidr.manbitna.com/account/mcp-tokens/{token_id}/revoke"))
+                .header("host", "sidr.manbitna.com")
+                .header("sec-fetch-site", "same-origin")
+                .header("cookie", format!("{SESSION_COOKIE}={}", web_token.encode()))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+
+    // 5. Revoked PAT on subdomain now returns 401.
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("https://sidr.manbitna.com/mcp")
+                .header("host", "sidr.manbitna.com")
+                .header("authorization", format!("Bearer {pat}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({ "jsonrpc": "2.0", "id": 3, "method": "ping" }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
