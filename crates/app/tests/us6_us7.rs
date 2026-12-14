@@ -448,7 +448,17 @@ async fn an_operator_sees_metadata_and_opens_a_school_only_under_a_grant_the_sch
         format!("operator={}&purpose={}&duration={duration}", ids::ACCOUNT_OPERATOR, enc(purpose))
     };
     assert_eq!(site.form("/s/sidr/administrator/admin/support", &yusuf, &form("مساعدة في الاستيراد", "2h")).await.status, StatusCode::FORBIDDEN);
-    let page = site.get("/s/sidr/director/admin/support", &director).await;
+    let support_url = "/s/sidr/director/admin/support";
+    let settings = site.get("/s/sidr/director/admin/settings", &director).await;
+    assert_eq!(settings.status, StatusCode::OK);
+    assert!(settings.body.contains(&format!(r#"<a class="tab" href="{support_url}""#)));
+    let directory = site.get("/s/sidr/director/admin/people", &director).await;
+    assert_eq!(directory.status, StatusCode::OK);
+    assert!(directory.body.contains(&format!(r#"<a class="side-item" href="{support_url}""#)));
+    assert!(!directory.body.contains(&format!(r#"<a class="tab" href="{support_url}""#)));
+    let page = site.get(support_url, &director).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains(&format!(r#"href="{support_url}" aria-current="page""#)));
     assert_eq!(page.status, StatusCode::OK);
     assert!(page.body.contains("operator@example.test") && page.body.contains("وصول الدعم"));
     // A purpose is required; a duration outside the list is refused.
@@ -461,10 +471,17 @@ async fn an_operator_sees_metadata_and_opens_a_school_only_under_a_grant_the_sch
     assert_eq!(granted.status, StatusCode::SEE_OTHER, "{}", granted.body);
     let shown = site.get(&format!("/ops/schools/{}", ids::SIDR), &operator).await;
     assert!(shown.body.contains("records-link"));
+    let support_directory = site.get("/ops/?filter=support", &operator).await;
+    assert_eq!(support_directory.status, StatusCode::OK);
+    assert!(support_directory.body.contains(&format!(r#"href="{people}""#)));
+    assert!(support_directory.body.contains("مدرسة السدر") && !support_directory.body.contains("مدرسة النور"));
+    assert!(!support_directory.body.contains("أمينة بوزيد"));
+    assert_eq!(site.count("SELECT count(*) FROM audit_events WHERE action = 'support.access'").await, 0);
     for expected in 1..=2 {
         let open = site.get(&people, &operator).await;
         assert_eq!(open.status, StatusCode::OK);
         assert!(open.body.contains("أمينة بوزيد") && open.body.contains("مساعدة في الاستيراد"));
+        assert!(open.body.contains("مدرسة السدر") && !open.body.contains("مدرسة النور"));
         assert!(!open.body.contains("amina@example.test"), "names and roles only, no contact data");
         assert_eq!(site.count("SELECT count(*) FROM audit_events WHERE action = 'support.access'").await, expected);
     }
@@ -499,6 +516,9 @@ async fn an_operator_sees_metadata_and_opens_a_school_only_under_a_grant_the_sch
     assert_eq!(site.form(&path, &director, &format!("reason={}", enc("اكتملت المساعدة"))).await.status, StatusCode::SEE_OTHER);
     assert_eq!(site.get(&people, &operator).await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.get(&format!("{people}?offset=50"), &operator).await.status, StatusCode::FORBIDDEN);
+    let refreshed = site.get("/ops/?filter=support", &operator).await;
+    assert!(!refreshed.body.contains(&format!(r#"href="{people}""#)));
+    assert!(!refreshed.body.contains("مدرسة السدر"));
     let audit = site.get("/s/sidr/director/admin/audit?action=support_grant.revoked", &director).await;
     assert!(audit.body.contains("اكتملت المساعدة"));
 

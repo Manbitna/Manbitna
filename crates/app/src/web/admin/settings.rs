@@ -273,6 +273,14 @@ pub fn admin_tabs(actor: &Actor, tr: Translator, selected: &str) -> Vec<Tab> {
         .copied()
         .map(|(id, key)| Tab { label: tr.t(key), href: format!("{b}/{id}"), selected: id == selected, badge: String::new() })
         .collect();
+    if may(actor, Action::ManageSupportGrants) {
+        tabs.push(Tab {
+            label: tr.t("admin-nav-support"),
+            href: format!("{b}/support"),
+            selected: selected == "support",
+            badge: String::new(),
+        });
+    }
     // 006: the approval limit, for the director and the finance officer (ManageTuitionSettings).
     if may(actor, Action::ManageTuitionSettings) {
         tabs.push(Tab { label: tr.t("tuition-settings-title"), href: format!("{b}/settings/tuition"), selected: selected == "tuition", badge: String::new() });

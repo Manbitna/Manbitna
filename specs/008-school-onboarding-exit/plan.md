@@ -101,3 +101,21 @@ build).
   corrected address; accept activates the school; operator still has no record access.
 - `crates/app/tests/operator_school_setup.rs`: form render, validation errors keep values, create
   then mail queued (demo mailbox or test sender), resend, refusal for non-operators.
+
+## 2026-12-14 amendment: operator school directory
+
+- Keep the existing operator console entry and its metadata-only query. Match a GET search against
+  the two names and slug with the shared Arabic normaliser, and filter by existing lifecycle status
+  or usable support grant. A closed school cannot be opened via support. Keep the existing ordering.
+- Use the existing web components for the form, status and actions. Offer links to the invitation
+  section, to the active school's configured sign-in host and to the existing audited people route
+  as applicable. Read the sign-in origin from deployment configuration. Display the selected
+  school name on the people view from its existing support request context.
+- No new storage or mobile UI is required. The directory uses the existing database calls, with no
+  per-school invitation or record lookup. Existing invitation and support handlers still enforce
+  permission and auditing, including on direct requests and after grant revocation.
+- Check Arabic RTL and translations, name and address matching, combined filters, reset and
+  empty results, action eligibility across both fixture schools, refusal of direct cross-school
+  access, and grant revocation. Exercise the existing invitation resend and audit assertions.
+  The automated scope is platform metadata and approved support. School-role relationships
+  (guardian, payer, substitute) are covered by the existing access suites.

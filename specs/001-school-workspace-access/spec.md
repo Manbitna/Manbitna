@@ -203,6 +203,13 @@ pages open and teacher-pay pages do not.
 
 ### User Story 7 - Platform support with a school-approved, time-limited grant (Priority: P3)
 
+**Amended 2026-12-14**: Authorised school managers can go directly to Support access from
+web Administration. A new support grant explicitly authorises broad school editing for the
+named operator, including ordinary school administration, roster, timetable, attendance, tuition
+and teacher-pay workflows. Previously issued read-only grants retain their terms. The grant remains
+school-scoped, purpose-stated, time-limited, revocable and audited. Independent school approval
+governs the grant itself.
+
 A platform operator sees school setup status, support requests and service status, but no school records. When a school needs help, an authorised school user grants the
 operator time-limited access for a stated purpose. Every access during the grant is recorded and
 visible to the school; the grant ends automatically.
@@ -220,6 +227,18 @@ access appears in the school's audit trail and stops after expiry.
    **Then** access is refused.
 2. **Given** an active grant, **When** it expires, **Then** the operator's access ends without
    manual action.
+3. **Given** a director or administrator with manage-roles access, **When** they open web
+   Administration, **Then** they have a dedicated Support access destination and can review,
+   create and revoke grants there.
+4. **Given** a school explicitly authorises broad editing for an operator, **When** the operator
+   opens that school's workspace from Ops, **Then** ordinary school editing flows are available
+   under the operator's own identity. The school sees the approved scope and operator in its audit.
+5. **Given** a legacy read-only grant, an expired or revoked grant, or a request for a different
+   school, **When** the operator attempts to edit through an existing form or a direct request,
+   **Then** the edit is refused.
+6. **Given** an operator working under editable support, **When** they try to issue or extend
+   support access, or preserve their own access after the school's grant ends, **Then** the attempt
+   is refused and the school keeps control of approval and revocation.
 
 ---
 
@@ -316,6 +335,17 @@ access appears in the school's audit trail and stops after expiry.
 - **FR-022**: Operator access to school records MUST require a school-approved support grant with
   a stated purpose and an end time; every access under the grant MUST be recorded and visible to
   the school; the grant MUST end automatically.
+- **FR-022a**: Support access MUST be a dedicated destination under web Administration for
+  users with permission to manage support grants.
+- **FR-022b**: A newly approved grant MUST explicitly show the school's approval of edit access,
+  including finance, attendance corrections and school configuration. The operator MUST use the
+  normal school workflows within that school and under their own identity. Existing read-only
+  approvals MUST retain their original scope. The authorised scope MUST be shown to the school.
+- **FR-022c**: Edits MUST retain the same validation, permission distinctions, approval limits
+  where applicable and audit history as the ordinary school workflow. The system MUST re-check
+  the operator's account, grant scope, target school and expiry at each request. Operators using
+  the grant MUST NOT issue, renew or extend support access, create permanent access for themselves,
+  or count towards the school's last-manager safeguard.
 
 **Arabic and accessibility**
 

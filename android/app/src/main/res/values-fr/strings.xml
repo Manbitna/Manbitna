@@ -867,7 +867,13 @@
     <string name="ops_nav_schools">Écoles</string>
     <string name="ops_nav_usage">Consommation</string>
     <string name="ops_schools_title">Écoles</string>
-    <string name="ops_schools_intro">Métadonnées des écoles uniquement. Les dossiers d\'une école n\'apparaissent ici qu\'avec un accès de support accordé par l\'école.</string>
+    <string name="ops_search_schools">Rechercher par nom ou identifiant d’adresse</string>
+    <string name="ops_filter_label">Afficher les écoles</string>
+    <string name="ops_filter_all">Toutes les écoles</string>
+    <string name="ops_filter_support">Accès d’assistance actif</string>
+    <string name="ops_search_empty">Aucune école ne correspond à la recherche ou au filtre.</string>
+    <string name="ops_review_onboarding">Suivre la mise en service</string>
+    <string name="ops_open_school_sign_in">Ouvrir la connexion de l’école</string>
     <string name="ops_schools_empty">Aucune école.</string>
     <string name="ops_status_provisioning">En préparation</string>
     <string name="ops_status_active">Active</string>
@@ -882,7 +888,7 @@
     <string name="ops_school_records">Personnes de l\'école (lecture seule)</string>
     <string name="ops_school_no_grant">Vous ne pouvez pas consulter les dossiers de cette école. L\'école doit vous accorder un accès de support limité dans le temps, pour un motif indiqué.</string>
     <string name="ops_back">Retour aux écoles</string>
-    <string name="ops_people_title">Personnes de l\'école</string>
+    <string name="ops_people_title">Personnes de %1$s</string>
     <string name="ops_people_banner">Accès de support, motif : %1$s. Se termine le %2$s. Chaque requête est inscrite dans le journal d\'audit de l\'école.</string>
     <string name="ops_people_empty">Aucune personne dans cette école.</string>
     <string name="ops_usage_title">Consommation du service</string>

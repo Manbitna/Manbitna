@@ -385,3 +385,12 @@ US2 (school identity) → US4 and US3 (contexts and families, completed with 002
 - Every task touching school data keeps the isolation suites green.
 - Commit after each task with the feature and requirement, e.g.
   `feat(001): email code sign-in (FR-008)`. Push to `main` (AGENTS.md).
+
+## 2026-12-14 amendment: web Support access and editable grants
+
+- [x] T100 [US7] Move the web Support access link to Administration and cover the authorised navigation (FR-022a).
+- [ ] T101 [US7] Extend approval and audit with explicit editable scope across web and existing mobile interfaces. Keep legacy approvals read-only (FR-022b).
+- [ ] T102 [US7] Attach a revocable, school-scoped operator identity to the normal editing workflows, with a web workspace entry from Ops (FR-022b, FR-022c).
+- [ ] T103 [US7] Preserve independent access management and last-manager protections. Test expiry, revocation, unauthorised routes, tenant isolation, supported school writes and audit. Extend fictional demo coverage for any added school data (FR-022b, FR-022c).
+
+T100 verified with the 12 navigation tests and 5 database-backed administration/support tests.

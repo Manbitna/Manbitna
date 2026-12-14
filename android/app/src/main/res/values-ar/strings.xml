@@ -901,7 +901,13 @@
     <string name="ops_nav_schools">المدارس</string>
     <string name="ops_nav_usage">الاستهلاك</string>
     <string name="ops_schools_title">المدارس</string>
-    <string name="ops_schools_intro">بيانات تعريفية عن المدارس فقط. لا تظهر هنا سجلّات المدارس إلا بوصول دعم تمنحه المدرسة.</string>
+    <string name="ops_search_schools">ابحث باسم المدرسة أو معرّف عنوانها</string>
+    <string name="ops_filter_label">عرض المدارس</string>
+    <string name="ops_filter_all">كل المدارس</string>
+    <string name="ops_filter_support">وصول دعم سارٍ</string>
+    <string name="ops_search_empty">لا توجد مدارس تطابق البحث أو التصفية.</string>
+    <string name="ops_review_onboarding">متابعة إعداد المدرسة</string>
+    <string name="ops_open_school_sign_in">فتح صفحة دخول المدرسة</string>
     <string name="ops_schools_empty">لا توجد مدارس.</string>
     <string name="ops_status_provisioning">قيد الإعداد</string>
     <string name="ops_status_active">نشطة</string>
@@ -916,7 +922,7 @@
     <string name="ops_school_records">أشخاص المدرسة (قراءة فقط)</string>
     <string name="ops_school_no_grant">لا يمكنك الاطّلاع على سجلّات هذه المدرسة. على المدرسة أن تمنحك وصول دعم محدّد المدة لغرض معلن.</string>
     <string name="ops_back">العودة إلى المدارس</string>
-    <string name="ops_people_title">أشخاص المدرسة</string>
+    <string name="ops_people_title">الأشخاص في %1$s</string>
     <string name="ops_people_banner">وصول دعم بغرض: %1$s. ينتهي في %2$s. يُسجَّل كل طلب في سجلّ تدقيق المدرسة.</string>
     <string name="ops_people_empty">لا يوجد أشخاص في هذه المدرسة.</string>
     <string name="ops_people_range">عرض %1$s إلى %2$s من أصل %3$s.</string>

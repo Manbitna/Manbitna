@@ -229,3 +229,28 @@ wrangler.dev.jsonc            # Local development only (no account IDs); product
   timer works even when the network is stalled before PostgreSQL can enforce a timeout.
 - Verify the deadline race, localised web/API responses, fragmented and pipelined protocol frames,
   and that statement parameters and result contents are ignored. Validate wasm and demo builds.
+
+## 2026-12-14 amendment: administration navigation and editable support
+
+- Administration navigation: add a top-level web destination for Support access under
+  Administration, gated by the same action as the page itself. Move its link from the People tabs
+  to the Settings and Administration tab group, using the existing route and translation. Android
+  and iPhone already provide a separate Support destination in their office navigation.
+- Extend the existing grant flow with explicit edit consent and store the approved scope. Grandfather
+  grants with legacy read-only consent. The same persisted scope serves the web and existing mobile
+  grant screens. Keep per-grant audit and the existing permission checks for approving and revoking.
+- Use the existing school routes and validation for the operator workspace. Provide a grant-bound
+  actor that has its own accountable school workflow identifier for tables that require a
+  membership or person foreign key. Never reuse the approving director's identity. Use the existing
+  request context as the database trust boundary. The grant, selected school, live session and
+  active operator must be checked on each web or API request that can reach the grant-bound actor.
+- Grant each applicable domain permission explicitly, including the distinct sensitive permissions.
+  Keep payment and pay ledgers, change history, approval rules and tenant boundaries. Keep the
+  school in control of access: approval and renewal require an independent school actor, the
+  support actor cannot turn itself into a permanent member, and the school's last-manager guard
+  ignores delegated actors. The operator workspace is web-only.
+- Negative cases include opposite-school and wrong-operator requests, direct write endpoints after
+  revoke or expiry, legacy read-only grants, removed operators, and attempts to renew or extend
+  the operator's access. Verify write audit across school administration, roster, attendance,
+  tuition and teacher pay where implemented. Add any required SQL functions to the app-callable
+  allowlist, and cover new school data in the fictional demo.

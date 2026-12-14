@@ -10,7 +10,7 @@
 {{ content::details(details) }}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <section class="stack" aria-labelledby="first-invitation">
-  <h2 class="t-heading" id="first-invitation">{{ tr.t("ops-first-title") }}</h2>
+  <h2 class="t-heading" id="first-invitation" tabindex="-1">{{ tr.t("ops-first-title") }}</h2>
   {% if let Some(first) = invitation %}
     {{ content::details(invitation_details) }}
     {% if first.can_resend %}
