@@ -1,19 +1,15 @@
-{% extends "layouts/base.html" %}
+
+{% extends "layouts/app.html" %}
 {% import "components/brand.html" as brand %}
-{% block head %}
-<script src="/js/directory-print.js" defer></script>
-{% if cards.is_some() %}<link rel="stylesheet" href="/css/student-cards.css">{% endif %}
-{% endblock %}
-{% block content %}
-<div class="page stack directory-print">
-  <header class="stack{% if cards.is_some() %} no-print{% endif %}">
-    <p class="t-body-strong"><bdi>{{ school }}</bdi></p>
-    <h1 class="t-heading">{{ title }}</h1>
-  </header>
+{% block page_head %}<script src="/js/directory-print.js" defer></script>{% if cards.is_some() %}<link rel="stylesheet" href="/css/student-cards.css">{% endif %}{% endblock %}
+{% block page %}
+<div class="stack directory-print">
+
   <div class="filter-bar no-print">
     <button class="btn" type="button" data-directory-print>{{ tr.t("directory-print-action") }}</button>
     <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
   </div>
+
   {% if let Some(cards) = cards %}
     <fieldset class="card-design no-print">
       <legend>{{ tr.t("attendance-card-design") }}</legend>
@@ -46,10 +42,21 @@
       {% endfor %}
     </div>
     {% endif %}
-  {% else if rows.is_empty() %}
+  {% else %}
+
+  <article class="directory-paper">
+  <header class="directory-paper-head">
+    <div class="doc-school">
+      {% if shell.logo_url.is_empty() %}{% call brand::mark("school", 48) %}{% endcall %}{% else %}{% call brand::mark("logo", 48, "", shell.logo_url) %}{% endcall %}{% endif %}
+      <p class="doc-school-name"><bdi>{{ school }}</bdi></p>
+    </div>
+    <h1 class="doc-title">{{ title }}</h1>
+  </header>
+  {% if rows.is_empty() %}
+
   <p>{{ tr.t("directory-print-empty") }}</p>
   {% else %}
-  <table class="table doc-table">
+  <table class="doc-table">
     <thead><tr>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for row in rows %}
@@ -57,6 +64,9 @@
       {% endfor %}
     </tbody>
   </table>
+  {% endif %}
+  <footer class="doc-foot"><p class="doc-endorsement">{% call brand::mark("school", 16) %}{% endcall %}<span>{{ shell.endorsement }}</span></p></footer>
+  </article>
   {% endif %}
   {% if let Some(cursor) = next %}
   <form method="post" action="{{ action }}" class="filter-bar no-print">

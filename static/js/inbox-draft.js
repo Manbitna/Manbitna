@@ -15,7 +15,94 @@
   }
 
   const form = document.querySelector('[data-inbox-draft]');
-  if (!form || !window.crypto?.subtle) return;
+  if (!form) return;
+  const mode = form.querySelector('#inbox-mode');
+  const audience = form.querySelector('#inbox-audience');
+  const staffScope = form.querySelector('#inbox-staff-scope');
+  const groupFields = form.querySelector('[data-inbox-groups]');
+  const staffFields = form.querySelector('[data-inbox-staff]');
+  const scopeField = form.querySelector('[data-inbox-staff-scope]');
+  const modes = Array.from(mode.options);
+  for (const option of modes.filter(option => option.value !== 'selected_staff')) {
+    audience.add(new Option(option.text, option.value));
+  }
+  for (const value of ['all_staff', 'selected_staff']) {
+    const option = modes.find(item => item.value === value);
+    if (option) staffScope.add(new Option(option.text, option.value));
+  }
+  function showAudience() {
+    const isStaff = mode.value === 'all_staff' || mode.value === 'selected_staff';
+    audience.value = isStaff ? 'all_staff' : mode.value;
+    if (isStaff) staffScope.value = mode.value;
+    scopeField.hidden = !isStaff;
+    groupFields.hidden = mode.value !== 'groups';
+    if (staffFields) staffFields.hidden = mode.value !== 'selected_staff';
+  }
+  audience.addEventListener('input', () => {
+    mode.value = audience.value === 'all_staff' ? staffScope.value : audience.value;
+    showAudience();
+  });
+  staffScope.addEventListener('input', () => {
+    mode.value = staffScope.value;
+    showAudience();
+  });
+  showAudience();
+  form.querySelector('[data-inbox-mode-fallback]').hidden = true;
+  form.querySelector('[data-inbox-audience-picker]').hidden = false;
+  const normalize = value => value.normalize('NFKD').toLowerCase()
+    .replace(/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640\u0621\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\u0300-\u036f]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىیئ]/g, 'ي')
+    .replace(/ؤ/g, 'و').replace(/ک/g, 'ك')
+    .replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) - (digit <= '٩' ? 0x660 : 0x6f0)))
+    .replace(/\s+/g, ' ').trim();
+  const pickers = Array.from(form.querySelectorAll('[data-inbox-picker]'), picker => {
+    const search = picker.querySelector('input[type="search"]');
+    const selected = picker.querySelector('[data-picker-selected]');
+    const options = picker.querySelector('[data-picker-options]');
+    const empty = picker.querySelector('[data-picker-empty]');
+    const rows = Array.from(options.querySelectorAll('label'));
+    let open = false;
+    function render() {
+      const query = normalize(search.value.trim());
+      let matches = 0;
+      for (const row of rows) {
+        const checked = row.querySelector('input').checked;
+        const target = checked ? selected : options;
+        if (row.parentElement !== target) target.append(row);
+        const match = !checked && normalize(row.textContent).includes(query);
+        row.hidden = !checked && !match;
+        if (match) matches++;
+      }
+      options.hidden = !open || matches === 0;
+      empty.hidden = !open || matches !== 0;
+    }
+    search.addEventListener('focus', () => { open = true; render(); });
+    search.addEventListener('input', event => { event.stopPropagation(); open = true; render(); });
+    search.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        const first = rows.find(row => row.parentElement === options && !row.hidden);
+        if (open && first) first.querySelector('input').click();
+      } else if (event.key === 'Escape') {
+        open = false;
+        render();
+      }
+    });
+    picker.addEventListener('change', event => {
+      if (event.target.type !== 'checkbox') return;
+      search.value = '';
+      open = true;
+      render();
+      search.focus();
+    });
+    picker.addEventListener('focusout', () => setTimeout(() => {
+      if (!picker.contains(document.activeElement)) { open = false; render(); }
+    }, 0));
+    picker.querySelector('[data-picker-search]').hidden = false;
+    render();
+    return render;
+  });
+  if (!window.crypto?.subtle) return;
   const storageKey = prefix + form.dataset.inboxDraft;
   const status = form.querySelector('[data-inbox-draft-status]');
   const publish = document.querySelector('[data-inbox-publish] button');
@@ -30,6 +117,7 @@
   let timer;
   let active;
   let pending;
+  let submitterWaiting;
   let generation = 0;
   let conflict = false;
 
@@ -53,6 +141,7 @@
     if (!pending || active || conflict || !navigator.onLine) return;
     const edit = pending;
     active = edit;
+    let succeeded = false;
     try {
       const result = await fetch(form.action, {
         method: 'POST', headers: { 'X-Inbox-Autosave': '1' },
@@ -65,6 +154,7 @@
       }
       if (!result.ok) return;
       const saved = await result.json();
+      succeeded = true;
       revision.value = saved.revision;
       command.value = saved.command;
       if (edit === pending) {
@@ -83,6 +173,18 @@
       status.textContent = form.dataset.pending;
     } finally {
       active = undefined;
+      if (submitterWaiting) {
+        if (!succeeded || conflict) {
+          submitterWaiting = undefined;
+        } else if (pending) {
+          clearTimeout(timer);
+          save();
+        } else {
+          const submitter = submitterWaiting;
+          submitterWaiting = undefined;
+          form.requestSubmit(submitter);
+        }
+      }
     }
   }
 
@@ -99,9 +201,12 @@
     timer = setTimeout(save, 650);
   });
   form.addEventListener('submit', event => {
-    if (active) {
+    if (active || pending) {
       event.preventDefault();
       status.textContent = form.dataset.pending;
+      submitterWaiting = event.submitter;
+      clearTimeout(timer);
+      if (!active && navigator.onLine && !conflict) save();
       return;
     }
     clearTimeout(timer);
@@ -137,6 +242,8 @@
       if (field.type === 'checkbox') field.checked = localEdit.getAll(field.name).includes(field.value);
       else if (localEdit.has(field.name)) field.value = localEdit.get(field.name);
     }
+    showAudience();
+    pickers.forEach(render => render());
     if (publish) publish.disabled = true;
     if (sameRevision) {
       command.value = data.get('command');

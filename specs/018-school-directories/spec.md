@@ -87,6 +87,13 @@ view. Check the names, school identity, page continuation and right-to-left layo
   access check, batch size, continuation and one audit event per batch as FR-004 to FR-006. The
   apps hand the document to the platform print or share sheet; they do not build their own.
 
+- **FR-008**: On screen, directory print previews retain the signed-in school navigation and
+  context switcher. Printed output excludes navigation and controls.
+- **FR-009**: Directory documents show the current school's name and logo, or the school-coloured
+  Manbitna mark when no logo exists, with a restrained school-branded header, document title,
+  compact readable rows and a small Manbitna endorsement. Preserve readable headings on later
+  pages and readability in grayscale. Do not add contact or financial data.
+
 ### Key Entities
 
 - Existing student, person, staff period, membership and teaching assignment.

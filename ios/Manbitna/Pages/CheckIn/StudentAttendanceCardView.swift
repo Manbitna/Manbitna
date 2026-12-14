@@ -57,12 +57,16 @@ struct StudentAttendanceCardView: View {
         .task(id: attempt) {
             failure = nil
             do throws(APIError) {
-                card = try await API.run {
-                    try await api.attendance.getMyAttendanceCard(path: .init(membershipId: membershipId)).ok.body.json
-                }
+                card = try await Self.loadCard(api: api, membershipId: membershipId)
             } catch {
                 if !Task.isCancelled { failure = error }
             }
+        }
+    }
+
+    private nonisolated static func loadCard(api: API, membershipId: String) async throws(APIError) -> Components.Schemas.AttendanceCard {
+        try await API.run {
+            try await api.attendance.getMyAttendanceCard(path: .init(membershipId: membershipId)).ok.body.json
         }
     }
 

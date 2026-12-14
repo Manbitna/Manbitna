@@ -40,8 +40,8 @@ pub fn generate(root: &Path) -> Result<(String, String), String> {
     Ok((OUT_PATH.to_string(), out))
 }
 
-/// Strips `/* ... */` block comments outside quoted strings and collapses blank lines so
-/// production `components.css` does not ship source commentary over the wire.
+/// Strips comments and indentation outside quoted strings, and collapses blank lines, so the
+/// production stylesheet stays compact while preserving whitespace inside CSS strings.
 fn strip_comments(src: &str) -> String {
     let bytes = src.as_bytes();
     let mut out = String::with_capacity(src.len());
@@ -70,6 +70,8 @@ fn strip_comments(src: &str) -> String {
                 i += 1;
             }
             i = (i + 2).min(bytes.len());
+        } else if (b == b' ' || b == b'\t') && (out.is_empty() || out.ends_with('\n')) {
+            i += 1;
         } else {
             out.push(b as char);
             i += 1;
@@ -110,5 +112,11 @@ mod tests {
         let root = std::env::temp_dir().join(format!("mb-components-css-empty-{}", std::process::id()));
         let (_, css) = generate(&root).unwrap();
         assert_eq!(css.lines().count(), 1);
+    }
+
+    #[test]
+    fn removes_indentation_without_touching_quoted_content() {
+        let css = "  .x {\n    content: \"a\\\n  b\";\n  }";
+        assert_eq!(strip_comments(css), ".x {\ncontent: \"a\\\n  b\";\n}");
     }
 }

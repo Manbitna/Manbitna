@@ -265,6 +265,19 @@ card stays visible while the navigation scrolls.
 
 **Week tables (US1)**
 
+- **FR-044**: Office staff authorised to view schedules MUST have an all-groups dated weekly
+  calendar, initially showing the current school week, with previous, next and current-week
+  navigation. It MUST show actual sessions including one-off changes, cancellations and cover;
+  every session opens its own dated detail page, including past and cancelled sessions. The
+  recurring timetable and draft editing remain available. Existing school and role access applies.
+- **FR-045**: Web dialogs and sheets MUST have comfortable, consistent internal spacing on desktop
+  and phone, without a browser-default black outline around the surface. Keyboard focus MUST remain
+  visible on interactive controls, and content and actions MUST remain accessible when scrolling.
+- **FR-046**: The all-groups calendar MUST present a clear, compact time grid with readable session
+  cards and overlaps, inspired by calendar applications. Its time axis MUST fit the earliest and
+  latest sessions in the displayed week, without clipping any session; an empty week has a usable
+  default range. The phone day view, RTL, focus visibility and 44 px targets remain usable.
+
 - **FR-001**: Every timetable shown to any role (teacher's week, teacher's group, guardian's child,
   student, office published timetable, draft editor, publication preview) MUST be a week table
   with a time axis; no timetable may be shown as a day-by-day list. A teacher's group timetable

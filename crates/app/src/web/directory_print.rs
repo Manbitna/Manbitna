@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::auth::Auth;
 use crate::http::Problem;
 use crate::layout::Layout;
-use crate::page::{layout_for_actor, translator_for_actor};
+use crate::page::{Shell, translator_for_actor};
 use crate::web::{no_store, render};
 
 pub(crate) const BATCH_SIZE: i64 = db::search::MAX_PAGE_SIZE;
@@ -20,6 +20,7 @@ pub(crate) const BATCH_SIZE: i64 = db::search::MAX_PAGE_SIZE;
 #[template(path = "directory_print.html")]
 struct Document {
     layout: Layout,
+    shell: Shell,
     tr: Translator,
     title: String,
     school: String,
@@ -82,6 +83,7 @@ pub(crate) async fn prepare(
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
     let title = tr.t(batch.title_key);
+    let (_, layout, shell) = crate::web::students::common::chrome(&req, auth, &title).await?;
     let filters = batch
         .filters
         .iter()
@@ -102,7 +104,8 @@ pub(crate) async fn prepare(
     let card_design = batch.filters.iter().find(|(key, _)| *key == "card_design")
         .map_or("band", |(_, value)| value.as_str()).to_owned();
     let doc = Document {
-        layout: layout_for_actor(actor, tr, title.clone()),
+        layout,
+        shell,
         tr,
         title,
         school: crate::page::display_name(
@@ -126,33 +129,88 @@ pub(crate) async fn prepare(
     Ok(no_store(response))
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
+    use db::context::{Actor, SchoolContext};
+    use domain::{Permission, Role};
+    use uuid::Uuid;
+    fn school() -> SchoolContext {
+        SchoolContext {
+            slug: "x".into(),
+            status: "active".into(),
+            name_ar: "مدرسة".into(),
+            name_latin: None,
+            timezone: "Africa/Algiers".into(),
+            today: NaiveDate::from_ymd_opt(2026, 12, 10).unwrap(),
+            currency: "DZD".into(),
+            currency_minor_units: 2,
+            weekend_days: vec![5, 6],
+            digit_system: "latn".into(),
+            month_names: "maghreb".into(),
+            calendar_display: "gregorian".into(),
+            default_language: "ar".into(),
+            enabled_languages: vec!["ar".into()],
+            attendance_mode: "daily".into(),
+            phone_region: "DZ".into(),
+            palette_id: "sidr".into(),
+            typeface: "readex_pro".into(),
+            logo_object_key: None,
+            contact_phone: None,
+            contact_email: None,
+            contact_address: None,
+        }
+    }
+
+    fn actor(role: Role) -> Actor {
+        Actor {
+            session_id: Uuid::nil(),
+            account_id: Uuid::nil(),
+            membership_id: Uuid::nil(),
+            person_id: Uuid::nil(),
+            school_id: Uuid::nil(),
+            role,
+            permissions: Vec::<Permission>::new(),
+            person_name_ar: None,
+            person_name_latin: None,
+            account_email: String::new(),
+            preferred_language: None,
+            appearance: "system".into(),
+            form_of_address: None,
+            school: school(),
+        }
+    }
+
 
     #[test]
-    fn print_document_uses_rtl_and_carries_filters_into_the_next_batch() {
+    fn preview_preserves_shell_brand_and_continuation() {
         let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
-        let document = Document {
-            layout: Layout::arabic("المعلّمون", String::new(), tr.t("skip-to-content")),
-            tr,
-            title: tr.t("teachers-directory-title"),
-            school: "مدرسة السدر".into(),
-            card_design: "band".into(),
-            back_href: "/s/sidr/director/office/staff".into(),
-            action: "/s/sidr/director/office/staff/print".into(),
-            filters: vec![("q", "أمينة".into())],
-            next: Some("100".into()),
-            columns: vec![tr.t("ui-col-name")],
-            cards: None,
-            rows: vec![vec!["أمينة بوزيد".into()]],
-        };
-        let html = document.render().unwrap();
-        assert!(html.contains("dir=\"rtl\""));
-        assert!(html.contains("مدرسة السدر"));
-        assert!(html.contains("<td><bdi>أمينة بوزيد</bdi></td>"));
-        assert!(html.contains("name=\"q\" value=\"أمينة\""));
-        assert!(html.contains("name=\"cursor\" value=\"100\""));
-        assert!(!html.contains("app-rail"));
+
+        for logo in [None, Some("school-logo".to_string())] {
+            let mut a = actor(Role::Director);
+            a.school.logo_object_key = logo.clone();
+            let document = Document {
+                layout: Layout::arabic("المعلمون", String::new(), tr.t("skip-to-content")),
+                shell: Shell::new(&a, tr, &[], None),
+                tr,
+                title: tr.t("teachers-directory-title"),
+                school: "مدرسة السدر".into(), card_design: "band".into(), cards: None,
+                back_href: "/staff".into(), action: "/staff/print".into(),
+                filters: vec![("q", "أمينة".into())], next: Some("100".into()),
+                columns: vec![tr.t("ui-col-name")], rows: vec![vec!["أمينة بوزيد".into()]],
+            };
+            let html = document.render().unwrap();
+            assert!(html.contains("dir=\"rtl\""));
+            assert!(html.contains("app-rail"));
+            assert!(html.contains("مدرسة السدر"));
+            assert!(html.contains("<td><bdi>أمينة بوزيد</bdi></td>"));
+            assert!(html.contains("name=\"q\" value=\"أمينة\""));
+            assert!(html.contains("name=\"cursor\" value=\"100\""));
+            if logo.is_some() { assert!(html.contains("/logos/school-logo")); }
+            else { assert!(html.contains("data-kind=\"school\"")); }
+        }
+
     }
 }

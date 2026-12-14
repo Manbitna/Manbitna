@@ -6,6 +6,20 @@
 
 ## Summary
 
+**2026-12-14 amendment (FR-044–FR-046):** Add an office all-groups calendar backed by the
+existing authorised dated-session read and shared week grid, with a session detail page for every
+state and explicit school/role checks. Preserve recurring timetable editing and the sessions list.
+Fit the time axis to actual sessions and refine calendar layout. Correct shared dialog and sheet
+spacing and surface outlines using existing tokens, regenerate the CSS bundle, and verify RTL,
+narrow screens, access, keyboard focus, overlap and scrolling. No schema or dependency changes.
+The all-groups calendar is web-only for this office-desk workflow; the existing phone apps retain
+their per-subject schedules and dated session lists. A native all-groups calendar is deferred until
+the office needs it on a phone; the web view remains usable at phone widths.
+The office routes are `GET /s/{slug}/{role}/office/sessions/week?week=YYYY-MM-DD` for the
+seven-day calendar and `GET /s/{slug}/{role}/office/sessions/{id}` for a dated session. Both use
+`ViewSchedule` and the request's school-scoped transaction; an unknown or other-school session
+returns not found. The week date is interpreted in the school's configured week and timezone.
+
 Fix six founder-reported problems in the Waha web UI without new data or dependencies:
 
 - **Week tables** (US1): extend the existing `week_grid` component (`crates/app/src/ui.rs`,

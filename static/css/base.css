@@ -1,6 +1,4 @@
-/* Base styles (feature 009 T023): reset, typography and layout primitives, focus ring,
-   reduced motion, utilities. Hand-written; values come from the generated tokens.css
-   (`--mb-*`). Logical properties only and no colour literals (enforced by .stylelintrc.json). */
+
 @layer reset, tokens, base, components, utilities;
 
 @layer reset {
@@ -12,6 +10,11 @@
 
   * {
     margin: 0;
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
   }
 
   html {
@@ -34,7 +37,7 @@
     color: inherit;
   }
 
-  /* A control never pushes the page wider than the screen (200% text on a small phone: FR-031). */
+
   input,
   select,
   textarea {
@@ -88,8 +91,7 @@
     font-weight: inherit;
   }
 
-  /* Headings and large figures use the style's heading face (Waha: Noto Kufi Arabic, whose stack
-     falls back to the UI face for Latin). */
+
   .t-hero,
   .t-display,
   .t-title,
@@ -102,7 +104,7 @@
     text-underline-offset: 0.2em;
   }
 
-  /* Type scale (data-model.md "Type scale"): one class per token. */
+
   .t-hero {
     font-size: var(--mb-hero-size);
     line-height: var(--mb-hero-line);

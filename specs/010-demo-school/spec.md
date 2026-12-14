@@ -126,6 +126,9 @@ printed address, pick a role and use the school.
    demo still works, fonts and icons included.
 3. **Given** the local demo, **When** the command is stopped and run again, **Then** it starts
    without errors and the demo school is complete.
+4. **Given** a developer with Rust and Docker, **When** they use the host-run launcher, **Then**
+   only the disposable database runs in Docker and the demo app runs on the host with the same
+   fictional school and fresh-start behaviour.
 
 ---
 

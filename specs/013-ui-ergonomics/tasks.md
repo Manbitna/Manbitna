@@ -216,6 +216,15 @@ state, counts, submitter and corrections clearly.
 
 ## Implementation strategy
 
+### 2026-12-14 amendment (FR-044–FR-046)
+
+- [X] T090 Add the authorised all-groups dated week grid and session detail route for every state,
+  with navigation and fitted hours, retaining existing schedule access boundaries (FR-044, FR-046).
+- [X] T091 Fix shared dialog and sheet spacing and surface outlines, retain visible control focus,
+  and regenerate the CSS bundle (FR-045).
+- [ ] T092 Verify dated session navigation, status and denied access, plus calendar and modal layout,
+  focus and scrolling on desktop and phone in RTL (FR-044–FR-046).
+
 MVP = US1 + US2 (both P1): every timetable is a week table with weekends, and records are readable.
 Then US3/US4 (stream C) and US5 (stream A) land; US6 is a small independent fix. Each story is
 merged only with its tests green; Android parity (FR-043) follows in its own milestone.

@@ -145,11 +145,18 @@ body:has(.bottom-bar) .toast-region {
   background-color: var(--mb-raised);
   color: var(--mb-fg);
   border: 0;
+  outline: none;
 }
 
 .dialog::backdrop,
 .sheet::backdrop {
   background-color: var(--mb-scrim);
+}
+
+.dialog:focus-visible,
+.sheet:focus-visible {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 2px;
 }
 
 .dialog {
@@ -256,7 +263,13 @@ body:has(.bottom-bar) .toast-region {
 }
 
 .sheet-body {
-  padding-block-end: env(safe-area-inset-bottom);
+  padding-inline: var(--mb-space-4);
+  padding-block-start: var(--mb-space-3);
+  padding-block-end: max(var(--mb-space-4), env(safe-area-inset-bottom));
+}
+
+.sheet-body > .form-body {
+  padding: 0;
 }
 
 /* Sticky footer actions inside a sheet. */

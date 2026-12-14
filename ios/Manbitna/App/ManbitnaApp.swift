@@ -22,6 +22,7 @@ struct ManbitnaApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model)
+                .scrollIndicators(.hidden) // 009 FR-034: keep scrolling without visible indicators.
         }
     }
 }
