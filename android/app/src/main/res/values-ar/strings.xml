@@ -2049,6 +2049,10 @@
     <string name="inbox_compose">كتابة إعلان</string>
     <string name="inbox_body">نص الإعلان</string>
     <string name="inbox_audience">المستلمون</string>
+    <string name="inbox_staff_scope">من العاملين؟</string>
+    <string name="inbox_search_groups">ابحث عن مجموعة لإضافتها</string>
+    <string name="inbox_search_staff">ابحث عن أحد العاملين لإضافته</string>
+    <string name="inbox_search_empty">لا توجد نتائج مطابقة</string>
     <string name="inbox_groups">المجموعات</string>
     <string name="inbox_group_recipients">مستلمو الإعلان في المجموعات</string>
     <string name="inbox_guardians">الأولياء</string>

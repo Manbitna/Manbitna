@@ -1991,6 +1991,10 @@
     <string name="inbox_compose">Rédiger une annonce</string>
     <string name="inbox_body">Texte de l’annonce</string>
     <string name="inbox_audience">Destinataires</string>
+    <string name="inbox_staff_scope">Quels membres du personnel ?</string>
+    <string name="inbox_search_groups">Rechercher un groupe à ajouter</string>
+    <string name="inbox_search_staff">Rechercher un membre du personnel à ajouter</string>
+    <string name="inbox_search_empty">Aucun résultat correspondant</string>
     <string name="inbox_groups">Groupes</string>
     <string name="inbox_group_recipients">Destinataires dans les groupes</string>
     <string name="inbox_guardians">Responsables légaux</string>

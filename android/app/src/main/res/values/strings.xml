@@ -1993,6 +1993,10 @@
     <string name="inbox_compose">Compose a notice</string>
     <string name="inbox_body">Notice text</string>
     <string name="inbox_audience">Audience</string>
+    <string name="inbox_staff_scope">Which staff?</string>
+    <string name="inbox_search_groups">Search for a group to add</string>
+    <string name="inbox_search_staff">Search for a staff member to add</string>
+    <string name="inbox_search_empty">No matching results</string>
     <string name="inbox_groups">Groups</string>
     <string name="inbox_group_recipients">Group recipients</string>
     <string name="inbox_guardians">Guardians</string>
