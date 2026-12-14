@@ -18,6 +18,7 @@
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
 <p class="stack" data-testid="changes-links">
+  <a class="link" href="{{ action }}/week">{{ tr.t("sessions-week-view") }}</a>
   <a class="link" data-testid="drafts-link" href="{{ changes_href }}">{{ tr.t("changes-drafts-link") }}{% if drafts_count > 0 %} <span data-testid="drafts-count">{{ content::badge(drafts_count_text, drafts_count_label) }}</span>{% endif %}</a>
   <a class="link" data-testid="new-session-link" href="{{ new_href }}">{{ tr.t("changes-new-session") }}</a>
 </p>

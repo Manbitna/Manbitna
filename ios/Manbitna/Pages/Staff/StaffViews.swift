@@ -180,7 +180,7 @@ struct StaffDetailView: View {
                     MbProfilePortrait(name: detail.name, photo: detail.photo)
                     if let onSavePhoto {
                         MbProfilePhotoEditor(hasPhoto: detail.photo != nil) { photo in
-                            do {
+                            do throws(APIError) {
                                 try await onSavePhoto(detail.id, photo)
                                 await load()
                                 return true

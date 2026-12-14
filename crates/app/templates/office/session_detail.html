@@ -1,0 +1,12 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% import "schedule/_session_row.html" as sr %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), date) }}
+<ul class="rows">{% call sr::row(row, tr.t("changes-change-session")) %}{% endcall %}</ul>
+<nav class="stack" aria-label="{{ tr.t("sessions-week-view") }}">
+  <a class="link" href="{{ group_href }}">{{ tr.t("timetable-field-group") }}: <bdi>{{ row.group }}</bdi></a>
+  {% if !teacher_href.is_empty() %}<a class="link" href="{{ teacher_href }}">{{ tr.t("timetable-field-teacher") }}: <bdi>{{ row.teacher }}</bdi></a>{% endif %}
+  {% if !room_href.is_empty() %}<a class="link" href="{{ room_href }}">{{ tr.t("timetable-field-room") }}: <bdi>{{ row.room }}</bdi></a>{% endif %}
+</nav>
+{% endblock %}

@@ -54,8 +54,9 @@ test('filtered print batches contain directory rows and school identity in RTL',
       await expect(rows.first()).toBeVisible();
     }
     await expect(page.locator('.directory-print')).not.toContainText('+213');
-    await expect(page.locator('.app-rail')).toHaveCount(0);
+    await expect(page.locator('.app-rail')).toHaveCount(1);
     await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.app-rail')).toBeHidden();
     await expect(page.locator('[data-directory-print]')).toBeHidden();
     await expect(page.locator('.directory-print thead')).toHaveCSS('display', 'table-header-group');
     await page.emulateMedia({ media: 'screen' });

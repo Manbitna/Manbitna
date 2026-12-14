@@ -1559,6 +1559,8 @@
     <string name="changes_summary_restore">إعادة الحصة</string>
     <string name="changes_summary_add">حصة إضافية في %1$s، الغرفة: %2$s، المعلّم: %3$s</string>
     <string name="sessions_title">الحصص</string>
+    <string name="sessions_week_view">الجدول الأسبوعي للحصص</string>
+    <string name="sessions_list_view">قائمة الحصص</string>
     <string name="sessions_filter">التصفية</string>
     <string name="sessions_filter_apply">عرض</string>
     <string name="sessions_field_from">من</string>
@@ -2047,6 +2049,10 @@
     <string name="inbox_compose">كتابة إعلان</string>
     <string name="inbox_body">نص الإعلان</string>
     <string name="inbox_audience">المستلمون</string>
+    <string name="inbox_staff_scope">من العاملين؟</string>
+    <string name="inbox_search_groups">ابحث عن مجموعة لإضافتها</string>
+    <string name="inbox_search_staff">ابحث عن أحد العاملين لإضافته</string>
+    <string name="inbox_search_empty">لا توجد نتائج مطابقة</string>
     <string name="inbox_groups">المجموعات</string>
     <string name="inbox_group_recipients">مستلمو الإعلان في المجموعات</string>
     <string name="inbox_guardians">الأولياء</string>
@@ -2763,4 +2769,9 @@
     <string name="profile_photo_remove">إزالة الصورة</string>
     <string name="profile_photo_invalid">تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.</string>
     <string name="profile_photo_unavailable">تعذّر حفظ الصورة أو عرضها الآن. حاول مرة أخرى.</string>
+    <string name="attendance_card_design">تصميم البطاقة</string>
+    <string name="attendance_card_design_band">شريط المدرسة</string>
+    <string name="attendance_card_design_cream">الكريمي والأخضر</string>
+    <string name="attendance_card_label">بطاقة التلميذ</string>
+    <string name="attendance_card_provider">منبتنا</string>
 </resources>

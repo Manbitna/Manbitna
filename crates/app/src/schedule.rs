@@ -86,9 +86,19 @@ pub fn week_grid(
     fmt: &SchoolFormat,
     links: impl Fn(&SessionView) -> CellLinks,
 ) -> WeekGrid {
+    week_grid_with_holidays(views, calendar, from, today, selected, base, tr, fmt, links, false)
+}
+
+/// Office calendars can show the cancelled sessions on holidays as well as the day shading.
+#[allow(clippy::too_many_arguments)]
+pub fn week_grid_with_holidays(
+    views: &[SessionView], calendar: &[db::timetable::reads::CalendarDay], from: NaiveDate,
+    today: NaiveDate, selected: Option<&str>, base: &str, tr: Translator, fmt: &SchoolFormat,
+    links: impl Fn(&SessionView) -> CellLinks, include_holidays: bool,
+) -> WeekGrid {
     use chrono::Timelike;
     let mins = |t: chrono::NaiveTime| t.hour() * 60 + t.minute();
-    let visible: Vec<_> = views.iter().filter(|v| v.date >= from && v.date < from + chrono::Duration::days(7) && !v.is_holiday()).collect();
+    let visible: Vec<_> = views.iter().filter(|v| v.date >= from && v.date < from + chrono::Duration::days(7) && (include_holidays || !v.is_holiday())).collect();
     let (from_hour, hours) = grid_hours(visible.iter().map(|v| mins(v.start)).min(), visible.iter().map(|v| mins(v.end)).max());
     let mut grid = WeekGrid {
         label: tr.t("timetable-grid-label"),
@@ -172,7 +182,12 @@ pub fn week_grid(
                         marks.push(SessionMark::Overlap);
                     }
                     let (title, sub, subjects) = match subjects {
-                        None => (r.group, r.room, Vec::new()),
+                        None => {
+                            let sub = if include_holidays {
+                                [v.teacher_name.as_deref().unwrap_or(""), r.room.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
+                            } else { r.room };
+                            (r.group, sub, Vec::new())
+                        }
                         Some(l) => {
                             let names = [(l.group, Some(r.group)), (l.teacher, v.teacher_name.clone()), (l.room, v.room_name.clone())];
                             let shown = names
@@ -635,6 +650,11 @@ mod tests {
         let grid = week_grid(&[holiday.clone()], &[], from, holiday.date, None, "/week", tr, &fmt, |_| CellLinks::default());
         assert!(grid.days[3].slots.is_empty());
         assert!(grid.days[3].reason.contains("عطلة الشتاء"));
+        let office = week_grid_with_holidays(&[holiday.clone()], &[], from, holiday.date, None, "/week", tr, &fmt, |_| "/session".to_string().into(), true);
+        let entries = office.days[3].slots.iter().chain(office.days[3].overflow.iter().flat_map(|o| &o.slots)).collect::<Vec<_>>();
+        assert_eq!(entries.len(), 1, "the office calendar keeps the cancelled dated session selectable");
+        assert_eq!(entries[0].href, "/session");
+        assert!(entries[0].cancelled);
     }
 
     #[test]

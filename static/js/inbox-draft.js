@@ -117,6 +117,7 @@
   let timer;
   let active;
   let pending;
+  let submitterWaiting;
   let generation = 0;
   let conflict = false;
 
@@ -140,6 +141,7 @@
     if (!pending || active || conflict || !navigator.onLine) return;
     const edit = pending;
     active = edit;
+    let succeeded = false;
     try {
       const result = await fetch(form.action, {
         method: 'POST', headers: { 'X-Inbox-Autosave': '1' },
@@ -152,6 +154,7 @@
       }
       if (!result.ok) return;
       const saved = await result.json();
+      succeeded = true;
       revision.value = saved.revision;
       command.value = saved.command;
       if (edit === pending) {
@@ -170,6 +173,18 @@
       status.textContent = form.dataset.pending;
     } finally {
       active = undefined;
+      if (submitterWaiting) {
+        if (!succeeded || conflict) {
+          submitterWaiting = undefined;
+        } else if (pending) {
+          clearTimeout(timer);
+          save();
+        } else {
+          const submitter = submitterWaiting;
+          submitterWaiting = undefined;
+          form.requestSubmit(submitter);
+        }
+      }
     }
   }
 
@@ -186,9 +201,12 @@
     timer = setTimeout(save, 650);
   });
   form.addEventListener('submit', event => {
-    if (active) {
+    if (active || pending) {
       event.preventDefault();
       status.textContent = form.dataset.pending;
+      submitterWaiting = event.submitter;
+      clearTimeout(timer);
+      if (!active && navigator.onLine && !conflict) save();
       return;
     }
     clearTimeout(timer);

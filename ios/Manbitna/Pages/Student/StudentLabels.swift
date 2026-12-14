@@ -91,6 +91,7 @@ extension StudentSchemas.StudentDetail {
     var guardians: [StudentSchemas.GuardianLinkView] { value2.guardians }
     var groups: [StudentSchemas.GroupEnrolmentSummary] { value2.groups ?? [] }
     var permissions: StudentSchemas.StudentPermissions { value2.permissions }
+    var photo: String? { value2.photo }
 }
 
 extension StudentSchemas.GuardianDetail {
