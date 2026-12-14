@@ -53,21 +53,19 @@
 </dialog>
 {% endmacro %}
 
-{# Tabs #18. With a `panel` (the id of the fragment they control, hx-target) the links are real tabs in a
-   tablist: each one reloads the panel with htmx. It never wraps: it scrolls sideways, and
-   static/js/ui.js scrolls the selected tab into view. Without a `panel` the links go to other pages, so
-   they are ordinary navigation (`<nav>`, `aria-current="page"`) and wrap in reading order on narrow
-   screens instead of hiding off the edge (015 FR-007). `tabs` is a list of ui::Tab. #}
-{% macro tabs(label, tabs, panel="") %}
-{% if panel.is_empty() %}
-<nav class="tabs" aria-label="{{ label }}">
-  {% for t in tabs %}
-  <a class="tab" href="{{ t.href }}"{% if t.selected %} aria-current="page" data-selected="true"{% endif %}>
+{# Section links move between pages within one area. The current link names the page. #}
+{% macro section_links(label, links) %}
+<nav class="section-links" aria-label="{{ label }}">
+  {% for t in links %}
+  <a class="section-link" href="{{ t.href }}"{% if t.selected %} aria-current="page"{% endif %}>
     <span>{{ t.label }}</span>{% if !t.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ t.badge }}</span>{% endif %}
   </a>
   {% endfor %}
 </nav>
-{% else %}
+{% endmacro %}
+
+{# Tabs #18 switch the page's panel. htmx reloads the panel and updates the address. #}
+{% macro tabs(label, tabs, panel) %}
 <div class="tabs" role="tablist" aria-label="{{ label }}">
   {% for t in tabs %}
   <a class="tab" role="tab" href="{{ t.href }}" aria-selected="{% if t.selected %}true{% else %}false{% endif %}" aria-controls="{{ panel }}" hx-get="{{ t.href }}" hx-target="#{{ panel }}" hx-push-url="true"{% if t.selected %} data-selected="true"{% endif %}>
@@ -75,7 +73,6 @@
   </a>
   {% endfor %}
 </div>
-{% endif %}
 {% endmacro %}
 
 {# Bottom tab bar #19: phone widths only (hidden from 600 px, where the side navigation takes
@@ -103,7 +100,15 @@
     {% for i in g.items %}
     <li><a class="side-item" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}>
       <svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg><span class="side-label">{{ i.label }}</span>{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}
-    </a></li>
+    </a>
+    {% if !i.children.is_empty() && i.branch_active() %}
+    <ul class="side-items nav-children" aria-label="{{ i.label }}">
+      {% for child in i.children %}
+      <li><a class="side-item" href="{{ child.href }}"{% if child.current %} aria-current="page"{% endif %}>{{ child.label }}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    </li>
     {% endfor %}
   </ul>
   {% endfor %}

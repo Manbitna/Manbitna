@@ -21,7 +21,7 @@
     <tbody>
     {% for g in rows %}
     <tr data-testid="teacher-group-row">
-      <td><a class="link cell-link" href="{{ g.href }}">{{ g.label }}</a></td>
+      <td><a class="link cell-link" href="{{ g.href }}" data-record-link>{{ g.label }}</a></td>
       <td data-label="{{ tr.t("ui-col-details") }}">{{ g.detail }}</td>
       <td data-label="{{ tr.t("ui-col-capacity") }}">{{ g.count }}</td>
     </tr>

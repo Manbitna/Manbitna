@@ -62,7 +62,7 @@
   <tbody role="rowgroup">
     {% for p in roster %}
     <tr role="row" id="pupil-{{ p.student_id }}" data-testid="office-pupil-row" data-student-id="{{ p.student_id }}" data-student-row data-effective-mark="{{ p.mark }}">
-      <td role="cell"><a class="cell-link link" href="{{ p.profile_href }}"><bdi>{{ p.name }}</bdi></a>{% if p.scanned %}<span class="cell-sub">{{ tr.t("register-scanned-flag") }}</span>{% endif %}{% if p.corrected %}<span class="cell-sub">{{ tr.t("register-corrected-flag") }}</span>{% endif %}</td>
+      <td role="cell"><a class="cell-link link" href="{{ p.profile_href }}" data-record-link><bdi>{{ p.name }}</bdi></a>{% if p.scanned %}<span class="cell-sub">{{ tr.t("register-scanned-flag") }}</span>{% endif %}{% if p.corrected %}<span class="cell-sub">{{ tr.t("register-corrected-flag") }}</span>{% endif %}</td>
       <td role="cell">{{ content::status(p.mark, p.mark_label) }}</td>
       <td role="cell" data-label="{{ tr.t("records-recorded-at") }}"><bdi>{{ p.recorded_at }}</bdi>{% if p.mark == "late" %}<span class="cell-sub">{{ tr.t("records-late-duration-unrecorded") }}</span>{% endif %}</td>
       <td role="cell" class="record-note{% if p.correction_reason.is_empty() %} record-empty-note{% endif %}" data-label="{{ tr.t("records-correction-note") }}">{% if p.correction_reason.is_empty() %}{{ tr.t("records-no-note") }}{% else %}{{ p.correction_reason }}{% endif %}</td>
@@ -102,7 +102,7 @@
     </tr></thead><tbody role="rowgroup">
     {% for c in history %}
     <tr role="row" data-testid="correction-history-row">
-      <td role="cell"><a class="cell-link link" href="{{ c.profile_href }}"><bdi>{{ c.student_name }}</bdi></a></td>
+      <td role="cell"><a class="cell-link link" href="{{ c.profile_href }}" data-record-link><bdi>{{ c.student_name }}</bdi></a></td>
       <td role="cell"><div class="record-change">{{ content::status(c.from_mark, c.from_label) }}<svg class="icon icon-sm" role="img" data-mirror="true" aria-label="{{ tr.t("records-changed-to") }}"><use href="#i-arrow-right"/></svg>{{ content::status(c.to_mark, c.to_label) }}</div></td>
       <td role="cell" data-label="{{ tr.t("records-corrected-by") }}"><bdi>{{ c.corrected_by }}</bdi></td>
       <td role="cell" data-label="{{ tr.t("records-corrected-at") }}"><bdi>{{ c.corrected_at }}</bdi></td>

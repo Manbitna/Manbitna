@@ -8,7 +8,6 @@ use crate::Config;
 pub mod audit;
 pub mod grants;
 pub mod memberships;
-pub mod nav;
 pub mod support;
 pub mod campuses;
 pub mod people;

@@ -193,7 +193,7 @@ test('RTL structure of the directory and the record in Sidr', async ({ page }) =
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('الطلاب');
-  await expect(rows(page).first().locator('.row-primary, .cell-link')).toHaveCSS('direction', 'rtl');
+  await expect(rows(page).first().locator('[data-record-link]')).toHaveCSS('direction', 'rtl');
   // Sidr writes Latin digits; the search field is the first control and the rows follow it.
   const field = (await page.locator('#q').boundingBox())!;
   const first = (await rows(page).first().boundingBox())!;
@@ -204,7 +204,7 @@ test('RTL structure of the directory and the record in Sidr', async ({ page }) =
   // The record: header, tabs, the school ID as a left-to-right isolate.
   await search(page, 'أمين بن علي');
   await expect(rows(page)).toHaveCount(1);
-  await rows(page).first().locator('a.row-main, a.cell-link').click();
+  await rows(page).first().locator('a[data-record-link]').click();
   await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}/);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('أمين بن علي');

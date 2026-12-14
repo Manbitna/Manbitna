@@ -32,7 +32,6 @@ for (const text of ['100%', '200%']) {
     ['the office day-to-day pages', '/s/sidr/director/office/today'],
     ['the office attendance pages', '/s/sidr/director/attendance/absent'],
     ['the inbox', '/s/sidr/director/inbox'],
-    ['the school administration', '/s/sidr/director/admin/people'],
   ] as const) {
     test(`${label}: every destination is on screen, in reading order, at ${text} text`, async ({ browser, baseURL, page }, info) => {
       test.skip(info.project.name !== 'desktop', 'this spec sets its own phone viewport');
@@ -40,12 +39,12 @@ for (const text of ['100%', '200%']) {
       await page.goto(path);
       if (text === '200%') await largeText(page);
 
-      const nav = page.locator('main nav.tabs').first();
+      const nav = page.locator('main nav.section-links').first();
       await expect(nav).toBeVisible();
       // Ordinary navigation: links with the current page marked, no tab widget to learn.
       await expect(nav.locator('[role=tab], [role=tablist]')).toHaveCount(0);
       await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
-      const links = nav.locator('a.tab');
+      const links = nav.locator('a.section-link');
       const all = await boxes(links);
       expect(all.length, 'several destinations').toBeGreaterThan(2);
 
@@ -76,14 +75,14 @@ test('the office staff-absences destination is found on a phone without swiping'
   test.skip(info.project.name !== 'desktop', 'this spec sets its own phone viewport');
   await signIn(browser, baseURL!, page, DIRECTOR);
   await page.goto('/s/sidr/director/office/today');
-  const absences = page.locator('main nav.tabs a.tab[href$="/absences"]');
+  const absences = page.locator('main nav.section-links a.section-link[href$="/absences"]');
   await expect(absences).toBeVisible();
   const box = (await absences.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
   await absences.click();
   await expect(page).toHaveURL(/\/absences$/);
-  await expect(page.locator('main nav.tabs a[aria-current="page"]')).toHaveAttribute('href', /\/absences$/);
+  await expect(page.locator('main nav.section-links a[aria-current="page"]')).toHaveAttribute('href', /\/absences$/);
 });
 
 for (const [who, email, path] of [
@@ -181,9 +180,9 @@ test('French mirrors it: destinations wrap from the left, the bar keeps its name
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 
-  const nav = page.locator('main nav.tabs').first();
+  const nav = page.locator('main nav.section-links').first();
   await expect(nav).toBeVisible();
-  const all = await boxes(nav.locator('a.tab'));
+  const all = await boxes(nav.locator('a.section-link'));
   expect(all.length).toBeGreaterThan(2);
   expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth), 'the row does not scroll').toBeLessThanOrEqual(1);
   for (let i = 0; i < all.length; i++) {

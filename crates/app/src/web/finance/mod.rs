@@ -110,7 +110,7 @@ pub(crate) async fn frame(req: &Request<'_>, auth: &Auth, title_key: &str, tab: 
         actions.push(HeaderAction { icon: "plus".into(), label: tr.t("tuition-new-charge-title"), href: format!("{b}/charges/new") });
         actions.push(HeaderAction { icon: "calendar".into(), label: tr.t("tuition-generate-title"), href: format!("{b}/generate") });
     }
-    // The approval limit lives under the school administration tabs; the finance officer reaches it here.
+    // The header also offers a shortcut to the tuition settings.
     if may(actor, Action::ManageTuitionSettings) {
         let href = school_path(&actor.school.slug, format_args!("/{}/admin/settings/tuition", actor.role.as_str()));
         actions.push(HeaderAction { icon: "settings".into(), label: tr.t("tuition-settings-title"), href });

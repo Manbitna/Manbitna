@@ -23,7 +23,7 @@ use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
-use crate::ui::{HeaderAction, Tab};
+use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
 use crate::web::students::common::{chrome, home_path};
 use crate::web::{render, see_other};
@@ -49,7 +49,6 @@ struct SettingsPage {
     shell: Shell,
     title: String,
     no_actions: Vec<HeaderAction>,
-    tabs: Vec<Tab>,
     back_href: String,
     notice: Option<String>,
     problem: Option<String>,
@@ -144,24 +143,22 @@ async fn build_page(
         })
         .collect();
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
+    let school_settings_href = if crate::page::may(&req.actor, Action::ManageSettings) {
+        format!("{root}/admin/settings")
+    } else {
+        String::new()
+    };
     Ok(SettingsPage {
         layout,
         tr,
         shell,
         title,
         no_actions: Vec::new(),
-        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "settings"),
-        back_href: home_path(&req.actor),
+        back_href: if school_settings_href.is_empty() { home_path(&req.actor) } else { school_settings_href.clone() },
         notice,
         problem,
         mode: req.actor.school.attendance_mode.clone(),
-        // The same permission as the rail and the page itself (015 FR-015): an administrator without
-        // `manage_roles` is not sent to a page that would refuse them. The page still refuses a direct visit.
-        school_settings_href: if crate::page::may(&req.actor, Action::ManageSettings) {
-            format!("{root}/admin/settings")
-        } else {
-            String::new()
-        },
+        school_settings_href,
         action: format!("{root}/admin/attendance-settings"),
         release_policy: s.release_policy.as_str().to_string(),
         window_days: s.correction_window_teaching_days.to_string(),

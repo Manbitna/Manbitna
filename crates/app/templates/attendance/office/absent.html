@@ -6,7 +6,7 @@
 {% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), date_label, true) }}
-{{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
+{{ nav::section_links(tr.t("daily-ops-nav-label"), tabs) }}
 
 <form method="get" action="{{ action }}" class="filter-bar">
   <div class="field">
@@ -25,7 +25,7 @@
   <tbody>
   {% for item in items %}
   <tr id="pupil-{{ item.student_id }}" data-testid="absent-pupil-row">
-    <td><a class="cell-link link" href="{{ item.profile_href }}"><bdi>{{ item.student_name }}</bdi></a></td>
+    <td><a class="cell-link link" href="{{ item.profile_href }}" data-record-link><bdi>{{ item.student_name }}</bdi></a></td>
     <td>{{ content::status(item.mark, item.mark_label) }}<p class="t-small">{{ item.followup_label }}</p></td>
     <td data-label="{{ tr.t("ui-col-group") }}">{{ item.group_label }}</td>
     <td><div class="td-actions">

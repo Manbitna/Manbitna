@@ -25,7 +25,7 @@
   <div class="table-responsive-wrap">
   <table class="table table-responsive">
     <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th></tr></thead>
-    <tbody>{% for n in names %}<tr data-testid="roster-row"><td><a class="cell-link link" href="{{ n.href }}" data-testid="roster-week"><bdi>{{ n.name }}</bdi></a></td></tr>{% endfor %}</tbody>
+    <tbody>{% for n in names %}<tr data-testid="roster-row"><td><a class="cell-link link" href="{{ n.href }}" data-record-link data-testid="roster-week"><bdi>{{ n.name }}</bdi></a></td></tr>{% endfor %}</tbody>
   </table>
   </div>
   {% endif %}

@@ -8,7 +8,7 @@
 {% block content %}
 <div class="page page-reading stack" data-page="ops">
   {{ nav::page_header(title, no_actions) }}
-  {{ nav::tabs(nav_label, tabs) }}
+  {{ nav::section_links(nav_label, tabs) }}
   {% block ops_page %}{% endblock %}
   <form method="post" action="/ops/sign-out">{% call actions::button(signout_label, "quiet", "submit") %}{% endcall %}</form>
   <p class="app-footer t-small">{{ endorsement }}</p>

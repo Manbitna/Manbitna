@@ -67,6 +67,18 @@
     box.focus();
   };
 
+  // Keep the real link as the single focus stop and let it handle any htmx or dialog behavior.
+  document.documentElement.classList.add("record-links-enabled");
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.detail === 0 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    const row = target.closest?.("tbody tr, [data-record-row]");
+    const control = target.closest?.("a, button, input, select, textarea, label, details, dialog, [contenteditable], [tabindex]");
+    if (!row || row.contains(control) || window.getSelection()?.isCollapsed === false) return;
+    row.querySelector("[data-record-link]")?.click();
+  });
+
   document.addEventListener("change", (e) => {
     const form = e.target.closest?.("form[data-filter-form]");
     if (form && !window.htmx && form.requestSubmit) form.requestSubmit();

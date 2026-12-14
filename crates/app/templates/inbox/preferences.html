@@ -2,7 +2,7 @@
 {% import "components/navigation.html" as nav %}
 {% block page %}
 {{ nav::page_header(tr.t("inbox-alert-preferences"), no_actions, back, tr.t("action-back")) }}
-{{ nav::tabs(tr.t("inbox-title"), tabs) }}
+{{ nav::section_links(tr.t("inbox-title"), tabs) }}
 <section class="stack form-body">
   <form method="post" action="{{ back }}/preferences/email" class="cluster form-body">
     <input type="hidden" name="command" value="{{ command }}">

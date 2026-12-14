@@ -24,8 +24,7 @@ use crate::layout::Layout;
 use crate::page::{Shell, layout_for_actor, translator_for_actor};
 use crate::school_host::school_path;
 use crate::tuition::{self, FieldErrors};
-use crate::ui::{HeaderAction, Tab};
-use crate::web::admin::settings::admin_tabs;
+use crate::ui::HeaderAction;
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -41,8 +40,6 @@ struct SettingsPage {
     shell: Shell,
     title: String,
     no_actions: Vec<HeaderAction>,
-    tabs_label: String,
-    tabs: Vec<Tab>,
     notice: Option<String>,
     problem: Option<String>,
     close_label: String,
@@ -61,8 +58,6 @@ async fn respond(req: &Request<'_>, auth: &Auth, notice: bool, value: Option<Str
         shell: Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: tr.t("tuition-settings-title"),
         no_actions: Vec::new(),
-        tabs_label: tr.t("admin-title"),
-        tabs: admin_tabs(actor, tr, "tuition"),
         notice: notice.then(|| tr.t("settings-saved")),
         problem: (!errors.is_empty()).then(|| tr.t("problem-validation-failed")),
         close_label: tr.t("action-close"),

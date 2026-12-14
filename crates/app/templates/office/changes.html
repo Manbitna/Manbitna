@@ -9,7 +9,7 @@
 {% import "components/navigation.html" as nav %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
-{{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
+{{ nav::section_links(tr.t("daily-ops-nav-label"), ops_tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 

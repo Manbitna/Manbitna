@@ -10,7 +10,7 @@
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", tr.t("action-back"), "", false, true) }}
-{{ nav::tabs(tr.t("calendar-tabs-label"), tabs) }}
+{{ nav::section_links(tr.t("calendar-tabs-label"), tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <div class="form-body">

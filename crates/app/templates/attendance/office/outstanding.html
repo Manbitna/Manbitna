@@ -5,7 +5,7 @@
 {% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
-{{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
+{{ nav::section_links(tr.t("daily-ops-nav-label"), tabs) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
 
@@ -34,7 +34,7 @@
   {% for item in items %}
   <tr data-testid="outstanding-row" data-overdue="{{ item.overdue }}">
     <td>
-      <a class="cell-link link" href="{{ item.register_href }}"><strong>{{ item.group_label }}</strong></a>
+      <a class="cell-link link" href="{{ item.register_href }}" data-record-link><strong>{{ item.group_label }}</strong></a>
       <p class="t-small">{{ item.scope_label }}</p>
     </td>
     <td>{{ content::status("neutral", item.status_label, "clipboard-check") }}{% if item.overdue %}<span class="cell-sub">{{ content::status("absent", tr.t("outstanding-overdue")) }}</span>{% endif %}</td>

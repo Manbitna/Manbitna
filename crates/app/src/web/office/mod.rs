@@ -46,7 +46,6 @@ pub fn daily_ops_tabs(actor: &db::context::Actor, tr: i18n::Translator, active: 
         // The coordinator's own reports stay at `/teacher/absences`; the desk's list is under the desk.
         ("absences", if coordinator { "cover/absences" } else { "absences" }, "ops-tab-absences", cover_desk),
         ("release", "registers/release", "ops-tab-release", office),
-        ("settings", "admin/attendance-settings", "ops-tab-settings", may(actor, Action::ManageAttendanceSettings)),
     ]
     .into_iter()
     .filter(|(_, _, _, allowed)| *allowed)

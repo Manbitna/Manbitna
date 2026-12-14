@@ -30,8 +30,7 @@ use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, layout_for_actor, may, translator_for_actor};
-use crate::ui::{HeaderAction, Tab};
-use crate::web::admin::settings::admin_tabs;
+use crate::ui::HeaderAction;
 use crate::web::{no_store, render, see_other};
 use axum::extract::State;
 
@@ -59,8 +58,6 @@ struct CampusesPage {
     shell: Shell,
     title: String,
     no_actions: Vec<HeaderAction>,
-    tabs_label: String,
-    tabs: Vec<Tab>,
     notice: Option<String>,
     problem: Option<String>,
     close_label: String,
@@ -106,8 +103,6 @@ async fn respond(req: &Request<'_>, auth: &Auth, view: View, status: StatusCode)
         shell: Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: tr.t("campuses-title"),
         no_actions: vec![HeaderAction { href: "#new-campus".into(), icon: "plus".into(), label: tr.t("campus-add") }],
-        tabs_label: tr.t("admin-title"),
-        tabs: admin_tabs(actor, tr, "campuses"),
         notice: view.notice.map(|k| tr.t(k)),
         problem: view.archive_error.map(|key| tr.t(key)).or_else(|| (!view.name_error.is_empty()).then(|| tr.t("problem-validation-failed"))),
         close_label: tr.t("action-close"),

@@ -34,7 +34,7 @@
     <tbody>
     {% for p in rows %}
     <tr data-testid="publication-row">
-      <td><a class="link cell-link" href="{{ p.href }}">{{ p.title }}</a></td>
+      <td><a class="link cell-link" href="{{ p.href }}" data-record-link>{{ p.title }}</a></td>
       <td data-label="{{ tr.t("ui-col-details") }}">{{ p.who }}</td>
       <td data-label="{{ tr.t("ui-col-period") }}">{{ p.dates }}</td>
       <td data-label="{{ tr.t("ui-col-status") }}">{{ p.progress }}</td>

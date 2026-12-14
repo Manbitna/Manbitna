@@ -15,7 +15,6 @@
 {% block page %}
 {{ nav::page_header(title, no_actions, "", "", tr.t("erg-directory-subtitle"), false, true) }}
 <div class="people-summary" id="people-summary">{{ content::stat_row(stats) }}</div>
-{{ nav::tabs(admin_nav_label, admin_tabs) }}
 {% if let Some(text) = notice %}{% if saved_href.is_empty() %}{{ fb::banner("success", text, "", "", close_label) }}{% else %}{{ fb::banner("success", text, tr.t("erg-view-saved-person"), saved_href, close_label) }}{% endif %}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 

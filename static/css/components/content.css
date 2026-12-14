@@ -653,3 +653,20 @@ th[aria-sort="descending"] .th-sort {
 .row-meta dd {
   margin: 0;
 }
+
+/* The native record link remains focusable while the pointer can use the whole row. */
+.record-links-enabled :is(tbody tr, [data-record-row]):has([data-record-link]) {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .record-links-enabled :is(tbody tr, [data-record-row]):has([data-record-link]):hover {
+    background: var(--mb-bg);
+  }
+}
+
+[data-record-row] .cell-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target);
+}

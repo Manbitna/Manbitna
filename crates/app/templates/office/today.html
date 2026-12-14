@@ -8,7 +8,7 @@
 {% import "schedule/_session_row.html" as sr %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", tr.t("action-back"), date_label) }}
-{{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
+{{ nav::section_links(tr.t("daily-ops-nav-label"), ops_tabs) }}
 {% if let Some(b) = banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
 
 <section class="stack" aria-labelledby="today-needs-h" data-testid="needs-teacher-list">

@@ -158,3 +158,18 @@ new crate, module tree or route family.
 ## Complexity Tracking
 
 No constitution violations to justify.
+
+## Web navigation and record targets (FR-047–FR-049)
+
+Use CSS geometry for the shared native disclosure indicator. Keep direction-aware SVGs for
+horizontal navigation. Move settings and People subpages to the existing permission-filtered
+navigation model and render the hierarchy in the rail and phone overflow. Give other same-area
+page links distinct section-navigation styling and keep in-page tab semantics for panels.
+Enhance the existing primary record anchors with one delegated listener in the web shell.
+Shared tables already designate the first cell as the primary link for the phone layout.
+Mark primary anchors in custom record tables explicitly.
+
+The constitution check passes with the existing translated labels, school and role paths,
+and route guards. The work is web interaction only and changes no schema, school records,
+mobile feature availability, data exposure, or dependencies. Verify restricted navigation,
+RTL/LTR, phone layout, keyboard access, independent controls, and asset budgets.
