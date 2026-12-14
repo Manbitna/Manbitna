@@ -37,7 +37,7 @@
     color: inherit;
   }
 
-  
+
   input,
   select,
   textarea {
@@ -91,7 +91,7 @@
     font-weight: inherit;
   }
 
-  
+
   .t-hero,
   .t-display,
   .t-title,
@@ -104,7 +104,7 @@
     text-underline-offset: 0.2em;
   }
 
-  
+
   .t-hero {
     font-size: var(--mb-hero-size);
     line-height: var(--mb-hero-line);
