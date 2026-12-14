@@ -37,8 +37,13 @@ final class StaffModel: Failing {
 
     func search(_ text: String? = nil) async {
         if let text { query = text }
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if await attempt({ directory = try await service.listStaff(query: trimmed.isEmpty ? nil : trimmed, kind: nil, directory: directoryFilter) }) {
+        let requested = query
+        let trimmed = requested.trimmingCharacters(in: .whitespacesAndNewlines)
+        if await attempt({
+            let found = try await service.listStaff(query: trimmed.isEmpty ? nil : trimmed, kind: nil, directory: directoryFilter)
+            guard !Task.isCancelled, requested == query else { return }
+            directory = found
+        }) {
             answered = true
         }
     }

@@ -74,7 +74,10 @@ fun GuardianListScreen(
         }
     }
 
-    LaunchedEffect(query) { load(query) }
+    LaunchedEffect(query) {
+        if (query.isNotBlank()) kotlinx.coroutines.delay(300)
+        load(query)
+    }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(

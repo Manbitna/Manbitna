@@ -37,8 +37,12 @@ class StudentDirectoryViewModel(
         private set
 
     fun setQuery(q: String) {
-        uiState = uiState.copy(query = q)
+        setQueryInput(q)
         refresh()
+    }
+
+    fun setQueryInput(q: String) {
+        if (q != uiState.query) uiState = uiState.copy(query = q, items = emptyList(), nextCursor = null, loading = true)
     }
 
     fun setStatusFilter(filter: String) {
@@ -62,6 +66,7 @@ class StudentDirectoryViewModel(
     }
 
     private fun fetch(cursor: String?, append: Boolean) {
+        val requestedQuery = uiState.query
         val statuses = when (uiState.statusFilter) {
             "archived" -> listOf(StudentStatus.Withdrawn, StudentStatus.Graduated)
             "all" -> StudentStatus.entries
@@ -80,6 +85,7 @@ class StudentDirectoryViewModel(
             )
         ) {
             is ApiResult.Ok -> {
+                if (requestedQuery != uiState.query) return
                 val merged = if (append) uiState.items + res.value.items else res.value.items
                 uiState = uiState.copy(
                     items = merged,
@@ -88,6 +94,7 @@ class StudentDirectoryViewModel(
                 )
             }
             is ApiResult.Err -> {
+                if (requestedQuery != uiState.query) return
                 uiState = uiState.copy(loading = false, error = res.problem.title)
             }
         }

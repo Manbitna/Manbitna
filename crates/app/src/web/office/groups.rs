@@ -672,7 +672,7 @@ async fn detail(
     begin!(auth, db, conn, req, Action::ViewGroups);
     let tr = crate::page::translator_for_actor(&req.actor);
     let on = query.get("on").and_then(|d| domain::calendar::parse_date(d).ok());
-    if headers.contains_key("hx-request") {
+    if headers.contains_key("hx-request") && !query.contains_key("pq") {
         // The roster alone, for the date asked.
         let d = groups::load(&req, id, on).await.map_err(|e| load_problem(e, &auth))?;
         let fmt = SchoolFormat::new(&req.actor.school, tr);

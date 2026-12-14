@@ -55,7 +55,9 @@ struct AddGuardianSheet: View {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            candidates = text.isEmpty ? [] : ((try? await page.service.guardianCandidates(query: text)) ?? [])
+            let found = text.isEmpty ? [] : ((try? await page.service.guardianCandidates(query: text)) ?? [])
+            guard !Task.isCancelled else { return }
+            candidates = found
         }
     }
 

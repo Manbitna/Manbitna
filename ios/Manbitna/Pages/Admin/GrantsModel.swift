@@ -115,10 +115,14 @@ final class AuditModel: Failing {
     }
 
     private func fetch(cursor: String?, append: Bool) async {
+        let requestedAction = action
+        let requestedFrom = from
+        let requestedTo = to
         let ok = await attempt {
             let page = try await service.audit(
-                action: action.adminNilIfBlank, from: from?.absenceISO, to: to?.absenceISO, cursor: cursor
+                action: requestedAction.adminNilIfBlank, from: requestedFrom?.absenceISO, to: requestedTo?.absenceISO, cursor: cursor
             )
+            guard !Task.isCancelled, requestedAction == action, requestedFrom == from, requestedTo == to else { return }
             items = append ? items + page.items : page.items
             nextCursor = page.nextCursor
         }

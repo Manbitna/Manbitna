@@ -76,7 +76,16 @@ class EnrolStudentViewModel(
         private set
 
     fun updateSearch(query: String) {
-        uiState = uiState.copy(searchQuery = query)
+        setSearchQuery(query)
+        search(query)
+    }
+
+    fun setSearchQuery(query: String) {
+        if (query != uiState.searchQuery) uiState = uiState.copy(searchQuery = query, searchStudents = emptyList(), searchCandidates = emptyList())
+    }
+
+    fun search(query: String) {
+        if (query != uiState.searchQuery) return
         if (query.trim().isEmpty()) {
             uiState = uiState.copy(searchStudents = emptyList(), searchCandidates = emptyList())
             return
@@ -89,7 +98,7 @@ class EnrolStudentViewModel(
             is ApiResult.Ok -> r.value
             is ApiResult.Err -> emptyList()
         }
-        uiState = uiState.copy(searchStudents = students, searchCandidates = people)
+        if (query == uiState.searchQuery) uiState = uiState.copy(searchStudents = students, searchCandidates = people)
     }
 
     fun updateStudent(

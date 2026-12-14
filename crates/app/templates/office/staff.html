@@ -17,7 +17,7 @@
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 <section class="stack" aria-labelledby="staff-h">
   <h2 class="t-heading visually-hidden" id="staff-h">{{ title }}</h2>
-  <form method="get" action="{{ search_action }}" class="filter-bar" role="search" hx-get="{{ search_action }}" hx-target="#staff-rows" hx-trigger="input changed delay:250ms, change">
+  <form method="get" action="{{ search_action }}" class="filter-bar" role="search" hx-get="{{ search_action }}" hx-target="#staff-rows" hx-trigger="input changed delay:250ms, change" hx-sync="this:replace">
     {{ inputs::search("q", tr.t("staff-search-label"), "", "", q, tr.t("action-close")) }}
     {% call inputs::select("kind", tr.t("staff-filter-kind"), kinds, kind) %}{% endcall %}
     {% call dates::date("on", tr.t("staff-filter-on"), date_cfg, on) %}{% endcall %}

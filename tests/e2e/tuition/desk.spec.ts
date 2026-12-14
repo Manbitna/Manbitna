@@ -17,7 +17,7 @@ test('a charge, the follow-up, a desk payment and the new balance', async ({ bro
   await page.goto(`${BASE}/charges/new`);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.fill('#q', 'أمين');
-  await page.locator('[data-testid="charge-student-search"] button[type="submit"]').click();
+  await expect(page.locator('[data-testid="charge-student-results"]')).toContainText('أمين');
   await page.locator('[data-testid="charge-student-results"] a').first().click();
   const stamp = `رسوم ${Date.now()}`;
   const payer = page.locator('select[name="payer"]');
@@ -59,5 +59,26 @@ test('a charge, the follow-up, a desk payment and the new balance', async ({ bro
     expect(overflow, url).toBeLessThanOrEqual(0);
   }
   await expect(page.locator('[data-testid="total-cash"]')).toBeVisible();
+  await context.close();
+});
+
+test('finance pickers refresh and clear as the query changes', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL: baseURL! });
+  await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
+  const page = await context.newPage();
+
+  await page.goto(`${BASE}/charges/new`);
+  await page.fill('#q', 'أمين');
+  await expect(page.locator('#charge-search-results')).toContainText('أمين');
+  await page.fill('#q', 'لايوجدمطابق');
+  await expect(page.locator('#charge-search-results')).not.toContainText('أمين');
+  await page.fill('#q', '');
+  await expect(page.locator('[data-testid="charge-student-results"]')).toHaveCount(0);
+
+  await page.goto(`${BASE}/payers`);
+  await page.fill('#q', 'كريم');
+  await expect(page.locator('[data-testid="payers"]')).toContainText('كريم');
+  await page.fill('#q', 'لايوجدمطابق');
+  await expect(page.locator('[data-testid="payers"]')).not.toContainText('كريم');
   await context.close();
 });

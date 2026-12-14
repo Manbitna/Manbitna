@@ -76,6 +76,8 @@ fun AddGuardianSheet(
     var adding by remember { mutableStateOf(false) }
 
     LaunchedEffect(query) {
+        candidates = emptyList()
+        if (query.isNotBlank()) kotlinx.coroutines.delay(300)
         candidates = if (query.isBlank()) emptyList() else {
             when (val result = studentRequest { api.listGuardianCandidates(membershipId, query.trim()) }) {
                 is ApiResult.Ok -> result.value

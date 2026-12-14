@@ -10,6 +10,9 @@ import com.manbitna.app.ui.FailureKind
 import com.manbitna.app.ui.classifyFailure
 import com.manbitna.app.ui.failureTitle
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,13 +42,16 @@ class PeopleViewModel(
 ) {
     private val _state = MutableStateFlow(PeopleUiState())
     val state: StateFlow<PeopleUiState> = _state.asStateFlow()
+    private var searchJob: Job? = null
 
     fun load(q: String = _state.value.query) {
         _state.update { it.copy(query = q, loading = true, errorTitle = null, failure = null, fieldErrors = emptyMap()) }
-        scope.launch {
+        searchJob?.cancel()
+        searchJob = scope.launch {
+            if (q.isNotBlank()) delay(300)
             runCatching { api.people(membershipId, q = q.takeIf { it.isNotBlank() }) }
-                .onSuccess { page -> _state.update { it.copy(loading = false, people = page.items) } }
-                .onFailure(::handleError)
+                .onSuccess { page -> _state.update { if (it.query == q) it.copy(loading = false, people = page.items) else it } }
+                .onFailure { error -> if (error is CancellationException) throw error else if (_state.value.query == q) handleError(error) }
         }
     }
 

@@ -17,7 +17,7 @@
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <section class="stack" aria-labelledby="person-h">
   <h2 class="t-heading" id="person-h">{{ tr.t("staff-person-search-label") }}</h2>
-  <form method="get" action="{{ picker_action }}" class="filter-bar form-body picker" role="search">
+  <form method="get" action="{{ picker_action }}" class="filter-bar form-body picker" role="search" hx-get="{{ picker_action }}" hx-trigger="input changed delay:250ms, search" hx-target="#staff-person-choices" hx-select="#staff-person-choices" hx-swap="outerHTML" hx-sync="this:replace">
     {{ inputs::search("pq", tr.t("staff-person-search-label"), "", "", pq, "") }}
     {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
   </form>
@@ -28,8 +28,10 @@
   {% call inputs::section(tr.t("staff-person-section")) %}
     {{ portrait::picker(tr) }}
     <p class="t-small">{{ tr.t("staff-person-new-help") }}</p>
+    <div id="staff-person-choices" aria-live="polite">
     {% call inputs::select(form.name("person_id"), tr.t("staff-person-existing"), people, form.v("person_id"), "", form.e("person_id")) %}{% endcall %}
     {% if !more_note.is_empty() %}<p class="t-small person-hint">{{ more_note }}</p>{% endif %}
+    </div>
     {% call inputs::field(form.name("name_ar"), tr.t("field-name-ar"), "text", form.v("name_ar"), "", form.e("name_ar")) %}{% endcall %}
     {% call inputs::field(form.name("name_latin"), tr.t("field-name-latin"), "text", form.v("name_latin"), "", form.e("name_latin")) %}{% endcall %}
     {% call inputs::field(form.name("email"), tr.t("field-email"), "ltr", form.v("email"), "", form.e("email"), false, false, false, "", "email", "off") %}{% endcall %}

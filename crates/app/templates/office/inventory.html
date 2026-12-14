@@ -10,13 +10,14 @@
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 <section class="stack" aria-labelledby="inventory-h">
   <h2 class="t-heading visually-hidden" id="inventory-h">{{ title }}</h2>
-  <form method="get" action="{{ action }}" class="filter-bar" role="search">
+  <form method="get" action="{{ action }}" class="filter-bar" role="search" hx-get="{{ action }}" hx-trigger="input changed delay:250ms, change, search" hx-target="#inventory-results" hx-select="#inventory-results" hx-swap="outerHTML" hx-sync="this:replace">
     {% call inputs::field("number", tr.t("inventory-number"), "number", number, "", "", false, false, false, "", "", "", false, "filter-") %}{% endcall %}
     {% call inputs::select("room", tr.t("inventory-room"), rooms, room, "", "", false, false, "filter-") %}{% endcall %}
     {% call inputs::select("type", tr.t("inventory-type"), kinds, kind, "", "", false, false, "filter-") %}{% endcall %}
     {% call inputs::select("state", tr.t("inventory-condition"), states, state, "", "", false, false, "filter-") %}{% endcall %}
     {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
   </form>
+  <div id="inventory-results" aria-live="polite">
   {% if table.is_empty() %}
     {{ fb::empty(empty, "", "", "", "layout-grid") }}
   {% else %}
@@ -24,6 +25,7 @@
     {{ content::table(title, columns, table, "", true) }}
   {% endif %}
   {% if let Some(href) = next_href %}<p><a class="btn" data-variant="secondary" href="{{ href }}">{{ tr.t("directory-more") }}</a></p>{% endif %}
+  </div>
 </section>
 {% call fb::sheet("add-item", tr.t("inventory-add"), tr.t("action-close"), "action", open, action) %}
   <form method="post" action="{{ action }}" class="stack" novalidate>

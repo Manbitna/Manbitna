@@ -891,7 +891,7 @@ async fn list(
         notice: query.get("notice").and_then(|n| notice_key(n)),
         ..State_::default()
     };
-    page_response(&req, &auth, &state, headers.contains_key("hx-request"), StatusCode::OK).await
+    page_response(&req, &auth, &state, headers.contains_key("hx-request") && !query.contains_key("pq"), StatusCode::OK).await
 }
 
 async fn add_person(

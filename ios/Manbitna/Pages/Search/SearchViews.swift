@@ -24,6 +24,7 @@ struct GlobalSearchView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(theme.colors.bg)
         .task(id: model.query) {
+            model.prepare()
             if model.effectiveQuery != nil { try? await Task.sleep(for: .milliseconds(300)) }
             guard !Task.isCancelled else { return }
             await model.run {

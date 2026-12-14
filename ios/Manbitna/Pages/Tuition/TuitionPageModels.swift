@@ -27,12 +27,15 @@ final class TuitionFollowUpModel {
     func load() async {
         problem = nil
         defer { loaded = true }
+        let requested = filter
         do throws(APIError) {
             summary = try await service.summary()
-            let page = try await service.charges(filter: filter, cursor: nil)
+            let page = try await service.charges(filter: requested, cursor: nil)
+            guard !Task.isCancelled, requested == filter else { return }
             items = page.items
             nextCursor = page.nextCursor
         } catch {
+            guard !Task.isCancelled, requested == filter else { return }
             problem = error
         }
     }
@@ -40,24 +43,30 @@ final class TuitionFollowUpModel {
     /// Reads the list again for a changed filter; the figures stay.
     func reload() async {
         problem = nil
+        let requested = filter
         do throws(APIError) {
-            let page = try await service.charges(filter: filter, cursor: nil)
+            let page = try await service.charges(filter: requested, cursor: nil)
+            guard !Task.isCancelled, requested == filter else { return }
             items = page.items
             nextCursor = page.nextCursor
         } catch {
+            guard !Task.isCancelled, requested == filter else { return }
             problem = error
         }
     }
 
     func loadMore() async {
         guard let cursor = nextCursor, !loadingMore else { return }
+        let requested = filter
         loadingMore = true
         defer { loadingMore = false }
         do throws(APIError) {
-            let page = try await service.charges(filter: filter, cursor: cursor)
+            let page = try await service.charges(filter: requested, cursor: cursor)
+            guard !Task.isCancelled, requested == filter else { return }
             items += page.items.filter { new in !items.contains { $0.id == new.id } }
             nextCursor = page.nextCursor
         } catch {
+            guard !Task.isCancelled, requested == filter else { return }
             problem = error
         }
     }

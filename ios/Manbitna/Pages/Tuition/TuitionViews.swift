@@ -43,9 +43,12 @@ struct TuitionFollowUpView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(theme.colors.bg)
-        .task { await model.load() }
         .refreshable { await model.load() }
-        .onChange(of: model.filter) { _, _ in Task { await model.reload() } }
+        .task(id: model.filter) {
+            if !model.filter.query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+            guard !Task.isCancelled else { return }
+            if model.loaded { await model.reload() } else { await model.load() }
+        }
     }
 
     private func figures(_ summary: TuitionSummary) -> [TuitionFigure] {

@@ -7,11 +7,12 @@
 {% import "components/content.html" as content %}
 {% block page %}
 {% include "finance/_frame.html" %}
-<form method="get" action="{{ action }}" class="stack" data-testid="payer-search">
+<form method="get" action="{{ action }}" class="stack" data-testid="payer-search"
+      hx-get="{{ action }}" hx-trigger="input changed delay:250ms, search" hx-target="#payer-search-results" hx-select="#payer-search-results" hx-swap="outerHTML" hx-sync="this:replace">
   {% call inputs::field("q", tr.t("tuition-filter-search"), "text", q, "", "", false) %}{% endcall %}
   <div>{% call actions::button(tr.t("tuition-filter-apply"), "secondary", "submit") %}{% endcall %}</div>
 </form>
-<ul class="stack" role="list" data-testid="payers">
+<ul id="payer-search-results" class="stack" role="list" data-testid="payers" aria-live="polite">
   {% for (name, href) in found %}<li><a href="{{ href }}">{{ name }}</a></li>{% else %}<li class="t-small">{{ tr.t("tuition-payers-empty") }}</li>{% endfor %}
 </ul>
 {% endblock %}

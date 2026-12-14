@@ -8,16 +8,19 @@
 {% block page %}
 {% include "finance/_frame.html" %}
 {% if student.is_empty() %}
-<form method="get" action="{{ action }}" class="stack" role="search" data-testid="charge-student-search">
-  {% call inputs::field("q", tr.t("tuition-student"), "search", q, tr.t("tuition-student-search-help"), "", true) %}{% endcall %}
+<form method="get" action="{{ action }}" class="stack" role="search" data-testid="charge-student-search"
+      hx-get="{{ action }}" hx-trigger="input changed delay:250ms, search" hx-target="#charge-search-results" hx-select="#charge-search-results" hx-swap="outerHTML" hx-sync="this:replace">
+  {% call inputs::field("q", tr.t("tuition-student"), "search", q, tr.t("tuition-student-search-help"), "", false) %}{% endcall %}
   <div>{% call actions::button(tr.t("tuition-filter-apply"), "secondary", "submit") %}{% endcall %}</div>
 </form>
+<div id="charge-search-results" aria-live="polite">
 {% if !q.is_empty() %}
 <ul class="rows" data-testid="charge-student-results">
   {% for (name, href) in found %}{{ content::row(name, "", href, "user", "", "", "", "", true) }}{% endfor %}
   {% if found.is_empty() %}<li class="t-body">{{ tr.t("tuition-student-none") }}</li>{% endif %}
 </ul>
 {% endif %}
+</div>
 {% else %}
 <form method="post" action="{{ action }}" class="stack" novalidate data-testid="charge-form">
   <input type="hidden" name="student" value="{{ student }}">

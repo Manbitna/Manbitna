@@ -61,7 +61,10 @@ final class PeopleModel: Failing {
     }
 
     private func reload() async throws {
-        people = try await service.people(query: query.adminNilIfBlank, cursor: nil).items
+        let requested = query
+        let result = try await service.people(query: requested.adminNilIfBlank, cursor: nil).items
+        guard !Task.isCancelled, requested == query else { return }
+        people = result
         answered = true
     }
 
