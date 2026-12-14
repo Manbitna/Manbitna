@@ -1,0 +1,1615 @@
+//! Declarative Director MCP tool catalog (all 9 live operational domains) and read-only resources.
+//!
+//! Every tool maps 1-to-1 onto an existing `/api/v1/m/{membershipId}/...` route in `crate::api`.
+
+use crate::mcp::protocol::{HttpMethod, ResourceDef, ToolDef};
+
+use HttpMethod::{Get, Patch, Post, Put};
+
+macro_rules! read_tool {
+    ($name:expr, $path:expr, [$($pp:expr),*], [$($qp:expr),*], $desc:expr) => {
+        ToolDef {
+            name: $name,
+            description: $desc,
+            method: Get,
+            path: $path,
+            path_params: &[$($pp),*],
+            query_params: &[$($qp),*],
+            read_only: true,
+            destructive: false,
+            idempotent: true,
+        }
+    };
+}
+
+macro_rules! write_tool {
+    ($name:expr, $method:expr, $path:expr, [$($pp:expr),*], $destructive:expr, $desc:expr) => {
+        ToolDef {
+            name: $name,
+            description: $desc,
+            method: $method,
+            path: $path,
+            path_params: &[$($pp),*],
+            query_params: &[],
+            read_only: false,
+            destructive: $destructive,
+            idempotent: matches!($method, Put),
+        }
+    };
+}
+
+pub const RESOURCES: &[ResourceDef] = &[
+    ResourceDef {
+        uri: "manbitna://context",
+        name: "Active School & Director Context",
+        description: "Active school configuration (timezone, currency, weekend days, language/digit preferences, branding) and the director's active role and permissions.",
+        path: "/context",
+    },
+    ResourceDef {
+        uri: "manbitna://home",
+        name: "Director Home Summary",
+        description: "Live director home KPIs: today's absences, uncovered sessions, outstanding registers, tuition follow-up totals, and unread inbox items.",
+        path: "/home/summary",
+    },
+    ResourceDef {
+        uri: "manbitna://today",
+        name: "Today's School Operations",
+        description: "Today's scheduled sessions, schedule changes, absences, cover status, and attendance progress.",
+        path: "/today",
+    },
+    ResourceDef {
+        uri: "manbitna://settings",
+        name: "School Settings",
+        description: "School identity, curated palette/style branding, timezone, currency, weekend days, and contact settings.",
+        path: "/admin/settings",
+    },
+];
+
+pub const TOOLS: &[ToolDef] = &[
+    // -------------------------------------------------------------------------
+    // Domain 1: Context, Home & Search (FR-006)
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "school_get_context",
+        "/context",
+        [],
+        [],
+        "Get active school settings (timezone, currency, minor units, weekend days, attendance mode, language/digit preferences) and the director's live permissions."
+    ),
+    read_tool!(
+        "school_get_home_summary",
+        "/home/summary",
+        [],
+        [],
+        "Get the live director home summary: today's operational counts, attention items, attendance/cover status, tuition summary, and inbox counts."
+    ),
+    read_tool!(
+        "school_search",
+        "/search",
+        [],
+        ["q", "limit"],
+        "Arabic-tolerant global search across students, guardians, staff, groups, rooms, and inventory items in the active school. Matches with or without diacritics and letter variants."
+    ),
+
+    // -------------------------------------------------------------------------
+    // Domain 2: Students, Guardians, Family Links, Duplicates, Imports & QR (FR-007)
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "students_list",
+        "/students",
+        [],
+        ["q", "status", "group_id", "cursor", "limit"],
+        "List or search students in the school directory with optional Arabic-tolerant query `q`, `status`, `group_id`, and pagination."
+    ),
+    read_tool!(
+        "students_get",
+        "/students/{studentId}",
+        ["studentId"],
+        [],
+        "Get a student's full record, linked guardians, and enrolment details. Guardian contact numbers are withheld if `contact_visibility` is not granted."
+    ),
+    write_tool!(
+        "students_create",
+        Post,
+        "/students",
+        [],
+        false,
+        "Enrol a new student in the active school. Pass student profile fields (e.g. `name_ar`, `name_latin`, `birth_date`, `guardian`, etc.) as JSON."
+    ),
+    write_tool!(
+        "students_update",
+        Patch,
+        "/students/{studentId}",
+        ["studentId"],
+        false,
+        "Update a student's profile details (names, birth date, notes, form of address)."
+    ),
+    write_tool!(
+        "students_change_status",
+        Post,
+        "/students/{studentId}/status",
+        ["studentId"],
+        true,
+        "Transition a student's lifecycle status (e.g. withdraw, transfer, graduate, archive, re-enrol) with effective date and audit reason."
+    ),
+    read_tool!(
+        "students_get_history",
+        "/students/{studentId}/history",
+        ["studentId"],
+        [],
+        "Get the immutable status-change and enrolment history of a student."
+    ),
+    read_tool!(
+        "guardians_list",
+        "/guardians",
+        [],
+        ["q", "cursor", "limit"],
+        "List or search guardians in the active school."
+    ),
+    read_tool!(
+        "guardians_get",
+        "/guardians/{guardianId}",
+        ["guardianId"],
+        [],
+        "Get a guardian's record and linked children."
+    ),
+    write_tool!(
+        "guardians_update",
+        Patch,
+        "/guardians/{guardianId}",
+        ["guardianId"],
+        false,
+        "Update a guardian's profile details (names, form of address, notes)."
+    ),
+    write_tool!(
+        "guardians_set_number",
+        Post,
+        "/guardians/{guardianId}/number",
+        ["guardianId"],
+        false,
+        "Add or update a guardian's contact phone number."
+    ),
+    write_tool!(
+        "guardians_verify",
+        Post,
+        "/guardians/{guardianId}/verify",
+        ["guardianId"],
+        false,
+        "Record desk verification of a guardian's identity/relationship."
+    ),
+    read_tool!(
+        "student_guardians_list",
+        "/students/{studentId}/guardians",
+        ["studentId"],
+        [],
+        "List effective-dated guardian links for a student (including primary, payer, and emergency flags)."
+    ),
+    write_tool!(
+        "student_guardians_add",
+        Post,
+        "/students/{studentId}/guardians",
+        ["studentId"],
+        false,
+        "Link a guardian (existing or new) to a student with effective date, relationship, and primary/payer/emergency flags."
+    ),
+    write_tool!(
+        "student_guardians_change",
+        Post,
+        "/students/{studentId}/guardians/{guardianId}/change",
+        ["studentId", "guardianId"],
+        false,
+        "Update an active guardian-student link's flags or relationship effective from a date."
+    ),
+    write_tool!(
+        "student_guardians_end",
+        Post,
+        "/students/{studentId}/guardians/{guardianId}/end",
+        ["studentId", "guardianId"],
+        true,
+        "End a guardian-student link effective from a date with a reason (preserves historical relationship)."
+    ),
+    write_tool!(
+        "student_guardians_reorder",
+        Post,
+        "/students/{studentId}/guardians/reorder",
+        ["studentId"],
+        false,
+        "Reorder a student's emergency/contact guardian priority."
+    ),
+    read_tool!(
+        "guardian_candidates_search",
+        "/guardian-candidates",
+        [],
+        ["q", "student_id"],
+        "Search existing guardians as candidates to link to a student."
+    ),
+    read_tool!(
+        "student_duplicates_list",
+        "/student-duplicates",
+        [],
+        ["status"],
+        "List candidate duplicate student records awaiting review."
+    ),
+    write_tool!(
+        "student_duplicates_resolve",
+        Post,
+        "/student-duplicates/resolve",
+        [],
+        true,
+        "Resolve a duplicate student candidate (confirm distinct or merge) with an audit reason."
+    ),
+    read_tool!(
+        "student_imports_list",
+        "/student-imports",
+        [],
+        [],
+        "List past and in-progress bulk student/family spreadsheet imports."
+    ),
+    write_tool!(
+        "student_imports_create",
+        Post,
+        "/student-imports",
+        [],
+        false,
+        "Start a new bulk student/family import job."
+    ),
+    read_tool!(
+        "student_imports_get",
+        "/student-imports/{importId}",
+        ["importId"],
+        [],
+        "Get status and summary counts of a student import job."
+    ),
+    write_tool!(
+        "student_imports_upload_chunk",
+        Put,
+        "/student-imports/{importId}/chunks/{chunkIndex}",
+        ["importId", "chunkIndex"],
+        false,
+        "Upload a parsed chunk of rows to an import job."
+    ),
+    write_tool!(
+        "student_imports_analyse",
+        Post,
+        "/student-imports/{importId}/analyse",
+        ["importId"],
+        false,
+        "Run validation and duplicate analysis on uploaded import chunks."
+    ),
+    read_tool!(
+        "student_imports_rows",
+        "/student-imports/{importId}/rows",
+        ["importId"],
+        ["status", "cursor", "limit"],
+        "Inspect analysed rows and validation/duplicate findings of an import job."
+    ),
+    write_tool!(
+        "student_imports_decisions",
+        Post,
+        "/student-imports/{importId}/decisions",
+        ["importId"],
+        false,
+        "Record per-row import decisions for flagged duplicates or warnings."
+    ),
+    write_tool!(
+        "student_imports_confirm",
+        Post,
+        "/student-imports/{importId}/confirm",
+        ["importId"],
+        false,
+        "Confirm an analysed import job ready to apply."
+    ),
+    write_tool!(
+        "student_imports_apply",
+        Post,
+        "/student-imports/{importId}/apply",
+        ["importId"],
+        true,
+        "Apply a confirmed student/family import job to the school directory."
+    ),
+    write_tool!(
+        "student_imports_cancel",
+        Post,
+        "/student-imports/{importId}/cancel",
+        ["importId"],
+        true,
+        "Cancel an in-progress student/family import job."
+    ),
+    write_tool!(
+        "attendance_check_in",
+        Post,
+        "/check-ins",
+        [],
+        false,
+        "Record a student QR attendance card check-in against an active register."
+    ),
+
+    // -------------------------------------------------------------------------
+    // Domain 3: Staff, Groups, Rooms & Academic Calendar (FR-008)
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "staff_list",
+        "/staff",
+        [],
+        ["q", "kind", "status", "cursor", "limit"],
+        "List or search teachers and employees in the school staff directory."
+    ),
+    read_tool!(
+        "staff_get",
+        "/staff/{staffId}",
+        ["staffId"],
+        [],
+        "Get a staff member's full profile, teaching/cover qualifications, availability, and assignments."
+    ),
+    write_tool!(
+        "staff_create",
+        Post,
+        "/staff",
+        [],
+        false,
+        "Create a new teacher or employee record in the school."
+    ),
+    write_tool!(
+        "staff_update",
+        Patch,
+        "/staff/{staffId}",
+        ["staffId"],
+        false,
+        "Update a staff member's profile, role/kind, or teaching qualifications."
+    ),
+    write_tool!(
+        "staff_end",
+        Post,
+        "/staff/{staffId}/end",
+        ["staffId"],
+        true,
+        "End a staff member's active service effective from a date with an audit reason."
+    ),
+    write_tool!(
+        "staff_set_availability",
+        Put,
+        "/staff/{staffId}/availability",
+        ["staffId"],
+        false,
+        "Replace a teacher's weekly teaching/cover availability windows."
+    ),
+    write_tool!(
+        "staff_set_contact",
+        Put,
+        "/staff/{staffId}/contact",
+        ["staffId"],
+        false,
+        "Set or update a staff member's personal contact number."
+    ),
+    read_tool!(
+        "groups_list",
+        "/groups",
+        [],
+        ["programme_id", "academic_year_id", "status", "q"],
+        "List student groups/classes with optional programme, academic year, status, or search filter."
+    ),
+    read_tool!(
+        "groups_get",
+        "/groups/{groupId}",
+        ["groupId"],
+        [],
+        "Get a group's details, assigned teachers, and enrolment counts."
+    ),
+    write_tool!(
+        "groups_create",
+        Post,
+        "/groups",
+        [],
+        false,
+        "Create a new student group/class."
+    ),
+    write_tool!(
+        "groups_update",
+        Patch,
+        "/groups/{groupId}",
+        ["groupId"],
+        false,
+        "Update a group's name, capacity, programme, room, or metadata."
+    ),
+    write_tool!(
+        "groups_archive",
+        Post,
+        "/groups/{groupId}/archive",
+        ["groupId"],
+        true,
+        "Archive a group (preserves historical sessions and enrolments)."
+    ),
+    read_tool!(
+        "group_teachers_list",
+        "/groups/{groupId}/teachers",
+        ["groupId"],
+        [],
+        "List effective-dated teacher assignments for a group."
+    ),
+    write_tool!(
+        "group_teachers_assign",
+        Post,
+        "/groups/{groupId}/teachers",
+        ["groupId"],
+        false,
+        "Assign a teacher to a group effective from a date."
+    ),
+    write_tool!(
+        "teaching_assignment_end",
+        Post,
+        "/teaching-assignments/{assignmentId}/end",
+        ["assignmentId"],
+        true,
+        "End a teaching assignment effective from a date."
+    ),
+    read_tool!(
+        "group_enrolments_list",
+        "/groups/{groupId}/enrolments",
+        ["groupId"],
+        ["date", "include_ended"],
+        "List effective-dated student enrolments in a group."
+    ),
+    write_tool!(
+        "group_enrolments_add",
+        Post,
+        "/groups/{groupId}/enrolments",
+        ["groupId"],
+        false,
+        "Enrol a student into a group effective from a date."
+    ),
+    write_tool!(
+        "group_enrolments_transfer",
+        Post,
+        "/group-enrolments/transfer",
+        [],
+        false,
+        "Transfer a student from one group to another effective from a date."
+    ),
+    write_tool!(
+        "group_enrolments_end",
+        Post,
+        "/group-enrolments/{enrolmentId}/end",
+        ["enrolmentId"],
+        true,
+        "End a student's group enrolment effective from a date."
+    ),
+    read_tool!(
+        "group_roster_get",
+        "/groups/{groupId}/roster",
+        ["groupId"],
+        ["date"],
+        "Get the active student roster of a group on a given date (defaults to today)."
+    ),
+    read_tool!(
+        "student_enrolments_list",
+        "/students/{studentId}/enrolments",
+        ["studentId"],
+        [],
+        "List a student's current and historical group enrolments."
+    ),
+    read_tool!(
+        "academic_years_list",
+        "/academic-years",
+        [],
+        [],
+        "List the school's academic years and their terms."
+    ),
+    write_tool!(
+        "academic_years_create",
+        Post,
+        "/academic-years",
+        [],
+        false,
+        "Create a new academic year."
+    ),
+    write_tool!(
+        "academic_years_update",
+        Patch,
+        "/academic-years/{yearId}",
+        ["yearId"],
+        false,
+        "Update an academic year's name or date boundaries."
+    ),
+    write_tool!(
+        "terms_create",
+        Post,
+        "/academic-years/{yearId}/terms",
+        ["yearId"],
+        false,
+        "Create a term within an academic year."
+    ),
+    write_tool!(
+        "terms_update",
+        Patch,
+        "/terms/{termId}",
+        ["termId"],
+        false,
+        "Update an academic term's name or dates."
+    ),
+    read_tool!(
+        "programmes_list",
+        "/programmes",
+        [],
+        ["include_archived"],
+        "List the school's educational programmes."
+    ),
+    write_tool!(
+        "programmes_create",
+        Post,
+        "/programmes",
+        [],
+        false,
+        "Create a new educational programme."
+    ),
+    write_tool!(
+        "programmes_update",
+        Patch,
+        "/programmes/{programmeId}",
+        ["programmeId"],
+        false,
+        "Update an educational programme."
+    ),
+    read_tool!(
+        "rooms_list",
+        "/rooms",
+        [],
+        ["include_archived", "campus_id"],
+        "List school rooms with capacity and campus."
+    ),
+    write_tool!(
+        "rooms_create",
+        Post,
+        "/rooms",
+        [],
+        false,
+        "Create a new room in the school."
+    ),
+    write_tool!(
+        "rooms_update",
+        Patch,
+        "/rooms/{roomId}",
+        ["roomId"],
+        false,
+        "Update a room's name, capacity, or campus."
+    ),
+    write_tool!(
+        "rooms_archive",
+        Post,
+        "/rooms/{roomId}/archive",
+        ["roomId"],
+        true,
+        "Archive a room."
+    ),
+    read_tool!(
+        "calendar_exceptions_list",
+        "/calendar-exceptions",
+        [],
+        ["from", "to", "status"],
+        "List academic calendar exceptions (holidays, non-teaching days, special days)."
+    ),
+    write_tool!(
+        "calendar_exceptions_create",
+        Post,
+        "/calendar-exceptions",
+        [],
+        false,
+        "Draft a new calendar exception (holiday, non-teaching day, or special day)."
+    ),
+    write_tool!(
+        "calendar_exceptions_update",
+        Patch,
+        "/calendar-exceptions/{exceptionId}",
+        ["exceptionId"],
+        false,
+        "Update a drafted calendar exception."
+    ),
+    write_tool!(
+        "calendar_exceptions_withdraw",
+        Post,
+        "/calendar-exceptions/{exceptionId}/withdraw",
+        ["exceptionId"],
+        true,
+        "Withdraw a calendar exception."
+    ),
+
+    // -------------------------------------------------------------------------
+    // Domain 4: Timetables & Daily Schedule (FR-009)
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "timetables_list",
+        "/timetables",
+        [],
+        ["status", "programme_id"],
+        "List weekly timetables (in force, draft, scheduled, superseded)."
+    ),
+    read_tool!(
+        "timetables_get",
+        "/timetables/{timetableId}",
+        ["timetableId"],
+        [],
+        "Get a weekly timetable and all its slots."
+    ),
+    write_tool!(
+        "timetables_create",
+        Post,
+        "/timetables",
+        [],
+        false,
+        "Create a new draft weekly timetable."
+    ),
+    write_tool!(
+        "timetables_update",
+        Patch,
+        "/timetables/{timetableId}",
+        ["timetableId"],
+        false,
+        "Update a draft timetable's title or effective dates."
+    ),
+    write_tool!(
+        "timetables_discard",
+        Post,
+        "/timetables/{timetableId}/discard",
+        ["timetableId"],
+        true,
+        "Discard an unpublished draft timetable."
+    ),
+    write_tool!(
+        "timetables_withdraw",
+        Post,
+        "/timetables/{timetableId}/withdraw",
+        ["timetableId"],
+        true,
+        "Withdraw a scheduled timetable before it takes effect."
+    ),
+    write_tool!(
+        "timetable_slots_add",
+        Post,
+        "/timetables/{timetableId}/slots",
+        ["timetableId"],
+        false,
+        "Add a weekly slot (group, teacher, room, weekday, start/end time, subject) to a draft timetable."
+    ),
+    write_tool!(
+        "timetable_slots_update",
+        Patch,
+        "/timetable-slots/{slotId}",
+        ["slotId"],
+        false,
+        "Edit an existing slot in a draft timetable."
+    ),
+    write_tool!(
+        "timetable_slots_remove",
+        Post,
+        "/timetable-slots/{slotId}/remove",
+        ["slotId"],
+        true,
+        "Remove a slot from a draft timetable."
+    ),
+    read_tool!(
+        "timetables_check",
+        "/timetables/{timetableId}/check",
+        ["timetableId"],
+        [],
+        "Check a draft timetable for teacher, room, and group conflicts."
+    ),
+    read_tool!(
+        "timetables_projection",
+        "/timetables/{timetableId}/projection",
+        ["timetableId"],
+        ["week"],
+        "View a seven-day projection of a draft timetable."
+    ),
+    write_tool!(
+        "timetables_publish_preview",
+        Post,
+        "/timetables/{timetableId}/publish-preview",
+        ["timetableId"],
+        false,
+        "Preview the sessions that will be created or affected when publishing a draft timetable."
+    ),
+    write_tool!(
+        "timetables_publish",
+        Post,
+        "/timetables/{timetableId}/publish",
+        ["timetableId"],
+        true,
+        "Publish a draft timetable effective from its start date (past weeks remain unchanged)."
+    ),
+    read_tool!(
+        "staff_free_list",
+        "/staff/free",
+        [],
+        ["weekday", "starts_at", "ends_at", "date", "timetable_id"],
+        "Find teachers who are free during a specific weekday/time window."
+    ),
+    read_tool!(
+        "publications_list",
+        "/publications",
+        [],
+        ["limit"],
+        "List recent timetable and schedule-change publications."
+    ),
+    read_tool!(
+        "publications_get",
+        "/publications/{publicationId}",
+        ["publicationId"],
+        [],
+        "Get details and status of a specific timetable publication."
+    ),
+    read_tool!(
+        "schedule_today",
+        "/today",
+        [],
+        ["date"],
+        "Get today's (or a given `date`'s) full school sessions, changes, absences, and cover status."
+    ),
+    read_tool!(
+        "schedule_week",
+        "/calendar/week",
+        [],
+        ["week", "group_id", "staff_id", "student_id", "room_id", "draft_id"],
+        "Get the seven-day weekly timetable for the school or filtered by `group_id`, `staff_id`, `student_id`, or `room_id`."
+    ),
+    read_tool!(
+        "sessions_list",
+        "/sessions",
+        [],
+        ["from", "to", "group_id", "staff_id", "room_id", "status"],
+        "List dated class sessions with optional date range, group, teacher, room, and status filters."
+    ),
+    read_tool!(
+        "sessions_get",
+        "/sessions/{sessionId}",
+        ["sessionId"],
+        [],
+        "Get full details of a single dated class session."
+    ),
+    read_tool!(
+        "student_sessions_list",
+        "/students/{studentId}/sessions",
+        ["studentId"],
+        ["from", "to"],
+        "List scheduled sessions for a specific student."
+    ),
+    read_tool!(
+        "group_sessions_list",
+        "/groups/{groupId}/sessions",
+        ["groupId"],
+        ["from", "to"],
+        "List scheduled sessions for a specific group."
+    ),
+    read_tool!(
+        "session_changes_list",
+        "/session-changes",
+        [],
+        ["status", "from", "to"],
+        "List drafted and published one-off daily schedule changes (cancellations, reschedules, room swaps)."
+    ),
+    write_tool!(
+        "session_changes_create",
+        Post,
+        "/session-changes",
+        [],
+        false,
+        "Draft a one-off schedule change (cancel, reschedule, room change, or extra session)."
+    ),
+    write_tool!(
+        "session_changes_discard",
+        Post,
+        "/session-changes/{changeId}/discard",
+        ["changeId"],
+        true,
+        "Discard an unpublished schedule change."
+    ),
+    write_tool!(
+        "changes_publish_preview",
+        Post,
+        "/changes/publish-preview",
+        [],
+        false,
+        "Preview the impact of publishing pending schedule changes and calendar exceptions."
+    ),
+    write_tool!(
+        "changes_publish",
+        Post,
+        "/changes/publish",
+        [],
+        true,
+        "Publish pending schedule changes and calendar exceptions."
+    ),
+
+    // -------------------------------------------------------------------------
+    // Domain 5: Absences, Cover & Student Attendance (FR-010)
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "absences_list",
+        "/absences",
+        [],
+        ["from", "to", "staff_id", "status"],
+        "List teacher absences with optional date range, staff, and status filters."
+    ),
+    read_tool!(
+        "absences_get",
+        "/absences/{absenceId}",
+        ["absenceId"],
+        [],
+        "Get full details of a teacher absence and its affected sessions."
+    ),
+    write_tool!(
+        "absences_report",
+        Post,
+        "/absences",
+        [],
+        false,
+        "Report a teacher absence (date range, reason/kind, affected sessions)."
+    ),
+    write_tool!(
+        "absences_update",
+        Patch,
+        "/absences/{absenceId}",
+        ["absenceId"],
+        false,
+        "Update a reported teacher absence before confirmation."
+    ),
+    write_tool!(
+        "absences_confirm",
+        Post,
+        "/absences/{absenceId}/confirm",
+        ["absenceId"],
+        false,
+        "Confirm a reported teacher absence."
+    ),
+    write_tool!(
+        "absences_withdraw",
+        Post,
+        "/absences/{absenceId}/withdraw",
+        ["absenceId"],
+        true,
+        "Withdraw/cancel a teacher absence with a reason."
+    ),
+    write_tool!(
+        "absences_amend",
+        Post,
+        "/absences/{absenceId}/amend",
+        ["absenceId"],
+        false,
+        "Amend a confirmed teacher absence (creates a linked audited amendment)."
+    ),
+    read_tool!(
+        "cover_desk_get",
+        "/cover/desk",
+        [],
+        ["from", "to", "date"],
+        "Get the cover desk view of uncovered and covered sessions needing attention."
+    ),
+    read_tool!(
+        "cover_options_get",
+        "/sessions/{sessionId}/cover-options",
+        ["sessionId"],
+        [],
+        "Get ranked eligible cover teacher candidates for an uncovered session."
+    ),
+    read_tool!(
+        "cover_history_get",
+        "/sessions/{sessionId}/cover",
+        ["sessionId"],
+        [],
+        "Get the current cover assignment and decision history for a session."
+    ),
+    write_tool!(
+        "cover_decide",
+        Put,
+        "/sessions/{sessionId}/cover",
+        ["sessionId"],
+        false,
+        "Assign, change, or clear cover for a session (internal teacher, external substitute, or cancel session)."
+    ),
+    read_tool!(
+        "registers_outstanding_list",
+        "/registers/outstanding",
+        [],
+        ["date", "from", "to"],
+        "List attendance registers not yet submitted."
+    ),
+    read_tool!(
+        "registers_awaiting_release_list",
+        "/registers/awaiting-release",
+        [],
+        ["date"],
+        "List submitted attendance registers awaiting manual release to families."
+    ),
+    read_tool!(
+        "register_get",
+        "/sessions/{sessionId}/register",
+        ["sessionId"],
+        [],
+        "Inspect a session's attendance register (status, entries, counts, submitter, corrections)."
+    ),
+    write_tool!(
+        "register_sync",
+        Post,
+        "/sessions/{sessionId}/register/sync",
+        ["sessionId"],
+        false,
+        "Mark or submit attendance entries for an open session register."
+    ),
+    write_tool!(
+        "register_correct",
+        Post,
+        "/sessions/{sessionId}/register/corrections",
+        ["sessionId"],
+        true,
+        "Record an immutable post-submission attendance correction with a mandatory `reason`."
+    ),
+    read_tool!(
+        "register_history_get",
+        "/sessions/{sessionId}/register/history",
+        ["sessionId"],
+        [],
+        "Get the full submission and correction history of an attendance register."
+    ),
+    write_tool!(
+        "register_release",
+        Post,
+        "/sessions/{sessionId}/register/release",
+        ["sessionId"],
+        true,
+        "Release a submitted attendance register to families."
+    ),
+    write_tool!(
+        "register_remind",
+        Post,
+        "/sessions/{sessionId}/register/remind",
+        ["sessionId"],
+        false,
+        "Send a reminder to the teacher to submit an outstanding attendance register."
+    ),
+    read_tool!(
+        "attendance_today_get",
+        "/attendance/today",
+        [],
+        ["date"],
+        "Get today's attendance summary across the school."
+    ),
+    read_tool!(
+        "attendance_absent_pupils_list",
+        "/attendance/absent-pupils",
+        [],
+        ["date", "group_id"],
+        "List absent pupils for follow-up (with guardian contact reachability if `contact_visibility` is granted)."
+    ),
+    read_tool!(
+        "student_attendance_get",
+        "/students/{studentId}/attendance",
+        ["studentId"],
+        ["from", "to"],
+        "Get a student's attendance history over a date range."
+    ),
+    read_tool!(
+        "student_contact_attempts_list",
+        "/students/{studentId}/contact-attempts",
+        ["studentId"],
+        ["date"],
+        "List logged family follow-up contact attempts for an absent student."
+    ),
+    write_tool!(
+        "student_contact_attempt_start",
+        Post,
+        "/students/{studentId}/contact-attempts",
+        ["studentId"],
+        false,
+        "Start a family follow-up contact attempt for an absent student."
+    ),
+    write_tool!(
+        "contact_attempt_record_outcome",
+        Post,
+        "/contact-attempts/{attemptId}/outcome",
+        ["attemptId"],
+        false,
+        "Record the outcome of a family follow-up contact attempt."
+    ),
+    read_tool!(
+        "attendance_settings_get",
+        "/admin/attendance-settings",
+        [],
+        [],
+        "Get the school's attendance settings (daily vs per-session mode, excuse conversion roles, release rules, cover coordinator)."
+    ),
+    write_tool!(
+        "attendance_settings_update",
+        Put,
+        "/admin/attendance-settings",
+        [],
+        false,
+        "Update the school's attendance settings."
+    ),
+
+    // -------------------------------------------------------------------------
+    // Domain 6: School Inbox & Notices (FR-011)
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "inbox_options_get",
+        "/inbox/options",
+        [],
+        [],
+        "Get available notice audience options (groups, roles, recipients) and inbox capabilities."
+    ),
+    read_tool!(
+        "inbox_notices_list",
+        "/inbox/notices",
+        [],
+        ["box", "status", "cursor", "limit"],
+        "List school inbox notices (sent, received, archived)."
+    ),
+    read_tool!(
+        "inbox_notice_get",
+        "/inbox/notices/{noticeId}",
+        ["noticeId"],
+        [],
+        "Read a notice's full body, audience summary, and acknowledgement status."
+    ),
+    read_tool!(
+        "inbox_notice_recipients_get",
+        "/inbox/notices/{noticeId}/recipients",
+        ["noticeId"],
+        ["status", "cursor", "limit"],
+        "Get per-recipient delivery, read, and acknowledgement follow-up status for a sent notice."
+    ),
+    read_tool!(
+        "inbox_notice_history_get",
+        "/inbox/notices/{noticeId}/history",
+        ["noticeId"],
+        [],
+        "Get the immutable correction and reminder history of a sent notice."
+    ),
+    write_tool!(
+        "inbox_notice_correct",
+        Post,
+        "/inbox/notices/{noticeId}/corrections",
+        ["noticeId"],
+        true,
+        "Publish a linked correction to a sent notice (never rewrites the original)."
+    ),
+    write_tool!(
+        "inbox_notice_archive",
+        Post,
+        "/inbox/notices/{noticeId}/archive",
+        ["noticeId"],
+        true,
+        "Archive a notice from active inbox lists."
+    ),
+    write_tool!(
+        "inbox_notice_remind",
+        Post,
+        "/inbox/notices/{noticeId}/reminders",
+        ["noticeId"],
+        true,
+        "Send a follow-up reminder to recipients who have not yet acknowledged a notice."
+    ),
+    read_tool!(
+        "inbox_drafts_list",
+        "/inbox/drafts",
+        [],
+        [],
+        "List saved notice drafts."
+    ),
+    write_tool!(
+        "inbox_drafts_create",
+        Post,
+        "/inbox/drafts",
+        [],
+        false,
+        "Create a new notice draft (subject, body, audience, acknowledgement/reply flags)."
+    ),
+    read_tool!(
+        "inbox_draft_get",
+        "/inbox/drafts/{draftId}",
+        ["draftId"],
+        [],
+        "Get a saved notice draft."
+    ),
+    write_tool!(
+        "inbox_draft_update",
+        Patch,
+        "/inbox/drafts/{draftId}",
+        ["draftId"],
+        false,
+        "Update a saved notice draft."
+    ),
+    write_tool!(
+        "inbox_draft_preview",
+        Post,
+        "/inbox/drafts/{draftId}/preview",
+        ["draftId"],
+        false,
+        "Preview the resolved verified recipients of a notice draft before publishing."
+    ),
+    write_tool!(
+        "inbox_draft_publish",
+        Post,
+        "/inbox/drafts/{draftId}/publish",
+        ["draftId"],
+        true,
+        "Publish and send a notice draft to its verified audience (in demo schools, routes only to the demo mailbox)."
+    ),
+    read_tool!(
+        "inbox_threads_list",
+        "/inbox/threads",
+        [],
+        ["status", "cursor", "limit"],
+        "List private reply threads in the school inbox."
+    ),
+    read_tool!(
+        "inbox_thread_get",
+        "/inbox/threads/{threadId}",
+        ["threadId"],
+        [],
+        "Read all messages and metadata in a private reply thread."
+    ),
+    write_tool!(
+        "inbox_thread_reply",
+        Post,
+        "/inbox/threads/{threadId}/messages",
+        ["threadId"],
+        false,
+        "Send a reply message in a private inbox thread."
+    ),
+    write_tool!(
+        "inbox_thread_assign",
+        Put,
+        "/inbox/threads/{threadId}/assignment",
+        ["threadId"],
+        false,
+        "Assign a private inbox thread to a staff member."
+    ),
+    write_tool!(
+        "inbox_thread_resolve",
+        Post,
+        "/inbox/threads/{threadId}/resolve",
+        ["threadId"],
+        false,
+        "Mark a private inbox thread as resolved."
+    ),
+    write_tool!(
+        "inbox_thread_review",
+        Post,
+        "/inbox/threads/{threadId}/reviews",
+        ["threadId"],
+        false,
+        "Record a review note on a private inbox thread."
+    ),
+    read_tool!(
+        "inbox_settings_get",
+        "/inbox/settings",
+        [],
+        [],
+        "Get school inbox settings (reply rules, quiet hours, email alert policy)."
+    ),
+    write_tool!(
+        "inbox_settings_update",
+        Put,
+        "/inbox/settings",
+        [],
+        false,
+        "Update school inbox settings."
+    ),
+
+    // -------------------------------------------------------------------------
+    // Domain 7: Family Tuition & Reconciliation (FR-012, requires `tuition` grant)
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "tuition_summary_get",
+        "/tuition/summary",
+        [],
+        [],
+        "Get tuition overview totals (billed, collected, overdue, unapplied credit) in exact integer minor units. Requires `tuition` permission."
+    ),
+    read_tool!(
+        "tuition_charges_list",
+        "/tuition/charges",
+        [],
+        ["status", "payer_id", "student_id", "month", "q", "cursor", "limit"],
+        "List tuition charges with optional status, payer, student, month, and search filters. Requires `tuition` permission."
+    ),
+    read_tool!(
+        "tuition_charge_get",
+        "/tuition/charges/{chargeId}",
+        ["chargeId"],
+        [],
+        "Get a single tuition charge with its adjustments and payment allocations."
+    ),
+    write_tool!(
+        "tuition_charge_create",
+        Post,
+        "/tuition/charges",
+        [],
+        false,
+        "Create a single tuition charge or opening balance (integer minor-unit amount)."
+    ),
+    write_tool!(
+        "tuition_charge_adjust",
+        Post,
+        "/tuition/charges/{chargeId}/adjustments",
+        ["chargeId"],
+        true,
+        "Apply a linked discount, waiver, or correction to a tuition charge with a mandatory `reason` (enforces approval limits)."
+    ),
+    read_tool!(
+        "tuition_fee_schedules_list",
+        "/tuition/fee-schedules",
+        [],
+        [],
+        "List active and archived tuition fee schedules."
+    ),
+    write_tool!(
+        "tuition_fee_schedule_create",
+        Post,
+        "/tuition/fee-schedules",
+        [],
+        false,
+        "Create a new tuition fee schedule (integer minor-unit amount)."
+    ),
+    write_tool!(
+        "tuition_fee_schedule_archive",
+        Post,
+        "/tuition/fee-schedules/{scheduleId}/archive",
+        ["scheduleId"],
+        true,
+        "Archive a tuition fee schedule."
+    ),
+    read_tool!(
+        "tuition_generation_preview",
+        "/tuition/generations/preview",
+        [],
+        ["month", "schedule_id"],
+        "Preview monthly tuition charges that would be generated for a billing period."
+    ),
+    write_tool!(
+        "tuition_generation_run",
+        Post,
+        "/tuition/generations",
+        [],
+        true,
+        "Generate monthly tuition charges for a billing period."
+    ),
+    read_tool!(
+        "tuition_payer_get",
+        "/tuition/payers/{payerId}",
+        ["payerId"],
+        [],
+        "Get a payer's full statement: charges, payments, unapplied credit, and balance in integer minor units."
+    ),
+    write_tool!(
+        "tuition_payment_record",
+        Post,
+        "/tuition/payments",
+        [],
+        false,
+        "Record a desk tuition payment (cash/transfer, integer minor-unit amount) with explicit charge allocations or unapplied credit."
+    ),
+    write_tool!(
+        "tuition_payment_allocate",
+        Post,
+        "/tuition/payments/{paymentId}/allocations",
+        ["paymentId"],
+        false,
+        "Allocate unapplied credit from an existing payment to specific charges."
+    ),
+    write_tool!(
+        "tuition_payment_reverse",
+        Post,
+        "/tuition/payments/{paymentId}/reversal",
+        ["paymentId"],
+        true,
+        "Record a linked immutable reversal of a tuition payment with a mandatory `reason`."
+    ),
+    write_tool!(
+        "tuition_refund_record",
+        Post,
+        "/tuition/refunds",
+        [],
+        true,
+        "Record an immutable refund to a payer with a mandatory `reason`."
+    ),
+    read_tool!(
+        "tuition_reconciliation_get",
+        "/tuition/reconciliation",
+        [],
+        ["from", "to", "method"],
+        "Get cash and bank-transfer reconciliation totals for a date range."
+    ),
+    read_tool!(
+        "tuition_settings_get",
+        "/tuition/settings",
+        [],
+        [],
+        "Get tuition settings (approval limits, billing defaults)."
+    ),
+    write_tool!(
+        "tuition_settings_update",
+        Put,
+        "/tuition/settings",
+        [],
+        false,
+        "Update tuition settings."
+    ),
+
+    // -------------------------------------------------------------------------
+    // Domain 8: School Inventory (FR-013)
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "inventory_options_get",
+        "/inventory/options",
+        [],
+        [],
+        "Get inventory filter options (rooms, categories, conditions)."
+    ),
+    read_tool!(
+        "inventory_list",
+        "/inventory",
+        [],
+        ["q", "room_id", "condition", "status", "category"],
+        "List and filter numbered school equipment items."
+    ),
+    read_tool!(
+        "inventory_get",
+        "/inventory/{itemId}",
+        ["itemId"],
+        [],
+        "Get a numbered equipment item's details and full movement/condition history."
+    ),
+    write_tool!(
+        "inventory_add",
+        Post,
+        "/inventory",
+        [],
+        false,
+        "Add a single or batch of numbered equipment items to school inventory."
+    ),
+    write_tool!(
+        "inventory_update",
+        Put,
+        "/inventory/{itemId}",
+        ["itemId"],
+        false,
+        "Move an equipment item to a room or update its condition/details (preserves history)."
+    ),
+    write_tool!(
+        "inventory_retire",
+        Post,
+        "/inventory/{itemId}/retire",
+        ["itemId"],
+        true,
+        "Retire an equipment item from active inventory with a reason."
+    ),
+    write_tool!(
+        "inventory_restore",
+        Post,
+        "/inventory/{itemId}/restore",
+        ["itemId"],
+        false,
+        "Restore a retired equipment item to active inventory."
+    ),
+
+    // -------------------------------------------------------------------------
+    // Domain 9: Administration, Settings, Support Grants & Audit (FR-014)
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "admin_people_list",
+        "/admin/people",
+        [],
+        ["q", "role", "status"],
+        "List school people, active/invited/ended memberships, and pending invitations."
+    ),
+    write_tool!(
+        "admin_person_create",
+        Post,
+        "/admin/people",
+        [],
+        false,
+        "Create a new person record in the school."
+    ),
+    write_tool!(
+        "admin_person_set_email",
+        Put,
+        "/admin/people/{personId}/email",
+        ["personId"],
+        false,
+        "Set or update a person's email address."
+    ),
+    write_tool!(
+        "admin_invitation_create",
+        Post,
+        "/admin/invitations",
+        [],
+        false,
+        "Invite a person to a role in the school (in demo schools, lands in the demo mailbox)."
+    ),
+    write_tool!(
+        "admin_invitation_resend",
+        Post,
+        "/admin/invitations/{invitationId}/resend",
+        ["invitationId"],
+        false,
+        "Resend a pending school invitation."
+    ),
+    write_tool!(
+        "admin_invitation_revoke",
+        Post,
+        "/admin/invitations/{invitationId}/revoke",
+        ["invitationId"],
+        true,
+        "Revoke a pending school invitation."
+    ),
+    write_tool!(
+        "admin_membership_end",
+        Post,
+        "/admin/memberships/{targetMembershipId}/end",
+        ["targetMembershipId"],
+        true,
+        "End a person's school membership effective from a date with an audit reason (revokes access immediately)."
+    ),
+    write_tool!(
+        "admin_membership_end_sessions",
+        Post,
+        "/admin/memberships/{targetMembershipId}/end-sessions",
+        ["targetMembershipId"],
+        true,
+        "Terminate all active sessions for a school member."
+    ),
+    read_tool!(
+        "admin_grants_list",
+        "/admin/grants",
+        [],
+        [],
+        "List sensitive permission grants (`manage_roles`, `tuition`, `contact_visibility`, `salary_visibility`) and delegated grants."
+    ),
+    write_tool!(
+        "admin_grant_create",
+        Post,
+        "/admin/grants",
+        [],
+        true,
+        "Grant a sensitive permission or delegated scope to a school membership (audited)."
+    ),
+    write_tool!(
+        "admin_grant_revoke",
+        Post,
+        "/admin/grants/{grantId}/revoke",
+        ["grantId"],
+        true,
+        "Revoke a permission grant immediately (audited)."
+    ),
+    read_tool!(
+        "admin_settings_get",
+        "/admin/settings",
+        [],
+        [],
+        "Get the school's settings, curated palette/style branding, timezone, currency, and contact details."
+    ),
+    write_tool!(
+        "admin_settings_update",
+        Patch,
+        "/admin/settings",
+        [],
+        false,
+        "Update school settings and curated branding (only curated Manbitna palettes and styles are accepted)."
+    ),
+    read_tool!(
+        "admin_campuses_list",
+        "/admin/campuses",
+        [],
+        [],
+        "List the school's campuses."
+    ),
+    write_tool!(
+        "admin_campus_create",
+        Post,
+        "/admin/campuses",
+        [],
+        false,
+        "Create a new campus for the school."
+    ),
+    write_tool!(
+        "admin_campus_archive",
+        Post,
+        "/admin/campuses/{campusId}/archive",
+        ["campusId"],
+        true,
+        "Archive a campus."
+    ),
+    read_tool!(
+        "admin_support_grants_list",
+        "/admin/support-grants",
+        [],
+        [],
+        "List time-limited platform operator support grants for the school."
+    ),
+    write_tool!(
+        "admin_support_grant_create",
+        Post,
+        "/admin/support-grants",
+        [],
+        true,
+        "Approve a time-limited (max 7 days) platform operator support grant with a recorded purpose."
+    ),
+    write_tool!(
+        "admin_support_grant_revoke",
+        Post,
+        "/admin/support-grants/{supportGrantId}/revoke",
+        ["supportGrantId"],
+        true,
+        "Revoke an active operator support grant immediately."
+    ),
+    read_tool!(
+        "admin_audit_list",
+        "/admin/audit",
+        [],
+        ["action", "entity_type", "actor_membership_id", "from", "to", "cursor", "limit"],
+        "Query the school's append-only audit trail (who, what, when, why)."
+    ),
+];
+
+pub fn find_tool(name: &str) -> Option<&'static ToolDef> {
+    TOOLS.iter().find(|t| t.name == name)
+}
+
+pub fn find_resource(uri: &str) -> Option<&'static ResourceDef> {
+    RESOURCES.iter().find(|r| r.uri == uri)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn catalog_tools_are_unique_well_formed_and_valid_schemas() {
+        assert!(TOOLS.len() >= 150, "expected full director parity catalog, got {}", TOOLS.len());
+        let mut names = HashSet::new();
+        for tool in TOOLS {
+            assert!(names.insert(tool.name), "duplicate tool name `{}`", tool.name);
+            assert!(!tool.description.trim().is_empty(), "empty description for `{}`", tool.name);
+            assert!(tool.path.starts_with('/'), "path must start with `/` for `{}`", tool.name);
+            for &pp in tool.path_params {
+                let needle = format!("{{{pp}}}");
+                assert!(
+                    tool.path.contains(&needle),
+                    "tool `{}` declares path_param `{pp}` missing from `{}`",
+                    tool.name,
+                    tool.path
+                );
+            }
+            // Ensure no undeclared `{...}` placeholders remain in path.
+            let mut rest = tool.path;
+            while let Some(start) = rest.find('{') {
+                let end = rest[start..].find('}').expect("unclosed brace in path");
+                let placeholder = &rest[start + 1..start + end];
+                assert!(
+                    tool.path_params.contains(&placeholder),
+                    "tool `{}` has undeclared placeholder `{{{placeholder}}}` in `{}`",
+                    tool.name,
+                    tool.path
+                );
+                rest = &rest[start + end + 1..];
+            }
+            let json = tool.to_mcp_json();
+            assert_eq!(json["name"], tool.name);
+            assert_eq!(json["inputSchema"]["type"], "object");
+        }
+    }
+
+    #[test]
+    fn catalog_resources_are_unique_and_well_formed() {
+        let mut uris = HashSet::new();
+        for r in RESOURCES {
+            assert!(uris.insert(r.uri), "duplicate resource uri `{}`", r.uri);
+            assert!(r.uri.starts_with("manbitna://"));
+            assert!(r.path.starts_with('/'));
+            let json = r.to_mcp_json();
+            assert_eq!(json["uri"], r.uri);
+            assert_eq!(json["mimeType"], "application/json");
+        }
+    }
+}

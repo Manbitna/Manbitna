@@ -61,6 +61,7 @@ mod inbox_receive;
 mod inbox_students;
 mod inbox_threads;
 mod invitations;
+mod mcp;
 mod no_context;
 mod no_pay_fields;
 mod operator_school_setup;

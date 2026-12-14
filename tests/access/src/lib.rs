@@ -139,7 +139,7 @@ pub const GLOBAL_TABLES: [&str; 7] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 78] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 82] = [
     "accept_invitation",
     "active_school_ids",
     "affected_sessions",
@@ -153,6 +153,7 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 78] = [
     "can_manage_school",
     "confirm_non_otp_mail",
     "correction_window_end",
+    "create_mcp_token",
     "current_account_id",
     "current_actor_kind",
     "current_actor_role",
@@ -168,6 +169,7 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 78] = [
     "inbox_delivery_account",
     "inbox_delivery_session",
     "invitation_preview",
+    "list_mcp_tokens",
     "lock_session",
     "mode_on",
     "my_account",
@@ -188,7 +190,9 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 78] = [
     "record_usage",
     "request_sign_in_code",
     "reserve_non_otp_mail",
+    "resolve_mcp_token",
     "reveal_contact_number",
+    "revoke_mcp_token",
     "revoke_sessions",
     "school_email_identity",
     "school_host_id",

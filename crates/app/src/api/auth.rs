@@ -8,7 +8,7 @@
 //! `app.sign_out_all` for a session with no membership).
 
 use axum::body::Bytes;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -41,6 +41,8 @@ pub fn routes() -> Router<Config> {
         .route("/api/v1/auth/sign-out", post(sign_out))
         .route("/api/v1/auth/sign-out-all", post(sign_out_all))
         .route("/api/v1/auth/sessions", get(list_sessions))
+        .route("/api/v1/auth/mcp-tokens", get(list_mcp_tokens).post(create_mcp_token))
+        .route("/api/v1/auth/mcp-tokens/{tokenId}/revoke", post(revoke_mcp_token))
 }
 
 /// openapi `MembershipSummary` of a usable membership; `None` for the empty row of an account
@@ -318,4 +320,155 @@ async fn sign_out_all(
         }
     }
     Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+#[derive(Deserialize)]
+struct CreateMcpTokenRequest {
+    membership_id: uuid::Uuid,
+    label: String,
+    #[serde(default = "default_mcp_token_days")]
+    expires_in_days: i64,
+}
+
+fn default_mcp_token_days() -> i64 {
+    90
+}
+
+#[derive(Deserialize, Default)]
+struct RevokeMcpTokenRequest {
+    #[serde(default)]
+    reason: String,
+}
+
+async fn list_mcp_tokens(
+    session: Session,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
+    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+    if db::account::my_account(&*conn, &session.token.hash())
+        .await
+        .map_err(|e| session.internal(e))?
+        .is_none()
+    {
+        return Err(session.problem(ProblemCode::Unauthenticated));
+    }
+    let tokens = db::mcp::list_tokens(&*conn, &session.token.hash())
+        .await
+        .map_err(|e| session.internal(e))?;
+    let items: Vec<Value> = tokens
+        .into_iter()
+        .map(|t| {
+            json!({
+                "id": t.id,
+                "membership_id": t.membership_id,
+                "school_id": t.school_id,
+                "school_slug": t.school_slug,
+                "school_name_ar": t.school_name_ar,
+                "label": t.label,
+                "created_at": t.created_at.to_rfc3339(),
+                "last_seen_at": t.last_seen_at.to_rfc3339(),
+                "expires_at": t.expires_at.to_rfc3339(),
+            })
+        })
+        .collect();
+    Ok(reply(StatusCode::OK, &json!({ "tokens": items })))
+}
+
+async fn create_mcp_token(
+    session: Session,
+    headers: HeaderMap,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let req: CreateMcpTokenRequest = read_json(&headers, &body)?;
+    let label = req.label.trim();
+    let tr = session.translator;
+    let mut errs: Vec<(&str, String)> = Vec::new();
+    if label.is_empty() || label.chars().count() > 80 {
+        errs.push(("label", tr.t("validation-mcp-token-label")));
+    }
+    if !(1..=365).contains(&req.expires_in_days) {
+        errs.push(("expires_in_days", tr.t("validation-mcp-token-expiry")));
+    }
+    if !errs.is_empty() {
+        return Err(validation(&headers, &errs));
+    }
+
+    let now = DateTime::<Utc>::from_timestamp_millis(i64::try_from((config.now_ms)()).unwrap_or(0))
+        .filter(|d| d.timestamp() > 0)
+        .unwrap_or_else(Utc::now);
+    let expires_at = now + chrono::Duration::days(req.expires_in_days);
+    let pat = Token::generate();
+    let request_id = uuid_v7((config.now_ms)());
+
+    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+    if db::account::my_account(&*conn, &session.token.hash())
+        .await
+        .map_err(|e| session.internal(e))?
+        .is_none()
+    {
+        return Err(session.problem(ProblemCode::Unauthenticated));
+    }
+    let Some(id) = db::mcp::create_token(
+        &*conn,
+        &session.token.hash(),
+        req.membership_id,
+        &pat.hash(),
+        label,
+        expires_at,
+        request_id,
+    )
+    .await
+    .map_err(|e| session.internal(e))? else {
+        return Err(session.problem(ProblemCode::Forbidden));
+    };
+
+    Ok(reply(
+        StatusCode::CREATED,
+        &json!({
+            "id": id,
+            "token": pat.encode(),
+            "membership_id": req.membership_id,
+            "label": label,
+            "expires_at": expires_at.to_rfc3339(),
+        }),
+    ))
+}
+
+async fn revoke_mcp_token(
+    session: Session,
+    headers: HeaderMap,
+    Path(token_id): Path<uuid::Uuid>,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let req: RevokeMcpTokenRequest = if body.is_empty() {
+        RevokeMcpTokenRequest::default()
+    } else {
+        read_json(&headers, &body)?
+    };
+    let request_id = uuid_v7((config.now_ms)());
+    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+    if db::account::my_account(&*conn, &session.token.hash())
+        .await
+        .map_err(|e| session.internal(e))?
+        .is_none()
+    {
+        return Err(session.problem(ProblemCode::Unauthenticated));
+    }
+    let revoked = db::mcp::revoke_token(
+        &*conn,
+        &session.token.hash(),
+        token_id,
+        req.reason.trim(),
+        request_id,
+    )
+    .await
+    .map_err(|e| session.internal(e))?;
+    if !revoked {
+        return Err(session.problem(ProblemCode::NotFound));
+    }
+    Ok(reply(StatusCode::OK, &json!({ "revoked": true })))
 }

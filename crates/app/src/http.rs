@@ -303,7 +303,11 @@ pub enum Surface {
 
 impl Surface {
     pub fn of_path(path: &str) -> Surface {
-        if path == "/api" || path.starts_with("/api/") {
+        if path == "/api"
+            || path.starts_with("/api/")
+            || path == "/mcp"
+            || path.starts_with("/mcp/")
+        {
             Surface::Api
         } else {
             Surface::Web
