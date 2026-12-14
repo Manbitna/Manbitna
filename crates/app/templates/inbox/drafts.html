@@ -2,8 +2,8 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% block page %}
-{{ nav::page_header(title, no_actions, base, tr.t("action-back")) }}
-{{ nav::section_links(tr.t("inbox-title"), tabs) }}
+{{ nav::page_header(title, no_actions) }}
+{{ nav::tabs(tr.t("inbox-title"), tabs) }}
 <form method="post" action="{{ base }}/drafts" class="form-body">
   <input type="hidden" name="command" value="{{ command }}">
   <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-new-draft") }}</button>

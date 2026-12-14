@@ -11,6 +11,7 @@
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", "", "", false, true) }}
+{{ nav::tabs(admin_nav_label, admin_tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <p class="t-body">{{ intro }}</p>

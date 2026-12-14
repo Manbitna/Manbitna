@@ -50,7 +50,6 @@ pub struct Entry {
     pub icon: &'static str,
     pub href: String,
     pub section: Option<Section>,
-    pub parent: Option<&'static str>,
     /// True for the entry of the page being shown.
     pub current: bool,
     /// Paths (whole addresses) whose pages belong to this entry: the entry's own page and the pages
@@ -93,23 +92,12 @@ const DEFS: &[Def] = &[
     Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &["students"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     Def { id: "staff", label: "teachers-directory-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
     Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
-    Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &[], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
+    Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
     Def { id: "employees", label: "employees-directory-title", icon: "users", path: "admin/employees", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Admin) },
     Def { id: "inventory", label: "inventory-title", icon: "layout-grid", path: "office/inventory", also: &[], action: Action::ManageInventory, hide_from: &[], section: Some(Admin) },
     Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[], section: Some(Admin) },
     Def { id: "pay", label: "area-pay-title", icon: "wallet", path: "finance/pay", also: &[], action: Action::ViewSalary, hide_from: &[], section: Some(Admin) },
-    Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &[], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
-];
-
-/// Subpages use the same permission as their GET route. If a parent route needs a grant
-/// its subpage does not, the subpage is shown at the top level for that membership.
-const SUBPAGES: &[(&str, Def)] = &[
-    ("people", Def { id: "permissions", label: "admin-nav-grants", icon: "shield-check", path: "admin/grants", also: &[], action: Action::ManageGrants, hide_from: &[], section: Some(Community) }),
-    ("people", Def { id: "support", label: "admin-nav-support", icon: "circle-help", path: "admin/support", also: &[], action: Action::ManageSupportGrants, hide_from: &[], section: Some(Community) }),
-    ("people", Def { id: "audit", label: "admin-nav-audit", icon: "file-text", path: "admin/audit", also: &[], action: Action::ViewAudit, hide_from: &[], section: Some(Community) }),
-    ("settings", Def { id: "campuses", label: "admin-nav-campuses", icon: "school", path: "admin/campuses", also: &[], action: Action::ManageCampuses, hide_from: &[], section: Some(Admin) }),
-    ("settings", Def { id: "attendance-settings", label: "ops-tab-settings", icon: "clipboard-check", path: "admin/attendance-settings", also: &[], action: Action::ManageAttendanceSettings, hide_from: &[], section: Some(Admin) }),
-    ("settings", Def { id: "tuition-settings", label: "tuition-settings-title", icon: "banknote", path: "admin/settings/tuition", also: &[], action: Action::ManageTuitionSettings, hide_from: &[], section: Some(Admin) }),
+    Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses", "admin/attendance-settings"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
 ];
 
 fn allowed(member: &Member, action: Action) -> bool {
@@ -129,27 +117,39 @@ pub fn items(member: &Member, slug: &str) -> Vec<Entry> {
         icon: "house",
         href: root.clone(),
         section: None,
-        parent: None,
         current: false,
         // The home owns only itself: every other page is under it.
         owns: vec![root.clone(), root.trim_end_matches('/').to_string()],
     }];
-    for (parent, d) in DEFS.iter().map(|d| (None, d)).chain(SUBPAGES.iter().map(|(parent, d)| (Some(*parent), d))) {
+    for d in DEFS {
         if d.hide_from.contains(&member.role) || !allowed(member, d.action) {
             continue;
         }
         let mut owns = vec![format!("{root}{}", d.path)];
         owns.extend(d.also.iter().map(|p| format!("{root}{p}")));
-        let parent = parent.filter(|parent| list.iter().any(|entry| entry.id == *parent));
+        if d.id == "tuition" && !member.role.is_office() {
+            owns.push(format!("{root}admin/settings/tuition"));
+        }
         list.push(Entry {
             id: d.id.to_string(),
             label: d.label,
             icon: d.icon,
             href: format!("{root}{}", d.path),
             section: d.section,
-            parent,
             current: false,
             owns,
+        });
+    }
+    if !allowed(member, Action::ManageSettings) && allowed(member, Action::ManageAttendanceSettings) {
+        let href = format!("{root}admin/attendance-settings");
+        list.push(Entry {
+            id: "settings".to_string(),
+            label: "settings-title",
+            icon: "settings",
+            href: href.clone(),
+            section: Some(Admin),
+            current: false,
+            owns: vec![href, format!("{root}admin/settings/tuition")],
         });
     }
     list
@@ -215,7 +215,6 @@ fn view_item(e: &Entry, tr: Translator) -> NavItem {
         badge: String::new(),
         badge_label: String::new(),
         current: e.current,
-        children: Vec::new(),
     }
 }
 
@@ -225,19 +224,11 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
     if list.len() < 2 {
         return None;
     }
-    let top_level: Vec<_> = list.iter().filter(|e| e.parent.is_none()).collect();
-    let flat: Vec<_> = top_level.iter().map(|e| {
-        let mut item = view_item(e, tr);
-        item.children = list.iter()
-            .filter(|child| child.parent == Some(e.id.as_str()))
-            .map(|child| view_item(child, tr))
-            .collect();
-        item
-    }).collect();
+    let flat: Vec<NavItem> = list.iter().map(|e| view_item(e, tr)).collect();
     // DEFS lists sections contiguously, so consecutive entries of one section form its group.
     let mut side: Vec<NavGroup> = Vec::new();
     let mut last: Option<Option<Section>> = None;
-    for (e, item) in top_level.iter().zip(&flat) {
+    for (e, item) in list.iter().zip(&flat) {
         if last != Some(e.section) {
             side.push(NavGroup { label: e.section.map(|s| tr.t(s.label_key())).unwrap_or_default(), items: Vec::new() });
             last = Some(e.section);
@@ -245,7 +236,7 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
         side.last_mut().expect("pushed above").items.push(item.clone());
     }
     // The bar's labels must never be cut (FR-017): long ones take their short word there.
-    let side_items: Vec<NavItem> = top_level
+    let side_items: Vec<NavItem> = list
         .iter()
         .zip(flat)
         .map(|(e, mut item)| {
@@ -270,7 +261,7 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
             href: format!("#{id}"),
             icon: "ellipsis".to_string(),
             // The folded page is under "المزيد", so that is the current tab.
-            current: rest.iter().any(NavItem::branch_active),
+            current: rest.iter().any(|i| i.current),
             ..NavItem::default()
         });
         let sheet = MoreSheet { id, title: tr.t("nav-more-title"), close_label: tr.t("action-close"), items: rest };
@@ -301,7 +292,7 @@ mod tests {
     }
 
     fn ids(role: Role, grants: &[Permission]) -> Vec<String> {
-        items(&member(role, grants), "sidr").into_iter().filter(|e| e.parent.is_none()).map(|e| e.id).collect()
+        items(&member(role, grants), "sidr").into_iter().map(|e| e.id).collect()
     }
 
     #[test]
@@ -309,7 +300,7 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "employees", "inventory", "attendance-settings"]
+            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "employees", "inventory", "settings"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
@@ -370,7 +361,7 @@ mod tests {
     #[test]
     fn a_finance_officer_sees_what_their_grants_open() {
         assert_eq!(ids(Role::FinanceOfficer, &[]), ["home", "inbox"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["home", "inbox", "students", "tuition", "tuition-settings"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["home", "inbox", "students", "tuition"]);
         assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["home", "inbox", "pay"]);
     }
 
@@ -405,9 +396,9 @@ mod tests {
         assert_eq!(at("/s/sidr/director/office/inventory/9").as_deref(), Some("inventory"));
         assert_eq!(at("/s/sidr/director/office/publications/9").as_deref(), Some("timetable"));
         assert_eq!(at("/s/sidr/director/admin/employees/new").as_deref(), Some("employees"));
-        assert_eq!(at("/s/sidr/director/admin/grants").as_deref(), Some("permissions"));
+        assert_eq!(at("/s/sidr/director/admin/grants").as_deref(), Some("people"));
         assert_eq!(at("/s/sidr/director/admin/settings").as_deref(), Some("settings"));
-        assert_eq!(at("/s/sidr/director/admin/campuses").as_deref(), Some("campuses"));
+        assert_eq!(at("/s/sidr/director/admin/campuses").as_deref(), Some("settings"));
         // 019 FR-004: a subject's week marks its own section; the timetable item still opens the timetables.
         assert_eq!(at("/s/sidr/director/office/groups/7/timetable").as_deref(), Some("groups"));
         assert_eq!(at("/s/sidr/director/office/staff/7/timetable").as_deref(), Some("staff"));

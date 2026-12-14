@@ -31,7 +31,7 @@ use crate::web::attendance_ui::{
     absence_status_chip, allow_action, date_time_input, format_datetime_local,
     format_school_datetime, now_utc, parse_school_datetime, private_no_store, school_today,
 };
-use crate::web::students::common::{chrome, date_cfg, home_path};
+use crate::web::students::common::{chrome, date_cfg};
 use crate::web::{render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -233,7 +233,6 @@ struct ListPage {
     action: String,
     from_input: String,
     to_input: String,
-    back_href: String,
     notice: Option<String>,
     rows: Vec<ListRow>,
 }
@@ -386,7 +385,6 @@ async fn list(
         action: base,
         from_input: from.map(|v| v.to_string()).unwrap_or_default(),
         to_input: to.map(|v| v.to_string()).unwrap_or_default(),
-        back_href: home_path(&req.actor),
         notice,
         rows,
     };

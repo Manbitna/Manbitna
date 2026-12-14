@@ -2,10 +2,10 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
-{{ nav::section_links(tr.t("inbox-title"), tabs) }}
+{{ nav::page_header(title, no_actions) }}
+{{ nav::tabs(tr.t("inbox-title"), tabs) }}
 {% if office %}
-{{ nav::section_links(title, queue_tabs) }}
+{{ nav::tabs(title, queue_tabs) }}
 {% endif %}
 {% if teacher %}
 <a class="btn" data-variant="secondary" href="{{ action }}?contact=1">{{ tr.t("inbox-contact-guardian") }}</a>

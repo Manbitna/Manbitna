@@ -208,6 +208,8 @@ struct PeoplePage {
     can_invite: bool,
     person_open: bool,
     invite_open: bool,
+    admin_nav_label: String,
+    admin_tabs: Vec<crate::ui::Tab>,
     notice: Option<String>,
     saved_href: String,
     problem: Option<String>,
@@ -774,6 +776,8 @@ async fn build(
         can_invite: may(actor, Action::ManageInvitations),
         person_open: state.person_open,
         invite_open: state.invite_open,
+        admin_nav_label: tr.t("admin-nav-label"),
+        admin_tabs: crate::web::admin::nav::tabs(actor, tr, "people"),
         notice: if state.notice == Some("erg-contact-saved") {
             saved_name.as_ref().map(|name| tr.t_args("erg-contact-saved-person", &Args::new().str("name", name.clone())))
         } else { state.notice.map(|k| tr.t(k)) },

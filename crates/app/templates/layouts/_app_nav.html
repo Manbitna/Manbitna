@@ -17,15 +17,7 @@
       {#- Phones have no rail: the global search (FR-016) opens from here. -#}
       {% if !shell.search_href.is_empty() %}<li><a class="switch-link" href="{{ shell.search_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-search"/></svg>{{ shell.search_title }}</a></li>{% endif %}
       {% for i in m.items.iter() %}
-      <li><a class="switch-link" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg>{{ i.label }}</a>
-      {% if !i.children.is_empty() %}
-      <ul class="switch-links nav-children" aria-label="{{ i.label }}">
-        {% for child in i.children %}
-        <li><a class="switch-link" href="{{ child.href }}"{% if child.current %} aria-current="page"{% endif %}>{{ child.label }}</a></li>
-        {% endfor %}
-      </ul>
-      {% endif %}
-      </li>
+      <li><a class="switch-link" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg>{{ i.label }}</a></li>
       {% endfor %}
     </ul>
   </div>

@@ -35,7 +35,7 @@ use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{
     allow_action, now_utc, private_no_store, school_today,
 };
-use crate::web::students::common::{chrome, home_path};
+use crate::web::students::common::chrome;
 use crate::web::{render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -68,7 +68,6 @@ struct DeskPage {
     title: String,
     header_actions: Vec<HeaderAction>,
     tabs: Vec<Tab>,
-    back_href: String,
     date_label: String,
     date_input: String,
     desk_action: String,
@@ -247,7 +246,6 @@ async fn desk(
         title,
         header_actions,
         tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "cover"),
-        back_href: home_path(&req.actor),
         date_label: fmt.date(date),
         date_input: date.to_string(),
         desk_action: root,

@@ -322,45 +322,10 @@
   text-align: center;
 }
 
-/* Tabs only control an in-page panel. Section links wrap at narrow widths. */
-.section-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
-}
-
-.section-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mb-space-2);
-  min-block-size: var(--mb-target);
-  min-inline-size: 0;
-  padding-inline: var(--mb-space-3);
-  border: var(--mb-hair) solid var(--mb-line);
-  border-radius: var(--mb-radius-control);
-  color: var(--mb-fg2);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.section-link:hover,
-.section-link[aria-current="page"] {
-  background: var(--mb-surface);
-  color: var(--mb-fg);
-}
-
-.section-link[aria-current="page"] {
-  border-color: var(--mb-main-text);
-  font-weight: 600;
-}
-
-.side-items.nav-children,
-.switch-links.nav-children {
-  margin-inline-start: var(--mb-space-5);
-  padding-inline-start: var(--mb-space-2);
-  border-inline-start: var(--mb-hair) solid var(--mb-line);
-}
-
+/* ---- Tabs #18 ----
+   The tabs of a panel (`role="tablist"`) stay on one line and scroll sideways. Page-level navigation
+   (`<nav class="tabs">`, the office and inbox destinations) wraps in reading order instead: nothing
+   hides off the edge for someone who never learned to swipe it (015 FR-007). */
 .tabs {
   display: flex;
   overflow: auto hidden;
@@ -370,6 +335,11 @@
 
 .tabs::-webkit-scrollbar {
   display: none;
+}
+
+nav.tabs {
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
 .tab {
@@ -386,7 +356,15 @@
   white-space: nowrap;
 }
 
-.tab[aria-selected="true"] {
+nav.tabs .tab {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  box-shadow: inset 0 calc(-1 * var(--mb-hair)) 0 var(--mb-line);
+  white-space: normal;
+}
+
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   border-block-end-color: var(--mb-main);
   color: var(--mb-fg);
   font-weight: 600;
@@ -555,6 +533,10 @@
   color: var(--mb-on-main);
 }
 
+.page-header {
+  min-block-size: calc(var(--mb-target) + 2 * var(--mb-space-4));
+}
+
 .app-page > .page-header:first-child,
 .app-page > :first-child > .page-header:first-child {
   margin-block-start: calc(-1 * var(--mb-space-6));
@@ -566,6 +548,10 @@
   .band {
     padding: var(--mb-space-5) var(--mb-space-6);
     border-radius: var(--mb-radius-panel);
+  }
+
+  .page-header {
+    padding-block: var(--mb-space-4);
   }
 
   .app-page > .page-header:first-child,

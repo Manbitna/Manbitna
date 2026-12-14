@@ -229,11 +229,13 @@ MVP = US1 + US2 (both P1): every timetable is a week table with weekends, and re
 Then US3/US4 (stream C) and US5 (stream A) land; US6 is a small independent fix. Each story is
 merged only with its tests green; Android parity (FR-043) follows in its own milestone.
 
-### Web navigation and record targets (FR-047–FR-049)
+### Web navigation and record targets (FR-047–FR-050)
 
 - [X] T093 Repair shared disclosure and directional icons (FR-047).
-- [X] T094 Audit page-link tab bars, put Settings and People subpages in the school navigation,
-  and distinguish local section links from in-page tabs (FR-048).
+- [X] T094 Scope page tabs to their area and use the same Settings strip on all its pages (FR-048).
 - [X] T095 Use existing primary record anchors to expand table click targets (FR-049).
-- [X] T096 Verify role-filtered navigation, disclosure state and row interactions on desktop and
+- [X] T096 Verify role-filtered tabs, disclosure state and row interactions on desktop and
   phone, and check asset budgets (FR-047–FR-049).
+- [X] T097 Normalize peer destination headers and reserve Back for drill-down pages (FR-050).
+- [X] T098 Verify the Tuition, Calendar, Today, Inbox and Settings journeys and header dimensions
+  (FR-048, FR-050).

@@ -159,17 +159,15 @@ new crate, module tree or route family.
 
 No constitution violations to justify.
 
-## Web navigation and record targets (FR-047–FR-049)
+## Web navigation and record targets (FR-047–FR-050)
 
-Use CSS geometry for the shared native disclosure indicator. Keep direction-aware SVGs for
-horizontal navigation. Move settings and People subpages to the existing permission-filtered
-navigation model and render the hierarchy in the rail and phone overflow. Give other same-area
-page links distinct section-navigation styling and keep in-page tab semantics for panels.
-Enhance the existing primary record anchors with one delegated listener in the web shell.
-Shared tables already designate the first cell as the primary link for the phone layout.
-Mark primary anchors in custom record tables explicitly.
+Use native disclosure state and a geometric chevron. Keep stable page navigation in each
+area's own tab strip and retain accessible link semantics for full-page tabs. Separate
+Settings tabs from People tabs using the existing GET route permissions. Reserve the
+header Back button for detail pages and focused workflows. Use one shared header baseline and
+allow wrapping. The existing primary record anchors drive the delegated row enhancement.
 
 The constitution check passes with the existing translated labels, school and role paths,
-and route guards. The work is web interaction only and changes no schema, school records,
-mobile feature availability, data exposure, or dependencies. Verify restricted navigation,
-RTL/LTR, phone layout, keyboard access, independent controls, and asset budgets.
+and route guards. The work changes no schema, school records, APIs or dependencies. Verify
+the role-filtered settings tabs, calendar and tuition journeys, RTL/LTR, phone layout,
+record controls, header baseline and asset budgets.

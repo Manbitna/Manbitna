@@ -3,8 +3,8 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
-{{ nav::section_links(tr.t("daily-ops-nav-label"), tabs) }}
+{{ nav::page_header(title, no_actions, "", "") }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
 {% if items.is_empty() %}

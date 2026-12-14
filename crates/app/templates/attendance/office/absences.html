@@ -4,8 +4,8 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% block page %}
-{{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), "", true) }}
-{{ nav::section_links(tr.t("daily-ops-nav-label"), tabs) }}
+{{ nav::page_header(title, header_actions, "", "") }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
 <form method="get" action="{{ action }}" class="filter-bar">

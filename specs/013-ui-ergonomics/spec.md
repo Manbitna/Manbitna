@@ -464,21 +464,27 @@ expanded, at the end of its heading in Arabic and Latin interfaces. Directional 
 point in the direction of travel in RTL and LTR. The demo’s “Things to try” cards use the shared
 disclosure affordance.
 
-**FR-048**: The school navigation is the place to move between top-level destinations. School
-Settings contains general settings, campuses and the settings pages the current role may open.
-People is its own destination with its own access-management pages. Both groups surface their
-subpages in the desktop sidebar and the phone navigation. Tabs within a page only switch views
-of that page. Groups of links between pages within one area may appear as clearly labelled
-section navigation. Each destination retains its URL and access requirements.
+**FR-048**: The sidebar and phone navigation list top-level school areas. Each area's tabs
+MUST stay within that area and identify the current page or panel. School Settings contains
+General, Campuses, Attendance Settings and Tuition Settings according to the active role's
+permissions. People and its access-management pages have their own tabs. Tuition, Calendar
+and Structure, Today, and Inbox offer their own related views. Existing URLs and access
+requirements apply.
 
 **FR-049**: When a web table row has a primary record-opening link, tapping or clicking a
 non-interactive part of the row opens the same record or editor. The primary link remains a native
 keyboard and screen-reader target. Secondary links, controls, text selection and informational rows
 keep their existing behavior.
 
-**Acceptance**: Open and close a demo suggestion in Arabic and English. Follow Settings → Campuses
-and People → Permissions on desktop and phone and confirm the current destination at each step.
-Visit Inbox, Today, Calendar and Tuition to verify local navigation stays in context. Open a
-teacher, another directory record and a record with its own secondary action by clicking outside
-the name. Open a record with Enter, then use a secondary control and select row text independently.
-Repeat navigation checks with a role that lacks the relevant grants.
+**FR-050**: Peer destinations in an area's tab strip MUST use the same standard title size
+and header band baseline. Header Back is reserved for records and focused workflows.
+The band may grow when a title, subtitle or action needs more space, and home pages use their
+display title size.
+
+**Acceptance**: Follow the Settings tabs for campuses, attendance and tuition without leaving
+the Settings section. Open People from school navigation and verify its own tabs. Follow Tuition
+→ Fee Schedules → Reconciliation and Calendar and Structure → Programmes on desktop and phone,
+and check their active tabs. Compare the Attendance Settings and Tuition Settings headers, then
+open a record and use Back. Check the demo disclosure, whole-row navigation and secondary controls
+in Arabic and a left-to-right locale. Verify the settings tab strip with a role lacking the general
+settings or tuition settings grant.

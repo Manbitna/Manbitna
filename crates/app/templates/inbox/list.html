@@ -14,7 +14,7 @@
 </form>{% endif %}</div>
 {% endif %}
 </header>
-{{ nav::section_links(title, tabs) }}
+{{ nav::tabs(title, tabs) }}
 {% if !children.is_empty() %}
 <form method="get" action="{{ base }}" class="filter-bar">
   <input type="hidden" name="view" value="{{ current_view }}">
