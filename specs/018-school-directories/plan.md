@@ -43,3 +43,12 @@ See [data model](data-model.md), [routes and API](contracts/directories.md) and
 ## Complexity Tracking
 
 No exceptions.
+
+## Print presentation amendment (2026-12-13)
+
+Reuse the signed-in shell for the web preview and the existing document brand mark and table
+styles for the paper. Keep the bearer HTML printable, preserve current access and audit checks,
+and hide all shell chrome in print. Use the existing school logo path and palette with a fallback
+mark; no schema, dependency, new personal data or additional external sender is needed. Verify
+RTL, logo fallback, multipage table headings and print chrome, including both fixture schools and
+the existing negative access cases. Receipt rendering remains governed by 009 and 006.

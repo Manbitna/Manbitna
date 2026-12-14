@@ -37,3 +37,10 @@
   batch builders; contract in `contracts/openapi.yaml`; tests in `crates/app/tests/home_api.rs` (FR-007).
 - [ ] T009 [US3] Android and iPhone print actions on the student, teacher and employee directories:
   fetch the document with the bearer and open the platform print or share sheet (FR-007).
+
+## Phase 7 — Branded print preview (FR-008–FR-009)
+
+- [ ] T010 [US3] Add school-branded document presentation and signed-in navigation to directory
+  previews, preserving the existing audited bearer and web print flows.
+- [ ] T011 [US3] Verify school logo and fallback, RTL, print-only chrome suppression and existing
+  directory access and pagination behavior.

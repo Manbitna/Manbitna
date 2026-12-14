@@ -68,6 +68,13 @@ channels enter the publisher's demo copy mailbox, each once on replay.
 
 ## Phase 5 — US3 Office audiences, importance and pins (P1)
 
+- [x] T060 [US3] Rework the web composer to choose a broad audience before applicable narrowing,
+  preserving saved drafts, no-script use, authorization and preview (FR-007a).
+- [ ] T061 [US3] Exercise audience transitions, narrowing and reopening in the demo browser suite
+  and validate the existing publish flow (FR-007a).
+- [ ] T062 [US3] Add searchable group and staff suggestions, preserve selection and no-script access,
+  and exercise search, keyboard and draft recovery (FR-007b).
+
 **Goal** The office publishes to staff or families independently and may request acknowledgement.
 
 **Independent test** V05. A teacher/guardian has separate addressed copies and pins expire at

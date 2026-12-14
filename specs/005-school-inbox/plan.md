@@ -4,6 +4,16 @@
 
 ## Summary
 
+**Audience-first web composer (FR-007a):** Present existing modes as broad choices, with a staff
+scope choice and only relevant group or staff controls visible. Progressively enhance the form so
+it remains usable without JavaScript; retain the saved selection, server authorization and preview
+contract. Restore visible controls after offline draft recovery and verify the demo browser flows.
+
+**Searchable audience choices (FR-007b):** Progressively enhance the already authorized group and
+staff checkboxes with a bounded suggestion list and separate visible selections. Normalize Arabic in
+the browser, retain the native checkbox fallback, and keep search text out of draft submissions.
+Exercise matching, multiple choices, keyboard use and draft restoration in the browser suite.
+
 Ship the same school inbox on the web and Android. A teacher or the office publishes one
 immutable notice with an exact audience snapshot. Recipients open and acknowledge notices in
 their own school role, reply privately, or start an enquiry. Office staff can follow up, correct
