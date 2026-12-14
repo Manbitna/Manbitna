@@ -328,3 +328,9 @@ US2 (component inventory, needed by 001 screens) â†’ US3 (accessibility gates) â
   never edited by hand. Change `design/*.json` and rebuild.
 - Commit after each task with the feature and requirement, e.g.
   `feat(009): attendance control (FR-024)`. Push to `main` (AGENTS.md).
+
+### Scroll indicators (FR-034)
+
+- [X] Hide scrollbars in shared web and walkthrough styles while preserving scrolling.
+- [X] Hide SwiftUI scroll indicators on scrollable surfaces; confirm Android uses indicator-free containers.
+- [ ] Verify vertical and horizontal scrolling and content reachability on supported clients.
