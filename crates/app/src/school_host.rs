@@ -283,9 +283,13 @@ pub(crate) async fn route(
                 | "/account/preferences"
                 | "/account/sign-out"
                 | "/account/sign-out-all"
+                | "/account/mcp-tokens"
+                | "/mcp"
                 | "/.well-known/apple-app-site-association"
         ) || (read && matches!(path, "/school.webmanifest" | "/school-touch.png"))
-            || ["/i/", "/inbox/open/", "/logos/"].iter().any(|prefix| path.starts_with(prefix));
+            || ["/account/mcp-tokens/", "/i/", "/inbox/open/", "/logos/"]
+                .iter()
+                .any(|prefix| path.starts_with(prefix));
         if !public_or_account {
             return Err(missing());
         }
