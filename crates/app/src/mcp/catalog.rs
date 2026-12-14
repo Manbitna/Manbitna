@@ -114,7 +114,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/students",
         [],
         false,
-        "Enrol a new student in the active school. Pass student fields (e.g. `name_ar`, `name_latin`, `birth_date`, `sex`, `guardian`, etc.) as JSON."
+        "Enrol a new student in the active school. Pass student profile fields (e.g. `name_ar`, `name_latin`, `birth_date`, `guardian`, etc.) as JSON."
     ),
     write_tool!(
         "students_update",
@@ -122,7 +122,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/students/{studentId}",
         ["studentId"],
         false,
-        "Update a student's profile details (names, birth date, sex, notes, form of address)."
+        "Update a student's profile details (names, birth date, notes, form of address)."
     ),
     write_tool!(
         "students_change_status",
