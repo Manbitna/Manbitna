@@ -157,6 +157,7 @@ pub async fn record_payment(req: &Request<'_>, payment: &NewPayment<'_>) -> Tuit
         "replaces": [Value::Null, payment.replaces_id],
     });
     record(req, event).await?;
+    super::receipts::audit_issued(req, id).await?;
     Ok(id)
 }
 

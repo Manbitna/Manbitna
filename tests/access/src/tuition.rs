@@ -14,7 +14,7 @@ use crate::new_id;
 
 /// The tenant tables of feature 006. Not in [`crate::TENANT_TABLES`], whose fixtures every suite
 /// relies on: the structural suites chain this list, and [`seed_both_schools`] fills it.
-pub const TUITION_TABLES: [(&str, &str); 7] = [
+pub const TUITION_TABLES: [(&str, &str); 10] = [
     ("tuition_settings", "school_id"),
     ("fee_schedules", "school_id"),
     ("charges", "school_id"),
@@ -22,6 +22,9 @@ pub const TUITION_TABLES: [(&str, &str); 7] = [
     ("charge_adjustments", "school_id"),
     ("payments", "school_id"),
     ("payment_allocations", "school_id"),
+    ("receipts", "school_id"),
+    ("receipt_lines", "school_id"),
+    ("receipt_prints", "school_id"),
 ];
 
 /// The ids of one school's seeded ledger.
@@ -34,6 +37,8 @@ pub struct Ledger {
     pub student: Uuid,
     pub payer: Uuid,
     pub payment: Uuid,
+    /// The receipt of `payment` (number 1 in its school), with one line and one print.
+    pub receipt: Uuid,
     /// Sidr only: ليلى's charge, payer فاطمة (the sibling under another payer).
     pub other_charge: Option<Uuid>,
 }
@@ -117,14 +122,40 @@ async fn seed_school(owner: &Client, school: Uuid, director: Uuid, student: Uuid
         )
         .await
         .expect("insert payment");
+    let allocation = new_id();
     owner
         .execute(
             "INSERT INTO payment_allocations (id, school_id, payment_id, charge_id, amount, created_by) \
              VALUES ($1, $2, $3, $4, 400000, $5)",
-            &[&new_id(), &school, &payment, &charge, &director],
+            &[&allocation, &school, &payment, &charge, &director],
         )
         .await
         .expect("insert allocation");
+    // The owner inserts the receipt rows the way app.tuition_record_payment would have.
+    let receipt = new_id();
+    owner
+        .execute(
+            "INSERT INTO receipts (id, school_id, payment_id, number, payer_name, credit_amount, identity, issued_by) \
+             VALUES ($1, $2, $3, 1, 'كريم بن علي', 0, app.tuition_receipt_identity($2), $4)",
+            &[&receipt, &school, &payment, &director],
+        )
+        .await
+        .expect("insert receipt");
+    owner
+        .execute(
+            "INSERT INTO receipt_lines (id, school_id, receipt_id, seq, allocation_id, student_name, group_name) \
+             VALUES ($1, $2, $3, 1, $4, 'أمين', 'البراعم 2')",
+            &[&new_id(), &school, &receipt, &allocation],
+        )
+        .await
+        .expect("insert receipt line");
+    owner
+        .execute(
+            "INSERT INTO receipt_prints (id, school_id, receipt_id, kind, printed_by) VALUES ($1, $2, $3, 'original', $4)",
+            &[&new_id(), &school, &receipt, &director],
+        )
+        .await
+        .expect("insert receipt print");
     let other_charge = match other_student {
         Some(other) => {
             let other_payer = payer_of(owner, other).await;
@@ -132,7 +163,7 @@ async fn seed_school(owner: &Client, school: Uuid, director: Uuid, student: Uuid
         }
         None => None,
     };
-    Ledger { school, schedule, charge, student, payer, payment, other_charge }
+    Ledger { school, schedule, charge, student, payer, payment, receipt, other_charge }
 }
 
 /// Writes a small ledger into both fixture schools, as the owner.

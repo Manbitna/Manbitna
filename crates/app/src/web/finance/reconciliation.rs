@@ -70,22 +70,30 @@ async fn show(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<
             .map(|t| t.payments.as_slice())
             .unwrap_or_default()
             .iter()
-            .map(|p| TableRow {
-                cells: vec![
-                    Cell { text: fmt.date(p.received_on), ..Cell::default() },
-                    Cell { text: p.payer.clone(), href: format!("{b}/payers/{}", p.payer_guardian_id), ..Cell::default() },
-                    Cell { text: tr.t(&format!("tuition-payment-kind-{}", p.kind)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
-                    Cell { text: money.show(p.amount), ltr: true, ..Cell::default() },
-                ],
-                testid: format!("recon-{}", p.id),
-                state: p.kind.clone(),
-                ..TableRow::default()
+            .map(|p| {
+                let receipt_href = p.receipt.map(|(id, _)| format!("{b}/receipts/{id}")).unwrap_or_default();
+                let receipt = match p.receipt {
+                    Some((_, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: receipt_href.clone(), ltr: true, ..Cell::default() },
+                    None => Cell::default(),
+                };
+                TableRow {
+                    cells: vec![
+                        Cell { text: fmt.date(p.received_on), href: receipt_href, ..Cell::default() },
+                        Cell { text: p.payer.clone(), href: format!("{b}/payers/{}", p.payer_guardian_id), ..Cell::default() },
+                        Cell { text: tr.t(&format!("tuition-payment-kind-{}", p.kind)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
+                        Cell { text: money.show(p.amount), ltr: true, ..Cell::default() },
+                        receipt,
+                    ],
+                    testid: format!("recon-{}", p.id),
+                    state: p.kind.clone(),
+                    ..TableRow::default()
+                }
             })
             .collect();
         (tr.t(&format!("tuition-method-{m}")), money.show(found.map_or(0, |t| t.total)), rows)
     };
     let columns = || -> Vec<Column> {
-        ["tuition-date", "tuition-payer", "tuition-kind", "tuition-amount"]
+        ["tuition-date", "tuition-payer", "tuition-kind", "tuition-amount", "tuition-receipt-number"]
             .iter()
             .enumerate()
             .map(|(i, k)| Column { label: tr.t(k), numeric: i == 3, ..Column::default() })

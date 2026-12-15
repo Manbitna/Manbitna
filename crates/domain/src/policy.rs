@@ -101,6 +101,9 @@ pub enum Action {
     // Sensitive areas (resource: School).
     ViewFinanceHome,
     ViewTuition,
+    /// A receipt (feature 006 receipts milestone, research R19): finance with the `tuition` grant. The
+    /// payer reads their own through row-level security, never through `ViewChildCharges`.
+    ViewReceipt,
     // Tuition writes (feature 006, research R8; resource: School). Each needs the `tuition` grant.
     /// Charges, opening balances, fee schedules, generation, payments, allocations, reversals and
     /// refunds. Every finance-capable role.
@@ -542,6 +545,9 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
 
         (ViewFinanceHome, Resource::School(_)) => role_only(role == Role::FinanceOfficer),
         (ViewTuition, Resource::School(_)) => {
+            if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
+        }
+        (ViewReceipt, Resource::School(_)) => {
             if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
         }
         (RecordTuition, Resource::School(_)) => {
@@ -1037,6 +1043,26 @@ mod tests {
             let others = [Permission::ManageRoles, Permission::SalaryVisibility, Permission::ContactVisibility];
             assert_eq!(acts.map(|act| allowed(&member(role, &others), act, school())), [false; 4], "{role:?} without tuition");
         }
+    }
+
+    #[test]
+    fn a_receipt_is_for_finance_with_the_grant_and_never_for_a_child_charges_viewer() {
+        for (role, expected) in [
+            (Role::Director, true),
+            (Role::Administrator, true),
+            (Role::FinanceOfficer, true),
+            (Role::Teacher, false),
+            (Role::Guardian, false),
+            (Role::Student, false),
+        ] {
+            assert_eq!(allowed(&member(role, &[Permission::Tuition]), Action::ViewReceipt, school()), expected, "{role:?}");
+            assert!(!allowed(&member(role, &[Permission::ManageRoles]), Action::ViewReceipt, school()), "{role:?} without tuition");
+        }
+        // Seeing a child's charges opens no receipt: the guardian is denied outright, the payer reads
+        // theirs through row-level security.
+        let guardian = with_defaults(Role::Guardian);
+        let child = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        assert!(!allowed(&guardian, Action::ViewReceipt, child));
     }
 
     #[test]

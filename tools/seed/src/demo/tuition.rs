@@ -1,7 +1,10 @@
 //! Feature 006's demo data (data-model.md "Demo template content"): two fee schedules, October to
 //! December billed to every enrolled student, most families paid up, six behind, and one of each
 //! correction (discounts within and above the limit, a waiver, an opening balance, a reversal with its
-//! replacement, a credit and a refund). Amounts are minor units of DZD.
+//! replacement, a credit and a refund). Every payment has its numbered receipt (006 receipts milestone):
+//! the school's legal identifiers are set, the replaced payment's receipt is reversed with its
+//! replacement named, and the first receipt has been printed once as the original. Amounts are minor
+//! units of DZD.
 
 use std::collections::BTreeMap;
 
@@ -254,6 +257,64 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         )
         .await?;
     }
+    receipts(tx, finance).await?;
+    Ok(())
+}
+
+/// One receipt per student allocated in each payment (plus one for unapplied credit if any),
+/// numbered in recording order as `app.tuition_record_payment` issues them.
+async fn receipts(tx: &Transaction<'_>, finance: Uuid) -> Result<()> {
+    tx.execute(
+        "WITH targets AS ( \
+             SELECT p.school_id, p.id AS payment_id, c.student_id, 0::bigint AS credit_amount, \
+                    p.created_at, p.created_by, min(a.id::text) AS ord \
+               FROM public.payments p \
+               JOIN public.payment_allocations a ON a.payment_id = p.id AND a.amount > 0 \
+               JOIN public.charges c ON c.id = a.charge_id \
+              WHERE p.school_id = $1 AND p.kind = 'payment' \
+              GROUP BY p.school_id, p.id, c.student_id, p.created_at, p.created_by \
+             UNION ALL \
+             SELECT p.school_id, p.id AS payment_id, NULL::uuid AS student_id, \
+                    (p.amount - coalesce((SELECT sum(a.amount) FROM public.payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0), 0))::bigint, \
+                    p.created_at, p.created_by, NULL::text AS ord \
+               FROM public.payments p \
+              WHERE p.school_id = $1 AND p.kind = 'payment' \
+                AND (p.amount > coalesce((SELECT sum(a.amount) FROM public.payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0), 0) \
+                     OR NOT EXISTS (SELECT FROM public.payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0)) \
+         ) \
+         INSERT INTO public.receipts (id, school_id, payment_id, student_id, number, payer_name, credit_amount, identity, backfilled, issued_by, issued_at) \
+         SELECT app.uuid_v7(), t.school_id, t.payment_id, t.student_id, \
+                row_number() OVER (ORDER BY t.created_at, t.payment_id, t.ord NULLS LAST), \
+                coalesce(gp.name_ar, gp.name_latin, ''), t.credit_amount, \
+                app.tuition_receipt_identity(t.school_id), false, t.created_by, t.created_at \
+           FROM targets t \
+           JOIN public.payments p ON p.id = t.payment_id \
+           JOIN public.guardians g ON g.school_id = p.school_id AND g.id = p.payer_guardian_id \
+           JOIN public.persons gp ON gp.school_id = g.school_id AND gp.id = g.person_id",
+        &[&SCHOOL],
+    )
+    .await?;
+    tx.execute(
+        "INSERT INTO public.receipt_lines (id, school_id, receipt_id, seq, allocation_id, student_name, group_name) \
+         SELECT app.uuid_v7(), r.school_id, r.id, (row_number() OVER (PARTITION BY r.id ORDER BY a.id))::smallint, a.id, \
+                coalesce(sp.name_ar, sp.name_latin, ''), app.tuition_receipt_group(a.charge_id, p.received_on) \
+           FROM public.receipts r \
+           JOIN public.payments p ON p.id = r.payment_id \
+           JOIN public.payment_allocations a ON a.payment_id = p.id AND a.amount > 0 \
+           JOIN public.charges c ON c.id = a.charge_id AND c.student_id = r.student_id \
+           JOIN public.students s ON s.id = c.student_id \
+           JOIN public.persons sp ON sp.school_id = s.school_id AND sp.id = s.person_id \
+          WHERE r.school_id = $1",
+        &[&SCHOOL],
+    )
+    .await?;
+    tx.execute(
+        "INSERT INTO public.receipt_prints (id, school_id, receipt_id, kind, printed_by, printed_at) \
+         SELECT app.uuid_v7(), r.school_id, r.id, 'original'::receipt_print_kind, $2, r.issued_at + interval '5 minutes' \
+           FROM public.receipts r WHERE r.school_id = $1 AND r.number = 1",
+        &[&SCHOOL, &finance],
+    )
+    .await?;
     Ok(())
 }
 

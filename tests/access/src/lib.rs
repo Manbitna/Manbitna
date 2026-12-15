@@ -139,7 +139,7 @@ pub const GLOBAL_TABLES: [&str; 7] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 82] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 89] = [
     "accept_invitation",
     "active_school_ids",
     "affected_sessions",
@@ -206,11 +206,17 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 82] = [
     "tuition_allocate",
     "tuition_charge_balances",
     "tuition_is_copayer",
+    "tuition_issue_receipt",
     "tuition_lock_charge",
     "tuition_lock_payer",
     "tuition_payer_accounts",
     "tuition_post_charges",
     "tuition_preview_charges",
+    "tuition_print_receipt",
+    "tuition_receipt",
+    "tuition_receipt_group",
+    "tuition_receipt_identity",
+    "tuition_receipts_for_payer",
     "tuition_record_payment",
     "tuition_refund",
     "tuition_require_finance",
@@ -219,6 +225,7 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 82] = [
     "update_account_preferences",
     "usage_summary",
     "uuid_v7",
+    "valid_legal_identifiers",
     "valid_teaching_days",
     "valid_weekend_days",
     "verify_sign_in_code",

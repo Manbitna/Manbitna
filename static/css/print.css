@@ -19,6 +19,12 @@
   margin: 15mm;
 }
 
+/* Tuition receipts (006 receipts milestone): two horizontal A5 receipts stacked vertically (2-up) on A4 portrait. */
+@page receipts {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @page a5 {
   size: A5;
   margin: 15mm;
