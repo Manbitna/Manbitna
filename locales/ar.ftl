@@ -136,6 +136,7 @@ permission-tuition = التعامل مع الرسوم الدراسية
 permission-salary-visibility = الاطّلاع على الرواتب
 permission-contact-visibility = الاطّلاع على أرقام الهواتف
 permission-cover-announcements = نشر إعلانات التغطية
+permission-card-scanning = مسح بطاقات الطلاب عند المدخل
 permission-contact-visibility-hint = أرقام هواتف أولياء الأمور والموظفين.
 permission-salary-visibility-hint = لا تُمنح تلقائيًا لأي دور، حتى المدير.
 

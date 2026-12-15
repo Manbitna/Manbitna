@@ -128,6 +128,7 @@ permission-tuition = Handle tuition fees
 permission-salary-visibility = See salaries
 permission-contact-visibility = See phone numbers
 permission-cover-announcements = Post cover announcements
+permission-card-scanning = Scan student cards at the entrance
 permission-contact-visibility-hint = Phone numbers of guardians and staff.
 permission-salary-visibility-hint = Never granted automatically to any role, not even the director.
 

@@ -128,6 +128,7 @@ permission-tuition = Gérer les frais de scolarité
 permission-salary-visibility = Voir les salaires
 permission-contact-visibility = Voir les numéros de téléphone
 permission-cover-announcements = Publier les annonces de remplacement
+permission-card-scanning = Scanner les cartes des élèves à l’entrée
 permission-contact-visibility-hint = Numéros de téléphone des responsables légaux et du personnel.
 permission-salary-visibility-hint = Jamais accordée automatiquement, même au directeur.
 

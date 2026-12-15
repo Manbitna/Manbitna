@@ -45,6 +45,7 @@ mod demo_isolation;
 mod demo_limits;
 mod demo_template;
 mod desired_sessions_diff;
+mod entrance_scan;
 mod entry_functions;
 mod form_of_address;
 mod grants;

@@ -311,12 +311,11 @@ pub(crate) struct SessionContext {
 
 impl SessionContext {
     pub(crate) fn card_scan_open(&self, now: DateTime<Utc>) -> bool {
-        let end = if self.scope == Scope::Day { self.due_at.max(self.ends_at) } else { self.ends_at };
         self.self_check_in
             && self.register_status != Some(RegisterStatus::Submitted)
             && matches!(self.session.status.as_str(), "scheduled" | "changed")
-            && check_in::window(self.starts_at, end, self.check_in_lead_minutes as u8, None, false)
-                .is_some_and(|(opens, closes)| opens <= now && now < closes)
+            && check_in::scan_open(
+                self.scope == Scope::Day, self.starts_at, self.ends_at, self.due_at, self.check_in_lead_minutes as u8, now)
     }
 }
 
