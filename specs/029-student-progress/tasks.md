@@ -16,3 +16,7 @@ Complete in order in design/mockups/029-student-progress/index.html unless speci
 - [x] T012 [US4] Align report, history, printout and comparisons to three criteria (FR-010).
 - [x] T013 [US6] Align office roster and absence policy (FR-011).
 - [x] T014 Verify SC-006 and document results in quickstart.md.
+- [x] T015 [US7] Group existing features under four destinations (FR-014).
+- [x] T016 [US7] Build paired responsive maps with shared passage selection (FR-015).
+- [x] T017 [US7] Add teacher repetitions, completion states and next outstanding page (FR-016).
+- [x] T018 Verify SC-007 and update quickstart.md.

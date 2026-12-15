@@ -24,3 +24,6 @@ The constitution check above still applies. Deferred product functionality stays
 
 ### Three-criterion revision
 Use one shared calculation for all roles and periods over dated example sessions and register marks. Exclude unassigned repetitions and missing assessments. Retain the offline prototype boundary and constitution check.
+
+## Paired maps
+Use local SVG geometry and native buttons with keyboard support. Render the same page index in both modes and offer a compact selector for small screens. Group period sessions by page. Keep extra repetitions as in-memory additions keyed by pupil and assignment. Use the same capped calculation in reports and maps. No new services or dependencies. Existing prototype constitution check applies.

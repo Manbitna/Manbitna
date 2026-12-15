@@ -135,15 +135,9 @@ nav{min-height:50px}
 .hero{background:#0d534a}
 .bar small{font-size:12px}
 }
-.switch,.key{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0}
+.switch{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0}
 .switch .tabs{flex:1}
 .switch .tabs button{flex:1;justify-content:center;white-space:nowrap}
-.key{gap:10px 20px;font-size:15px}
-.parts{display:grid;grid-template-columns:repeat(10,1fr);gap:8px}
-.parts button{display:grid;text-align:center;gap:6px;padding:8px;font:600 16px Kufi}
-.parts .chosen{background:#e2f2eb;border-color:var(--green)}
-.strip{display:flex;overflow:hidden;height:7px;border-radius:4px}
-.c0{background:#dedfd6}.c1{background:#649ac9}.c2{background:#eba937}.c3{background:#87c69a}.c4{background:#126451}
 .goal{margin:16px 0}
 progress{appearance:none;display:block;margin-top:8px;height:10px;border:none;border-radius:6px;overflow:hidden;background:#eceee6;width:100%;accent-color:var(--green)}
 progress::-webkit-progress-bar{background:#eceee6}
@@ -223,6 +217,97 @@ body.printing{background:white}
 .stats .num{white-space:nowrap}
 @media(max-width:410px){.hero .stats button{padding-inline:4px}.hero .stats .num{font-size:15px}.hero .stats button span:last-child{font-size:12px}}
 @media print{.hero .stats button span:last-child{display:block}.grid:has(.suggest) .entry{padding-block:4px}}
+
+/* The gold geometry and page ticks share a scale with the numbered sectors. */
+.title{margin:17px 0 12px}
+nav{min-height:66px}
+.atlas{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;align-items:start}
+.atlas section{margin:0}
+.lapis{--glaze:#205777;--deep:#081d34;--near:#163a52;--ridge:#24546b;--accent:#163f61;--pale:#eaf1f6}
+.jade{--glaze:#176956;--deep:#052f2f;--near:#0f4743;--ridge:#1c5f55;--accent:#0e584e;--pale:#ebf4ec}
+.night{position:relative;background:radial-gradient(ellipse at 50% 37%,var(--glaze) 15%,var(--deep) 74%);isolation:isolate;color:#fff4d8;text-align:center;padding:0 0 23px;border:0;box-shadow:0 7px 25px #0e333721}
+.night:after{content:'';position:absolute;inset:8px;pointer-events:none;border:1px solid #edcb8345;border-radius:13px}
+.scene{position:relative;display:grid;justify-items:center;padding-top:7px}
+.sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.dial{width:91%;height:auto;max-height:551px;overflow:visible}
+.sector{cursor:pointer;outline:none;color:#ddc491;touch-action:manipulation}
+.tile{stroke:#c9b48191;fill:var(--near);transition:fill .16s}
+.sector text,.seal{fill:#fff6e2;font:600 19px Kufi;pointer-events:none}
+.sector.active .tile{fill:var(--glaze);stroke:#f6cb80}
+.sector:hover .tile,.sector:focus-visible .tile{fill:var(--glaze);stroke:white;stroke-width:2}
+.sector[aria-pressed=true] .tile{fill:url(#foil);stroke:#fff3be;stroke-width:2}
+.sector[aria-pressed=true]{color:var(--deep)}
+.sector[aria-pressed=true] text{fill:var(--deep)}
+.seal{font:600 21px Plex}
+.seal .bigNum{fill:#ffdf94;font:600 46px Kufi}
+.mapKey{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;margin:3px 20px;font-size:15px}
+.mapKey i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:6px}
+.night p{color:#c0d3d4;font-size:14px;margin:6px 16px 0}
+.leaves{padding:14px 18px 0;color:var(--accent)}
+.turn button{border:1px solid var(--line);border-radius:50%;min-height:40px;padding:8px}
+.turn button:first-child svg{transform:rotate(180deg)}
+.leaves{overflow:hidden}
+.atlas .leaves{box-shadow:0 6px 22px #14352908}
+.turn select{color:inherit;border:0;background:transparent;font:600 19px Kufi;padding:0 8px}
+.leaves .tabs{margin:11px 0 8px}
+.leaves .tabs button{flex:1;justify-content:center}
+.leaves .tabs [aria-pressed=true]{background:var(--accent);color:white}
+.leafSummary{font-size:15px;padding:4px 5px 10px}
+.leafSummary bdi{font-weight:600}
+.leafList{max-height:416px;overflow:auto;scrollbar-width:thin;scrollbar-color:#b3c5bf transparent;border-block:1px solid var(--line)}
+.pageRow{width:100%;border:0;border-bottom:1px solid #e8e8e1;border-radius:0;padding:3px 4px;min-height:41px;background:none;color:var(--accent);text-align:right}
+.pageRow:last-child{border:0}
+.pageRow:is(:hover,:focus-visible){background:var(--pale);outline-offset:-3px}
+.pageRow svg{width:17px}
+.folio{display:grid;place-items:center;position:relative;width:33px;height:33px;isolation:isolate;flex:none;font-size:14px}
+.folio:before,.folio:after{content:'';position:absolute;inset:3px;border:1px solid #c7a969;border-radius:6px;z-index:-2}
+.folio:after{transform:rotate(45deg);background:#fcf5e4;z-index:-1}
+.verse{flex:1;color:#203730;line-height:1.5}
+.state{font-weight:400;font-size:14px;color:#51655f}
+.state.level1{color:#225b92}.state.level2{color:#865000}.state.level3,.state.level4{color:#0a6655}
+.meter{display:grid;text-align:center;min-width:60px;font-size:15px;font-weight:600}
+.meter progress{height:5px;margin:1px 0 3px}
+.level2 progress::-webkit-progress-value{background:#d79635}
+.nextPage{background:var(--pale);margin-inline:-18px;padding:11px 18px;font-size:15px;font-weight:600;flex-wrap:wrap}
+.nextPage .primary{background:var(--accent);padding:8px 13px}
+.extras{margin-top:18px}
+.extras>details{background:#fffefa;padding:16px 22px}
+.assignment{margin:10px 0 18px}
+.assignment .entry{padding-block:6px}
+dialog small{display:block;margin-top:12px}
+@media(min-width:861px) and (max-width:1080px){
+.atlas{grid-template-columns:1.1fr 1fr}
+.leafList{max-height:330px}
+.mapKey{font-size:14px}
+}
+@media(max-width:860px){
+.atlas{grid-template-columns:100%;gap:12px}
+.scene{max-height:none}
+.dial{max-height:480px}
+.leafList{max-height:none}
+.switch .tabs{display:grid;grid-template-columns:repeat(4,1fr)}
+.switch .tabs button{white-space:normal;line-height:1.3}
+}
+@media(max-width:620px){
+main,nav{padding-inline:11px}
+.title{padding:0;margin:13px 0;gap:6px}
+.title h1{font-size:21px}
+.title .row .tabs{flex:1}
+.title .row .tabs button{flex:1;justify-content:center}
+.switch{margin:9px 0}
+.switch .tabs button{font-size:14px}
+.mapKey{font-size:13px;gap:3px 9px;margin:5px 12px}
+.night p{font-size:12px}
+.dial{width:96%}
+.sector text{font-size:22px}
+.seal{font-size:23px}
+.leaves{padding:12px 12px 0}
+.nextPage{margin-inline:-12px;padding:10px 12px}
+.pageRow{min-height:51px;gap:7px;font-size:15px}
+.turn select{font-size:17px}
+.night{padding-bottom:17px}
+}
+@media print{.extras{display:none}}
 </style>
 <body>
 <!-- GENERATED by tools/tokens — do not edit -->
@@ -427,7 +512,15 @@ SOFTWARE.
 const [pages,halves,suras]=[[1,8,12,23,31,36,44,55,64,68,76,83,90,95,100,108,112,119,126,133,141,148,152,160,170,176,183,188,193,197,203,208,216,221,225,230,236,239,243,251,254,258,263,266,271,276,281,288,289,293,302,308,315,322,330,338,344,353,362,369,375,383,393,401,408,414,425,433,441,446,450,458,466,473,479,487,493,499,504,507,512,516,519,526,530,537,543,551,557,566,571,578,583,586,593,597,605,613,619,626,632,639,646,654,662,667,671,674,678,682,687,693,701,706,711,715,720,727,734,740,747,753,760,765,773,778,783,790,799,809,818,826,835,843,850,858,864,872,881,885,892,901,909,915,921,928,933,937,942,948,957,967,978,985,992,999,1007,1013,1023,1029,1037,1043,1051,1060,1076,1086,1094,1100,1106,1112,1116,1120,1127,1135,1144,1152,1163,1171,1179,1188,1196,1203,1209,1216,1225,1233,1239,1245,1252,1259,1265,1270,1275,1279,1286,1293,1300,1307,1312,1319,1326,1333,1339,1346,1351,1357,1362,1369,1375,1383,1389,1394,1402,1411,1422,1430,1439,1447,1457,1466,1475,1483,1490,1497,1506,1515,1523,1531,1539,1548,1558,1566,1575,1586,1595,1603,1613,1621,1629,1636,1642,1651,1662,1668,1677,1685,1694,1702,1710,1716,1724,1730,1739,1745,1753,1761,1767,1775,1780,1789,1798,1808,1823,1839,1859,1878,1898,1913,1921,1933,1941,1949,1961,1971,1979,1986,1994,2000.0,2009,2017,2025,2035,2042,2052,2062,2073,2084,2093,2101,2110,2121,2131,2139,2149,2160,2165,2172,2179,2189,2197,2205,2218,2227,2238,2250,2260,2274,2287,2301,2314,2327,2346,2360,2385,2399,2412,2424,2435,2445,2459,2472,2483,2493,2507,2518,2527,2540,2554,2563,2572,2583,2594,2599,2609,2615,2622,2630,2638,2647,2656,2664,2670,2687,2697,2712,2730,2745,2760,2775,2789,2799,2809,2816,2820,2825,2831,2840,2845,2848,2853,2862,2871,2883,2894,2906,2918,2928,2946,2966,2988,3011,3039,3064,3087,3111,3134,3154,3167,3176,3190,3200,3211,3219,3232,3244,3253,3261,3269,3277,3284,3292,3299,3308,3319,3326,3333,3342,3350,3359,3367,3375,3382,3389,3400,3410,3420,3429,3437,3446,3455,3465,3475,3483,3492,3498,3509,3518,3528,3534,3543,3550,3558,3563,3571,3578,3582,3590,3601,3608,3615,3623,3632,3640,3649,3658,3666,3673,3685,3693,3700,3712,3727,3740,3754,3770,3783,3807,3834,3859,3885,3909,3936,3965,3980,3990,4006,4025,4047,4057,4062,4071,4081,4088,4095,4104,4115,4122,4129,4138,4148,4156,4163,4172,4181,4189,4199,4207,4217,4226,4235,4244,4252,4260,4268,4273,4280,4289,4301,4308,4319,4331,4342,4356,4370,4383,4399,4416,4436,4455,4467,4476,4486,4495,4504,4510,4518,4525,4537,4545,4555,4564,4573,4579,4587,4592,4597,4604,4611,4626,4646,4662,4686,4707,4728,4745,4763,4789,4806,4830,4851,4873,4895,4919,4947,4974,5009,5035,5058,5066,5072,5078,5083,5089,5094,5103,5107,5113,5120,5128,5133,5139,5146,5155,5163,5170,5177,5186,5195,5200,5207,5214,5219,5232,5246,5266,5292,5309,5337,5364,5394,5408,5428,5441,5456,5473,5492,5520,5547,5573,5593,5618,5649,5679,5705,5734,5774,5805,5828,5857,5884,5907,5934,5965,5993,6019,6045,6070,6096,6114,6131,6155,6172,6186,6200,6215],[1,82,148,208,258,307,383,463,516,578,639,692,751,826,901,960,1043,1127,1203,1272,1332,1394,1483,1560,1651,1730,1808,1957,2035,2133,2218,2349,2483,2594,2670,2809,2871,3038,3211,3299,3382,3485,3558,3624,3727,3927,4081,4163,4252,4332,4491,4581,4686,4879,5083,5155,5219,5428,5649,5924,6215],[[1,"الفَاتِحة"],[8,"البَقَرَة"],[293,"آل عِمران"],[493,"النِّسَاء"],[668,"المَائدة"],[790,"الأنعَام"],[957,"الأعرَاف"],[1163,"الأنفَال"],[1239,"التوبَة"],[1369,"يُونس"],[1478,"هُود"],[1599,"يُوسُف"],[1710,"الرَّعد"],[1754,"إبراهِيم"],[1808,"الحِجر"],[1907,"النَّحل"],[2035,"الإسرَاء"],[2145,"الكَهف"],[2250,"مَريَم"],[2349,"طه"],[2483,"الأنبيَاء"],[2594,"الحج"],[2670,"المؤمنُون"],[2789,"النور"],[2851,"الفُرقَان"],[2928,"الشعراء"],[3154,"النَّمل"],[3249,"القَصَص"],[3337,"العَنكبُوت"],[3406,"الرُّوم"],[3465,"لُقمَان"],[3498,"السَّجدة"],[3528,"الأحزَاب"],[3601,"سَبإ"],[3655,"فَاطِر"],[3701,"يسٓ"],[3783,"الصَّافَات"],[3965,"صٓ"],[4051,"الزُّمَر"],[4123,"غَافِر"],[4207,"فُصِّلَت"],[4260,"الشُّورى"],[4310,"الزُّخرُف"],[4399,"الدُّخان"],[4455,"الجاثِية"],[4491,"الأحقَاف"],[4525,"مُحمد"],[4564,"الفَتح"],[4593,"الحُجُرَات"],[4611,"قٓ"],[4656,"الذَّاريَات"],[4716,"الطُّور"],[4763,"النَّجم"],[4824,"القَمَر"],[4879,"الرَّحمٰن"],[4956,"الوَاقِعة"],[5055,"الحدِيد"],[5083,"المُجَادلة"],[5104,"الحَشر"],[5128,"المُمتَحنَة"],[5141,"الصَّف"],[5155,"الجُمعَة"],[5166,"المُنَافِقُونَ"],[5177,"التغَابُن"],[5195,"الطَّلَاق"],[5207,"التَّحرِيم"],[5219,"المُلك"],[5250,"القَلَم"],[5302,"الحَاقة"],[5354,"المَعَارج"],[5398,"نُوح"],[5428,"الجِن"],[5456,"المُزمل"],[5474,"المُدثر"],[5529,"القِيَامة"],[5568,"الإنسَان"],[5599,"المُرسَلات"],[5649,"النَّبَإ"],[5689,"النَّازعَات"],[5734,"عَبَسَ"],[5776,"التَّكوير"],[5805,"الانفِطَار"],[5824,"المُطَففين"],[5860,"الانشِقَاق"],[5885,"البُرُوج"],[5907,"الطَّارق"],[5924,"الأعلى"],[5943,"الغَاشِية"],[5969,"الفَجر"],[6001,"البَلَد"],[6021,"الشَّمس"],[6036,"اللَّيل"],[6057,"الضُّحى"],[6068,"الشَّرح"],[6076,"التِّين"],[6084,"العَلَق"],[6104,"القَدر"],[6109,"البَينَة"],[6117,"الزَّلزَلة"],[6126,"العَاديَات"],[6137,"القَارعَة"],[6147,"التَّكاثُر"],[6155,"العَصر"],[6158,"الهُمَزة"],[6167,"الفِيل"],[6172,"قُرَيش"],[6177,"المَاعُون"],[6183,"الكَوثر"],[6186,"الكافِرون"],[6192,"النَّصر"],[6195,"المَسَد"],[6200,"الإخلَاص"],[6204,"الفَلَق"],[6209,"النَّاس"],[6215,""]]]
 const q={
  title:'دفتر الحفظ والمتابعة',today:'28 جوان 2026',edition:'رواية ورش · 604 صفحات',
- nav:['الحصيلة','خريطة الحفظ','التسميع','التقييم','الإنجازات','الدراسة'],
+ nav:['الحصيلة','الغياب','خريطة الحفظ','خريطة التكرار'],
+ awards:'الإنجازات',study:'الدراسة',practiceMap:'خريطة التكرار',goPart:'اختر الجزء',goPage:'انتقل إلى الصفحة',
+ repStates:['غير مكلّف','لم يبدأ','قيد التكرار','مكتمل'],toDo:'التكرار المتبقّي',allDone:'اكتمل التكرار المطلوب',
+ covered:'صفحة محفوظة',repeatCount:'تكرارًا',nextPractice:'المقطع التالي',addReps:'تسجيل التكرار',
+ newPractice:'تكليف جديد',moreReps:'تكرارات إضافية',pageFull:'يُسجّل التكرار للصفحة كاملة.',
+ mapHelp:'اختر رقم الجزء لاستعراض صفحاته',mapTotal:'الحفظ الكلّي',practiceTotal:'إنجاز التكرار',
+ assignedPages:'صفحات التكرار',recited:'الصفحات المحفوظة',dateCurrent:'حتى 28 جوان 2026',pageList:'صفحات الحزب',missing:'المتبقّي',
+ onPage:'هذه الصفحة',openSchedule:'خطة التسميع',overview:'التقرير',hizbTotal:'حصيلة الحزب',
+ previousPart:'الجزء السابق',nextPart:'الجزء التالي',savePractice:'حفظ التكرار',
  state:['لم يبدأ','قيد الحفظ','يحتاج إلى مراجعة','محفوظ','متقن'],
  absence:'الغياب',hifz:'الحفظ',repeat:'التكرار',penalty:'الخصم',cost:'الخصم لكل يوم دون عذر',
  mark:'علامة الحفظ من 20',deduct:'خصم الغياب',grades:'تفاصيل التقييم',noMark:'دون تقييم',
@@ -462,8 +555,8 @@ const q={
 }
 ar.filters.push(q.reviewFilter,q.repFilter)
 let deduction=1
-const students=pupils.map((_,i)=>({events:[],upcoming:[[9,45],[24,125],[42,340]],targets:[[8,42],[22,120],[38,320]],first:[553,566,581,524][i]}))
-let view=0,part=29,half=57,notice=''
+const students=pupils.map((_,i)=>({events:[],practice:[],upcoming:[[9,45],[24,125],[42,340]],targets:[[8,42],[22,120],[38,320]],first:[553,566,581,524][i]}))
+let view=location.hash==='#hifz'?2:location.hash==='#report'?0:3,part=29,half=56,notice=''
 const student=()=>students[pupil]
 const away=i=>students[i].events.find(e=>e.absent)
 const excused=(w,i=pupil)=>w===35.5?away(i)?.absent===8:!!(w%4)
@@ -511,22 +604,27 @@ function sessions(i,from=start(),to=36){
  const month=Math.floor(w/4),day=3+w%4*7+j
  const date=day+' '+ar.months[(month+9)%9]+' '+(2026+Math.floor((month-3)/9))
  const seed=108+w*3+j+i
- list.push({date,page:s.first+(seed%18),type:j,mark:15+(seed*3+i)%5,errors:seed%3,hints:seed%2,
+ list.push({id:3*w+j,date,page:s.first+(seed%18),type:j,mark:15+(seed*3+i)%5,errors:seed%3,hints:seed%2,
   done:i===3?10:Math.max(0,10-(seed+i)%4-i-(month===8?0:1)),target:10})
  }
  }
- return (to===36?s.events.filter(e=>e.page).reverse():[]).concat(list.reverse())
+ const all=(to===36?s.events.filter(e=>e.page).reverse():[]).concat(list.reverse())
+ return all.map(e=>({...e,done:e.done+s.practice.reduce((n,x)=>n+(x.id===e.id?x.count:0),0)}))
 }
 const ratio=(done,target)=>target?done+' / '+target:q.untasked
-function result(i,from=start(),to=36){
- const list=sessions(i,from,to),graded=list.filter(e=>e.mark!=null)
- const mark=graded.length?(graded.reduce((a,e)=>a+e.mark,0)/graded.length).toFixed(2):'—'
+// Capping each assignment separately keeps the report and both maps consistent.
+function totals(list){
  const done=list.reduce((a,e)=>a+e.done,0)
  const credit=list.reduce((a,e)=>a+Math.min(e.done,e.target),0)
  const target=list.reduce((a,e)=>a+e.target,0)
+ return {done,credit,target,remaining:target-credit,percent:target?(credit===target?100:Math.min(99,Math.round(100*credit/target)))+'%':'—'}
+}
+function result(i,from=start(),to=36){
+ const list=sessions(i,from,to),graded=list.filter(e=>e.mark!=null)
+ const mark=graded.length?(graded.reduce((a,e)=>a+e.mark,0)/graded.length).toFixed(2):'—'
  const absent=from<0?Array.from({length:8+i},(_,w)=>w):summary(i,from,to).absent
  const unexcused=absent.filter(w=>!excused(w,i)).length
- return {mark,graded:graded.length,done,credit,target,percent:target?Math.round(100*credit/target)+'%':'—',
+ return {mark,graded:graded.length,...totals(list),
   absences:absent.length,unexcused,loss:-unexcused*deduction}
 }
 function metrics(){
@@ -539,28 +637,193 @@ function metrics(){
   [q.repeat,ratio(m.credit,m.target),ratio(past.credit,past.target)]]
  return {...m,rows,added,reviewed}
 }
-function mapView(){
- const state=p=>latest(pupil,p).state
- const counts=q.state.map((_,k)=>pages.slice(0,-1).filter((_,j)=>state(j+1)===k).length)
- const tiles=Array.from({length:30},(_,i)=>{
- const list=[...new Set([...range(2*i),...range(2*i+1)])],counts=q.state.map((_,k)=>list.filter(p=>state(p)===k).length)
- return button('part:'+(i+1),`<span>${i+1}</span><span class="strip">${counts.map((n,k)=>n?`<i class="c${k}" style="flex:${n}"></i>`:'').join('')}</span>`,part===i+1?'chosen':'')
- }).join('')
- return `<section>${heading(q.map,tag(q.edition))}<div class="key">${q.state.map((s,i)=>`<span><i class="dot c${i}"></i>${s} · ${counts[i]}</span>`).join('')}</div>
- <div class="strip">${counts.map((n,k)=>`<i class="c${k}" style="flex:${n}"></i>`).join('')}</div>
- <div class="mapstats"><span><strong>${counts[3]+counts[4]}</strong> ${q.unit} · ${q.state[3]} / ${q.state[4]}</span><span><strong>${counts[2]}</strong> ${q.review}</span></div>
- <div class="parts">${tiles}</div></section>
- <section id="passages">${heading(q.part+' '+part,tabs('half',[q.half+' '+(part*2-1),q.half+' '+part*2],half%2))}
- ${range(half).map(p=>entry(`<b>${q.page} ${p}</b><small>${passage(p,half)}</small>`,button('page:'+p,`<i class="dot c${state(p)}"></i>${q.state[state(p)]}${icon('chevron-left')}`,'link'))).join('')}</section>`
+
+// Both dials use the same positions and page boundaries. Each outer mark is one page.
+const repeatColors=['#526c7c','#ffa58a','#f7bd63','#65e8c1']
+const memoryColors=['#50726c','#91c7fa','#ffb365','#5cdbc0','#ffe395']
+const groups=Array.from({length:60},(_,h)=>range(h))
+const juzPages=Array.from({length:30},(_,j)=>[...new Set(groups[2*j].concat(groups[2*j+1]))])
+const practiceState=t=>!t.target?0:!t.credit?1:t.remaining?2:3
+const series=(n,draw)=>Array.from({length:n},(_,k)=>draw(k)).join('')
+const point=(radius,degrees)=>{
+ const a=degrees*Math.PI/180
+ return [radius*Math.sin(a),-radius*Math.cos(a)].map(x=>+x.toFixed(2))
 }
-function pageDialog(p){
- const r=latest(pupil,p)
- popup(q.page+' '+p,`<p>${passage(p)}</p>${tag(q.state[r.state])}
- ${r.state>=2?entry(q.days,r.days)+entry(q.errors,r.errors)+entry(q.hints,r.hints):''}
- ${r.mark!=null?entry(q.score,r.mark+' / 20'):''}
- ${role===1&&!away(pupil)?button('assess:'+p,q.rate,'primary'):''}`)
+function star(cx,cy,r,n=8){
+ const vertices=series(n*2,i=>{
+ const [x,y]=point(i%2?r*.62:r,180*i/n)
+ return (x+cx)+','+(y+cy)+' '
+ })
+ return `<polygon points="${vertices}"/>`
+}
+// Eightfold manuscript ornament, with two interwoven layers around a central seal.
+function rosette(){
+ return `<defs>
+ <linearGradient id="foil" x2="0.9" y2="1"><stop stop-color="#ffeac1"/><stop offset=".31" stop-color="#c88e42"/><stop offset=".55" stop-color="#ffeba8"/><stop offset=".82" stop-color="#cf9d57"/><stop offset="1" stop-color="#ffeac1"/></linearGradient>
+ <radialGradient id="jewel"><stop stop-color="var(--glaze)"/><stop offset="1" stop-color="var(--deep)"/></radialGradient>
+ <g id="vine" fill="none" stroke="url(#foil)" stroke-width="1">
+ <path fill="var(--glaze)" d="M0 -189C-12 -169 -45 -155 -24 -133Q0 -117 24 -133C45 -155 12 -169 0 -189Z"/>
+ <path d="M0 -180C-9 -165 -36 -152 -19 -138Q0 -128 19 -138C36 -152 9 -165 0 -180Z"/>
+ <path fill="var(--deep)" d="M0 -172Q-5 -161 -16 -153Q-21 -143 0 -135Q21 -143 16 -153Q5 -161 0 -172Z"/>
+ <path fill="url(#foil)" d="M0 -165Q-2 -158 -8 -153Q-3 -152 0 -142Q3 -152 8 -153Q2 -158 0 -165Z"/>
+ <path d="M0 -134Q-6 -121 0 -111Q6 -121 0 -134M-20 -133Q0 -126 20 -133"/>
+ </g>
+ <g id="bud"><path d="M0 -172Q-13 -145 0 -136Q13 -145 0 -172M0 -150L0 -179" stroke="#e0b56e" stroke-width="1" fill="var(--deep)"/>
+ <circle cy="-177" r="2.8" fill="#ffda8b"/></g>
+ </defs>
+ <circle r="193" fill="var(--deep)" stroke="url(#foil)"/>
+ <circle r="186" fill="none" stroke="#ebcc90" stroke-dasharray="1 5" opacity=".8"/>
+ ${series(16,i=>`<use href="#bud" transform="rotate(${i*22.5+11.25})"/><use href="#vine" transform="rotate(${i*22.5})"/>`)}
+ <g stroke="url(#foil)" fill="var(--deep)" stroke-width="1.6">${star(0,0,151,8)}</g>
+ <g stroke="url(#foil)" stroke-width="1.2" fill="none" transform="rotate(22.5)">${star(0,0,144,8)}</g>
+ <circle r="117" fill="url(#jewel)" stroke="url(#foil)" stroke-width="2"/>
+ <circle r="111" stroke="#eac17f" stroke-width="1" stroke-dasharray="1.2 4" fill="none"/>
+ <g fill="#f3ce83">${star(0,-83,9)}${star(0,85,6)}</g>`
+}
+function dial(states,colors,repeat,m,learned){
+ const segments=juzPages.map((list,j)=>{
+ const angle=j*12,chosen=part===j+1
+ const [x,y]=point(229,angle)
+ const ticks=list.map((p,k)=>{
+ const rotation=angle-5.45+10.9*(k+.5)/list.length
+ return `<path transform="rotate(${rotation})" d="M0 -263v${states[p]?13:8}" stroke="${colors[states[p]]}" stroke-width="2"/>`
+ }).join('')
+ const marked=list.filter(p=>repeat?states[p]>0:states[p]>=3).length
+ const label=q.part+' '+(j+1)+' · '+(repeat?q.assignedPages:q.recited)+' · '+marked+' '+ar.of+' '+list.length
+ const active=list.some(p=>states[p]>0)
+ return `<g class="sector ${active?'active':''}" data-action="part:${j+1}" tabindex="0" role="button" aria-label="${label}" aria-pressed="${chosen}">
+ <title>${label}</title>
+ <g transform="rotate(${angle})">
+ <path class="tile" d="M-25 -248L-20 -202Q-10 -202 0 -192Q10 -202 20 -202L25 -248Q0 -252 -25 -248Z"/>
+ <path fill="none" stroke="currentColor" opacity=".56" d="M-15 -210Q0 -209 0 -201Q0 -209 15 -210"/>
+ <circle cy="-212" r="1.8" fill="currentColor"/>
+ </g>
+ ${ticks}
+ <text x="${x}" y="${y+7}" text-anchor="middle">${j+1}</text></g>`
+ }).join('')
+ return `<svg class="dial" viewBox="-283 -283 566 566" role="group" aria-label="${q.mapHelp}">
+ ${rosette()}
+ <g fill="none" stroke="url(#foil)"><circle r="267" stroke-width="1.4"/><circle r="271" opacity=".55"/></g>
+ <g fill="#f3d599">${series(30,i=>`<g transform="rotate(${i*12+6})">${star(0,-269,i%5===0?8:4,4)}</g>`)}</g>
+ ${segments}
+ <g transform="rotate(-90)" fill="none" stroke-width="5">
+ <circle r="105" stroke="#ffffff1f"/>
+ <circle r="105" pathLength="100" stroke="${repeat?'#76dfca':'#f3c775'}" stroke-linecap="round"
+ stroke-dasharray="${repeat?100*m.credit/(m.target||1):100*learned/604} 100"/></g>
+ <g class="seal" text-anchor="middle">
+ <text y="-43">${repeat?q.practiceTotal:q.mapTotal}</text>
+ <text y="15" class="bigNum" direction="ltr">${repeat?m.percent:learned}</text>
+ <text y="55" direction="auto">${repeat?m.credit+' '+ar.of+' '+m.target:q.covered}</text>
+ </g></svg>`
+}
+function night(){
+ const sky=series(106,i=>{
+ const x=(i*167.4+31)%700,y=(i*i*3.1+27)%550
+ return i%7===0?star(x,y,3+i%5,4):`<circle cx="${x}" cy="${y}" r="${.5+i%3*.45}"/>`
+ })
+ return `<svg class="sky" viewBox="0 0 700 570" preserveAspectRatio="none" aria-hidden="true">
+ <g fill="#ffe5aa" opacity=".67">${sky}</g>
+ <g fill="#ffde96"><path d="M61 33A30 30 0 1 0 92 76A27 27 0 0 1 61 33Z"/>${star(83,48,7,4)}</g>
+ <g stroke="#efd092" stroke-width="1" fill="none" opacity=".68">
+ <path d="M645 0V80m-32 -80v42m-591 190v126M678 210v145"/>
+ <path d="M645 70l9 15 -9 18 -9 -18Z M613 37l5 8 -5 10 -5 -10Z"/>
+ </g>
+ <path fill="var(--ridge)" d="M0 437Q83 386 204 469T470 484Q625 383 700 409V571H0"/>
+ <path fill="var(--near)" d="M0 500Q80 460 180 500T430 532Q520 453 700 478V571H0"/>
+ <g fill="var(--deep)">
+ <path id="minaret" d="M0 0v-83h-3v-6h4v-23l5-17 5 17v23h4v6h-3V0Z"/>
+ <g transform="translate(30 535)"><use href="#minaret"/><use href="#minaret" transform="translate(98 10) scale(.8)"/>
+ <path d="M10 0V-45H27C18 -75 53 -78 57 -98C61 -78 96 -75 87 -45H100V0Z"/>
+ <g fill="#e1b368">${series(5,i=>`<path transform="translate(${28+i*13} -30)" d="M0 0Q3 -9 6 0V10H0Z"/>`)}</g></g>
+ <g transform="translate(685 527) scale(-.84 .84)"><use href="#minaret"/><use href="#minaret" x="85" y="12"/><path d="M5 0V-46H18Q2 -63 47 -94Q90 -63 77 -46H91V0Z"/></g>
+ <path d="M0 509Q200 547 341 546Q556 561 700 495V570H0Z"/></g></svg>`
 }
 
+function practicePages(){
+ const byPage=new Map()
+ for(const e of sessions(pupil)){
+ if(!e.target)continue
+ if(!byPage.has(e.page))byPage.set(e.page,[])
+ byPage.get(e.page).push(e)
+ }
+ return byPage
+}
+function mapView(){
+ const repeat=view===3,byPage=practicePages(),m=result(pupil)
+ const colors=repeat?repeatColors:memoryColors,labels=repeat?q.repStates:q.state
+ const list=groups[half]
+ const states=pages.map((_,p)=>p===0?0:repeat?practiceState(totals(byPage.get(p)||[])):latest(pupil,p).state)
+ const learned=states.filter(n=>n>=3).length
+ const tasks=list.flatMap(p=>byPage.get(p)||[]),group=totals(tasks)
+ const count=list.filter(p=>states[p]>=3).length
+ const missing=states.filter(n=>n===1||n===2).length
+ const rows=list.map(p=>{
+ const n=states[p],t=totals(byPage.get(p)||[])
+ const status=repeat&&n?`<span class="meter"><bdi>${ratio(t.credit,t.target)}</bdi><progress max="${t.target}" value="${t.credit}"></progress></span>`:`<span>${labels[n]}</span>`
+ return button('page:'+p,`<span class="folio" aria-label="${q.page} ${p}">${p}</span><span class="verse">${passage(p,half)}</span>
+ <span class="state level${n}">${status}</span>${icon('chevron-left')}`,'pageRow')
+ }).join('')
+ return `<div class="atlas ${repeat?'lapis':'jade'}">
+ <section class="night">
+ <div class="scene">${night()}${dial(states,colors,repeat,m,learned)}</div>
+ <div class="mapKey">${labels.map((text,k)=>`<span><i style="background:${colors[k]}"></i>${text}</span>`).join('')}</div>
+ <p>${q.mapHelp} · ${q.edition}</p></section>
+ <section class="leaves" id="passages">
+ <div class="line turn"><button aria-label="${q.previousPart}" data-action="part:${part===1?30:part-1}">${icon('chevron-left')}</button>
+ <select aria-label="${q.goPart}" id="partChoice">${series(30,j=>`<option value="${j+1}" ${part===j+1?'selected':''}>${q.part} ${j+1}</option>`)}</select>
+ <button aria-label="${q.nextPart}" data-action="part:${part===30?1:part+1}">${icon('chevron-left')}</button></div>
+ ${tabs('half',[q.half+' '+(part*2-1),q.half+' '+part*2],half%2)}
+ <div class="line leafSummary"><b>${q.hizbTotal} · ${repeat?q.repeat:q.hifz}</b><bdi>${repeat?ratio(group.credit,group.target):count+' / '+list.length}</bdi></div>
+ <div class="leafList">${rows}</div>
+ <div class="line nextPage">${repeat?`<span>${missing?q.toDo+' · '+m.remaining:q.allDone}</span>${missing?button('next',q.nextPractice+icon('chevron-left'),'primary'):icon('circle-check')}`:
+ `<span>${q.review} · ${needs(pupil).length}</span>${button('plan',q.openSchedule+icon('chevron-left'),'primary')}`}</div>
+ </section></div>${repeat?`<section class="explain">${heading(q.repeat,tag(m.percent))}${entry(q.extra,m.done)}${entry(q.summaryReps,'<bdi>'+ratio(m.credit,m.target)+'</bdi>')}<p>${q.practice}</p></section>`:`<div id="plan">${schedule()}</div>`}`
+}
+function pageDialog(p){
+ const r=latest(pupil,p),repeat=view===3,assignments=practicePages().get(p)||[]
+ const available=role===1&&!away(pupil)
+ const practice=assignments.map(e=>{
+ const t=totals([e])
+ const action=available&&t.remaining?button('practice:'+e.id,q.addReps,'primary'):''
+ return `<div class="assignment">${entry(e.date+' · '+q.types[e.type],tag(q.repStates[practiceState(t)]))}
+ <progress max="${t.target}" value="${t.credit}"></progress>
+ ${entry(q.done,'<bdi>'+ratio(e.done,e.target)+'</bdi>')}${action}</div>`
+ }).join('')
+ popup(q.page+' '+p,`<small>${repeat?q.practiceMap+' · '+ar.dates[period]:q.map}</small><p>${passage(p)}</p>
+ ${repeat?practice||tag(q.untasked):tag(q.state[r.state])+
+ (r.state>=2?entry(q.days,r.days)+entry(q.errors,r.errors)+entry(q.hints,r.hints):'')+
+ (r.mark!=null?entry(q.score,r.mark+' / 20'):'')}
+ ${available?button('assess:'+p,repeat?q.newPractice:q.rate,repeat&&practice?'link':'primary'):''}
+ <small>${q.pageFull}</small>
+ ${button('alternate:'+p,(repeat?q.map:q.practiceMap)+icon('chevron-left'),'link')}`)
+}
+function practiceForm(id){
+ const e=sessions(pupil).find(x=>x.id===id)
+ if(!e||e.done>=e.target||role!==1||away(pupil))return
+ const left=e.target-e.done
+ popup(q.addReps,form('practice',`<p>${pupils[pupil]} · ${pageLabel(e.page)}</p>
+ ${entry(q.done,'<bdi>'+ratio(e.done,e.target)+'</bdi>')}
+ ${field(q.moreReps,'count',left,1,left)}
+ <input type="hidden" name="assignment" value="${id}">`))
+}
+function gotoPart(j){
+ part=j
+ half=2*j-2
+ if(view===3){
+ const data=practicePages()
+ const unfinished=h=>groups[h].some(p=>totals(data.get(p)||[]).remaining)
+ if(!unfinished(half)&&(unfinished(half+1)||!groups[half].some(p=>data.has(p))&&groups[half+1].some(p=>data.has(p))))half++
+ }
+}
+function findNext(){
+ const todo=Array.from(practicePages()).filter(([,log])=>totals(log).remaining).map(([p])=>p).sort((a,b)=>a-b)
+ const p=todo.find(p=>p>=groups[half][0])||todo[0]
+ if(!p)return
+ if(!groups[half].includes(p))half=groups.findIndex(list=>list.includes(p))
+ part=Math.floor(half/2)+1
+ render()
+ pageDialog(p)
+}
 function goalRows(m){
  return [m.added,m.reviewed].map((n,i)=>{
  const target=student().targets[period][i]
@@ -571,8 +834,8 @@ function overview(){
  const m=metrics(),next=needs(pupil)[0]||student().first
  const stat=(action,label,value,hint)=>button(action,`<small>${label}</small><bdi class="num">${value}</bdi><span>${hint} ${icon('chevron-left')}</span>`)
  return `<div class="hero">${art}<div class="row">${initials(pupil)}<div><h2>${pupils[pupil]}</h2><small>${ar.group}</small></div></div>
- <div class="stats">${stat('absence',q.absence,m.absences,ar.other+' · '+m.unexcused)}${stat('view:2',q.hifz,m.mark+' / 20',q.record)}${stat('view:3',q.repeat,ratio(m.credit,m.target),m.percent)}</div></div>
- <div class="grid"><section>${heading(q.grades,button('view:3',ar.details+icon('chevron-left'),'link'))}
+ <div class="stats">${stat('view:1',q.absence,m.absences,ar.other+' · '+m.unexcused)}${stat('view:2',q.hifz,m.mark+' / 20',q.map)}${stat('view:3',q.repeat,ratio(m.credit,m.target),m.percent)}</div></div>
+ <div class="grid"><section>${heading(q.grades)}
  ${entry(q.deduct,tag('<bdi>'+m.loss+'</bdi>'))}
  ${entry(q.sessions,tag(m.graded))}
  <div class="goal"><div class="line"><b>${q.summaryReps}</b><bdi>${m.percent}</bdi></div><progress max="${m.target}" value="${m.credit}"></progress></div>
@@ -590,7 +853,7 @@ function schedule(){
  const s=student(),list=[s.first-1,s.first+1,needs(pupil)[0]||s.first+15]
  const rows=list.map((p,i)=>entry(`<b>${q.types[i]}</b><small>${pageLabel(p)}</small>`,s.events.some(e=>e.page===p)?tag(q.logged):role===1&&!away(pupil)?button('assess:'+p,q.register,'primary'):button('page:'+p,ar.details,'link'))).join('')
  const log=sessions(pupil)
- return `<section>${heading(q.plan+' · '+q.today,role===1&&!s.events.length?button('absent',q.ungraded):'')}
+ return `<section>${heading(q.plan+' · '+q.today,role===1&&!s.events.length&&!s.practice.length?button('absent',q.ungraded):'')}
  ${away(pupil)?tag(q.absence+' · '+(excused(35.5)?ar.excuse:ar.other)):rows}</section>
  <section>${heading(q.record,tag(q.hifz+' · '+result(pupil).mark+' / 20'))}
  ${recordRows(log.slice(0,5))}<details><summary>${q.allRecords} (${log.length})</summary>${recordRows(log)}</details></section>`
@@ -599,7 +862,7 @@ const field=(label,key,n,min=0,max=20)=>`<label class="line">${label}<input requ
 const form=(name,body)=>`<form id="${name}">${body}<button class="primary">${q.save} ${icon('check')}</button></form>`
 function assess(p){
  const type=p<student().first?0:p===student().first+1?1:2
- popup(q.register,form('assessment',`<p><b>${pupils[pupil]}</b> · ${pageLabel(p)}</p>
+ popup(view===3?q.newPractice:q.register,form('assessment',`<p><b>${pupils[pupil]}</b> · ${pageLabel(p)}</p>
  <select name="kind" aria-label="${q.register}">${option(q.types,type)}</select>
  <h3>${q.hifz}</h3>
  <select name="level" aria-label="${q.score}"><option value="-1">${q.score}</option>${option(q.levels,1)}</select>
@@ -610,14 +873,17 @@ function assess(p){
  <div class="line counter"><button type="button" data-action="step:-1">−1</button><button type="button" data-action="step:1">+1</button><button type="button" data-action="step:5">+5</button><output class="tag">0%</output></div>
  <small>${q.zero}</small><input type="hidden" name="page" value="${p}">`))
 }
-function grading(){
+
+function absenceView(){
  const m=result(pupil)
- return `<section>${heading(q.absence,role===2?button('rules',q.settings):button('absence',ar.details,'link'))}
+ return `<section>${heading(q.absence,role===2?button('rules',q.settings):role===1&&!student().events.length&&!student().practice.length?button('absent',q.ungraded):'')}
  ${entry(ar.excuse,m.absences-m.unexcused)}${entry(ar.other,m.unexcused)}
  ${entry(q.penalty,tag('<bdi>'+m.unexcused+' × '+deduction+' = '+m.loss+'</bdi>'))}<p class="muted">${q.rule}</p></section>
- <div class="grid"><section>${heading(q.hifz,tag(m.mark+' / 20'))}
- ${entry(q.sessions,m.graded)}<p>${q.memo}</p>${button('view:2',q.record+icon('chevron-left'),'link')}</section>
- <section>${heading(q.repeat,tag(m.percent))}${entry(q.extra,m.done)}${entry(q.summaryReps,'<bdi>'+ratio(m.credit,m.target)+'</bdi>')}<p>${q.practice}</p></section></div>`
+ <section>${heading(ar.absence)}${summary(pupil).absent.slice().reverse().map(w=>entry(registerDate(w,false),tag(excused(w)?ar.excuse:ar.other))).join('')||ar.present}</section>`
+}
+function registerDate(w,work){
+ const month=Math.floor(w/4)
+ return w===35.5?q.today:(2+w%4*7+(work?2:0))+' '+ar.months[month]+' '+(month<3?2025:2026)
 }
 function awards(){
  const m=metrics(),s=student()
@@ -628,16 +894,20 @@ function achievements(){
  const wins=awards()
  return `<section>${heading(q.goal,role===1?button('goals',q.edit):'')}${goalRows(metrics())}
  ${entry(q.upcoming,tag(q.pace+' · '+student().upcoming[period][0])+tag(q.rev+' · '+student().upcoming[period][1]))}</section>
- <section>${heading(q.nav[4],tag(wins.filter(Boolean).length+' / 5'))}${wins.map((win,i)=>entry(`<div class="row"><span class="medal ${win?'':'locked'}">${icon(win?'circle-check':'lock')}</span><div><b>${q.prizes[i]}</b><small>${q.criteria[i]}</small></div></div>`,win?button('certificate:'+i,q.cert):tag(q.incomplete))).join('')}</section>`
+ <section>${heading(q.awards,tag(wins.filter(Boolean).length+' / 5'))}${wins.map((win,i)=>entry(`<div class="row"><span class="medal ${win?'':'locked'}">${icon(win?'circle-check':'lock')}</span><div><b>${q.prizes[i]}</b><small>${q.criteria[i]}</small></div></div>`,win?button('certificate:'+i,q.cert):tag(q.incomplete))).join('')}</section>`
 }
 function render(){
  document.querySelector('#roles').innerHTML=`<small>${ar.preview}</small>`+tabs('role',ar.roles,role)
- const timed=roster||view!==1, title=roster?ar.roster:view===5?ar.title:q.title
- main.innerHTML=`<div class="title line"><div><h1>${title}</h1><span class="muted">${roster?'':pupils[pupil]+' · '}${timed?ar.dates[period]:q.map}</span></div>
- <div class="row">${timed?tabs('period',ar.periods,period):''}${roster?(role===2?button('rules',q.settings):''):[0,5].includes(view)?button('print',icon('printer')+ar.print):''}</div></div>
+
+ const title=roster?ar.roster:[q.title,q.absence,q.map,q.practiceMap][view]
+ const subtitle=roster?ar.dates[period]:pupils[pupil]+' · '+(view===2?q.dateCurrent:ar.dates[period])
+ const actions=roster?(role===2?button('rules',q.settings):''):view===0?button('print',icon('printer')+ar.print):''
+ const reportView=()=>overview()+`<div class="extras"><details><summary>${q.awards}</summary>${achievements()}</details><details><summary>${q.study}</summary>${report()}</details></div>`
+ main.innerHTML=`<div class="title line"><div><h1>${title}</h1><span class="muted">${subtitle}</span></div>
+ ${view!==2||roster?`<div class="row">${tabs('period',ar.periods,period)}${actions}</div>`:''}</div>
  ${roster?'':`<div class="switch">${role?button('roster',icon('users')+ar.roster,'link'):''}${tabs('view',q.nav,view)}</div>`}
  ${notice?`<p role="status" class="tag">${notice}</p>`:''}
- ${roster?group():[overview,mapView,schedule,grading,achievements,report][view]()}<footer>${ar.footer}</footer>`
+ ${roster?group():[reportView,absenceView,mapView,mapView][view]()}<footer>${ar.footer}</footer>`
  notice=''
 }
 function details(work,confirmed=false){
@@ -647,7 +917,7 @@ function details(work,confirmed=false){
  <p class="tag" role="status">${confirmed?ar.recorded+' · ':''}${work?ar.submitted:ar.attendance} ${work?s.tasks-items.length:s.days-items.length} ${ar.of} ${work?s.tasks:s.days}</p>
  ${items.length?items.slice().reverse().map(w=>{
  const month=Math.floor(w/4), task=(w+pupil)%6
- const date=w===35.5?q.today:(2+w%4*7+(work?2:0))+' '+ar.months[month]+' '+(month<3?2025:2026)
+ const date=registerDate(w,work)
  return `<div class="line entry"><div><b>${work?ar.tasks[task]:date}</b>${work?`<small>${ar.subjects[task%3]} · ${date}</small>`:''}</div>
  ${work&&role===1?button('receive:'+w,ar.received,'primary'):`<span class="tag">${work?ar.missing:excused(w)?ar.excuse:ar.other}</span>`}</div>`
  }).join(''):`<p class="entry">${work?ar.done:ar.present}</p>`}`
@@ -662,6 +932,7 @@ function updateCounter(f){
 }
 document.addEventListener('change',e=>{
  const f=e.target.form
+ if(e.target.id==='partChoice'){gotoPart(Number(e.target.value));render();main.querySelector('#partChoice').focus({preventScroll:true});return}
  if(!f){filter=Number(e.target.value);render();main.querySelector('select').focus();return}
  if(e.target.name==='level'){
  const n=Number(e.target.value)
@@ -685,40 +956,70 @@ document.addEventListener('submit',e=>{
  const f=e.target,s=student(),val=k=>Number(f.elements[k].value)
  if(f.id==='rules'&&role===2)deduction=val('penalty')
  else if(role!==1)return
- else if(f.id==='goals'){s.targets[period]=[val('a'),val('b')];s.upcoming[period]=[val('c'),val('d')]}
+ else if(f.id==='practice'&&!away(pupil)){
+ const id=val('assignment'),count=val('count'),task=sessions(pupil).find(x=>x.id===id)
+ if(!task||count<1||count>task.target-task.done)return
+ s.practice.push({id,count})
+ }else if(f.id==='goals'){s.targets[period]=[val('a'),val('b')];s.upcoming[period]=[val('c'),val('d')]}
  else if(f.id==='assessment'&&!away(pupil)){
- s.events.push({page:val('page'),date:q.today,type:val('kind'),mark:val('level')===4?null:val('mark'),
+ s.events.push({id:108+s.events.length,page:val('page'),date:q.today,type:val('kind'),mark:val('level')===4?null:val('mark'),
   target:val('target'),done:val('target')?val('done'):0,errors:val('errors'),hints:val('hints')})
- }else if(f.id==='absence'&&!s.events.length)s.events.push({absent:val('reason')})
+ }else if(f.id==='absence'&&!s.events.length&&!s.practice.length)s.events.push({absent:val('reason')})
  dialog.close();notice=q.saved;render()
+ if(f.id==='goals')main.querySelector('.extras details').open=true
 })
 dialog.addEventListener('close',()=>{
  document.body.classList.remove('printing')
  document.querySelector('#printCopy')?.remove()
 })
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('.sector')&&['Enter',' '].includes(e.key)){
+ e.preventDefault()
+ e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))
+ }
+})
 document.addEventListener('click',e=>{
- const action=e.target.closest('button')?.dataset.action
+ const action=e.target.closest('[data-action]')?.dataset.action
  if(!action)return
  const [type,id]=action.split(':'),i=Number(id),s=student()
  switch(type){
- case 'role':role=i;pupil=filter=view=0;roster=role===2;break
+ case 'role':role=i;filter=0;if(!role){pupil=0}roster=role===2;break
  case 'period':period=i;break
  case 'view':view=i;break
  case 'roster':roster=true;break
- case 'open':pupil=i;roster=false;view=0;break
+ case 'open':pupil=i;roster=false;view=3;half=groups.findIndex(h=>h.includes(sessions(i)[0].page));part=Math.floor(half/2)+1;break
  case 'work':return details(true)
  case 'absence':return details(false)
  case 'close':return dialog.close()
  case 'print':return window.print()
  case 'receive':
  if(role===1&&summary(pupil).missing.includes(i)){
- receipts.add(pupil+'-'+i);render();details(true,true);dialog.scrollTop=0;dialog.querySelector('button').focus()
+ receipts.add(pupil+'-'+i);render();main.querySelector('.extras details:last-child').open=true;details(true,true);dialog.scrollTop=0;dialog.querySelector('button').focus()
  }
  return
- case 'part':part=i;half=2*i-2;render();return document.querySelector('#passages').scrollIntoView({block:'nearest'})
+ case 'part':gotoPart(i);break
+ case 'plan':return document.querySelector('#plan').scrollIntoView()
+ case 'next':return findNext()
+ case 'practice':return practiceForm(i)
  case 'half':half=2*part-2+i;break
+ case 'alternate':
+ view=view===3?2:3
+ if(!groups[half].includes(i))half=groups.findIndex(h=>h.includes(i))
+ part=Math.floor(half/2)+1
+ render()
+ pageDialog(i)
+ dialog.querySelector('button').focus()
+ return
  case 'page':return pageDialog(i)
- case 'assess':if(role===1&&!away(pupil))assess(i);return
+ case 'assess':if(role===1&&!away(pupil)){
+ assess(i)
+ if(view===3){
+ const level=dialog.querySelector('[name=level]')
+ level.value='4'
+ level.dispatchEvent(new Event('change',{bubbles:true}))
+ }
+ }
+ return
  case 'step':{
  const f=dialog.querySelector('form'),done=f.elements.done
  if(!done.disabled)done.value=Math.max(0,Math.min(999,Number(done.value)+i))
@@ -743,7 +1044,8 @@ document.addEventListener('click',e=>{
  }
  render()
  document.querySelector('[data-action="'+action+'"]')?.focus({preventScroll:true})
- if(!['period','half'].includes(type))window.scrollTo(0,0)
+ if(!['period','part','half'].includes(type))window.scrollTo(0,0)
+ if(type==='part'&&matchMedia('(max-width:860px)').matches)document.querySelector('#passages').scrollIntoView({block:'nearest'})
 })
 render()
 </script>

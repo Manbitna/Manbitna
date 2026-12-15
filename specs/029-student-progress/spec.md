@@ -69,3 +69,13 @@ personal objectives and recognition are supporting information only.
 - FR-013 Teachers record completed and assigned repetitions per passage. Show actual counts and completion, capping credit per passage at its target. A zero target means no assignment. Never calculate a combined grade.
 
 SC-006 Record a passage and verify the three results for teacher, linked guardian and office. A homework receipt affects none. Changing an absence rule affects only the deduction. An unassessed passage may still have repetitions.
+
+## Amendment — Paired Qur’an maps
+
+US7 (P1) A family can see which pages still need repetitions and compare mastery of those same pages. A teacher can record practice against an existing assignment directly from the map.
+
+- FR-014 Keep four main destinations for report, absence, memorization and repetition. Keep secondary material inside the relevant destination.
+- FR-015 Both maps use the same 30-part selector, 60 hizb and Warsh page references. Preserve the selected juz and hizb across maps. Memorization shows current mastery. Repetition uses the report period and distinguishes unassigned, pending, partial and complete pages. Count each assignment once in overall totals.
+- FR-016 Show credited versus required repetitions and a path to the next incomplete page. Teachers can record additional repetitions against a specific assignment without changing its target or memorization mark. Other roles are read-only on the maps.
+
+SC-007 All parts can be selected on phone and desktop and via keyboard. Completing one assignment updates the map, the pupil report and the group row. No change to another pupil or the mastery mark.
