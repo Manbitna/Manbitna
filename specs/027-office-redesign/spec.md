@@ -1,6 +1,6 @@
 # Feature Specification — Office redesign and student card attendance
 
-**Feature branch** `codex/026-office-redesign` · **Created** 2026-12-15 · **Status** Draft for review
+**Feature branch** `codex/026-office-redesign` (renumbered 027 on merge, 026 was taken by the MCP server) · **Created** 2026-12-15 · **Status** Draft for review
 
 **Input** Staff, including retired teachers with limited computer experience, need to run the school day without learning separate paths for each task. Open a dated session wherever it appears. Let authorised staff scan a pupil's card at the entrance without choosing a session, or inside a specific register. Support real cameras on web, Android and iPhone wherever available.
 
