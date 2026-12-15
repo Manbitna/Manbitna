@@ -61,8 +61,8 @@ specs/027-office-redesign/
 ### Source Code (existing layout, files touched)
 
 ```text
-migrations/0072_card_scanning.sql            # permission value; 0073 uses it
-migrations/0073_entrance_scans.sql           # context column, outcomes, resolver fn
+migrations/0073_card_scanning.sql            # permission value; 0074 uses it
+migrations/0074_entrance_scans.sql           # context column, outcomes, resolver fn
 crates/domain/src/roles.rs                   # Permission::CardScanning
 crates/domain/src/attendance/check_in.rs     # Outcome::{NoSession, Choose, StaleChoice, NotAuthorised}; eligibility pure fn
 crates/db/src/check_in.rs                    # entrance(), recent_entrances()
