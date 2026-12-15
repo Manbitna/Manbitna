@@ -627,3 +627,13 @@
   display: flex;
   gap: var(--mb-space-4);
 }
+
+/* 027 view 1: the quick tasks are plain buttons in a wrapping row. */
+.quick-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

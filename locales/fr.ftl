@@ -1763,7 +1763,7 @@ sessions-title = Séances
 sessions-week-view = Calendrier hebdomadaire des séances
 sessions-list-view = Liste des séances
 sessions-filter = Filtres
-sessions-filter-apply = Afficher
+sessions-filter-apply = Afficher les séances
 sessions-field-from = Du
 sessions-field-to-help = Dernier jour affiché, 31 jours au plus.
 sessions-field-group = Groupe
@@ -1774,7 +1774,7 @@ sessions-all-groups = Tous les groupes
 sessions-all-teachers = Tous les enseignants
 sessions-all-rooms = Toutes les salles
 sessions-all-statuses = Tous les statuts
-today-title = Aujourd'hui
+today-title = Séances du jour
 today-groups = Groupes qui se réunissent aujourd'hui
 today-groups-count = { $count } groupes se réunissent aujourd'hui.
 today-needs-teacher = Besoin d'un enseignant
@@ -2171,7 +2171,7 @@ register-corrected-flag = Corrigé
 register-history-title = Historique des corrections
 register-history-empty = Aucune correction sur ce registre.
 register-stale-unsent = Des marques non envoyées datent de plus de 72 h. Envoyez-les ou supprimez-les.
-outstanding-title = Registres manquants
+outstanding-title = Registres de présence en retard
 outstanding-empty = Tous les registres attendus ont été envoyés.
 outstanding-overdue = En retard
 outstanding-remind = Rappeler
@@ -2240,7 +2240,7 @@ records-cover-end-absence_withdrawn = Terminée après retrait de l’absence
 records-cover-end-absence_amended = Terminée après modification de l’absence
 
 # Feature 005
-inbox-title = Boîte de réception de l’école
+inbox-title = Messages de l’école
 inbox-office = Administration de l’école
 inbox-received = Reçus
 inbox-sent = Envoyés
@@ -2493,7 +2493,7 @@ home-greeting-morning = Bonjour, { $name }
 home-greeting-evening = Bonsoir, { $name }
 home-now = Maintenant { $time }
 home-action-enrol = Inscrire un élève
-home-action-new-notice = Nouvelle annonce
+home-action-new-notice = Écrire une annonce
 home-decisions-title = Ce qui attend votre action
 home-decisions-calm = Rien ne vous attend pour l'instant, tout va bien.
 home-decision-registers = Registres d'appel non envoyés cette semaine
@@ -3051,3 +3051,69 @@ attendance-card-design-band = Bande école
 attendance-card-design-cream = Crème et vert
 attendance-card-label = Carte élève
 attendance-card-provider = Manbitna
+
+# Office rail and return destinations (feature 027)
+nav-section-office = Bureau
+nav-section-daily = Suivi quotidien
+nav-section-planning = Planification
+nav-section-comms = Communication et administration
+nav-sessions-search = Recherche de séances
+nav-sessions-short = Séances
+nav-late-short = En retard
+nav-group-week = Semaine d’un groupe
+nav-group-week-short = Semaine groupe
+return-home = Retour à l’accueil
+return-late-registers = Retour aux registres en retard
+return-today = Retour aux séances du jour
+return-sessions = Retour à la recherche de séances
+return-timetables = Retour à l’emploi du temps
+return-group-week = Retour à la semaine du groupe
+
+# Group week picker (feature 027)
+groups-pick-week = Choisissez un groupe pour voir sa semaine.
+
+# Office home (feature 027)
+home-quick-title = Tâches rapides
+home-quick-group = Ouvrir un groupe
+home-quick-week = Emploi du temps de la semaine
+
+# Office session rows (feature 027)
+office-register-upcoming = Pas encore commencée
+office-open-session = Ouvrir la séance
+office-col-register = Registre
+
+# Office today (feature 027)
+today-overdue = { $count } registres de présence en retard à vérifier.
+today-overdue-none = Aucun registre en retard. Tous les registres dus sont envoyés.
+today-search-other-day = Chercher un autre jour
+today-summary = Résumé du jour
+today-recent-entrances = Dernières entrées
+today-recent-entrances-empty = Aucune entrée enregistrée pour le moment.
+
+# Late registers (feature 027)
+outstanding-range-label = Période
+outstanding-range-today = Aujourd’hui
+outstanding-range-week = 7 derniers jours
+outstanding-range-custom = Choisir une période
+outstanding-range-day = Période : { $date }
+outstanding-range = Période : du { $from } au { $to }
+outstanding-range-invalid = Période invalide : choisissez un début avant la fin, sur 62 jours au plus. Les 7 derniers jours sont affichés.
+outstanding-total = Registres en retard : { $count }
+outstanding-reminded-total = Enseignants relancés : { $count }
+outstanding-reminded = Rappel envoyé
+outstanding-reminded-at = { $when }
+outstanding-empty-period = Aucun registre en retard sur cette période. Tous les registres dus sont envoyés.
+outstanding-col-progress = Avancement
+outstanding-review-title = Vérifier le rappel
+outstanding-review-to = Enseignant destinataire
+outstanding-review-message = Texte du message
+outstanding-review-note = Le rappel ne marque ni n’envoie le registre.
+outstanding-review-send = Envoyer le rappel
+
+# Session search (feature 027)
+sessions-search-label = Groupe ou enseignant
+sessions-search-more = Chercher par salle ou statut
+sessions-reset = Réinitialiser la recherche
+sessions-result-count = Séances : { $count }
+sessions-no-results = Aucune séance ne correspond à cette recherche.
+sessions-no-results-detail = Changez la date ou le mot, ou réinitialisez pour revoir aujourd’hui.

@@ -61,3 +61,35 @@
 </div>
 {% endif %}
 {% endmacro %}
+
+{# The office's one chronological table of sessions (027 FR-003, FR-007; screens.md views 2 and 4): time, the
+   group (a link to its week), teacher, room, the register's state and "فتح الحصة", which opens the one dated
+   session page. The existing "تعديل" link stays next to it until the session page manages its own changes. #}
+{% macro office_table(rows, tr) %}
+{% if !rows.is_empty() %}
+<div class="table-responsive-wrap">
+<table class="table table-responsive office-table" data-testid="office-sessions">
+  <thead><tr>
+    <th scope="col">{{ tr.t("ui-col-time") }}</th>
+    <th scope="col">{{ tr.t("ui-col-group") }}</th>
+    <th scope="col">{{ tr.t("ui-col-teacher") }}</th>
+    <th scope="col">{{ tr.t("ui-col-room") }}</th>
+    <th scope="col">{{ tr.t("office-col-register") }}</th>
+    <th scope="col">{{ tr.t("ui-col-actions") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows.iter() %}
+  <tr id="row-{{ r.id }}" data-testid="session-row" data-status="{{ r.status }}" data-session="{{ r.id }}">
+    <td><bdi class="tt-time">{{ r.time }}</bdi></td>
+    <td data-label="{{ tr.t("ui-col-group") }}"><a class="cell-link link" data-testid="session-group-link" href="{{ r.group_href }}"><bdi>{{ r.group }}</bdi></a>{% if !r.chip_label.is_empty() %} {{ content::status(r.chip_kind, r.chip_label) }}{% endif %}{% for n in r.notes.iter() %}<span class="cell-sub" data-testid="session-note">{{ n }}</span>{% endfor %}</td>
+    <td data-label="{{ tr.t("ui-col-teacher") }}">{% if !r.teacher.is_empty() %}<bdi data-testid="session-teacher">{{ r.teacher }}</bdi>{% endif %}{% if !r.needs.is_empty() %}<span class="cell-sub" data-testid="needs-teacher">{{ r.needs }}</span>{% else if r.teacher.is_empty() %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
+    <td data-label="{{ tr.t("ui-col-room") }}">{% if !r.room.is_empty() %}<bdi data-testid="session-room">{{ r.room }}</bdi>{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
+    <td data-label="{{ tr.t("office-col-register") }}" data-testid="session-register">{% if !r.register_label.is_empty() %}{{ content::status(r.register_kind, r.register_label) }}{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}{% if !r.register_overdue.is_empty() %} {{ content::status("absent", r.register_overdue) }}{% endif %}</td>
+    <td data-label="{{ tr.t("ui-col-actions") }}" class="cell-open"><div class="td-actions"><a class="btn" data-variant="secondary" data-size="small" data-testid="session-open" href="{{ r.open_href }}">{{ tr.t("office-open-session") }}</a>{% if !r.change_href.is_empty() && r.editable %} <a class="link" data-testid="session-change-link" href="{{ r.change_href }}">{{ tr.t("changes-change-session") }}</a>{% endif %}</div></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endmacro %}

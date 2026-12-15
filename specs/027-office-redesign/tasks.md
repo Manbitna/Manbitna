@@ -8,36 +8,36 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm `.specify/feature.json` points at `specs/027-office-redesign` and add the `027` row to `specs/README.md` status notes once M1 starts.
-- [ ] T002 [P] Verify and correct the **verify** items in `research.md` (R2 scroll restore in `static/js/ui.js`, R4 CSRF in `static/js/register.js`, R10 reminder state) and the route table in `contracts/web-routes.md` against `crates/app/src/web/office/`.
+- [x] T001 Confirm `.specify/feature.json` points at `specs/027-office-redesign` and add the `027` row to `specs/README.md` status notes once M1 starts.
+- [x] T002 [P] Verify and correct the **verify** items in `research.md` (R2 scroll restore in `static/js/ui.js`, R4 CSRF in `static/js/register.js`, R10 reminder state) and the route table in `contracts/web-routes.md` against `crates/app/src/web/office/`.
 - [ ] T003 [P] Choose the web QR decoder fallback, record its licence next to `static/js/htmx.LICENSE` as `static/js/vendor/qr-decode.LICENSE` (R3).
 - [ ] T004 [P] Measure the Android APK size impact of bundled ML Kit barcode scanning in `android/app/build.gradle.kts` and record it in `research.md` R5.
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T005 Add the Waha/Sidr reference tokens and shell geometry from screens.md "Shared layout" (rail 250 px, panels, 46 px controls, status colours, breakpoints 1191/1051/960/740) to `static/css/tokens.css` and `static/css/components.css`; keep other schools' styles intact (constitution VI).
-- [ ] T006 Reorder the rail in `crates/app/src/nav.rs` `DEFS` to the screens.md order, keep every other authorised entry under its existing section, show school above and operator and role below (FR-002).
-- [ ] T007 [P] Add the return-context helper (same-school path, ≤ 512 bytes, `ret` param) in `crates/app/src/page.rs` with unit tests for open-redirect rejection (R2).
-- [ ] T008 Implement `schedule::overdue_registers(date, now)` in `crates/app/src/schedule.rs` with a native test for grace, daily cutoff, cancelled and withdrawn exclusion (FR-003, R10).
-- [ ] T009 [P] Add Arabic-first Fluent strings for all eleven views, scanner results and decision-table texts to `locales/` (ar, fr, en); no hard-coded strings (FR-001).
-- [ ] T010 [P] Add `tests/e2e/redesign/shell.spec.ts` covering RTL, focus-to-heading on navigation, keyboard order and 200% zoom for the shell at desktop and 375 px (FR-001, SC-005).
+- [x] T005 Add the Waha/Sidr reference tokens and shell geometry from screens.md "Shared layout" (rail 250 px, panels, 46 px controls, status colours, breakpoints 1191/1051/960/740) to `static/css/tokens.css` and `static/css/components.css`; keep other schools' styles intact (constitution VI).
+- [x] T006 Reorder the rail in `crates/app/src/nav.rs` `DEFS` to the screens.md order, keep every other authorised entry under its existing section, show school above and operator and role below (FR-002).
+- [x] T007 [P] Add the return-context helper (same-school path, ≤ 512 bytes, `ret` param) in `crates/app/src/page.rs` with unit tests for open-redirect rejection (R2).
+- [x] T008 Implement `schedule::overdue_registers(date, now)` in `crates/app/src/schedule.rs` with a native test for grace, daily cutoff, cancelled and withdrawn exclusion (FR-003, R10).
+- [ ] T009 (partly: strings for views 1, 2, 3, 4 and the nav are in; scanner, decision-table and views 6, 8, 9 come with their tasks) [P] Add Arabic-first Fluent strings for all eleven views, scanner results and decision-table texts to `locales/` (ar, fr, en); no hard-coded strings (FR-001).
+- [x] T010 [P] Add `tests/e2e/redesign/shell.spec.ts` covering RTL, focus-to-heading on navigation, keyboard order and 200% zoom for the shell at desktop and 375 px (FR-001, SC-005).
 
 **Checkpoint**: shell, tokens, overdue function and return helper ready.
 
-- [ ] T055 Amend `specs/020-qr-self-check-in/spec.md` and `contracts/self-check-in.md` to say 027 extends FR-001, FR-005 and FR-017 (delegated staff, automatic register resolution, web cameras), per AGENTS.md "amend the spec first".
+- [x] T055 Amend `specs/020-qr-self-check-in/spec.md` and `contracts/self-check-in.md` to say 027 extends FR-001, FR-005 and FR-017 (delegated staff, automatic register resolution, web cameras), per AGENTS.md "amend the spec first".
 
 ## Phase 3: User Story 1 — Find the next task and open the correct class (P1) 🎯
 
 **Goal** Home, Today, late registers and session search show consistent counts and open one canonical dated session.
 **Independent test** US1 scenarios 1–4 on the Tuesday fixture, quickstart 1 and 2.
 
-- [ ] T011 [P] [US1] Rebuild Home per screens.md view 1 in `crates/app/src/web/home.rs` and `crates/app/templates/` home template; fees only with `Tuition` (FR-003, FR-014 entry action placeholder).
-- [ ] T012 [P] [US1] Rebuild Today as one chronological table with coverage summary and the empty "recent entrances" block in `crates/app/src/web/office/today.rs`, `crates/app/templates/office/today.html` (FR-003, FR-007).
-- [ ] T013 [US1] Rebuild late registers with range filters, progress, reminder review dialog and "sent" state in `crates/app/src/web/office/attendance/outstanding.rs`, `crates/app/templates/attendance/office/outstanding.html`; reminder never marks or submits (FR-004).
-- [ ] T014 [US1] Rebuild session search with default today, inclusive 1–31 day range, Arabic-tolerant live search, room and status filters, reset, and the extra-session form in `crates/app/src/web/office/sessions.rs`, `crates/app/templates/office/sessions.html` (FR-005).
-- [ ] T015 [US1] Make every session link use the canonical `sessions/{sessionId}/register?ret=` route and restore query, selection and scroll on return (FR-007, R2).
-- [ ] T016 [P] [US1] Add `tests/e2e/redesign/home-today.spec.ts` for counts agreeing across Home/Today/late list and for the last-register all-done state (US1.1, US1.4).
-- [ ] T017 [P] [US1] Add `tests/access/tests/overdue_registers.rs` (+ `mod` line in `tests/access/tests/main.rs`) for second-school isolation and teacher scope on the counts and reminder recipients (FR-004, Principle III).
+- [x] T011 (Home is `homes.rs` + `templates/homes/director.html`, not `web/home.rs`) [P] [US1] Rebuild Home per screens.md view 1 in `crates/app/src/web/home.rs` and `crates/app/templates/` home template; fees only with `Tuition` (FR-003, FR-014 entry action placeholder).
+- [x] T012 [P] [US1] Rebuild Today as one chronological table with coverage summary and the empty "recent entrances" block in `crates/app/src/web/office/today.rs`, `crates/app/templates/office/today.html` (FR-003, FR-007).
+- [x] T013 [US1] Rebuild late registers with range filters, progress, reminder review dialog and "sent" state in `crates/app/src/web/office/attendance/outstanding.rs`, `crates/app/templates/attendance/office/outstanding.html`; reminder never marks or submits (FR-004).
+- [x] T014 [US1] Rebuild session search with default today, inclusive 1–31 day range, Arabic-tolerant live search, room and status filters, reset, and the extra-session form in `crates/app/src/web/office/sessions.rs`, `crates/app/templates/office/sessions.html` (FR-005).
+- [ ] T015 (partly: Home, Today, late list and search use `ret`; the weekly overview and group week links come with T022/T023) [US1] Make every session link use the canonical `sessions/{sessionId}/register?ret=` route and restore query, selection and scroll on return (FR-007, R2).
+- [x] T016 [P] [US1] Add `tests/e2e/redesign/home-today.spec.ts` for counts agreeing across Home/Today/late list and for the last-register all-done state (US1.1, US1.4).
+- [x] T017 [P] [US1] Add `tests/access/tests/overdue_registers.rs` (+ `mod` line in `tests/access/tests/main.rs`) for second-school isolation and teacher scope on the counts and reminder recipients (FR-004, Principle III).
 
 ## Phase 4: User Story 2 — Take and review attendance (P1)
 

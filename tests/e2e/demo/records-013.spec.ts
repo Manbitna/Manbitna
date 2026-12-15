@@ -52,7 +52,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   await page.goto(`${base}/director/registers/outstanding?from=${previous.toISOString().slice(0, 10)}&to=${tomorrow.toISOString().slice(0, 10)}`);
-  const outstanding = await page.getByTestId('outstanding-row').locator('a[href$="/register"]').evaluateAll(links =>
+  const outstanding = await page.getByTestId('outstanding-row').locator('a[href*="/register"]').evaluateAll(links =>
     links.map(link => ({ href: link.getAttribute('href')!, group: link.textContent!.trim() })),
   );
   let draftRegister: { href: string; group: string; pupil: string } | undefined;

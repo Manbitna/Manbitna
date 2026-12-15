@@ -21,6 +21,7 @@
   {% if v.decisions_shown %}{{ home::decisions(v.decisions_title, v.decisions, v.calm, v.info) }}{% endif %}
   {% if let Some(m) = v.marks %}{{ home::today_marks(v.marks_title, m, tr.t("home-marks-details")) }}{% endif %}
   {% if let Some(t) = v.timeline %}{{ home::timeline(v.timeline_title, t) }}{% endif %}
+  {% if !v.quick.is_empty() %}{{ home::quick_tasks(v.quick_title, v.quick) }}{% endif %}
   {% if let Some(g) = v.groups %}{{ home::group_tiles(v.groups_title, g, tr.t("home-groups-full")) }}{% endif %}
   {% if let Some(n) = v.notice %}
   <section class="card home-card" data-block="notice" aria-labelledby="home-notice">

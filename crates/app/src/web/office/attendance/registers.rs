@@ -105,6 +105,7 @@ struct OfficeRegisterPage {
     date_label: String,
     time_label: String,
     back_href: String,
+    back_label: String,
     notice: Option<String>,
     scope_label: String,
     status_label: String,
@@ -233,6 +234,18 @@ pub(crate) async fn render_register_page(
         view.session.end_time.format("%H:%M")
     ));
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    // Where the page was opened from (027 FR-007): the back link names it and brings the same row into view;
+    // its entry stays selected in the navigation, and without one the page falls back to the late list.
+    let ret = auth.return_to(&req.actor.school.slug);
+    let shell = match &ret {
+        Some(r) => shell.at(&r.nav_path),
+        None => shell,
+    };
+    let back_href = match &ret {
+        Some(r) => format!("{}#row-{session_id}", r.href),
+        None => format!("{root}/registers/outstanding"),
+    };
+    let back_label = tr.t(ret.as_ref().map_or("action-back", |r| r.label_key));
     let latest: HashMap<_, _> = hist
         .iter()
         .map(|c| (c.student_id, c.reason.as_str()))
@@ -314,7 +327,8 @@ pub(crate) async fn render_register_page(
         title,
         date_label,
         time_label,
-        back_href: format!("{root}/registers/outstanding"),
+        back_href,
+        back_label,
         notice,
         scope_label: scope_lbl,
         status_label: tr.t(match view.status {

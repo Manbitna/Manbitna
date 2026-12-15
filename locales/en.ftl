@@ -1765,7 +1765,7 @@ sessions-title = Sessions
 sessions-week-view = Weekly session calendar
 sessions-list-view = Session list
 sessions-filter = Filters
-sessions-filter-apply = Show
+sessions-filter-apply = Show sessions
 sessions-field-from = From
 sessions-field-to-help = Last day shown, at most 31 days.
 sessions-field-group = Group
@@ -1776,7 +1776,7 @@ sessions-all-groups = All groups
 sessions-all-teachers = All teachers
 sessions-all-rooms = All rooms
 sessions-all-statuses = All statuses
-today-title = Today
+today-title = Today’s sessions
 today-groups = Groups meeting today
 today-groups-count = { $count } groups meet today.
 today-needs-teacher = Needs a teacher
@@ -2173,7 +2173,7 @@ register-corrected-flag = Corrected
 register-history-title = Correction history
 register-history-empty = No corrections on this register.
 register-stale-unsent = Unsent marks are older than 72 hours. Send them now or discard manually.
-outstanding-title = Outstanding registers
+outstanding-title = Late attendance registers
 outstanding-empty = All expected registers have been submitted.
 outstanding-overdue = Overdue
 outstanding-remind = Remind
@@ -2242,7 +2242,7 @@ records-cover-end-absence_withdrawn = Ended when the absence was withdrawn
 records-cover-end-absence_amended = Ended when the absence was amended
 
 # Feature 005
-inbox-title = School inbox
+inbox-title = School messages
 inbox-office = School office
 inbox-received = Received
 inbox-sent = Sent
@@ -2495,7 +2495,7 @@ home-greeting-morning = Good morning, { $name }
 home-greeting-evening = Good afternoon, { $name }
 home-now = Now { $time }
 home-action-enrol = Enrol a student
-home-action-new-notice = New notice
+home-action-new-notice = Write a notice
 home-decisions-title = What needs your attention
 home-decisions-calm = Nothing needs you right now; all is well.
 home-decision-registers = Registers not sent this week
@@ -3051,3 +3051,69 @@ attendance-card-design-band = School band
 attendance-card-design-cream = Cream and green
 attendance-card-label = Student card
 attendance-card-provider = Manbitna
+
+# Office rail and return destinations (feature 027)
+nav-section-office = Office
+nav-section-daily = Daily follow-up
+nav-section-planning = Planning
+nav-section-comms = Communication and administration
+nav-sessions-search = Session search
+nav-sessions-short = Sessions
+nav-late-short = Late
+nav-group-week = Group week
+nav-group-week-short = Group week
+return-home = Back to home
+return-late-registers = Back to late registers
+return-today = Back to today’s sessions
+return-sessions = Back to session search
+return-timetables = Back to the weekly timetable
+return-group-week = Back to the group week
+
+# Group week picker (feature 027)
+groups-pick-week = Choose a group to see its week.
+
+# Office home (feature 027)
+home-quick-title = Quick tasks
+home-quick-group = Open a group
+home-quick-week = Week timetable
+
+# Office session rows (feature 027)
+office-register-upcoming = Not started yet
+office-open-session = Open session
+office-col-register = Register
+
+# Office today (feature 027)
+today-overdue = { $count } overdue attendance registers to review.
+today-overdue-none = No overdue registers. Every register that was due has been sent.
+today-search-other-day = Search another day
+today-summary = Summary of the day
+today-recent-entrances = Recent entrances
+today-recent-entrances-empty = No entrance recorded yet.
+
+# Late registers (feature 027)
+outstanding-range-label = Period
+outstanding-range-today = Today
+outstanding-range-week = Last 7 days
+outstanding-range-custom = Choose a period
+outstanding-range-day = Period: { $date }
+outstanding-range = Period: { $from } to { $to }
+outstanding-range-invalid = Invalid period: pick a start before the end, within 62 days. The last 7 days are shown.
+outstanding-total = Overdue registers: { $count }
+outstanding-reminded-total = Teachers reminded: { $count }
+outstanding-reminded = Reminded
+outstanding-reminded-at = { $when }
+outstanding-empty-period = No overdue registers in this period. Every register that was due has been sent.
+outstanding-col-progress = Progress
+outstanding-review-title = Review the reminder
+outstanding-review-to = Teacher who will receive it
+outstanding-review-message = Message
+outstanding-review-note = The reminder does not mark or submit the register.
+outstanding-review-send = Send the reminder
+
+# Session search (feature 027)
+sessions-search-label = Group or teacher
+sessions-search-more = Search by room or status
+sessions-reset = Reset the search
+sessions-result-count = Sessions: { $count }
+sessions-no-results = No session matches this search.
+sessions-no-results-detail = Change the date or the word, or reset to see today again.

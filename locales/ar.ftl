@@ -1813,7 +1813,7 @@ sessions-title = الحصص
 sessions-week-view = الجدول الأسبوعي للحصص
 sessions-list-view = قائمة الحصص
 sessions-filter = التصفية
-sessions-filter-apply = عرض
+sessions-filter-apply = عرض الحصص
 sessions-field-from = من
 sessions-field-to-help = آخر يوم معروض، بحدّ أقصى 31 يومًا.
 sessions-field-group = المجموعة
@@ -1824,7 +1824,7 @@ sessions-all-groups = كل المجموعات
 sessions-all-teachers = كل المعلّمين
 sessions-all-rooms = كل الغرف
 sessions-all-statuses = كل الحالات
-today-title = اليوم
+today-title = حصص اليوم
 today-groups = المجموعات التي تجتمع اليوم
 today-groups-count = عدد المجموعات التي تجتمع اليوم: { $count }.
 today-needs-teacher = تحتاج إلى معلّم
@@ -2237,7 +2237,7 @@ register-corrected-flag = عُدِّل
 register-history-title = سجل التصحيحات
 register-history-empty = لا توجد تصحيحات على هذا السجل.
 register-stale-unsent = توجد علامات غير مرسلة منذ أكثر من ٧٢ ساعة. أرسلها الآن أو احذفها يدويًا.
-outstanding-title = السجلات الناقصة
+outstanding-title = سجلات الحضور المتأخرة
 outstanding-empty = أُرسلت جميع السجلات المتوقعة.
 outstanding-overdue = متأخر
 outstanding-remind = تذكير
@@ -2306,7 +2306,7 @@ records-cover-end-absence_withdrawn = انتهى بسحب الغياب
 records-cover-end-absence_amended = انتهى بتعديل الغياب
 
 # Feature 005
-inbox-title = صندوق رسائل المدرسة
+inbox-title = رسائل المدرسة
 inbox-office = إدارة المدرسة
 inbox-received = الوارد
 inbox-sent = المرسل
@@ -2559,7 +2559,7 @@ home-greeting-morning = صباح الخير، { $name }
 home-greeting-evening = مساء الخير، { $name }
 home-now = الآن { $time }
 home-action-enrol = تسجيل طالب
-home-action-new-notice = إعلان جديد
+home-action-new-notice = كتابة إعلان
 home-decisions-title = ما يحتاج متابعتك
 home-decisions-calm = لا شيء يحتاجك الآن، كل شيء على ما يرام.
 home-decision-registers = سجلات حضور لم تُرسل هذا الأسبوع
@@ -3115,3 +3115,69 @@ attendance-card-design-band = شريط المدرسة
 attendance-card-design-cream = الكريمي والأخضر
 attendance-card-label = بطاقة التلميذ
 attendance-card-provider = منبتنا
+
+# Office rail and return destinations (feature 027)
+nav-section-office = المكتب
+nav-section-daily = المتابعة اليومية
+nav-section-planning = التخطيط
+nav-section-comms = التواصل والإدارة
+nav-sessions-search = البحث في الحصص
+nav-sessions-short = الحصص
+nav-late-short = المتأخرة
+nav-group-week = جدول المجموعة
+nav-group-week-short = جدول مجموعة
+return-home = العودة إلى الرئيسية
+return-late-registers = العودة إلى سجلات الحضور المتأخرة
+return-today = العودة إلى حصص اليوم
+return-sessions = العودة إلى البحث في الحصص
+return-timetables = العودة إلى الجدول الأسبوعي
+return-group-week = العودة إلى جدول المجموعة
+
+# Group week picker (feature 027)
+groups-pick-week = اختر مجموعة لعرض جدولها الأسبوعي.
+
+# Office home (feature 027)
+home-quick-title = مهام سريعة
+home-quick-group = فتح مجموعة
+home-quick-week = جدول الأسبوع
+
+# Office session rows (feature 027)
+office-register-upcoming = لم تبدأ بعد
+office-open-session = فتح الحصة
+office-col-register = السجل
+
+# Office today (feature 027)
+today-overdue = { $count } سجلات حضور متأخرة تحتاج إلى مراجعة.
+today-overdue-none = لا توجد سجلات حضور متأخرة. أُرسلت كل السجلات المستحقة.
+today-search-other-day = البحث في يوم آخر
+today-summary = ملخص اليوم
+today-recent-entrances = آخر عمليات الدخول
+today-recent-entrances-empty = لم تُسجَّل أي عملية دخول بعد.
+
+# Late registers (feature 027)
+outstanding-range-label = الفترة
+outstanding-range-today = اليوم
+outstanding-range-week = آخر ٧ أيام
+outstanding-range-custom = تحديد فترة
+outstanding-range-day = الفترة: { $date }
+outstanding-range = الفترة: من { $from } إلى { $to }
+outstanding-range-invalid = الفترة غير صحيحة. اختر بداية قبل النهاية في مدة لا تتجاوز ٦٢ يومًا. عُرضت آخر ٧ أيام.
+outstanding-total = سجلات متأخرة: { $count }
+outstanding-reminded-total = تم تذكير المعلّمين: { $count }
+outstanding-reminded = تم التذكير
+outstanding-reminded-at = { $when }
+outstanding-empty-period = لا توجد سجلات حضور متأخرة في هذه الفترة. كل السجلات المستحقة أُرسلت.
+outstanding-col-progress = التقدّم
+outstanding-review-title = مراجعة التذكير
+outstanding-review-to = المعلّم الذي سيصله التذكير
+outstanding-review-message = نص الرسالة
+outstanding-review-note = التذكير لا يسجّل الحضور ولا يرسل السجل.
+outstanding-review-send = إرسال التذكير
+
+# Session search (feature 027)
+sessions-search-label = المجموعة أو المعلّم
+sessions-search-more = بحث حسب القاعة أو الحالة
+sessions-reset = إعادة ضبط البحث
+sessions-result-count = عدد الحصص: { $count }
+sessions-no-results = لا توجد حصص تطابق هذا البحث.
+sessions-no-results-detail = غيّر التاريخ أو الكلمة، أو أعد ضبط البحث لعرض حصص اليوم.

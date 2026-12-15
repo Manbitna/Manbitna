@@ -193,10 +193,10 @@ async fn the_outstanding_count_holds_only_registers_already_due() {
         (Some(lo.map_or(i.due_at, |d| d.min(i.due_at))), Some(hi.map_or(i.due_at, |d| d.max(i.due_at))))
     });
     let (Some(first), Some(last)) = (first, last) else { panic!("the fixtures leave registers outstanding: {page:?}") };
-    for now in [first - Duration::minutes(1), first, last, last + Duration::minutes(1)] {
-        let due = page.items.iter().filter(|i| i.due_at <= now).count() as i64;
+    for now in [first - Duration::minutes(1), first, first + Duration::seconds(1), last, last + Duration::seconds(1)] {
+        let due = page.items.iter().filter(|i| i.due_at < now).count() as i64;
         let home = db::homes::office(&req, day, now).await.unwrap();
-        assert_eq!(home.outstanding, due, "at {now}, the home counts the registers due by then");
+        assert_eq!(home.outstanding, due, "at {now}, the home counts the registers strictly past their deadline by then");
         assert_eq!(home.oldest_outstanding.is_some(), due > 0, "the oldest is named only when one is due (at {now})");
     }
 }

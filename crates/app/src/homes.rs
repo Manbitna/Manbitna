@@ -265,6 +265,16 @@ pub struct TimelineRow {
     pub time: String,
     pub title: String,
     pub detail: String,
+    /// The dated session's own page, with this home as its return (027 FR-007).
+    pub href: String,
+}
+
+/// One of the home's quick tasks (027 FR-014 view 1): a plain link to an existing flow.
+#[derive(Clone, Debug, Default)]
+pub struct QuickTask {
+    pub label: String,
+    pub icon: &'static str,
+    pub href: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -343,6 +353,10 @@ pub struct OfficeHomeView {
     pub groups: Option<Tiles>,
     pub notice_title: String,
     pub notice: Option<NoticeCard>,
+    /// "مهام سريعة": register a pupil, open a group, the week's timetable (027 view 1); each only where the
+    /// viewer may open its page.
+    pub quick_title: String,
+    pub quick: Vec<QuickTask>,
 }
 
 /// What the viewer may see on the office home (FR-027): the caller decides from the policy.
@@ -354,6 +368,7 @@ pub struct OfficeAccess {
     pub groups: bool,
     pub staff: bool,
     pub inbox: bool,
+    pub timetable: bool,
 }
 
 impl OfficeAccess {
@@ -370,6 +385,7 @@ impl OfficeAccess {
             groups: office && may(actor, Action::ViewGroups),
             staff: office && may(actor, Action::ViewStaffDirectory),
             inbox: office && may(actor, Action::ViewInbox),
+            timetable: office && may(actor, Action::ViewDraftTimetable),
         }
     }
 
@@ -479,9 +495,7 @@ pub fn office_view(
     let greeting_key = if local.hour() < 14 { "home-greeting-morning" } else { "home-greeting-evening" };
     let weekday = tr.t(&format!("weekday-{}", today.weekday().number_from_monday()));
     let mut actions = Vec::new();
-    if access.enrolment {
-        actions.push(BandAction { label: tr.t("home-action-enrol"), icon: "user-plus", href: format!("{root}/students/new"), variant: "ghost" });
-    }
+    // The card scanner's entry joins the band when `office/scan` exists (027 US3, FR-014).
     if access.inbox {
         actions.push(BandAction { label: tr.t("home-action-new-notice"), icon: "bell", href: format!("{root}/inbox/drafts"), variant: "sand" });
     }
@@ -522,7 +536,10 @@ pub fn office_view(
                     title: tr.t("home-decision-registers"),
                     detail: detail.unwrap_or_default(),
                     action_label: tr.t("home-decision-registers-action"),
-                    action_href: format!("{root}/registers/outstanding?from={}&to={}", today - chrono::Duration::days(6), today + chrono::Duration::days(1)),
+                    action_href: {
+                        let (from, to) = crate::schedule::overdue_window(today);
+                        format!("{root}/registers/outstanding?from={from}&to={to}")
+                    },
                     ..Decision::default()
                 }
             }
@@ -608,6 +625,7 @@ pub fn office_view(
             .iter()
             .map(|s| TimelineRow {
                 time: format!("{}–{}", hhmm(fmt, &s.start), hhmm(fmt, &s.end)),
+                href: crate::page::with_return(&format!("{root}/sessions/{}/register", s.id), &format!("{root}/")),
                 title: s.group.clone(),
                 detail: [s.room.clone(), s.teacher.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · "),
             })
@@ -682,6 +700,20 @@ pub fn office_view(
         groups,
         notice_title: tr.t("home-notice-title"),
         notice,
+        quick_title: tr.t("home-quick-title"),
+        quick: {
+            let mut quick = Vec::new();
+            if access.enrolment {
+                quick.push(QuickTask { label: tr.t("home-action-enrol"), icon: "user-plus", href: format!("{root}/students/new") });
+            }
+            if access.groups {
+                quick.push(QuickTask { label: tr.t("home-quick-group"), icon: "users", href: format!("{root}/office/groups") });
+            }
+            if access.timetable {
+                quick.push(QuickTask { label: tr.t("home-quick-week"), icon: "calendar-days", href: format!("{root}/office/timetables") });
+            }
+            quick
+        },
     }
 }
 
@@ -727,7 +759,7 @@ mod office_tests {
             contact_email: None,
             contact_address: None,
         };
-        let access = OfficeAccess { registers: true, enrolment: true, cover: true, groups: true, staff: true, inbox: true };
+        let access = OfficeAccess { registers: true, enrolment: true, cover: true, groups: true, staff: true, inbox: true, timetable: true };
         let today = school.today;
         let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
         office_view(home, access, "نبيلة", "/s/x/director", today, now, &crate::render::SchoolFormat::new(&school, tr), tr)

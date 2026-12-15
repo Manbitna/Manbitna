@@ -8,17 +8,17 @@ Prefix `/s/{slug}/{role}/`. All pages server-rendered (Askama), htmx fragments f
 |---|---|---|
 | 1 Home | `` (home) | overdue count from `schedule::overdue_registers`; scan and announce actions; fees only with `Tuition` |
 | 2 Today | `office/today` | one chronological table; entrance scan action; recent entrances block |
-| 3 Late registers | `registers/outstanding` | `?from&to` range; reminder review dialog (`register/remind`) |
+| 3 Late registers | `registers/outstanding` | `?from&to` range (`to` exclusive today, shown inclusive), `group`, `teacher`; reminder review dialog (`register/remind`) |
 | 4 Session search | `office/sessions` | `?from&to&q&room&status` inclusive 1–31 days; extra session form |
 | 5 Weekly overview | `office/timetables` | `?cell=day,interval` reveals simultaneous table fragment |
 | 6 Groups | `office/groups/{id}` | `?as_of=date`; transfer and end dialogs |
-| 7 Group week | `office/groups/{id}/week` | `?week=date&ret=…` |
-| 8 Messages | `inbox` | `?folder=inbox|sent|drafts|private|archive`; compose, save draft, review |
-| 9 Calendar | `office/calendar` | `?tab=year|closures|programmes|rooms` |
+| 7 Group week | `office/groups/{id}/timetable` (019, served by `subject_week`) | `?week=date&ret=…` |
+| 8 Messages | `inbox`, `inbox/drafts`, `inbox/drafts/{id}` (+`/preview`, `/publish`) | folders extend `inbox`; compose, save draft, review exist today |
+| 9 Calendar | `office/calendar` | `?tab=year|closures|programmes|rooms`; writes at `office/calendar/{years,exceptions}`, `office/programmes`, `office/rooms` |
 | 10 Session | `sessions/{sessionId}/register` | canonical dated page, `?ret=` return path |
 | 11 Scanner | see below | entrance and class |
 
-**verify** exact current paths for groups week and calendar tabs against `crates/app/src/web/office/*`; adjust this table in the first task of M2/M3 rather than inventing routes.
+Paths checked against `crates/app/src/web/office/*` on 2026-12-15 (T002). The canonical session route has no `office/` segment. Today's rows used `office/sessions/{id}/change` before 027; that is the management dialog, not the session page.
 
 ## New routes
 
@@ -34,7 +34,7 @@ Fragments carry `aria-live="polite"`; the result line is announced without movin
 
 ## Return context
 
-`ret` is a same-school absolute path, ≤ 512 bytes, validated by a shared helper; otherwise ignored. Pages show the named destination ("العودة إلى سجلات الحضور المتأخرة"). Query, group, dates and selection live in the URL so refresh and back restore them.
+`ret` is a same-school absolute path, ≤ 512 bytes, validated by `page::return_to`; otherwise ignored. On a school subdomain paths start at the role (`/director/…`); on the shared host they start `/s/{slug}/…`; both forms are accepted for the current school only. Rejected: `//`, `\`, a scheme, control characters, `%2f`/`%5c`, `..`. Pages show the named destination ("العودة إلى سجلات الحضور المتأخرة"). Query, group, dates and selection live in the URL so refresh and back restore them.
 
 ## Session page state matrix
 

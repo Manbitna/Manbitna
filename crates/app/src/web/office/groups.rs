@@ -225,6 +225,8 @@ struct ListPage {
     create_years: Vec<Choice>,
     create_programmes: Vec<Choice>,
     create_open: bool,
+    /// 027 FR-006: reached from the rail's "group week" without a group, so it asks which one.
+    pick_week: Option<String>,
 }
 
 async fn programme_choices(req: &Request<'_>, auth: &Auth, tr: Translator, with_all: bool) -> Result<Vec<Choice>, Problem> {
@@ -332,6 +334,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
         create_years: with_prompt(tr, year_options().collect()),
         create_programmes: with_prompt(tr, programme_choices(req, auth, tr, false).await?),
         create_open,
+        pick_week: query.get("pick").filter(|p| *p == "week").map(|_| tr.t("groups-pick-week")),
     })
 }
 

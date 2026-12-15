@@ -12,7 +12,7 @@ Each entry: decision, why, alternatives. Items marked **verify** are assumptions
 
 - **Decision** Reorder `nav::DEFS` into the screens.md rail (المكتب → التخطيط → التواصل والإدارة), keep the other authorised entries under their existing sections. Parent stays selected through `also` paths (already supported). Return context travels as a `ret` query parameter holding a path on the same school, validated against `/s/{slug}/` and capped in length. Scroll and filter state restore through the htmx history snapshot plus the existing `date-picker.js`/`ui.js` hooks.
 - **Why** Needs no server session state and survives refresh and direct links (FR-007). A same-school path check prevents an open redirect.
-- **Alternatives** Server-side "last list" session (stale across tabs); `history.back()` only (breaks on direct navigation). **verify** how `ui.js` restores scroll today.
+- **Alternatives** Server-side "last list" session (stale across tabs); `history.back()` only (breaks on direct navigation). Checked (T002): `ui.js` restores no scroll position today; only dialog hash and tab scrolling. Scroll restore on return therefore relies on the browser's own history restoration for a normal back navigation, plus `ret` links that re-open the list with its query in the URL.
 
 ## R3 · Web camera scanning
 
@@ -24,7 +24,7 @@ Each entry: decision, why, alternatives. Items marked **verify** are assumptions
 ## R4 · Web scan transport
 
 - **Decision** Web page posts to `POST /s/{slug}/{role}/office/scan` (and `.../sessions/{id}/scan`) as an htmx request returning the result fragment, calling the same `db::check_in` functions as the JSON API. Cookie auth and CSRF are the existing web pattern.
-- **Why** One implementation of the rules; the web already does not call `/api/v1` from pages (register island posts to web `register/sync`). **verify** CSRF mechanism used by `register.js`.
+- **Why** One implementation of the rules; the web already does not call `/api/v1` from pages (register island posts to web `register/sync`). Checked (T002): `register.js` posts same-origin with cookies and an `X-Mb-Register-Scope` header; there is no CSRF token, the app relies on the `Sec-Fetch-Site` check (access tests send `sec-fetch-site: same-origin`).
 
 ## R5 · Native cameras
 
@@ -62,7 +62,7 @@ Second-school card; second-school operator; entrance operator without grant; exp
 
 ## R10 · Overdue count and reminders
 
-- **Decision** One function `schedule::overdue_registers(date, now)` returns distinct expected, unsubmitted registers strictly past `due_at` (respects per-session grace and daily cutoff, excludes cancelled and withdrawn). Home, Today and the late-registers page all call it, so counts agree by construction (FR-003). Reminder uses the existing `register/remind` route and delivery path; the review step is a confirm dialog listing the named recipient and the message. "Sent" state is derived from the existing reminder record. **verify** the reminder table stores per-register state.
+- **Decision** One function `schedule::overdue_registers(date, now)` returns distinct expected, unsubmitted registers strictly past `due_at` (respects per-session grace and daily cutoff, excludes cancelled and withdrawn). Home, Today and the late-registers page all call it, so counts agree by construction (FR-003). Reminder uses the existing `register/remind` route and delivery path; the review step is a confirm dialog listing the named recipient and the message. "Sent" state is derived from the existing reminder record. Checked (T002): there is no reminder table. A reminder is an `attendance_outbox` row of kind `register.reminder` whose payload carries `session_id`; "sent" is the latest such row for the session (`db::registers::outstanding` already reads it). Fixed definition (T008): overdue is `expected_registers.due_at < now` (strictly past), unsubmitted, shared by Home, Today and the late list through one SQL fragment in the `db` crate.
 - **Why** One definition prevents Home/Today drift.
 
 ## R11 · Overlap picker

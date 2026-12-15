@@ -6,7 +6,7 @@
 {% block page_head %}{% if is_submitted %}<script nonce="{{ layout.nonce }}" src="/js/register.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 <header class="page-header lattice">
-  <a class="hdr-btn" href="{{ back_href }}" aria-label="{{ tr.t("action-back") }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>
+  <a class="hdr-btn" href="{{ back_href }}" aria-label="{{ back_label }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>
   <div class="page-titles">
     <h1 class="page-title t-title">{{ title }}</h1>
     <p class="page-sub t-small"><bdi data-testid="register-session-date">{{ date_label }}</bdi> · <bdi dir="ltr" data-testid="register-session-time">{{ time_label }}</bdi></p>
@@ -18,6 +18,7 @@
     </div>
   </div>
 </header>
+<p><a class="link" data-testid="return-link" href="{{ back_href }}">{{ back_label }}</a></p>
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
 <div class="banner record-status" data-kind="{{ banner_kind }}" data-register-state="{{ status }}" data-testid="register-state" role="status">

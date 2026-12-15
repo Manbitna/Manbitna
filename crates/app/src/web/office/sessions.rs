@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use askama::Template;
 use axum::body::Bytes;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
@@ -224,13 +224,25 @@ struct ListPage {
     statuses: Vec<Choice>,
     status_value: String,
     days: Vec<Day>,
+    /// What was typed in the live search (FR-005), and the address that resets everything to today.
+    q: String,
+    reset_href: String,
+    /// Open the room and status filters when one is set.
+    more_open: bool,
+    result_count: String,
 }
 
 fn uuid_param(query: &HashMap<String, String>, key: &str) -> Option<Uuid> {
     query.get(key).and_then(|v| Uuid::parse_str(v.trim()).ok())
 }
 
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+/// Whether `needle` is in `haystack`, ignoring what Arabic spelling varies (hamza, ta marbuta, diacritics,
+/// digit forms) and case (FR-005); both sides go through `arabic::normalise`.
+fn matches_text(haystack: &str, needle: &str) -> bool {
+    arabic::normalise(haystack).to_lowercase().contains(&arabic::normalise(needle).to_lowercase())
+}
+
+async fn list(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewSchedule);
     let actor = &req.actor;
     let title = crate::page::translator_for_actor(actor).t("sessions-title");
@@ -245,7 +257,8 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         .and_then(|d| parse_date(d).ok())
         .map(exclusive_end)
         .filter(|to| *to > from)
-        .unwrap_or(from + chrono::Duration::days(7))
+        // Today only until the office asks for more (FR-005).
+        .unwrap_or(from + chrono::Duration::days(1))
         .min(from + chrono::Duration::days(31));
     let filter = Filter {
         group_id: uuid_param(&query, "group"),
@@ -253,9 +266,30 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         room_id: uuid_param(&query, "room"),
         status: query.get("status").filter(|s| ["scheduled", "changed", "cancelled", "taught"].contains(&s.as_str())).cloned(),
     };
-    let views = db::timetable::reads::office_sessions(&req.tx, from, to, &filter).await.map_err(internal)?;
+    let mut views = db::timetable::reads::office_sessions(&req.tx, from, to, &filter).await.map_err(internal)?;
+    // The group or the teacher, as the office types it (FR-005): Arabic spelling variants match.
+    let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
+    if !q.is_empty() {
+        views.retain(|v| matches_text(&v.group_label, &q) || v.teacher_name.as_deref().is_some_and(|t| matches_text(t, &q)));
+    }
     let root = office_root(actor);
-    let days = schedule::days(&views, from, to, today, tr, &fmt, |v: &SessionView| if v.editable { format!("{root}/sessions/{}/change", v.id) } else { String::new() });
+    let role_root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
+    let now = crate::web::attendance_ui::now_utc(&config);
+    let registers = schedule::RegisterIndex::new(&db::registers::day_states(&req.tx, from, to, now).await.map_err(internal)?);
+    // This page's own address with its query: the return of every row, and what a reload restores.
+    let mut here = format!("{role_root}/office/sessions?from={from}&from_to={}", inclusive_end(to));
+    for (key, value) in [("q", q.clone()), ("group", filter.group_id.map(|g| g.to_string()).unwrap_or_default()), ("teacher", filter.teacher_id.map(|g| g.to_string()).unwrap_or_default()), ("room", filter.room_id.map(|g| g.to_string()).unwrap_or_default()), ("status", filter.status.clone().unwrap_or_default())] {
+        if !value.is_empty() {
+            here.push_str(&format!("&{key}={}", crate::forms::url_encode(&value)));
+        }
+    }
+    let mut days = schedule::days(&views, from, to, today, tr, &fmt, |_: &SessionView| String::new());
+    let by_id: HashMap<String, &SessionView> = views.iter().map(|v| (v.id.to_string(), v)).collect();
+    let now_local = fmt.local(now);
+    for day in &mut days {
+        day.rows = day.rows.iter().filter_map(|r| by_id.get(&r.id)).map(|v| schedule::office_row(v, tr, &fmt, &role_root, &here, registers.of(v), now_local)).collect();
+    }
+    let session_count = views.iter().filter(|v| !v.is_holiday()).count() as i64;
     let choices = load_choices(&req, today, from, [tr.t("sessions-all-groups"), tr.t("sessions-all-teachers"), tr.t("sessions-all-rooms")]).await.map_err(internal)?;
     let (changes_n, exceptions_n) = db::changes::drafts::draft_counts(&req.tx).await.map_err(internal)?;
     let drafts = changes_n + exceptions_n;
@@ -267,8 +301,8 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         layout,
         tr,
         shell,
-        title: tr.t("sessions-title"),
-        no_actions: Vec::new(),
+        title: tr.t("nav-sessions-search"),
+        no_actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("changes-new-session"), href: format!("{root}/sessions/new") }],
         back_href: String::new(),
         ops_tabs: super::daily_ops_tabs(actor, tr, "sessions"),
         notice: query.get("notice").and_then(|n| notice_text(tr, n)),
@@ -291,6 +325,10 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         statuses,
         status_value: filter.status.clone().unwrap_or_default(),
         days,
+        more_open: filter.room_id.is_some() || filter.status.is_some(),
+        q,
+        reset_href: format!("{root}/sessions"),
+        result_count: tr.t_args("sessions-result-count", &i18n::Args::new().str("count", fmt.digits(&session_count.to_string()))),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

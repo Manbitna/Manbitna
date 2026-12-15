@@ -1,5 +1,9 @@
 {% extends "layouts/app.html" %}
-{# Office outstanding registers (feature 004 US4 T116, US7 T148; web-routes.md "Office"). #}
+{# Late attendance registers (feature 004 US4 T116, US7 T148; redesigned by 027 FR-003, FR-004; screens.md
+   view 3): range chips (today, the last seven days, a chosen period), the selected range, the overdue total
+   and how many teachers were already reminded, then one row per overdue register. The reminder is reviewed
+   in a dialog that names the teacher and shows the message before it is sent, and a sent reminder shows
+   "تم التذكير". A reminder never marks or submits a register. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
@@ -9,45 +13,74 @@
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
 
-<form method="get" action="{{ action }}" class="filter-bar" data-testid="outstanding-filters">
-  <div class="field">
-    <label class="field-label" for="outstanding-from">{{ tr.t("absence-field-starts") }}</label>
-    <div class="field-wrap"><input class="field-input" dir="ltr" id="outstanding-from" name="from" type="date" value="{{ from_input }}"></div>
-  </div>
-  <div class="field">
-    <label class="field-label" for="outstanding-to">{{ tr.t("absence-field-ends") }}</label>
-    <div class="field-wrap"><input class="field-input" dir="ltr" id="outstanding-to" name="to" type="date" value="{{ to_input }}"></div>
-  </div>
-  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("action-open") }}</button>
-  <a class="link" href="{{ prev_days_href }}">{{ prev_days_label }}</a>
-</form>
+<nav class="office-range" aria-label="{{ tr.t("outstanding-range-label") }}" data-testid="outstanding-range">
+  {% for c in chips %}<a class="btn" data-variant="secondary" data-size="small" href="{{ c.href }}"{% if c.current %} aria-current="true"{% endif %}>{{ c.label }}</a>{% endfor %}
+</nav>
+<details class="office-range-custom" id="outstanding-custom"{% if custom_open %} open{% endif %}>
+  <summary>{{ tr.t("outstanding-range-custom") }}</summary>
+  <form method="get" action="{{ action }}" class="filter-bar" data-testid="outstanding-filters">
+    {% if !group_value.is_empty() %}<input type="hidden" name="group" value="{{ group_value }}">{% endif %}
+    {% if !teacher_value.is_empty() %}<input type="hidden" name="teacher" value="{{ teacher_value }}">{% endif %}
+    <div class="field">
+      <label class="field-label" for="outstanding-from">{{ tr.t("absence-field-starts") }}</label>
+      <div class="field-wrap"><input class="field-input" dir="ltr" id="outstanding-from" name="from" type="date" value="{{ from_input }}"></div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="outstanding-through">{{ tr.t("absence-field-ends") }}</label>
+      <div class="field-wrap"><input class="field-input" dir="ltr" id="outstanding-through" name="through" type="date" value="{{ through_input }}"></div>
+    </div>
+    <button class="btn" data-variant="secondary" type="submit">{{ tr.t("action-open") }}</button>
+  </form>
+</details>
 
-<p class="t-small" data-testid="outstanding-totals">{{ totals_line }}</p>
+<p class="t-heading" data-testid="outstanding-range-text">{{ range_label }}</p>
+<ul class="office-facts" data-testid="outstanding-totals">
+  <li data-testid="outstanding-total">{{ total_line }}</li>
+  <li data-testid="outstanding-reminded">{{ reminded_line }}</li>
+</ul>
 
 {% if items.is_empty() %}
-{{ fb::empty(tr.t("outstanding-empty"), "", "", "", "clipboard-check") }}
+{% if all_done %}
+<div class="office-summary" data-tone="ok" role="status" data-testid="outstanding-all-done"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg><p class="office-summary-text">{{ tr.t("outstanding-empty-period") }}</p></div>
+{% endif %}
 {% else %}
 <div class="table-responsive-wrap">
-<table class="table table-responsive" data-record-layout="state" data-testid="outstanding-list">
-  <thead><tr><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-date") }}</th><th scope="col">{{ tr.t("ui-col-time") }}</th><th scope="col">{{ tr.t("ui-col-teacher") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
+<table class="table table-responsive office-table" data-record-layout="state" data-testid="outstanding-list">
+  <thead><tr><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-teacher") }}</th><th scope="col">{{ tr.t("ui-col-date") }}</th><th scope="col">{{ tr.t("ui-col-time") }}</th><th scope="col">{{ tr.t("outstanding-col-progress") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
   <tbody>
   {% for item in items %}
-  <tr data-testid="outstanding-row" data-overdue="{{ item.overdue }}">
+  <tr id="row-{{ item.session_id }}" data-testid="outstanding-row" data-overdue="true">
     <td>
-      <a class="cell-link link" href="{{ item.register_href }}"><strong>{{ item.group_label }}</strong></a>
-      <p class="t-small">{{ item.scope_label }}</p>
+      <a class="cell-link link" data-testid="outstanding-open" href="{{ item.register_href }}"><strong><bdi>{{ item.group_label }}</bdi></strong></a>
+      <p class="t-small">{{ item.scope_label }} · <a class="link" href="{{ item.group_href }}">{{ tr.t("nav-group-week") }}</a></p>
     </td>
-    <td>{{ content::status("neutral", item.status_label, "clipboard-check") }}{% if item.overdue %}<span class="cell-sub">{{ content::status("absent", tr.t("outstanding-overdue")) }}</span>{% endif %}</td>
+    <td data-label="{{ tr.t("ui-col-teacher") }}">{% if let Some(href) = item.teacher_href %}<a class="cell-link link" href="{{ href }}"><bdi>{{ item.teacher_name }}</bdi></a>{% else %}<bdi>{{ item.teacher_name }}</bdi>{% endif %}{% if item.cover %}{{ content::status("neutral", tr.t("cover-badge"), "users") }}{% endif %}</td>
     <td data-label="{{ tr.t("ui-col-date") }}">{{ item.date_label }}</td>
     <td data-label="{{ tr.t("ui-col-time") }}"><bdi dir="ltr">{{ item.time_label }}</bdi></td>
-    <td data-label="{{ tr.t("ui-col-teacher") }}">{% if let Some(href) = item.teacher_href %}<a class="cell-link link" href="{{ href }}"><bdi>{{ item.teacher_name }}</bdi></a>{% else %}<bdi>{{ item.teacher_name }}</bdi>{% endif %}{% if item.cover %}{{ content::status("neutral", tr.t("cover-badge"), "users") }}{% endif %}</td>
-    <td><div class="td-actions"><form method="post" action="{{ item.remind_href }}">
-      <button class="btn" data-variant="secondary" data-size="small" type="submit" data-testid="btn-remind">{{ tr.t("outstanding-remind") }}</button>
-    </form></div></td>
+    <td data-label="{{ tr.t("outstanding-col-progress") }}">{{ content::status("neutral", item.status_label, "clipboard-check") }}<span class="cell-sub">{{ content::status("absent", tr.t("outstanding-overdue")) }}</span></td>
+    <td data-label="{{ tr.t("ui-col-actions") }}"><div class="td-actions">
+      {% if !item.reminded.is_empty() %}<span data-testid="reminded">{{ content::status("present", tr.t("outstanding-reminded"), "check") }}<span class="cell-sub">{{ item.reminded }}</span></span>{% endif %}
+      <a class="btn" data-variant="secondary" data-size="small" href="#{{ item.dialog_id }}" data-sheet-open data-testid="btn-remind">{{ tr.t("outstanding-remind") }}</a>
+    </div></td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
+{% for item in items %}
+{% call fb::sheet(item.dialog_id, tr.t("outstanding-review-title"), tr.t("action-close")) %}
+  <form method="post" action="{{ item.remind_href }}" class="stack office-review" data-testid="remind-review">
+    <dl class="stack">
+      <dt class="t-small">{{ tr.t("outstanding-review-to") }}</dt><dd data-testid="remind-recipient"><bdi>{{ item.teacher_name }}</bdi></dd>
+      <dt class="t-small">{{ tr.t("outstanding-review-message") }}</dt><dd><blockquote data-testid="remind-message">{{ item.message }}</blockquote></dd>
+    </dl>
+    <p class="t-small">{{ tr.t("outstanding-review-note") }}</p>
+    <div class="sheet-actions">
+      <button class="btn" data-variant="primary" type="submit" data-testid="btn-remind-send">{{ tr.t("outstanding-review-send") }}</button>
+      <button class="btn" data-variant="secondary" type="button" data-sheet-close>{{ tr.t("action-cancel") }}</button>
+    </div>
+  </form>
+{% endcall %}
+{% endfor %}
 {% endif %}
 {% endblock %}

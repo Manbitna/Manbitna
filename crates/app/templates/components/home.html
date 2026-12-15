@@ -83,7 +83,7 @@
   <ol class="timeline">
     {% if !t.done.is_empty() %}<li class="tl" data-state="done"><span class="tl-dot"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg></span><b>{{ t.done }}</b><p>{{ t.done_detail }}</p></li>{% endif %}
     <li class="tl-now"><span>{{ t.now }}</span></li>
-    {% for r in t.rows %}<li class="tl"{% if loop.first %} data-state="next"{% endif %}><span class="tl-dot"></span><p class="tl-time"><bdi>{{ r.time }}</bdi></p><b>{{ r.title }}</b>{% if !r.detail.is_empty() %}<p>{{ r.detail }}</p>{% endif %}</li>{% endfor %}
+    {% for r in t.rows %}<li class="tl"{% if loop.first %} data-state="next"{% endif %}><span class="tl-dot"></span><p class="tl-time"><bdi>{{ r.time }}</bdi></p><b>{% if !r.href.is_empty() %}<a class="link" data-testid="timeline-session" href="{{ r.href }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</b>{% if !r.detail.is_empty() %}<p>{{ r.detail }}</p>{% endif %}</li>{% endfor %}
     {% if !t.empty.is_empty() %}<li class="tl"><span class="tl-dot"></span><p>{{ t.empty }}</p></li>{% endif %}
   </ol>
 </section>
@@ -103,5 +103,15 @@
     {% endfor %}
   </ul>
   <p class="home-card-foot">{{ g.foot }}</p>
+</section>
+{% endmacro %}
+
+{# The quick tasks of the office home (027 view 1): plain links to flows that exist. `items`: homes::QuickTask. #}
+{% macro quick_tasks(title, items) %}
+<section class="card home-card" data-block="quick-tasks" aria-labelledby="home-quick">
+  <h2 class="home-card-title" id="home-quick">{{ title }}</h2>
+  <ul class="quick-tasks">
+    {% for q in items %}<li><a class="btn" data-variant="secondary" href="{{ q.href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ q.icon }}"/></svg><span class="btn-label">{{ q.label }}</span></a></li>{% endfor %}
+  </ul>
 </section>
 {% endmacro %}

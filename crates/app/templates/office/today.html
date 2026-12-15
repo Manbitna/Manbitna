@@ -1,32 +1,41 @@
 {% extends "layouts/app.html" %}
-{# The office's today (feature 003 US6 T114; web-routes.md "Today"; FR-020): the groups that meet today in time
-   order with room and teacher, the banner of a holiday or a closure, and the sessions that need a teacher (no
-   teacher of record, or a teacher whose stint has ended), each linking to its change dialog. Office only. #}
+{# The office's today (feature 003 US6 T114, redesigned by 027 FR-003, FR-007; screens.md view 2): the
+   actionable warning (overdue registers, or the all-done line), the sessions without a teacher, the counts,
+   and one chronological table of the day's sessions, each opening its one dated page. Below it, the recent
+   entrances (an empty state until the entrance scanner exists). Office only. #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "schedule/_session_row.html" as sr %}
 {% block page %}
-{{ nav::page_header(title, no_actions, "", tr.t("action-back"), date_label) }}
+{{ nav::page_header(title, actions, "", tr.t("action-back"), date_label, false, true) }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
 {% if let Some(b) = banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
 
-<section class="stack" aria-labelledby="today-needs-h" data-testid="needs-teacher-list">
-  <h2 class="t-heading" id="today-needs-h">{{ tr.t("today-needs-teacher") }}</h2>
-  {% if needs.is_empty() %}<p class="t-small" data-testid="needs-none">{{ tr.t("today-needs-none") }}</p>{% endif %}
-  {% call sr::session_table(&needs, tr) %}{% endcall %}
+<section class="stack" aria-label="{{ tr.t("today-summary") }}">
+  <div class="office-summary" data-tone="{{ summary.tone }}" data-testid="overdue-summary" role="status">
+    {% if !summary.count.is_empty() %}<span class="office-summary-count" data-testid="overdue-count">{{ summary.count }}</span>{% else %}<svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}
+    <p class="office-summary-text">{{ summary.text }}</p>
+    {% if !summary.action_href.is_empty() %}<div class="office-summary-actions"><a class="btn" data-variant="primary" data-size="small" href="{{ summary.action_href }}">{{ summary.action_label }}</a></div>{% endif %}
+  </div>
+  {% if let Some(u) = uncovered %}
+  <div class="office-summary" data-tone="{{ u.tone }}" data-testid="uncovered-summary">
+    <span class="office-summary-count">{{ u.count }}</span>
+    <p class="office-summary-text">{{ u.text }}</p>
+    <div class="office-summary-actions"><a class="btn" data-variant="secondary" data-size="small" href="{{ u.action_href }}">{{ u.action_label }}</a></div>
+  </div>
+  {% endif %}
 </section>
 
 <section class="stack" aria-labelledby="today-groups-h" data-testid="today-groups">
   <h2 class="t-heading" id="today-groups-h">{{ tr.t("today-groups") }}</h2>
   <p class="t-small" data-testid="today-counts">{{ counts }}</p>
-  {% if groups.is_empty() %}{{ fb::empty(tr.t("today-empty"), "", "", "", "calendar") }}{% endif %}
-  {% for g in groups %}
-  <section class="stack" data-testid="today-group">
-    <h3 class="t-title">{{ g.label }}</h3>
-    {% call sr::session_table(&g.rows, tr) %}{% endcall %}
-  </section>
-  {% endfor %}
+  {% if rows.is_empty() %}{{ fb::empty(tr.t("today-empty"), "", "", "", "calendar") }}{% endif %}
+  {% call sr::office_table(&rows, tr) %}{% endcall %}
 </section>
-<p><a class="link" href="{{ sessions_href }}">{{ tr.t("today-all-sessions") }}</a></p>
+
+<section class="stack" aria-labelledby="today-recent-h" data-testid="recent-entrances">
+  <h2 class="t-heading" id="today-recent-h">{{ tr.t("today-recent-entrances") }}</h2>
+  <p class="t-small" data-testid="recent-entrances-empty">{{ tr.t("today-recent-entrances-empty") }}</p>
+</section>
 {% endblock %}
