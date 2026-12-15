@@ -195,3 +195,105 @@ At least: two fee schedules, three months of charges for every enrolled student,
 above the limit, approved by the director), one waiver, one opening balance, at least twenty payments
 (most families are paid up, so that overdue is the exception) across cash and transfer, one reversal with a replacement, one unapplied credit and one refund. At
 least three families are overdue on the visit day.
+
+# Receipts milestone (FR-008, FR-009, FR-011)
+
+One migration, `migrations/0072_tuition_receipts.sql` (renumber to the next free number at
+implementation), and `migrations/demo/D008_tuition_receipts.sql`. Same rules as above: `school_id`,
+composite foreign keys, `app.enable_tenant_rls`, restrictive policies, no `UPDATE` or `DELETE` on
+receipt rows. Decisions are in [research R14 to R21](research.md#r14-one-immutable-receipt-per-payment-numbered-inside-the-payments-transaction).
+
+## receipts
+
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid PK | |
+| payment_id | uuid UNIQUE | → payments of kind `payment`. One receipt per payment |
+| number | bigint | ≥ 1, `UNIQUE (school_id, number)`, assigned by `app.tuition_record_payment` under the school's advisory lock (R14). Shown padded to four digits in the school's digits |
+| payer_name | text | the payer's name when issued (the person who paid, even if another payer was billed) |
+| credit_amount | bigint | ≥ 0, unapplied credit created by this payment at issue. `Σ lines + credit_amount = payments.amount` (checked by the function) |
+| identity | jsonb | school name (Arabic and Latin), address, phone, email, logo object key, legal identifiers, digit system, month-name style, currency, minor units, language. Fixed at issue (R15) |
+| backfilled | boolean | true for receipts created by the migration for payments that already existed |
+| issued_by, issued_at | | the payment's creator and time |
+
+## receipt_lines
+
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid PK | |
+| receipt_id | uuid | → receipts |
+| seq | smallint | 1.., unique per receipt, in the order the allocations were made |
+| allocation_id | uuid UNIQUE | → payment_allocations with positive amount on this receipt's payment |
+| student_name | text | the pupil's name when issued |
+| group_name | text NULL | the group of the billed period (R15); NULL when unknown |
+
+Amount, charge description and period come from the allocation and its charge. Allocations made
+after issue (credit applied later, compensating rows on reversal) never add lines.
+
+## receipt_prints
+
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid PK | |
+| receipt_id | uuid | → receipts |
+| kind | `receipt_print_kind` | `original` or `copy` |
+| printed_by | uuid | → memberships |
+| printed_at | timestamptz | |
+
+`UNIQUE (receipt_id) WHERE kind = 'original'`. Guardian downloads are not rows here; they add an
+audit event.
+
+## tuition_settings (change)
+
+New column `legal_identifiers jsonb NOT NULL DEFAULT '[]'`: an array of at most five
+`{"label": …, "value": …}` objects (R19). `UPDATE` is granted on the column for the same policy
+as `approval_limit`. Validated in the function that saves it.
+
+## New enum
+
+`receipt_print_kind`: `original`, `copy`.
+
+## Derived (SQL, `SECURITY INVOKER`, `STABLE`)
+
+### app.tuition_receipt(p_receipt uuid)
+
+One row per line for a receipt the caller may read: the receipt columns, each line with its amount,
+charge description and period, the payment's date, method and reference, and the payment's state:
+`reversed_on` and `replaced_by_number` when a reversal exists. This is the only read behind the
+document, the API and the guardian page.
+
+### app.tuition_receipts_for_payer(p_payer uuid)
+
+The payer's receipts with number, date, amount and state, for the statement and the payer
+account. Row-level security limits the rows.
+
+## State of a receipt
+
+```text
+payment recorded ──▶ receipt issued (number fixed, lines fixed)
+receipt ──(first desk print)──▶ original printed        every later print, view or download: copy
+payment reversed ──▶ receipt unchanged, shown with «ملغى» and the replacement's number
+```
+
+## Changed and new SQL functions (revoked from PUBLIC, granted to `manbitna_app`, in `APP_CALLABLE_FUNCTIONS`)
+
+| Function | Does |
+|---|---|
+| `app.tuition_record_payment` (changed) | also issues the receipt (number, identity, lines) in the same transaction, and returns its id |
+| `app.tuition_issue_receipt(p_payment uuid)` | issues one receipt. Called by the function above and by the backfill. Takes the school lock. Granted because it is `SECURITY INVOKER` and called inside the other function |
+| `app.tuition_print_receipt(p_receipt uuid)` | inserts a `receipt_prints` row and returns `original` or `copy` (R17). Needs `RecordTuition`'s role check |
+| `app.tuition_receipt(p_receipt uuid)`, `app.tuition_receipts_for_payer(p_payer uuid)` | the reads above |
+| `app.tuition_save_legal_identifiers(p_items jsonb)` | validates and saves the identifiers (count and lengths) |
+
+## Audit
+
+- `tuition.receipt.issued`, with the number, in the payment's transaction;
+- `tuition.receipt.printed`, with the number and `original` or `copy`;
+- `tuition.receipt.downloaded`, for a guardian's view or download, with the number;
+- `tuition.settings.updated` also covers the identifiers (old and new).
+
+## Demo content (addition)
+
+The template needs no extra rows: every demo payment has its receipt. Add at least one split
+payment across two siblings with unapplied credit, one receipt whose payment was reversed with a
+replacement, and one school identity with legal identifiers, in `tools/seed/src/demo/tuition.rs`.

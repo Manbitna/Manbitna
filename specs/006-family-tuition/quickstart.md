@@ -55,3 +55,42 @@
 9. **Second school**. In the fixture school with `currency_minor_units = 3` and Arabic-Indic digits,
    enter `1250.5`. It is stored as 1,250,500 minor units and shown with the school's digits and
    currency.
+
+## Receipts milestone (2026-12-15)
+
+Same prerequisites. Extra fixtures: the second fixture school (3 minor units, Arabic-Indic digits,
+its own logo and address), a payer with two children in different groups, and a payer guardian whose
+link ended.
+
+| Check | Command | Proves |
+|---|---|---|
+| Amount in words and formatting | `cargo test -p domain amount_words` | reviewed phrases for 8,500, 9,000, 10,001, 1,250.50, 2 and 200; omission for an unknown currency |
+| Numbering and immutability | `cargo test -p access-tests --test access -- tuition_receipts::` | no gaps across rollbacks and concurrent payments, one receipt per payment, no update or delete, backfill order, original then copy |
+| Access and isolation | `cargo test -p access-tests tuition_receipts` | school B, `can_see_charges` only, other parent, sibling's payer, ended link, teacher who is a guardian, administrator without grant; `APP_CALLABLE_FUNCTIONS` |
+| Pages and API | `cargo test -p app --test tuition_receipts` | the document content, marks, guardian page, `getReceipt` |
+| Print | `npx playwright test tests/e2e/tuition/receipts.spec.ts` | one A5 landscape page, continuation, RTL, monochrome, second school |
+
+### Scenarios
+
+10. **Single month (US2.5)**. Record 8,500 DA on 3 December 2026 against the November charge of a
+    pupil in البراعم 2. Print from the payer account: «حقوق التمدرس لشهر نوفمبر 2026», pupil and
+    group, 8,500 DA in figures and words, payment date in December, one landscape A5 page. The
+    first print has no copy mark. Print again: the same number, marked «نسخة».
+11. **Split payment (US2.2, US2.6)**. Record 9,000 DA with 5,000 DA and 3,500 DA on two siblings'
+    charges: one receipt, each line with its pupil, group and period, 500 DA shown as unapplied
+    credit, total 9,000 DA. Allocate the credit later: the receipt does not change.
+12. **History (US2.7)**. Move the pupil to another group and change the school address. Open a copy:
+    the original group and address. A new payment's receipt shows the new ones.
+13. **Reversal (US4.2)**. Reverse the payment with a replacement: its receipt shows «ملغى» with the
+    replacement's number, the replacement has the next number, and the payer sees both on the
+    statement.
+14. **Access**. The payer opens the receipt from the statement (a copy). The other parent, and a
+    guardian with `can_see_charges` only, get 404, and so does school B's finance officer. End the
+    payer link and reload: 404.
+15. **Numbering**. Two finance officers record payments at the same time and one fails validation:
+    numbers are consecutive. School B's first receipt is number 1.
+16. **Print review (SC-005)**. On a real printer, print the single-month and split receipts in
+    monochrome for each of the two schools, and have Arabic-speaking staff check layout, digits and
+    dates (`checklists/arabic-review.md`).
+17. **Long list**. A payment allocated across ten pupils continues onto a second page with the
+    header and number repeated and the total on the last.

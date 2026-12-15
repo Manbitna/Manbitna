@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Planned (receipts deferred)
+**Status**: Planned (receipts milestone planned 2026-12-15, not built)
 
 **Input**: Converted from `docs/Manbitna-Product-Spec.md` section "Family tuition · الرسوم
 الدراسية", the tuition rows of the illustrative DA table, step 3 of "The day the pilot should
@@ -221,14 +221,14 @@ per day; verify totals and the overdue list.
   siblings if needed; any unallocated amount MUST be held as unapplied credit. The payer's charges
   are those billed to them and those of any child for whom they are a current payer (a charge is
   billed to one payer; a second payer of the same child may pay it).
-- **FR-008** *(deferred 2026-12-10, receipts milestone)*: Each payment MUST produce a receipt with a number that is unique and sequential within
+- **FR-008** *(deferred 2026-12-10, planned in the receipts milestone 2026-12-15)*: Each payment MUST produce a receipt with a number that is unique and sequential within
   the school, the school's name, logo, contact details and configured legal identifiers, the
   payer, the allocations, and amounts in the school's digit style.
-- **FR-009** *(deferred 2026-12-10, receipts milestone)*: Receipts MUST be immutable; a reprint MUST keep the original number and be marked as a
+- **FR-009** *(deferred 2026-12-10, planned in the receipts milestone 2026-12-15)*: Receipts MUST be immutable; a reprint MUST keep the original number and be marked as a
   copy.
 - **FR-010**: Corrections MUST be recorded as a linked reversal (and, if needed, a replacement
   payment or refund) with actor, date and reason; the original remains visible to finance.
-- **FR-011** *(deferred 2026-12-10, receipts milestone)*: Receipts MUST be printable on standard office printers and shareable as a document,
+- **FR-011** *(deferred 2026-12-10, planned in the receipts milestone 2026-12-15)*: Receipts MUST be printable on standard office printers and shareable as a document,
   with correct Arabic RTL layout.
 
 #### Arabic receipt layout (FR-008, FR-009, FR-011)
