@@ -245,11 +245,15 @@ pub struct EntranceReceipt {
 
 /// The operator's authority, from the verified membership and its active grants.
 pub fn operator(req: &Request<'_>) -> domain::attendance::check_in::Operator {
-    let role = req.actor.role;
+    operator_of(&req.actor)
+}
+
+pub fn operator_of(actor: &crate::context::Actor) -> domain::attendance::check_in::Operator {
+    let role = actor.role;
     domain::attendance::check_in::Operator {
         office: role.is_office(),
         teacher: role == Role::Teacher,
-        grant: !matches!(role, Role::Student | Role::Guardian) && req.actor.has_permission(Permission::CardScanning),
+        grant: !matches!(role, Role::Student | Role::Guardian) && actor.has_permission(Permission::CardScanning),
     }
 }
 
@@ -595,4 +599,52 @@ async fn register_readable(
         &[(&session, Type::UUID), (&req.actor.person_id, Type::UUID)],
     ).await?;
     Ok(op.teacher && !rows.is_empty())
+}
+
+/// What the scoped scanner of one register shows: the register's identity and whether it takes scans now.
+pub struct SessionScan {
+    pub place: Place,
+    pub session_date: chrono::NaiveDate,
+    /// Whether a scan is accepted now (020 FR-005 window, the school's switch, not submitted or cancelled).
+    pub open: bool,
+    /// When the scan window opens (the lead minutes before the start).
+    pub opens_at: DateTime<Utc>,
+    pub cancelled: bool,
+    pub submitted: bool,
+    /// When the scan window ends (the later of the end and the cutoff in a daily register).
+    pub closes_at: DateTime<Utc>,
+}
+
+/// The register a caller may scan into, or `None` when they may not: the office, or the teacher of record
+/// (planned or cover). The same authority the scan itself checks, so the page and the write agree.
+pub async fn session_scan(req: &Request<'_>, session_id: Uuid, now: DateTime<Utc>) -> crate::Result<Option<SessionScan>> {
+    let ctx = match registers::load_context(&req.tx, req.actor.membership_id, session_id, now, false).await {
+        Ok(ctx) => ctx,
+        Err(RegisterRefusal::NotFound) => return Ok(None),
+        Err(RegisterRefusal::Db(e)) => return Err(e),
+        Err(_) => return Ok(None),
+    };
+    let allowed = req.actor.role.is_office() || (req.actor.role == Role::Teacher && ctx.is_teacher_of_record);
+    // In a daily register only the anchor session is scanned (the others answer `closed`).
+    let anchored = !matches!(registers::check_session_openable(&ctx), Err(RegisterRefusal::NoRegisterForSession(_)));
+    if !allowed || !anchored {
+        return Ok(None);
+    }
+    let day = ctx.scope == domain::attendance::Scope::Day;
+    Ok(Some(SessionScan {
+        place: Place {
+            session_id,
+            group: ctx.session.group_label.clone(),
+            teacher: None,
+            room: ctx.session.room_name.clone(),
+            starts_at: ctx.starts_at,
+            ends_at: ctx.ends_at,
+        },
+        session_date: ctx.session.session_date,
+        open: ctx.card_scan_open(now),
+        opens_at: ctx.starts_at - chrono::Duration::minutes(i64::from(ctx.check_in_lead_minutes)),
+        cancelled: ctx.session.status == "cancelled",
+        submitted: ctx.register_status == Some(domain::attendance::RegisterStatus::Submitted),
+        closes_at: if day { ctx.due_at.max(ctx.ends_at) } else { ctx.ends_at },
+    }))
 }

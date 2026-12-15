@@ -185,6 +185,8 @@ struct RegisterPage {
     marked_hint: String,
     empty_text: String,
     group_href: String,
+    /// 027: the class scanner of this register, empty unless the caller may scan it now.
+    scan_href: String,
     digits: String,
 }
 
@@ -421,6 +423,7 @@ async fn render_register_page(
         marked_hint: tr.t("register-marked-hint"),
         empty_text: tr.t("register-empty-roster"),
         group_href: school_path(slug, "/teacher/groups"),
+        scan_href: if view.can_scan_cards { crate::web::office::scan::session_href(&req.actor, sid) } else { String::new() },
         digits: req.actor.school.digit_system.clone(),
     };
     let response = render(status, &page, headers)?;

@@ -84,7 +84,7 @@ async fn today_page(auth: Auth, Extension(db): Extension<Db>, Query(query): Quer
         tr,
         shell,
         title: tr.t("today-title"),
-        no_actions: Vec::new(),
+        no_actions: super::scan::entrance_action(actor, tr).into_iter().collect(),
         back_href: String::new(),
         ops_tabs: super::daily_ops_tabs(actor, tr, "today"),
         date_label: fmt.date(date),

@@ -397,3 +397,84 @@ async fn recent_entrances_list_accepted_scans_for_those_who_may_see_them() {
     // Another school sees nothing of this one.
     assert_eq!(recent(Who::NourDirector, "scope=entrance".into()).await.json()["count"], 0);
 }
+
+const SAME: [(&str, &str); 1] = [("sec-fetch-site", "same-origin")];
+
+fn form(scan_id: Uuid, code: &str, chosen: Option<Uuid>) -> String {
+    let mut body = format!("scan_id={scan_id}&code={code}");
+    if let Some(s) = chosen {
+        body.push_str(&format!("&session_id={s}"));
+    }
+    body
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_web_scanner_serves_staff_with_authority_and_nobody_else() {
+    let Some(f) = fixture().await else { return };
+    let session = f.session(f.group, staff::STAFF_SIDR_AMINA).await;
+    let code = f.card();
+    let page = "/s/sidr/director/office/scan";
+
+    // Office: page and a scan; a repeat of the same scan returns the stored result.
+    let shown = f.site.web(Who::Director, Method::GET, page, None).await;
+    assert_eq!(shown.status, StatusCode::OK, "{}", shown.body);
+    assert!(shown.body.contains("/js/scan.js"), "scanner script is loaded");
+    let id = new_id();
+    let first = f.site.web_with(Who::Director, Method::POST, page, &SAME, Some(&form(id, &code, None))).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    assert!(first.body.contains(r#"data-outcome="accepted""#), "{}", first.body);
+    let again = f.site.web_with(Who::Director, Method::POST, page, &SAME, Some(&form(id, &code, None))).await;
+    assert!(again.body.contains(r#"data-outcome="accepted""#), "{}", again.body);
+    assert_eq!(f.marks(session).await, 1);
+
+    // Anything that is not a card is a result, not an error.
+    let bad = f.site.web_with(Who::Director, Method::POST, page, &SAME, Some(&form(new_id(), "not-a-card", None))).await;
+    assert!(bad.body.contains(r#"data-outcome="invalid""#), "{}", bad.body);
+
+    // A malformed form is a validation failure.
+    let broken = f.site.web_with(Who::Director, Method::POST, page, &SAME, Some("code=")).await;
+    assert!(broken.status.is_client_error(), "{}", broken.status);
+
+    // The recent list is a fragment.
+    let recent = f.site.web(Who::Director, Method::GET, &format!("{page}/recent"), None).await;
+    assert_eq!(recent.status, StatusCode::OK);
+
+    // Pupils and guardians never reach it, and a teacher reaches the pupil only through the register they teach.
+    assert_eq!(f.site.web(Who::Omar, Method::GET, "/s/sidr/student/office/scan", None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(f.site.web_with(Who::AminaGuardian, Method::POST, "/s/sidr/guardian/office/scan", &SAME, Some(&form(new_id(), &code, None))).await.status, StatusCode::NOT_FOUND);
+
+    // Reception without a grant: 404; with one: the page and the scan, but no session scanner.
+    f.make_reception().await;
+    let desk = "/s/sidr/finance_officer/office/scan";
+    assert_eq!(f.site.web(Who::DeskAdmin, Method::GET, desk, None).await.status, StatusCode::NOT_FOUND);
+    f.grant_scanning("NULL").await;
+    assert_eq!(f.site.web(Who::DeskAdmin, Method::GET, desk, None).await.status, StatusCode::OK);
+    let sess = format!("/s/sidr/finance_officer/sessions/{session}/scan");
+    assert_eq!(f.site.web(Who::DeskAdmin, Method::GET, &sess, None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(f.site.web_with(Who::DeskAdmin, Method::POST, &sess, &SAME, Some(&form(new_id(), &code, None))).await.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_web_session_scanner_is_for_office_and_the_teacher_of_record() {
+    let Some(f) = fixture().await else { return };
+    let mine = f.session(f.group, staff::STAFF_SIDR_AMINA).await;
+    let theirs = f.session(f.other, staff::STAFF_SIDR_SAID).await;
+    let code = f.card();
+
+    let own = f.site.web(Who::Amina, Method::GET, &format!("/s/sidr/teacher/sessions/{mine}/scan"), None).await;
+    assert_eq!(own.status, StatusCode::OK, "{}", own.body);
+    let posted = f.site.web_with(Who::Amina, Method::POST, &format!("/s/sidr/teacher/sessions/{mine}/scan"), &SAME, Some(&form(new_id(), &code, None))).await;
+    assert!(posted.body.contains(r#"data-outcome="accepted""#), "{}", posted.body);
+    assert_eq!(f.marks(mine).await, 1);
+
+    // Another teacher's register is not hers to scan into.
+    let other = format!("/s/sidr/teacher/sessions/{theirs}/scan");
+    assert_eq!(f.site.web(Who::Amina, Method::GET, &other, None).await.status, StatusCode::NOT_FOUND);
+    let refused = f.site.web_with(Who::Amina, Method::POST, &other, &SAME, Some(&form(new_id(), &code, None))).await;
+    assert!(!refused.body.contains(r#"data-outcome="accepted""#), "{}", refused.body);
+    assert_eq!(f.marks(theirs).await, 0);
+
+    // Office can scan into any register.
+    let office = f.site.web(Who::Director, Method::GET, &format!("/s/sidr/director/sessions/{theirs}/scan"), None).await;
+    assert_eq!(office.status, StatusCode::OK, "{}", office.body);
+}

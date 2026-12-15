@@ -1,0 +1,37 @@
+{% extends "layouts/app.html" %}
+{# The card scanners (027 FR-014–FR-023; screens.md view 11). One page for the entrance (the register is found
+   from the card) and for one class (scoped to its register). The camera starts on a button, never on load
+   (FR-017). `static/js/scan.js` finds the QR in the camera frame and posts only its text; the result comes
+   back as the fragment of scan_result.html and is announced politely without moving focus. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page_head %}<link rel="stylesheet" href="/css/scan.css"><script nonce="{{ layout.nonce }}" src="/js/scan.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle) }}
+
+<section class="scan stack" data-scan data-post="{{ post_href }}" data-t-offline="{{ tr.t("scan-offline") }}" data-t-pending="{{ tr.t("scan-pending") }}" data-t-denied="{{ tr.t("scan-denied") }}" data-t-unsupported="{{ tr.t("scan-unsupported") }}" data-t-busy="{{ tr.t("scan-busy") }}" data-t-ready="{{ tr.t("scan-ready") }}" data-t-stopped="{{ tr.t("scan-stopped") }}" data-t-retry="{{ tr.t("scan-retry") }}" data-testid="scan-page">
+  {% if !blocked.is_empty() %}
+  <div data-testid="scan-blocked">{{ fb::banner("info", blocked) }}</div>
+  {% if !manual_href.is_empty() %}<p><a class="btn" data-variant="secondary" href="{{ manual_href }}">{{ manual_label }}</a></p>{% endif %}
+  {% else %}
+  <p class="scan-status t-small" data-scan-status role="status"><span data-scan-online>{{ tr.t("scan-online") }}</span></p>
+  <div class="scan-frame" data-scan-frame hidden>
+    <video class="scan-video" data-scan-video playsinline muted></video>
+    <span class="scan-guide" aria-hidden="true"></span>
+  </div>
+  <p class="scan-hint t-small" data-scan-hint hidden>{{ tr.t("scan-frame-hint") }}</p>
+  <div class="scan-controls">
+    <button type="button" class="btn" data-variant="primary" data-scan-start>{{ tr.t("scan-start") }}</button>
+    <button type="button" class="btn" data-variant="secondary" data-scan-stop hidden>{{ tr.t("scan-stop") }}</button>
+    <label class="scan-camera t-small" data-scan-camera-wrap hidden>{{ tr.t("scan-camera-label") }} <select data-scan-camera></select></label>
+    <label class="scan-sound t-small"><input type="checkbox" data-scan-sound> {{ tr.t("scan-sound") }}</label>
+  </div>
+  <noscript><p class="t-small">{{ tr.t("scan-unsupported") }}</p></noscript>
+  <div class="scan-result-slot" data-scan-result aria-live="polite" aria-atomic="true" data-testid="scan-result"></div>
+  {% endif %}
+</section>
+
+<section class="stack" aria-labelledby="scan-recent-h" id="scan-recent" hx-get="{{ recent_href }}" hx-trigger="scan-accepted from:body" hx-swap="innerHTML" data-testid="scan-recent">
+  {% include "office/scan_recent.html" %}
+</section>
+{% endblock %}
