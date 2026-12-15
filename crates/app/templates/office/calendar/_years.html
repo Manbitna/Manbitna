@@ -42,14 +42,15 @@
     </table></div>
     {% endif %}
     {% if manage %}
-    <details class="sched-edit of-pad"{% if y.add_term.open %} open{% endif %}>
-      <summary class="t-small">{{ tr.t("calendar-term-add") }}</summary>
-      {% call forms::range_form(y.add_term, date_cfg, tr, tr.t("action-add")) %}{% endcall %}
-    </details>
+    <p class="of-pad"><a class="link" href="#{{ y.term_sheet }}" data-sheet-open>{{ tr.t("calendar-term-add") }}</a></p>
+    {% call fb::sheet(y.term_sheet, tr.t("calendar-term-add"), tr.t("action-close"), "action", y.add_term.open, sheet_close_href) %}
+      {% call forms::range_form(y.add_term, date_cfg, tr, tr.t("action-add"), true, sheet_close_href) %}{% endcall %}
+    {% endcall %}
     {% endif %}
   </article>
   {% endfor %}
   {% if manage %}
+  <p><a class="link" href="#new-year" data-sheet-open data-testid="year-add-link">{{ tr.t("calendar-year-add") }}</a></p>
   {% call fb::sheet("new-year", tr.t("calendar-year-add"), tr.t("action-close"), "action", new_year.open, sheet_close_href) %}
     {% call forms::range_form(new_year, date_cfg, tr, tr.t("action-add"), true, sheet_close_href) %}{% endcall %}
   {% endcall %}

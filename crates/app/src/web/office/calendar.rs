@@ -149,6 +149,8 @@ pub struct YearView {
     pub label: String,
     pub range: String,
     pub state_label: String,
+    pub current: bool,
+    pub term_sheet: String,
     pub edit: FormState,
     pub terms: Vec<TermView>,
     pub add_term: FormState,
@@ -162,6 +164,8 @@ pub struct ExceptionView {
     pub kind: String,
     pub label: String,
     pub range: String,
+    pub start: String,
+    pub end: String,
     pub programme: String,
     pub draft: bool,
     pub status_label: String,
@@ -339,6 +343,8 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
                 label: y.label.clone(),
                 range: range_text(tr, &fmt, y.starts_on, y.ends_on),
                 state_label: tr.t(&format!("calendar-state-{}", state_of(y.starts_on, y.ends_on))),
+                current: state_of(y.starts_on, y.ends_on) == "current",
+                term_sheet: format!("new-term-{}", years_view.len()),
                 edit,
                 terms: own
                     .iter()
@@ -445,11 +451,13 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
         shell,
         title: tr.t("calendar-title"),
         no_actions: if manage {
+            // The header names the tab: a term on the years tab (of the current year), a holiday on closures, a programme, a room.
             let (id, key) = match view.tab {
-                "years" => ("new-year", "calendar-year-add"),
-                "exceptions" => ("new-exception", "calendar-exception-add"),
-                "programmes" => ("new-programme", "calendar-programme-add"),
-                _ => ("new-room", "calendar-room-add"),
+                "years" if years_view.is_empty() => ("new-year".to_string(), "calendar-year-add"),
+                "years" => (years_view[years_view.iter().position(|y| y.current).unwrap_or(0)].term_sheet.clone(), "calendar-term-add"),
+                "exceptions" => ("new-exception".to_string(), "calendar-exception-add"),
+                "programmes" => ("new-programme".to_string(), "calendar-programme-add"),
+                _ => ("new-room".to_string(), "calendar-room-add"),
             };
             vec![HeaderAction { href: format!("#{id}"), icon: "plus".into(), label: tr.t(key) }]
         } else { Vec::new() },
@@ -507,6 +515,8 @@ fn exception_view(
         kind: tr.t(&format!("calendar-kind-{}", e.kind)),
         label: e.label.clone(),
         range: range_text(tr, fmt, e.starts_on, e.ends_on),
+        start: fmt.date(e.starts_on),
+        end: fmt.date(inclusive_end(e.ends_on)),
         programme: programme.to_string(),
         draft,
         status_label: tr.t(&format!("calendar-status-{}", e.status)),

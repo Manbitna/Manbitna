@@ -1,0 +1,23 @@
+{% extends "layouts/app.html" %}
+{# The review step of a transfer or the end of a membership (027 FR-024; screens.md view 6): who, which group or
+   groups, from which date, what it changes; "back" changes nothing, "confirm" posts what was typed with
+   `confirmed=1`. #}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+<div class="of-page">
+{{ nav::page_header(title, no_actions, "", tr.t("action-back"), "", false, true) }}
+<section class="of-panel of-pad stack" aria-labelledby="review-h" data-testid="enrolment-review">
+  <h2 class="t-heading" id="review-h">{{ tr.t("groups-review-title") }}</h2>
+  <dl class="of-facts">
+    {% for r in rows %}<div><dt>{{ r.0 }}</dt><dd><bdi>{{ r.1 }}</bdi></dd></div>{% endfor %}
+  </dl>
+  <p data-testid="review-effect">{{ effect }}</p>
+  <form method="post" action="{{ action }}" class="of-actions">
+    {% for f in fields %}<input type="hidden" name="{{ f.0 }}" value="{{ f.1 }}">{% endfor %}
+    <input type="hidden" name="confirmed" value="1">
+    <a class="btn" data-variant="secondary" href="{{ back_href }}" data-testid="review-back">{{ tr.t("groups-review-back") }}</a>
+    <button class="btn" data-variant="{{ variant }}" type="submit" data-testid="review-confirm">{{ confirm_label }}</button>
+  </form>
+</section>
+</div>
+{% endblock %}

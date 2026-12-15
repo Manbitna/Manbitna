@@ -390,6 +390,7 @@ struct Choice {
 }
 
 struct Summary {
+    title: String,
     school: String,
     audience: String,
     body: String,
@@ -530,6 +531,7 @@ async fn compose_page(
         command: uuid_v7((cfg.now_ms)()),
         publish_key: uuid_v7((cfg.now_ms)()),
         summary: summary.map(|p| Summary {
+            title: draft_body.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().chars().take(80).collect(),
             school: req.actor.school.name_ar.clone(),
             audience: audience_label.clone(),
             body: draft_body.clone(),

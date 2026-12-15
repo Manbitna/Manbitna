@@ -9,15 +9,17 @@
   <h2 class="t-heading" id="exceptions-h">{{ tr.t("calendar-tab-exceptions") }}</h2>
   <p class="t-small">{{ tr.t("calendar-exceptions-help") }}</p>
   {% if exceptions.is_empty() %}{{ fb::empty(tr.t("sched-empty-exceptions"), "", "", "", "calendar-days") }}{% endif %}
-  <ul class="sched-rows">
+  {% if !exceptions.is_empty() %}
+  <div class="of-panel"><div class="table-responsive-wrap"><table class="table table-responsive">
+    <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("calendar-first-day") }}</th><th scope="col">{{ tr.t("calendar-last-day") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
+    <tbody>
     {% for e in exceptions %}
-    <li class="sched-row" data-testid="exception" data-status="{% if e.draft %}draft{% else %}published{% endif %}">
-      <div class="sched-row-main">
-        <span class="row-primary">{{ e.label }}</span>
-        <span class="row-secondary sched-range">{{ e.range }}</span>
-        <span class="row-secondary">{{ e.kind }} · {{ e.programme }}</span>
-      </div>
-      {% if e.draft %}{{ content::status("neutral", e.status_label) }}{% else %}{{ content::status("present", e.status_label) }}{% endif %}
+    <tr data-testid="exception" data-status="{% if e.draft %}draft{% else %}published{% endif %}">
+      <td><span class="row-primary">{{ e.label }}</span><span class="cell-sub">{{ e.kind }} · {{ e.programme }}</span></td>
+      <td data-label="{{ tr.t("calendar-first-day") }}"><span class="sched-range">{{ e.start }}</span></td>
+      <td data-label="{{ tr.t("calendar-last-day") }}">{{ e.end }}</td>
+      <td data-label="{{ tr.t("ui-col-status") }}">{% if e.draft %}{{ content::status("neutral", e.status_label) }}{% else %}{{ content::status("present", e.status_label) }}{% endif %}</td>
+      <td data-label="{{ tr.t("ui-col-actions") }}">
       {% if let Some(edit) = e.edit %}
       <details class="sched-edit"{% if edit.open %} open{% endif %}>
         <summary class="t-small">{{ tr.t("action-edit") }}</summary>
@@ -33,9 +35,12 @@
         {{ fb::dialog(e.withdraw_id, tr.t("changes-exception-withdraw-title"), tr.t("changes-exception-withdraw-body"), tr.t("changes-exception-withdraw"), tr.t("action-cancel"), e.withdraw_action, true, tr.t("field-reason-required"), tr.t("sched-reason-hint"), true) }}
       </details>
       {% endif %}
-    </li>
+      </td>
+    </tr>
     {% endfor %}
-  </ul>
+    </tbody>
+  </table></div></div>
+  {% endif %}
   {% if manage %}
   {% call fb::sheet("new-exception", tr.t("calendar-exception-add"), tr.t("action-close"), "action", new_exception.open, sheet_close_href) %}
     {% call forms::exception_form(new_exception, date_cfg, tr, kinds, programme_choices, tr.t("calendar-exception-draft"), true, sheet_close_href) %}{% endcall %}

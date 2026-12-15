@@ -23,7 +23,7 @@ async function expectWeek(page: Page) {
   await expect(page.getByTestId('subject-week')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   // 013: a week is the grid, never a day-by-day list.
-  await expect(page.locator('table.wg')).toHaveCount(1);
+  await expect(page.locator('table.wg, table.of-week')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), 'no horizontal scroll').toBe(false);
 }
 
@@ -124,8 +124,8 @@ test('the office switches a group week to a draft and back', async ({ browser, b
       await addSlot(page, editor, { group: FIRST_A, day: '3', start: '12:00', end: '13:00' });
       await expect(page.locator('.banner').first()).toContainText('أُضيفت الحصة');
 
-      const sunday = page.locator('.wg-col[data-weekday="7"] [data-testid=session-row]');
-      const wednesday = page.locator('.wg-col[data-weekday="3"] [data-testid=session-row]');
+      const sunday = page.locator('.wg-col[data-weekday="7"] [data-testid=session-row], td[data-weekday="7"] [data-testid=session-row]');
+      const wednesday = page.locator('.wg-col[data-weekday="3"] [data-testid=session-row], td[data-weekday="3"] [data-testid=session-row]');
       await page.goto(`${GROUPS}/${FIRST_A}/timetable?week=${week}`);
       await expect(sunday).not.toHaveCount(0);
       // The in-force view shows the group's teacher, never a draft's name.
@@ -160,7 +160,7 @@ test('a teacher opens her group from a session and a pupil from the roster, and 
   expect(group, 'a session links to its group').not.toBe('');
   expect(group).toContain('week=');
   await page.goto(group);
-  await expect(page.locator('table.wg')).toHaveCount(1);
+  await expect(page.locator('table.wg, table.of-week')).toHaveCount(1);
   // Teacher and room names are never links for a teacher.
   await expect(page.locator('a.wg-subject[href*="/office/"]')).toHaveCount(0);
 

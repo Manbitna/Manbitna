@@ -3284,3 +3284,21 @@ groups-back-to-group = Back to the group
 
 # threads empty (US4) (feature 027)
 inbox-empty-threads-hint = Private conversations with families and staff appear here. Start one from a student record or by replying to a notice.
+
+# group week view 7 (feature 027)
+schedule-week-prev-label = Previous week
+schedule-week-this-label = This week
+schedule-week-next-label = Next week
+
+# membership review (US4) (feature 027)
+groups-review-title = Review before confirming
+groups-review-pupil = Pupil
+groups-review-group = Group
+groups-review-back = Back
+groups-review-confirm-transfer = Confirm transfer
+groups-review-confirm-end = Confirm end of membership
+groups-review-transfer-effect = Membership in { $from } ends and membership in { $to } starts on { $date }. Other groups stay as they are and the earlier record is kept.
+groups-review-end-effect = Membership in { $group } ends on { $date }. The earlier record is kept.
+
+# compose title (US4) (feature 027)
+inbox-title-hint = The first line of the text is the notice’s title in the review.

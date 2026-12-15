@@ -8,6 +8,7 @@
 {% if let Some(p) = summary %}
 <section class="of-panel of-pad stack" aria-labelledby="inbox-preview-title" data-testid="inbox-preview">
   <h2 class="t-heading" id="inbox-preview-title">{{ tr.t("inbox-review-title") }}</h2>
+  <h3 class="t-title" data-testid="inbox-preview-title" dir="auto">{{ p.title }}</h3>
   <dl class="of-facts">
     <div><dt>{{ tr.t("inbox-audience") }}</dt><dd><bdi>{{ p.audience }}</bdi></dd></div>
     <div><dt>{{ tr.t("inbox-school") }}</dt><dd><bdi>{{ p.school }}</bdi></dd></div>
@@ -31,7 +32,8 @@
   <input type="hidden" name="revision" value="{{ draft.revision }}">
   <div class="field">
     <label class="field-label" for="inbox-body">{{ tr.t("inbox-body") }}</label>
-    <div class="field-wrap"><textarea class="field-input" id="inbox-body" name="body" dir="auto" rows="6">{{ draft.content.body }}</textarea></div>
+    <div class="field-wrap"><textarea class="field-input" id="inbox-body" name="body" dir="auto" rows="6" aria-describedby="inbox-title-hint">{{ draft.content.body }}</textarea></div>
+    <p class="t-small" id="inbox-title-hint">{{ tr.t("inbox-title-hint") }}</p>
   </div>
   <div class="field" data-inbox-mode-fallback>
     <label class="field-label" for="inbox-mode">{{ tr.t("inbox-audience") }}</label>

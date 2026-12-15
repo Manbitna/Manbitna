@@ -31,7 +31,7 @@ test.describe('027: session links from the office pages', () => {
     await page.goto(`${ROOT}/office/groups`);
     const group = await page.locator('a[href*="/office/groups/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!).find((h) => /groups\/[0-9a-f-]{36}$/.test(h)));
     await page.goto(`${group}/timetable`);
-    await collect('group week', '.wg-wrap a[href*="/sessions/"]');
+    await collect('group week', '[data-testid=session-row] a[href*="/register"]');
 
     await page.goto(`${ROOT}/office/today`);
     await collect('today', '[data-testid=session-open]');

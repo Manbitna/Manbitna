@@ -902,6 +902,23 @@ async fn end_enrolment(auth: Auth, Path(params): Path<HashMap<String, String>>, 
     let key = format!("mend-{id}");
     let form = Form::parse(&body).scoped(&format!("{key}_"));
     let input = EndForm { effective_on: form.text("effective_on"), reason: form.text("reason") };
+    if Form::parse(&body).get("confirmed").is_none() {
+        if let (Ok(date), false) = (domain::calendar::parse_date(&input.effective_on), input.reason.trim().is_empty()) {
+            let d = groups::load(&req, group, None).await.map_err(|e| load_problem(e, &auth))?;
+            if let Some(e) = d.history.iter().find(|e| e.id == id) {
+                let tr = crate::page::translator_for_actor(&req.actor);
+                let fmt = SchoolFormat::new(&req.actor.school, tr);
+                let rows = vec![
+                    (tr.t("groups-review-pupil"), e.student_name.clone()),
+                    (tr.t("groups-review-group"), d.group.label.clone()),
+                    (tr.t("groups-end-from"), fmt.date(date)),
+                    (tr.t("field-reason-required"), input.reason.clone()),
+                ];
+                let effect = tr.t_args("groups-review-end-effect", &Args::new().str("group", d.group.label.clone()).str("date", fmt.date(date)));
+                return review(&auth, &req, "groups-membership-end", rows, effect, format!("{}/enrolments/{id}/end", office_root(&req.actor)), &Form::parse(&body), group_path(&req.actor, group), "groups-review-confirm-end", "danger").await;
+            }
+        }
+    }
     match groups::end_enrolment(&req, id, &input).await {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
@@ -912,6 +929,45 @@ async fn end_enrolment(auth: Auth, Path(params): Path<HashMap<String, String>>, 
             refuse(&auth, &mut conn, failed, Back::Group { id: group, on: None }, Typed { key, form, errors: BTreeMap::new() }).await
         }
     }
+}
+
+#[derive(Template)]
+#[template(path = "office/enrolment_review.html")]
+struct ReviewPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    rows: Vec<(String, String)>,
+    effect: String,
+    action: String,
+    fields: Vec<(String, String)>,
+    back_href: String,
+    confirm_label: String,
+    variant: &'static str,
+}
+
+/// The review before a transfer or an ended membership is written: the pupil, the group or groups, the effective
+/// date and what changes. Nothing is written here; "confirm" posts the same fields again with `confirmed=1`.
+#[allow(clippy::too_many_arguments)]
+async fn review(auth: &Auth, req: &Request<'_>, title_key: &str, rows: Vec<(String, String)>, effect: String, action: String, raw: &Form, back_href: String, confirm_key: &str, variant: &'static str) -> Result<Response, Problem> {
+    let (tr, layout, shell) = chrome(req, auth, &crate::page::translator_for_actor(&req.actor).t(title_key)).await?;
+    let page = ReviewPage {
+        layout,
+        tr,
+        shell,
+        title: tr.t(title_key),
+        no_actions: Vec::new(),
+        rows,
+        effect,
+        action,
+        fields: raw.pairs().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+        back_href,
+        confirm_label: tr.t(confirm_key),
+        variant,
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1030,6 +1086,29 @@ async fn transfer(auth: Auth, State(config): State<Config>, Extension(db): Exten
     let (Ok(student), Ok(from)) = (Uuid::parse_str(&input.student_id), Uuid::parse_str(&input.from_group_id)) else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
+    // The review comes first when what was typed is complete; an incomplete form falls through to its field errors.
+    if Form::parse(&body).get("confirmed").is_none() {
+        if let (Ok(to), Ok(date), false) = (Uuid::parse_str(&input.to_group_id), domain::calendar::parse_date(&input.effective_on), input.reason.trim().is_empty()) {
+            let today = db::groups::today(&req).await.map_err(db_problem(&auth))?;
+            let record = db::students::get(&req.tx, student).await.map_err(db_problem(&auth))?;
+            let (source, target) = (db::groups::get(&req.tx, from, today).await.map_err(db_problem(&auth))?, db::groups::get(&req.tx, to, today).await.map_err(db_problem(&auth))?);
+            if let (Some(record), Some(source), Some(target)) = (record, source, target) {
+                let tr = crate::page::translator_for_actor(&req.actor);
+                let fmt = SchoolFormat::new(&req.actor.school, tr);
+                let name = crate::page::display_name(record.name_ar.as_deref(), record.name_latin.as_deref());
+                let rows = vec![
+                    (tr.t("groups-review-pupil"), name),
+                    (tr.t("groups-transfer-from"), source.label.clone()),
+                    (tr.t("groups-transfer-to"), target.label.clone()),
+                    (tr.t("groups-transfer-date"), fmt.date(date)),
+                    (tr.t("field-reason-required"), input.reason.clone()),
+                ];
+                let effect = tr.t_args("groups-review-transfer-effect", &Args::new().str("from", source.label.clone()).str("to", target.label.clone()).str("date", fmt.date(date)));
+                let back = group_path(&req.actor, from);
+                return review(&auth, &req, "groups-transfer-title", rows, effect, format!("{}/enrolments/transfer", office_root(&req.actor)), &Form::parse(&body), back, "groups-review-confirm-transfer", "primary").await;
+            }
+        }
+    }
     match groups::transfer(&req, uuid_v7((config.now_ms)()), &input).await {
         Ok(enrolment) => {
             req.commit().await.map_err(|e| auth.internal(e))?;

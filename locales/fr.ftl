@@ -3284,3 +3284,21 @@ groups-back-to-group = Retour au groupe
 
 # threads empty (US4) (feature 027)
 inbox-empty-threads-hint = Les conversations privées avec les familles et l’équipe apparaissent ici. On en ouvre une depuis la fiche d’un élève ou en réponse à une annonce.
+
+# group week view 7 (feature 027)
+schedule-week-prev-label = Semaine précédente
+schedule-week-this-label = Cette semaine
+schedule-week-next-label = Semaine suivante
+
+# membership review (US4) (feature 027)
+groups-review-title = Vérification avant confirmation
+groups-review-pupil = Élève
+groups-review-group = Groupe
+groups-review-back = Retour
+groups-review-confirm-transfer = Confirmer le transfert
+groups-review-confirm-end = Confirmer la fin de l’adhésion
+groups-review-transfer-effect = Son adhésion à { $from } prend fin et celle de { $to } commence le { $date }. Ses autres groupes ne changent pas et l’historique est conservé.
+groups-review-end-effect = L’adhésion à { $group } prend fin le { $date }. L’historique reste conservé.
+
+# compose title (US4) (feature 027)
+inbox-title-hint = La première ligne du texte sert de titre à la vérification.

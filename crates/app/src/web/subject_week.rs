@@ -99,6 +99,30 @@ pub struct SubjectWeekPage {
     /// A group's week that holds today has no class today (027 FR-006).
     pub today_empty: bool,
     pub grid: WeekGrid,
+    /// A group's published week laid out as the mockup's view 7 (027): occupied intervals only.
+    pub group_week: Option<GroupWeek>,
+}
+
+pub struct GroupWeekRow {
+    pub time: String,
+    pub cells: Vec<Vec<GroupLesson>>,
+}
+
+pub struct GroupLesson {
+    pub time: String,
+    pub room: String,
+    pub room_href: Option<String>,
+    pub teacher: String,
+    pub teacher_href: Option<String>,
+    pub href: String,
+    pub cancelled: bool,
+}
+
+pub struct GroupWeek {
+    pub days: Vec<crate::web::office::timetable::OverviewDay>,
+    pub rows: Vec<GroupWeekRow>,
+    pub nav: crate::ui::WeekNav,
+    pub range: String,
 }
 
 /// The same answer for an unknown subject and a refused one (FR-012).
@@ -286,12 +310,49 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, query
     // 027 view 7: a group's week names its teacher and returns to the group with a labelled button, not an arrow.
     let (subtitle, no_actions, back_href) = if matches!(subject, Subject::Group(_)) {
         let teacher = views.iter().find(|v| !v.is_holiday()).and_then(|v| v.teacher_name.clone()).unwrap_or_default();
-        let subtitle = if subtitle.is_empty() { teacher } else { subtitle };
+        let year = match subject {
+            Subject::Group(id) => db::groups::get(&req.tx, id, today).await.map_err(|e| auth.internal(e))?.map(|g| g.period_label()).unwrap_or_default(),
+            _ => String::new(),
+        };
+        let subtitle = if !subtitle.is_empty() { subtitle } else if year.is_empty() { teacher } else if teacher.is_empty() { year } else { format!("{teacher} · {year}") };
         (subtitle, vec![HeaderAction { href: back_href, icon: "arrow-right".into(), label: tr.t("groups-back-to-group") }], String::new())
     } else {
         (subtitle, Vec::new(), back_href)
     };
-    let page = SubjectWeekPage { layout, tr, shell, title, subtitle, no_actions, back_href, versions, inactive: !heading.active, empty, today_empty, grid };
+    let group_week = if matches!(subject, Subject::Group(_)) && draft.is_none() {
+        use crate::web::office::timetable::{day_name, occupied_intervals, span, OverviewDay};
+        let real: Vec<&SessionView> = views.iter().filter(|v| !v.is_holiday()).collect();
+        let order = WeekGrid::weekdays(&actor.school.weekend_days);
+        let dates: Vec<chrono::NaiveDate> = (0..7).map(|i| w.from + chrono::Duration::days(i)).collect();
+        let days = order.iter().zip(&dates).enumerate().map(|(i, (d, date))| OverviewDay {
+            weekday: *d,
+            name: day_name(tr, *d),
+            date: fmt.date(*date),
+            reason: calendar.get(i).map(|c| c.exceptions.iter().map(|e| e.name.clone()).collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
+            is_today: *date == w.today,
+        }).collect();
+        let mut spans: Vec<_> = real.iter().map(|v| (v.start, v.end)).collect();
+        let rows = occupied_intervals(&mut spans).into_iter().map(|(start, end)| GroupWeekRow {
+            time: span(&fmt, start, end),
+            cells: dates.iter().map(|date| real.iter().filter(|v| v.date == *date && v.start >= start && v.start < end).map(|v| {
+                let cell = links.cell(subject, v, w.from, &here);
+                let link_of = |n: Option<&Name>| match n { Some(Name::Link(h)) => Some(h.clone()), _ => None };
+                GroupLesson {
+                    time: span(&fmt, v.start, v.end),
+                    room: v.room_name.clone().unwrap_or_default(),
+                    room_href: link_of(cell.subjects.as_ref().map(|l| &l.room)),
+                    teacher: v.teacher_name.clone().unwrap_or_default(),
+                    teacher_href: link_of(cell.subjects.as_ref().map(|l| &l.teacher)),
+                    href: cell.primary,
+                    cancelled: v.status == "cancelled",
+                }
+            }).collect()).collect(),
+        }).collect();
+        Some(GroupWeek { days, rows, nav: grid.week.clone().unwrap_or_default(), range: grid.week.as_ref().map(|n| n.label.clone()).unwrap_or_else(|| format!("{} – {}", fmt.date(w.from), fmt.date(w.to))) })
+    } else {
+        None
+    };
+    let page = SubjectWeekPage { layout, tr, shell, title, subtitle, no_actions, back_href, versions, inactive: !heading.active, empty, today_empty, grid, group_week };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 

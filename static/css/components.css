@@ -4182,6 +4182,8 @@ margin: 0;
 .of-link-row small{display:block;color:var(--mb-fg2)}
 .of-year-head{padding:var(--mb-space-4) var(--mb-space-4) 0}
 .of-year-head h3 .t-small{margin-inline-start:var(--mb-space-2);color:var(--mb-fg2)}
+.of-week td .of-lesson{display:block;margin-bottom:var(--mb-space-2)}
+.of-week td .of-lesson small{display:block;color:var(--mb-fg2)}
 .sched-item {
 padding: var(--mb-space-4);
 border: var(--mb-hair) solid var(--mb-line);

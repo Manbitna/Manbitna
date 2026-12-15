@@ -7,14 +7,16 @@
 <section class="stack" aria-labelledby="rooms-h">
   <h2 class="t-heading" id="rooms-h">{{ tr.t("calendar-tab-rooms") }}</h2>
   {% if rooms.is_empty() %}{{ fb::empty(tr.t("sched-empty-rooms"), "", "", "", "school") }}{% endif %}
-  <ul class="sched-rows">
+  {% if !rooms.is_empty() %}
+  <div class="of-panel"><div class="table-responsive-wrap"><table class="table table-responsive">
+    <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
+    <tbody>
     {% for r in rooms %}
-    <li class="sched-row" data-testid="room" data-state="{% if r.archived %}archived{% else %}active{% endif %}">
-      <div class="sched-row-main">
-        {% if r.href.is_empty() %}<span class="row-primary">{{ r.name }}</span>{% else %}<a class="row-primary" href="{{ r.href }}" data-testid="room-week">{{ r.name }}</a>{% endif %}
-        {% if !r.campus.is_empty() %}<span class="row-secondary">{{ r.campus }}</span>{% endif %}
-      </div>
-      {% if r.archived %}{{ content::status("neutral", tr.t("calendar-room-archived")) }}{% endif %}
+    <tr data-testid="room" data-state="{% if r.archived %}archived{% else %}active{% endif %}">
+      <td>{% if r.href.is_empty() %}<span class="row-primary">{{ r.name }}</span>{% else %}<a class="row-primary" href="{{ r.href }}" data-testid="room-week">{{ r.name }}</a>{% endif %}
+        {% if r.archived %} {{ content::status("neutral", tr.t("calendar-room-archived")) }}{% endif %}
+        {% if !r.campus.is_empty() %}<span class="cell-sub">{{ r.campus }}</span>{% endif %}</td>
+      <td data-label="{{ tr.t("ui-col-actions") }}">
       {% if let Some(edit) = r.edit %}
       <details class="sched-edit"{% if edit.open %} open{% endif %}>
         <summary class="t-small">{{ tr.t("action-edit") }}</summary>
@@ -22,9 +24,12 @@
         <form method="post" action="{{ r.archive_action }}">{% call actions::button(tr.t("action-archive"), "secondary", "submit") %}{% endcall %}</form>
       </details>
       {% endif %}
-    </li>
+      </td>
+    </tr>
     {% endfor %}
-  </ul>
+    </tbody>
+  </table></div></div>
+  {% endif %}
   {% if manage %}
   {% call fb::sheet("new-room", tr.t("calendar-room-add"), tr.t("action-close"), "action", new_room.open, sheet_close_href) %}
     {% call forms::room_form(new_room, tr, campus_choices, has_campuses, tr.t("action-add"), true, sheet_close_href) %}{% endcall %}

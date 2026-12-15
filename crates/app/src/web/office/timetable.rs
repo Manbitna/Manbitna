@@ -166,7 +166,7 @@ fn clock(fmt: &SchoolFormat, t: chrono::NaiveTime) -> String {
     fmt.digits(&domain::timetable::format_time(t))
 }
 
-fn span(fmt: &SchoolFormat, s: chrono::NaiveTime, e: chrono::NaiveTime) -> String {
+pub(crate) fn span(fmt: &SchoolFormat, s: chrono::NaiveTime, e: chrono::NaiveTime) -> String {
     format!("{}–{}", clock(fmt, s), clock(fmt, e))
 }
 
@@ -228,7 +228,7 @@ struct View {
 }
 
 /// The weekday's name and a time, for a line about a slot.
-fn day_name(tr: Translator, weekday: i16) -> String {
+pub(crate) fn day_name(tr: Translator, weekday: i16) -> String {
     tr.t(&format!("weekday-{weekday}"))
 }
 
@@ -559,6 +559,7 @@ pub struct OverviewRow {
 }
 
 pub struct OverviewDay {
+    pub weekday: i16,
     pub name: String,
     pub date: String,
     pub reason: String,
@@ -591,7 +592,7 @@ pub struct Overview {
 
 /// Merges sessions into the intervals they occupy: two sessions share a row when their times intersect, not only
 /// when they start together, so a 14:00–16:00 and a 15:00–17:00 lesson are one row with a count.
-fn occupied_intervals(spans: &mut [(chrono::NaiveTime, chrono::NaiveTime)]) -> Vec<(chrono::NaiveTime, chrono::NaiveTime)> {
+pub(crate) fn occupied_intervals(spans: &mut [(chrono::NaiveTime, chrono::NaiveTime)]) -> Vec<(chrono::NaiveTime, chrono::NaiveTime)> {
     spans.sort();
     let mut merged: Vec<(chrono::NaiveTime, chrono::NaiveTime)> = Vec::new();
     for &(start, end) in spans.iter() {
@@ -619,6 +620,7 @@ async fn build_overview(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, a
         .zip(&dates)
         .enumerate()
         .map(|(i, (d, date))| OverviewDay {
+            weekday: *d,
             name: day_name(tr, *d),
             date: fmt.date(*date),
             reason: calendar.get(i).map(|c| c.exceptions.iter().map(|e| e.name.clone()).collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
