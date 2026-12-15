@@ -1,20 +1,85 @@
-/* The card scanners (027 view 11): the camera frame, the result under it and the recent list. */
+/* The card scanners (027 view 11): status bar, framed preview with the result under it, progress and recent scans. */
 .scan {
-  max-inline-size: 36rem;
+  display: grid;
+  gap: var(--mb-space-4);
+}
+
+.scan-bar,
+.scan-log-head,
+.scan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+}
+
+.scan-net,
+.scan-tag,
+.scan-result-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  margin: 0;
+}
+
+.scan-net {
+  padding: var(--mb-space-2) var(--mb-space-3);
+  border-radius: var(--mb-radius-control);
+  background: color-mix(in srgb, var(--mb-present) 14%, var(--mb-surface));
+  color: var(--mb-present);
+  font-weight: 600;
+}
+
+.scan-net[data-state="offline"] {
+  background: color-mix(in srgb, var(--mb-absent) 14%, var(--mb-surface));
+  color: var(--mb-absent);
+}
+
+.scan-panel {
+  overflow: hidden;
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+  background: var(--mb-surface);
+}
+
+.scan-pad {
+  margin: 0;
+  padding: var(--mb-space-4) var(--mb-space-6);
+}
+
+.scan-lens {
+  display: grid;
+  justify-items: center;
+  gap: var(--mb-space-3);
+  padding: var(--mb-space-8) var(--mb-space-3) var(--mb-space-6);
+  background: var(--mb-main);
+  color: var(--mb-on-main);
+  text-align: center;
 }
 
 .scan-frame {
-  position: relative;
-  inline-size: 100%;
-  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
   overflow: hidden;
+  inline-size: min(100%, 22rem);
+  aspect-ratio: 3 / 2;
+  border: 3px dashed color-mix(in srgb, var(--mb-on-main) 60%, transparent);
   border-radius: var(--mb-radius-panel);
-  background: var(--mb-sunken);
-  border: var(--mb-hair) solid var(--mb-line-strong);
 }
 
-.scan-frame[hidden] {
-  display: none;
+.scan-card {
+  inline-size: 8rem;
+  block-size: auto;
+  transform: rotate(-7deg);
+}
+
+.scan-card rect {
+  fill: var(--mb-surface);
+}
+
+.scan-card g {
+  fill: var(--mb-main);
 }
 
 .scan-video {
@@ -23,19 +88,31 @@
   object-fit: cover;
 }
 
-.scan-guide {
-  position: absolute;
-  inset: 18%;
-  border: 3px solid var(--mb-on-main);
-  border-radius: var(--mb-radius-control);
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 35%);
-  pointer-events: none;
+.scan-video[hidden],
+.scan-card[hidden],
+.scan-progress[hidden] {
+  display: none;
+}
+
+.scan-lens .btn {
+  border-color: transparent;
+  background: var(--mb-on-main);
+  color: var(--mb-main);
+}
+
+.scan-lens select {
+  color: var(--mb-fg);
+}
+
+.scan-hint {
+  margin: 0;
 }
 
 .scan-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: var(--mb-space-3);
 }
 
@@ -45,54 +122,135 @@
 
 .scan-result {
   display: grid;
-  gap: var(--mb-space-2);
-  padding: var(--mb-space-4);
-  border-radius: var(--mb-radius-panel);
-  border: var(--mb-hair) solid var(--mb-line-strong);
-  background: var(--mb-surface);
-  border-inline-start-width: 6px;
+  gap: var(--mb-space-1);
+  padding: var(--mb-space-4) var(--mb-space-6);
 }
 
 .scan-result[data-tone="ok"] {
-  border-inline-start-color: var(--mb-present);
+  background: color-mix(in srgb, var(--mb-present) 14%, var(--mb-surface));
+  color: var(--mb-present);
 }
 
 .scan-result[data-tone="warn"] {
-  border-inline-start-color: var(--mb-late);
+  background: color-mix(in srgb, var(--mb-late) 14%, var(--mb-surface));
+  color: var(--mb-late);
 }
 
 .scan-result[data-tone="err"] {
-  border-inline-start-color: var(--mb-absent);
+  background: color-mix(in srgb, var(--mb-absent) 14%, var(--mb-surface));
+  color: var(--mb-absent);
 }
 
-.scan-result p {
+.scan-result p,
+.scan-progress {
   margin: 0;
 }
 
-.scan-choices {
-  display: grid;
-  gap: var(--mb-space-2);
+.scan-progress {
+  padding-inline: var(--mb-space-2);
+}
+
+.scan-log-head {
+  padding: var(--mb-space-4) var(--mb-space-6);
+}
+
+.scan-log-head h2 {
+  margin: 0;
+}
+
+.scan-tag {
+  padding: var(--mb-space-1) var(--mb-space-3);
+  border-radius: var(--mb-radius-control);
+  background: var(--mb-sunken);
+  font-weight: 600;
+}
+
+.scan-recent {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.scan-choices .btn {
-  inline-size: 100%;
-  flex-direction: column;
-  align-items: flex-start;
-  min-block-size: var(--mb-target);
+.scan-row {
+  padding: var(--mb-space-3) var(--mb-space-6);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
 }
 
-.scan-recent {
+.scan-row small {
+  display: block;
+  color: var(--mb-fg2);
+}
+
+.scan-row-end {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-4);
+}
+
+.scan-dialog {
+  inline-size: min(92vw, 28rem);
+  padding: var(--mb-space-6);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+  background: var(--mb-surface);
+  color: var(--mb-fg);
+}
+
+.scan-dialog::backdrop {
+  background: var(--mb-scrim);
+}
+
+.scan-dialog h2,
+.scan-dialog p {
+  margin: 0 0 var(--mb-space-3);
+}
+
+.scan-choices {
   display: grid;
   gap: var(--mb-space-2);
-  margin: 0;
-  padding-inline-start: var(--mb-space-5);
+  margin: 0 0 var(--mb-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.scan-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  inline-size: 100%;
+  min-block-size: var(--mb-target);
+  padding: var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-control);
+  background: var(--mb-raised);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.scan-choice small {
+  display: block;
+  color: var(--mb-fg2);
 }
 
 @media (max-width: 740px) {
-  .scan-controls .btn {
-    flex: 1 1 100%;
+  .scan-lens {
+    padding-block: var(--mb-space-4);
+  }
+
+  .scan-frame {
+    inline-size: min(100%, 14rem);
+  }
+
+  .scan-card {
+    inline-size: 5.5rem;
+  }
+
+  .scan-pad,
+  .scan-result,
+  .scan-log-head,
+  .scan-row {
+    padding-inline: var(--mb-space-4);
   }
 }

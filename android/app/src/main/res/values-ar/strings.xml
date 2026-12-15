@@ -2798,8 +2798,8 @@
     <string name="scan_stop">إيقاف المسح</string>
     <string name="scan_frame_hint">ضع البطاقة داخل الإطار</string>
     <string name="scan_camera_label">الكاميرا</string>
-    <string name="scan_sound">تنبيه صوتي</string>
-    <string name="scan_online">متصل</string>
+    <string name="scan_sound">الصوت</string>
+    <string name="scan_online">متصل بالإنترنت</string>
     <string name="scan_offline">لا يوجد اتصال. لن يُسجَّل أي مسح حتى يعود الاتصال.</string>
     <string name="scan_pending">لم يتأكد التسجيل بعد. جارٍ التحقق دون تسجيل مرتين.</string>
     <string name="scan_denied">الكاميرا غير مسموح بها. فعّل إذن الكاميرا من إعدادات المتصفح ثم اضغط بدء المسح.</string>
@@ -2825,7 +2825,14 @@
     <string name="scan_class_submitted">سبق إرسال سجل الحضور. لا يمكن المسح.</string>
     <string name="scan_manual_fallback">إكمال السجل يدويًا</string>
     <string name="scan_recent_title">آخر عمليات الدخول</string>
-    <string name="scan_recent_count">العدد: %1$d</string>
+    <string name="scan_recent_count">عدد البطاقات: %1$d</string>
     <string name="scan_recent_empty">لا توجد عمليات مسح بعد</string>
     <string name="scan_recent_open">فتح الحصة</string>
+    <string name="scan_offline_state">دون اتصال</string>
+    <string name="scan_sound_on">الصوت مفعّل</string>
+    <string name="scan_sound_off">الصوت متوقف</string>
+    <string name="scan_recent_title_class">آخر البطاقات الممسوحة</string>
+    <string name="scan_class_progress">سُجّل الحضور لـ %1$s من %2$s</string>
+    <string name="scan_next_ready">جاهز للبطاقة التالية</string>
+    <string name="scan_choose_body">لم يُسجّل الحضور بعد. اختر حصة واحدة.</string>
 </resources>

@@ -10,7 +10,7 @@
 
 - [x] T001 Confirm `.specify/feature.json` points at `specs/027-office-redesign` and add the `027` row to `specs/README.md` status notes once M1 starts.
 - [x] T002 [P] Verify and correct the **verify** items in `research.md` (R2 scroll restore in `static/js/ui.js`, R4 CSRF in `static/js/register.js`, R10 reminder state) and the route table in `contracts/web-routes.md` against `crates/app/src/web/office/`.
-- [ ] T003 [P] (open: needs permission to download the decoder; `scan.js` loads `/js/vendor/qr-decode.js` only where `BarcodeDetector` is missing) Choose the web QR decoder fallback, record its licence next to `static/js/htmx.LICENSE` as `static/js/vendor/qr-decode.LICENSE` (R3).
+- [x] T003 [P] (jsQR 1.4.0, see research R3) Choose the web QR decoder fallback, record its licence next to `static/js/htmx.LICENSE` as `static/js/vendor/qr-decode.LICENSE` (R3).
 - [ ] T004 [P] Measure the Android APK size impact of bundled ML Kit barcode scanning in `android/app/build.gradle.kts` and record it in `research.md` R5.
 
 ## Phase 2: Foundational (blocks all stories)

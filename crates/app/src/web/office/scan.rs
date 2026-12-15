@@ -99,6 +99,10 @@ struct ResultFragment {
     detail: String,
     choices: Vec<ChoiceView>,
     dismiss: String,
+    /// The line that tells the operator the next card may be shown.
+    ready: String,
+    choose_title: String,
+    choose_body: String,
 }
 
 struct ChoiceView {
@@ -117,6 +121,10 @@ struct RecentFragment {
 
 struct RecentView {
     title: String,
+    /// The class scanner's progress line; empty at the entrance.
+    progress: String,
+    /// Whether the progress line travels with the list fragment (htmx out-of-band swap).
+    oob: bool,
     count_text: String,
     empty: String,
     open_label: String,
@@ -138,10 +146,21 @@ async fn recent_view(
     tr: Translator,
     fmt: &SchoolFormat,
 ) -> Result<Option<RecentView>, db::Error> {
+    let scope_session = match &scope { scans::RecentScope::Register(id) => Some(*id), scans::RecentScope::Entrance => None };
     let Some(recent) = scans::recent(req, scope, 20, now).await? else { return Ok(None) };
     let actor = &req.actor;
+    let (class, progress) = match scope_session {
+        Some(id) => {
+            let (marked, total) = scans::session_progress(req, id).await?;
+            let args = Args::new().str("marked", fmt.digits(&marked.to_string())).str("total", fmt.digits(&total.to_string()));
+            (true, tr.t_args("scan-class-progress", &args))
+        }
+        None => (false, String::new()),
+    };
     Ok(Some(RecentView {
-        title: tr.t("scan-recent-title"),
+        title: tr.t(if class { "scan-recent-title-class" } else { "scan-recent-title" }),
+        progress,
+        oob: false,
         count_text: tr.t_args("scan-recent-count", &Args::new().str("count", fmt.digits(&recent.count.to_string()))),
         empty: tr.t("scan-recent-empty"),
         open_label: tr.t("scan-recent-open"),
@@ -176,7 +195,7 @@ async fn entrance_page(auth: Auth, Extension(db): Extension<Db>, State(config): 
     let fmt = SchoolFormat::new(&actor.school, tr);
     let now = now_utc(&config);
     let recent = recent_view(&req, scans::RecentScope::Entrance, now, tr, &fmt).await.map_err(internal)?.unwrap_or_else(|| RecentView {
-        title: tr.t("scan-recent-title"), count_text: String::new(), empty: tr.t("scan-recent-empty"), open_label: String::new(), items: Vec::new(),
+        title: tr.t("scan-recent-title"), progress: String::new(), oob: false, count_text: String::new(), empty: tr.t("scan-recent-empty"), open_label: String::new(), items: Vec::new(),
     });
     let root = school_path(&actor.school.slug, format_args!("/{}/office/scan", actor.role.as_str()));
     let page = ScanPage {
@@ -203,7 +222,7 @@ async fn entrance_recent(auth: Auth, Extension(db): Extension<Db>, State(config)
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let recent = recent_view(&req, scans::RecentScope::Entrance, now_utc(&config), tr, &fmt)
         .await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    Ok(no_store(render(StatusCode::OK, &RecentFragment { recent }, &HeaderMap::new())?))
+    Ok(no_store(render(StatusCode::OK, &RecentFragment { recent: RecentView { oob: true, ..recent } }, &HeaderMap::new())?))
 }
 
 fn card_text(form: &Form, auth: &Auth) -> Result<String, Problem> {
@@ -304,6 +323,9 @@ fn result_fragment(
             })
             .collect(),
         dismiss: tr.t("scan-choice-dismiss"),
+        ready: if outcome == "accepted" { tr.t("scan-next-ready") } else { String::new() },
+        choose_title: tr.t("scan-result-choose"),
+        choose_body: tr.t("scan-choose-body"),
     }
 }
 
@@ -373,7 +395,7 @@ async fn session_recent(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let recent = recent_view(&req, scans::RecentScope::Register(session_id), now_utc(&config), tr, &fmt)
         .await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    Ok(no_store(render(StatusCode::OK, &RecentFragment { recent }, &HeaderMap::new())?))
+    Ok(no_store(render(StatusCode::OK, &RecentFragment { recent: RecentView { oob: true, ..recent } }, &HeaderMap::new())?))
 }
 
 async fn session_scan(

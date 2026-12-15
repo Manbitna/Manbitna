@@ -2742,8 +2742,8 @@
     <string name="scan_stop">Arrêter le scan</string>
     <string name="scan_frame_hint">Placez la carte dans le cadre</string>
     <string name="scan_camera_label">Caméra</string>
-    <string name="scan_sound">Signal sonore</string>
-    <string name="scan_online">Connecté</string>
+    <string name="scan_sound">Son</string>
+    <string name="scan_online">En ligne</string>
     <string name="scan_offline">Pas de connexion. Aucun scan ne sera enregistré tant qu’elle n’est pas rétablie.</string>
     <string name="scan_pending">Enregistrement pas encore confirmé. Vérification en cours, sans doublon.</string>
     <string name="scan_denied">La caméra est bloquée. Autorisez-la dans les réglages du navigateur puis appuyez sur Démarrer.</string>
@@ -2769,7 +2769,14 @@
     <string name="scan_class_submitted">Le registre a déjà été envoyé. Le scan est impossible.</string>
     <string name="scan_manual_fallback">Compléter le registre à la main</string>
     <string name="scan_recent_title">Derniers passages</string>
-    <string name="scan_recent_count">Total : %1$d</string>
+    <string name="scan_recent_count">Cartes : %1$d</string>
     <string name="scan_recent_empty">Aucun scan pour le moment</string>
     <string name="scan_recent_open">Ouvrir la séance</string>
+    <string name="scan_offline_state">Hors ligne</string>
+    <string name="scan_sound_on">Son activé</string>
+    <string name="scan_sound_off">Son coupé</string>
+    <string name="scan_recent_title_class">Derniers scans</string>
+    <string name="scan_class_progress">Présence enregistrée pour %1$s sur %2$s</string>
+    <string name="scan_next_ready">Prêt pour la carte suivante</string>
+    <string name="scan_choose_body">Rien n’est encore enregistré. Choisissez une séance.</string>
 </resources>

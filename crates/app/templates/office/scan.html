@@ -9,29 +9,36 @@
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle) }}
 
-<section class="scan stack" data-scan data-post="{{ post_href }}" data-t-offline="{{ tr.t("scan-offline") }}" data-t-pending="{{ tr.t("scan-pending") }}" data-t-denied="{{ tr.t("scan-denied") }}" data-t-unsupported="{{ tr.t("scan-unsupported") }}" data-t-busy="{{ tr.t("scan-busy") }}" data-t-ready="{{ tr.t("scan-ready") }}" data-t-stopped="{{ tr.t("scan-stopped") }}" data-t-retry="{{ tr.t("scan-retry") }}" data-testid="scan-page">
+<section class="scan" data-scan data-post="{{ post_href }}" data-t-offline="{{ tr.t("scan-offline") }}" data-t-offline-state="{{ tr.t("scan-offline-state") }}" data-t-online="{{ tr.t("scan-online") }}" data-t-sound-on="{{ tr.t("scan-sound-on") }}" data-t-sound-off="{{ tr.t("scan-sound-off") }}" data-t-pending="{{ tr.t("scan-pending") }}" data-t-denied="{{ tr.t("scan-denied") }}" data-t-unsupported="{{ tr.t("scan-unsupported") }}" data-t-busy="{{ tr.t("scan-busy") }}" data-t-ready="{{ tr.t("scan-ready") }}" data-t-stopped="{{ tr.t("scan-stopped") }}" data-t-retry="{{ tr.t("scan-retry") }}" data-testid="scan-page">
   {% if !blocked.is_empty() %}
-  <div data-testid="scan-blocked">{{ fb::banner("info", blocked) }}</div>
-  {% if !manual_href.is_empty() %}<p><a class="btn" data-variant="secondary" href="{{ manual_href }}">{{ manual_label }}</a></p>{% endif %}
+  <div class="scan-panel" data-testid="scan-blocked">{{ fb::banner("info", blocked) }}
+  {% if !manual_href.is_empty() %}<p class="scan-pad"><a class="btn" data-variant="secondary" href="{{ manual_href }}">{{ manual_label }}</a></p>{% endif %}</div>
   {% else %}
-  <p class="scan-status t-small" data-scan-status role="status"><span data-scan-online>{{ tr.t("scan-online") }}</span></p>
-  <div class="scan-frame" data-scan-frame hidden>
-    <video class="scan-video" data-scan-video playsinline muted></video>
-    <span class="scan-guide" aria-hidden="true"></span>
+  <div class="scan-bar">
+    <p class="scan-net" data-scan-status role="status" data-state="online"><svg class="icon" aria-hidden="true"><use href="#i-circle-check"/></svg> <span data-scan-online>{{ tr.t("scan-online") }}</span></p>
+    <button type="button" class="btn" data-variant="secondary" data-scan-sound aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg> <span data-scan-sound-label>{{ tr.t("scan-sound-off") }}</span></button>
   </div>
-  <p class="scan-hint t-small" data-scan-hint hidden>{{ tr.t("scan-frame-hint") }}</p>
-  <div class="scan-controls">
-    <button type="button" class="btn" data-variant="primary" data-scan-start>{{ tr.t("scan-start") }}</button>
-    <button type="button" class="btn" data-variant="secondary" data-scan-stop hidden>{{ tr.t("scan-stop") }}</button>
-    <label class="scan-camera t-small" data-scan-camera-wrap hidden>{{ tr.t("scan-camera-label") }} <select data-scan-camera></select></label>
-    <label class="scan-sound t-small"><input type="checkbox" data-scan-sound> {{ tr.t("scan-sound") }}</label>
+  <div class="scan-panel">
+    <div class="scan-lens">
+      <div class="scan-frame" data-scan-frame>
+        <svg class="scan-card" viewBox="0 0 120 80" aria-hidden="true" data-scan-placeholder><rect x="3" y="3" width="114" height="74" rx="8"/><g><circle cx="92" cy="27" r="10"/><path d="M75 54q17-36 34 0M15 16h16v16H15zM36 16h16v16H36zM15 37h16v16H15zM37 39h6v6h-6zM46 47h7v7h-7zM14 62h92v3H14z"/></g></svg>
+        <video class="scan-video" data-scan-video playsinline muted hidden></video>
+      </div>
+      <b class="scan-hint t-title" data-scan-hint>{{ tr.t("scan-frame-hint") }}</b>
+      <div class="scan-controls">
+        <button type="button" class="btn" data-variant="secondary" data-scan-start><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg> {{ tr.t("scan-start") }}</button>
+        <button type="button" class="btn" data-variant="secondary" data-scan-stop hidden>{{ tr.t("scan-stop") }}</button>
+        <label class="scan-camera t-small" data-scan-camera-wrap hidden>{{ tr.t("scan-camera-label") }} <select data-scan-camera></select></label>
+      </div>
+    </div>
+    <noscript><p class="scan-pad t-small">{{ tr.t("scan-unsupported") }}</p></noscript>
+    <div class="scan-result-slot" data-scan-result aria-live="polite" aria-atomic="true" data-testid="scan-result"></div>
   </div>
-  <noscript><p class="t-small">{{ tr.t("scan-unsupported") }}</p></noscript>
-  <div class="scan-result-slot" data-scan-result aria-live="polite" aria-atomic="true" data-testid="scan-result"></div>
   {% endif %}
+  <p class="scan-progress t-heading" id="scan-progress" data-testid="scan-progress"{% if recent.progress.is_empty() %} hidden{% endif %}>{{ recent.progress }}</p>
 </section>
 
-<section class="stack" aria-labelledby="scan-recent-h" id="scan-recent" hx-get="{{ recent_href }}" hx-trigger="scan-accepted from:body" hx-swap="innerHTML" data-testid="scan-recent">
+<section class="scan-panel scan-log" aria-labelledby="scan-recent-h" id="scan-recent" hx-get="{{ recent_href }}" hx-trigger="scan-accepted from:body" hx-swap="innerHTML" data-testid="scan-recent">
   {% include "office/scan_recent.html" %}
 </section>
 {% endblock %}

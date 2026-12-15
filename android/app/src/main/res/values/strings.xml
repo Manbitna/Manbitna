@@ -2742,8 +2742,8 @@
     <string name="scan_stop">Stop scanning</string>
     <string name="scan_frame_hint">Place the card inside the frame</string>
     <string name="scan_camera_label">Camera</string>
-    <string name="scan_sound">Sound cue</string>
-    <string name="scan_online">Connected</string>
+    <string name="scan_sound">Sound</string>
+    <string name="scan_online">Online</string>
     <string name="scan_offline">No connection. Nothing is recorded until it is back.</string>
     <string name="scan_pending">Not confirmed yet. Checking without recording twice.</string>
     <string name="scan_denied">The camera is blocked. Allow it in the browser settings, then press Start.</string>
@@ -2769,7 +2769,14 @@
     <string name="scan_class_submitted">The register was already submitted. Scanning is not possible.</string>
     <string name="scan_manual_fallback">Finish the register by hand</string>
     <string name="scan_recent_title">Recent entrances</string>
-    <string name="scan_recent_count">Total: %1$d</string>
+    <string name="scan_recent_count">Cards: %1$d</string>
     <string name="scan_recent_empty">No scans yet</string>
     <string name="scan_recent_open">Open session</string>
+    <string name="scan_offline_state">Offline</string>
+    <string name="scan_sound_on">Sound on</string>
+    <string name="scan_sound_off">Sound off</string>
+    <string name="scan_recent_title_class">Recent scans</string>
+    <string name="scan_class_progress">Attendance recorded for %1$s of %2$s</string>
+    <string name="scan_next_ready">Ready for the next card</string>
+    <string name="scan_choose_body">Nothing is recorded yet. Choose one session.</string>
 </resources>
