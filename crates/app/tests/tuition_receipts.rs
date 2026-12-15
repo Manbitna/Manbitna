@@ -263,25 +263,24 @@ async fn a_payment_issues_a_receipt_the_desk_prints_once_as_the_original() {
     assert!(page.body.contains(&format!("/receipts/{receipt}")), "the payment links its receipt");
     assert!(page.body.contains("data-testid=\"print-new-receipt\""));
 
-    // Viewing is a copy and records nothing.
+    // Viewing records no print and carries no copy badge.
     let url = fin(&format!("/receipts/{receipt}"));
     let prints = site.count("receipt_prints").await;
     let view = site.get(&url, &finance).await;
     assert_eq!(view.status, StatusCode::OK, "{}", view.body);
-    assert!(view.body.contains("data-testid=\"receipt\"") && view.body.contains("نسخة"), "a view is a copy");
-    assert!(view.body.contains("حقوق التمدرس لشهر أكتوبر 2026"), "{}", view.body);
+    assert!(view.body.contains("data-testid=\"receipt\"") && !view.body.contains("data-testid=\"receipt-mark\""));
+    assert!(view.body.contains("حقوق التمدرس لشهر") && view.body.contains("أكتوبر 2026"), "{}", view.body);
     assert!(view.body.contains("ثمانية آلاف وخمسمائة دينار جزائري"));
     assert_eq!(site.count("receipt_prints").await, prints, "a view records no print");
     let before = prints;
 
-    // The first desk print is the original: no «نسخة» mark, a data-auto-print page.
+    // Desk print records the print in receipt_prints and answers with data-auto-print.
     let first = site.form(&format!("{url}/print"), &finance, &[]).await;
     assert_eq!(first.status, StatusCode::OK, "{}", first.body);
     assert!(first.body.contains("data-auto-print"));
-    assert!(!first.body.contains("data-testid=\"receipt-mark\""), "the original carries no copy mark");
-    // The second is a copy.
+    assert!(!first.body.contains("data-testid=\"receipt-mark\""));
     let second = site.form(&format!("{url}/print"), &finance, &[]).await;
-    assert!(second.body.contains("data-testid=\"receipt-mark\"") && second.body.contains("نسخة"));
+    assert!(second.body.contains("data-auto-print") && !second.body.contains("data-testid=\"receipt-mark\""));
     assert_eq!(site.count("receipt_prints").await, before + 2);
 }
 
@@ -326,7 +325,7 @@ async fn only_the_payer_opens_a_receipt_from_the_statement_and_the_open_is_audit
     let before: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'tuition.receipt.downloaded'", &[]).await.unwrap().get(0);
     let page = site.get(&url, &karim).await;
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
-    assert!(page.body.contains("data-testid=\"receipt\"") && page.body.contains("نسخة"), "a guardian's receipt is a copy");
+    assert!(page.body.contains("data-testid=\"receipt\"") && !page.body.contains("data-testid=\"receipt-mark\""));
     assert!(!page.body.contains("data-auto-print") && !page.body.contains("/print\""), "no desk print form for a guardian");
     let after: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'tuition.receipt.downloaded'", &[]).await.unwrap().get(0);
     assert_eq!(after, before + 1);

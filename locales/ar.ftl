@@ -3121,6 +3121,7 @@ receipt-pupil = اسم التلميذ ولقبه
 receipt-group = الفوج
 receipt-received-from = استلمنا من
 receipt-tuition-month = حقوق التمدرس لشهر { $month } { $year }
+receipt-tuition-month-label = حقوق التمدرس لشهر
 receipt-amount-paid = المبلغ المدفوع
 receipt-amount-words = المبلغ بالحروف
 receipt-words-phrase = { $words } فقط لا غير

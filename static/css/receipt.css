@@ -29,32 +29,16 @@
 }
 
 .receipt-school-name,
-.receipt-num-val,
-.receipt-charge,
-.receipt-amount-val {
+.receipt-num-val {
   margin: 0;
   font-family: var(--mb-font-heading);
   font-weight: var(--mb-hero-weight);
 }
 
-.receipt-school-name,
-.receipt-charge,
-.receipt-amount-val {
-  color: var(--mb-main-text);
-}
-
 .receipt-school-name {
+  color: var(--mb-main-text);
   font-size: 16pt;
   line-height: 1.3;
-}
-
-.receipt-legal {
-  display: grid;
-  gap: 1pt;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 9pt;
 }
 
 .receipt-mark {
@@ -64,26 +48,10 @@
   text-align: center;
 }
 
-.receipt-logo-frame {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 58pt;
-  block-size: 58pt;
-  padding: 3pt;
-  border: 1.25pt solid var(--mb-main);
-  border-radius: 50%;
-}
-
-.receipt-logo-frame .mark-logo,
-.receipt-logo-frame .mark {
+.receipt-mark .mark-logo,
+.receipt-mark .mark {
   display: block;
   object-fit: contain;
-}
-
-.receipt-logo-frame .mark-logo {
-  padding: 2pt;
-  border: 0.75pt dotted var(--mb-second-ui);
-  border-radius: 50%;
 }
 
 .receipt-address {
@@ -169,19 +137,23 @@
 
 .receipt-field dt,
 .receipt-words-label,
+.receipt-amount-label,
 .receipt-meta-label,
 .receipt-sub {
   color: var(--mb-fg2);
 }
 
 .receipt-field dt,
-.receipt-words-label {
+.receipt-words-label,
+.receipt-amount-label {
   flex: 0 0 auto;
   white-space: nowrap;
 }
 
 .receipt-field dd,
-.receipt-words-val {
+.receipt-words-val,
+.receipt-charge,
+.receipt-amount-val {
   flex: 1 1 auto;
   display: flex;
   align-items: baseline;
@@ -194,7 +166,9 @@
 }
 
 .receipt-field dd::after,
-.receipt-words-val::after {
+.receipt-words-val::after,
+.receipt-charge::after,
+.receipt-amount-val::after {
   content: "";
   flex: 1 1 14pt;
   border-block-end: 1pt dotted var(--mb-line-strong);
@@ -202,36 +176,12 @@
 
 .receipt-pay {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 8pt 16pt;
-  padding: 10pt 14pt;
-  background-color: var(--mb-main-tint);
-  border-block: 1pt solid var(--mb-main);
-}
-
-.receipt-charge {
-  font-size: 13pt;
-  line-height: 1.4;
-}
-
-.receipt-amount {
-  display: flex;
-  align-items: baseline;
-  gap: 10pt;
-  margin: 0;
-  padding-inline-start: 16pt;
-  border-inline-start: 0.75pt solid var(--mb-stone);
-  white-space: nowrap;
-}
-
-.receipt-amount-label {
-  font-size: 10pt;
 }
 
 .receipt-amount-val {
-  font-size: 15.5pt;
-  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .receipt-sub {
@@ -309,12 +259,6 @@
     flex-wrap: wrap;
     gap: 2pt 8pt;
   }
-  .receipt-amount {
-    padding-inline-start: 0;
-    padding-block-start: 6pt;
-    border-inline-start: 0;
-    border-block-start: 0.75pt solid var(--mb-line-strong);
-  }
   .receipt-meta-mid {
     justify-content: start;
   }
@@ -360,11 +304,10 @@
   .receipt-school-name { font-size: 15pt; }
   .receipt-num-val { font-size: 14pt; }
   .receipt-people { gap: 6pt; }
-  .receipt-pay { padding: 8pt 12pt; }
-  .receipt-charge { font-size: 13pt; }
-  .receipt-amount-val { font-size: 15pt; }
   .receipt-field dd,
-  .receipt-words-val { font-size: 11pt; }
+  .receipt-words-val,
+  .receipt-charge,
+  .receipt-amount-val { font-size: 11pt; }
   .receipt-table th,
   .receipt-table td { padding-block: 3pt; }
   .receipt-foot { padding-block-start: 2pt; gap: 4pt 14pt; }

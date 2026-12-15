@@ -14,7 +14,7 @@
       <p class="receipt-school-name"><bdi>{{ v.school_name }}</bdi></p>
     </div>
     <div class="receipt-mark">
-      <span class="receipt-logo-frame">{% if !v.logo_url.is_empty() %}{% call brand::mark("logo", 48, "", v.logo_url) %}{% endcall %}{% else %}{% call brand::mark("school", 40) %}{% endcall %}{% endif %}</span>
+      {% if !v.logo_url.is_empty() %}{% call brand::mark("logo", 56, "", v.logo_url) %}{% endcall %}{% else %}{% call brand::mark("school", 48) %}{% endcall %}{% endif %}
       {% if !v.address.is_empty() %}<p class="receipt-address">{{ v.address }}</p>{% endif %}
     </div>
     <div class="receipt-id">
@@ -37,8 +37,8 @@
   </dl>
 
   <section class="receipt-pay" aria-label="{{ v.caption }}"{% if s.is_credit %} data-testid="receipt-credit"{% endif %}>
-    <p class="receipt-charge" data-testid="receipt-charge">{{ s.charge }}</p>
-    <p class="receipt-amount"><span class="receipt-amount-label">{{ v.amount_label }}</span> <bdi class="receipt-amount-val" data-testid="receipt-amount">{{ s.amount }}</bdi></p>
+    <div class="receipt-field">{% if !s.charge_label.is_empty() %}<span class="receipt-amount-label">{{ s.charge_label }}</span>{% endif %}<span class="receipt-charge" data-testid="receipt-charge">{{ s.charge }}</span></div>
+    <div class="receipt-field"><span class="receipt-amount-label">{{ v.amount_label }}</span><bdi class="receipt-amount-val" data-testid="receipt-amount">{{ s.amount }}</bdi></div>
   </section>
 
   {% if !s.words.is_empty() %}

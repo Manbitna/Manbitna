@@ -36,7 +36,9 @@ pub struct SheetView {
     pub pupil: String,
     /// Empty when the group is unknown or for an unapplied-credit sheet.
     pub group: String,
-    /// «حقوق التمدرس لشهر نوفمبر 2026», combined charges for the student, or unapplied credit label.
+    /// Regular-weight label («حقوق التمدرس لشهر») when all lines are monthly tuition; empty otherwise.
+    pub charge_label: String,
+    /// Month(s) («أكتوبر 2026 · نوفمبر 2026»), other charge description, or unapplied credit label.
     pub charge: String,
     pub amount: String,
     /// Empty when the language or currency has no words.
@@ -154,9 +156,7 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
 
     let mut marks = Vec::new();
     let mut replaced_by = String::new();
-    if copy || r.backfilled {
-        marks.push(tr.t("receipt-copy-mark"));
-    }
+    let _ = copy;
     if let Some(on) = r.reversed_on {
         marks.push(tr.t_args("receipt-reversed-on", &Args::new().str("date", &fmt.date(on))));
         if let Some(n) = r.replacement_number {
@@ -191,10 +191,23 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
     if !r.lines.is_empty() {
         let pupil = r.lines[0].student_name.clone();
         let group = r.lines.iter().find_map(|l| l.group_name.clone()).unwrap_or_default();
-        let charge = r.lines.iter().map(|l| charge_text(l, &fmt, &tr)).collect::<Vec<_>>().join(" · ");
+        let all_monthly_tuition = r.lines.iter().all(|l| l.kind == "tuition" && l.period_month.is_some());
+        let (charge_label, charge) = if all_monthly_tuition {
+            use chrono::Datelike;
+            let months: Vec<String> = r
+                .lines
+                .iter()
+                .filter_map(|l| l.period_month)
+                .map(|d| format!("{} {}", fmt.month_name(d.month()), fmt.digits(&d.year().to_string())))
+                .collect();
+            (tr.t("receipt-tuition-month-label"), months.join(" · "))
+        } else {
+            (String::new(), r.lines.iter().map(|l| charge_text(l, &fmt, &tr)).collect::<Vec<_>>().join(" · "))
+        };
         sheets.push(SheetView {
             pupil,
             group,
+            charge_label,
             charge,
             amount: money(r.amount),
             words: words.clone(),
@@ -205,6 +218,7 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
         sheets.push(SheetView {
             pupil: String::new(),
             group: String::new(),
+            charge_label: String::new(),
             charge: tr.t("receipt-credit"),
             amount: money(r.amount),
             words: words.clone(),
@@ -347,19 +361,18 @@ mod tests {
     }
 
     #[test]
-    fn the_receipt_is_marked_a_copy_and_a_reversal_names_its_replacement() {
+    fn a_reversal_marks_the_receipt_and_names_its_replacement() {
         let mut r = receipt("latn");
         r.reversed_on = NaiveDate::from_ymd_opt(2026, 12, 9);
         r.replacement_number = Some(8);
         let v = view(&r, &school(), true);
-        assert_eq!(v.marks.len(), 2);
-        assert_eq!(v.marks[0], "نسخة");
-        assert!(v.marks[1].contains("9 ديسمبر 2026"), "{:?}", v.marks);
+        assert_eq!(v.marks.len(), 1);
+        assert!(v.marks[0].contains("9 ديسمبر 2026"), "{:?}", v.marks);
         assert!(v.replaced_by.contains("0008"), "{}", v.replaced_by);
-        // A backfilled receipt is always a copy.
+        // Non-reversed receipts carry no copy badge.
         let mut old = receipt("latn");
         old.backfilled = true;
-        assert_eq!(view(&old, &school(), false).marks, ["نسخة"]);
+        assert!(view(&old, &school(), false).marks.is_empty());
     }
 
     #[test]
