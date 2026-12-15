@@ -7,3 +7,8 @@ Complete in order in design/mockups/029-student-progress/index.html unless speci
 - [x] T003 [US2] Append simulated receipts and recompute totals (FR-003).
 - [x] T004 [US3] Add roster filters and print styles (FR-004).
 - [x] T005 Verify SC-001 through SC-003 using specs/029-student-progress/quickstart.md and record results there.
+- [x] T006 [US4] Add offline map, states and recommended review (FR-006).
+- [x] T007 [US5] Implement daily assessment and scoped changes (FR-007).
+- [x] T008 [US6] Implement points history, habit entries and office rules (FR-008).
+- [x] T009 [US4] Add comparisons, goals and recognition printout (FR-009).
+- [x] T010 Verify independence, passage coverage, responsive layout and print in quickstart.md.

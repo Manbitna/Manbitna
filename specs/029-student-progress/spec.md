@@ -40,3 +40,20 @@ Pupil, dated register mark, exercise receipt and period report are fictional exa
 ## Assumptions
 Season means academic term. Show a completed school year with its last term and month.
 All marks shown are released. No production policy, grading scale or new data collection is approved.
+
+## Amendment — Qur’an learning walkthrough, 15 December 2026
+
+US4 (P1) A family explores mastery, retention and the next revision passage.
+US5 (P1) A teacher records daily recitations and habits and checks the family report.
+US6 (P2) The office explores a school scoring policy and pupils needing revision.
+
+- FR-006 Show 30 juz with drill-down by hizb to pages, surahs and verse ranges. Distinguish mastered, memorized, review, learning and untouched. Suggest revisions using past performance and elapsed time.
+- FR-007 Cover new, recent and older passages with five weighted dimensions, quick levels, prompts and errors. An unassessed session or absence contributes no grade.
+- FR-008 Explain commitment points with dated entries for presence, submitted work, extra revision, helping, objectives, lateness, missing work and unexcused absence. Excused absence is neutral. Only office can simulate changes to school values.
+- FR-009 Compare periods, show personal goals, milestones and printable recognition. No public ranking. Preserve FR-001–005.
+
+SC-004 A teacher assessment updates the linked report and passage. A habit or points change leaves grades intact.
+SC-005 All 60 halves open and the selected pupil alone appears on a certificate.
+
+Assume one example edition and fictional assessments. Use a prior comparable period as a benchmark.
+Scores are illustrative. No deployment, religious judgment or production grading decision.

@@ -15,3 +15,9 @@ School review of Arabic remains a prerequisite for rollout.
 
 ## Complexity tracking
 No dependencies. Static HTML follows the mockup convention and can be opened locally.
+
+## Extension
+Use offline numerical passage boundaries, synthetic per-pupil page states and append-only in-memory events.
+Keep review recommendations explainable. Separate assessment arithmetic from commitment events.
+Project the same history through editable example rules without changing records. No new dependencies.
+The constitution check above still applies. Deferred product functionality stays in design review.
