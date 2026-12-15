@@ -15,5 +15,5 @@
   Android and iPhone. Verify own-pupil identity, role and school isolation, and the absence of an
   attendance write (FR-020).
 
-- [ ] T108 Implement both selectable card designs, birth date, palette mark and localized labels; preserve selection across batches (FR-004c).
+- [x] T108 Implement the single top-band card design (`sidr` palette for boys, `rumman` palette for girls, independent of school palette), birth date, mark and localized labels (FR-004c).
 - [ ] T109 Verify RTL, two palettes, photo fallbacks, long names, print dimensions and QR scanning (FR-004b, FR-004c).

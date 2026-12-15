@@ -3046,8 +3046,5 @@ profile-photo-remove = Remove photo
 profile-photo-invalid = This image could not be used. Choose another still photo.
 profile-photo-unavailable = The photo could not be saved or loaded right now. Try again.
 
-attendance-card-design = Card design
-attendance-card-design-band = School band
-attendance-card-design-cream = Cream and green
 attendance-card-label = Student card
 attendance-card-provider = Manbitna
