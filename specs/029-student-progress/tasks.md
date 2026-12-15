@@ -12,3 +12,7 @@ Complete in order in design/mockups/029-student-progress/index.html unless speci
 - [x] T008 [US6] Implement points history, habit entries and office rules (FR-008).
 - [x] T009 [US4] Add comparisons, goals and recognition printout (FR-009).
 - [x] T010 Verify independence, passage coverage, responsive layout and print in quickstart.md.
+- [x] T011 [US5] Replace ratings and habits with passage marks and repetitions (FR-012–013).
+- [x] T012 [US4] Align report, history, printout and comparisons to three criteria (FR-010).
+- [x] T013 [US6] Align office roster and absence policy (FR-011).
+- [x] T014 Verify SC-006 and document results in quickstart.md.

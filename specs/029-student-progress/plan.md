@@ -21,3 +21,6 @@ Use offline numerical passage boundaries, synthetic per-pupil page states and ap
 Keep review recommendations explainable. Separate assessment arithmetic from commitment events.
 Project the same history through editable example rules without changing records. No new dependencies.
 The constitution check above still applies. Deferred product functionality stays in design review.
+
+### Three-criterion revision
+Use one shared calculation for all roles and periods over dated example sessions and register marks. Exclude unassigned repetitions and missing assessments. Retain the offline prototype boundary and constitution check.

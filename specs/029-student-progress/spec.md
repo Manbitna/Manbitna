@@ -57,3 +57,15 @@ SC-005 All 60 halves open and the selected pupil alone appears on a certificate.
 
 Assume one example edition and fictional assessments. Use a prior comparable period as a benchmark.
 Scores are illustrative. No deployment, religious judgment or production grading decision.
+
+## Amendment — Three grading criteria
+
+This amendment replaces FR-007, FR-008 and SC-004. The remaining reports, map,
+personal objectives and recognition are supporting information only.
+
+- FR-010 Grade only الغياب، الحفظ، التكرار. Show three separate results on the report, staff roster and printout. Homework, study skills, behaviour and awards never affect these grades.
+- FR-011 Count absences with excused and unexcused detail. Only unexcused days incur the office-configurable deduction (example one point per day). No absence generates a zero for another criterion.
+- FR-012 Teachers give one memorization mark out of 20 per assessed passage or leave it unassessed. Report the mean of assessed passages. Errors and prompts are explanatory only.
+- FR-013 Teachers record completed and assigned repetitions per passage. Show actual counts and completion, capping credit per passage at its target. A zero target means no assignment. Never calculate a combined grade.
+
+SC-006 Record a passage and verify the three results for teacher, linked guardian and office. A homework receipt affects none. Changing an absence rule affects only the deduction. An unassessed passage may still have repetitions.

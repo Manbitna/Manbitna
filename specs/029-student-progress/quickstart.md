@@ -15,10 +15,14 @@ Chromium and WebKit, 320, 390 and 1280 CSS pixels. All six tabs fit in each role
 Every hizb has page and verse ranges. Boundaries use Warsh data from
 [quran-meta 7.1.0](https://github.com/quran-center/quran-meta), MIT notice in the mockup.
 
-- Choose teacher → التسميع → first passage → ممتاز → save. Guardian sees eight new pages and a mastered page. Print the error-free certificate under الإنجازات.
-- Change the attendance value to 3 in الإدارة. June increases by 18 without changing the grade. Teacher can add an extra review for three more points.
-- Reload and mark an unexcused absence instead. June loses attendance credit and five points, while the grade stays unchanged.
-- Under الدراسة a late receipt restores three points and earns five. Period totals reflect the same receipt.
-- Checked single-page Chromium A4 output for the overview and certificate.
+## Three criteria — SC-006
 
-Counts, prior benchmarks and earlier averages are illustrative. No live register, identity checks or permanent storage.
+- Yassine starts June with two absences including one excused, 16.83/20 for memorization and 102/120 repetitions.
+- Under الدراسة record a late submission. All three results stay the same.
+- As teacher open التسميع and give the first passage 19/20 with 11 repetitions against 10 assigned. The family report shows 17.00/20 and 112/130. The detail page shows 113 performed.
+- Leave a second passage unassessed and enter five repetitions. Only repetition totals change.
+- Change the office deduction to three points. Only the unexcused day is charged.
+- Reload and record an absence instead. Either reason leaves the other two results unchanged.
+- Verified these flows in Chromium and WebKit and checked the three period reports fit one A4 page each in Chromium.
+
+Earlier examples are fictional. No live register, identity checks or permanent storage.
