@@ -3202,3 +3202,6 @@ sessions-sub = اختر الفترة أو اكتب اسم المجموعة أو 
 
 # today panel title (feature 027)
 today-panel-title = حصص اليوم ({ $count })
+
+# Office home fees panel (feature 027) (feature 027)
+home-fees-title = الرسوم الدراسية

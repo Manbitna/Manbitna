@@ -57,14 +57,6 @@ pub(crate) struct HomeBlock {
     pub overdue_href: String,
     pub overdue_line: String,
     pub overdue_count: i64,
-    pub stats: Vec<Stat>,
-    pub recent: Vec<HomeRecent>,
-}
-
-pub(crate) struct HomeRecent {
-    pub name: String,
-    pub detail: String,
-    pub href: String,
 }
 
 pub(crate) async fn home_block(req: &db::context::Request<'_>, auth: &Auth) -> Result<HomeBlock, Problem> {
@@ -73,23 +65,11 @@ pub(crate) async fn home_block(req: &db::context::Request<'_>, auth: &Auth) -> R
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let b = base(&req.actor);
     let summary = reads::summary(&req.tx, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
-    let recent = reads::recent_payments(&req.tx, 5)
-        .await
-        .map_err(|e| auth.internal(e))?
-        .into_iter()
-        .map(|p| HomeRecent {
-            href: format!("{b}/payers/{}", p.payer_guardian_id),
-            detail: format!("{} · {} · {}", tr.t(&format!("tuition-payment-kind-{}", p.kind)), money.show(p.amount), fmt.date(p.received_on)),
-            name: p.payer,
-        })
-        .collect();
     Ok(HomeBlock {
         overdue_line: format!("{}: {} · {}", tr.t("tuition-home-overdue"), fmt.digits(&summary.overdue_charges.to_string()), money.show(summary.overdue)),
         overdue_count: summary.overdue_charges,
         overdue_href: format!("{b}?status=overdue"),
-        stats: stats(&summary, &money, tr),
         href: b,
-        recent,
     })
 }
 

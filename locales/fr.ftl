@@ -3138,3 +3138,6 @@ sessions-sub = Choisissez la période ou saisissez le nom d'un groupe ou d'un en
 
 # today panel title (feature 027)
 today-panel-title = Séances du jour ({ $count })
+
+# Office home fees panel (feature 027) (feature 027)
+home-fees-title = Frais de scolarité

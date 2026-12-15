@@ -10,7 +10,6 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{Duration, NaiveDate};
 use db::registers::{self, Refusal};
-use domain::attendance::Scope;
 use domain::{Action, Resource};
 use i18n::{Args, Translator};
 use uuid::Uuid;
@@ -24,7 +23,7 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
-use crate::web::students::common::{chrome, home_path};
+use crate::web::students::common::chrome;
 use crate::web::{render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -36,7 +35,6 @@ pub fn routes() -> Router<Config> {
 struct OutstandingRow {
     session_id: String,
     group_label: String,
-    scope_label: String,
     date_label: String,
     time_label: String,
     teacher_name: String,
@@ -44,7 +42,6 @@ struct OutstandingRow {
     cover: bool,
     status_label: String,
     register_href: String,
-    group_href: String,
     /// "تم التذكير" and when, once a reminder was accepted for this register (FR-004).
     reminded: String,
     dialog_id: String,
@@ -70,14 +67,12 @@ struct OutstandingPage {
     no_actions: Vec<HeaderAction>,
     sub: String,
     tabs: Vec<Tab>,
-    back_href: String,
     notice: Option<String>,
     problem: Option<String>,
     action: String,
     from_input: String,
     through_input: String,
     chips: Vec<RangeChip>,
-    custom_open: bool,
     range_label: String,
     total_line: String,
     reminded_line: String,
@@ -140,7 +135,6 @@ async fn show(
             OutstandingRow {
                 session_id: i.session.id.to_string(),
                 group_label: i.session.group_label.clone(),
-                scope_label: tr.t(if i.scope == Scope::Day { "register-scope-day" } else { "register-scope-session" }),
                 date_label: fmt.date(i.session.session_date),
                 time_label: fmt.digits(&format!("{}-{}", i.session.start_time.format("%H:%M"), i.session.end_time.format("%H:%M"))),
                 teacher_name: i.teacher_name.clone(),
@@ -148,7 +142,6 @@ async fn show(
                 cover: i.cover,
                 status_label: tr.t(i.status.message_key()),
                 register_href: crate::page::with_return(&format!("{root}/sessions/{}/register", i.session.id), &here),
-                group_href: crate::page::with_return(&format!("{root}/office/groups/{}/timetable?week={}", i.session.group_id, i.session.session_date), &here),
                 reminded,
                 dialog_id: format!("remind-{}", i.session.id),
                 remind_href: format!("{root}/sessions/{}/register/remind?ret={ret}", i.session.id),
@@ -176,14 +169,12 @@ async fn show(
         no_actions: vec![HeaderAction { icon: "sun".into(), label: tr.t("today-title"), href: format!("{root}/office/today") }],
         sub: tr.t("outstanding-sub"),
         tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "outstanding"),
-        back_href: home_path(&req.actor),
         notice,
         problem,
         action: format!("{root}/registers/outstanding"),
         from_input: from.to_string(),
         through_input: through.to_string(),
         chips,
-        custom_open: custom || bad_range,
         range_label,
         total_line: tr.t_args("outstanding-total", &Args::new().str("count", n(page_data.overdue_total))),
         reminded_line: tr.t_args("outstanding-reminded-total", &Args::new().str("count", n(page_data.reminded_total))),

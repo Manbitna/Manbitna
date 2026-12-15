@@ -20,6 +20,10 @@ test.describe('004 US4: office outstanding registers and corrections', () => {
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
       await expect(page.getByTestId('outstanding-totals')).toBeVisible();
+      // 027 view 3: the list is a panel table; each row is a testid'd row with the group and a state chip.
+      if (await page.getByTestId('outstanding-list').count()) {
+        await expect(page.getByTestId('outstanding-row').first().getByTestId('outstanding-open')).toBeVisible();
+      }
       await ctx.close();
     }
   });

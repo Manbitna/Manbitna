@@ -23,7 +23,7 @@
     {% if !v.quick.is_empty() %}{{ home::quick_tasks(v.quick_title, v.quick) }}{% endif %}
     {% if let Some(t) = tuition %}
     <section class="of-panel money-figures" data-block="tuition" aria-labelledby="home-tuition">
-      <div class="of-panel-head"><h2 class="of-title" id="home-tuition">{{ tr.t("tuition-home-title") }}</h2><a class="of-more" href="{{ t.href }}">{{ tr.t("tuition-home-open") }}</a></div>
+      <div class="of-panel-head"><h2 class="of-title" id="home-tuition">{{ tr.t("home-fees-title") }}</h2><a class="of-more" href="{{ t.href }}">{{ tr.t("tuition-home-open") }}</a></div>
       {% if t.overdue_count > 0 %}<a class="of-short" data-testid="home-overdue" href="{{ t.overdue_href }}"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-clock"/></svg></span><span class="of-short-text"><b>{{ t.overdue_line }}</b></span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg></a>
       {% else %}<p class="of-foot" data-testid="home-overdue"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg>{{ tr.t("home-fees-clear") }}</p>{% endif %}
     </section>
