@@ -3110,8 +3110,5 @@ profile-photo-remove = إزالة الصورة
 profile-photo-invalid = تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.
 profile-photo-unavailable = تعذّر حفظ الصورة أو عرضها الآن. حاول مرة أخرى.
 
-attendance-card-design = تصميم البطاقة
-attendance-card-design-band = شريط المدرسة
-attendance-card-design-cream = الكريمي والأخضر
 attendance-card-label = بطاقة التلميذ
 attendance-card-provider = منبتنا

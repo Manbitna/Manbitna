@@ -832,6 +832,21 @@
     <string name="account_session_client_web">متصفّح الويب</string>
     <string name="account_session_client_android">تطبيق أندرويد</string>
     <string name="account_session_client_ios">تطبيق آيفون</string>
+    <string name="account_session_client_mcp">مساعد ذكي (MCP)</string>
+    <string name="account_mcp_title">رموز الوصول للمساعد الذكي (MCP)</string>
+    <string name="account_mcp_help">أنشئ رمز وصول خاصًا بدور المدير لربط مساعدك الذكي بمدرسة واحدة. يُعرض الرمز مرّة واحدة فقط عند إنشائه ويمكنك إلغاؤه في أي وقت.</string>
+    <string name="account_mcp_school">المدرسة</string>
+    <string name="account_mcp_label">اسم الرمز</string>
+    <string name="account_mcp_label_placeholder">مثلًا: Claude Desktop</string>
+    <string name="account_mcp_expiry">الصلاحية (بالأيام)</string>
+    <string name="account_mcp_create">إنشاء رمز وصول</string>
+    <string name="account_mcp_revoke">إلغاء الرمز</string>
+    <string name="account_mcp_created_notice">تمّ إنشاء الرمز. انسخه الآن، فلن يُعرض مرّة أخرى:</string>
+    <string name="account_mcp_revoked_notice">تمّ إلغاء رمز الوصول.</string>
+    <string name="account_mcp_expires">ينتهي في</string>
+    <string name="account_mcp_empty">لا توجد رموز وصول نشطة.</string>
+    <string name="validation_mcp_token_label">أدخل اسمًا واضحًا للرمز (حتى 80 حرفًا).</string>
+    <string name="validation_mcp_token_expiry">اختر مدّة صلاحية بين يوم واحد و365 يومًا.</string>
     <string name="validation_language_unavailable">هذه اللغة غير متاحة في مدارسك. اختر لغة من القائمة.</string>
     <string name="validation_appearance_invalid">اختر مظهرًا من القائمة: حسب الجهاز أو فاتح أو داكن.</string>
     <string name="validation_end_date_invalid">لا يجوز أن يكون تاريخ الانتهاء في المستقبل أو قبل بداية الدور.</string>
@@ -2769,9 +2784,6 @@
     <string name="profile_photo_remove">إزالة الصورة</string>
     <string name="profile_photo_invalid">تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.</string>
     <string name="profile_photo_unavailable">تعذّر حفظ الصورة أو عرضها الآن. حاول مرة أخرى.</string>
-    <string name="attendance_card_design">تصميم البطاقة</string>
-    <string name="attendance_card_design_band">شريط المدرسة</string>
-    <string name="attendance_card_design_cream">الكريمي والأخضر</string>
     <string name="attendance_card_label">بطاقة التلميذ</string>
     <string name="attendance_card_provider">منبتنا</string>
 </resources>

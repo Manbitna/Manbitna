@@ -320,7 +320,7 @@ pub fn generate(ctx: &Context) -> Result<String, String> {
     }
     block(&mut o, "    ", ":root:root:not([data-palette])", &role_decls(pick(&ctx.ink, Mode::Light)));
     for (p, r) in &ctx.palettes {
-        block(&mut o, "    ", &format!(":root:root[data-palette=\"{}\"]", p.id), &role_decls(pick(r, Mode::Light)));
+        block(&mut o, "    ", &format!(":root:root[data-palette=\"{0}\"], :root:root [data-pal=\"{0}\"]", p.id), &role_decls(pick(r, Mode::Light)));
     }
     let _ = writeln!(o, "{i}}}");
 

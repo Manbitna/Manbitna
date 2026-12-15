@@ -798,6 +798,21 @@
     <string name="account_session_client_web">Navigateur web</string>
     <string name="account_session_client_android">Application Android</string>
     <string name="account_session_client_ios">Application iPhone</string>
+    <string name="account_session_client_mcp">Assistant IA (MCP)</string>
+    <string name="account_mcp_title">Jetons d\'accès assistant IA (MCP)</string>
+    <string name="account_mcp_help">Créez un jeton d\'accès lié à votre rôle de directeur pour connecter votre assistant IA à une seule école. Le jeton n\'est affiché qu\'une seule fois et peut être révoqué à tout moment.</string>
+    <string name="account_mcp_school">École</string>
+    <string name="account_mcp_label">Nom du jeton</string>
+    <string name="account_mcp_label_placeholder">Ex. : Claude Desktop</string>
+    <string name="account_mcp_expiry">Validité (en jours)</string>
+    <string name="account_mcp_create">Créer un jeton d\'accès</string>
+    <string name="account_mcp_revoke">Révoquer le jeton</string>
+    <string name="account_mcp_created_notice">Jeton créé. Copiez-le maintenant, il ne sera plus affiché :</string>
+    <string name="account_mcp_revoked_notice">Jeton d\'accès révoqué.</string>
+    <string name="account_mcp_expires">Expire le</string>
+    <string name="account_mcp_empty">Aucun jeton d\'accès actif.</string>
+    <string name="validation_mcp_token_label">Saisissez un nom de jeton (80 caractères maximum).</string>
+    <string name="validation_mcp_token_expiry">Choisissez une validité entre 1 et 365 jours.</string>
     <string name="validation_language_unavailable">Cette langue n\'est pas disponible dans vos écoles. Choisissez une langue de la liste.</string>
     <string name="validation_appearance_invalid">Choisissez une apparence de la liste : selon l\'appareil, claire ou sombre.</string>
     <string name="validation_end_date_invalid">La date de fin ne peut pas être dans le futur ni précéder le début du rôle.</string>
@@ -2713,9 +2728,6 @@
     <string name="profile_photo_remove">Retirer la photo</string>
     <string name="profile_photo_invalid">Impossible d’utiliser cette image. Choisissez une autre photo fixe.</string>
     <string name="profile_photo_unavailable">Impossible d’enregistrer ou d’afficher la photo pour le moment. Réessayez.</string>
-    <string name="attendance_card_design">Modèle de carte</string>
-    <string name="attendance_card_design_band">Bande école</string>
-    <string name="attendance_card_design_cream">Crème et vert</string>
     <string name="attendance_card_label">Carte élève</string>
     <string name="attendance_card_provider">Manbitna</string>
 </resources>

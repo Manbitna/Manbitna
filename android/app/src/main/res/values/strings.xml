@@ -800,6 +800,21 @@
     <string name="account_session_client_web">Web browser</string>
     <string name="account_session_client_android">Android app</string>
     <string name="account_session_client_ios">iPhone app</string>
+    <string name="account_session_client_mcp">AI assistant (MCP)</string>
+    <string name="account_mcp_title">AI assistant access tokens (MCP)</string>
+    <string name="account_mcp_help">Create a director access token to connect your AI assistant to a single school. The token is shown once upon creation and can be revoked at any time.</string>
+    <string name="account_mcp_school">School</string>
+    <string name="account_mcp_label">Token name</string>
+    <string name="account_mcp_label_placeholder">e.g. Claude Desktop</string>
+    <string name="account_mcp_expiry">Validity (days)</string>
+    <string name="account_mcp_create">Create access token</string>
+    <string name="account_mcp_revoke">Revoke token</string>
+    <string name="account_mcp_created_notice">Token created. Copy it now — it will not be shown again:</string>
+    <string name="account_mcp_revoked_notice">Access token revoked.</string>
+    <string name="account_mcp_expires">Expires</string>
+    <string name="account_mcp_empty">No active access tokens.</string>
+    <string name="validation_mcp_token_label">Enter a token name (up to 80 characters).</string>
+    <string name="validation_mcp_token_expiry">Choose a validity between 1 and 365 days.</string>
     <string name="validation_language_unavailable">This language is not available in your schools. Choose one from the list.</string>
     <string name="validation_appearance_invalid">Choose an appearance from the list: follow the device, light or dark.</string>
     <string name="validation_end_date_invalid">The end date cannot be in the future or before the role began.</string>
@@ -2713,9 +2728,6 @@
     <string name="profile_photo_remove">Remove photo</string>
     <string name="profile_photo_invalid">This image could not be used. Choose another still photo.</string>
     <string name="profile_photo_unavailable">The photo could not be saved or loaded right now. Try again.</string>
-    <string name="attendance_card_design">Card design</string>
-    <string name="attendance_card_design_band">School band</string>
-    <string name="attendance_card_design_cream">Cream and green</string>
     <string name="attendance_card_label">Student card</string>
     <string name="attendance_card_provider">Manbitna</string>
 </resources>
