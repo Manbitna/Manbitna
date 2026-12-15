@@ -981,6 +981,96 @@ paths:
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/check-ins/entrance:
+    post:
+      tags: [registers]
+      operationId: checkInEntrance
+      summary: Scan a student card at the entrance without choosing a session (027, idempotent)
+      description: |
+        Resolves the card to the pupil's eligible register for this operator now. One match is
+        recorded. Several matches return `choose` and write nothing; the confirmed choice is a new
+        request with a new `scan_id` and the chosen `session_id`. Contract: specs/027-office-redesign/contracts/entrance-scan.md.
+        Student and guardian memberships get `404`.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntranceScanRequest'
+      responses:
+        '200':
+          description: What the scan did.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntranceScanResult'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+
+  /m/{membershipId}/check-ins/recent:
+    get:
+      tags: [registers]
+      operationId: recentCheckIns
+      summary: Recent accepted card scans, newest first (027)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - name: scope
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [entrance, register]
+        - name: session_id
+          in: query
+          description: Required for `register`; the anchor session in daily mode.
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Accepted scans only, with their count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentCheckIns'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+
+  /m/{membershipId}/me/scan-capabilities:
+    get:
+      tags: [registers]
+      operationId: scanCapabilities
+      summary: What the signed-in membership may scan (027)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: Capabilities, always re-checked server-side on use.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanCapabilities'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     bearerAuth:
@@ -1433,6 +1523,101 @@ components:
         student_name:
           type: string
           description: The pupil on this register for accepted or already marked attendance.
+
+    EntranceScanRequest:
+      type: object
+      required: [scan_id, code]
+      properties:
+        scan_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 256
+        session_id:
+          type: string
+          format: uuid
+          description: The confirmed choice from an earlier `choose`. Send a new `scan_id` with it.
+
+    ScanTarget:
+      type: object
+      required: [session_id, group, starts_at, ends_at]
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        group:
+          type: string
+        room:
+          type: [string, 'null']
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+
+    ScanChoice:
+      allOf:
+        - $ref: '#/components/schemas/ScanTarget'
+        - type: object
+          required: [teacher]
+          properties:
+            teacher:
+              type: string
+
+    EntranceScanResult:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [accepted, already_recorded, already_taken, choose, no_session, closed, invalid, disabled, not_authorised, stale_choice]
+        student_name:
+          type: string
+          description: For accepted and already_*; for choose and stale_choice only when the operator may see the pupil in every listed group.
+        target:
+          $ref: '#/components/schemas/ScanTarget'
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScanChoice'
+
+    RecentCheckIns:
+      type: object
+      required: [count, items]
+      properties:
+        count:
+          type: integer
+        items:
+          type: array
+          items:
+            type: object
+            required: [student_name, group, operator, at]
+            properties:
+              student_name:
+                type: string
+              group:
+                type: string
+              operator:
+                type: string
+              at:
+                type: string
+                format: date-time
+              session_id:
+                type: [string, 'null']
+                format: uuid
+
+    ScanCapabilities:
+      type: object
+      required: [entrance, session_scope, scan_enabled]
+      properties:
+        entrance:
+          type: boolean
+        session_scope:
+          type: boolean
+        scan_enabled:
+          type: boolean
 
     SyncRequest:
       type: object
