@@ -1,10 +1,12 @@
 {% extends "layouts/app.html" %}
 {# A cancelled or not yet open session (feature 027 FR-008, view 10): its facts and the way to manage it, and no attendance action. #}
 {% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, no_actions, "", "", sub, false, true) }}
 <p class="of-back"><a class="link" data-testid="return-link" href="{{ back_href }}">{{ back_label }}</a></p>
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 <section class="of-panel" aria-labelledby="state-h">
   <div class="of-panel-head">
     <h2 class="of-title" id="state-h" data-testid="session-cancelled-or-upcoming">{% if cancelled %}{{ tr.t("session-cancelled-title") }}{% else %}{{ tr.t("session-upcoming-title") }}{% endif %}</h2>

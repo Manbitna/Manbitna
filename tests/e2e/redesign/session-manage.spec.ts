@@ -35,6 +35,7 @@ test.describe('027 US2: session management', () => {
       await page.getByRole('button', { name: 'تأكيد التغيير' }).click();
       await expect(page).toHaveURL(new RegExp(`sessions/${id}/register`));
       await expect(page.getByTestId('session-cancelled')).toBeVisible();
+      await expect(page.locator('.banner').first()).toContainText('تم تطبيق التغيير');
 
       // The page opened before the cancellation is refused and names the situation.
       await stale.locator('input[name=kind][value=cancel]').check();
