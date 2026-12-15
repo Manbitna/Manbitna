@@ -20,7 +20,7 @@ ALTER TYPE permission ADD VALUE 'card_scanning';  -- usable only after commit, s
 | `check_in_attempts` constraint | `context = 'entrance'` allows `session_id IS NULL`; `accepted` still requires session, register and code kind |
 | Index | `(school_id, received_at DESC) WHERE context = 'entrance' AND outcome = 'accepted'` for recent entrances |
 | `attendance_marks.source` | no change; entrance acceptance uses `check_in_card`. Context is read from the attempt row (FR-013) |
-| `app.resolve_card_registers(student uuid, at timestamptz)` | returns candidate rows described below. `REVOKE ... FROM PUBLIC`; `GRANT EXECUTE ... TO manbitna_app`; add to `APP_CALLABLE_FUNCTIONS` |
+| ~~`app.resolve_card_registers(student uuid, at timestamptz)`~~ (not built: replaced by one query over `app.expected_registers`, see research R6) | returns candidate rows described below. `REVOKE ... FROM PUBLIC`; `GRANT EXECUTE ... TO manbitna_app`; add to `APP_CALLABLE_FUNCTIONS` |
 
 Retention is unchanged (120-day purge). The append-only trigger and RLS apply to the new rows because the table is the same.
 
