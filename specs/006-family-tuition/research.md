@@ -1,8 +1,8 @@
 # Research: Family Tuition (006), web and API milestone
 
 Decisions taken while planning on 2026-12-10. Scope: every user story on the web and the JSON API.
-Receipt documents (FR-008, FR-009, FR-011) and the native screens are deferred (spec, session
-2026-12-10).
+Receipt documents (FR-008, FR-009, FR-011) and the native screens were deferred (spec, session
+2026-12-10). The receipts decisions are R14 to R21, at the end of this file.
 
 ## R1. A ledger of append-only rows, balances derived
 
@@ -224,3 +224,194 @@ Receipt documents (FR-008, FR-009, FR-011) and the native screens are deferred (
 - **Rationale**: Founder decision 2026-12-10. The constitution allows a web-only function when its
   plan records why. The office desk is desktop-first (Principle VII). The guardian statement on the
   phone matters more and is the first item of the native milestone.
+
+# Receipts milestone (FR-008, FR-009, FR-011)
+
+Decisions taken on 2026-12-15 against the layout approved in [spec.md](spec.md#arabic-receipt-layout-fr-008-fr-009-fr-011).
+They close the deferral of 2026-12-10 for the receipt documents. The native receipt screens stay
+with [022](../022-phone-app-readiness/tasks.md) (R20).
+
+## R14. One immutable receipt per payment, numbered inside the payment's transaction
+
+- **Decision**: `app.tuition_record_payment` also inserts one `receipts` row for every payment of
+  kind `payment`, in the same transaction. Reversals and refunds get no receipt: they change how
+  the original is shown (R17), not what it says. The number is the school's next integer,
+  `coalesce(max(number), 0) + 1` under a transaction-level advisory lock on the school
+  (`pg_advisory_xact_lock(hashtextextended('receipt:' || school_id, 0))`), with `UNIQUE (school_id,
+  number)` as the backstop. There is no counter table, so there is nothing to `UPDATE`.
+- **Rationale**: A rolled-back payment rolls back its number, so numbers have no gaps (SC-004,
+  Principle V) without a "reason for the gap" record. Insert-only fits Principle IV. About 1,500
+  payments a year makes a school-wide lock a non-issue.
+- **Alternatives**: a Postgres `SEQUENCE` per school (skips numbers on rollback, so it breaks
+  SC-004, and cannot be created per school without DDL at run time); a counter row (needs
+  `UPDATE`); issuing the receipt on first print (a payment would have no number until someone
+  prints it, and two printers could race).
+- **Existing payments**: the migration backfills one receipt per existing `payment` row, numbered
+  in `(created_at, id)` order, with `backfilled = true` and the school identity as it is on the
+  migration day. A backfilled receipt shows no "original" print, because the paper that was handed
+  over earlier carried no number. Its documents are always marked as copies.
+
+## R15. The receipt freezes who and where; amounts and dates stay in the ledger rows
+
+- **Decision**: `receipts.identity` (jsonb) freezes what can change later: school name, address,
+  logo object key, contact details, legal identifiers, digit system, month-name style, currency,
+  its minor units and the document language. `receipt_lines` freezes, per allocation, the pupil's
+  name and the group of the billed period. The payer's name is frozen on the receipt. Amounts,
+  `received_on`, method, reference, charge descriptions and periods are read from the immutable
+  `payments`, `payment_allocations` and `charges` rows. Unapplied credit at issue is stored on
+  the receipt (`credit_amount`), because later allocation changes the live credit.
+- **Rationale**: Scenario 7 of US2: after a transfer between groups or a move, the copy shows the
+  original group and address. Money rows are insert-only already, so copying them into a snapshot
+  adds drift risk and no safety. The two sources agree because neither can change.
+- **Group of the billed period**: the group the pupil was enrolled in on the charge's
+  `period_month` (`group_enrolments`, `starts_on <= month_end` and `ends_on` null or after the
+  first of the month; several matches, take the earliest start). For a charge without a period
+  (`opening_balance`, `other`) use the payment date. No match: the line has no group, and the
+  document omits the field (spec: "Omit an unknown group rather than guessing").
+- **Alternatives**: a full jsonb snapshot of amounts and dates (a second copy that can disagree,
+  and the demo copy function would have to shift dates inside json); recomputing everything live
+  (breaks scenario 7 and the "school has moved" case).
+
+## R16. Rendering: server-side HTML on the existing document component, printed by the browser
+
+- **Decision**: The receipt is an HTML page built on `components/document.html` and
+  `static/css/print.css` (009 task T079, which already names receipts). Three changes to the
+  component, all keyed on a `receipt` kind so other documents keep their look:
+  - header per the approved layout: school name at the start, logo centred with the address
+    directly below, receipt number at the end; no title line;
+  - a named page `a5-landscape` (`@page { size: A5 landscape; margin: 10mm }`);
+  - a continuation rule: the table head and the header repeat, the receipt number is printed on
+    every page, and the total and signature box appear on the last page only.
+  The existing `DocumentData` gains the few fields the layout needs (payer line, highlighted
+  charge line, amount in words, signature box) as plain strings, formatted by the caller as the
+  component's contract already requires (digits, LRM after digit groups).
+- **Rationale**: The design system already has the document component, light-only print tokens,
+  greyscale rules and an Arabic review checklist for it. Server rendering is the only option that
+  fits 10 ms of CPU: shaping Arabic in a Rust PDF library inside a Worker is not.
+- **Alternatives**: a server-side PDF was rejected here for CPU and bundle size, then added by
+  [R22](#r22-server-generated-pdf-built-off-the-request-path-cached-in-a-private-bucket); a
+  headless-browser PDF (not available on Workers).
+
+## R17. Copies, originals and reversal marks
+
+- **Decision**: A `receipt_prints` row (insert-only) records each print. The finance desk prints
+  with `POST …/receipts/{id}/print`. The function `app.tuition_print_receipt(p_receipt)` inserts
+  a row and returns `original` when the receipt had no earlier row and was not backfilled, and
+  `copy` otherwise (a unique partial index on `(receipt_id) WHERE kind = 'original'` settles a
+  race: the loser becomes a copy). The on-screen view (`GET`) never records a print and always
+  shows the copy mark. A guardian's view and download are always copies. The page shows the
+  «نسخة» mark for copies and, whatever the kind, a «ملغى» mark naming the reversal date and the
+  replacement receipt number when the payment has a reversal (state read from `payments`, so it is
+  never stored on the receipt). A receipt of a reversed payment stays printable by finance.
+- **Rationale**: FR-009 asks for the original number and a copy mark on a reprint. Marks derived
+  from the ledger cannot drift. A GET that writes would let prefetching or a reload burn the
+  "original".
+- **Alternatives**: counting prints in a column (needs `UPDATE`); marking every print after the
+  first by time window (guessing).
+
+## R18. Amount in words
+
+- **Decision**: `crates/domain/src/amount_words.rs` turns an amount in minor units into Arabic
+  words, for the school's currency. It handles the full 0 to 999,999,999 range with Arabic number
+  agreement (singular for 11 and above, dual, plural for 3 to 10, masculine units) and the
+  currency's major and minor names from a small table: DZD, MAD, TND, EGP, AED, EUR, USD (SAR is left out until its minor unit is reviewed). A
+  currency not in the table, or a receipt in French or English, omits the «المبلغ بالحروف» line
+  and shows only the figures. The line never shows an approximation.
+- **Rationale**: The approved layout shows the words under the total. Words matter on paper because
+  figures are easy to alter. Wrong grammar on a receipt is worse than no words, so the table is
+  small and tested against a list of reviewed phrases (8,500, 9,000, 10,001, 1,250.50, 2 and 200).
+- **Alternatives**: a crate (none handles the Maghreb currency names and RTL agreement); words in
+  every language now (no French or English receipt request exists, and the school's default
+  language is Arabic).
+- **Open for the Arabic review**: the exact phrase for DZD minor units (سنتيم) when
+  `currency_minor_units = 2`. The checklist `checklists/arabic-review.md` gains a receipt section.
+
+## R19. Legal identifiers and access
+
+- **Decision (identifiers)**: `tuition_settings.legal_identifiers` (jsonb array, at most five
+  `{label, value}` entries, label 1 to 40 and value 1 to 60 characters) holds what the school wants
+  printed (tax number, registration number). It is edited on the existing tuition tab of the school
+  settings, by the same roles as the approval limit, and the receipt shows each entry. An empty
+  list shows nothing. No legal field is invented, and no field is required.
+- **Decision (access)**: A new policy action `ViewReceipt` for finance (same rule as `ViewTuition`).
+  Row-level security on `receipts`, `receipt_lines` and `receipt_prints` follows `payments`: finance
+  with `tuition`, or the payer guardian of the payment, and nobody else. `ViewChildCharges` and
+  `can_see_charges` open no receipt, because a receipt shows the payer, the method and the other
+  children of a split payment (spec: "Permission to view a child's charges alone does not grant
+  access to the payer's receipt"). Every view, download, print and API read runs through
+  `SECURITY INVOKER` reads, so the check is repeated each time and a revoked grant ends
+  access on the next request. Access follows the `payments` rule, which names the payer guardian
+  by person, so an ended payer link does not close it. Each print and each guardian download adds an audit row.
+- **Alternatives**: a signed link for sharing (would outlive a revoked link; the "shareable"
+  requirement is met by the saved file, R20).
+
+## R20. Shareable as a document, and the native clients
+
+- **Decision (amended 2026-12-15, see R22)**: Besides the print dialog, a server-generated PDF is
+  planned, behind a spike gate. Until the gate passes, "shareable" means the browser's print
+  dialog, whose "Save as PDF" output
+  keeps Arabic shaping because the browser lays it out. The JSON API returns the receipt as data
+  (`Receipt` in the contract), including every string the layout needs apart from labels, so the
+  Android and iPhone apps can draw it with their own PDF renderers (`PdfDocument`,
+  `UIGraphicsPDFRenderer`). Those screens are built in 022's native milestone, and the parity
+  exception is recorded in Complexity Tracking.
+- **Rationale**: Doing both web and native documents here would roughly double the work for the
+  piece of FR-011 the founder can check on a printer this month.
+- **Risk**: FR-011 says "shareable as a document". The founder asked on 2026-12-15 for a server PDF
+  too: R22.
+
+## R21. Demo and copies
+
+- **Decision**: The demo template's payments get receipts by the same function, so the template
+  holds numbered receipts for all of them. `app.demo_make_copy` needs no date handling for
+  receipts (R15 keeps dates in the shifted ledger rows). `app.demo_copy_template` copies every table that has
+  a `school_id` column, so the three new tables need no demo migration; the template holds one
+  `receipt_prints` row so the coverage test sees every table. The demo build has no sender: sharing is the browser's
+  print dialog, so no demo mailbox port is needed (AGENTS.md).
+
+## R22. Server-generated PDF, built off the request path, cached in a private bucket
+
+Added 2026-12-15 at the founder's request. The HTML print page (R16) stays the way to print at the
+desk. The PDF is for sharing (a file the desk sends, a guardian saves) and for the native apps,
+which can fetch it instead of drawing the receipt themselves (R20).
+
+- **Decision (renderer)**: A Rust PDF writer that does its own Arabic shaping and bidi, compiled
+  into the Worker (candidate: `krilla` with `rustybuzz`, which the repository already resolves for
+  the brand tool). It draws from the same `ui::DocumentData` as the HTML, so the content has one
+  source. The font is the IBM Plex Sans Arabic of `design/fonts/`, subsetted to the glyphs the
+  receipt can show and embedded. Layout is A5 landscape with the approved header, continuation
+  pages and signature box. Digits, month names and currency come from the school, as in the HTML.
+- **Decision (when)**: Never inside a page request. `app.tuition_record_payment` queues one message
+  on a new `RECEIPTS_QUEUE`; its consumer builds the PDF and writes it to a new **private** R2
+  bucket (`RECEIPTS_BUCKET`, not the public logo bucket). Variants are keyed by
+  `receipts/{school_id}/{receipt_id}/{variant}-v{layout}.pdf`, with `variant` = `copy` or
+  `copy-reversed` (a shared file is always a copy; the reversal mark depends on state read at
+  generation). A reversal queues the `copy-reversed` variant. Bumping the layout version
+  regenerates on demand.
+- **Decision (serving)**: `GET …/receipts/{id}/pdf` runs the same `SECURITY INVOKER` read as the
+  page (R19), then streams the object from R2 with `Content-Type: application/pdf`,
+  `Content-Disposition: attachment` (file name `receipt-{number}.pdf`) and `no-store`. If the
+  object is not there yet it answers `202` with `Retry-After: 2` and queues the build, so a
+  missing file heals itself (a lost queue message, a new layout version). The R2 key is never
+  handed out; there are no signed links.
+- **Spike gate (blocks the rest)**: free-tier CPU is 10 ms per invocation, queue consumers
+  included, and a compressed Worker bundle is limited. Before building anything, a spike renders
+  the approved sample receipt (single month) and a ten-pupil receipt in workerd and measures CPU
+  time and bundle growth. **Pass**: each PDF in 10 ms of CPU, bundle still within the plan's limit,
+  Arabic shaping identical to the approved `receipt.png` by eye and by text extraction. **Fail**:
+  stop and bring the founder the options: (a) Workers Paid, which has a much higher CPU limit and is
+  a billing change that is the founder's to make, (b) generate the PDF in the native apps only,
+  (c) drop the server PDF and keep Save as PDF. Nothing else in R22 is built before the gate.
+- **Rationale**: Receipts are immutable, so a PDF is built once per variant and then only read.
+  That keeps the CPU cost off every request and makes a missing file harmless. Making the HTML
+  and the PDF share `DocumentData` limits drift to layout, which a golden test covers.
+- **Alternatives**: building the PDF in the request on first download (breaks the 10 ms budget the
+  first time and under load); a headless browser (not on Workers); a PDF service (new vendor,
+  receipt data leaves the platform: Principle II and data protection); storing the PDF as the
+  receipt of record (the rows stay the source of truth, so a layout fix never needs a migration).
+- **Risks**: the two renderers can drift. Mitigation: one `DocumentData`, a golden test of the
+  extracted text of both for the sample cases, and the printed-copy review (SC-005) applied to the
+  PDF too. Reversal and layout changes leave old objects in the bucket: harmless, because each key
+  names its variant and version.
+- **Demo**: the demo environment has its own bucket and queue binding; PDFs are built on demand
+  from the demo copy's receipts. No demo mailbox: nothing is sent out of the product.

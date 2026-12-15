@@ -53,3 +53,39 @@ The guardian home gets a statement action when the guardian is a current payer o
 charge billed to them or a payment received. It is a home action and not a navigation item:
 navigation entries are decided per role and grant, and paying is a fact of each guardian link. A
 guardian who may only see charges reads them on the child's page.
+
+# Receipts milestone (FR-008, FR-009, FR-011)
+
+Same conventions as above (server-rendered, `no-store`, access in [R19](../research.md#r19-legal-identifiers-and-access)).
+Every route re-reads access with `SECURITY INVOKER` functions, so a revoked grant or ended link answers 404 or 403 on the
+next request.
+
+## Finance desk (ViewReceipt to read, RecordTuition to print)
+
+| Method | Route | Page or effect | FR |
+|---|---|---|---|
+| GET | `…/finance/tuition/receipts/{id}` | The receipt on screen as a copy: the A5 landscape document and a "طباعة" button. Records nothing. Marked «ملغى» with the replacement's number when the payment was reversed | FR-008, FR-009 |
+| GET | `…/finance/tuition/receipts/{id}/pdf` | The receipt as a PDF file (R22): a copy, with the reversal mark when it applies. `202` with `Retry-After` while it is being built. Audited as a download | FR-011 |
+| POST | `…/finance/tuition/receipts/{id}/print` | Records the print and answers the document page with `auto-print`. First desk print of a non-backfilled receipt is the original, every other is marked «نسخة». `303` is not used, so a reload cannot reprint silently | FR-009, FR-011 |
+
+The payer account lists each payment with its receipt number linking to the receipt. After a
+payment is recorded, the confirmation offers "طباعة الوصل". The tuition tab of the school settings
+(`…/admin/settings/tuition`) gains the legal identifiers (label and value, up to five).
+
+## Guardian (the payer only)
+
+| Method | Route | Page |
+|---|---|---|
+| GET | `/s/{slug}/guardian/statement/receipts/{id}` | The receipt as a copy, printable and saveable. 404 for anyone but the payer of the payment, including a guardian with `can_see_charges` or the other parent |
+| GET | `/s/{slug}/guardian/statement/receipts/{id}/pdf` | The PDF of the same receipt, same access rule and `202` behaviour |
+
+The guardian statement lists each payment with its receipt number linking here, and shows a
+reversed one with its mark and the replacement's number.
+
+## Document rules
+
+- One A5 landscape page for a single monthly payment; longer lists continue on further pages with
+  the header and number repeated and the total on the last ([R16](../research.md#r16-rendering-server-side-html-on-the-existing-document-component-printed-by-the-browser)).
+- Layout, fields and omissions are those of the [spec](../spec.md#arabic-receipt-layout-fr-008-fr-009-fr-011):
+  no title line, no association or branch field, optional details left out when not configured.
+- Print stylesheet only: no controls, no colour carries meaning, 9 pt minimum text.

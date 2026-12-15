@@ -12,7 +12,8 @@
 //!   optionally the payment form pre-filled from the original.
 //! - `GET/POST payers/{guardianId}/refunds/new`: money paid back from credit, with a reason.
 //!
-//! No receipt in this milestone (FR-008, FR-009, FR-011 deferred).
+//! Each payment lists its receipt number, linking to the receipt (`receipts.rs`); after a payment is
+//! recorded the account offers to print the new receipt.
 
 use std::collections::HashMap;
 
@@ -26,7 +27,7 @@ use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::context::Request;
 use db::tuition::writes::{Allocation, NewPayment};
-use db::tuition::{TuitionError, reads, writes};
+use db::tuition::{TuitionError, reads, receipts, writes};
 use domain::Action;
 use i18n::Translator;
 use uuid::Uuid;
@@ -177,9 +178,11 @@ struct AccountPage {
     open_lines: Vec<Line>,
     errors: HashMap<&'static str, String>,
     open: bool,
+    /// The receipt just issued, for the "print receipt" button; empty otherwise.
+    new_receipt_href: String,
 }
 
-async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Option<&str>, typed: &Form, errors: FieldErrors, status: StatusCode) -> Result<Response, Problem> {
+async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Option<&str>, new_receipt: Option<Uuid>, typed: &Form, errors: FieldErrors, status: StatusCode) -> Result<Response, Problem> {
     let b = base(&req.actor);
     let (layout, shell, mut f) = frame(req, auth, "tuition-payer-title", "", Some(b.clone())).await?;
     let tr = f.tr;
@@ -236,7 +239,7 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
                 ..TableRow::default()
             })
             .collect(),
-        payment_columns: columns(tr, &["tuition-date", "tuition-kind", "tuition-method", "tuition-amount", "tuition-allocated", ""], &[3, 4]),
+        payment_columns: columns(tr, &["tuition-date", "tuition-kind", "tuition-method", "tuition-amount", "tuition-allocated", "tuition-receipt-number", ""], &[3, 4]),
         payments: payments
             .iter()
             .map(|p| {
@@ -253,6 +256,10 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
                 } else {
                     Cell::default()
                 };
+                let receipt = match p.receipt {
+                    Some((id, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: format!("{b}/receipts/{id}"), ltr: true, ..Cell::default() },
+                    None => Cell::default(),
+                };
                 TableRow {
                     cells: vec![
                         text(fmt.date(p.received_on)),
@@ -260,6 +267,7 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
                         Cell { text: tr.t(&format!("tuition-method-{}", p.method)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
                         amount_cell(money.show(p.amount)),
                         amount_cell(money.show(p.allocated)),
+                        receipt,
                         last,
                     ],
                     testid: format!("payment-{}", p.id),
@@ -276,6 +284,7 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
         open_lines,
         open: !errors.is_empty(),
         errors: errors_text(tr, &errors),
+        new_receipt_href: new_receipt.map(|id| format!("{b}/receipts/{id}")).unwrap_or_default(),
         f,
     };
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
@@ -293,7 +302,8 @@ async fn account(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): 
         Some("refund") => Some("tuition-notice-refund"),
         _ => None,
     };
-    respond_account(&req, &auth, payer, notice, &Form::default(), FieldErrors::default(), StatusCode::OK).await
+    let new_receipt = q.get("receipt").and_then(|r| r.parse().ok());
+    respond_account(&req, &auth, payer, notice, new_receipt, &Form::default(), FieldErrors::default(), StatusCode::OK).await
 }
 
 /// Spreads `wanted` over the payer's payments that still have credit, oldest first. The payer's
@@ -339,7 +349,7 @@ async fn allocate_credit(auth: Auth, Extension(db): Extension<Db>, Path((_, _, p
         errors.put("allocations", "tuition-error-allocation-empty");
     }
     if !errors.is_empty() {
-        return respond_account(&req, &auth, payer, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
+        return respond_account(&req, &auth, payer, None, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
     }
     let credit = reads::account(&req.tx, req.actor.school.today, payer).await.map_err(|e| auth.internal(e))?.unwrap_or_default().credit;
     match allocate_from_credit(&req, payer, credit, &wanted).await {
@@ -353,7 +363,7 @@ async fn allocate_credit(auth: Auth, Extension(db): Extension<Db>, Path((_, _, p
             drop(req);
             let req = auth.begin(&mut conn).await?;
             errors.put(if field == "form" { "allocations" } else { field }, key);
-            respond_account(&req, &auth, payer, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await
+            respond_account(&req, &auth, payer, None, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await
         }
     }
 }
@@ -464,8 +474,9 @@ async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): I
     };
     let payment = NewPayment { payer_id: payer, received_on, method: &method, reference: reference.as_deref(), amount, allocations, replaces_id };
     match writes::record_payment(&req, &payment).await {
-        Ok(_) => {
-            let to = format!("{}/payers/{payer}?notice=payment", base(&req.actor));
+        Ok(id) => {
+            let receipt = receipts::for_payment(&req.tx, id).await.map_err(|e| auth.internal(e))?.map(|(r, _)| format!("&receipt={r}")).unwrap_or_default();
+            let to = format!("{}/payers/{payer}?notice=payment{receipt}", base(&req.actor));
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(see_other(&to))
         }

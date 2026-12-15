@@ -116,6 +116,8 @@ pub struct Payment {
     pub reason: Option<String>,
     /// What this payment allocates today (net of compensating rows). Zero for reversals and refunds.
     pub allocated: i64,
+    /// The receipt issued with it and its number; `None` for a reversal or a refund, or when the caller may not read it.
+    pub receipt: Option<(Uuid, i64)>,
 }
 
 /// The payments of a payer, newest first.
@@ -124,8 +126,9 @@ pub async fn payments_of(tx: &impl GenericClient, payer: Uuid) -> TuitionResult<
         .query_typed(
             "SELECT p.id, p.payer_guardian_id, p.kind::text, p.received_on, p.method::text, p.reference, p.amount, \
                     p.reverses_id, (SELECT r.id FROM payments r WHERE r.reverses_id = p.id), p.replaces_id, p.reason, \
-                    coalesce((SELECT sum(a.amount) FROM payment_allocations a WHERE a.payment_id = p.id), 0)::bigint \
-               FROM payments p WHERE p.payer_guardian_id = $1 \
+                    coalesce((SELECT sum(a.amount) FROM payment_allocations a WHERE a.payment_id = p.id), 0)::bigint, \
+                    rc.id, rc.number \
+               FROM payments p LEFT JOIN receipts rc ON rc.payment_id = p.id WHERE p.payer_guardian_id = $1 \
               ORDER BY p.received_on DESC, p.created_at DESC",
             &[(&payer, Type::UUID)],
         )
@@ -145,6 +148,7 @@ pub async fn payments_of(tx: &impl GenericClient, payer: Uuid) -> TuitionResult<
             replaces_id: r.get(9),
             reason: r.get(10),
             allocated: r.get(11),
+            receipt: r.get::<_, Option<Uuid>>(12).zip(r.get::<_, Option<i64>>(13)),
         })
         .collect())
 }
