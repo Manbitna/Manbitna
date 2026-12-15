@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منبتنا · متابعة التلاميذ</title>
+<style>
+@font-face{font-family:Plex;src:url(../../../static/fonts/plex-arabic-400.woff2)}
+@font-face{font-family:Plex;font-weight:600;src:url(../../../static/fonts/plex-arabic-600.woff2)}
+@font-face{font-family:Kufi;src:url(../../../static/fonts/noto-kufi-arabic.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#f7f6f0;color:#203730;font:17px/1.6 Plex,sans-serif;--green:#10594f;--line:#e4e3da;--soft:#e6f3eb;--gold:#edb455}
+h1,h2,h3,p{margin:0}
+h1,h2,.brand,.num{font:600 19px/1.6 Kufi,sans-serif}
+h1{font-size:27px}
+button,select{cursor:pointer;background:white;border:1px solid #d5dad3;color:var(--green);font:600 16px Plex;border-radius:10px;padding:9px 14px;min-height:44px}
+button:hover,select:hover{background:#eef6ef;border-color:#98b3aa}
+:focus-visible{outline:3px solid #c88322;outline-offset:3px}
+svg{width:21px;height:21px;vertical-align:middle;flex:none}
+.sprite{position:absolute;width:0;height:0}
+main,nav{max-width:1180px;padding:0 32px;margin:auto}
+main{padding-bottom:50px}
+.row,.line,button,.brand,.tabs{display:flex;align-items:center;gap:10px}
+.line{justify-content:space-between}
+header,section,dialog{background:#fffefa}
+header{border-bottom:1px solid var(--line)}
+nav{min-height:77px}
+.brand{color:var(--green);font-size:18px}
+.brand svg{height:36px;width:40px}
+small,.muted,footer{font-size:15px;color:#60716b}
+.tabs{gap:3px;background:#eeeee7;border-radius:12px;padding:4px}
+.tabs button{background:transparent;color:#4e6059;border:1px solid transparent;min-height:38px;padding:5px 17px}
+.tabs button:hover{background:#ffffff80}
+.tabs [aria-pressed=true]{color:var(--green);background:white;box-shadow:0 2px 4px #20362617;border-color:#dee1d8}
+.title{margin:28px 0 20px}
+.hero{background:#0d534a;color:#fffefa;border-radius:21px;overflow:hidden;position:relative;isolation:isolate;padding:26px 34px}
+.art{position:absolute;left:0;bottom:0;height:100%;width:auto;z-index:-1}
+.avatar{display:grid;place-items:center;background:#ffedc5;color:#795622;border-radius:50%;width:58px;height:58px;font:600 20px Kufi;flex:none}
+.hero h2{font-size:23px}
+.hero .row{gap:16px}
+.hero small{color:#d2e7db;font-size:16px}
+.stats{display:flex;margin-top:22px}
+.stats button{background:none;color:white;border:0;border-radius:0;padding:0 3vw;display:grid;gap:1px;text-align:right}
+.stats button:first-child{padding-right:0}
+.stats button+button{border-right:1px solid #ffffff36}
+.stats button:hover span:last-child{text-decoration:underline}
+.stats button span:last-child{color:#ffdc95;font-size:15px}
+.stats svg{width:17px}
+.num{font-size:26px;direction:ltr;justify-self:start}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:20px}
+section{margin-top:20px;border:1px solid var(--line);border-radius:18px;padding:22px 25px;box-shadow:0 4px 12px #243a2904;min-width:0}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--green);margin-left:5px}
+.gold{background:var(--gold)}
+.plot{position:relative;margin:32px 38px 40px 0;height:160px;display:flex}
+.axis{position:absolute;width:100%;border-top:1px dashed #dedfd6}
+.axis bdi{position:absolute;right:-40px;top:-12px;font-size:14px;color:#68756f}
+.bar{flex:1;display:flex;align-items:end;justify-content:center;position:relative;gap:5%;border-bottom:1px solid var(--line)}
+.bar i{width:min(27%,32px);border-radius:6px 6px 0 0;background:#187365}
+.bar i+i{background:var(--gold)}
+.bar small{position:absolute;top:104%;white-space:nowrap}
+.bar:is(:hover,:focus) bdi{display:block}
+.bar bdi{display:none;position:absolute;top:25%;background:white;box-shadow:0 2px 15px #18382933;padding:6px;border-radius:6px;z-index:1;white-space:nowrap}
+.note p{margin:13px 0;line-height:1.8}
+.note .avatar{width:42px;height:42px;font-size:15px;background:var(--soft);color:var(--green)}
+.tip{background:#f9f2de;padding:12px 15px;border-radius:12px;color:#684918}
+.tip b{display:block;margin-bottom:3px}
+.entry{border-top:1px solid var(--line);padding:14px 0;margin-top:10px}
+.entry:last-child{padding-bottom:0}
+.entry small{display:block}
+.link{border:none;background:none;padding:5px}
+.primary,.primary:hover{color:white;background:var(--green)}
+footer{text-align:center;margin:24px}
+dialog{border:none;border-radius:20px;width:min(510px,94%);max-height:85dvh;color:inherit;padding:22px}
+dialog::backdrop{background:#0c282563}
+.tag{color:var(--green);background:var(--soft);padding:4px 10px;border-radius:9px;font-size:15px}
+@media(max-width:1000px){
+.art{left:-90px}
+.stats button{padding-inline:20px}
+.grid{grid-template-columns:1fr 1fr}
+section>.line{flex-wrap:wrap}
+}
+@media(max-width:840px){
+main,nav{padding-inline:16px}
+nav,.title{flex-wrap:wrap;padding-block:12px}
+.title{margin:5px 0}
+.grid{display:block}
+.hero{padding:20px}
+.art{opacity:.55;left:-125px}
+.roles{width:100%;justify-content:space-between}
+h1{font-size:22px}
+section{padding:18px;margin-top:14px}
+}
+@media(max-width:620px){
+.art{height:120px;top:0;left:-43px;mask-image:linear-gradient(to top,transparent,#000 36%);opacity:.85}
+.hero h2{font-size:18px}
+.hero small,.stats button span:last-child{font-size:14px}
+.hero .row{gap:9px}
+.avatar{width:42px;height:42px;font-size:15px}
+.stats{justify-content:space-between;margin-top:30px}
+.stats button{padding:0 10px}
+.stats button:last-child{padding-left:0}
+.num{font-size:19px}
+.tabs button{padding-inline:11px;font-size:15px}
+.title>.row{width:100%;justify-content:space-between}
+.bar small{font-size:12px}
+.year small{writing-mode:vertical-rl}
+.year{margin-bottom:70px}
+.entry{flex-wrap:wrap}
+h2{font-size:17px}
+}
+@media(max-width:370px){
+.roles small{display:none}
+.roles .tabs{width:100%;justify-content:space-between}
+.tabs button{padding-inline:7px}
+.hero{padding-inline:12px}
+.stats button{padding-inline:5px}
+.stats svg{display:none}
+.art{left:-75px}
+}
+@media print{
+@page{margin:10mm;size:A4}
+body{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.roles,.title .row,footer,.link,.stats svg,select,dialog{display:none!important}
+main,nav{padding:0}
+.art{opacity:.55}
+.hero{padding:15px}
+.grid{display:block}
+section{padding:10px;margin-top:10px;break-inside:avoid}
+.plot{height:100px;margin-top:15px}
+.entry{margin:0;padding:6px}
+.note p,.title{margin:6px 0}
+nav{min-height:50px}
+.stats button span:last-child{display:none}
+.stats button:first-child span:last-child,.stats button:last-child span:last-child{display:block}
+.art{height:170px;left:-60px}
+.hero{background:#0d534a}
+.bar small{font-size:12px}
+}
+</style>
+<body>
+<!-- GENERATED by tools/tokens — do not edit -->
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" class="sprite">
+<symbol id="i-arrow-right" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+
+
+
+
+
+
+
+<symbol id="i-x" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+
+
+
+<symbol id="i-house" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+
+
+
+
+
+<symbol id="i-printer" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+
+<symbol id="i-calendar-days" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></symbol>
+
+
+
+
+
+
+
+
+
+
+
+<symbol id="i-layout-grid" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+
+
+</svg>
+
+<header><nav class="line"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="7 13 50 45" width="50" height="45">
+<title>Manbitna · مَنبِتنا</title>
+<!-- Master icon: an open book whose inner page edges form an arch. Geometry unchanged from the
+     original kit (gateway-mark.svg). Do not redraw it. tools/brand recolours it by id. -->
+<path id="book" fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/>
+<path id="pages" fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/>
+</svg>
+مدرسة المنار</div><div class="row roles" id="roles"></div></nav></header>
+<main></main>
+<dialog></dialog>
+<script>
+const art = `<svg class="art" aria-hidden="true" viewBox="0 0 510 240">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#16645a"/><stop offset="1" stop-color="#88b296"/></linearGradient>
+ <linearGradient id="fade"><stop offset=".38" stop-color="#0d534a" stop-opacity="0"/><stop offset="1" stop-color="#0d534a"/></linearGradient>
+ <g id="tree"><path fill="#093f38" d="M0 0C-22 0 -7 -76 0 -89C8 -76 22 0 0 0"/><path stroke="#518476" fill="none" d="M0 6V-67M0 -29L6 -42M0 -18L-6 -31"/></g>
+ <path id="arch" fill="#125449" d="M0 0V-21Q0 -30 10 -36Q20 -30 20 -21V0"/>
+ <path id="star" fill="#ffe1a0" d="M0 -5L1 -1L5 0L1 1L0 5L-1 1L-5 0L-1 -1Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0H510V240H0Z"/>
+<circle cx="221" cy="85" r="44" fill="#ffda8b"/>
+<circle cx="221" cy="85" r="52" stroke="#ffe2a0" stroke-opacity=".46" fill="none"/>
+<g stroke="#c7ddbd" stroke-width="1" fill="none" opacity=".55"><path d="M0 58H73M146 91H280M184 97H338M265 70H322M13 44H34"/></g>
+<use href="#star" x="48" y="24"/><use href="#star" x="147" y="44"/><use href="#star" x="310" y="29"/><use href="#star" x="24" y="89"/>
+<path stroke="#0f5147" stroke-width="2" fill="none" d="M264 41q7 -2 10 5q2 -8 10 -9M289 53q5 -2 8 3q2 -5 7 -6M135 82q6 -2 10 4q2 -6 8 -6"/>
+<path fill="#70a18b" d="M0 126Q45 84 127 119T279 110T510 105V240H0"/>
+<path fill="#418775" d="M0 143Q100 99 206 148Q306 94 510 147V240H0"/>
+<path fill="#246d5f" d="M0 160Q80 125 205 164T510 118V240H0"/>
+<path fill="#d9b677" d="M82 187V68H107V187M79 67H110V73H79M84 62Q78 52 94 41Q111 52 105 62"/>
+<path fill="#ffe3a3" d="M82 73H96V170H82M79 67H110V63H79M94 41V29H95V41"/>
+<path fill="#19564b" d="M87 95V84Q90 76 93 84V95"/>
+<path fill="#e1ae62" d="M117 132C99 103 144 88 159 69C176 88 219 103 201 132"/>
+<path fill="#ffe0a0" d="M117 132C99 103 144 88 159 69C141 91 182 104 168 132M158 70V56H160V70"/>
+<path fill="#fbe2af" d="M49 195V147H110V133H207V148H267V195"/>
+<path fill="#bd945e" d="M207 133L229 148H207M110 129H207V135H110M47 144H110V150H47M207 144H270V150H207"/>
+<g transform="translate(0 193)"><use href="#arch" x="59"/><use href="#arch" x="86"/><use href="#arch" x="118"/><use href="#arch" x="180"/><use href="#arch" x="211"/><use href="#arch" x="238"/><use href="#arch" transform="translate(144) scale(1.5)"/></g>
+<use href="#tree" x="43" y="194"/><use href="#tree" transform="translate(24 201) scale(1.5)"/><use href="#tree" x="269" y="203"/><use href="#tree" transform="translate(292 200) scale(.8)"/>
+<path fill="#0b453e" d="M0 180Q95 204 162 188T331 181L510 230V240H0"/>
+<path fill="#307364" d="M0 207Q120 237 231 204T510 183V240H0"/>
+<path fill="#103f39" d="M0 203Q124 194 255 240H0"/>
+<path fill="url(#fade)" d="M0 0H510V240H0Z"/>
+</svg>`
+
+const ar = {
+ roles:['وليّ الأمر','المعلّم','الإدارة'], preview:'معاينة بصفة', title:'تقرير التقدّم', roster:'متابعة التلاميذ',
+ periods:['شهري','فصلي','سنوي'], dates:['جوان 2026','الفصل الثالث · 2026','السنة الدراسية 2025 – 2026'],
+ months:['أكتوبر','نوفمبر','ديسمبر','جانفي','فيفري','مارس','أفريل','ماي','جوان'],
+ weeks:['الأسبوع 1','الأسبوع 2','الأسبوع 3','الأسبوع 4'],
+ group:'السنة الرابعة · فوج الأمل', print:'طباعة', attendance:'الحضور', absence:'أيام الغياب', work:'الواجبات',
+ submitted:'الواجبات المسلّمة', chart:'تطوّر الأداء', teacher:'الأستاذة مريم سعدي', note:'ملاحظة المعلّمة',
+ home:'نشاط مقترح في البيت', subjects:['اللغة العربية','الرياضيات','العلوم'],
+ tasks:['تلخيص قصة قصيرة','مسائل الكسور','دورة الماء','كتابة رسالة','قياس الأطوال','أجزاء النبتة'],
+ skills:['فهم المقروء','حلّ المسائل','الملاحظة والتجريب'], learning:'المهارات المكتسبة',
+ days:'يومًا', of:'من', details:'عرض التفاصيل', missing:'لم يُسلّم', received:'تسجيل الاستلام',
+ done:'سُلّمت كل الواجبات', present:'لا غياب خلال هذه الفترة', excuse:'بعذر', other:'دون عذر',
+ filters:['كل التلاميذ','واجبات ناقصة','غياب متكرّر (مرّتان فأكثر)'], empty:'لا توجد حالات تطابق هذا الاختيار',
+ rosterLink:'قائمة التلاميذ', open:'فتح التقرير', close:'إغلاق', pupil:'التلميذ',
+ footer:'منبتنا  ·  مدرسة تجريبية ببيانات خيالية', skillsUnit:'مهارات', recorded:'تمّ تسجيل الاستلام',
+ notes:[
+ ['أصبح ياسين يقرأ بطلاقة أكبر ويستدلّ بجمل من النصّ عند الإجابة. ما زال يحتاج إلى بعض التمهّل عند مقارنة الكسور.',
+ 'تحسّن ياسين في تلخيص القصص خلال الفصل. ساعده رسم الأشكال على فهم الكسور المتكافئة.',
+ 'انتقل ياسين من قراءة جمل قصيرة إلى تلخيص قصة كاملة بأسلوبه. أودّ أن يواصل القراءة في العطلة.'],
+ ['تشرح سلمى خطوات الحلّ لزميلاتها بوضوح. لنشجّعها على مراجعة الإملاء قبل تسليم النصّ.',
+ 'كتبت سلمى قصصًا مترابطة وبدأت تراجع علامات الترقيم بنفسها.','أصبحت سلمى واثقة في عرض تجاربها العلمية أمام الفوج.'],
+ ['أتقن آدم قياس الأطوال. نعمل الآن على تحويل الوحدات.','يتحقق آدم من الحلّ بطريقة ثانية ويشرح اختياره.','تقدّم آدم في الحساب الذهني وقراءة الجداول.'],
+ ['تقرأ نور الحوار بتعبير جميل وتنتبه إلى علامات الوقف.','تكتب نور نهاية جديدة لكلّ قصة تقرؤها.','تربط نور بين ما تقرؤه وتجاربها اليومية.']
+ ],
+ tips:[['قسّما رغيفًا إلى أجزاء متساوية وقارنا بين النصف والربع.','ارسما دائرتين ولوّنا النصف في واحدة وربعين في الأخرى.','اختارا قصة كل أسبوع وتحدّثا عن نهايتها.'],
+ ['اكتبا معًا قائمة المشتريات وراجعا الإملاء.','اكتبا حوارًا قصيرًا مع علامات الترقيم.','راقبا نموّ نبتة وسجّلا التغيّرات.'],
+ ['قيسا طول الطاولة بالسنتيمتر ثمّ بالمتر.','جرّبا طريقتين لجمع أسعار الفواكه.','اقرآ جدول الرحلات واحسبا مدة الرحلة.'],
+ ['تبادلا الأدوار في قراءة حوار قصير.','تخيّلا نهاية مختلفة لحكاية مألوفة.','اختارا وصفة واقرآ خطواتها معًا.']]
+}
+const pupils=['ياسين بن عمر','سلمى منصوري','آدم حمدي','نور بوزيد']
+const absences=[[2,6,11,15,20,21,24,30,32,34],[6,14,30,33,35],[0,9,21,26,34],[]]
+const overdue=[[0,4,7,9,10,14,18,19,23,26,29,30,32,33,34],[1,15,17,25],[7,15,23,27,30,32,35],[]]
+const receipts=new Set()
+const main=document.querySelector('main'), dialog=document.querySelector('dialog')
+let role=0, period=0, pupil=0, roster=false, filter=0
+const icon=name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`
+const button=(action,label,cls='')=>`<button data-action="${action}" class="${cls}">${label}</button>`
+const tabs=(action,items,current)=>`<div class="tabs">${items.map((s,i)=>`<button data-action="${action}:${i}" aria-pressed="${i===current}">${s}</button>`).join('')}</div>`
+const initials=i=>`<span class="avatar">${pupils[i].split(' ').map(s=>s[0]).slice(0,2).join(' ')}</span>`
+const start=()=>[32,24,0][period]
+function summary(i,from=start(),to=36){
+ const inRange=w=>w>=from&&w<to
+ const absent=absences[i].filter(inRange)
+ const missing=overdue[i].filter(w=>inRange(w)&&!receipts.has(i+'-'+w))
+ const days=(to-from)*5, tasks=(to-from)*4
+ return {absent,missing,days,tasks,attendance:Math.round(100*(days-absent.length)/days),work:Math.round(100*(tasks-missing.length)/tasks)}
+}
+function chart(){
+ const labels=period?ar.months.slice(start()/4):ar.weeks
+ const step=period?4:1
+ return `<section><div class="line"><h2>${ar.chart}</h2><div class="row muted"><span><i class="dot"></i>${ar.attendance}</span><span><i class="dot gold"></i>${ar.work}</span></div></div>
+ <div class="plot ${period===2?'year':''}">
+ ${[0,25,50,75,100].map(n=>`<div class="axis" style="bottom:${n}%"><bdi>${n}%</bdi></div>`).join('')}
+ ${labels.map((label,j)=>{
+ const from=start()+j*step,{attendance:a,work:b}=summary(pupil,from,from+step)
+ return `<div class="bar" tabindex="0" aria-label="${label} · ${ar.attendance} ${a}% · ${ar.work} ${b}%"><i style="height:${a}%"></i><i style="height:${b}%"></i><small>${label}</small><bdi>${a}% · ${b}%</bdi></div>`
+ }).join('')}</div></section>`
+}
+function report(){
+ const s=summary(pupil)
+ const stat=(action,ico,label,value,hint)=>button(action,`<small>${icon(ico)} ${label}</small><bdi class="num">${value}</bdi><span>${hint} ${icon('chevron-left')}</span>`)
+ return `<div class="hero">${art}<div class="row">${initials(pupil)}<div><h2>${pupils[pupil]}</h2><small>${ar.group}</small></div></div>
+ <div class="stats">
+ ${stat('absence','calendar-days',ar.attendance,s.attendance+'%',(s.days-s.absent.length)+' '+ar.of+' '+s.days)}
+ ${stat('absence','clock',ar.absence,s.absent.length,ar.details)}
+ ${stat('work','book-open',ar.work,(s.tasks-s.missing.length)+' / '+s.tasks,s.work+'%')}
+ </div></div>
+ <div class="grid">${chart()}
+ <section class="note"><div class="row"><span class="avatar">م س</span><div><h2>${ar.note}</h2><small>${ar.teacher}</small></div></div>
+ <p>${ar.notes[pupil][period]}</p><div class="tip"><b>${icon('house')} ${ar.home}</b>${ar.tips[pupil][period]}</div></section></div>
+ <section><div class="line"><h2>${ar.learning}</h2>${button('work',ar.work+icon('chevron-left'),'link')}</div>
+ ${ar.subjects.map((sub,k)=>{
+ const total=[5,14,38][period],count=total-[[0,2,1],[1,0,0],[1,1,0],[0,0,0]][pupil][k]
+ return `<div class="line entry"><div class="row">${icon(['book-open','layout-grid','sun'][k])}<b>${sub}</b></div><span>${ar.skills[k]}</span><span class="tag">${count} ${ar.of} ${total}</span></div>`
+ }).join('')}</section>`
+}
+function group(){
+ const rows=pupils.map((name,i)=>{
+ const s=summary(i)
+ if(filter===1&&!s.missing.length||filter===2&&s.absent.length<2)return ''
+ return `<div class="line entry"><div class="row">${initials(i)}<b>${name}</b></div><span>${ar.absence} · ${s.absent.length}</span><span>${ar.submitted} · <bdi>${s.tasks-s.missing.length} / ${s.tasks}</bdi></span>${button('open:'+i,ar.open+icon('chevron-left'))}</div>`
+ }).join('')
+ return `<section><div class="line"><h2>${ar.group}</h2><select aria-label="${ar.roster}">${ar.filters.map((s,i)=>`<option value="${i}" ${i===filter?'selected':''}>${s}</option>`).join('')}</select></div>${rows||ar.empty}</section>`
+}
+function render(){
+ document.querySelector('#roles').innerHTML=`<small>${ar.preview}</small>`+tabs('role',ar.roles,role)
+ main.innerHTML=`<div class="title line"><div><h1>${roster?ar.roster:ar.title}</h1><span class="muted">${ar.dates[period]}</span></div>
+ <div class="row">${tabs('period',ar.periods,period)}${roster?'':button('print',icon('printer')+ar.print)}</div></div>
+ ${role&&!roster?button('roster',icon('arrow-right')+ar.roster,'link'):''}
+ ${roster?group():report()}<footer>${ar.footer}</footer>`
+}
+function details(work,confirmed=false){
+ const s=summary(pupil),items=work?s.missing:s.absent
+ dialog.innerHTML=`<div class="line"><h2>${work?ar.work:ar.absence}</h2>${button('close',ar.close+icon('x'),'link')}</div>
+ <p>${pupils[pupil]} · ${ar.dates[period]}</p>
+ <p class="tag" role="status">${confirmed?ar.recorded+' · ':''}${work?ar.submitted:ar.attendance} ${work?s.tasks-items.length:s.days-items.length} ${ar.of} ${work?s.tasks:s.days}</p>
+ ${items.length?items.slice().reverse().map(w=>{
+ const month=Math.floor(w/4), task=(w+pupil)%6
+ const date=(2+w%4*7+(work?2:0))+' '+ar.months[month]+' '+(month<3?2025:2026)
+ return `<div class="line entry"><div><b>${work?ar.tasks[task]:date}</b>${work?`<small>${ar.subjects[task%3]} · ${date}</small>`:''}</div>
+ ${work&&role===1?button('receive:'+w,ar.received,'primary'):`<span class="tag">${work?ar.missing:w%4?ar.excuse:ar.other}</span>`}</div>`
+ }).join(''):`<p class="entry">${work?ar.done:ar.present}</p>`}`
+ if(!dialog.open)dialog.showModal()
+}
+dialog.addEventListener('close',()=>dialog.replaceChildren())
+document.addEventListener('change',e=>{filter=Number(e.target.value);render();main.querySelector('select').focus()})
+document.addEventListener('click',e=>{
+ const action=e.target.closest('button')?.dataset.action
+ if(!action)return
+ const [type,id]=action.split(':'),i=Number(id)
+ switch(type){
+ case 'role':role=i;pupil=filter=0;roster=role===2;break
+ case 'period':period=i;break
+ case 'roster':roster=true;break
+ case 'open':pupil=i;roster=false;break
+ case 'work':return details(true)
+ case 'absence':return details(false)
+ case 'close':return dialog.close()
+ case 'print':return window.print()
+ case 'receive':
+ if(role===1&&summary(pupil).missing.includes(i)){
+ receipts.add(pupil+'-'+i);render();details(true,true);dialog.scrollTop=0;dialog.querySelector('button').focus()
+ }
+ return
+ }
+ render()
+ document.querySelector('[data-action="'+action+'"]')?.focus({preventScroll:true})
+ if(type!=='period')window.scrollTo(0,0)
+})
+render()
+</script>
+</body></html>

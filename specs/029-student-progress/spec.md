@@ -1,0 +1,42 @@
+# Feature Specification — Student progress walkthrough
+
+Draft · 15 December 2026 · Design exercise only
+
+## User Scenarios & Testing
+
+### User Story 1 — Understand my child’s report (P1)
+A guardian needs concrete examples to help at home. Given a linked child, when I
+choose a completed period, I see attendance, submitted homework, learning evidence,
+a teacher observation and a next step. Opening a count explains the missed items.
+
+### User Story 2 — Record a hand-in (P2)
+An assigned teacher needs to recognise late work. Given a missing exercise,
+when I record receipt, the report and class totals reflect it once.
+
+### User Story 3 — Plan follow-up (P3)
+Office staff need to prioritise support. Given a group, when I filter for missing
+work and select a pupil, I can review that pupil’s evidence and print one report.
+
+### Edge Cases
+Full attendance and complete homework have explicit empty states. Late arrival
+counts as attendance. Changing roles clears pupil selection outside the new scope.
+
+## Requirements
+
+- FR-001 Show Arabic RTL school and role context, a month, term and year, with coherent counts and trends.
+- FR-002 Show dated absences and outstanding exercises, subject progress, feedback and a home activity.
+- FR-003 Simulate teacher receipt in memory across periods and roles. Reload restores fixtures.
+- FR-004 Provide a filterable staff roster and single-pupil print view.
+- FR-005 Use fictional examples only. Guardian sees linked child only, teacher assigned group only and office its school only. No live access or messages.
+
+### Key Entities
+Pupil, dated register mark, exercise receipt and period report are fictional examples.
+
+## Success Criteria
+- SC-001 All nine role and period combinations work at phone and desktop widths without horizontal scrolling.
+- SC-002 One hand-in removes one missing item in every containing report.
+- SC-003 Printed pages contain one pupil and no walkthrough controls.
+
+## Assumptions
+Season means academic term. Show a completed school year with its last term and month.
+All marks shown are released. No production policy, grading scale or new data collection is approved.

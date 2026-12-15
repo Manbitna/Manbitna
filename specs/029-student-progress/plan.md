@@ -1,0 +1,17 @@
+# Implementation plan — 029
+
+## Summary and technical context
+Static, offline browser walkthrough in design/mockups/029-student-progress/index.html.
+Use native controls, inline vector art, local Waha fonts and Arabic copy catalog.
+No server, API contract, external service, install or build step. Test with existing Playwright.
+
+## Constitution check
+Pass for design review under 1.8 and 2.0. Fictional single-school examples only.
+No product, real school data, schema, native screens, production translations or senders change.
+Role switching illustrates visibility and cannot enforce access. Before any production work,
+specify and test unrelated children, siblings under another payer, expired substitutes,
+other schools, access revocation, audit history, second-school configuration, Fluent and parity.
+School review of Arabic remains a prerequisite for rollout.
+
+## Complexity tracking
+No dependencies. Static HTML follows the mockup convention and can be opened locally.
