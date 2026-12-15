@@ -123,9 +123,11 @@ async fn today_page(auth: Auth, State(config): State<Config>, Extension(db): Ext
         tr,
         shell,
         title: tr.t("today-title"),
-        // The entrance scanner's action joins here when `office/scan` exists (027 US3, FR-014); the search
-        // for another day is always there.
-        actions: vec![HeaderAction { icon: "search".into(), label: tr.t("today-search-other-day"), href: format!("{root}/office/sessions") }],
+        // The entrance scanner (027 US3, FR-014) comes first, then the search for another day.
+        actions: super::scan::entrance_action(actor, tr)
+            .into_iter()
+            .chain([HeaderAction { icon: "search".into(), label: tr.t("today-search-other-day"), href: format!("{root}/office/sessions") }])
+            .collect(),
         back_href: String::new(),
         ops_tabs: super::daily_ops_tabs(actor, tr, "today"),
         date_label: fmt.date(date),

@@ -116,3 +116,5 @@ without accounts participate. Physical card handling and replacement remain with
 ## Follow-up scope
 
 Feature 024 supplies private student portraits for the printed cards.
+
+> **Extended by 027** (delegated staff with a `card_scanning` grant, automatic register resolution at the entrance, web cameras): FR-001, FR-005 and FR-017 above still govern the scoped scan; the entrance mode is specified in `specs/027-office-redesign`.

@@ -1,0 +1,13 @@
+<div class="scan-result" data-outcome="{{ outcome }}" data-tone="{{ tone }}" data-final="{% if is_final %}1{% else %}0{% endif %}"{% if stop %} data-stop="1"{% endif %}>
+  <p class="scan-result-title t-title"><span class="scan-result-word" aria-hidden="true">{% if tone == "ok" %}✓{% else if tone == "warn" %}!{% else %}✕{% endif %}</span> {{ title }}</p>
+  {% if !name.is_empty() %}<p class="scan-result-name t-heading"><bdi>{{ name }}</bdi></p>{% endif %}
+  {% if !detail.is_empty() %}<p class="scan-result-detail t-small"><bdi>{{ detail }}</bdi></p>{% endif %}
+  {% if !choices.is_empty() %}
+  <ul class="scan-choices">
+    {% for c in choices %}
+    <li><button type="button" class="btn" data-variant="secondary" data-choice="{{ c.session_id }}"><bdi>{{ c.group }}</bdi><span class="t-small"><bdi>{{ c.teacher }}</bdi> · {{ c.times }}{% if !c.room.is_empty() %} · <bdi>{{ c.room }}</bdi>{% endif %}</span></button></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if outcome == "choose" || outcome == "stale_choice" %}<button type="button" class="btn" data-variant="quiet" data-scan-dismiss>{{ dismiss }}</button>{% endif %}
+</div>

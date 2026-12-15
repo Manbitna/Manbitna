@@ -1,0 +1,9 @@
+<h2 class="t-heading" id="scan-recent-h">{{ recent.title }}</h2>
+{% if recent.items.is_empty() %}<p class="t-small" data-testid="scan-recent-empty">{{ recent.empty }}</p>{% else %}
+<p class="t-small" data-testid="scan-count">{{ recent.count_text }}</p>
+<ol class="scan-recent">
+  {% for i in recent.items %}
+  <li data-testid="scan-recent-row"><strong><bdi>{{ i.name }}</bdi></strong> · <bdi>{{ i.group }}</bdi> · <span class="t-small"><bdi>{{ i.operator }}</bdi> · {{ i.time }}</span>{% if !i.href.is_empty() %} · <a class="link" href="{{ i.href }}">{{ recent.open_label }}</a>{% endif %}</li>
+  {% endfor %}
+</ol>
+{% endif %}

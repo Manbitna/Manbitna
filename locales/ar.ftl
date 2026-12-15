@@ -136,6 +136,7 @@ permission-tuition = التعامل مع الرسوم الدراسية
 permission-salary-visibility = الاطّلاع على الرواتب
 permission-contact-visibility = الاطّلاع على أرقام الهواتف
 permission-cover-announcements = نشر إعلانات التغطية
+permission-card-scanning = مسح بطاقات الطلاب عند المدخل
 permission-contact-visibility-hint = أرقام هواتف أولياء الأمور والموظفين.
 permission-salary-visibility-hint = لا تُمنح تلقائيًا لأي دور، حتى المدير.
 
@@ -3205,3 +3206,43 @@ today-panel-title = حصص اليوم ({ $count })
 
 # Office home fees panel (feature 027) (feature 027)
 home-fees-title = الرسوم الدراسية
+
+# 027: card scanners (entrance and class)
+scan-entrance-title = مسح البطاقات عند المدخل
+scan-entrance-auto = تحديد الحصة تلقائيًا
+scan-class-title = مسح بطاقات مجموعة
+scan-open-action = مسح بطاقات الطلاب
+scan-start = بدء المسح
+scan-stop = إيقاف المسح
+scan-frame-hint = ضع البطاقة داخل الإطار
+scan-camera-label = الكاميرا
+scan-sound = تنبيه صوتي
+scan-online = متصل
+scan-offline = لا يوجد اتصال. لن يُسجَّل أي مسح حتى يعود الاتصال.
+scan-pending = لم يتأكد التسجيل بعد. جارٍ التحقق دون تسجيل مرتين.
+scan-denied = الكاميرا غير مسموح بها. فعّل إذن الكاميرا من إعدادات المتصفح ثم اضغط بدء المسح.
+scan-unsupported = هذا الجهاز أو المتصفح لا يدعم المسح بالكاميرا. استخدم جهازًا آخر أو أكمل السجل يدويًا إن كان ذلك مسموحًا لك.
+scan-busy = الكاميرا مستخدمة في تطبيق آخر أو غير متاحة.
+scan-ready = الكاميرا جاهزة
+scan-stopped = توقف المسح
+scan-retry = إعادة المحاولة
+scan-result-accepted = تم تسجيل حضور
+scan-result-invalid = بطاقة غير معروفة
+scan-result-not-on-roster = البطاقة خارج قائمة الحصة
+scan-result-no-session = لا توجد حصة متاحة لهذه البطاقة
+scan-result-closed = الحصة ملغاة أو سبق إرسال سجل الحضور
+scan-result-recorded = سبق تسجيل البطاقة أو الحالة
+scan-result-choose = أيّ حصة يحضرها الطالب؟
+scan-result-stale = تغيّرت الحصص المتاحة. اختر من جديد.
+scan-result-disabled = المسح بالبطاقات متوقف في هذه المدرسة
+scan-result-not-authorised = لم يعد لديك إذن بمسح البطاقات
+scan-choice-dismiss = إلغاء دون تسجيل
+scan-class-closed = انتهى المسح عند { $time }. يمكنك إكمال السجل يدويًا.
+scan-class-not-open = يبدأ المسح عند { $time }.
+scan-class-cancelled = الحصة ملغاة. لا يمكن المسح.
+scan-class-submitted = سبق إرسال سجل الحضور. لا يمكن المسح.
+scan-manual-fallback = إكمال السجل يدويًا
+scan-recent-title = آخر عمليات الدخول
+scan-recent-count = العدد: { $count }
+scan-recent-empty = لا توجد عمليات مسح بعد
+scan-recent-open = فتح الحصة

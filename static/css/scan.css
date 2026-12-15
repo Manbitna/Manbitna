@@ -1,0 +1,98 @@
+/* The card scanners (027 view 11): the camera frame, the result under it and the recent list. */
+.scan {
+  max-inline-size: 36rem;
+}
+
+.scan-frame {
+  position: relative;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--mb-radius-panel);
+  background: var(--mb-sunken);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+}
+
+.scan-frame[hidden] {
+  display: none;
+}
+
+.scan-video {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.scan-guide {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid var(--mb-on-main);
+  border-radius: var(--mb-radius-control);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+
+.scan-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-3);
+}
+
+.scan-result-slot:empty {
+  display: none;
+}
+
+.scan-result {
+  display: grid;
+  gap: var(--mb-space-2);
+  padding: var(--mb-space-4);
+  border-radius: var(--mb-radius-panel);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  background: var(--mb-surface);
+  border-inline-start-width: 6px;
+}
+
+.scan-result[data-tone="ok"] {
+  border-inline-start-color: var(--mb-present);
+}
+
+.scan-result[data-tone="warn"] {
+  border-inline-start-color: var(--mb-late);
+}
+
+.scan-result[data-tone="err"] {
+  border-inline-start-color: var(--mb-absent);
+}
+
+.scan-result p {
+  margin: 0;
+}
+
+.scan-choices {
+  display: grid;
+  gap: var(--mb-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scan-choices .btn {
+  inline-size: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  min-block-size: var(--mb-target);
+}
+
+.scan-recent {
+  display: grid;
+  gap: var(--mb-space-2);
+  margin: 0;
+  padding-inline-start: var(--mb-space-5);
+}
+
+@media (max-width: 740px) {
+  .scan-controls .btn {
+    flex: 1 1 100%;
+  }
+}

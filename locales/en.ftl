@@ -128,6 +128,7 @@ permission-tuition = Handle tuition fees
 permission-salary-visibility = See salaries
 permission-contact-visibility = See phone numbers
 permission-cover-announcements = Post cover announcements
+permission-card-scanning = Scan student cards at the entrance
 permission-contact-visibility-hint = Phone numbers of guardians and staff.
 permission-salary-visibility-hint = Never granted automatically to any role, not even the director.
 
@@ -3141,3 +3142,43 @@ today-panel-title = Today's sessions ({ $count })
 
 # Office home fees panel (feature 027) (feature 027)
 home-fees-title = Tuition fees
+
+# 027: card scanners (entrance and class)
+scan-entrance-title = Scan cards at the entrance
+scan-entrance-auto = Session chosen automatically
+scan-class-title = Scan cards of group
+scan-open-action = Scan student cards
+scan-start = Start scanning
+scan-stop = Stop scanning
+scan-frame-hint = Place the card inside the frame
+scan-camera-label = Camera
+scan-sound = Sound cue
+scan-online = Connected
+scan-offline = No connection. Nothing is recorded until it is back.
+scan-pending = Not confirmed yet. Checking without recording twice.
+scan-denied = The camera is blocked. Allow it in the browser settings, then press Start.
+scan-unsupported = This device or browser cannot scan with the camera. Use another device, or finish the register by hand if you are allowed to.
+scan-busy = The camera is in use by another app or unavailable.
+scan-ready = Camera ready
+scan-stopped = Scanning stopped
+scan-retry = Try again
+scan-result-accepted = Marked present
+scan-result-invalid = Unknown card
+scan-result-not-on-roster = Card is not on this session’s list
+scan-result-no-session = No session available for this card
+scan-result-closed = Session cancelled or register already submitted
+scan-result-recorded = Card or status already recorded
+scan-result-choose = Which session is the pupil attending?
+scan-result-stale = The available sessions changed. Choose again.
+scan-result-disabled = Card scanning is switched off at this school
+scan-result-not-authorised = You are no longer allowed to scan cards
+scan-choice-dismiss = Dismiss without recording
+scan-class-closed = Scanning ended at { $time }. You can finish the register by hand.
+scan-class-not-open = Scanning opens at { $time }.
+scan-class-cancelled = The session is cancelled. Scanning is not possible.
+scan-class-submitted = The register was already submitted. Scanning is not possible.
+scan-manual-fallback = Finish the register by hand
+scan-recent-title = Recent entrances
+scan-recent-count = Total: { $count }
+scan-recent-empty = No scans yet
+scan-recent-open = Open session
