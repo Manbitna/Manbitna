@@ -2,7 +2,7 @@
 
 **Feature branch** `codex/026-office-redesign` (renumbered 027 on merge, 026 was taken by the MCP server) · **Created** 2026-12-15 · **Status** Draft for review
 
-**Input** Staff, including retired teachers with limited computer experience, need to run the school day without learning separate paths for each task. Open a dated session wherever it appears. Let authorised staff scan a pupil's card at the entrance without choosing a session, or inside a specific register. Support real cameras on web, Android and iPhone wherever available.
+**Input** Staff, including retired teachers with limited computer experience, need to run the school day without learning separate paths for each task. Open a dated session wherever it appears. Let authorised staff scan a pupil's card at the entrance without choosing a session, or inside a specific register. Support real cameras on the web wherever available. Android and iPhone are built in a later spec on the server contract defined here.
 
 [Screen contract and walkthrough](screens.md) · [Frozen interactive prototype](../../design/mockups/027-office-redesign/index.html) · [11 screen references (PDF)](../../design/mockups/027-office-redesign/screens.pdf)
 
@@ -36,7 +36,7 @@ A teacher, current substitute or authorised office marker needs to finish a rost
 
 A designated receptionist can begin at the entrance without knowing the pupil's group. A classroom operator can restrict scanning to one register. Both need an immediate, unambiguous result.
 
-**Independent test** On each supported platform, use an authorised operator and printed and digital student cards. Repeat the matching examples in [the decision table](#matching-and-results). Include simultaneous scans from two devices.
+**Independent test** On the web, use an authorised operator and printed and digital student cards. Repeat the matching examples in [the decision table](#matching-and-results). Include simultaneous scans from two devices.
 
 1. **Given** exactly one eligible register, **when** a pupil presents a card at the entrance, **then** the operator sees the pupil, group and room, the blank mark becomes present and the scanner is ready for the next pupil.
 2. **Given** two eligible registers, **when** the card is read, **then** no mark or alert is created until one choice is confirmed. Dismissing the choice changes nothing.
@@ -87,7 +87,7 @@ Office staff find a pupil, check membership on a date, review the group week, co
 
 #### Camera and access
 
-- **FR-014** Offer real camera scanning on **web, Android and iPhone** wherever a camera is available. Provide an entrance action directly from home and Today with no group or session prerequisite, and a scoped action inside an eligible register. Both accept the existing printed or digital pupil card. Never display a session QR.
+- **FR-014** Offer real camera scanning on the **web** wherever a camera is available. Android and iPhone scanning is out of scope for this spec and follows in a later one that reuses the server rules and API contract here (`contracts/entrance-scan.md`). Provide an entrance action directly from home and Today with no group or session prerequisite, and a scoped action inside an eligible register. Both accept the existing printed or digital pupil card. Never display a session QR.
 - **FR-015** Apply 020's per-school scanning switch and current school membership. Directors and administrators retain school scanning. The teacher of record and effective cover may scan only registers they currently teach. Other staff, including reception, require an explicit school-scoped scanning grant. A job title alone conveys no grant. Students and guardians cannot scan.
 - **FR-016** Check rights on entry, result display, choice and acceptance. Separate scanning from viewing an entire roster, manual marking, submission, correction, assigning cover and reading recent arrivals. Limit an entrance-only operator to the minimum result and authorised choices. Never reveal another school's records, unrelated pupils or hidden alternatives. Revoke access on expiry or context change.
 - **FR-017** Request camera permission when scanning begins. Provide framing guidance, a visible stop/back action, preferred rear camera on phones and a camera choice when several exist. Stop capture on exit, backgrounding or loss of authority. Provide retry, permission guidance and manual fallback where permitted. Do not retain camera footage.
@@ -137,13 +137,13 @@ Office staff find a pupil, check membership on a date, review the group week, co
 
 - **SC-001** In a first-use trial with five representative Arabic-speaking staff including retired teachers, at least four independently find the oldest delayed register, open the correct class and return to the same list within one minute.
 - **SC-002** At least four of five complete a 13-pupil register with one absence and one late arrival in under two minutes, preserving both exceptions. All can tell whether it was submitted.
-- **SC-003** On each platform, an authorised receptionist can start entrance scanning in one action after sign-in and camera permission. In a connected trial with 20 single matches, at least 19 show a result within two seconds of recognition and all resolve correctly.
+- **SC-003** On the web, an authorised receptionist can start entrance scanning in one action after sign-in and camera permission. In a connected trial with 20 single matches, at least 19 show a result within two seconds of recognition and all resolve correctly.
 - **SC-004** Every decision-table case passes in both attendance modes where applicable. Zero unauthorised disclosures, wrong-register marks, duplicate arrivals or overwritten marks across the two-school, concurrency, revocation and offline cases.
 - **SC-005** All eleven reference views pass an Arabic review at desktop and narrow phone widths with long names, keyboard navigation and 200% zoom. No clipped action or inaccessible student. At least four of five trial participants distinguish the entrance scanner from the class scanner without prompting.
 
 ## Assumptions
 
-- Scope covers the nine office views, dated session and scanner. The desktop visual reference is Waha with Sidr. Other school styles retain their identity. Android and iPhone share the scanner and register journeys. The remaining page redesign targets the web office.
+- Scope covers the nine office views, dated session and scanner. The desktop visual reference is Waha with Sidr. Other school styles retain their identity. The remaining page redesign targets the web office. Android and iPhone screens, including the scanner and register journeys, are out of scope here and are specified separately; the 017 FR-003 parity obligation moves with them, and the server API they need ships in this spec. Until that spec lands, scanning and the redesigned pages are web-only, which the plan records as the reason constitution "Parity" requires.
 - 001–005, 009–015, 017–020, 024 and 025 provide school context, records, access, scheduling, attendance, messaging, style, demo and search. Finance remains governed by 006. Unshown tools, existing exports and school-specific behaviour remain available to authorised users.
 - This draft extends 020 FR-001, FR-005 and FR-017 for delegated staff, automatic register resolution and web cameras. It refines 011/013 overlap presentation for these office views. Existing 004/020 deadlines, windows and correction rules apply even when the fixture uses simpler examples.
 - Proposed defaults for review are a separate scan-only grant, eligibility limited to current assignments for teachers, and immediate draft presence at the entrance. No separate building-access ledger, facial recognition, pupil self-scanning or automatic submission is proposed.

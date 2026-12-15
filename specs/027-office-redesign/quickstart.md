@@ -8,7 +8,6 @@ Fictional data only. The reference school and day are in [screens.md](screens.md
 cargo run -p seed -- demo-template     # demo school incl. entrance cards and a reception persona
 cargo test -p domain -p db -p app
 cargo test -p access-tests --test access -- entrance_scan::
-cargo run -p tokens -- parity          # Android and iPhone screens match
 npx playwright test tests/e2e/redesign tests/e2e/budget.spec.ts
 ```
 
@@ -28,6 +27,6 @@ npx playwright test tests/e2e/redesign tests/e2e/budget.spec.ts
 | 10 | Offline | Scan refused with explanation; manual draft still saves |
 | 11 | Second school fixture | No cross-school card, session or recent entry visible |
 | 12 | RTL, 200% zoom, keyboard, narrow phone for all 11 views (SC-005) | No clipped actions; focus moves to new heading |
-| 13 | Camera on web (Chrome, Safari), Android phone, iPhone | Recognition and result within 2 s on 19 of 20 single matches (SC-003) |
+| 13 | Camera on web (Chrome, Safari, Firefox) | Recognition and result within 2 s on 19 of 20 single matches (SC-003) |
 
 Scenarios 12 and 13 need a real browser and real devices. Record anything not run.

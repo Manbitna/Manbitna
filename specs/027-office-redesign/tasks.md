@@ -11,7 +11,7 @@
 - [x] T001 Confirm `.specify/feature.json` points at `specs/027-office-redesign` and add the `027` row to `specs/README.md` status notes once M1 starts.
 - [x] T002 [P] Verify and correct the **verify** items in `research.md` (R2 scroll restore in `static/js/ui.js`, R4 CSRF in `static/js/register.js`, R10 reminder state) and the route table in `contracts/web-routes.md` against `crates/app/src/web/office/`.
 - [x] T003 [P] (jsQR 1.4.0, see research R3) Choose the web QR decoder fallback, record its licence next to `static/js/htmx.LICENSE` as `static/js/vendor/qr-decode.LICENSE` (R3).
-- [ ] T004 [P] Measure the Android APK size impact of bundled ML Kit barcode scanning in `android/app/build.gradle.kts` and record it in `research.md` R5.
+- [ ] T004 Deferred with the native apps (APK size check belongs to the later native spec).
 
 ## Phase 2: Foundational (blocks all stories)
 
@@ -56,8 +56,8 @@
 
 ## Phase 5: User Story 3 — Scan at the gate or in class (P1)
 
-**Goal** Entrance and scoped scanning on web, Android and iPhone with the decision table.
-**Independent test** US3 scenarios 1–5, quickstart 4–11. Server (M4) first; then web, Android and iPhone can proceed in parallel.
+**Goal** Entrance and scoped scanning on the web with the decision table (native apps deferred).
+**Independent test** US3 scenarios 1–5, quickstart 4–11. Server (M4) first; then web.
 
 ### Server
 
@@ -77,13 +77,9 @@
 - [x] T036 [P] [US3] Add scanner-page and decoder budget checks to `tests/e2e/budget.spec.ts` (≤ 30 KB base, decoder lazy).
 - [x] T037 [P] [US3] (written, not run: needs `npm`/Playwright) `tests/e2e/redesign/scan.spec.ts` with a fake media stream for entrance, ambiguity (dismiss then choose), no-match, offline refusal, duplicate and closed states; assert the result renders within 2 s of recognition with the stream mocked (SC-003).
 
-### Android and iPhone (land together for parity)
+### Android and iPhone: deferred
 
-- [ ] T038 [P] [US3] Android: CameraX + bundled ML Kit scanner component with result line, auto-resume, camera switch, permission guidance; entrance screen and scoped scanner in `android/app/src/main/java/com/manbitna/app/checkin/` using the generated API client (FR-014, FR-017, FR-021).
-- [ ] T039 [P] [US3] iPhone equivalent in `ios/Manbitna/Pages/CheckIn/`: entrance mode, framing overlay, result line, lifecycle stop (FR-014, FR-017, FR-021).
-- [ ] T040 [US3] Gate entrance actions on `GET /me/scan-capabilities` on both apps; online-only messaging, no queued scans; uncertain outcome reconciles with the same `scan_id` before any new attempt (FR-018).
-- [ ] T041 [US3] Run `cargo run -p tokens -- parity`; fix any school page or component difference between Android and iPhone.
-- [ ] T042 [P] [US3] Android and iOS unit tests for result mapping, stale choice refresh, permission-denied and unsupported-hardware states.
+T038–T042 (Android and iPhone scanner, capability gating, parity run, native tests) moved out of 027 to a later spec that builds on `contracts/entrance-scan.md`. Task ids stay unused here.
 
 ## Phase 6: User Story 4 — Manage the office from familiar pages (P2)
 
@@ -109,12 +105,11 @@
 
 - Phase 1 → Phase 2 → stories. US1 and US4 need only Phase 2. US2 needs US1 for `ret` and shell. US3 server tasks (T026–T033) need only Phase 2 and can run in parallel with US1/US2; US3 web and apps need T030. T034 session-page button depends on T018.
 - T026 must be committed before T027 uses the value (separate migrations).
-- T038 and T039 must merge together (T041).
 
 ## Parallel examples
 
 - After Phase 2: T011, T012 (US1) ∥ T026→T029 (US3 server) ∥ T043–T045 (US4).
-- After T030: T034–T037 (web) ∥ T038 (Android) ∥ T039 (iPhone).
+- After T030: T034–T037 (web).
 
 ## Strategy
 

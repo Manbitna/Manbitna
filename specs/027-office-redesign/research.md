@@ -29,7 +29,7 @@ Each entry: decision, why, alternatives. Items marked **verify** are assumptions
 - **Decision** Web page posts to `POST /s/{slug}/{role}/office/scan` (and `.../sessions/{id}/scan`) as an htmx request returning the result fragment, calling the same `db::check_in` functions as the JSON API. Cookie auth and CSRF are the existing web pattern.
 - **Why** One implementation of the rules; the web already does not call `/api/v1` from pages (register island posts to web `register/sync`). Checked (T002): `register.js` posts same-origin with cookies and an `X-Mb-Register-Scope` header; there is no CSRF token, the app relies on the `Sec-Fetch-Site` check (access tests send `sec-fetch-site: same-origin`).
 
-## R5 · Native cameras
+## R5 · Native cameras (deferred: native apps follow in a later spec; kept as input for it)
 
 - **Android**: replace the Play services full-screen scanner with CameraX preview + bundled ML Kit barcode model on the entrance and session scanner screens. Rear camera first, camera switch if multiple, stop on `onPause`/permission loss. Check APK stays under 15 MB (bundled model adds roughly 2–3 MB, **verify**).
 - **iPhone**: keep `AVCaptureMetadataOutput`, add framing overlay, result line, auto-resume, entrance mode. Lifecycle stop on `scenePhase` change.
