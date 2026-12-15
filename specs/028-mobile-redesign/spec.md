@@ -1,0 +1,106 @@
+# Feature Specification — Mobile school office redesign
+
+**Feature Branch** `codex/028-mobile-redesign` · **Created** 2026-12-15 · **Status** Draft
+
+**Input** Redesign the Arabic school office for Android and iPhone. Make daily tasks easy for staff with varied phone experience. Every lesson must open its dated session. Retain scanning in an unfinished past session and let senders choose recipients.
+
+[Screen contract](screens.md) · [Interactive reference](../../design/mockups/028-mobile-redesign/index.html) · [Six-page gallery](../../design/mockups/028-mobile-redesign/screens.pdf) · [Quality checklist](checklists/requirements.md)
+
+Download and open the HTML locally. The screen contract defines layout, labels, state transitions and review fixtures. The requirements below govern production behaviour where the walkthrough simulates a service or simplifies permissions. This handoff contains design and specification only.
+
+## User Scenarios & Testing
+
+### User Story 1 — Find the right class and finish attendance (Priority P1)
+
+A director sees what needs attention. A teacher sees their own lessons. Either can distinguish simultaneous classes and return to the same day after reviewing a register.
+
+**Independent test** Use the reference week without a camera. Open Friday, return to Tuesday, complete one of four overdue registers and check all entry points.
+
+1. **Given** Tuesday at 18:05, **when** the director opens Home, **then** two current classes and four overdue registers appear. A later lesson never counts as overdue.
+2. **Given** Friday 18 December, **when** الفجر is tapped, **then** a full screen shows Friday's room, teacher, time and authorised roster. Back restores Friday. Tuesday's marks never appear there.
+3. **Given** seven blank rows, **when** one is marked absent and one late, **then** filling the remaining five preserves both exceptions. Undo restores five blanks. Review, confirm and reopen show the submitted result and one fewer outstanding register.
+
+### User Story 2 — Scan at reception or in one class (Priority P1)
+
+A designated receptionist handles arriving pupils without knowing the timetable. The teacher can still finish an overdue register with cards.
+
+**Independent test** Use authorised reception and teacher accounts, two active sessions and an editable past register. Compare the same card at both entry points.
+
+1. **Given** one valid match, **when** reception scans, **then** only that blank row becomes present. Two distinct matches require a selection. Zero matches leave all rows unchanged.
+2. **Given** an ended class outside the normal window, **when** staff explicitly open its editable register and scan a roster member, **then** only this register changes. The entrance never infers this expired class.
+3. **Given** a submitted register, revoked permission, cancelled occurrence, invalid card or network loss, **when** scanning is attempted, **then** no new mark or false success appears.
+
+### User Story 3 — Address an announcement safely (Priority P1)
+
+A director or authorised teacher can tell exactly who will receive an announcement before committing it.
+
+**Independent test** Start from Home, save two groups as a draft, reopen from Messages, switch to selected staff, edit after review and confirm.
+
+1. **Given** a fresh announcement, **when** the author tries to review without choosing recipients, **then** the title and body remain and the picker is identified as required.
+2. **Given** two groups sharing recipients, **when** reopened and reviewed, **then** both labels, recipient type and unique count are visible. Switching to one employee yields only that employee.
+3. **Given** a changed grant or recipient set, **when** confirming, **then** stale approval cannot publish to the changed audience. Require a fresh authorised review.
+
+### User Story 4 — Find a pupil, programme or balance (Priority P2)
+
+Office staff can complete frequent lookups without passing destructive controls or scrolling through unused forms.
+
+**Independent test** Search a group, open a pupil, inspect attendance, create a custom programme and recover from an empty fee search.
+
+1. **Given** a pupil, **when** opening the profile, **then** attendance and schedule are immediately accessible. Opening management alone cannot change enrolment.
+2. **Given** custom teaching days, **when** saving none, **then** the draft remains visible with guidance. Saving two days displays exactly those two in school order.
+3. **Given** an overdue filter, **when** a name yields no match, **then** clearing the search restores overdue rows. Choosing all restores the full authorised list.
+
+### Edge Cases
+
+Test concurrent submissions, daily registers shared by multiple occurrences, one-off replacements, school midnight, long Arabic names, absent camera hardware, inaccessible destinations, stale drafts after switching school, offline edits, and empty schools. Never substitute sample data, a different session or an unrestricted audience when data is missing.
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001** Deliver the same school tasks, labels, grants, results and failure recovery on Android and iPhone. Apply Arabic RTL, localised strings, native back behaviour, scalable text, directional icons, accessible names and logical focus order. Preserve existing supported languages and system appearance modes.
+- **FR-002** Provide the labelled bottom destinations and full searchable More directory in M01. Keep school, role, account switching and global people search reachable. Remove inaccessible actions and counts. Never drop an existing authorised destination because the sample omits it.
+- **FR-003** Present current work before summaries. Derive dates, overdue status, next lesson, coverage and counts from the effective school schedule and attendance rules. Show a single accurate coverage message. Preserve teacher-specific home and family navigation.
+- **FR-004** Show seven school-ordered days, real dates, selected day and publication context. List occupied intervals only, with one full row per occurrence, including partial overlaps. Preserve closures, exceptions, week navigation and actionable planning warnings.
+- **FR-005** Every permitted dated session link opens its full screen with the exact occurrence and effective register. Preserve origin, day, filters and position on return. A recurring template without a date cannot record attendance. Explain unavailable or cancelled sessions.
+- **FR-006** Outstanding registers open directly. Review a reminder with teacher, date, time and class before sending. Recheck eligibility, prevent repeated delivery on retry and refresh counts on submission.
+- **FR-007** Follow M04 for upcoming, editable, overdue, submitted and unavailable states. Preserve existing daily-register rules and 004 permissions. Display the four statuses, unmarked count, bulk action for blanks only, undo and explicit review. Never submit blanks or empty lists.
+- **FR-008** Preserve manual drafts across navigation and permitted offline use. Reconcile concurrent edits before confirmation. Preserve the submitted record and use attributed corrections with actor, time and reason. Refresh linked views without double submission.
+- **FR-009** Offer entrance scanning without preselection and scoped scanning inside an eligible register. Require the school switch and current authority. Directors and administrators have school scope, teachers and effective cover have assigned scope. Other staff require an explicit school scanning grant. Scanning alone grants no roster browsing, submission, correction or arrival history.
+- **FR-010** Use a real camera when available, request access on entry, prefer rear, allow camera choice, explain denial and offer retry or authorised manual entry. Stop on exit, background or authority loss. Retain no footage. Require connectivity and reconcile uncertain results before retry.
+- **FR-011** At the entrance apply 020 lead, anchor and cutoff rules to the current school's effective roster and occurrences. Deduplicate by register. Follow M05 for zero, one or multiple matches. Revalidate at choice and acceptance.
+- **FR-012** In an explicitly selected ended session allow scanning beyond its ordinary closing time while that register remains open for late attendance and the operator retains scoped rights. Show the late context. Never bypass opening time, a hard lock, withdrawal, cancellation or submission. Never redirect a mismatched card to another lesson.
+- **FR-013** An accepted scan marks only a blank row present. Preserve prior statuses, attribute the event and distinguish scans in history. Do not submit, release or change another row. Preserve 020 arrival notification preferences and deduplication. Rejected cards expose no unrelated identities.
+- **FR-014** Keep inbox contents and compose action ahead of settings. Preserve drafts, private conversations, preferences, archive, sent items, unread state, acknowledgement and authorised read tracking under 005.
+- **FR-015** Start with no audience. Offer only authorised choices in M07. Require explicit group types and nonempty restricted selections. Support Arabic-tolerant search, visible retained selections and clearing hidden targets on category change.
+- **FR-016** Save audience, title and text in the editor's school-scoped draft. Allow incomplete drafts with a title. Require complete content and recipients for review. Editing and cancelling review never deliver.
+- **FR-017** Show school, audience labels and type, deduplicated recipient count and message before explicit confirmation. Block empty or stale delivery, recheck access, retain the audience at send and prevent repeated publication. Keep private recipients confidential.
+- **FR-018** Provide searchable groups and pupils, labelled counts, correct identity for duplicate names, dated session links and the profile hierarchy in M08. Restrict guardian details and contact to verified relationships and existing grants.
+- **FR-019** Separate editing, optional photo and enrolment changes under management. Require an explicit action-specific confirmation naming the pupil for withdrawal or graduation. Preserve history and existing eligibility rules.
+- **FR-020** Keep calendar sections accessible. Open programme creation and editing separately from the list. Validate explicit school defaults versus custom days, retain errors and refresh only after success.
+- **FR-021** Present remaining, overdue subset and collected totals together, with currency and scope. Combine status and name search, distinguish no matches from no charges and open the correct account. Keep 006 ledger precision and permissions.
+- **FR-022** Distinguish loading, empty, unavailable, stale and retry states. Retain permitted work and restore focus after sheets. On school or identity change clear visible prior context, stop capture and recheck all reads and actions.
+- **FR-023** Keep existing workflows reachable where the walkthrough ends in a preview. Use fictional demonstration records and local demo delivery only. Production excludes simulated controls and desktop navigation aids.
+
+### Key Entities
+
+- **Occurrence and register** — A dated lesson carries teacher, group, room, start, end and exceptions. Its register may be shared under a daily policy. A recurring group name alone identifies neither.
+- **Attendance mark and scan event** — A pupil's current status and its attributed history, including source, operator, time and outcome.
+- **Announcement and audience** — Editable content and selected scope, reviewed unique recipients, then a preserved delivery audience.
+- **Pupil, membership, programme and fee position** — Existing school records and authorised summaries. No new financial or enrolment semantics.
+
+## Success Criteria
+
+### Measurable Outcomes
+
+- **SC-001** On each platform at least four of five first-time staff, including less confident phone users, independently open the requested simultaneous class within 20 seconds and return to the same day.
+- **SC-002** At least four of five complete the seven-pupil exercise with two exceptions in 60 seconds without help. All saved marks match the reviewed register.
+- **SC-003** Across every M05 case on both platforms, zero wrong-register marks, duplicate effects or unauthorised disclosures occur.
+- **SC-004** All five audience paths survive draft and review tests. No hidden or duplicate recipient receives a message. At least four of five testers can name the intended audience before confirming.
+- **SC-005** Both platforms pass the M11 review matrix with no inaccessible action, clipped essential label or lost edit in the listed journeys.
+
+## Assumptions
+
+The director fixture sets layout priorities. Existing permissions and school settings govern actual content. Features 001–006, 009–015, 017–020, 022, 024 and 025 retain their domain rules except the explicit scoped late scan change. Coordinate with the parallel office and scanner work (027, originally PR #54). Its automatic matching and camera behaviour apply here.
+
+FR-012 specifically revises 020 FR-007 and the selected-register cutoff in the office design. The entrance remains time-bound. The implementation plan must reconcile the shared acceptance rule and its tests before enabling late scans. A visible button alone cannot authorise a scan. Web screen redesign, new communication channels and new attendance statuses are outside this handoff.
