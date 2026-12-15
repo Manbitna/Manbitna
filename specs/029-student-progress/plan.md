@@ -16,14 +16,17 @@ School review of Arabic remains a prerequisite for rollout.
 ## Complexity tracking
 No dependencies. Static HTML follows the mockup convention and can be opened locally.
 
-## Extension
-Use offline numerical passage boundaries, synthetic per-pupil page states and append-only in-memory events.
-Keep review recommendations explainable. Separate assessment arithmetic from commitment events.
-Project the same history through editable example rules without changing records. No new dependencies.
-The constitution check above still applies. Deferred product functionality stays in design review.
+## Reports and paired maps
 
-### Three-criterion revision
-Use one shared calculation for all roles and periods over dated example sessions and register marks. Exclude unassigned repetitions and missing assessments. Retain the offline prototype boundary and constitution check.
+Use shared calculations for all three roles. Keep the memorization mean,
+capped repetitions and unexcused absence deduction independent. Missing
+assessments and unassigned repetitions are excluded. Homework is informational.
 
-## Paired maps
-Use local SVG geometry and native buttons with keyboard support. Render the same page index in both modes and offer a compact selector for small screens. Group period sessions by page. Keep extra repetitions as in-memory additions keyed by pupil and assignment. Use the same capped calculation in reports and maps. No new services or dependencies. Existing prototype constitution check applies.
+Use local SVG geometry, keyboard controls and a compact selector. Preserve
+selection across maps. Index Warsh passages by verse order and within-verse
+offsets. Retain the 604-page table and use the attributed Muhammadi eighth
+boundaries in [research.md](research.md). Keep the original range and identity
+of each assignment. Group by the starting position in the selected display unit.
+
+Verify all seven unit partitions, exact verse entry, history across unit changes,
+guardian preview isolation, mobile RTL and print using [quickstart.md](quickstart.md).

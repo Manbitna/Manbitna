@@ -36,4 +36,17 @@ The walkthrough starts on خريطة التكرار. The report holds the option
 - Create an ungraded 10-repetition assignment for page 591 in hizb 60. Complete it via hizb 59. Both lists show 10/10 and the overall denominator rises by 10 only.
 - Chromium and WebKit passed the above, including the keyboard selector for all 30 juz and access to both hizb at 320 and 1280 CSS pixels. Checked the four destinations at 390 and 900 pixels too. Chromium A4 report remained one page.
 
-The maps use whole-page assignments. Page labels in the list show the portion within the selected hizb. The center totals cover all pages, while the list subtotal covers that hizb.
+Use page mode for this example. The center shows the overall result and the list shows the selected hizb subtotal.
+
+## Learning units — SC-008
+
+Open the walkthrough with #short for a short-surah example, or use the page default.
+From either map, select وحدة العرض as a guardian or وحدة التعلّم as teacher or office.
+Choose سورة كاملة or مقطع من سورة to optionally jump to hizb 60. The verse option takes a group size and the teacher may adjust the surah, first verse and last verse on a lesson.
+
+1. Preview all seven units. Changing the view alone preserves June's 102/120 and 16.83/20 and keeps historical passage names.
+2. As teacher choose three verses, open a repetition assignment and select الملك 4–7. Record five of ten. Switch to quarters and open the first quarter of hizb 57. Complete the original assignment. Expect 112/130 and the same memorization grade.
+3. Switch to guardian. The new teacher default is visible. A family preview cannot change it. Set an eighth for a different pupil as office and confirm the first pupil still uses quarters.
+4. Test coverage for every unit from global verse 1 to 6214 inclusive, successive intervals adjacent, and all 60 hizb available. Re-run the paired map checks on the page default.
+
+Repeated work is grouped at the first verse of the original assignment. A passage that spans a boundary can be opened from either side. The report counts it once.

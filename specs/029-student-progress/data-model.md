@@ -1,4 +1,9 @@
-A report selects a suffix of the fictional group calendar. Absences and missing tasks subtract from known totals. Teacher receipts append task references to a session set. No records persist.
-Passage ranges identify examples. Assessments carry five ratings, errors and prompts. Habit entries and receipts drive an independent points preview.
-Each passage session has a nullable memorization mark and a completed and assigned repetition count. The office sets one unexcused-day penalty. This replaces the earlier ratings and habit ledger.
-Each assignment has a stable pupil-local identity. Practice increments reference that identity. Boundary pages may be opened from both adjacent hizb and count once in report totals.
+# Walkthrough data — 029
+
+- A fictional pupil has a school, group, teaching unit and verse-group size. A guardian’s display preference is separate.
+- A passage identifies an immutable Warsh interval. Retain the original boundaries and unit on every assignment, even after the pupil’s preference changes.
+- A dated recitation may have a memorization mark from 0 to 20, errors and prompts. Missing marks are excluded from the mean.
+- A repetition assignment has a stable pupil-local identity, original passage, target and actual count. Practice increments reference that identity. Sum capped credit per assignment once.
+- A register mark distinguishes excused and unexcused absence. The office sets the deduction per unexcused day.
+- A homework receipt references an exercise and changes its completion status only.
+- Reports select a pupil and period. The current mastery map covers the full learning history. The repetition map uses the report period. No records persist after reload.
