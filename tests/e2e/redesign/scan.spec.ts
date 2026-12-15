@@ -22,7 +22,9 @@ async function stubCamera(page: Page) {
   await page.addInitScript((code) => {
     const canvas = document.createElement('canvas');
     canvas.width = 64; canvas.height = 64;
-    canvas.getContext('2d')!.fillRect(0, 0, 64, 64);
+    const g = canvas.getContext('2d')!;
+    // A canvas stream only yields frames when the canvas changes.
+    setInterval(() => g.fillRect(0, 0, 64, 1 + Math.random() * 63), 40);
     const media = (navigator as any).mediaDevices ?? ((navigator as any).mediaDevices = {});
     media.getUserMedia = async () => canvas.captureStream(5);
     media.enumerateDevices = async () => [];
@@ -39,7 +41,7 @@ test.describe('027 US3: entrance scanner page', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByTestId('scan-page')).toBeVisible();
     await expect(page.locator('[data-scan-start]')).toBeVisible();
-    await expect(page.locator('[data-scan-frame]')).toBeHidden();
+    await expect(page.locator('[data-scan-video]')).toBeHidden();
     await ctx.close();
   });
 
@@ -63,7 +65,8 @@ test.describe('027 US3: entrance scanner page', () => {
     const { ctx, page } = await open(browser, baseURL ?? 'http://localhost:8787', true);
     let sent = 0;
     await page.route('**/office/scan', (route) => {
-      if (route.request().method() === 'POST') sent += 1;
+      if (route.request().method() !== 'POST') return route.continue();
+      sent += 1;
       return route.abort('internetdisconnected');
     });
     await page.goto(PAGE);
@@ -71,6 +74,26 @@ test.describe('027 US3: entrance scanner page', () => {
     await page.locator('[data-scan-start]').click();
     await expect(page.getByTestId('scan-result')).toContainText(/\S/);
     expect(sent).toBe(0);
+    await ctx.close();
+  });
+
+  test('two eligible classes open a choice dialog; dismissing records nothing and closes it', async ({ browser, baseURL }) => {
+    const { ctx, page } = await open(browser, baseURL ?? 'http://localhost:8787', true);
+    const posts: string[] = [];
+    const choose = `<div class="scan-result" data-outcome="choose" data-tone="warn" data-final="0"><dialog class="scan-dialog" data-scan-dialog>
+      <h2>?</h2><ul><li><button type="button" data-choice="11111111-1111-4111-8111-111111111111">A</button></li></ul>
+      <button type="button" data-scan-dismiss>x</button></dialog></div>`;
+    await page.route('**/office/scan', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      posts.push(route.request().postData() ?? '');
+      await route.fulfill({ contentType: 'text/html', body: choose });
+    });
+    await page.goto(PAGE);
+    await page.locator('[data-scan-start]').click();
+    await expect(page.locator('dialog[open]')).toBeVisible();
+    await page.locator('[data-scan-dismiss]').click();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    expect(posts.length).toBe(1);
     await ctx.close();
   });
 });

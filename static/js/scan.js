@@ -7,10 +7,10 @@
   var root = document.querySelector('[data-scan]');
   if (!root) return;
   var q = function (s) { return root.querySelector(s); };
-  var video = q('[data-scan-video]'), frame = q('[data-scan-frame]'), hint = q('[data-scan-hint]');
+  var video = q('[data-scan-video]'), card = q('[data-scan-placeholder]');
   var startBtn = q('[data-scan-start]'), stopBtn = q('[data-scan-stop]');
   var cameraWrap = q('[data-scan-camera-wrap]'), camera = q('[data-scan-camera]');
-  var slot = q('[data-scan-result]'), status = q('[data-scan-status]'), sound = q('[data-scan-sound]');
+  var slot = q('[data-scan-result]'), status = q('[data-scan-status]'), sound = q('[data-scan-sound]'), soundLabel = q('[data-scan-sound-label]');
   if (!video || !startBtn) return;
   var t = root.dataset;
   var stream = null, detector = null, decoder = null, timer = 0, canvas = null, audio = null;
@@ -30,7 +30,7 @@
     slot.replaceChildren(line);
   }
   function beep(ok) {
-    if (!sound || !sound.checked) return;
+    if (!sound || sound.getAttribute('aria-pressed') !== 'true') return;
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
       var o = audio.createOscillator(), g = audio.createGain();
@@ -39,11 +39,19 @@
     } catch (e) { /* the sound is optional */ }
   }
 
+  function live(on) { video.hidden = !on; if (card) card.hidden = on; }
+  function net(on) {
+    if (!status) return;
+    status.dataset.state = on ? 'online' : 'offline';
+    status.querySelector('[data-scan-online]').textContent = on ? t.tOnline : t.tOfflineState;
+    status.querySelector('use').setAttribute('href', on ? '#i-circle-check' : '#i-wifi-off');
+  }
+
   function stop(message) {
     clearTimeout(timer);
     if (stream) stream.getTracks().forEach(function (tr) { tr.stop(); });
     stream = null; video.srcObject = null;
-    frame.hidden = true; hint.hidden = true; stopBtn.hidden = true; startBtn.hidden = false;
+    live(false); stopBtn.hidden = true; startBtn.hidden = false;
     if (message) say(message);
   }
 
@@ -129,11 +137,16 @@
     if (o.stop) { stop(); return; }
     if (o.final === '0') {
       paused = true;
+      var dlg = res.querySelector('dialog');
+      var close = function () { if (dlg && dlg.open) dlg.close(); };
+      var dismiss = function () { close(); slot.replaceChildren(); paused = false; lastAt = Date.now(); };
       res.querySelectorAll('[data-choice]').forEach(function (b) {
-        b.addEventListener('click', function () { paused = false; submit(code, b.dataset.choice, uuid()); });
+        b.addEventListener('click', function () { close(); paused = false; submit(code, b.dataset.choice, uuid()); });
       });
       var d = res.querySelector('[data-scan-dismiss]');
-      if (d) d.addEventListener('click', function () { slot.replaceChildren(); paused = false; lastAt = Date.now(); });
+      if (d) d.addEventListener('click', dismiss);
+      // Escape counts as dismissing: nothing is recorded (FR-020).
+      if (dlg) { dlg.addEventListener('cancel', function (e) { e.preventDefault(); dismiss(); }); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
     } else {
       beep(o.tone === 'ok');
       if (o.outcome === 'accepted') document.body.dispatchEvent(new Event('scan-accepted'));
@@ -164,7 +177,7 @@
       stream = s; video.srcObject = s;
       return video.play();
     }).then(function () {
-      frame.hidden = false; hint.hidden = false; stopBtn.hidden = false; startBtn.hidden = true;
+      live(true); stopBtn.hidden = false; startBtn.hidden = true;
       paused = false; busy = false; slot.replaceChildren();
       cameras();
       if ('BarcodeDetector' in window) {
@@ -187,7 +200,12 @@
   // Leaving the page or the tab ends capture (FR-017); coming back needs the button again.
   document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); });
   window.addEventListener('pagehide', function () { stop(); });
-  window.addEventListener('offline', function () { if (status) status.querySelector('[data-scan-online]').textContent = t.tOffline; });
-  window.addEventListener('online', function () { if (status) status.querySelector('[data-scan-online]').textContent = ''; });
-  if (!navigator.onLine) status.querySelector('[data-scan-online]').textContent = t.tOffline;
+  window.addEventListener('offline', function () { net(false); });
+  window.addEventListener('online', function () { net(true); });
+  if (!navigator.onLine) net(false);
+  if (sound) sound.addEventListener('click', function () {
+    var on = sound.getAttribute('aria-pressed') !== 'true';
+    sound.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (soundLabel) soundLabel.textContent = on ? t.tSoundOn : t.tSoundOff;
+  });
 })();

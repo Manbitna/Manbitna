@@ -44057,6 +44057,29 @@
         }
       }
     },
+    "scan-choose-body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُسجّل الحضور بعد. اختر حصة واحدة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is recorded yet. Choose one session."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est encore enregistré. Choisissez une séance."
+          }
+        }
+      }
+    },
     "scan-class-cancelled" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -44122,6 +44145,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le scan commence à %1$@."
+          }
+        }
+      }
+    },
+    "scan-class-progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سُجّل الحضور لـ %1$@ من %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendance recorded for %1$@ of %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Présence enregistrée pour %1$@ sur %2$@"
           }
         }
       }
@@ -44287,6 +44333,29 @@
         }
       }
     },
+    "scan-next-ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جاهز للبطاقة التالية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready for the next card"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêt pour la carte suivante"
+          }
+        }
+      }
+    },
     "scan-offline" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -44310,25 +44379,48 @@
         }
       }
     },
+    "scan-offline-state" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دون اتصال"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne"
+          }
+        }
+      }
+    },
     "scan-online" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "متصل"
+            "value" : "متصل بالإنترنت"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connected"
+            "value" : "Online"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connecté"
+            "value" : "En ligne"
           }
         }
       }
@@ -44408,19 +44500,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "العدد: %1$lld"
+            "value" : "عدد البطاقات: %1$lld"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Total: %1$lld"
+            "value" : "Cards: %1$lld"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Total : %1$lld"
+            "value" : "Cartes : %1$lld"
           }
         }
       }
@@ -44490,6 +44582,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Derniers passages"
+          }
+        }
+      }
+    },
+    "scan-recent-title-class" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر البطاقات الممسوحة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent scans"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derniers scans"
           }
         }
       }
@@ -44753,19 +44868,65 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تنبيه صوتي"
+            "value" : "الصوت"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sound cue"
+            "value" : "Sound"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Signal sonore"
+            "value" : "Son"
+          }
+        }
+      }
+    },
+    "scan-sound-off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصوت متوقف"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound off"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son coupé"
+          }
+        }
+      }
+    },
+    "scan-sound-on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصوت مفعّل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound on"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son activé"
           }
         }
       }

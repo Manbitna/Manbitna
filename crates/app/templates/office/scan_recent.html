@@ -1,9 +1,12 @@
-<h2 class="t-heading" id="scan-recent-h">{{ recent.title }}</h2>
-{% if recent.items.is_empty() %}<p class="t-small" data-testid="scan-recent-empty">{{ recent.empty }}</p>{% else %}
-<p class="t-small" data-testid="scan-count">{{ recent.count_text }}</p>
+{% if recent.oob %}<p class="scan-progress t-heading" id="scan-progress" data-testid="scan-progress" hx-swap-oob="true"{% if recent.progress.is_empty() %} hidden{% endif %}>{{ recent.progress }}</p>{% endif %}
+<div class="scan-log-head">
+  <h2 class="t-heading" id="scan-recent-h">{{ recent.title }}</h2>
+  {% if !recent.count_text.is_empty() %}<span class="scan-tag t-small" data-testid="scan-count"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg> {{ recent.count_text }}</span>{% endif %}
+</div>
+{% if recent.items.is_empty() %}<p class="scan-pad t-small" data-testid="scan-recent-empty">{{ recent.empty }}</p>{% else %}
 <ol class="scan-recent">
   {% for i in recent.items %}
-  <li data-testid="scan-recent-row"><strong><bdi>{{ i.name }}</bdi></strong> · <bdi>{{ i.group }}</bdi> · <span class="t-small"><bdi>{{ i.operator }}</bdi> · {{ i.time }}</span>{% if !i.href.is_empty() %} · <a class="link" href="{{ i.href }}">{{ recent.open_label }}</a>{% endif %}</li>
+  <li class="scan-row" data-testid="scan-recent-row"><div><b><bdi>{{ i.name }}</bdi></b><small><bdi>{{ i.group }}</bdi> · <bdi>{{ i.operator }}</bdi></small></div><div class="scan-row-end"><span>{{ i.time }}</span>{% if !i.href.is_empty() %}<a class="link" href="{{ i.href }}">{{ recent.open_label }}</a>{% endif %}</div></li>
   {% endfor %}
 </ol>
 {% endif %}
