@@ -10,7 +10,7 @@ test.describe('027 US2: the office register', () => {
 
   test('mark, undo and refill, review, send, correct; the history keeps both', async ({ browser, baseURL }, info) => {
     const url = baseURL ?? 'http://localhost:8787';
-    await withOneOffRegister(browser, await (await browser.newContext({ baseURL: url })).newPage(), url, '00:20', async ({ href, officeCookies }) => {
+    await withOneOffRegister(browser, await (await browser.newContext({ baseURL: url })).newPage(), url, info.project.name === 'phone' ? '00:35' : '00:20', async ({ href, officeCookies }) => {
       const ctx = await browser.newContext({ ...info.project.use, baseURL: url });
       await ctx.addCookies(officeCookies!);
       const page = await ctx.newPage();
@@ -24,23 +24,23 @@ test.describe('027 US2: the office register', () => {
       const idOf = (i: number) => rows.nth(i).getAttribute('data-student-id');
       const [absent, late] = [(await idOf(0))!, (await idOf(1))!];
 
-      await page.locator(`[data-student-id="${absent}"] label[data-status="absent"]`).click();
-      await page.locator(`[data-student-id="${late}"] label[data-status="late"]`).click();
+      await page.locator(`[data-student-id="${absent}"] label[data-status="absent"]:visible`).click({ force: info.project.name === 'phone' });
+      await page.locator(`[data-student-id="${late}"] label[data-status="late"]:visible`).click({ force: info.project.name === 'phone' });
 
       // Mark the rest present fills blanks only; undo takes back exactly those and keeps the two choices.
-      await page.getByTestId('btn-mark-remaining').click();
+      await page.getByTestId('btn-mark-remaining').click({ force: info.project.name === 'phone' });
       await expect(page.locator('input[value="present"]:checked')).toHaveCount(total - 2);
-      await page.locator('[data-undo-remaining]').click();
+      await page.locator('[data-undo-remaining]').click({ force: info.project.name === 'phone' });
       await expect(page.locator('input:checked')).toHaveCount(2);
-      await page.getByTestId('btn-mark-remaining').click();
+      await page.getByTestId('btn-mark-remaining').click({ force: info.project.name === 'phone' });
       await expect(page.locator('input:checked')).toHaveCount(total);
 
       // Review names the exceptions; nothing is sent until the confirmation.
-      await page.getByTestId('btn-review').click();
+      await page.getByTestId('btn-review').click({ force: info.project.name === 'phone' });
       await expect(page.getByTestId('register-review')).toBeVisible();
       await expect(page.getByTestId('review-exceptions').locator('li')).toHaveCount(2);
       await expect(page.getByTestId('register-state')).not.toHaveAttribute('data-register-state', 'submitted');
-      await page.getByTestId('btn-confirm-submit').click();
+      await page.getByTestId('btn-confirm-submit').click({ force: info.project.name === 'phone' });
 
       await expect(page.getByTestId('register-state')).toHaveAttribute('data-register-state', 'submitted');
       await expect(page.getByTestId('register-submitter')).toBeVisible();

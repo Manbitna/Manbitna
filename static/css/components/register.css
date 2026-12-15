@@ -166,28 +166,12 @@
   gap: var(--mb-space-3);
 }
 
-.att-table {
-  inline-size: 100%;
-  border-collapse: collapse;
-}
 
-.att-table th,
-.att-table td {
-  text-align: start;
-  padding: var(--mb-space-2) var(--mb-space-3);
-  border-block-end: var(--mb-hair) solid var(--mb-line);
-}
 
 @media (max-width: 48rem) {
-  .att-table-desktop {
-    display: none;
-  }
 }
 
 @media (min-width: 48.01rem) {
-  .att-list-mobile {
-    display: none;
-  }
 }
 
 /* ---- The register as a focused task (012 US2): band, overlapping progress, two sections ---- */

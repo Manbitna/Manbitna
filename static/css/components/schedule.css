@@ -569,32 +569,9 @@ a.wg-primary:focus-visible {
   gap: var(--mb-space-3);
 }
 
-.tt-slot {
-  display: grid;
-  grid-template-columns: 7rem 1fr auto;
-  align-items: center;
-  gap: var(--mb-space-3);
-  padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-3);
-  border-block-end: var(--mb-hair) solid var(--mb-line);
-}
 
-.tt-slot[data-selected] {
-  background-color: var(--mb-main-tint);
-}
 
-.tt-slot-main {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
 
-.tt-flags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
-}
 
 .tt-warnings {
   margin: 0;
@@ -605,20 +582,9 @@ a.wg-primary:focus-visible {
   padding: var(--mb-space-4);
 }
 
-.tt-progress {
-  display: flex;
-  align-items: center;
-  gap: var(--mb-space-3);
-}
 
 @media (max-width: 599px) {
-  .tt-slot {
-    grid-template-columns: 4.5rem 1fr;
-  }
 
-  .tt-slot > .tt-actions {
-    grid-column: 1 / -1;
-  }
 }
 
 /* Without JavaScript the sheet that holds the slot form opens through its :target, as the call sheet does;

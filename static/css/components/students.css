@@ -13,25 +13,9 @@
   padding-inline: var(--mb-space-4);
 }
 
-.student-row-main {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
 
-.student-row-name {
-  color: var(--mb-fg);
-  font-size: var(--mb-body-strong-size);
-  line-height: var(--mb-body-strong-line);
-  font-weight: var(--mb-body-strong-weight);
-  overflow-wrap: anywhere;
-}
 
 /* Why the row matched (name, school ID, a guardian, a number): secondary text, never colour alone. */
-.student-row-why {
-  color: var(--mb-fg2);
-  font-size: var(--mb-small-size);
-  line-height: var(--mb-small-line);
-}
 
 /* School IDs, numbers and Latin names keep their own direction inside Arabic text. */
 .student-id,
@@ -60,14 +44,6 @@
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
 
-.student-header-name {
-  margin: 0;
-  color: var(--mb-fg);
-  font-size: var(--mb-title-size);
-  line-height: var(--mb-title-line);
-  font-weight: var(--mb-title-weight);
-  overflow-wrap: anywhere;
-}
 
 .student-header-meta {
   display: flex;

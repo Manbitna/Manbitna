@@ -24,6 +24,7 @@ use db::context::{Actor, Request};
 use db::timetable::preview::Plan;
 use db::timetable::publish::PublicationRow;
 use db::timetable::slots::SlotRow;
+use db::timetable::reads::SessionView;
 use db::timetable::versions::TimetableRow;
 use crate::timetable::governing;
 use domain::Action;
@@ -213,6 +214,8 @@ fn notice_text(tr: Translator, query: &HashMap<String, String>) -> Option<String
 /// What a refused request brings back to a page.
 #[derive(Default)]
 struct View {
+    /// The overview cell whose simultaneous sessions are listed (`weekday-row`).
+    pick: Option<String>,
     notice: Option<String>,
     problem: Option<String>,
     typed: Option<Typed>,
@@ -338,6 +341,8 @@ struct ListPage {
     sources: Vec<Choice>,
     publications_href: String,
     grid: Option<WeekGrid>,
+    overview: Overview,
+    groups_href: String,
     periods: Vec<PeriodYear>,
     create_open: bool,
     no_source: bool,
@@ -430,6 +435,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
     } else {
         None
     };
+    let overview = build_overview(req, tr, &fmt, actor, today, week_from, week_to, view.pick.as_deref()).await.map_err(db_problem(auth))?;
     let create = FormView::new(
         "create",
         list_path(actor),
@@ -469,6 +475,8 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         sources,
         publications_href: format!("{}/publications", office_root(actor)),
         grid,
+        overview,
+        groups_href: format!("{}/groups", office_root(actor)),
         periods,
         create_open: view.typed.is_some(),
         no_source: source.is_none(),
@@ -481,7 +489,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
 async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
     let tr = crate::page::translator_for_actor(&req.actor);
-    let view = View { notice: notice_text(tr, &query), selected_day: query.get("day").cloned(), ..View::default() };
+    let view = View { notice: notice_text(tr, &query), selected_day: query.get("day").cloned(), pick: query.get("pick").cloned(), ..View::default() };
     let page = build_list(&req, &auth, &view).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -558,6 +566,155 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The weekly overview (feature 027 FR-006, R11): the dated week of the school, only the occupied intervals.
+
+pub struct OverviewLesson {
+    pub group: String,
+    pub time: String,
+    pub room: String,
+    pub href: String,
+    pub cancelled: bool,
+}
+
+pub struct OverviewCell {
+    pub lessons: Vec<OverviewLesson>,
+    pub count: String,
+    pub pick_href: String,
+    pub picked: bool,
+}
+
+pub struct OverviewRow {
+    pub time: String,
+    pub cells: Vec<OverviewCell>,
+}
+
+pub struct OverviewDay {
+    pub name: String,
+    pub date: String,
+    pub reason: String,
+    pub is_today: bool,
+}
+
+pub struct PickRow {
+    pub group: String,
+    pub teacher: String,
+    pub room: String,
+    pub open_href: String,
+    pub group_href: String,
+    pub cancelled: bool,
+}
+
+pub struct OverviewPick {
+    pub title: String,
+    pub time: String,
+    pub rows: Vec<PickRow>,
+}
+
+#[derive(Default)]
+pub struct Overview {
+    pub days: Vec<OverviewDay>,
+    pub rows: Vec<OverviewRow>,
+    pub pick: Option<OverviewPick>,
+    pub heading: String,
+    pub hint: String,
+}
+
+/// Merges sessions into the intervals they occupy: two sessions share a row when their times intersect, not only
+/// when they start together, so a 14:00–16:00 and a 15:00–17:00 lesson are one row with a count.
+fn occupied_intervals(spans: &mut [(chrono::NaiveTime, chrono::NaiveTime)]) -> Vec<(chrono::NaiveTime, chrono::NaiveTime)> {
+    spans.sort();
+    let mut merged: Vec<(chrono::NaiveTime, chrono::NaiveTime)> = Vec::new();
+    for &(start, end) in spans.iter() {
+        match merged.last_mut() {
+            Some(last) if start < last.1 => last.1 = last.1.max(end),
+            _ => merged.push((start, end)),
+        }
+    }
+    merged
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn build_overview(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, actor: &Actor, today: chrono::NaiveDate, from: chrono::NaiveDate, to: chrono::NaiveDate, pick: Option<&str>) -> db::Result<Overview> {
+    let sessions = db::timetable::reads::office_sessions(&req.tx, from, to, &db::timetable::reads::Filter::default()).await?;
+    let calendar = db::timetable::reads::week_calendar(req, db::timetable::reads::CalendarViewer::Office, from, to, None).await?;
+    let root = office_root(actor);
+    let here = list_path(actor);
+    let order = WeekGrid::weekdays(&actor.school.weekend_days);
+    let dates: Vec<chrono::NaiveDate> = (0..7).map(|i| from + chrono::Duration::days(i)).collect();
+    let days = order
+        .iter()
+        .zip(&dates)
+        .enumerate()
+        .map(|(i, (d, date))| OverviewDay {
+            name: day_name(tr, *d),
+            date: fmt.date(*date),
+            reason: calendar.get(i).map(|c| c.exceptions.iter().map(|e| e.name.clone()).collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
+            is_today: *date == today,
+        })
+        .collect();
+    let mut spans: Vec<_> = sessions.iter().map(|v| (v.start, v.end)).collect();
+    let intervals = occupied_intervals(&mut spans);
+    let picked = pick.and_then(|p| p.split_once('-')).and_then(|(d, r)| Some((d.parse::<usize>().ok()?, r.parse::<usize>().ok()?)));
+    let mut pick_out = None;
+    let rows = intervals
+        .iter()
+        .enumerate()
+        .map(|(r, (start, end))| {
+            let cells = dates
+                .iter()
+                .enumerate()
+                .map(|(d, date)| {
+                    let in_cell: Vec<&SessionView> = sessions.iter().filter(|v| v.date == *date && v.start >= *start && v.start < *end).collect();
+                    let lessons: Vec<OverviewLesson> = in_cell
+                        .iter()
+                        .map(|v| OverviewLesson {
+                            group: v.group_label.clone(),
+                            time: span(fmt, v.start, v.end),
+                            room: v.room_name.clone().unwrap_or_default(),
+                            href: crate::page::with_return(&format!("{root}/sessions/{}/register", v.id), &here),
+                            cancelled: v.status == "cancelled",
+                        })
+                        .collect();
+                    let is_picked = picked == Some((d, r)) && lessons.len() > 1;
+                    if is_picked {
+                        pick_out = Some(OverviewPick {
+                            title: tr.t_args("tt-overview-pick-title", &Args::new().str("day", format!("{} {}", day_name(tr, order[d]), fmt.date(*date)))),
+                            time: span(fmt, *start, *end),
+                            rows: in_cell
+                                .iter()
+                                .map(|v| PickRow {
+                                    group: v.group_label.clone(),
+                                    teacher: v.teacher_name.clone().unwrap_or_default(),
+                                    room: v.room_name.clone().unwrap_or_default(),
+                                    open_href: crate::page::with_return(&format!("{root}/sessions/{}/register", v.id), &format!("{here}?pick={d}-{r}")),
+                                    group_href: format!("{root}/groups/{}", v.group_id),
+                                    cancelled: v.status == "cancelled",
+                                })
+                                .collect(),
+                        });
+                    }
+                    OverviewCell {
+                        count: tr.t_args("tt-overview-count", &Args::new().num("count", lessons.len() as i64)),
+                        pick_href: format!("{here}?pick={d}-{r}#overview-pick"),
+                        picked: is_picked,
+                        lessons,
+                    }
+                })
+                .collect();
+            OverviewRow { time: span(fmt, *start, *end), cells }
+        })
+        .collect();
+    let groups = sessions.iter().map(|v| v.group_id).collect::<std::collections::BTreeSet<_>>().len();
+    Ok(Overview {
+        days,
+        rows,
+        pick: pick_out,
+        heading: tr.t_args("tt-stats", &Args::new().str("sessions", tr.t_args("tt-overview-count", &Args::new().num("count", sessions.len() as i64))).str("groups", tr.t_args("tt-group-count", &Args::new().num("count", groups as i64)))),
+        hint: tr.t(if sessions.is_empty() { "tt-overview-hint-empty" } else { "tt-overview-hint" }),
+    })
 }
 
 // ---------------------------------------------------------------------------------------------

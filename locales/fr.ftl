@@ -3208,3 +3208,20 @@ register-origin-title = Saisie
 
 # Office register facts (feature 027) (feature 027)
 records-scope = Type de registre
+
+# weekly overview (feature 027)
+tt-overview-count =
+    { $count ->
+       *[other] { $count } cours
+    }
+tt-overview-details = Voir le détail
+tt-overview-hint = Choisissez un créneau pour voir les cours simultanés.
+tt-overview-hint-empty = Aucune séance cette semaine.
+tt-overview-pick-title = Séances du { $day }
+tt-overview-cancelled = Annulée
+tt-overview-group-week = Planning du groupe
+tt-overview-groups = Voir le planning d'un groupe
+tt-overview-today = Aujourd'hui
+tt-overview-title = { $count } pour { $groups }
+tt-overview-more = Brouillons et plannings à venir
+tt-overview-past = Anciens plannings et journal de publication

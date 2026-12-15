@@ -3208,3 +3208,20 @@ register-origin-title = How it was recorded
 
 # Office register facts (feature 027) (feature 027)
 records-scope = Register type
+
+# weekly overview (feature 027)
+tt-overview-count =
+    { $count ->
+       *[other] { $count } sessions
+    }
+tt-overview-details = Show names
+tt-overview-hint = Choose a time to see the sessions held together.
+tt-overview-hint-empty = No sessions this week.
+tt-overview-pick-title = Sessions on { $day }
+tt-overview-cancelled = Cancelled
+tt-overview-group-week = Group timetable
+tt-overview-groups = View a group's timetable
+tt-overview-today = Today
+tt-overview-title = { $count } across { $groups }
+tt-overview-more = Drafts and upcoming timetables
+tt-overview-past = Past timetables and publication log

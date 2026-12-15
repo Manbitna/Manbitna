@@ -3272,3 +3272,25 @@ register-origin-title = كيف سُجّل
 
 # Office register facts (feature 027) (feature 027)
 records-scope = نوع السجل
+
+# weekly overview (feature 027)
+tt-overview-count =
+    { $count ->
+        [zero] لا حصص
+        [one] حصة واحدة
+        [two] حصتان
+        [few] { $count } حصص
+        [many] { $count } حصة
+       *[other] { $count } حصة
+    }
+tt-overview-details = عرض الأسماء
+tt-overview-hint = اختر أي موعد لرؤية الحصص المتزامنة.
+tt-overview-hint-empty = لا توجد حصص هذا الأسبوع.
+tt-overview-pick-title = حصص { $day }
+tt-overview-cancelled = ملغاة
+tt-overview-group-week = جدول المجموعة
+tt-overview-groups = عرض جدول مجموعة
+tt-overview-today = اليوم
+tt-overview-title = { $count } في { $groups }
+tt-overview-more = المسودات والجداول القادمة
+tt-overview-past = الجداول السابقة وسجل النشر
