@@ -3,9 +3,6 @@
   flex-wrap: wrap;
   gap: 3mm;
 }
-.card-design { display: flex; gap: 1rem; flex-wrap: wrap; border: 0; padding: 0; }
-.card-design legend { font-weight: 600; }
-.card-design label { display: inline-flex; gap: .35rem; align-items: center; }
 .student-card {
   position: relative;
   box-sizing: border-box;
@@ -81,20 +78,4 @@
   font-size: 6pt;
 }
 .student-card-provider svg { inline-size: 3mm; block-size: auto; }
-.student-card-sheet[data-design="cream"] .student-card { background: var(--mb-bg); }
-.student-card-sheet[data-design="cream"] .student-card-school {
-  inset-inline-end: 32mm;
-  block-size: 17mm;
-  background: transparent;
-  color: var(--mb-main);
-}
-.student-card-sheet[data-design="cream"] .student-card-person { inset-block-start: 24mm; }
-.student-card-sheet[data-design="cream"] .student-card-scan {
-  inset: 0 auto 0 0;
-  inline-size: 32mm;
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--mb-main) 10%, var(--mb-surface));
-}
-.student-card-sheet[data-design="cream"] .student-card-provider { inset-inline: 4mm auto; }
 @media screen { .student-card-sheet { overflow: auto; } }

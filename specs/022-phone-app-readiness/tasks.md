@@ -10,6 +10,7 @@ Legend: [and] Android, [ios] iPhone (the iPhone session), [shared] shared-contra
 - [x] T006 [and] Office home: band, logo, switcher, blocks `MbDecisionList`, `MbTodayMarks`, `MbTimeline`, `MbGroupTiles`, notice, contracts, fees, quick actions; refresh (FR-005, FR-006)
 - [x] T007 [and] `TuitionApi`, follow-up list, payer account, record payment (FR-007)
 - [x] T008 [and] Guardian statement and home action (FR-007)
+  Receipts (006 receipts milestone, added 2026-12-15): the native receipt screens read `getReceipt` (`GET /api/v1/m/{membershipId}/tuition/receipts/{receiptId}`); they are not built yet and need their own tasks here, with the iPhone twin in the same change (017 FR-003).  
 - [x] T009 [and] Finance officer home blocks (FR-006, FR-007)
 - [x] T010 [and] Registers list order and date label (FR-011)
 - [x] T011 [and] Week views open on the next school day (FR-012)

@@ -2878,6 +2878,8 @@ tuition-reference = Référence
 tuition-received-on = Reçu le
 tuition-date-help = Exemple : 2026-10-05
 tuition-record-payment = Enregistrer un paiement
+tuition-record-and-receipt = Enregistrer et voir le reçu
+tuition-pay-action = Payer
 tuition-refund = Rembourser
 tuition-refund-title = Remboursement sur l'avoir
 tuition-allocate-credit = Affecter l'avoir
@@ -3047,9 +3049,6 @@ profile-photo-remove = Retirer la photo
 profile-photo-invalid = Impossible d’utiliser cette image. Choisissez une autre photo fixe.
 profile-photo-unavailable = Impossible d’enregistrer ou d’afficher la photo pour le moment. Réessayez.
 
-attendance-card-design = Modèle de carte
-attendance-card-design-band = Bande école
-attendance-card-design-cream = Crème et vert
 attendance-card-label = Carte élève
 attendance-card-provider = Manbitna
 
@@ -3302,3 +3301,43 @@ groups-review-end-effect = L’adhésion à { $group } prend fin le { $date }. L
 
 # compose title (US4) (feature 027)
 inbox-title-hint = La première ligne du texte sert de titre à la vérification.
+
+# Receipts (006, receipts milestone). The layout is the one approved on 2026-12-15.
+receipt-number = N° du reçu
+receipt-pupil = Nom et prénom de l’élève
+receipt-group = Groupe
+receipt-received-from = Reçu de
+receipt-tuition-month = Frais de scolarité du mois de { $month } { $year }
+receipt-amount-paid = Montant payé
+receipt-amount-words = Montant en lettres
+receipt-words-phrase = { $words }
+receipt-payment-date = Date du paiement
+receipt-payment-method = Mode de paiement
+receipt-reference = Référence
+receipt-signature = Signature et cachet
+receipt-copy-mark = COPIE
+receipt-reversed-mark = ANNULÉ
+receipt-reversed-on = Annulé le { $date }
+receipt-replaced-by = Remplacé par le reçu n° { $number }
+receipt-credit = Crédit non affecté
+receipt-total-received = Montant reçu
+receipt-col-pupil = Élève
+receipt-col-charge = Objet
+receipt-col-amount = Montant
+receipt-caption = Lignes du reçu
+receipt-phone = Téléphone
+receipt-email = E-mail
+receipt-title = Reçu n° { $number }
+receipt-print = Imprimer le reçu
+receipt-view = Voir le reçu
+receipt-endorsement = Émis par Manbitna
+receipt-continued = Suite
+receipt-print-original-hint = La première impression au bureau est l’original, les suivantes sont des copies.
+tuition-receipt-number = N° du reçu
+tuition-receipt-none = Sans reçu
+tuition-legal-identifiers = Mentions du reçu
+tuition-legal-label = Intitulé
+tuition-legal-value = Valeur
+tuition-legal-hint = Par exemple le numéro fiscal ou le registre de commerce. Cinq lignes au plus, reprises telles quelles sur chaque nouveau reçu.
+tuition-legal-saved = Les mentions du reçu sont enregistrées.
+tuition-legal-error = Renseignez l’intitulé et la valeur ensemble, cinq lignes au plus.

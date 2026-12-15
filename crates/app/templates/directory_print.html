@@ -11,15 +11,10 @@
   </div>
 
   {% if let Some(cards) = cards %}
-    <fieldset class="card-design no-print">
-      <legend>{{ tr.t("attendance-card-design") }}</legend>
-      <label><input type="radio" name="card-design" value="band" checked> {{ tr.t("attendance-card-design-band") }}</label>
-      <label><input type="radio" name="card-design" value="cream"> {{ tr.t("attendance-card-design-cream") }}</label>
-    </fieldset>
     {% if cards.is_empty() %}<p>{{ tr.t("directory-print-empty") }}</p>{% else %}
-    <div class="student-card-sheet" data-design="{{ card_design }}">
+    <div class="student-card-sheet">
       {% for card in cards %}
-      <article class="student-card">
+      <article class="student-card" data-pal="{% if card.female %}rumman{% else %}sidr{% endif %}">
         <header class="student-card-school">
           <span class="student-card-mark">{% call brand::mark("school", 32) %}{% endcall %}</span>
           <div><strong><bdi>{{ school }}</bdi></strong><div class="student-card-caption">{{ tr.t("attendance-card-label") }}</div></div>

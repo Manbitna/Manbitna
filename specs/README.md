@@ -119,16 +119,18 @@ timing (T080), the Arabic review (T081), a CI job for the UI journeys, the APNs 
 follow-ups found while planning: App Links do not list school hosts (014), and
 `ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`.
 
-**006 status (2026-12-11).** Built on the web and API: fee schedules and monthly generation, single
+**006 status (2026-12-15).** Built on the web and API: fee schedules and monthly generation, single
 charges and opening balances, discounts, waivers and corrections under the school's approval limit,
-desk payments with allocation and credit, reversals and refunds, the follow-up of who has not paid,
-cash and transfer reconciliation, the home figures, the guardian statement, the JSON API and demo
-data (migrations `0065` and `D007`). Audited on 2026-12-12 for the apps: the follow-up list, desk payment and guardian statement are all in the JSON API
-(`tuition/charges`, `tuition/payers`, `tuition/payments`, `statement`), and the home figures come with
-012's `home/summary`. Deferred: numbered receipts (FR-008, FR-009, FR-011), the
-Android and iPhone screens, and closed periods (007). Pending: the staging Worker CPU measurement,
-the Arabic review (`006-family-tuition/checklists/arabic-review.md`) and the reconciliation against the
-school's own records (SC-001).
+desk payments with allocation and credit, numbered immutable Arabic A5 landscape receipts with
+original/copy and reversal marks, guardian receipt copies and configurable school legal identifiers
+(FR-008, FR-009, FR-011; migration `0072`), reversals and refunds, the follow-up of who has not paid,
+cash and transfer reconciliation, the home figures, the guardian statement, the JSON API
+(`tuition/charges`, `tuition/payers`, `tuition/payments`, `tuition/receipts/{receiptId}`, `statement`)
+and demo data (migrations `0065`, `0072` and `D007`). Deferred: server-side PDF generation (Phase R6
+spike gate), the Android and iPhone receipt screens (022), and closed periods (007). Pending: the
+staging Worker CPU measurement, the physical-printer Arabic review
+(`006-family-tuition/checklists/arabic-review.md`) and the reconciliation against the school's own
+records (SC-001).
 
 **021 status (2026-12-11).** Built on the web: the numbered list with filters and batch adding, the
 item page with moves, retirement, restoration and history, and demo data (migration `0066`).

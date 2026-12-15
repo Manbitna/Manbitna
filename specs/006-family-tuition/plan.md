@@ -10,7 +10,7 @@ decision of 2026-12-10 (spec, Clarifications).
 The school can now charge families, record what they pay, correct mistakes without rewriting
 history, and see at a glance which students have not paid. Every user story is built on the web and
 in the JSON API. Receipt documents (FR-008, FR-009, FR-011) and the Android and iPhone screens are
-later milestones.
+later milestones. The receipts milestone (2026-12-15) is planned in the last section of this file.
 
 The money lives in five insert-only tables: charges with their instalments, charge adjustments,
 payments (with reversals and refunds as payment rows), and allocations. A fee schedule table drives
@@ -169,4 +169,157 @@ tests/e2e/tuition/*.spec.ts                        # NEW
 | Exception | Why needed | Simpler alternative rejected because |
 |---|---|---|
 | Finance desk and guardian statement are web-only in this milestone (constitution "Parity"); closed 2026-12-12 by [022](../022-phone-app-readiness/spec.md) FR-007 | Founder decision 2026-12-10: get the follow-up view to the school first. The office desk is desktop-first (Principle VII). The JSON API ships now, so the native screens only need clients | Building Android and iPhone now about triples the change. The guardian statement on the phone is the first item of the native milestone |
-| Receipts deferred (Principle V "receipts uniquely numbered") | Founder decision 2026-12-10 | No receipt is issued in this milestone, so no number can be reused or skipped. Payments are kept insert-only, so receipts can number them later in the order they were recorded |
+| ~~Receipts deferred (Principle V "receipts uniquely numbered")~~ closed by the receipts milestone below | Founder decision 2026-12-10 | No receipt was issued in the first milestone. The receipts milestone numbers existing payments in the order they were recorded (research R14) |
+
+---
+
+# Receipts milestone (FR-008, FR-009, FR-011)
+
+**Date**: 2026-12-15 | **Spec**: [spec.md](spec.md) (layout approved 2026-12-15, US2 scenarios 3, 5 to 7,
+US4 scenario 2, SC-004, SC-005) | **Decisions**: [research R14 to R21](research.md#r14-one-immutable-receipt-per-payment-numbered-inside-the-payments-transaction)
+
+## Summary
+
+Every payment gets a numbered, immutable receipt in the transaction that records it. The receipt
+freezes the school identity, the payer, and each pupil's name and group of the billed period.
+Amounts and dates stay in the insert-only ledger rows. The finance desk prints it on one A5
+landscape page from an HTML document built on the existing design-system component. The first desk
+print is the original and every later print, on-screen view or guardian download is a copy. A
+reversed payment's receipt carries a reversal mark and the replacement's number. Only finance and
+the payer can read a receipt. The JSON API returns the receipt as data, for the native apps to
+draw later. A server-built PDF (research R22) is cached in a private bucket for sharing and for the apps; it is gated by a CPU spike and is built off the request path.
+
+## Technical Context
+
+**Language/Version, dependencies**: as above. One new crate for the PDF (candidate `krilla`, shaping by `rustybuzz`, already in the lockfile through the brand tool), added only if the spike gate of R22 passes. Arabic words for amounts are written in `domain` (research R18).
+
+**Storage**: Migration `0072_tuition_receipts.sql` (next free number at implementation): three
+tables (`receipts`, `receipt_lines`, `receipt_prints`), one enum, one column on `tuition_settings`,
+the backfill of existing payments, one changed and seven new app-callable functions (the demo copy needs no migration) ([data-model.md](data-model.md#receipts-milestone-fr-008-fr-009-fr-011)).
+
+**Testing**: `cargo test` (domain: amount in words against reviewed phrases, digit and month
+formatting; db: numbering is gap-free under concurrent payments and rollbacks, immutability, the
+original-then-copy rule, backfill order; `tests/access`: isolation, the receipt access matrix, new
+functions in `APP_CALLABLE_FUNCTIONS`, demo template), Playwright (print layout at A5 landscape
+for the single-month, split-payment and long-list cases, in monochrome, plus a second school with
+other branding and digits), and the request budget test.
+
+**Performance Goals**: The receipt page is one call to `app.tuition_receipt` plus one for the
+shell. The desk print is one write function and one read. Recording a payment stays one function
+call (the receipt is issued inside it) plus one queue message. The PDF is built in a queue consumer
+and read from R2 on download, never built in a page request. Each invocation fits 10 ms of CPU and
+50 subrequests, which the spike gate proves before the PDF is built.
+
+**Constraints**: A PDF build within 10 ms of CPU or no server PDF (gate); the PDF bucket is private and
+never linked; gap-free numbers per school; receipt rows insert-only; the shown group and address
+are those at issue; access re-checked on every view, download, print and API read; one A5
+landscape page for a standard payment; legible in monochrome.
+
+**Scale/Scope**: About 1,500 receipts a year. Three web routes, one API operation.
+
+## Constitution Check
+
+*Gate before Phase 0, re-checked after Phase 1: passes. The parity exception is renewed.*
+
+- **I. Arabic first**: all labels, marks («نسخة», «ملغى»), problem titles and the amount in words
+  are in the catalogs, Arabic as source. Digits, month names and currency follow the school.
+  `checklists/arabic-review.md` gains a receipt section: the layout of the approved sample, words
+  for the tested amounts, and an actual printed copy (SC-005) in the single-month and
+  multi-child cases.
+- **II. One tenant**: the three tables use `app.enable_tenant_rls`; the number lock key includes the
+  school; school B reads and prints nothing of school A and numbers its own receipts from 1.
+- **III. Verified relationships**: `ViewReceipt` for finance; the payer guardian reads their own
+  payments' receipts only. Negative tests: guardian with `can_see_charges` only, the other parent,
+  a payer of a sibling, a teacher who is also a guardian, an administrator
+  without `tuition`, the other school ([R19](research.md#r19-legal-identifiers-and-access)).
+- **IV. History**: no `UPDATE` or `DELETE` on receipt rows; a correction never edits a receipt, it
+  adds a reversal and a replacement with its own receipt. Prints and downloads are audited.
+- **V. Money**: receipts are uniquely numbered per school and immutable, a reprint keeps the number
+  and is marked a copy. Unapplied credit is shown apart and never given a pupil or month. Totals
+  tie to the one amount received.
+- **VI. Per-school configuration**: currency, minor units, digits, month names, branding, contact
+  details and legal identifiers all come from the school, as at issue. The second fixture school is
+  in the db and e2e tests.
+- **VII. Phone first**: the guardian receipt page is readable on a phone and prints from it; the
+  desk print is desktop-first.
+- **VIII. Simplicity**: no counter table, no per-receipt template editor, no signed links. Reuses the
+  document component, print stylesheet, payment functions and the queue pattern. The PDF adds a
+  renderer, a queue and a private bucket at the founder's request, recorded in Complexity Tracking.
+- **Data protection**: the receipt repeats data finance already reads (payer, pupil, group). No new
+  personal field. Legal identifiers are the school's, not a person's.
+- **Repo rules (AGENTS.md)**: demo data in `tools/seed/src/demo/tuition.rs`; new functions revoked
+  from `PUBLIC`, granted to `manbitna_app` and added to `APP_CALLABLE_FUNCTIONS`; the PDF queue and
+  private bucket are OpenTofu in `infra/` (staging, demo, production), nothing by hand; no way to
+  send out of the product is added (a download only), so no demo port; the Android and iPhone receipt screens are owed
+  together (017 FR-003) and recorded below.
+
+## Project Structure (changes)
+
+```text
+migrations/0072_tuition_receipts.sql                # tables, enum, RLS, backfill, functions, settings column
+crates/domain/src/amount_words.rs                   # NEW: Arabic words for amounts, currency table (tests)
+crates/domain/src/policy.rs                         # ViewReceipt; matrix
+crates/db/src/tuition/receipts.rs                   # NEW: receipt read, print, identifiers
+crates/db/src/tuition/writes.rs                     # record_payment returns the receipt
+crates/app/src/tuition/receipt.rs                   # NEW: receipt to ReceiptView, shared by web and API
+crates/app/src/web/finance/receipts.rs              # NEW: view and print
+crates/app/src/web/finance/payers.rs                # receipt number and print action on payments
+crates/app/src/web/family/statement.rs              # receipt links, guardian receipt page
+crates/app/src/web/finance/settings.rs              # legal identifiers on the tuition tab
+crates/app/src/api/tuition.rs                       # getReceipt, receiptId on Payment
+crates/app/templates/components/receipt.html        # NEW: receipt header, highlight, signature, continuation
+crates/app/templates/finance/receipt.html           # NEW
+crates/app/src/tuition/receipt_pdf.rs               # NEW: ReceiptView to PDF, subset font (after the spike)
+crates/app/src/jobs/receipt_pdf.rs                  # NEW: queue consumer, R2 write, variants
+infra/ (staging, demo, production)                  # RECEIPTS_QUEUE with dead-letter, private RECEIPTS_BUCKET, bindings
+spikes/receipt-pdf/                                 # throwaway CPU and bundle measurement (R22 gate)
+static/css/receipt.css                              # NEW: page-only receipt layout (keeps product CSS under 25 KB)
+static/css/print.css                                # @page a5l (A5 landscape, 10 mm)
+locales/{ar,fr,en}.ftl
+tools/seed/src/demo/tuition.rs
+tests/access/src/lib.rs, tests/access/tests/tuition_receipts.rs
+crates/app/tests/tuition_receipts.rs, tests/e2e/tuition/receipts.spec.ts
+```
+
+**Structure Decision**: as the first milestone. The document stays one component for every
+printable (statements and month-end outputs reuse it later); the receipt-specific parts live behind
+the `receipt` kind.
+
+## Delivery slices
+
+1. **Numbering and storage**: migration, backfill, issue-in-record-payment, db layer, policy,
+   isolation and gap-free tests. Payments already show their number in the payer account.
+2. **Document**: `amount_words`, `ui::DocumentData` and component changes, print CSS, the finance
+   receipt page and print action, copy and reversal marks. The first thing the school can see.
+3. **Guardian and settings**: guardian receipt page and statement links, legal identifiers on the
+   settings tab.
+4. **API**: `getReceipt`, `receiptId` on payments, contract tests.
+5. **Server PDF**: the spike gate first, then (only on a pass) infra, renderer, consumer, download
+   routes and `getReceiptPdf`. Slices 1 to 4 do not depend on it.
+6. **Demo and polish**: demo data, Arabic review and printed copy (SC-005), e2e, budget, README
+   status.
+
+## Risks
+
+- **Amount in words** is the most likely place for a wrong Arabic phrase. Mitigation: a small
+  currency table, a reviewed test list, and omission instead of approximation (R18).
+- **Browser print differences**: A5 landscape and page-break rules vary by browser and printer
+  driver. Mitigation: Playwright checks the page count of the three sample cases in Chromium, and
+  the SC-005 check is on a real printer.
+- **Backfill**: receipts for payments recorded before the milestone use today's school details and
+  are always copies. Acceptable for the pilot, recorded in R14.
+- **Server PDF may not fit the free tier**: 10 ms of CPU per invocation, queue consumers included.
+  The spike decides before any other PDF work. On a fail, the options (Workers Paid, native-only,
+  or Save as PDF only) are the founder's, and slices 1 to 4 already meet FR-011 through printing.
+- **Two renderers can drift**: one `DocumentData`, a golden text test and the printed review of
+  both (R22).
+- **School-wide lock**: payments serialise during the few milliseconds of numbering. Fine at the
+  pilot's volume.
+
+## Complexity Tracking (receipts)
+
+| Exception | Why needed | Simpler alternative rejected because |
+|---|---|---|
+| Android and iPhone receipt screens come later (constitution "Parity"), tracked in [022](../022-phone-app-readiness/tasks.md) | The JSON API ships the receipt now and the web document is the desk's need | Building both native screens now would add two clients for a page the desk prints. 022 FR-007 keeps the native milestone |
+| PDF renderer, `RECEIPTS_QUEUE` and a private bucket for the server PDF (Principle VIII) | Founder request 2026-12-15: a file to share and for the apps to fetch | Building in the request breaks the CPU budget; a vendor service would send school data out of the platform. Gated by a spike, so a failing result removes the cost |
+| Receipts are issued with the payment, not on request | One receipt per payment keeps numbering gap-free and removes a "not yet issued" state | Issue on first print would leave payments without numbers and race between printers |

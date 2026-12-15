@@ -114,6 +114,7 @@ mod timetable_subjects;
 mod tuition;
 mod tuition_budget;
 mod tuition_ledger;
+mod tuition_receipts;
 mod usability_015_office;
 
 /// A file under `tests/` that is not declared above would compile nowhere and never run.

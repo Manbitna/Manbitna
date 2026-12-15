@@ -62,9 +62,10 @@ pub async fn write_school(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     tx.execute(
         "INSERT INTO public.schools (id, slug, name_ar, name_latin, status, timezone, currency, currency_minor_units, \
              weekend_days, digit_system, month_names, calendar_display, default_language, enabled_languages, \
-             attendance_mode, phone_region, palette_id, typeface, contact_phone) \
+             attendance_mode, phone_region, palette_id, typeface, contact_phone, contact_address) \
          VALUES ($1, $2, $3, $4, 'provisioning', 'Africa/Algiers', 'DZD', 2, ARRAY[5, 6]::smallint[], 'latn', 'maghreb', \
-             'gregorian', 'ar', ARRAY['ar', 'fr', 'en'], 'daily', 'DZ', $5, 'readex_pro', '+213 21 00 00 01')",
+             'gregorian', 'ar', ARRAY['ar', 'fr', 'en'], 'daily', 'DZ', $5, 'readex_pro', '+213 21 00 00 01', \
+             '12، شارع السنابل، حيّ الروضة، الجزائر')",
         &[&SCHOOL, &SLUG, &NAME_AR, &NAME_LATIN, &PALETTE],
     )
     .await?;

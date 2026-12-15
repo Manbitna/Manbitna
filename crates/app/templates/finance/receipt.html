@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{# One receipt (006 receipts milestone). The desk prints with the POST button, which records the print and
+   answers this page with `auto_print`; the plain view is a copy and records nothing. #}
+{% import "components/receipt.html" as rc %}
+{% block page_head %}<link rel="stylesheet" href="/css/receipt.css"><script src="/js/receipt-print.js" defer></script>{% endblock %}
+{% block page %}
+<div class="stack receipt-page">
+  <div class="filter-bar no-print">
+    {% if let Some(print_action) = print_action %}
+    <form method="post" action="{{ print_action }}"><button class="btn" type="submit" data-testid="receipt-print">{{ tr.t("receipt-print") }}</button></form>
+    {% else %}
+    <button class="btn" type="button" data-receipt-print data-testid="receipt-print">{{ tr.t("receipt-print") }}</button>
+    {% endif %}
+    <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
+  </div>
+  {% if print_action.is_some() %}<p class="no-print receipt-hint">{{ tr.t("receipt-print-original-hint") }}</p>{% endif %}
+  <div class="receipt-sheets" data-receipt-document data-testid="receipt"{% if auto_print %} data-auto-print{% endif %}>
+  {% for v in views %}{% call rc::receipt(v) %}{% endcall %}{% endfor %}
+  </div>
+</div>
+{% endblock %}

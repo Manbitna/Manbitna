@@ -2729,9 +2729,6 @@
     <string name="profile_photo_remove">Remove photo</string>
     <string name="profile_photo_invalid">This image could not be used. Choose another still photo.</string>
     <string name="profile_photo_unavailable">The photo could not be saved or loaded right now. Try again.</string>
-    <string name="attendance_card_design">Card design</string>
-    <string name="attendance_card_design_band">School band</string>
-    <string name="attendance_card_design_cream">Cream and green</string>
     <string name="attendance_card_label">Student card</string>
     <string name="attendance_card_provider">Manbitna</string>
     <string name="scan_entrance_title">Scan cards at the entrance</string>

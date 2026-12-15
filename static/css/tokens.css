@@ -621,7 +621,7 @@
       --mb-second-ui: #9B875F;
       --mb-on-main: #F6F2EA;
     }
-    :root:root[data-palette="sidr"] {
+    :root:root[data-palette="sidr"], :root:root [data-pal="sidr"] {
       --mb-main: #0F5A50;
       --mb-main-pressed: #075047;
       --mb-main-tint: #DFE3DB;
@@ -630,7 +630,7 @@
       --mb-second-ui: #B48227;
       --mb-on-main: #FFFFFF;
     }
-    :root:root[data-palette="nour"] {
+    :root:root[data-palette="nour"], :root:root [data-pal="nour"] {
       --mb-main: #2F3E9E;
       --mb-main-pressed: #283493;
       --mb-main-tint: #E2E0E2;
@@ -639,7 +639,7 @@
       --mb-second-ui: #DA6A50;
       --mb-on-main: #FFFFFF;
     }
-    :root:root[data-palette="zaytoun"] {
+    :root:root[data-palette="zaytoun"], :root:root [data-pal="zaytoun"] {
       --mb-main: #4D5B23;
       --mb-main-pressed: #435118;
       --mb-main-tint: #E5E3D6;
@@ -648,7 +648,7 @@
       --mb-second-ui: #B28216;
       --mb-on-main: #FFFFFF;
     }
-    :root:root[data-palette="rumman"] {
+    :root:root[data-palette="rumman"], :root:root [data-pal="rumman"] {
       --mb-main: #8A1F3D;
       --mb-main-pressed: #7F1234;
       --mb-main-tint: #EBDDD9;
@@ -657,7 +657,7 @@
       --mb-second-ui: #B97E4D;
       --mb-on-main: #FFFFFF;
     }
-    :root:root[data-palette="bahr"] {
+    :root:root[data-palette="bahr"], :root:root [data-pal="bahr"] {
       --mb-main: #0E6474;
       --mb-main-pressed: #045968;
       --mb-main-tint: #DFE4DE;
@@ -666,7 +666,7 @@
       --mb-second-ui: #A7853D;
       --mb-on-main: #FFFFFF;
     }
-    :root:root[data-palette="layl"] {
+    :root:root[data-palette="layl"], :root:root [data-pal="layl"] {
       --mb-main: #1E2A44;
       --mb-main-pressed: #19243E;
       --mb-main-tint: #E0DED9;
@@ -675,7 +675,7 @@
       --mb-second-ui: #5690C2;
       --mb-on-main: #FFFFFF;
     }
-    :root:root[data-palette="teen"] {
+    :root:root[data-palette="teen"], :root:root [data-pal="teen"] {
       --mb-main: #8C3B23;
       --mb-main-pressed: #803018;
       --mb-main-tint: #EBE0D6;
@@ -684,7 +684,7 @@
       --mb-second-ui: #79934B;
       --mb-on-main: #FFFFFF;
     }
-    :root:root[data-palette="khuzama"] {
+    :root:root[data-palette="khuzama"], :root:root [data-pal="khuzama"] {
       --mb-main: #4B2F7A;
       --mb-main-pressed: #432671;
       --mb-main-tint: #E5DFDF;

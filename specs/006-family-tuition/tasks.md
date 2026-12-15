@@ -351,3 +351,160 @@ and payer, reconciles cash and transfers, and sees the figures on the homes.
 2. Then US3 (corrections), US4 (statement), the API, the demo data and polish.
 3. One pull request for the milestone (AGENTS.md: through a PR to `main`), with commits per phase,
    e.g. `feat(006): payer account and desk payments (FR-006, FR-007)`.
+
+---
+
+# Receipts milestone (2026-12-15): FR-008, FR-009, FR-011
+
+**Input**: [spec.md](spec.md) "Arabic receipt layout", [plan.md](plan.md) "Receipts milestone",
+[research.md](research.md) R14 to R21, [data-model.md](data-model.md) "Receipts milestone",
+[contracts/web-routes.md](contracts/web-routes.md), [contracts/openapi.yaml](contracts/openapi.yaml)
+(`getReceipt`, `Receipt`), [quickstart.md](quickstart.md) scenarios 10 to 17.
+
+**Scope**: receipt issue, numbering, document, print, copy and reversal marks, guardian access, API.
+Not here: server-side PDF, refund receipts, the Android and iPhone screens (022).
+
+**Tests**: Included (Principle III access tests, Principle V numbering and immutability).
+
+## Phase R1: Foundation (blocks every story)
+
+- [x] T041 Confirm the highest migration and demo migration on `main` and use the next numbers for
+  `0072_tuition_receipts.sql` and `D008_tuition_receipts.sql` (names below assume 0072 and D008).
+- [x] T042 [P] Add the receipts keys to `locales/{ar,fr,en}.ftl` (Arabic is the source): the
+  layout labels of the spec («رقم الوصل», «اسم التلميذ ولقبه», «الفوج», «استلمنا من»,
+  «حقوق التمدرس لشهر», «المبلغ المدفوع», «المبلغ بالحروف», «تاريخ الدفع», «طريقة الدفع»,
+  «الإمضاء والختم»), the marks «نسخة» and «ملغى», unapplied credit, the print action, the legal
+  identifier form and the problem `receipt_not_found`.
+- [x] T043 Create `migrations/0072_tuition_receipts.sql` (data-model.md "Receipts milestone"):
+  - enum `receipt_print_kind`; tables `receipts`, `receipt_lines`, `receipt_prints` with composite
+    foreign keys, `UNIQUE (school_id, number)`, `UNIQUE (payment_id)`, the partial unique index on
+    originals, `app.enable_tenant_rls`, and restrictive select and insert policies as `payments`
+    (finance with `tuition`, or the payer guardian of the payment). `GRANT SELECT, INSERT` only;
+  - `tuition_settings.legal_identifiers` and its column `UPDATE` grant;
+  - functions `app.tuition_issue_receipt`, `app.tuition_print_receipt`, `app.tuition_receipt`,
+    `app.tuition_receipts_for_payer`, `app.tuition_save_legal_identifiers`, and the change to
+    `app.tuition_record_payment` (issues the receipt, takes the school advisory lock, group of the
+    billed period by R15). Each revoked from `PUBLIC`, granted to `manbitna_app`, with the audit
+    rows of data-model.md "Audit";
+  - the backfill of existing payments in `(created_at, id)` order with `backfilled = true`.
+- [x] T044 [P] Create `crates/domain/src/amount_words.rs` (R18): Arabic words for minor-unit
+  amounts, the DZD, MAD, TND, EGP, SAR, AED, EUR and USD names, `None` for an unknown currency.
+  Unit tests: 8,500, 9,000, 10,001, 1,250.50, 2 and 200 DA, zero, the 999,999,999 bound, 3-minor-unit
+  currency. Export from `crates/domain/src/lib.rs`.
+- [x] T045 [P] Add `Action::ViewReceipt` (finance rule of `ViewTuition`) to
+  `crates/domain/src/policy.rs` and extend the matrix test: a guardian never gets it from
+  `ViewChildCharges`, the teacher and student are denied.
+- [x] T046 Create `crates/db/src/tuition/receipts.rs` (typed `Receipt`, `ReceiptLine`, `print`,
+  `for_payer`, `save_legal_identifiers`), change `writes.rs` so `record_payment` returns the
+  receipt id and number, and map the new problem codes.
+- [x] T047 Update `tests/access/src/lib.rs` (`TENANT_TABLES` +3, `APP_CALLABLE_FUNCTIONS` +5 and the
+  changed one) and create `tests/access/tests/tuition_receipts.rs` (add `mod tuition_receipts;` to
+  `tests/access/tests/main.rs`):
+  - school B reads and prints nothing of school A, and numbers its own receipts from 1;
+  - the access matrix of R19: payer reads, `can_see_charges` only, other parent, sibling's payer,
+    teacher who is a guardian, administrator without `tuition`;
+  - no `UPDATE` or `DELETE` on the three tables;
+  - numbers have no gaps across a rolled-back payment and concurrent payments;
+  - first desk print is `original`, later ones and backfilled receipts are `copy`;
+  - lines plus credit equal the amount; later allocations and reversal leave the receipt rows alone;
+  - the group is the one of the billed period, and unknown when none.
+
+## Phase R2: The document (US2 scenarios 3, 5 to 7)
+
+- [x] T048 Extend `ui::DocumentData` in `crates/app/src/ui.rs` and
+  `crates/app/templates/components/document.html` with the `receipt` kind: header per the approved
+  layout (name at the start, centred logo with the address below, number at the end, no title),
+  payer line, highlighted charge line, amount in words, signature box, legal identifiers and contact
+  only when configured, a repeated header and number on continuation pages. Other document kinds
+  render as before (check with the design-system document page).
+- [x] T049 Add the `a5-landscape` page and the receipt rules to `static/css/print.css` (research
+  R16): one page for a standard payment, `thead` and number repeat, total and signature on the last
+  page, nothing carried by colour, 9 pt minimum.
+- [x] T050 Create `crates/app/src/tuition/receipt.rs`: builds `DocumentData` from
+  `app.tuition_receipt` with the school's digits, month names, currency and LRM after digit groups;
+  uses the charged month, never the payment date; omits unknown group and unconfigured details;
+  shows credit apart; adds copy and reversal marks (with the replacement's number).
+- [x] T051 Create `crates/app/src/web/finance/receipts.rs` and `templates/finance/receipt.html`:
+  `GET …/receipts/{id}` (copy, no write) and `POST …/receipts/{id}/print` (records the print,
+  answers the page with auto-print). Add receipt numbers and the print action to the payer account
+  and the post-payment confirmation. `Cache-Control: no-store`.
+- [x] T052 [P] `crates/app/tests/tuition_receipts.rs`: scenarios 10 to 13 over HTTP (single month,
+  split payment with credit, history after group and address change, reversal with replacement),
+  and the budget (one read for the page).
+
+## Phase R3: Guardian and settings (US4)
+
+- [x] T053 Guardian receipt page `GET /s/{slug}/guardian/statement/receipts/{id}` and receipt links
+  on the statement, in `crates/app/src/web/family/statement.rs`; 404 for everyone but the payer
+  (scenario 14); audit `tuition.receipt.downloaded`.
+- [x] T054 Legal identifiers on the tuition tab of the school settings
+  (`crates/app/src/web/admin/settings.rs`): up to five label and value pairs, validated on the
+  server, audited as `tuition.settings.updated`.
+
+## Phase R4: API
+
+- [x] T055 `getReceipt` and `receiptId` and `receiptNumber` on `Payment` in
+  `crates/app/src/api/tuition.rs` as in `contracts/openapi.yaml`; contract tests in
+  `crates/app/tests/tuition_api.rs` (finance and payer 200, other guardian 404, amounts are integers).
+
+## Phase R5: Demo and polish
+
+- [x] T056 Extend `tools/seed/src/demo/tuition.rs` (a split payment with
+  credit, a reversed receipt with a replacement, an identity with legal identifiers). The demo
+  template test and `crates/app/tests/demo_mailbox.rs` must pass: no sender is added.
+- [x] T057 [P] `tests/e2e/tuition/receipts.spec.ts`: single-month, split and ten-pupil cases at A5
+  landscape in Chromium (page count, continuation, RTL, light-token print), the guardian page on
+  a phone width, and the second fixture school (`nour`, Arabic-Indic digits, EUR). Added
+  `components/receipt.html` to `tests/e2e/tuition/no-hardcoded-strings.spec.ts`.
+- [ ] T058 Run the receipt part of `checklists/arabic-review.md` on a real printer (SC-005, scenario
+  16) and record the result in the checklist.
+- [x] T059 Update `specs/README.md` (006 status: receipts built; native receipt screens and server
+  PDF not built), and the task list of [022](../022-phone-app-readiness/tasks.md) with a pointer to
+  `getReceipt`. Then run `cargo test`, `cargo clippy` and the e2e suite.
+
+## Dependencies (receipts)
+
+- T060 (the gate) blocks T061 to T066 and nothing else. T043 blocks T046, T047, T050 and T055. T044 blocks T050. T045 blocks T051 and T053.
+- T048 and T049 block T051 and T057. T050 blocks T051, T053 and T055.
+- Phase R2 is demonstrable on its own after R1: this is the part to show the founder.
+- T056 needs `record_payment` from T043, and its test fails until done (AGENTS.md).
+
+## Parallel examples (receipts)
+
+- T042, T044 and T045 together; T048 and T049 together; T052, T054 and T057 once their pages exist.
+
+## Implementation strategy (receipts)
+
+1. R1 and R2 first (numbered, printable receipt on the desk), shown to the founder.
+2. Then the guardian page and settings (R3), the API (R4), demo and polish (R5).
+3. One pull request on top of the spec PR (AGENTS.md), commits per phase,
+   e.g. `feat(006): issue numbered receipts with each payment (FR-008, FR-009)`.
+
+## Phase R6: Server PDF (R22), only after the gate
+
+- [ ] T060 **Spike gate**. In `spikes/receipt-pdf/` (throwaway, not shipped), render the approved
+  single-month receipt and a ten-pupil receipt to PDF with the candidate renderer and a subset of
+  IBM Plex Sans Arabic, in workerd. Record CPU time per PDF, compressed bundle size change and a
+  visual and text-extraction comparison with `receipt.png`, in `research.md` R22. Pass: each PDF
+  within 10 ms of CPU, bundle within limit, shaping correct. On a fail, stop and bring the options
+  to the founder; skip T061 to T066.
+- [ ] T061 [P] OpenTofu in `infra/` for staging, demo and production: `RECEIPTS_QUEUE` with its
+  dead-letter queue and a private `RECEIPTS_BUCKET` (no public access, no custom domain), the
+  Worker bindings, as the other queues (`infra/README.md`). Document it there.
+- [ ] T062 Create `crates/app/src/tuition/receipt_pdf.rs`: `DocumentData` to PDF (A5 landscape,
+  approved header, continuation with repeated header and number, signature box, subset font, copy
+  and reversal marks). Add the dependency chosen by the spike. Tests: the same text as the HTML for
+  the sample cases, one page for the single-month case, glyph coverage of the subset.
+- [ ] T063 Create `crates/app/src/jobs/receipt_pdf.rs`: the queue consumer (build, write to R2 under
+  the variant key, idempotent, retry and dead-letter as the other jobs), and queue the build from
+  the payment and reversal handlers after commit.
+- [ ] T064 Add `GET …/receipts/{id}/pdf` (finance) and `GET /s/{slug}/guardian/statement/receipts/{id}/pdf`:
+  the R19 read first, then stream from R2 as an attachment, or `202` with `Retry-After` and queue
+  the build. Audit `tuition.receipt.downloaded`. Add the download button to both receipt pages.
+- [ ] T065 Add `getReceiptPdf` to `crates/app/src/api/tuition.rs` as in `contracts/openapi.yaml`;
+  contract tests (200 with `application/pdf`, 202 then 200, other guardian 404, bucket key never
+  returned).
+- [ ] T066 Extend `tests/e2e/tuition/receipts.spec.ts` and `tests/access/tests/tuition_receipts.rs`
+  for scenario 18, add the PDF to the printed review of T058, and update the demo bindings so the
+  demo build builds PDFs from its copies (no sender added, `crates/app/tests/demo_mailbox.rs`
+  still passes).

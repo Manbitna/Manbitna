@@ -17,7 +17,7 @@ use domain::Action;
 use i18n::Translator;
 
 use super::charges::status_chip;
-use super::{Frame, Money, base, frame, guard, month_value};
+use super::{Frame, Money, base, frame, guard, may, month_value};
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::url_encode;
@@ -150,11 +150,13 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<R
     let mut statuses = vec![Choice::new("all", tr.t("tuition-filter-any"))];
     statuses.extend(STATUSES.iter().map(|s| Choice::new(*s, tr.t(&format!("tuition-status-{s}")))));
     let first = if filter.by_student { "tuition-charges" } else { "tuition-filter-month" };
-    let columns = ["tuition-student", "tuition-filter-group", "tuition-payer", first, "tuition-adjusted-amount", "tuition-paid-amount", "tuition-summary-overdue", "tuition-filter-status"]
+    let can_record = may(&req.actor, Action::RecordTuition);
+    let mut columns: Vec<Column> = ["tuition-student", "tuition-filter-group", "tuition-payer", first, "tuition-adjusted-amount", "tuition-paid-amount", "tuition-summary-overdue", "tuition-filter-status"]
         .iter()
         .enumerate()
         .map(|(i, k)| Column { label: tr.t(k), numeric: (4..=6).contains(&i), ..Column::default() })
         .collect();
+    columns.push(Column::default());
     let rows = page
         .rows
         .iter()
@@ -165,6 +167,18 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<R
                 r.period_month.map(|m| format!("{} {}", fmt.month_name(chrono::Datelike::month(&m)), fmt.digits(&chrono::Datelike::year(&m).to_string()))).unwrap_or_default()
             };
             let href = if filter.by_student { String::new() } else { format!("{b}/charges/{}", r.key) };
+            let action = if r.outstanding > 0 && can_record {
+                let pay = if filter.by_student {
+                    format!("{b}/payers/{}/payments/new", r.payer_guardian_id)
+                } else {
+                    format!("{b}/payers/{}/payments/new?charge={}", r.payer_guardian_id, r.key)
+                };
+                Cell { text: tr.t("tuition-pay-action"), href: pay, ..Cell::default() }
+            } else if let Some(receipt_id) = r.receipt_id {
+                Cell { text: tr.t("receipt-print"), href: format!("{b}/receipts/{receipt_id}"), ..Cell::default() }
+            } else {
+                Cell::default()
+            };
             TableRow {
                 cells: vec![
                     Cell { text: r.student.clone(), href, ..Cell::default() },
@@ -175,6 +189,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<R
                     Cell { text: money.show(r.paid_amount), ltr: true, ..Cell::default() },
                     Cell { text: money.show(r.overdue_amount), ltr: true, ..Cell::default() },
                     Cell { chip_kind: status_chip(&r.status).into(), chip_label: tr.t(&format!("tuition-status-{}", r.status)), ..Cell::default() },
+                    action,
                 ],
                 testid: format!("due-{}", r.key),
                 state: r.status.clone(),

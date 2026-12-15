@@ -2878,6 +2878,8 @@ tuition-reference = Reference
 tuition-received-on = Received on
 tuition-date-help = For example 2026-10-05
 tuition-record-payment = Record a payment
+tuition-record-and-receipt = Record payment and view receipt
+tuition-pay-action = Pay
 tuition-refund = Refund
 tuition-refund-title = Refund from credit
 tuition-allocate-credit = Allocate credit
@@ -3047,9 +3049,6 @@ profile-photo-remove = Remove photo
 profile-photo-invalid = This image could not be used. Choose another still photo.
 profile-photo-unavailable = The photo could not be saved or loaded right now. Try again.
 
-attendance-card-design = Card design
-attendance-card-design-band = School band
-attendance-card-design-cream = Cream and green
 attendance-card-label = Student card
 attendance-card-provider = Manbitna
 
@@ -3302,3 +3301,43 @@ groups-review-end-effect = Membership in { $group } ends on { $date }. The earli
 
 # compose title (US4) (feature 027)
 inbox-title-hint = The first line of the text is the notice’s title in the review.
+
+# Receipts (006, receipts milestone). The layout is the one approved on 2026-12-15.
+receipt-number = Receipt no.
+receipt-pupil = Pupil's full name
+receipt-group = Group
+receipt-received-from = Received from
+receipt-tuition-month = Tuition for { $month } { $year }
+receipt-amount-paid = Amount paid
+receipt-amount-words = Amount in words
+receipt-words-phrase = { $words }
+receipt-payment-date = Payment date
+receipt-payment-method = Payment method
+receipt-reference = Reference
+receipt-signature = Signature and stamp
+receipt-copy-mark = COPY
+receipt-reversed-mark = REVERSED
+receipt-reversed-on = Reversed on { $date }
+receipt-replaced-by = Replaced by receipt no. { $number }
+receipt-credit = Unapplied credit
+receipt-total-received = Total received
+receipt-col-pupil = Pupil
+receipt-col-charge = Charge
+receipt-col-amount = Amount
+receipt-caption = Receipt lines
+receipt-phone = Phone
+receipt-email = Email
+receipt-title = Receipt no. { $number }
+receipt-print = Print receipt
+receipt-view = View receipt
+receipt-endorsement = Issued with Manbitna
+receipt-continued = Continued
+receipt-print-original-hint = The first print at the desk is the original, every later print is a copy.
+tuition-receipt-number = Receipt no.
+tuition-receipt-none = No receipt
+tuition-legal-identifiers = Details printed on receipts
+tuition-legal-label = Label
+tuition-legal-value = Value
+tuition-legal-hint = For example the tax number or the trade register number. Up to five lines, printed as they are on every new receipt.
+tuition-legal-saved = The receipt details are saved.
+tuition-legal-error = Enter a label and a value together, up to five lines.

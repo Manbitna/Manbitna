@@ -24,7 +24,6 @@ struct Document {
     tr: Translator,
     title: String,
     school: String,
-    card_design: String,
     back_href: String,
     action: String,
     filters: Vec<(&'static str, String)>,
@@ -40,10 +39,11 @@ pub(crate) struct Card {
     birth_date: String,
     image: String,
     photo: Option<String>,
+    female: bool,
 }
 
 impl Card {
-    pub fn new(name: String, number: String, birth_date: String, code: &str, photo: Option<String>) -> Result<Self, qrcodegen::DataTooLong> {
+    pub fn new(name: String, number: String, birth_date: String, code: &str, photo: Option<String>, female: bool) -> Result<Self, qrcodegen::DataTooLong> {
         use std::fmt::Write as _;
         use base64::{Engine as _, engine::general_purpose::STANDARD};
         let qr = crate::check_in::card_qr(code)?;
@@ -60,7 +60,7 @@ impl Card {
         }
         svg.push_str("'/></svg>");
         let image = format!("data:image/svg+xml;base64,{}", STANDARD.encode(svg));
-        Ok(Self { name, number, birth_date, image, photo })
+        Ok(Self { name, number, birth_date, image, photo, female })
     }
 }
 
@@ -101,8 +101,6 @@ pub(crate) async fn prepare(
     let event = AuditEvent::new("directory.printed", "school", actor.school_id)
         .change("directory", Value::Null, json!(batch.kind))
         .change("rows", Value::Null, json!(count));
-    let card_design = batch.filters.iter().find(|(key, _)| *key == "card_design")
-        .map_or("band", |(_, value)| value.as_str()).to_owned();
     let doc = Document {
         layout,
         shell,
@@ -112,7 +110,6 @@ pub(crate) async fn prepare(
             Some(&actor.school.name_ar),
             actor.school.name_latin.as_deref(),
         ),
-        card_design,
         back_href,
         action: format!("{}/{action}", batch.directory),
         filters: batch.filters,
@@ -196,7 +193,7 @@ mod tests {
                 shell: Shell::new(&a, tr, &[], None),
                 tr,
                 title: tr.t("teachers-directory-title"),
-                school: "مدرسة السدر".into(), card_design: "band".into(), cards: None,
+                school: "مدرسة السدر".into(), cards: None,
                 back_href: "/staff".into(), action: "/staff/print".into(),
                 filters: vec![("q", "أمينة".into())], next: Some("100".into()),
                 columns: vec![tr.t("ui-col-name")], rows: vec![vec!["أمينة بوزيد".into()]],
@@ -211,6 +208,29 @@ mod tests {
             if logo.is_some() { assert!(html.contains("/logos/school-logo")); }
             else { assert!(html.contains("data-kind=\"school\"")); }
         }
+    }
 
+    #[test]
+    fn student_cards_use_sidr_for_boys_and_rumman_for_girls() {
+        let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
+        let mut a = actor(Role::Director);
+        a.school.palette_id = "nour".into();
+        let document = Document {
+            layout: Layout::arabic("البطاقات", String::new(), tr.t("skip-to-content")),
+            shell: Shell::new(&a, tr, &[], None),
+            tr,
+            title: tr.t("attendance-cards-print"),
+            school: "مدرسة النور".into(),
+            cards: Some(vec![
+                Card::new("عمر".into(), "S-1".into(), "2015-01-01".into(), "code-1", None, false).unwrap(),
+                Card::new("مريم".into(), "S-2".into(), "2015-02-02".into(), "code-2", None, true).unwrap(),
+            ]),
+            back_href: "/students".into(), action: "/students/print-cards".into(),
+            filters: vec![], next: None, columns: vec![], rows: vec![],
+        };
+        let html = document.render().unwrap();
+        assert!(!html.contains("card-design"));
+        assert!(html.contains("<article class=\"student-card\" data-pal=\"sidr\">"));
+        assert!(html.contains("<article class=\"student-card\" data-pal=\"rumman\">"));
     }
 }

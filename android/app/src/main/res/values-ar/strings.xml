@@ -2785,9 +2785,6 @@
     <string name="profile_photo_remove">إزالة الصورة</string>
     <string name="profile_photo_invalid">تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.</string>
     <string name="profile_photo_unavailable">تعذّر حفظ الصورة أو عرضها الآن. حاول مرة أخرى.</string>
-    <string name="attendance_card_design">تصميم البطاقة</string>
-    <string name="attendance_card_design_band">شريط المدرسة</string>
-    <string name="attendance_card_design_cream">الكريمي والأخضر</string>
     <string name="attendance_card_label">بطاقة التلميذ</string>
     <string name="attendance_card_provider">منبتنا</string>
     <string name="scan_entrance_title">مسح البطاقات عند المدخل</string>

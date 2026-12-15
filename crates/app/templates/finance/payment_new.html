@@ -25,6 +25,9 @@
     {% endfor %}
     <p class="t-small" data-testid="remainder">{{ tr.t("tuition-remainder-credit") }}: <bdi>{{ remainder }}</bdi></p>
   </fieldset>
-  <div>{% call actions::button(tr.t("tuition-record-payment"), "primary", "submit") %}{% endcall %}</div>
+  <div class="cluster">
+    <button class="btn" data-variant="primary" type="submit" name="after" value="receipt" data-testid="record-and-receipt">{{ tr.t("tuition-record-and-receipt") }}</button>
+    <button class="btn" data-variant="secondary" type="submit" name="after" value="account" data-testid="record-only">{{ tr.t("tuition-record-payment") }}</button>
+  </div>
 </form>
 {% endblock %}

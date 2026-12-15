@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Planned (receipts deferred)
+**Status**: Planned (receipts milestone planned 2026-12-15, not built)
 
 **Input**: Converted from `docs/Manbitna-Product-Spec.md` section "Family tuition · الرسوم
 الدراسية", the tuition rows of the illustrative DA table, step 3 of "The day the pilot should
@@ -100,6 +100,15 @@ milestone. Until then the payment is recorded and the statement updates; scenari
    receipt number and is marked as a copy.
 4. **Given** money arrives before finance knows what it is for, **When** recorded, **Then** it is
    held as unapplied credit on the payer's account until allocated.
+5. **Given** a pupil in البراعم 2 whose November 2026 tuition is paid on 3 December 2026,
+   **When** finance prints the receipt for 8,500 DA, **Then** it shows
+   «حقوق التمدرس لشهر نوفمبر 2026», the pupil and group, 8,500 DA in figures and words,
+   and the December payment date on one landscape A5 page.
+6. **Given** 9,000 DA received with 5,000 DA allocated to one child and 3,500 DA to a sibling,
+   **When** printed, **Then** each allocation identifies its own child, group and period,
+   500 DA appears as unapplied credit and the total received is 9,000 DA.
+7. **Given** a pupil has changed groups and the school has moved since issue, **When** an
+   authorised user requests a copy, **Then** the original group and address remain on the copy.
 
 ---
 
@@ -212,15 +221,47 @@ per day; verify totals and the overdue list.
   siblings if needed; any unallocated amount MUST be held as unapplied credit. The payer's charges
   are those billed to them and those of any child for whom they are a current payer (a charge is
   billed to one payer; a second payer of the same child may pay it).
-- **FR-008** *(deferred 2026-12-10, receipts milestone)*: Each payment MUST produce a receipt with a number that is unique and sequential within
+- **FR-008** *(deferred 2026-12-10, planned in the receipts milestone 2026-12-15)*: Each payment MUST produce a receipt with a number that is unique and sequential within
   the school, the school's name, logo, contact details and configured legal identifiers, the
   payer, the allocations, and amounts in the school's digit style.
-- **FR-009** *(deferred 2026-12-10, receipts milestone)*: Receipts MUST be immutable; a reprint MUST keep the original number and be marked as a
+- **FR-009** *(deferred 2026-12-10, planned in the receipts milestone 2026-12-15)*: Receipts MUST be immutable; a reprint MUST keep the original number and be marked as a
   copy.
 - **FR-010**: Corrections MUST be recorded as a linked reversal (and, if needed, a replacement
   payment or refund) with actor, date and reason; the original remains visible to finance.
-- **FR-011** *(deferred 2026-12-10, receipts milestone)*: Receipts MUST be printable on standard office printers and shareable as a document,
+- **FR-011** *(deferred 2026-12-10, planned in the receipts milestone 2026-12-15)*: Receipts MUST be printable on standard office printers and shareable as a document,
   with correct Arabic RTL layout.
+
+#### Arabic receipt layout (FR-008, FR-009, FR-011)
+
+Approved 2026-12-15 for the deferred receipts milestone. The [A5 print sample](receipt.pdf)
+uses fictional data. The «نموذج تجريبي» mark belongs only to the sample.
+
+![Arabic tuition receipt showing the school, pupil, group, tuition month and amount](receipt.png)
+
+- **Header**. Place the school name on the right, the school logo (or the school-coloured Manbitna
+  mark when no logo is uploaded) in the centre with the address directly below it, and «رقم الوصل»
+  with the original number on the left. Omit «وصل استلام», legal identifiers, phone/email,
+  association and branch fields so the header stays clean and fits one A5 landscape page. Leave
+  out a missing address without inventing a substitute.
+- **People**. Show «اسم التلميذ ولقبه» and «الفوج» together, followed by «استلمنا من» with
+  the name of the payer who made the payment, even if another payer was billed.
+- **Payment**. Highlight «حقوق التمدرس لشهر {month} {year}» alongside «المبلغ المدفوع»
+  and the currency. Use the charged month, never the payment date. For other charges use
+  their actual description and period. Show the total received again under «المبلغ بالحروف».
+  A partial payment shows only the amount received and makes no claim of full settlement.
+- **Multiple allocations**. Issue one separately numbered receipt per student allocated in a
+  payment (plus one for unapplied credit when a remainder is left), each using the exact
+  single-student layout above with that student's name, applicable group, charge(s), subtotal
+  and amount in words. Use the group for the billed period when identifiable; omit an unknown
+  group rather than guessing. Unapplied credit gets its own receipt without assigning it a pupil
+  or month. The receipts of a payment MUST sum to the single total received.
+- **Footer**. Show «تاريخ الدفع» and «طريقة الدفع» with clear space for «الإمضاء والختم».
+- **Print and copies**. Print two horizontal A5 receipts stacked vertically (2-up) per A4 portrait
+  page with a dashed cut line between them, so a two-child payment fits on one A4 sheet. Respect
+  the school's digits, dates and currency. Keep names and numbers readable in RTL and all details
+  clear in monochrome. Preserve the issued details on copies, with visible copy and reversal marks
+  as applicable. Recheck access on every view, download and reprint. Permission to view a child's
+  charges alone does not grant access to the payer's receipt.
 
 **Statements and follow-up**
 
@@ -264,7 +305,8 @@ per day; verify totals and the overdue list.
 - **SC-004**: 100% of receipts carry a unique number; no number is reused or skipped without a
   recorded reason.
 - **SC-005**: Arabic-speaking school staff confirm the printed receipt's layout, digits and dates
-  are correct on an actual printed copy.
+  are correct on an actual printed copy. Check the single-month example and a multi-child
+  payment in monochrome, including a second school with different branding and digit settings.
 
 ## Assumptions
 

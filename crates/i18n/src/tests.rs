@@ -209,6 +209,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         // The late registers' period chips (feature 027).
         .str("days", "7")
         // Tuition (feature 006).
+        .str("year", "2026")
+        .str("month", "نوفمبر")
+        .str("words", "ثمانية آلاف دينار جزائري")
         .str("limit", "1000.00 DA")
         // School inventory (feature 021).
         .str("next", "12")
