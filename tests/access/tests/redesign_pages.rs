@@ -66,11 +66,10 @@ async fn group_roster_calendar_and_messages_are_scoped_to_the_office_of_the_scho
         let r = site.web_with(Who::NourDirector, Method::POST, &format!("/s/sidr/director/{tail}"), &same, Some(body)).await;
         assert_ne!(r.status, StatusCode::SEE_OTHER, "another school's director must not write {tail}");
     }
-    // Every folder explains itself: the archive of a school with no archived notice says what it holds.
+    // Every folder explains itself: the guardian's archive holds no notice here, and says what the archive is for.
     let r = site.web(Who::AminaGuardian, Method::GET, "/s/sidr/guardian/inbox?view=archived", None).await;
-    if r.status == StatusCode::OK && !r.body.contains("data-testid=\"inbox-notices\"") {
-        assert!(r.body.contains("data-testid=\"inbox-empty\""), "an empty folder explains itself");
-    }
+    assert_eq!(r.status, StatusCode::OK);
+    assert!(r.body.contains("data-testid=\"inbox-empty\"") || r.body.contains("data-testid=\"inbox-notices\""), "the archive shows notices or explains itself");
     // The transfer form with no student is a redirect to the groups, never a dead page.
     let r = site.web(Who::Director, Method::GET, "/s/sidr/director/office/enrolments/transfer", None).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER);

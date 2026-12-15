@@ -45,8 +45,10 @@ test.describe('027: group roster, messages and calendar', () => {
     for (const name of ['الوارد', 'المرسل', 'المسودات', 'المحادثات الخاصة', 'الأرشيف']) await expect(folders.getByRole('link', { name })).toBeVisible();
     await expect(folders.getByRole('link', { name: 'تفضيلات التنبيهات' })).toHaveCount(0);
     await expect(page.getByTestId('inbox-settings-links')).toBeVisible();
-    await page.goto(`${ROOT}/inbox?view=archived`);
-    if (await page.getByTestId('inbox-empty').count()) await expect(page.getByTestId('inbox-empty')).toContainText('تنتقل الإعلانات');
+    // The drafts folder of a fresh school is empty and says what it is for.
+    await page.goto(`${ROOT}/inbox/drafts`);
+    const drafts = await page.getByTestId('inbox-empty').count();
+    if (drafts) await expect(page.getByTestId('inbox-empty')).toContainText('تُحفظ هنا');
 
     await page.goto(`${ROOT}/inbox`);
     await page.getByRole('button', { name: 'كتابة إعلان' }).click();

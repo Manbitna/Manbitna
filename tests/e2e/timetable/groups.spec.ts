@@ -385,6 +385,7 @@ test('V7 accepts a late teacher assignment and shows feedback for invalid effect
       await history.locator('[id$="_effective_on"]').fill(inDays(-1));
       await history.locator('[id$="_reason"]').fill('انتهت');
       await history.getByRole('button', { name: 'إنهاء العضوية' }).click();
+      await expect(page.getByTestId('review-effect')).toContainText('تنتهي عضوية الطالب');
       await page.getByTestId('review-confirm').click();
       await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('اليوم أو بعده');
     } finally {
