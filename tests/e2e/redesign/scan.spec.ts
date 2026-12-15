@@ -96,4 +96,46 @@ test.describe('027 US3: entrance scanner page', () => {
     expect(posts.length).toBe(1);
     await ctx.close();
   });
+
+  test('without BarcodeDetector the decoder loads after the camera starts and reads a printed card', async ({ browser, baseURL }) => {
+    const url = baseURL ?? 'http://localhost:8787';
+    const ctx = await browser.newContext({ baseURL: url, permissions: ['camera'] });
+    await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
+    // A real card QR, as the office prints it.
+    const printed = await ctx.request.post('/s/sidr/director/students/print-cards', {
+      form: { q: 'عمر' },
+      headers: { 'sec-fetch-site': 'same-origin' },
+    });
+    const card = /class="student-card-code" src="(data:image\/svg\+xml;base64,[^"]+)"/.exec(await printed.text());
+    expect(card, 'a printed card with a QR').not.toBeNull();
+    const page = await ctx.newPage();
+    await page.addInitScript((src) => {
+      delete (window as any).BarcodeDetector;
+      const canvas = document.createElement('canvas');
+      canvas.width = 640; canvas.height = 480;
+      const g = canvas.getContext('2d')!;
+      const img = new Image();
+      img.src = src;
+      const draw = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 480); g.drawImage(img, 120, 40, 400, 400); };
+      img.onload = () => setInterval(draw, 40);
+      const media = (navigator as any).mediaDevices ?? ((navigator as any).mediaDevices = {});
+      media.getUserMedia = async () => canvas.captureStream(25);
+      media.enumerateDevices = async () => [];
+    }, card![1]);
+    const posts: string[] = [];
+    await page.route('**/office/scan', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      posts.push(route.request().postData() ?? '');
+      await route.fulfill({ contentType: 'text/html', body: fragment('accepted') });
+    });
+    const decoderRequests: string[] = [];
+    page.on('request', (r) => { if (r.url().includes('/js/vendor/qr-decode.js')) decoderRequests.push(r.url()); });
+    await page.goto(PAGE);
+    expect(decoderRequests, 'the decoder is not loaded with the page').toHaveLength(0);
+    await page.locator('[data-scan-start]').click();
+    await expect(page.getByTestId('scan-result').locator('[data-outcome="accepted"]')).toBeVisible({ timeout: 15000 });
+    expect(decoderRequests).toHaveLength(1);
+    expect(decodeURIComponent(posts[0])).toMatch(/code=\S{8,}/);
+    await ctx.close();
+  });
 });

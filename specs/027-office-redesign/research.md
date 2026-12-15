@@ -21,6 +21,9 @@ Each entry: decision, why, alternatives. Items marked **verify** are assumptions
 - **Alternatives** WASM decoder from a Rust crate (larger, new build step); rely on native apps only (violates FR-014 web).
 - **Budget** Add scanner-page entries to `tests/e2e/budget.spec.ts`: base scripts + `scan.js` ≤ 30 KB; decoder measured separately and loaded only after permission.
 
+
+**As built (T003):** the fallback decoder is jsQR 1.4.0 (Apache-2.0), unmodified `dist/jsQR.js` from https://registry.npmjs.org/jsqr/-/jsqr-1.4.0.tgz (integrity `sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==`, checked against the registry metadata). It is vendored as `static/js/vendor/qr-decode.js` (257 KB, 57.6 KB gzip) with a small `window.MBQrDecode` shim, licence in `static/js/vendor/qr-decode.LICENSE`. `scan.js` loads it only after the camera starts and only where `BarcodeDetector` is missing; no other page loads it and `package.json` is unchanged. It is not counted in the 30 KB page budget and has its own 60 KB gzip check in `tests/e2e/budget.spec.ts`.
+
 ## R4 · Web scan transport
 
 - **Decision** Web page posts to `POST /s/{slug}/{role}/office/scan` (and `.../sessions/{id}/scan`) as an htmx request returning the result fragment, calling the same `db::check_in` functions as the JSON API. Cookie auth and CSRF are the existing web pattern.
