@@ -609,6 +609,7 @@ async fn build_overview(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, a
     // A holiday or closure is a shaded day, not a lesson (the week grid drops these rows too).
     sessions.retain(|v| !v.is_holiday());
     let calendar = db::timetable::reads::week_calendar(req, db::timetable::reads::CalendarViewer::Office, from, to, None).await?;
+    let session_root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let root = office_root(actor);
     let here = list_path(actor);
     let order = WeekGrid::weekdays(&actor.school.weekend_days);
@@ -643,7 +644,7 @@ async fn build_overview(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, a
                             group: v.group_label.clone(),
                             time: span(fmt, v.start, v.end),
                             room: v.room_name.clone().unwrap_or_default(),
-                            href: crate::page::with_return(&format!("{root}/sessions/{}/register", v.id), &here),
+                            href: crate::page::with_return(&format!("{session_root}/sessions/{}/register", v.id), &here),
                             cancelled: v.status == "cancelled",
                         })
                         .collect();
@@ -658,7 +659,7 @@ async fn build_overview(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, a
                                     group: v.group_label.clone(),
                                     teacher: v.teacher_name.clone().unwrap_or_default(),
                                     room: v.room_name.clone().unwrap_or_default(),
-                                    open_href: crate::page::with_return(&format!("{root}/sessions/{}/register", v.id), &format!("{here}?pick={d}-{r}")),
+                                    open_href: crate::page::with_return(&format!("{session_root}/sessions/{}/register", v.id), &format!("{here}?pick={d}-{r}")),
                                     group_href: format!("{root}/groups/{}", v.group_id),
                                     cancelled: v.status == "cancelled",
                                 })
