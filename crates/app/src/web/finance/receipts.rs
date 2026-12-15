@@ -12,17 +12,16 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::tuition::receipts::{self, PrintKind};
-use db::tuition::reads;
 use domain::Action;
 use i18n::Translator;
 use uuid::Uuid;
 
-use super::{base, frame, guard};
+use super::{base, guard};
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
-use crate::page::Shell;
+use crate::page::{Shell, layout_for_actor, translator_for_actor};
 use crate::tuition::receipt::{ReceiptView, view};
 use crate::web::{no_store, render};
 
@@ -48,30 +47,45 @@ struct Page {
     auto_print: bool,
 }
 
-async fn respond(auth: &Auth, req: &db::context::Request<'_>, id: Uuid, kind: Option<PrintKind>) -> Result<Response, Problem> {
+/// The receipt page for whoever the database lets read `id`: `back_href` and `print_action` are the
+/// caller's. The guardian's page reuses it (row-level security leaves a payer only their own).
+pub(crate) async fn respond(auth: &Auth, req: &db::context::Request<'_>, id: Uuid, back_href: String, print_action: Option<String>, kind: Option<PrintKind>) -> Result<Response, Problem> {
     let receipt = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let payer = reads::payment(&req.tx, receipt.payment_id).await.map_err(|e| auth.internal(e))?.map(|p| p.payer_guardian_id);
-    let b = base(&req.actor);
-    let back_href = payer.map_or_else(|| b.clone(), |p| format!("{b}/payers/{p}"));
-    let (layout, shell, f) = frame(req, auth, "tuition-receipt-number", "", None).await?;
-    let copy = kind != Some(PrintKind::Original);
+    let tr = translator_for_actor(&req.actor);
+    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let v = view(&receipt, &req.actor.school, kind != Some(PrintKind::Original));
     let page = Page {
-        layout,
-        shell,
-        tr: f.tr,
-        v: view(&receipt, &req.actor.school, copy),
-        print_action: kind.is_none().then(|| format!("{b}/receipts/{id}/print")),
+        layout: layout_for_actor(&req.actor, tr, v.title.clone()),
+        shell: Shell::new(&req.actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
+        tr,
+        v,
+        print_action,
         back_href,
         auto_print: kind.is_some(),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
+/// The payer account the receipt belongs to, for the back link.
+async fn account_href(req: &db::context::Request<'_>, auth: &Auth, id: Uuid) -> Result<String, Problem> {
+    let payer: Option<Uuid> = req
+        .tx
+        .query_typed("SELECT p.payer_guardian_id FROM receipts r JOIN payments p ON p.id = r.payment_id WHERE r.id = $1", &[(&id, db::tokio_postgres::types::Type::UUID)])
+        .await
+        .map_err(|e| auth.internal(e))?
+        .first()
+        .map(|r| r.get(0));
+    let b = base(&req.actor);
+    Ok(payer.map_or_else(|| b.clone(), |p| format!("{b}/payers/{p}")))
+}
+
 async fn show(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, Action::ViewReceipt)?;
-    respond(&auth, &req, id, None).await
+    let back = account_href(&req, &auth, id).await?;
+    let action = format!("{}/receipts/{id}/print", base(&req.actor));
+    respond(&auth, &req, id, back, Some(action), None).await
 }
 
 async fn print(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids) -> Result<Response, Problem> {
@@ -83,7 +97,8 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids) 
         db::tuition::TuitionError::Forbidden => auth.problem(ProblemCode::Forbidden),
         other => auth.internal(other),
     })?;
-    let response = respond(&auth, &req, id, Some(kind)).await?;
+    let back = account_href(&req, &auth, id).await?;
+    let response = respond(&auth, &req, id, back, None, Some(kind)).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(response)
 }

@@ -309,3 +309,58 @@ async fn a_reversed_payment_shows_its_mark_and_the_receipt_is_not_open_to_others
     let r = site.get(&format!("/s/sidr/teacher/finance/tuition/receipts/{receipt}"), &cookie).await;
     assert!(r.status == StatusCode::FORBIDDEN || r.status == StatusCode::NOT_FOUND, "{}", r.status);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_the_payer_opens_a_receipt_from_the_statement_and_the_open_is_audited() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "8500").await;
+    let r = pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "8500", &[(amine, "8500")], &[]).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let receipt = receipt_of(&site, sids::GUARDIAN_KARIM).await;
+    let url = format!("/s/sidr/guardian/statement/receipts/{receipt}");
+
+    let karim = site.cookie_for(sids::MEMBERSHIP_SIDR_KARIM).await;
+    let statement = site.get("/s/sidr/guardian/statement", &karim).await;
+    assert!(statement.body.contains(&url), "the payment links its receipt: {}", statement.body);
+    let before: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'tuition.receipt.downloaded'", &[]).await.unwrap().get(0);
+    let page = site.get(&url, &karim).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(page.body.contains("data-testid=\"receipt\"") && page.body.contains("نسخة"), "a guardian's receipt is a copy");
+    assert!(!page.body.contains("data-auto-print") && !page.body.contains("/print\""), "no desk print form for a guardian");
+    let after: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'tuition.receipt.downloaded'", &[]).await.unwrap().get(0);
+    assert_eq!(after, before + 1);
+
+    // The other parent, even with "can see charges", gets nothing.
+    site.db
+        .owner
+        .execute("UPDATE guardian_links SET can_see_charges = true WHERE guardian_id = $1 AND student_id = $2", &[&sids::GUARDIAN_FATIMA, &sids::STUDENT_AMINE])
+        .await
+        .unwrap();
+    let fatima = site.cookie_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
+    assert_eq!(site.get(&url, &fatima).await.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn legal_identifiers_are_set_by_the_director_and_frozen_on_issued_receipts() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let finance = finance_officer(&site).await;
+    let settings = "/s/sidr/director/admin/settings/tuition/legal";
+    let ok = site.form(settings, &director, &[("legal_label_0", "الرقم الجبائي"), ("legal_value_0", "000123456789012")]).await;
+    assert_eq!(ok.status, StatusCode::SEE_OTHER, "{}", ok.body);
+    // A label without a value is refused.
+    let bad = site.form(settings, &director, &[("legal_label_0", "الرقم الجبائي"), ("legal_value_0", "")]).await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", bad.body);
+
+    let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "8500").await;
+    pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "8500", &[(amine, "8500")], &[]).await;
+    let receipt = receipt_of(&site, sids::GUARDIAN_KARIM).await;
+    let page = site.get(&fin(&format!("/receipts/{receipt}")), &finance).await;
+    assert!(page.body.contains("الرقم الجبائي") && page.body.contains("000123456789012"), "{}", page.body);
+
+    // Changing it later leaves the issued receipt as it was.
+    site.form(settings, &director, &[("legal_label_0", "السجل التجاري"), ("legal_value_0", "99")]).await;
+    let again = site.get(&fin(&format!("/receipts/{receipt}")), &finance).await;
+    assert!(again.body.contains("000123456789012") && !again.body.contains("السجل التجاري"));
+}

@@ -1,6 +1,8 @@
 //! The money a guardian may see (006 T030, T031; FR-012, FR-013; US4). Row-level security decides the
 //! rows: a payer reads the charges billed to them and of the children they pay, and their own
 //! payments; a guardian who only has "can see charges" reads one child's charges and no payment.
+//! A payment lists its receipt number, which opens the receipt (006 receipts milestone, FR-008): the
+//! same row-level rule leaves a receipt to the payer of its payment alone.
 
 use std::collections::HashMap;
 
@@ -10,7 +12,7 @@ use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
 use db::context::Request;
-use db::tuition::reads;
+use db::tuition::{reads, receipts};
 use domain::Role;
 use i18n::Translator;
 use uuid::Uuid;
@@ -26,7 +28,7 @@ use crate::web::finance::charges::status_chip;
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
-    Router::new().route("/s/{slug}/{role}/statement", get(show))
+    Router::new().route("/s/{slug}/{role}/statement", get(show)).route("/s/{slug}/{role}/statement/receipts/{id}", get(receipt))
 }
 
 fn show_amount(req: &Request<'_>, tr: Translator, minor: i64) -> String {
@@ -110,6 +112,8 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
         .iter()
         .map(|(k, v)| Detail { label: tr.t(k), value: show_amount(&req, tr, *v), ltr: true })
         .collect();
+    let base = format!("{}/statement", home_path(&req.actor.school.slug, req.actor.role).trim_end_matches('/'));
+    let receipt_of: HashMap<Uuid, receipts::ReceiptSummary> = receipts::for_payer(&req.tx, guardian).await.map_err(|e| auth.internal(e))?.into_iter().map(|r| (r.payment_id, r)).collect();
     let replaced_by: HashMap<Uuid, &reads::Payment> = payments.iter().filter_map(|p| p.replaces_id.map(|r| (r, p))).collect();
     let page = Page {
         layout: layout_for_actor(&req.actor, tr, tr.t("tuition-statement-title")),
@@ -125,7 +129,7 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
             .iter()
             .map(|c| charge_row(&req, tr, c, Some(names.get(&c.student_id).cloned().unwrap_or_default()), &adjustments))
             .collect(),
-        payment_columns: columns(tr, &["tuition-date", "tuition-kind", "tuition-method", "tuition-amount"], &[3]),
+        payment_columns: columns(tr, &["tuition-date", "tuition-kind", "tuition-method", "tuition-amount", "tuition-receipt-number"], &[3]),
         payments: payments
             .iter()
             .map(|p| {
@@ -143,6 +147,10 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
                         kind,
                         Cell { text: tr.t(&format!("tuition-method-{}", p.method)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
                         Cell { text: show_amount(&req, tr, p.amount), ltr: true, ..Cell::default() },
+                        match receipt_of.get(&p.id) {
+                            Some(r) => Cell { text: arabic::digits::format_padded(r.number as u64, 4, tr.digits), href: format!("{base}/receipts/{}", r.receipt_id), ltr: true, ..Cell::default() },
+                            None => Cell::default(),
+                        },
                     ],
                     testid: format!("payment-{}", p.id),
                     state: if p.reversed_by_id.is_some() { "reversed".into() } else { p.kind.clone() },
@@ -153,4 +161,20 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+/// One receipt, as a copy, for the payer of its payment (anyone else reads no row and gets a 404).
+/// Opening it leaves an audit row.
+async fn receipt(auth: Auth, Extension(db): Extension<Db>, axum::extract::Path((_, _, id)): axum::extract::Path<(String, String, Uuid)>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if req.actor.role != Role::Guardian {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let found = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    receipts::audit_downloaded(&req, id, found.number).await.map_err(|e| auth.internal(e))?;
+    let back = format!("{}/statement", home_path(&req.actor.school.slug, req.actor.role).trim_end_matches('/'));
+    let response = crate::web::finance::receipts::respond(&auth, &req, id, back, None, None).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(response)
 }

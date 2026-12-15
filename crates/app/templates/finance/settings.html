@@ -13,4 +13,16 @@
   {% call inputs::field("limit", tr.t("tuition-approval-limit"), "text", limit, tr.t("tuition-approval-limit-help"), error, true, false, false, "", "decimal") %}{% endcall %}
   <div>{% call actions::button(tr.t("action-save"), "primary", "submit") %}{% endcall %}</div>
 </form>
+<form method="post" action="{{ legal_action }}" class="stack" novalidate data-testid="legal-identifiers">
+  <h2 class="t-heading">{{ tr.t("tuition-legal-identifiers") }}</h2>
+  <p class="t-small">{{ tr.t("tuition-legal-hint") }}</p>
+  {% if !legal_error.is_empty() %}{{ inputs::field_message("legal-error", "error", legal_error) }}{% endif %}
+  {% for r in legal %}
+  <div class="cluster">
+    {% call inputs::field(r.label_name, tr.t("tuition-legal-label"), "text", r.label, "", "", false) %}{% endcall %}
+    {% call inputs::field(r.value_name, tr.t("tuition-legal-value"), "text", r.value, "", "", false, false, false, "", "", "", true) %}{% endcall %}
+  </div>
+  {% endfor %}
+  <div>{% call actions::button(tr.t("action-save"), "primary", "submit") %}{% endcall %}</div>
+</form>
 {% endblock %}
