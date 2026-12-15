@@ -12,7 +12,7 @@ use axum::routing::{get, post, put};
 use axum::{Extension, Router};
 use chrono::{Datelike, NaiveDate};
 use db::context::Request;
-use db::tuition::{TuitionError, reads, writes};
+use db::tuition::{TuitionError, reads, receipts, writes};
 use domain::{Action, Role};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -41,6 +41,7 @@ pub fn routes() -> Router<Config> {
         .route(&at("/payments"), post(pay))
         .route(&at("/payments/{paymentId}/allocations"), post(allocate))
         .route(&at("/payments/{paymentId}/reversal"), post(reverse))
+        .route(&at("/receipts/{receiptId}"), get(receipt))
         .route(&at("/refunds"), post(refund))
         .route(&at("/reconciliation"), get(reconciliation))
         .route(&at("/settings"), get(settings).merge(put(set_settings)))
@@ -172,9 +173,11 @@ async fn full_charge(req: &Request<'_>, auth: &Auth, charge: Uuid) -> Result<Val
     Ok(v)
 }
 
-fn payment_json(p: &reads::Payment) -> Value {
+/// openapi `Payment`. `receipt` is the payment's receipt id and number, when it has one the caller may read.
+fn payment_json(p: &reads::Payment, receipt: Option<&(Uuid, i64)>) -> Value {
     let unapplied = if p.kind == "payment" && p.reversed_by_id.is_none() { p.amount - p.allocated } else { 0 };
     json!({
+        "receiptId": receipt.map(|r| r.0), "receiptNumber": receipt.map(|r| r.1),
         "id": p.id, "kind": p.kind, "payerId": p.payer_guardian_id, "receivedOn": p.received_on.to_string(),
         "method": p.method, "reference": p.reference, "amount": p.amount, "unapplied": unapplied,
         "reason": p.reason, "reversesId": p.reverses_id, "reversedById": p.reversed_by_id, "replacesId": p.replaces_id,
@@ -183,7 +186,8 @@ fn payment_json(p: &reads::Payment) -> Value {
 
 async fn one_payment(req: &Request<'_>, auth: &Auth, id: Uuid) -> Result<Value, Problem> {
     let p = reads::payment(&req.tx, id).await.map_err(|e| refused(auth, e))?;
-    p.map(|p| payment_json(&p)).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    let receipt = receipts::for_payment(&req.tx, id).await.map_err(|e| refused(auth, e))?;
+    p.map(|p| payment_json(&p, receipt.as_ref())).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 async fn summary(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
@@ -408,6 +412,7 @@ async fn account_json(req: &Request<'_>, auth: &Auth, guardian: Uuid, charges: &
     let names = names_of(req, auth, charges, Some(guardian)).await?;
     let payer_name = names.get(&guardian).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let account = reads::account(&req.tx, req.actor.school.today, guardian).await.map_err(|e| refused(auth, e))?.unwrap_or_default();
+    let receipt_of: HashMap<Uuid, (Uuid, i64)> = receipts::for_payer(&req.tx, guardian).await.map_err(|e| refused(auth, e))?.into_iter().map(|r| (r.payment_id, (r.receipt_id, r.number))).collect();
     let sum = |f: fn(&reads::Balance) -> i64| charges.iter().map(f).sum::<i64>();
     Ok(json!({
         "payerId": guardian,
@@ -418,7 +423,7 @@ async fn account_json(req: &Request<'_>, auth: &Auth, guardian: Uuid, charges: &
         "overdue": sum(|c| c.overdue_amount),
         "credit": account.credit,
         "charges": charge_list(req, auth, charges, &names, reader).await?,
-        "payments": payments.iter().map(payment_json).collect::<Vec<_>>(),
+        "payments": payments.iter().map(|p| payment_json(p, receipt_of.get(&p.id))).collect::<Vec<_>>(),
     }))
 }
 
@@ -598,5 +603,45 @@ async fn child_charges(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<H
     let list = reads::balances(&req.tx, req.actor.school.today, filter).await.map_err(|e| refused(&auth, e))?;
     let names = names_of(&req, &auth, &list, None).await?;
     let body = Value::Array(charge_list(&req, &auth, &list, &names, Some(guardian.unwrap_or_default())).await?);
+    done(&auth, req, StatusCode::OK, body).await
+}
+
+/// openapi `Receipt` (research R15, R18): the school as at issue, lines and amounts in minor units.
+/// Finance with `ViewReceipt` or the payer of the payment; row-level security leaves nobody else a row.
+async fn receipt(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let guardian = req.actor.role == Role::Guardian;
+    if !guardian && !may(&req.actor, Action::ViewReceipt) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let found = receipts::receipt(&req.tx, id(&auth, &p, "receiptId")?).await.map_err(|e| refused(&auth, e))?;
+    let r = found.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    if guardian {
+        receipts::audit_downloaded(&req, r.id, r.number).await.map_err(|e| refused(&auth, e))?;
+    }
+    let text = |k: &str| r.identity.get(k).and_then(Value::as_str).map(str::to_owned);
+    let language = text("language").unwrap_or_else(|| "ar".into());
+    let name = if language == "ar" { text("name_ar") } else { text("name_latin").or_else(|| text("name_ar")) };
+    let minor_units = r.identity.get("currency_minor_units").and_then(Value::as_i64).unwrap_or(2);
+    let currency = text("currency").unwrap_or_default();
+    let words = (language == "ar").then(|| domain::amount_words::amount_in_words(r.amount, minor_units.clamp(0, 4) as u8, &currency)).flatten();
+    let body = json!({
+        "id": r.id, "number": r.number, "paymentId": r.payment_id, "issuedAt": r.issued_at.to_rfc3339(),
+        "receivedOn": r.received_on.to_string(), "method": r.method, "reference": r.reference, "payerName": r.payer_name,
+        "amount": r.amount, "amountInWords": words, "creditAmount": r.credit_amount, "backfilled": r.backfilled,
+        "reversal": r.reversed_on.map(|d| json!({"reversedOn": d.to_string(), "replacementReceiptNumber": r.replacement_number})),
+        "lines": r.lines.iter().map(|l| json!({
+            "studentName": l.student_name, "groupName": l.group_name, "description": l.description,
+            "periodMonth": opt_day(l.period_month), "amount": l.amount,
+        })).collect::<Vec<_>>(),
+        "school": {
+            "name": name, "address": text("address"), "phone": text("phone"), "email": text("email"),
+            "logoUrl": text("logo_object_key").map(|k| crate::page::logo_path(Some(&k))),
+            "legalIdentifiers": r.identity.get("legal_identifiers").cloned().unwrap_or_else(|| json!([])),
+            "currency": currency, "currencyMinorUnits": minor_units, "digitSystem": text("digit_system"),
+            "monthNames": text("month_names"), "language": language,
+        },
+    });
     done(&auth, req, StatusCode::OK, body).await
 }

@@ -5,7 +5,7 @@
 //! saves the legal identifiers printed on them. Row-level security decides who gets a row: finance with
 //! `tuition`, or the payer of the payment, and nobody else.
 
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::{Value, json};
 use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
@@ -41,6 +41,7 @@ pub struct Receipt {
     /// Unapplied credit created by this payment at issue.
     pub credit_amount: i64,
     pub backfilled: bool,
+    pub issued_at: DateTime<Utc>,
     /// The school as at issue (name, address, logo key, legal identifiers, digits, currency…).
     pub identity: Value,
     pub received_on: NaiveDate,
@@ -62,7 +63,7 @@ pub async fn receipt(tx: &impl GenericClient, id: Uuid) -> TuitionResult<Option<
         .query_typed(
             "SELECT receipt_id, payment_id, number, payer_name, credit_amount, backfilled, identity, received_on, method, \
                     reference, amount, reversed_on, replacement_number, student_name, group_name, description, charge_kind, \
-                    period_month, line_amount \
+                    period_month, line_amount, issued_at \
                FROM app.tuition_receipt($1)",
             &[(&id, Type::UUID)],
         )
@@ -75,6 +76,7 @@ pub async fn receipt(tx: &impl GenericClient, id: Uuid) -> TuitionResult<Option<
         payer_name: first.get(3),
         credit_amount: first.get(4),
         backfilled: first.get(5),
+        issued_at: first.get(19),
         identity: first.get(6),
         received_on: first.get(7),
         method: first.get(8),

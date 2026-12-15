@@ -234,6 +234,7 @@ mod tests {
             payer_name: "كريم بن علي".into(),
             credit_amount: 0,
             backfilled: false,
+            issued_at: chrono::Utc::now(),
             identity: json!({
                 "name_ar": "مدرسة السدر", "name_latin": "Ecole Sidr", "address": "حي الأمل، الجزائر",
                 "phone": "0555 12 34 56", "email": null, "logo_object_key": null,

@@ -286,7 +286,8 @@ fn shape(v: &Value, required: &[&str]) {
 }
 
 const ROW: &[&str] = &["id", "studentId", "studentName", "payerId", "payerName", "description", "adjustedAmount", "paidAmount", "outstanding", "overdueAmount", "status"];
-const PAYMENT: &[&str] = &["id", "kind", "payerId", "receivedOn", "method", "amount", "unapplied"];
+const PAYMENT: &[&str] = &["id", "kind", "payerId", "receivedOn", "method", "amount", "unapplied", "receiptId", "receiptNumber"];
+const RECEIPT: &[&str] = &["id", "number", "paymentId", "issuedAt", "receivedOn", "method", "payerName", "amount", "creditAmount", "lines", "school", "backfilled"];
 const ACCOUNT: &[&str] = &["payerId", "payerName", "charged", "paid", "outstanding", "overdue", "credit", "charges", "payments"];
 
 fn url(membership: Uuid, path: &str) -> String {
@@ -448,4 +449,41 @@ async fn other_roles_are_refused_and_a_guardian_reads_only_their_own() {
     // A director has no statement.
     let d = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     assert_eq!(site.api(Method::GET, &url(ids::MEMBERSHIP_SIDR_DIRECTOR, "/statement"), &d, None).await.status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_receipt_is_data_for_finance_and_for_its_payer_only() {
+    let Some(site) = site().await else { return };
+    let f = finance(&site).await;
+    let (karim, amine) = (sids::GUARDIAN_KARIM, sids::STUDENT_AMINE);
+    let charge = f.ok(&site, Method::POST, "/charges", Some(new_charge(amine, karim, 850_000))).await;
+    let payment = f
+        .ok(&site, Method::POST, "/payments", Some(json!({"payerId": karim, "receivedOn": "2026-10-03", "method": "cash", "amount": 850_000, "allocations": [{"chargeId": charge["id"], "amount": 850_000}]})))
+        .await;
+    shape(&payment, PAYMENT);
+    assert_eq!(payment["receiptNumber"], 1, "{payment}");
+    let rid = payment["receiptId"].as_str().unwrap().to_string();
+
+    let r = f.ok(&site, Method::GET, &format!("/receipts/{rid}"), None).await;
+    shape(&r, RECEIPT);
+    assert_eq!(r["amount"], 850_000);
+    assert_eq!(r["amountInWords"], "ثمانية آلاف وخمسمائة دينار جزائري");
+    assert_eq!(r["lines"].as_array().unwrap().len(), 1);
+    assert_eq!(r["lines"][0]["periodMonth"], "2026-10-01");
+    assert_eq!(r["reversal"], Value::Null);
+    assert_eq!(r["school"]["currency"], "DZD");
+
+    // The payer reads it (and it is audited); the other parent and an unknown id get a 404.
+    let karim_token = site.token_for(sids::MEMBERSHIP_SIDR_KARIM).await;
+    let own = site.api(Method::GET, &url(sids::MEMBERSHIP_SIDR_KARIM, &format!("/tuition/receipts/{rid}")), &karim_token, None).await;
+    assert_eq!(own.status, StatusCode::OK, "{}", own.body);
+    let fatima_token = site.token_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
+    let other = site.api(Method::GET, &url(sids::MEMBERSHIP_SIDR_FATIMA, &format!("/tuition/receipts/{rid}")), &fatima_token, None).await;
+    assert_eq!(other.status, StatusCode::NOT_FOUND, "{}", other.body);
+    let missing = f.call(&site, Method::GET, &format!("/receipts/{}", new_id()), None).await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    // A teacher is refused.
+    let teacher = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let t = site.api(Method::GET, &url(ids::MEMBERSHIP_SIDR_AMINA_TEACHER, &format!("/tuition/receipts/{rid}")), &teacher, None).await;
+    assert_eq!(t.status, StatusCode::FORBIDDEN, "{}", t.body);
 }
