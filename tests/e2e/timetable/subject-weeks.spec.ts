@@ -128,7 +128,8 @@ test('the office switches a group week to a draft and back', async ({ browser, b
       const wednesday = page.locator('.wg-col[data-weekday="3"] [data-testid=session-row]');
       await page.goto(`${GROUPS}/${FIRST_A}/timetable?week=${week}`);
       await expect(sunday).not.toHaveCount(0);
-      await expect(page.locator('.page-sub')).toHaveCount(0);
+      // The in-force view shows the group's teacher, never a draft's name.
+      await expect(page.locator('.page-sub', { hasText: 'مسودة' })).toHaveCount(0);
 
       // To the draft: the header names it, Sunday is empty and Wednesday holds the one class.
       await page.getByTestId('version-switch').getByRole('link', { name: label }).click();
@@ -141,7 +142,7 @@ test('the office switches a group week to a draft and back', async ({ browser, b
       // And back to the timetable in force, on the same week.
       await page.getByTestId('version-switch').getByRole('link', { name: 'الجدول المعتمد' }).click();
       await expect(page).not.toHaveURL(/version=/);
-      await expect(page.locator('.page-sub')).toHaveCount(0);
+      await expect(page.locator('.page-sub', { hasText: 'مسودة' })).toHaveCount(0);
       await expect(sunday).not.toHaveCount(0);
     } finally {
       await discard(page, editor);

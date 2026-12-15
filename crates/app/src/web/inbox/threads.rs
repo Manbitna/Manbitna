@@ -47,6 +47,7 @@ struct ListPage {
     shell: Shell,
     no_actions: Vec<HeaderAction>,
     tabs: Vec<Tab>,
+    settings: Vec<Tab>,
     queue_tabs: Vec<Tab>,
     title: String,
     action: String,
@@ -166,6 +167,7 @@ async fn list(
         shell,
         no_actions: vec![],
         tabs: super::tabs(&req.actor, tr, "threads"),
+        settings: super::settings_links(&req.actor, tr),
         queue_tabs: [
             ("mine", "inbox-threads", action.clone()),
             ("office", "inbox-office-queue", format!("{action}?view=office")),

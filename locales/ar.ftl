@@ -2340,11 +2340,11 @@ inbox-important = مهم
 inbox-pinned = مثبّت
 inbox-request-ack = اطلب تأكيد الاطّلاع
 inbox-pin-until = التثبيت حتى تاريخ
-inbox-preview = معاينة المستلمين
+inbox-preview = مراجعة قبل الإرسال
 inbox-preview-count = عدد المستلمين: { $count }
 inbox-preview-unavailable = أكمل نص الإعلان واختر مستلمين ضمن صلاحيتك.
-inbox-publish = نشر الإعلان
-inbox-save = حفظ المسودة
+inbox-publish = تأكيد الإرسال
+inbox-save = حفظ كمسودة
 inbox-saved = حُفظت المسودة
 inbox-pending = بانتظار الحفظ
 inbox-notice = إعلان المدرسة
@@ -2474,7 +2474,7 @@ ops-tab-absences = غياب الموظفين
 ops-tab-release = إصدار الحضور
 ops-tab-settings = إعدادات الحضور
 
-inbox-new-notice = إشعار جديد
+inbox-new-notice = كتابة إعلان
 enrol-guardian-2-toggle = إضافة وليّ أمر ثانٍ (اختياري)
 enrol-guardian-3-toggle = إضافة وليّ أمر ثالث (اختياري)
 roster-ended-toggle = العضويات السابقة المنتهية
@@ -3315,3 +3315,38 @@ subject-week-no-class-today = لا توجد حصة اليوم لهذه المج�
 session-upcoming-title = الحصة لم تبدأ بعد
 session-no-teacher = بلا معلّم
 session-no-room = بلا قاعة
+
+# school messages (US4) (feature 027)
+inbox-empty-received = لا توجد رسائل واردة
+inbox-empty-received-hint = ستظهر هنا الإعلانات الموجّهة إليك. للاطّلاع على ما أرسلته للأسر، افتح المرسل.
+inbox-empty-sent = لم يُرسل أي إعلان بعد
+inbox-empty-sent-hint = تظهر هنا الإعلانات التي أرسلتها مع حالة اطّلاع المستلمين. ابدأ بمسودة جديدة.
+inbox-empty-archived = الأرشيف فارغ
+inbox-empty-archived-hint = تنتقل الإعلانات التي أرشفتها إلى هنا وتبقى متاحة للقراءة.
+inbox-empty-drafts-hint = تُحفظ هنا الإعلانات التي لم ترسلها بعد، فتعود إليها وتكمل كتابتها.
+inbox-open-sent = فتح المرسل
+inbox-open-received = فتح الوارد
+inbox-open-drafts = فتح المسودات
+inbox-settings-below = إعدادات الرسائل والتنبيهات
+inbox-review-title = مراجعة قبل الإرسال
+inbox-school = المدرسة
+inbox-edit-notice = تعديل الإعلان
+
+# group page (US4) (feature 027)
+groups-info-title = معلومات المجموعة
+groups-current-teacher = المعلّم المسؤول
+groups-no-teacher = لا يوجد معلّم مكلّف حاليًا.
+groups-manage = إدارة المجموعة
+groups-manage-hint = تعديل الاسم والسعة وتكليف المعلّم وأرشفة المجموعة. يبقى عمل القائمة اليومي في الأعلى.
+groups-choose-other = اختيار مجموعة أخرى
+groups-days-none = لا حصص مجدولة قريبًا
+groups-roster-search = البحث باسم الطالب
+
+# calendar (US4) (feature 027)
+calendar-year-edit = تعديل السنة
+calendar-state-current = حالي
+calendar-state-upcoming = قادم
+calendar-state-past = منتهٍ
+
+# group week (US4) (feature 027)
+groups-back-to-group = العودة إلى المجموعة

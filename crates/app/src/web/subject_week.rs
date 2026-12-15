@@ -283,7 +283,15 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, query
         overlap: overlapping.contains(&v.id),
         ..links.cell(subject, v, w.from, &here)
     });
-    let page = SubjectWeekPage { layout, tr, shell, title, subtitle, no_actions: Vec::new(), back_href, versions, inactive: !heading.active, empty, today_empty, grid };
+    // 027 view 7: a group's week names its teacher and returns to the group with a labelled button, not an arrow.
+    let (subtitle, no_actions, back_href) = if matches!(subject, Subject::Group(_)) {
+        let teacher = views.iter().find(|v| !v.is_holiday()).and_then(|v| v.teacher_name.clone()).unwrap_or_default();
+        let subtitle = if subtitle.is_empty() { teacher } else { subtitle };
+        (subtitle, vec![HeaderAction { href: back_href, icon: "arrow-right".into(), label: tr.t("groups-back-to-group") }], String::new())
+    } else {
+        (subtitle, Vec::new(), back_href)
+    };
+    let page = SubjectWeekPage { layout, tr, shell, title, subtitle, no_actions, back_href, versions, inactive: !heading.active, empty, today_empty, grid };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 

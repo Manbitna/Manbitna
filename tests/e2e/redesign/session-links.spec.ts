@@ -82,7 +82,7 @@ test.describe('027: no internal link or form action on the office pages is dead'
     const ctx = await browser.newContext({ baseURL: url });
     await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
     const page = await ctx.newPage();
-    for (const [label, path] of [['home', `${ROOT}/`], ['today', `${ROOT}/office/today`], ['late list', `${ROOT}/registers/outstanding`], ['search', `${ROOT}/office/sessions`], ['sessions week', `${ROOT}/office/sessions/week`], ['overview', `${ROOT}/office/timetables`]]) {
+    for (const [label, path] of [['home', `${ROOT}/`], ['today', `${ROOT}/office/today`], ['late list', `${ROOT}/registers/outstanding`], ['search', `${ROOT}/office/sessions`], ['sessions week', `${ROOT}/office/sessions/week`], ['overview', `${ROOT}/office/timetables`], ['calendar years', `${ROOT}/office/calendar`], ['calendar exceptions', `${ROOT}/office/calendar?tab=exceptions`], ['calendar programmes', `${ROOT}/office/calendar?tab=programmes`], ['calendar rooms', `${ROOT}/office/calendar?tab=rooms`], ['messages', `${ROOT}/inbox`], ['drafts', `${ROOT}/inbox/drafts`], ['threads', `${ROOT}/inbox/threads`], ['groups', `${ROOT}/office/groups`]]) {
       await page.goto(path);
       await crawl(page, label);
     }
@@ -93,6 +93,8 @@ test.describe('027: no internal link or form action on the office pages is dead'
     const group = await page.locator('a[href*="/office/groups/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!).find((h) => /groups\/[0-9a-f-]{36}$/.test(h)));
     await page.goto(`${group}/timetable`);
     await crawl(page, 'group week');
+    await page.goto(group!);
+    await crawl(page, 'group page');
   });
 
   test('a writable, a submitted, a cancelled and an upcoming session page', async ({ browser, baseURL }, info) => {

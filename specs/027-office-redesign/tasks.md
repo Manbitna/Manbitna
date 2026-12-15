@@ -86,11 +86,11 @@ T038–T042 (Android and iPhone scanner, capability gating, parity run, native t
 **Goal** Groups, messages and calendar match the contract and keep existing capabilities.
 **Independent test** US4 scenarios 1–3.
 
-- [ ] T043 [P] [US4] Group roster page: as-of date, search, add, transfer and end-membership dialogs with effective date and review, secondary panel, capacity checks in `crates/app/src/web/office/groups.rs`, `crates/app/templates/office/group.html` (FR-024).
-- [ ] T044 [P] [US4] Messages: folder navigation, empty states, drafts, audience and recipient-count review before send, settings below in `crates/app/src/web/inbox.rs` and inbox templates; keep 005 audience and privacy rules (FR-025).
-- [ ] T045 [P] [US4] Calendar tabs (year/terms, closures, programmes, rooms) with contextual add action, field-level date and conflict errors in `crates/app/src/web/office/calendar.rs`, `crates/app/templates/office/calendar.html` (FR-026).
-- [ ] T046 [P] [US4] E2E for transfer either side of the date, announcement save/reopen/cancel-review, and invalid term range retaining input in `tests/e2e/redesign/office-tasks.spec.ts`.
-- [ ] T047 [P] [US4] Extend `tests/access/tests/groups.rs`, `inbox_access.rs` and `calendar.rs` with second-school and non-office negatives for the restyled routes.
+- [x] T043 [P] [US4] Group roster page: as-of date, search, add, transfer and end-membership dialogs with effective date and review, secondary panel, capacity checks in `crates/app/src/web/office/groups.rs`, `crates/app/templates/office/group.html` (FR-024).
+- [x] T044 [P] [US4] Messages: folder navigation, empty states, drafts, audience and recipient-count review before send, settings below in `crates/app/src/web/inbox.rs` and inbox templates; keep 005 audience and privacy rules (FR-025).
+- [x] T045 [P] [US4] Calendar tabs (year/terms, closures, programmes, rooms) with contextual add action, field-level date and conflict errors in `crates/app/src/web/office/calendar.rs`, `crates/app/templates/office/calendar.html` (FR-026).
+- [x] T046 [P] [US4] E2E for transfer either side of the date, announcement save/reopen/cancel-review, and invalid term range retaining input in `tests/e2e/redesign/office-tasks.spec.ts`.
+- [x] T047 [P] [US4] Extend `tests/access/tests/groups.rs`, `inbox_access.rs` and `calendar.rs` with second-school and non-office negatives for the restyled routes.
 
 ## Phase 7: Polish and cross-cutting
 

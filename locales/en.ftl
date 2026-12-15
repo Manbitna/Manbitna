@@ -2276,11 +2276,11 @@ inbox-important = Important
 inbox-pinned = Pinned
 inbox-request-ack = Request acknowledgement
 inbox-pin-until = Pin until
-inbox-preview = Preview audience
+inbox-preview = Review before sending
 inbox-preview-count = Recipients: { $count }
 inbox-preview-unavailable = Enter the notice text and choose an audience you can address.
-inbox-publish = Publish notice
-inbox-save = Save draft
+inbox-publish = Confirm and send
+inbox-save = Save as draft
 inbox-saved = Draft saved
 inbox-pending = Waiting to save
 inbox-notice = School notice
@@ -2410,7 +2410,7 @@ ops-tab-absences = Staff absences
 ops-tab-release = Release attendance
 ops-tab-settings = Attendance settings
 
-inbox-new-notice = New notice
+inbox-new-notice = Write a notice
 enrol-guardian-2-toggle = Add second guardian (optional)
 enrol-guardian-3-toggle = Add third guardian (optional)
 roster-ended-toggle = Past ended memberships
@@ -3246,3 +3246,38 @@ subject-week-no-class-today = No session today for this group. Choose a session 
 session-upcoming-title = The session has not started
 session-no-teacher = No teacher
 session-no-room = No room
+
+# school messages (US4) (feature 027)
+inbox-empty-received = No incoming messages
+inbox-empty-received-hint = Notices addressed to you appear here. To see what you sent to families, open Sent.
+inbox-empty-sent = No notice sent yet
+inbox-empty-sent-hint = Notices you sent appear here with read status. Start with a new draft.
+inbox-empty-archived = The archive is empty
+inbox-empty-archived-hint = Archived notices move here and stay readable.
+inbox-empty-drafts-hint = Notices you have not sent are kept here so you can finish them.
+inbox-open-sent = Open Sent
+inbox-open-received = Open Inbox
+inbox-open-drafts = Open Drafts
+inbox-settings-below = Message and alert settings
+inbox-review-title = Review before sending
+inbox-school = School
+inbox-edit-notice = Edit the notice
+
+# group page (US4) (feature 027)
+groups-info-title = Group information
+groups-current-teacher = Responsible teacher
+groups-no-teacher = No teacher assigned at the moment.
+groups-manage = Manage group
+groups-manage-hint = Name, capacity, teacher assignment and archiving. Everyday roster work stays above.
+groups-choose-other = Choose another group
+groups-days-none = No sessions scheduled soon
+groups-roster-search = Search by student name
+
+# calendar (US4) (feature 027)
+calendar-year-edit = Edit the year
+calendar-state-current = Current
+calendar-state-upcoming = Upcoming
+calendar-state-past = Past
+
+# group week (US4) (feature 027)
+groups-back-to-group = Back to the group

@@ -83,11 +83,7 @@ fn tabs(a: &Actor, tr: Translator, active: &str) -> Vec<Tab> {
         destinations.push(("sent", "inbox-sent", format!("{prefix}?view=sent")));
         destinations.push(("drafts", "inbox-drafts", format!("{prefix}/drafts")));
     }
-    if a.role.is_office() && a.has_permission(domain::Permission::ManageRoles) {
-        destinations.push(("settings", "inbox-settings", format!("{prefix}/settings")));
-    }
     destinations.extend([
-        ("preferences", "inbox-alert-preferences", format!("{prefix}/preferences")),
         ("threads", "inbox-threads", format!("{prefix}/threads")),
         ("archived", "inbox-archive", format!("{prefix}?view=archived")),
     ]);
@@ -138,6 +134,11 @@ struct ListPage {
     next: Option<String>,
     unread: String,
     children: Vec<Choice>,
+    settings: Vec<Tab>,
+    empty_title: String,
+    empty_detail: String,
+    empty_label: String,
+    empty_href: String,
 }
 
 struct NoticeRow {
@@ -149,6 +150,19 @@ struct NoticeRow {
     pinned: bool,
     reminded: bool,
     state_label: String,
+}
+
+/// Notification and mailbox settings: kept below the folders, not among them (FR-025).
+pub(super) fn settings_links(a: &Actor, tr: Translator) -> Vec<Tab> {
+    let prefix = base(a);
+    let mut links = vec![("inbox-alert-preferences", format!("{prefix}/preferences"))];
+    if a.role.is_office() && a.has_permission(domain::Permission::ManageRoles) {
+        links.insert(0, ("inbox-settings", format!("{prefix}/settings")));
+    }
+    links
+        .into_iter()
+        .map(|(key, href)| Tab { label: tr.t(key), href, selected: false, badge: String::new() })
+        .collect()
 }
 
 async fn list(
@@ -237,6 +251,27 @@ async fn list(
             .map(|c| format!("{prefix}?view={}&cursor={c}{filter}", view.as_str())),
         unread: tr.t_args("inbox-unread", &Args::new().num("count", list.unread_count)),
         children,
+        settings: settings_links(&req.actor, tr),
+        empty_title: tr.t(match view {
+            NoticeView::Received => "inbox-empty-received",
+            NoticeView::Sent => "inbox-empty-sent",
+            NoticeView::Archived => "inbox-empty-archived",
+        }),
+        empty_detail: tr.t(match view {
+            NoticeView::Received => "inbox-empty-received-hint",
+            NoticeView::Sent => "inbox-empty-sent-hint",
+            NoticeView::Archived => "inbox-empty-archived-hint",
+        }),
+        empty_label: tr.t(match view {
+            NoticeView::Received if composer(&req.actor) => "inbox-open-sent",
+            NoticeView::Received | NoticeView::Archived => "inbox-open-received",
+            NoticeView::Sent => "inbox-open-drafts",
+        }),
+        empty_href: match view {
+            NoticeView::Received if composer(&req.actor) => format!("{prefix}?view=sent"),
+            NoticeView::Received | NoticeView::Archived => prefix.clone(),
+            NoticeView::Sent => format!("{prefix}/drafts"),
+        },
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
@@ -255,6 +290,7 @@ struct DraftList {
     command: Uuid,
     rows: Vec<NoticeRow>,
     next: Option<String>,
+    settings: Vec<Tab>,
 }
 
 async fn drafts(
@@ -309,6 +345,7 @@ async fn drafts(
         base: prefix.clone(),
         tabs: tabs(&req.actor, tr, "drafts"),
         command: uuid_v7((cfg.now_ms)()),
+        settings: settings_links(&req.actor, tr),
         rows,
         next: (all.len() > PAGE_SIZE as usize)
             .then(|| format!("{prefix}/drafts?cursor={}", all[PAGE_SIZE as usize - 1].id)),
@@ -354,6 +391,8 @@ struct Choice {
 
 struct Summary {
     school: String,
+    audience: String,
+    body: String,
     classes: Vec<String>,
     count: String,
     digest: String,
@@ -465,6 +504,9 @@ async fn compose_page(
             .unwrap_or_default(),
         tr,
     );
+    let modes_c = choices(modes, selection.mode(), tr);
+    let audience_label = modes_c.iter().find(|m| m.checked).map(|m| m.label.clone()).unwrap_or_default();
+    let draft_body = draft.content.body.clone();
     let path = format!("{}/drafts", base(&req.actor));
     Ok(ComposePage {
         layout,
@@ -476,7 +518,7 @@ async fn compose_page(
         back: path,
         groups,
         staff,
-        modes: choices(modes, selection.mode(), tr),
+        modes: modes_c,
         recipient_types,
         pin_until: draft
             .content
@@ -489,6 +531,8 @@ async fn compose_page(
         publish_key: uuid_v7((cfg.now_ms)()),
         summary: summary.map(|p| Summary {
             school: req.actor.school.name_ar.clone(),
+            audience: audience_label.clone(),
+            body: draft_body.clone(),
             classes: p.class_labels,
             count: tr.t_args(
                 "inbox-preview-count",

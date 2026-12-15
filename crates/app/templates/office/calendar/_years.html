@@ -6,34 +6,43 @@
   <h2 class="t-heading" id="years-h">{{ tr.t("calendar-tab-years") }}</h2>
   {% if years.is_empty() %}{{ fb::empty(tr.t("sched-empty-years"), "", "", "", "calendar-days") }}{% endif %}
   {% for y in years %}
-  <article class="sched-item stack" data-testid="year">
-    <header class="sched-head">
-      <h3 class="t-title">{{ y.label }}</h3>
-      <p class="t-small sched-range">{{ y.range }}</p>
+  <article class="of-panel stack" data-testid="year">
+    <header class="of-year-head">
+      <div>
+        <h3 class="t-title">{{ y.label }} <span class="t-small">{{ y.state_label }}</span></h3>
+        <p class="t-small sched-range">{{ y.range }}</p>
+      </div>
     </header>
     {% if manage %}
-    <details class="sched-edit"{% if y.edit.open %} open{% endif %}>
-      <summary class="t-small">{{ tr.t("action-edit") }}</summary>
+    <details class="sched-edit of-pad"{% if y.edit.open %} open{% endif %} data-testid="year-edit">
+      <summary class="t-small">{{ tr.t("calendar-year-edit") }}</summary>
       {% call forms::range_form(y.edit, date_cfg, tr, tr.t("action-save")) %}{% endcall %}
     </details>
     {% endif %}
-    <h4 class="t-caption">{{ tr.t("calendar-terms") }}</h4>
-    {% if y.terms.is_empty() %}<p class="t-small">{{ tr.t("sched-empty-terms") }}</p>{% endif %}
-    <ul class="sched-rows">
+    <h4 class="t-heading of-pad">{{ tr.t("calendar-terms") }}</h4>
+    {% if y.terms.is_empty() %}<p class="t-small of-pad">{{ tr.t("sched-empty-terms") }}</p>{% else %}
+    <div class="table-responsive-wrap"><table class="table table-responsive">
+      <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("calendar-first-day") }}</th><th scope="col">{{ tr.t("calendar-last-day") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th>{% if manage %}<th scope="col">{{ tr.t("ui-col-actions") }}</th>{% endif %}</tr></thead>
+      <tbody>
       {% for t in y.terms %}
-      <li class="sched-row" data-testid="term">
-        <div class="sched-row-main"><span class="row-primary">{{ t.label }}</span><span class="row-secondary sched-range">{{ t.range }}</span></div>
-        {% if manage %}
-        <details class="sched-edit"{% if t.edit.open %} open{% endif %}>
-          <summary class="t-small">{{ tr.t("action-edit") }}</summary>
-          {% call forms::range_form(t.edit, date_cfg, tr, tr.t("action-save")) %}{% endcall %}
-        </details>
-        {% endif %}
-      </li>
+      <tr data-testid="term" data-state="{{ t.state }}">
+        <td><span class="row-primary">{{ t.label }}</span></td>
+        <td data-label="{{ tr.t("calendar-first-day") }}">{{ t.start }}</td>
+        <td data-label="{{ tr.t("calendar-last-day") }}">{{ t.end }}</td>
+        <td data-label="{{ tr.t("ui-col-status") }}">{{ t.state_label }}</td>
+        {% if manage %}<td data-label="{{ tr.t("ui-col-actions") }}">
+          <details class="sched-edit"{% if t.edit.open %} open{% endif %}>
+            <summary class="t-small">{{ tr.t("action-edit") }}</summary>
+            {% call forms::range_form(t.edit, date_cfg, tr, tr.t("action-save")) %}{% endcall %}
+          </details>
+        </td>{% endif %}
+      </tr>
       {% endfor %}
-    </ul>
+      </tbody>
+    </table></div>
+    {% endif %}
     {% if manage %}
-    <details class="sched-edit"{% if y.add_term.open %} open{% endif %}>
+    <details class="sched-edit of-pad"{% if y.add_term.open %} open{% endif %}>
       <summary class="t-small">{{ tr.t("calendar-term-add") }}</summary>
       {% call forms::range_form(y.add_term, date_cfg, tr, tr.t("action-add")) %}{% endcall %}
     </details>

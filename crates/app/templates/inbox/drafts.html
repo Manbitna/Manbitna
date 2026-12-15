@@ -9,7 +9,7 @@
   <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-new-draft") }}</button>
 </form>
 {% if rows.is_empty() %}
-{{ fb::empty(tr.t("inbox-no-drafts"), "", "", "", "inbox") }}
+<div class="of-panel" data-testid="inbox-empty">{{ fb::empty(tr.t("inbox-no-drafts"), tr.t("inbox-empty-drafts-hint"), "", "", "inbox") }}</div>
 {% else %}
 <ul class="sched-rows">
   {% for row in rows %}
@@ -18,4 +18,5 @@
 </ul>
 {% endif %}
 {% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% include "inbox/_settings.html" %}
 {% endblock %}

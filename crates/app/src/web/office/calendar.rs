@@ -138,12 +138,17 @@ impl FormState {
 pub struct TermView {
     pub label: String,
     pub range: String,
+    pub start: String,
+    pub end: String,
+    pub state: &'static str,
+    pub state_label: String,
     pub edit: FormState,
 }
 
 pub struct YearView {
     pub label: String,
     pub range: String,
+    pub state_label: String,
     pub edit: FormState,
     pub terms: Vec<TermView>,
     pub add_term: FormState,
@@ -303,6 +308,8 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
         Some(id) => programmes.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default(),
     };
 
+    let today = db::calendar::today(req).await.map_err(internal)?;
+    let state_of = |from: chrono::NaiveDate, to: chrono::NaiveDate| if today < from { "upcoming" } else if today >= to { "past" } else { "current" };
     // Years and their terms.
     let mut years_view = Vec::new();
     if view.tab == "years" {
@@ -331,12 +338,17 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
             years_view.push(YearView {
                 label: y.label.clone(),
                 range: range_text(tr, &fmt, y.starts_on, y.ends_on),
+                state_label: tr.t(&format!("calendar-state-{}", state_of(y.starts_on, y.ends_on))),
                 edit,
                 terms: own
                     .iter()
                     .map(|t| TermView {
                         label: t.label.clone(),
                         range: range_text(tr, &fmt, t.starts_on, t.ends_on),
+                        start: fmt.date(t.starts_on),
+                        end: fmt.date(inclusive_end(t.ends_on)),
+                        state: state_of(t.starts_on, t.ends_on),
+                        state_label: tr.t(&format!("calendar-state-{}", state_of(t.starts_on, t.ends_on))),
                         edit: FormState::new(
                             format!("term-{}", t.id),
                             format!("{cal}/years/{}/terms/{}", y.id, t.id),

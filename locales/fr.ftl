@@ -2274,11 +2274,11 @@ inbox-important = Important
 inbox-pinned = Épinglé
 inbox-request-ack = Demander une confirmation de lecture
 inbox-pin-until = Épingler jusqu’au
-inbox-preview = Aperçu des destinataires
+inbox-preview = Vérifier avant l’envoi
 inbox-preview-count = Nombre de destinataires : { $count }
 inbox-preview-unavailable = Complétez le texte et choisissez des destinataires autorisés.
-inbox-publish = Publier l’annonce
-inbox-save = Enregistrer le brouillon
+inbox-publish = Confirmer l’envoi
+inbox-save = Enregistrer comme brouillon
 inbox-saved = Brouillon enregistré
 inbox-pending = Enregistrement en attente
 inbox-notice = Annonce de l’école
@@ -2408,7 +2408,7 @@ ops-tab-absences = Absences du personnel
 ops-tab-release = Publication des présences
 ops-tab-settings = Paramètres de présence
 
-inbox-new-notice = Nouvel avis
+inbox-new-notice = Écrire une annonce
 enrol-guardian-2-toggle = Ajouter un deuxième responsable (facultatif)
 enrol-guardian-3-toggle = Ajouter un troisième responsable (facultatif)
 roster-ended-toggle = Inscriptions précédentes terminées
@@ -3246,3 +3246,38 @@ subject-week-no-class-today = Pas de séance aujourd'hui pour ce groupe. Choisis
 session-upcoming-title = La séance n'a pas commencé
 session-no-teacher = Sans enseignant
 session-no-room = Sans salle
+
+# school messages (US4) (feature 027)
+inbox-empty-received = Aucun message reçu
+inbox-empty-received-hint = Les annonces qui vous sont adressées apparaissent ici. Pour voir ce que vous avez envoyé aux familles, ouvrez les envois.
+inbox-empty-sent = Aucune annonce envoyée
+inbox-empty-sent-hint = Les annonces envoyées apparaissent ici avec leur état de lecture. Commencez par un brouillon.
+inbox-empty-archived = Archives vides
+inbox-empty-archived-hint = Les annonces archivées sont rangées ici et restent consultables.
+inbox-empty-drafts-hint = Les annonces non envoyées sont gardées ici pour les reprendre.
+inbox-open-sent = Ouvrir les envois
+inbox-open-received = Ouvrir la réception
+inbox-open-drafts = Ouvrir les brouillons
+inbox-settings-below = Réglages des messages et alertes
+inbox-review-title = Vérification avant l’envoi
+inbox-school = École
+inbox-edit-notice = Modifier l’annonce
+
+# group page (US4) (feature 027)
+groups-info-title = Informations du groupe
+groups-current-teacher = Enseignant responsable
+groups-no-teacher = Aucun enseignant affecté pour le moment.
+groups-manage = Gérer le groupe
+groups-manage-hint = Nom, capacité, affectation et archivage. Le travail courant sur la liste reste plus haut.
+groups-choose-other = Choisir un autre groupe
+groups-days-none = Aucune séance prévue prochainement
+groups-roster-search = Rechercher un élève par nom
+
+# calendar (US4) (feature 027)
+calendar-year-edit = Modifier l’année
+calendar-state-current = En cours
+calendar-state-upcoming = À venir
+calendar-state-past = Terminé
+
+# group week (US4) (feature 027)
+groups-back-to-group = Retour au groupe

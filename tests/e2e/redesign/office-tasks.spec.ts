@@ -1,0 +1,91 @@
+// Group roster, school messages and calendar after the redesign (027 FR-024 to FR-026, T046).
+// The transfer either side of its date is asserted by timetable/groups.spec.ts, which runs against this same page.
+import { expect, test } from '@playwright/test';
+import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
+
+const ROOT = '/s/sidr/director';
+
+test.describe('027: group roster, messages and calendar', () => {
+  test.beforeEach(({}, info) => needsDatabase(info.skip));
+
+  async function office(browser: import('@playwright/test').Browser, baseURL: string | undefined) {
+    const url = baseURL ?? 'http://localhost:8787';
+    const ctx = await browser.newContext({ baseURL: url });
+    await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
+    return ctx.newPage();
+  }
+
+  test('the group page puts the roster first, its search and date together, and group management apart', async ({ browser, baseURL }) => {
+    const page = await office(browser, baseURL);
+    await page.goto(`${ROOT}/office/groups`);
+    const href = await page.locator('a[href*="/office/groups/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!).find((h) => /groups\/[0-9a-f-]{36}$/.test(h)));
+    await page.goto(href!);
+    await expect(page.getByTestId('group-roster')).toBeVisible();
+    await expect(page.getByTestId('roster-total')).toContainText(/[0-9٠-٩]/);
+    await expect(page.getByTestId('group-facts')).toBeVisible();
+    await expect(page.getByTestId('group-timetable-link')).toHaveAttribute('href', /\/timetable$/);
+    await expect(page.getByTestId('group-weekly-days')).not.toBeEmpty();
+    // Rename, assignment and archive live in their own panel, after the roster work.
+    const rosterBox = (await page.getByTestId('group-roster').boundingBox())!;
+    const manageBox = (await page.getByTestId('group-manage').boundingBox())!;
+    expect(manageBox.y > rosterBox.y || manageBox.x !== rosterBox.x, 'manage panel is apart from the roster').toBe(true);
+
+    // The name search swaps only the roster; a name that matches nobody gives the empty state.
+    const first = await page.getByTestId('roster-row').first().locator('bdi').first().innerText();
+    await page.locator('#q').fill(first.split(' ')[0]);
+    await expect(page.getByTestId('roster-row').first()).toContainText(first.split(' ')[0]);
+    await page.locator('#q').fill('لا أحد بهذا الاسم أبدًا');
+    await expect(page.getByTestId('roster-row')).toHaveCount(0);
+  });
+
+  test('messages: folders without settings, explained empty states, draft saved and reopened, review then edit', async ({ browser, baseURL }) => {
+    const page = await office(browser, baseURL);
+    await page.goto(`${ROOT}/inbox`);
+    const folders = page.getByRole('navigation', { name: 'رسائل المدرسة' });
+    for (const name of ['الوارد', 'المرسل', 'المسودات', 'المحادثات الخاصة', 'الأرشيف']) await expect(folders.getByRole('link', { name })).toBeVisible();
+    await expect(folders.getByRole('link', { name: 'تفضيلات التنبيهات' })).toHaveCount(0);
+    await expect(page.getByTestId('inbox-settings-links')).toBeVisible();
+    await page.goto(`${ROOT}/inbox?view=archived`);
+    if (await page.getByTestId('inbox-empty').count()) await expect(page.getByTestId('inbox-empty')).toContainText('تنتقل الإعلانات');
+
+    await page.goto(`${ROOT}/inbox`);
+    await page.getByRole('button', { name: 'كتابة إعلان' }).click();
+    const text = `إعلان تجريبي ${Date.now()}`;
+    await page.locator('#inbox-body').fill(text);
+    await page.evaluate(() => { (document.querySelector('input[name=group]') as HTMLInputElement).checked = true; });
+    await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/inbox/drafts/')), page.getByRole('button', { name: 'حفظ كمسودة' }).click()]);
+    await page.goto(`${ROOT}/inbox/drafts`);
+    await page.getByRole('link', { name: text }).first().click();
+    await expect(page.locator('#inbox-body')).toHaveValue(text);
+
+    // Review shows the audience, the recipient count and the message; "edit" returns to the form with the text kept.
+    await page.getByRole('button', { name: 'مراجعة قبل الإرسال' }).click();
+    const review = page.getByTestId('inbox-preview');
+    await expect(review).toBeVisible();
+    await expect(page.getByTestId('inbox-preview-count')).toContainText(/[0-9٠-٩]/);
+    await expect(page.getByTestId('inbox-preview-body')).toContainText(text);
+    await page.getByTestId('inbox-edit-notice').click();
+    await expect(page.locator('#inbox-body')).toHaveValue(text);
+    // Nothing was sent by reviewing: the sent folder does not hold it.
+    await page.goto(`${ROOT}/inbox?view=sent`);
+    await expect(page.getByText(text)).toHaveCount(0);
+  });
+
+  test('calendar: an invalid term range names its field and keeps what was typed', async ({ browser, baseURL }) => {
+    const page = await office(browser, baseURL);
+    await page.goto(`${ROOT}/office/calendar`);
+    const year = page.getByTestId('year').first();
+    await expect(year.getByTestId('year-edit')).toBeVisible();
+    const add = year.locator('details', { has: page.locator('form[action$="/terms"]') });
+    await add.locator('summary').click();
+    const form = add.locator('form[action$="/terms"]');
+    await form.locator('[id$="_label"]').fill('فصل خاطئ');
+    await form.locator('[id$="_starts_on"]').fill('2031-05-10');
+    await form.locator('[id$="_ends_on"]').fill('2031-05-01');
+    await form.getByRole('button', { name: 'إضافة' }).click();
+    await expect(page.locator('.fmsg[data-kind=error]').first()).toBeVisible();
+    const kept = page.locator('form[action$="/terms"]').first();
+    await expect(kept.locator('[id$="_label"]')).toHaveValue('فصل خاطئ');
+    await expect(kept.locator('[id$="_starts_on"]')).toHaveValue('2031-05-10');
+  });
+});
