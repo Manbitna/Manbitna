@@ -14,7 +14,7 @@ info:
     Access: finance reads need `ViewTuition`, writes `RecordTuition`, adjustments `AdjustCharges`, the limit setting
     `ManageTuitionSettings` (research R8). The guardian statement needs a payer link or
     `can_see_charges`. Receipts (2026-12-15, FR-008, FR-009, FR-011): finance reads need `ViewReceipt`,
-    the payer reads their own; `can_see_charges` opens no receipt. A receipt read here is always a
+    the payer reads their own; `can_see_charges` opens no receipt. A receipt read here (data or PDF) is always a
     copy and records nothing but an audit event. Problem codes added: `receipt_not_found` (404).
 
     Android and iPhone (2026-12-12): the screens use this contract as it is. Follow-up list:
@@ -324,6 +324,20 @@ paths:
       parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/receiptId'}]
       responses:
         '200': {description: Receipt, content: {application/json: {schema: {$ref: '#/components/schemas/Receipt'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/receipts/{receiptId}/pdf:
+    get:
+      operationId: getReceiptPdf
+      tags: [tuition, statement]
+      summary: The receipt as a PDF file, always a copy (FR-011, research R22)
+      description: |
+        Same access as `getReceipt`. Built off the request path and cached; `202` with
+        `Retry-After` (seconds) means it is being built, retry. Adds a `tuition.receipt.downloaded`
+        audit event on success.
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/receiptId'}]
+      responses:
+        '200': {description: PDF, content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '202': {description: Being built, headers: {Retry-After: {schema: {type: integer}}}}
         '404': {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:

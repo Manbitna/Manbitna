@@ -267,6 +267,14 @@ document, the API and the guardian page.
 The payer's receipts with number, date, amount and state, for the statement and the payer
 account. Row-level security limits the rows.
 
+## Server PDF (R22): no table
+
+The PDF is derived data and lives only in the private bucket, keyed
+`receipts/{school_id}/{receipt_id}/{variant}-v{layout}.pdf`. The rows above stay the source of truth,
+so nothing in Postgres records whether a file exists. `app.tuition_record_payment` and
+`app.tuition_reverse_payment` return the receipt id so the application can queue the build after the
+transaction commits (a lost message is healed by the `202` path).
+
 ## State of a receipt
 
 ```text

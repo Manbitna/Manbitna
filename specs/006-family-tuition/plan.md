@@ -187,12 +187,11 @@ landscape page from an HTML document built on the existing design-system compone
 print is the original and every later print, on-screen view or guardian download is a copy. A
 reversed payment's receipt carries a reversal mark and the replacement's number. Only finance and
 the payer can read a receipt. The JSON API returns the receipt as data, for the native apps to
-draw later. No new dependency and no server-side PDF.
+draw later. A server-built PDF (research R22) is cached in a private bucket for sharing and for the apps; it is gated by a CPU spike and is built off the request path.
 
 ## Technical Context
 
-**Language/Version, dependencies**: as above. No new crate. Arabic words for amounts are written
-in `domain` (research R18).
+**Language/Version, dependencies**: as above. One new crate for the PDF (candidate `krilla`, shaping by `rustybuzz`, already in the lockfile through the brand tool), added only if the spike gate of R22 passes. Arabic words for amounts are written in `domain` (research R18).
 
 **Storage**: Migration `0072_tuition_receipts.sql` (next free number at implementation): three
 tables (`receipts`, `receipt_lines`, `receipt_prints`), one enum, one column on `tuition_settings`,
@@ -208,10 +207,12 @@ other branding and digits), and the request budget test.
 
 **Performance Goals**: The receipt page is one call to `app.tuition_receipt` plus one for the
 shell. The desk print is one write function and one read. Recording a payment stays one function
-call (the receipt is issued inside it). Fits 10 ms of CPU and 50 subrequests, because the document
-is plain HTML and no PDF is built.
+call (the receipt is issued inside it) plus one queue message. The PDF is built in a queue consumer
+and read from R2 on download, never built in a page request. Each invocation fits 10 ms of CPU and
+50 subrequests, which the spike gate proves before the PDF is built.
 
-**Constraints**: Gap-free numbers per school; receipt rows insert-only; the shown group and address
+**Constraints**: A PDF build within 10 ms of CPU or no server PDF (gate); the PDF bucket is private and
+never linked; gap-free numbers per school; receipt rows insert-only; the shown group and address
 are those at issue; access re-checked on every view, download, print and API read; one A5
 landscape page for a standard payment; legible in monochrome.
 
@@ -242,13 +243,15 @@ landscape page for a standard payment; legible in monochrome.
   in the db and e2e tests.
 - **VII. Phone first**: the guardian receipt page is readable on a phone and prints from it; the
   desk print is desktop-first.
-- **VIII. Simplicity**: no counter table, no PDF engine, no per-receipt template editor, no signed
-  links. Reuses the document component, print stylesheet and payment functions.
+- **VIII. Simplicity**: no counter table, no per-receipt template editor, no signed links. Reuses the
+  document component, print stylesheet, payment functions and the queue pattern. The PDF adds a
+  renderer, a queue and a private bucket at the founder's request, recorded in Complexity Tracking.
 - **Data protection**: the receipt repeats data finance already reads (payer, pupil, group). No new
   personal field. Legal identifiers are the school's, not a person's.
 - **Repo rules (AGENTS.md)**: demo data in `tools/seed/src/demo/tuition.rs`; new functions revoked
-  from `PUBLIC`, granted to `manbitna_app` and added to `APP_CALLABLE_FUNCTIONS`; no way to send
-  out of the product is added, so no demo port; the Android and iPhone receipt screens are owed
+  from `PUBLIC`, granted to `manbitna_app` and added to `APP_CALLABLE_FUNCTIONS`; the PDF queue and
+  private bucket are OpenTofu in `infra/` (staging, demo, production), nothing by hand; no way to
+  send out of the product is added (a download only), so no demo port; the Android and iPhone receipt screens are owed
   together (017 FR-003) and recorded below.
 
 ## Project Structure (changes)
@@ -269,6 +272,10 @@ crates/app/src/web/admin/settings.rs                # legal identifiers on the t
 crates/app/src/api/tuition.rs                       # getReceipt, receiptId on Payment
 crates/app/templates/components/document.html       # receipt header, highlight, signature, continuation
 crates/app/templates/finance/receipt.html           # NEW
+crates/app/src/tuition/receipt_pdf.rs               # NEW: DocumentData to PDF, subset font (after the spike)
+crates/app/src/jobs/receipt_pdf.rs                  # NEW: queue consumer, R2 write, variants
+infra/ (staging, demo, production)                  # RECEIPTS_QUEUE with dead-letter, private RECEIPTS_BUCKET, bindings
+spikes/receipt-pdf/                                 # throwaway CPU and bundle measurement (R22 gate)
 static/css/print.css                                # a5-landscape page, receipt layout, continuation
 locales/{ar,fr,en}.ftl
 tools/seed/src/demo/tuition.rs
@@ -289,7 +296,9 @@ the `receipt` kind.
 3. **Guardian and settings**: guardian receipt page and statement links, legal identifiers on the
    settings tab.
 4. **API**: `getReceipt`, `receiptId` on payments, contract tests.
-5. **Demo and polish**: demo data, Arabic review and printed copy (SC-005), e2e, budget, README
+5. **Server PDF**: the spike gate first, then (only on a pass) infra, renderer, consumer, download
+   routes and `getReceiptPdf`. Slices 1 to 4 do not depend on it.
+6. **Demo and polish**: demo data, Arabic review and printed copy (SC-005), e2e, budget, README
    status.
 
 ## Risks
@@ -301,8 +310,11 @@ the `receipt` kind.
   the SC-005 check is on a real printer.
 - **Backfill**: receipts for payments recorded before the milestone use today's school details and
   are always copies. Acceptable for the pilot, recorded in R14.
-- **"Shareable as a document"** is met by Save as PDF from the print dialog and by API data for the
-  apps (R20). A PDF generated on the server is not planned. Founder to confirm.
+- **Server PDF may not fit the free tier**: 10 ms of CPU per invocation, queue consumers included.
+  The spike decides before any other PDF work. On a fail, the options (Workers Paid, native-only,
+  or Save as PDF only) are the founder's, and slices 1 to 4 already meet FR-011 through printing.
+- **Two renderers can drift**: one `DocumentData`, a golden text test and the printed review of
+  both (R22).
 - **School-wide lock**: payments serialise during the few milliseconds of numbering. Fine at the
   pilot's volume.
 
@@ -311,4 +323,5 @@ the `receipt` kind.
 | Exception | Why needed | Simpler alternative rejected because |
 |---|---|---|
 | Android and iPhone receipt screens come later (constitution "Parity"), tracked in [022](../022-phone-app-readiness/tasks.md) | The JSON API ships the receipt now and the web document is the desk's need | Building both native screens now would add two clients for a page the desk prints. 022 FR-007 keeps the native milestone |
+| PDF renderer, `RECEIPTS_QUEUE` and a private bucket for the server PDF (Principle VIII) | Founder request 2026-12-15: a file to share and for the apps to fetch | Building in the request breaks the CPU budget; a vendor service would send school data out of the platform. Gated by a spike, so a failing result removes the cost |
 | Receipts are issued with the payment, not on request | One receipt per payment keeps numbering gap-free and removes a "not yet issued" state | Issue on first print would leave payments without numbers and race between printers |

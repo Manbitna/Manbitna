@@ -65,6 +65,7 @@ next request.
 | Method | Route | Page or effect | FR |
 |---|---|---|---|
 | GET | `…/finance/tuition/receipts/{id}` | The receipt on screen as a copy: the A5 landscape document and a "طباعة" button. Records nothing. Marked «ملغى» with the replacement's number when the payment was reversed | FR-008, FR-009 |
+| GET | `…/finance/tuition/receipts/{id}/pdf` | The receipt as a PDF file (R22): a copy, with the reversal mark when it applies. `202` with `Retry-After` while it is being built. Audited as a download | FR-011 |
 | POST | `…/finance/tuition/receipts/{id}/print` | Records the print and answers the document page with `auto-print`. First desk print of a non-backfilled receipt is the original, every other is marked «نسخة». `303` is not used, so a reload cannot reprint silently | FR-009, FR-011 |
 
 The payer account lists each payment with its receipt number linking to the receipt. After a
@@ -76,6 +77,7 @@ payment is recorded, the confirmation offers "طباعة الوصل". The tuitio
 | Method | Route | Page |
 |---|---|---|
 | GET | `/s/{slug}/guardian/statement/receipts/{id}` | The receipt as a copy, printable and saveable. 404 for anyone but the payer of the payment, including a guardian with `can_see_charges` or the other parent |
+| GET | `/s/{slug}/guardian/statement/receipts/{id}/pdf` | The PDF of the same receipt, same access rule and `202` behaviour |
 
 The guardian statement lists each payment with its receipt number linking here, and shows a
 reversed one with its mark and the replacement's number.

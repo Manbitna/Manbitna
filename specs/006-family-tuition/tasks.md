@@ -465,7 +465,7 @@ Not here: server-side PDF, refund receipts, the Android and iPhone screens (022)
 
 ## Dependencies (receipts)
 
-- T043 blocks T046, T047, T050 and T055. T044 blocks T050. T045 blocks T051 and T053.
+- T060 (the gate) blocks T061 to T066 and nothing else. T043 blocks T046, T047, T050 and T055. T044 blocks T050. T045 blocks T051 and T053.
 - T048 and T049 block T051 and T057. T050 blocks T051, T053 and T055.
 - Phase R2 is demonstrable on its own after R1: this is the part to show the founder.
 - T056 needs `record_payment` from T043, and its test fails until done (AGENTS.md).
@@ -480,3 +480,32 @@ Not here: server-side PDF, refund receipts, the Android and iPhone screens (022)
 2. Then the guardian page and settings (R3), the API (R4), demo and polish (R5).
 3. One pull request on top of the spec PR (AGENTS.md), commits per phase,
    e.g. `feat(006): issue numbered receipts with each payment (FR-008, FR-009)`.
+
+## Phase R6: Server PDF (R22), only after the gate
+
+- [ ] T060 **Spike gate**. In `spikes/receipt-pdf/` (throwaway, not shipped), render the approved
+  single-month receipt and a ten-pupil receipt to PDF with the candidate renderer and a subset of
+  IBM Plex Sans Arabic, in workerd. Record CPU time per PDF, compressed bundle size change and a
+  visual and text-extraction comparison with `receipt.png`, in `research.md` R22. Pass: each PDF
+  within 10 ms of CPU, bundle within limit, shaping correct. On a fail, stop and bring the options
+  to the founder; skip T061 to T066.
+- [ ] T061 [P] OpenTofu in `infra/` for staging, demo and production: `RECEIPTS_QUEUE` with its
+  dead-letter queue and a private `RECEIPTS_BUCKET` (no public access, no custom domain), the
+  Worker bindings, as the other queues (`infra/README.md`). Document it there.
+- [ ] T062 Create `crates/app/src/tuition/receipt_pdf.rs`: `DocumentData` to PDF (A5 landscape,
+  approved header, continuation with repeated header and number, signature box, subset font, copy
+  and reversal marks). Add the dependency chosen by the spike. Tests: the same text as the HTML for
+  the sample cases, one page for the single-month case, glyph coverage of the subset.
+- [ ] T063 Create `crates/app/src/jobs/receipt_pdf.rs`: the queue consumer (build, write to R2 under
+  the variant key, idempotent, retry and dead-letter as the other jobs), and queue the build from
+  the payment and reversal handlers after commit.
+- [ ] T064 Add `GET …/receipts/{id}/pdf` (finance) and `GET /s/{slug}/guardian/statement/receipts/{id}/pdf`:
+  the R19 read first, then stream from R2 as an attachment, or `202` with `Retry-After` and queue
+  the build. Audit `tuition.receipt.downloaded`. Add the download button to both receipt pages.
+- [ ] T065 Add `getReceiptPdf` to `crates/app/src/api/tuition.rs` as in `contracts/openapi.yaml`;
+  contract tests (200 with `application/pdf`, 202 then 200, other guardian 404, bucket key never
+  returned).
+- [ ] T066 Extend `tests/e2e/tuition/receipts.spec.ts` and `tests/access/tests/tuition_receipts.rs`
+  for scenario 18, add the PDF to the printed review of T058, and update the demo bindings so the
+  demo build builds PDFs from its copies (no sender added, `crates/app/tests/demo_mailbox.rs`
+  still passes).

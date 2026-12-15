@@ -69,6 +69,8 @@ link ended.
 | Access and isolation | `cargo test -p access-tests tuition_receipts` | school B, `can_see_charges` only, other parent, sibling's payer, ended link, teacher who is a guardian, administrator without grant; `APP_CALLABLE_FUNCTIONS` |
 | Pages and API | `cargo test -p app --test tuition_receipts` | the document content, marks, guardian page, `getReceipt` |
 | Print | `npx playwright test tests/e2e/tuition/receipts.spec.ts` | one A5 landscape page, continuation, RTL, monochrome, second school |
+| PDF spike (gate) | `cargo run -p receipt-pdf-spike` (see `spikes/receipt-pdf/`) | CPU per PDF and bundle growth for the single-month and ten-pupil receipts in workerd |
+| PDF build and golden text | `cargo test -p app receipt_pdf` | same text as the HTML for the sample cases, subset font covers every glyph, one A5 landscape page |
 
 ### Scenarios
 
@@ -94,3 +96,8 @@ link ended.
     dates (`checklists/arabic-review.md`).
 17. **Long list**. A payment allocated across ten pupils continues onto a second page with the
     header and number repeated and the total on the last.
+18. **PDF (R22, after the gate passes)**. Record a payment, wait a moment, then download the PDF from
+    the receipt page: A5 landscape, the approved layout, «نسخة» mark, text selectable in Arabic. Ask for
+    it before it is built: `202`, then `200`. Reverse the payment: the PDF shows «ملغى» and the
+    replacement's number. As the other parent, or after the payer link ends: 404, and the bucket key
+    is never in a response.

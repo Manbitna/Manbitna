@@ -288,8 +288,9 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
 - **Rationale**: The design system already has the document component, light-only print tokens,
   greyscale rules and an Arabic review checklist for it. Server rendering is the only option that
   fits 10 ms of CPU: shaping Arabic in a Rust PDF library inside a Worker is not.
-- **Alternatives**: a server-side PDF (CPU and bundle size, and Arabic shaping and bidi in a PDF
-  writer is a project of its own); headless-browser PDF (not available on Workers).
+- **Alternatives**: a server-side PDF was rejected here for CPU and bundle size, then added by
+  [R22](#r22-server-generated-pdf-built-off-the-request-path-cached-in-a-private-bucket); a
+  headless-browser PDF (not available on Workers).
 
 ## R17. Copies, originals and reversal marks
 
@@ -345,7 +346,9 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
 
 ## R20. Shareable as a document, and the native clients
 
-- **Decision**: On the web, "shareable" means the browser's print dialog, whose "Save as PDF" output
+- **Decision (amended 2026-12-15, see R22)**: Besides the print dialog, a server-generated PDF is
+  planned, behind a spike gate. Until the gate passes, "shareable" means the browser's print
+  dialog, whose "Save as PDF" output
   keeps Arabic shaping because the browser lays it out. The JSON API returns the receipt as data
   (`Receipt` in the contract), including every string the layout needs apart from labels, so the
   Android and iPhone apps can draw it with their own PDF renderers (`PdfDocument`,
@@ -353,9 +356,8 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
   exception is recorded in Complexity Tracking.
 - **Rationale**: Doing both web and native documents here would roughly double the work for the
   piece of FR-011 the founder can check on a printer this month.
-- **Risk to confirm with the founder**: FR-011 says "shareable as a document". If the school wants
-  to send a PDF file from the finance desk to a parent's phone before the native milestone, a
-  server-rendered PDF is a separate decision (cost and CPU). It is not planned here.
+- **Risk**: FR-011 says "shareable as a document". The founder asked on 2026-12-15 for a server PDF
+  too: R22.
 
 ## R21. Demo and copies
 
@@ -365,3 +367,50 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
   new tables to the copy with their foreign keys remapped, and drops `receipt_prints` from the
   copy (a visit starts with no prints). The demo build has no sender: sharing is the browser's
   print dialog, so no demo mailbox port is needed (AGENTS.md).
+
+## R22. Server-generated PDF, built off the request path, cached in a private bucket
+
+Added 2026-12-15 at the founder's request. The HTML print page (R16) stays the way to print at the
+desk. The PDF is for sharing (a file the desk sends, a guardian saves) and for the native apps,
+which can fetch it instead of drawing the receipt themselves (R20).
+
+- **Decision (renderer)**: A Rust PDF writer that does its own Arabic shaping and bidi, compiled
+  into the Worker (candidate: `krilla` with `rustybuzz`, which the repository already resolves for
+  the brand tool). It draws from the same `ui::DocumentData` as the HTML, so the content has one
+  source. The font is the IBM Plex Sans Arabic of `design/fonts/`, subsetted to the glyphs the
+  receipt can show and embedded. Layout is A5 landscape with the approved header, continuation
+  pages and signature box. Digits, month names and currency come from the school, as in the HTML.
+- **Decision (when)**: Never inside a page request. `app.tuition_record_payment` queues one message
+  on a new `RECEIPTS_QUEUE`; its consumer builds the PDF and writes it to a new **private** R2
+  bucket (`RECEIPTS_BUCKET`, not the public logo bucket). Variants are keyed by
+  `receipts/{school_id}/{receipt_id}/{variant}-v{layout}.pdf`, with `variant` = `copy` or
+  `copy-reversed` (a shared file is always a copy; the reversal mark depends on state read at
+  generation). A reversal queues the `copy-reversed` variant. Bumping the layout version
+  regenerates on demand.
+- **Decision (serving)**: `GET …/receipts/{id}/pdf` runs the same `SECURITY INVOKER` read as the
+  page (R19), then streams the object from R2 with `Content-Type: application/pdf`,
+  `Content-Disposition: attachment` (file name `receipt-{number}.pdf`) and `no-store`. If the
+  object is not there yet it answers `202` with `Retry-After: 2` and queues the build, so a
+  missing file heals itself (a lost queue message, a new layout version). The R2 key is never
+  handed out; there are no signed links.
+- **Spike gate (blocks the rest)**: free-tier CPU is 10 ms per invocation, queue consumers
+  included, and a compressed Worker bundle is limited. Before building anything, a spike renders
+  the approved sample receipt (single month) and a ten-pupil receipt in workerd and measures CPU
+  time and bundle growth. **Pass**: each PDF in 10 ms of CPU, bundle still within the plan's limit,
+  Arabic shaping identical to the approved `receipt.png` by eye and by text extraction. **Fail**:
+  stop and bring the founder the options: (a) Workers Paid, which has a much higher CPU limit and is
+  a billing change that is the founder's to make, (b) generate the PDF in the native apps only,
+  (c) drop the server PDF and keep Save as PDF. Nothing else in R22 is built before the gate.
+- **Rationale**: Receipts are immutable, so a PDF is built once per variant and then only read.
+  That keeps the CPU cost off every request and makes a missing file harmless. Making the HTML
+  and the PDF share `DocumentData` limits drift to layout, which a golden test covers.
+- **Alternatives**: building the PDF in the request on first download (breaks the 10 ms budget the
+  first time and under load); a headless browser (not on Workers); a PDF service (new vendor,
+  receipt data leaves the platform: Principle II and data protection); storing the PDF as the
+  receipt of record (the rows stay the source of truth, so a layout fix never needs a migration).
+- **Risks**: the two renderers can drift. Mitigation: one `DocumentData`, a golden test of the
+  extracted text of both for the sample cases, and the printed-copy review (SC-005) applied to the
+  PDF too. Reversal and layout changes leave old objects in the bucket: harmless, because each key
+  names its variant and version.
+- **Demo**: the demo environment has its own bucket and queue binding; PDFs are built on demand
+  from the demo copy's receipts. No demo mailbox: nothing is sent out of the product.
