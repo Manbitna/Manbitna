@@ -19,10 +19,10 @@
   margin: 15mm;
 }
 
-/* The tuition receipt (006 receipts milestone): one A5 landscape page for a standard payment. */
-@page a5l {
-  size: A5 landscape;
-  margin: 8mm;
+/* Tuition receipts (006 receipts milestone): two horizontal A5 receipts stacked vertically (2-up) on A4 portrait. */
+@page receipts {
+  size: A4 portrait;
+  margin: 10mm;
 }
 
 @page a5 {
@@ -161,37 +161,5 @@
 
   .directory-print .doc-table tr {
     break-inside: avoid;
-  }
-}
-
-@media print {
-  .doc-receipt {
-    padding: 0;
-    break-after: auto;
-    break-inside: auto;
-  }
-
-  .doc-receipt .doc-grand,
-  .receipt-pay,
-  .receipt-foot,
-  .receipt-head {
-    break-inside: avoid;
-  }
-
-  .receipt-cont {
-    display: table-row;
-    font-size: 9pt;
-  }
-
-  /* The totals come once, after the last line, not at the foot of every page. */
-  .receipt-table tfoot {
-    display: table-row-group;
-  }
-
-  .receipt-page,
-  .receipt-page .stack {
-    display: block;
-    padding: 0;
-    max-inline-size: none;
   }
 }

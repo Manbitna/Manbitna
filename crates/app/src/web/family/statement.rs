@@ -140,14 +140,15 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
                         kind.sub = format!("{} {} · {}", tr.t("tuition-replaced-by"), show_amount(&req, tr, r.amount), fmt.date(r.received_on));
                     }
                 }
+                let receipt_href = p.receipt.map(|(id, _)| format!("{base}/receipts/{id}")).unwrap_or_default();
                 TableRow {
                     cells: vec![
-                        Cell { text: fmt.date(p.received_on), ..Cell::default() },
+                        Cell { text: fmt.date(p.received_on), href: receipt_href.clone(), ..Cell::default() },
                         kind,
                         Cell { text: tr.t(&format!("tuition-method-{}", p.method)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
                         Cell { text: show_amount(&req, tr, p.amount), ltr: true, ..Cell::default() },
                         match p.receipt {
-                            Some((id, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: format!("{base}/receipts/{id}"), ltr: true, ..Cell::default() },
+                            Some((_, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: receipt_href, ltr: true, ..Cell::default() },
                             None => Cell::default(),
                         },
                     ],

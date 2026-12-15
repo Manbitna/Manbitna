@@ -105,13 +105,20 @@ async fn lines_and_credit_add_up_and_later_changes_leave_the_receipt_alone() {
 
     let mut conn = db.app().await;
     let req = db.act_as(&mut conn, finance).await;
-    let r = receipts::receipt(&req.tx, receipt_id).await.unwrap().unwrap();
-    assert_eq!(r.amount, 700_000);
-    assert_eq!(r.credit_amount, 100_000);
+    let ids = receipts::sibling_ids(&req.tx, receipt_id).await.unwrap();
+    assert_eq!(ids.len(), 2, "one receipt for the student and one for unapplied credit");
+    let r = receipts::receipt(&req.tx, ids[0]).await.unwrap().unwrap();
+    let rc = receipts::receipt(&req.tx, ids[1]).await.unwrap().unwrap();
+    assert_eq!(r.amount, 600_000);
+    assert_eq!(r.credit_amount, 0);
     assert_eq!(r.lines.len(), 1);
     assert_eq!(r.lines[0].amount, 600_000);
     assert_eq!(r.lines[0].student_name, "أمين بن علي");
-    assert_eq!(r.lines.iter().map(|l| l.amount).sum::<i64>() + r.credit_amount, r.amount);
+    assert_eq!(rc.amount, 100_000);
+    assert_eq!(rc.credit_amount, 100_000);
+    assert!(rc.lines.is_empty());
+    assert_eq!(rc.number, r.number + 1);
+    assert_eq!(r.amount + rc.amount, 700_000);
     assert_eq!(r.payer_name, "كريم بن علي");
     assert_eq!(r.reversed_on, None);
     req.commit().await.unwrap();
@@ -138,7 +145,7 @@ async fn lines_and_credit_add_up_and_later_changes_leave_the_receipt_alone() {
         let req = db.act_as(&mut conn, finance).await;
         receipts::for_payer(&req.tx, sidr.payer).await.unwrap()
     };
-    assert_eq!(by_payer.len(), 3, "the seeded receipt, the reversed one and its replacement");
+    assert_eq!(by_payer.len(), 5, "the seeded receipt, the reversed pair (student + credit) and its replacement pair");
     assert!(by_payer.iter().any(|s| s.receipt_id == receipt_id && s.reversed));
 }
 

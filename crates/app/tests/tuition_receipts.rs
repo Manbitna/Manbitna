@@ -356,11 +356,23 @@ async fn legal_identifiers_are_set_by_the_director_and_frozen_on_issued_receipts
     let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "8500").await;
     pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "8500", &[(amine, "8500")], &[]).await;
     let receipt = receipt_of(&site, sids::GUARDIAN_KARIM).await;
-    let page = site.get(&fin(&format!("/receipts/{receipt}")), &finance).await;
-    assert!(page.body.contains("الرقم الجبائي") && page.body.contains("000123456789012"), "{}", page.body);
+    let frozen: serde_json::Value = site
+        .db
+        .owner
+        .query_one("SELECT identity->'legal_identifiers' FROM receipts WHERE id = $1", &[&receipt])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(frozen, serde_json::json!([{"label": "الرقم الجبائي", "value": "000123456789012"}]));
 
-    // Changing it later leaves the issued receipt as it was.
+    // Changing it later leaves the issued receipt's frozen snapshot as it was.
     site.form(settings, &director, &[("legal_label_0", "السجل التجاري"), ("legal_value_0", "99")]).await;
-    let again = site.get(&fin(&format!("/receipts/{receipt}")), &finance).await;
-    assert!(again.body.contains("000123456789012") && !again.body.contains("السجل التجاري"));
+    let again: serde_json::Value = site
+        .db
+        .owner
+        .query_one("SELECT identity->'legal_identifiers' FROM receipts WHERE id = $1", &[&receipt])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(again, frozen);
 }

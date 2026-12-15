@@ -256,13 +256,14 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
                 } else {
                     Cell::default()
                 };
+                let receipt_href = p.receipt.map(|(id, _)| format!("{b}/receipts/{id}")).unwrap_or_default();
                 let receipt = match p.receipt {
-                    Some((id, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: format!("{b}/receipts/{id}"), ltr: true, ..Cell::default() },
+                    Some((_, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: receipt_href.clone(), ltr: true, ..Cell::default() },
                     None => Cell::default(),
                 };
                 TableRow {
                     cells: vec![
-                        text(fmt.date(p.received_on)),
+                        Cell { text: fmt.date(p.received_on), href: receipt_href, ..Cell::default() },
                         kind,
                         Cell { text: tr.t(&format!("tuition-method-{}", p.method)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
                         amount_cell(money.show(p.amount)),
@@ -441,9 +442,23 @@ async fn payment_form(auth: Auth, Extension(db): Extension<Db>, Path((_, _, paye
         q.entry("reference".into()).or_insert(p.reference.clone().unwrap_or_default());
         q.entry("amount".into()).or_insert(money.input(p.amount));
     }
+    // Pre-fill a single charge when arriving from the follow-up table's Pay action.
+    let mut prefilled_charge = false;
+    if let Some(charge_id) = q.get("charge").and_then(|c| c.parse::<Uuid>().ok())
+        && let Some(c) = reads::balances(&req.tx, req.actor.school.today, reads::BalanceFilter { charge: Some(charge_id), ..Default::default() })
+            .await
+            .map_err(|e| auth.internal(e))?
+            .into_iter()
+            .find(|c| c.outstanding > 0)
+    {
+        let amt = Money::of(&req.actor, translator_for_actor(&req.actor)).input(c.outstanding);
+        q.entry("amount".into()).or_insert_with(|| amt.clone());
+        q.entry(format!("alloc_{charge_id}")).or_insert(amt);
+        prefilled_charge = true;
+    }
     let body = q.iter().map(|(k, v)| format!("{}={}", url_encode(k), url_encode(v))).collect::<Vec<_>>().join("&");
     let typed = Form::parse(body.as_bytes());
-    respond_payment(&req, &auth, payer, &typed, true, FieldErrors::default(), StatusCode::OK).await
+    respond_payment(&req, &auth, payer, &typed, !prefilled_charge, FieldErrors::default(), StatusCode::OK).await
 }
 
 async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): Ids, body: Bytes) -> Result<Response, Problem> {
@@ -475,8 +490,14 @@ async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): I
     let payment = NewPayment { payer_id: payer, received_on, method: &method, reference: reference.as_deref(), amount, allocations, replaces_id };
     match writes::record_payment(&req, &payment).await {
         Ok(id) => {
-            let receipt = receipts::for_payment(&req.tx, id).await.map_err(|e| auth.internal(e))?.map(|(r, _)| format!("&receipt={r}")).unwrap_or_default();
-            let to = format!("{}/payers/{payer}?notice=payment{receipt}", base(&req.actor));
+            let receipt_id = receipts::for_payment(&req.tx, id).await.map_err(|e| auth.internal(e))?.map(|(r, _)| r);
+            let to = match (form.optional("after").as_deref(), receipt_id) {
+                (Some("receipt"), Some(r)) => format!("{}/receipts/{r}?all=1", base(&req.actor)),
+                _ => {
+                    let q = receipt_id.map(|r| format!("&receipt={r}")).unwrap_or_default();
+                    format!("{}/payers/{payer}?notice=payment{q}", base(&req.actor))
+                }
+            };
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(see_other(&to))
         }

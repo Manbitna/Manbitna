@@ -238,28 +238,30 @@ uses fictional data. The «نموذج تجريبي» mark belongs only to the sa
 
 ![Arabic tuition receipt showing the school, pupil, group, tuition month and amount](receipt.png)
 
-- **Header**. Place the school name on the right, the school logo in the centre with the
-  address directly below it, and «رقم الوصل» with the original number on the left. Omit
-  «وصل استلام», association and branch fields. Show only configured branding, contact details
-  and legal identifiers. Leave out missing optional details without inventing substitutes.
+- **Header**. Place the school name on the right, the school logo (or the school-coloured Manbitna
+  mark when no logo is uploaded) in the centre with the address directly below it, and «رقم الوصل»
+  with the original number on the left. Omit «وصل استلام», legal identifiers, phone/email,
+  association and branch fields so the header stays clean and fits one A5 landscape page. Leave
+  out a missing address without inventing a substitute.
 - **People**. Show «اسم التلميذ ولقبه» and «الفوج» together, followed by «استلمنا من» with
   the name of the payer who made the payment, even if another payer was billed.
 - **Payment**. Highlight «حقوق التمدرس لشهر {month} {year}» alongside «المبلغ المدفوع»
   and the currency. Use the charged month, never the payment date. For other charges use
   their actual description and period. Show the total received again under «المبلغ بالحروف».
   A partial payment shows only the amount received and makes no claim of full settlement.
-- **Multiple allocations**. List each allocated amount with its pupil, applicable group,
-  charge and period. Use the group for the billed period when identifiable. Omit an unknown
-  group rather than guessing. Show unapplied credit separately without assigning it a pupil
-  or month. Allocations plus credit MUST equal the single total received.
+- **Multiple allocations**. Issue one separately numbered receipt per student allocated in a
+  payment (plus one for unapplied credit when a remainder is left), each using the exact
+  single-student layout above with that student's name, applicable group, charge(s), subtotal
+  and amount in words. Use the group for the billed period when identifiable; omit an unknown
+  group rather than guessing. Unapplied credit gets its own receipt without assigning it a pupil
+  or month. The receipts of a payment MUST sum to the single total received.
 - **Footer**. Show «تاريخ الدفع» and «طريقة الدفع» with clear space for «الإمضاء والختم».
-- **Print and copies**. A single standard monthly payment MUST fit on one A5 landscape page.
-  Longer names and additional allocations MUST remain legible without clipping, continuing
-  onto further pages with the receipt number as needed. Respect the school's digits, dates
-  and currency. Keep names and numbers readable in RTL and all details clear in monochrome.
-  Preserve the issued details on copies, with visible copy and reversal marks as applicable.
-  Recheck access on every view, download and reprint. Permission to view a child's charges
-  alone does not grant access to the payer's receipt.
+- **Print and copies**. Print two horizontal A5 receipts stacked vertically (2-up) per A4 portrait
+  page with a dashed cut line between them, so a two-child payment fits on one A4 sheet. Respect
+  the school's digits, dates and currency. Keep names and numbers readable in RTL and all details
+  clear in monochrome. Preserve the issued details on copies, with visible copy and reversal marks
+  as applicable. Recheck access on every view, download and reprint. Permission to view a child's
+  charges alone does not grant access to the payer's receipt.
 
 **Statements and follow-up**
 

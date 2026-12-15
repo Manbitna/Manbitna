@@ -102,8 +102,9 @@ fn scaled(n: u32, one: &str, two: &str, few: &str, many: &str) -> String {
     }
 }
 
-/// A whole number in words, `0..=999_999_999`.
-fn number(n: u64) -> String {
+/// A whole number in words, `0..=999_999_999`. When `before_noun` is true, a bare dual scale
+/// word directly preceding the counted noun drops its final «ن» («ألفا دينار», «مليونا دينار»).
+fn number(n: u64, before_noun: bool) -> String {
     if n == 0 {
         return "صفر".to_string();
     }
@@ -112,10 +113,12 @@ fn number(n: u64) -> String {
     let rest = (n % 1000) as u32;
     let mut parts: Vec<String> = Vec::new();
     if millions > 0 {
-        parts.push(scaled(millions, "مليون", "مليونان", "ملايين", "مليون"));
+        let two = if before_noun && thousands == 0 && rest == 0 { "مليونا" } else { "مليونان" };
+        parts.push(scaled(millions, "مليون", two, "ملايين", "مليون"));
     }
     if thousands > 0 {
-        parts.push(scaled(thousands, "ألف", "ألفان", "آلاف", "ألف"));
+        let two = if before_noun && rest == 0 { "ألفا" } else { "ألفان" };
+        parts.push(scaled(thousands, "ألف", two, "آلاف", "ألف"));
     }
     if rest > 0 {
         parts.push(below_thousand(rest));
@@ -134,7 +137,7 @@ fn counted(n: u64, f: &Forms) -> String {
                 3..=10 => f.few,
                 _ => f.many,
             };
-            format!("{} {noun}", number(n))
+            format!("{} {noun}", number(n, true))
         }
     }
 }
@@ -187,7 +190,8 @@ mod tests {
     #[test]
     fn agreement_of_the_scale_words_and_the_counted_noun() {
         assert_eq!(dzd(1_000_100), "عشرة آلاف وواحد دينار جزائري");
-        assert_eq!(dzd(200_000), "ألفان دينار جزائري");
+        assert_eq!(dzd(200_000), "ألفا دينار جزائري");
+        assert_eq!(dzd(250_000), "ألفان وخمسمائة دينار جزائري");
         assert_eq!(dzd(100_000), "ألف دينار جزائري");
         assert_eq!(dzd(1_200_000), "اثنا عشر ألف دينار جزائري");
         assert_eq!(dzd(100), "دينار جزائري واحد");
@@ -196,7 +200,7 @@ mod tests {
         assert_eq!(dzd(1100), "أحد عشر دينار جزائري");
         assert_eq!(dzd(10_100_000), "مائة وواحد ألف دينار جزائري");
         assert_eq!(dzd(100_000_000), "مليون دينار جزائري");
-        assert_eq!(dzd(200_000_000), "مليونان دينار جزائري");
+        assert_eq!(dzd(200_000_000), "مليونا دينار جزائري");
     }
 
     #[test]

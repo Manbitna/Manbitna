@@ -234,8 +234,11 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
 ## R14. One immutable receipt per payment, numbered inside the payment's transaction
 
 - **Decision**: `app.tuition_record_payment` also inserts one `receipts` row for every payment of
-  kind `payment`, in the same transaction. Reversals and refunds get no receipt: they change how
-  the original is shown (R17), not what it says. The number is the school's next integer,
+  kind `payment`, in the same transaction. Reversals and refunds get no receipt: reversals change
+  how the original is shown (R17), not what it says, and cash refund vouchers («وصل استرجاع») are
+  deferred until requested. Allocating existing unapplied credit to a later charge produces no new
+  receipt (cash was already receipted once); the payer's statement is the proof of that settlement.
+  The number is the school's next integer,
   `coalesce(max(number), 0) + 1` under a transaction-level advisory lock on the school
   (`pg_advisory_xact_lock(hashtextextended('receipt:' || school_id, 0))`), with `UNIQUE (school_id,
   number)` as the backstop. There is no counter table, so there is nothing to `UPDATE`.
@@ -268,23 +271,25 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
   first of the month; several matches, take the earliest start). For a charge without a period
   (`opening_balance`, `other`) use the payment date. No match: the line has no group, and the
   document omits the field (spec: "Omit an unknown group rather than guessing").
+- **Logo retention**: `identity` freezes `logo_object_key`, not the image bytes. School logo
+  uploads must therefore use immutable R2 keys and never overwrite or delete a key referenced by
+  `receipts.identity`, so historical copies keep the logo of the day they were issued.
 - **Alternatives**: a full jsonb snapshot of amounts and dates (a second copy that can disagree,
   and the demo copy function would have to shift dates inside json); recomputing everything live
   (breaks scenario 7 and the "school has moved" case).
 
-## R16. Rendering: server-side HTML on the existing document component, printed by the browser
+## R16. Rendering: server-side HTML with a dedicated receipt component, printed by the browser
 
-- **Decision**: The receipt is an HTML page built on `components/document.html` and
-  `static/css/print.css` (009 task T079, which already names receipts). Three changes to the
-  component, all keyed on a `receipt` kind so other documents keep their look:
-  - header per the approved layout: school name at the start, logo centred with the address
-    directly below, receipt number at the end; no title line;
-  - a named page `a5-landscape` (`@page { size: A5 landscape; margin: 10mm }`);
-  - a continuation rule: the table head and the header repeat, the receipt number is printed on
-    every page, and the total and signature box appear on the last page only.
-  The existing `DocumentData` gains the few fields the layout needs (payer line, highlighted
-  charge line, amount in words, signature box) as plain strings, formatted by the caller as the
-  component's contract already requires (digits, LRM after digit groups).
+- **Decision**: The receipt is an HTML page built on `tuition::receipt::ReceiptView`,
+  `components/receipt.html`, page-only `static/css/receipt.css` (loaded only on receipt pages so
+  other product pages pay zero CSS cost), and `@page a5l` in `static/css/print.css`:
+  - header per the approved layout: school name at the start, circular framed logo centred with
+    the address directly below, receipt number at the end, diamond-centred divider rule, no title line;
+  - a named page `a5l` (`@page a5l { size: A5 landscape; margin: 10mm }`);
+  - a continuation rule: the table head and receipt number repeat on continuation pages, and the
+    total and signature appear on the last page only.
+  Every value is formatted by `tuition::receipt::view` as plain strings (digits, LRM after digit
+  groups, whole amounts without trailing `.00`).
 - **Rationale**: The design system already has the document component, light-only print tokens,
   greyscale rules and an Arabic review checklist for it. Server rendering is the only option that
   fits 10 ms of CPU: shaping Arabic in a Rust PDF library inside a Worker is not.
@@ -306,6 +311,11 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
 - **Rationale**: FR-009 asks for the original number and a copy mark on a reprint. Marks derived
   from the ledger cannot drift. A GET that writes would let prefetching or a reload burn the
   "original".
+- **Trade-off (paper jam / cancelled dialog)**: because `POST …/print` records the single
+  `original` row before `window.print()` runs, cancelling the browser print dialog or a paper jam
+  consumes the original and leaves subsequent prints marked «نسخة». Accepted for the pilot; if
+  desk clerks hit this in practice, add a short same-actor retry window or rely on the school's
+  wet stamp as the original mark.
 - **Alternatives**: counting prints in a column (needs `UPDATE`); marking every print after the
   first by time window (guessing).
 
@@ -313,8 +323,9 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
 
 - **Decision**: `crates/domain/src/amount_words.rs` turns an amount in minor units into Arabic
   words, for the school's currency. It handles the full 0 to 999,999,999 range with Arabic number
-  agreement (singular for 11 and above, dual, plural for 3 to 10, masculine units) and the
-  currency's major and minor names from a small table: DZD, MAD, TND, EGP, AED, EUR, USD (SAR is left out until its minor unit is reviewed). A
+  agreement (singular for 11 and above, dual with dropped «ن» in idafa before the counted noun
+  such as «ألفا دينار» and «مليونا دينار», plural for 3 to 10, masculine units) and the
+  currency's major and minor names from a small table: DZD, MAD, TND, EGP, AED, EUR, USD (SAR is left out until its minor unit is reviewed). On Arabic receipts the phrase closes with «فقط لا غير» (`receipt-words-phrase` in `locales/ar.ftl`), and whole amounts omit trailing `.00`. A
   currency not in the table, or a receipt in French or English, omits the «المبلغ بالحروف» line
   and shows only the figures. The line never shows an approximation.
 - **Rationale**: The approved layout shows the words under the total. Words matter on paper because
@@ -377,7 +388,7 @@ which can fetch it instead of drawing the receipt themselves (R20).
 
 - **Decision (renderer)**: A Rust PDF writer that does its own Arabic shaping and bidi, compiled
   into the Worker (candidate: `krilla` with `rustybuzz`, which the repository already resolves for
-  the brand tool). It draws from the same `ui::DocumentData` as the HTML, so the content has one
+  the brand tool). It draws from the same `tuition::receipt::ReceiptView` as the HTML, so the content has one
   source. The font is the IBM Plex Sans Arabic of `design/fonts/`, subsetted to the glyphs the
   receipt can show and embedded. Layout is A5 landscape with the approved header, continuation
   pages and signature box. Digits, month names and currency come from the school, as in the HTML.

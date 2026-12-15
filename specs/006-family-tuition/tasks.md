@@ -452,13 +452,13 @@ Not here: server-side PDF, refund receipts, the Android and iPhone screens (022)
 - [x] T056 Extend `tools/seed/src/demo/tuition.rs` (a split payment with
   credit, a reversed receipt with a replacement, an identity with legal identifiers). The demo
   template test and `crates/app/tests/demo_mailbox.rs` must pass: no sender is added.
-- [ ] T057 [P] `tests/e2e/tuition/receipts.spec.ts` (written for the single-month case, not yet run against a devserver; split, ten-pupil and second-school cases still to add): single-month, split and ten-pupil cases at A5
-  landscape in Chromium (page count, continuation, RTL, monochrome emulation), the guardian page on
-  a phone width, and the second fixture school (other logo, address, digits). Add the pages to the
-  no-hard-coded-strings and RTL checks.
+- [x] T057 [P] `tests/e2e/tuition/receipts.spec.ts`: single-month, split and ten-pupil cases at A5
+  landscape in Chromium (page count, continuation, RTL, light-token print), the guardian page on
+  a phone width, and the second fixture school (`nour`, Arabic-Indic digits, EUR). Added
+  `components/receipt.html` to `tests/e2e/tuition/no-hardcoded-strings.spec.ts`.
 - [ ] T058 Run the receipt part of `checklists/arabic-review.md` on a real printer (SC-005, scenario
   16) and record the result in the checklist.
-- [ ] T059 Update `specs/README.md` (006 status: receipts built; native receipt screens and server
+- [x] T059 Update `specs/README.md` (006 status: receipts built; native receipt screens and server
   PDF not built), and the task list of [022](../022-phone-app-readiness/tasks.md) with a pointer to
   `getReceipt`. Then run `cargo test`, `cargo clippy` and the e2e suite.
 

@@ -34,11 +34,13 @@ ALTER TABLE tuition_settings
 GRANT UPDATE (legal_identifiers) ON tuition_settings TO manbitna_app;
 
 -- ---------------------------------------------------------------------------------------------
--- receipts (data-model.md receipts).
+-- receipts (data-model.md receipts): one numbered receipt per student in a payment, plus one for
+-- unapplied credit if any (`student_id IS NULL`).
 CREATE TABLE receipts (
     id             uuid PRIMARY KEY,
     school_id      uuid NOT NULL REFERENCES schools (id),
     payment_id     uuid NOT NULL,
+    student_id     uuid,
     number         bigint NOT NULL CONSTRAINT receipts_number CHECK (number >= 1),
     payer_name     text NOT NULL,
     credit_amount  bigint NOT NULL CONSTRAINT receipts_credit CHECK (credit_amount >= 0),
@@ -47,11 +49,13 @@ CREATE TABLE receipts (
     issued_by      uuid NOT NULL,
     issued_at      timestamptz NOT NULL DEFAULT now(),
     UNIQUE (school_id, id),
-    UNIQUE (payment_id),
     UNIQUE (school_id, number),
     FOREIGN KEY (school_id, payment_id) REFERENCES payments (school_id, id),
+    FOREIGN KEY (school_id, student_id) REFERENCES students (school_id, id),
     FOREIGN KEY (school_id, issued_by) REFERENCES memberships (school_id, id)
 );
+CREATE UNIQUE INDEX receipts_payment_student ON receipts (payment_id, student_id) WHERE student_id IS NOT NULL;
+CREATE UNIQUE INDEX receipts_payment_credit ON receipts (payment_id) WHERE student_id IS NULL;
 
 CREATE TABLE receipt_lines (
     id             uuid PRIMARY KEY,
@@ -151,18 +155,23 @@ $$;
 REVOKE EXECUTE ON FUNCTION app.tuition_receipt_group(uuid, date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.tuition_receipt_group(uuid, date) TO manbitna_app;
 
--- Issues the receipt of a payment (research R14). Called by app.tuition_record_payment, after its
--- allocations. The number is max + 1 under the school's lock. Returns the receipt id.
+-- Issues one numbered receipt per student allocated in a payment (plus one for unapplied credit if
+-- any, research R14). Called by app.tuition_record_payment, after its allocations. Numbers are
+-- max + 1 under the school's lock. Returns the first receipt id.
 CREATE FUNCTION app.tuition_issue_receipt(p_payment uuid) RETURNS uuid
     LANGUAGE plpgsql
     SET search_path = pg_catalog, public, pg_temp
     AS $$
 DECLARE
     v_p public.payments;
-    v_id uuid := app.uuid_v7();
+    v_first uuid;
+    v_id uuid;
     v_number bigint;
     v_payer_name text;
+    v_identity jsonb;
     v_allocated bigint;
+    v_credit bigint;
+    v_student record;
 BEGIN
     PERFORM app.tuition_require_finance();
     SELECT * INTO v_p FROM public.payments p WHERE p.id = p_payment;
@@ -173,25 +182,49 @@ BEGIN
         RAISE EXCEPTION 'validation_failed' USING ERRCODE = '22023';
     END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('receipt:' || app.current_school_id()::text, 0));
-    SELECT coalesce(max(r.number), 0) + 1 INTO v_number FROM public.receipts r;
+    SELECT coalesce(max(r.number), 0) INTO v_number FROM public.receipts r;
     SELECT coalesce(p.name_ar, p.name_latin, '') INTO v_payer_name
       FROM public.guardians g JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id
      WHERE g.id = v_p.payer_guardian_id;
+    v_identity := app.tuition_receipt_identity(app.current_school_id());
     SELECT coalesce(sum(a.amount), 0) INTO v_allocated
       FROM public.payment_allocations a WHERE a.payment_id = v_p.id AND a.amount > 0;
-    INSERT INTO public.receipts (id, school_id, payment_id, number, payer_name, credit_amount, identity, issued_by)
-    VALUES (v_id, app.current_school_id(), v_p.id, v_number, coalesce(v_payer_name, ''), v_p.amount - v_allocated,
-            app.tuition_receipt_identity(app.current_school_id()), app.current_membership_id());
-    INSERT INTO public.receipt_lines (id, school_id, receipt_id, seq, allocation_id, student_name, group_name)
-    SELECT app.uuid_v7(), app.current_school_id(), v_id, (row_number() OVER (ORDER BY a.id))::smallint, a.id,
-           coalesce(sp.name_ar, sp.name_latin, ''), app.tuition_receipt_group(a.charge_id, v_p.received_on)
-      FROM public.payment_allocations a
-      JOIN public.charges c ON c.id = a.charge_id
-      JOIN public.students s ON s.id = c.student_id
-      JOIN public.persons sp ON sp.school_id = s.school_id AND sp.id = s.person_id
-     WHERE a.payment_id = v_p.id AND a.amount > 0
-     ORDER BY a.id;
-    RETURN v_id;
+    v_credit := v_p.amount - v_allocated;
+
+    FOR v_student IN
+        SELECT c.student_id, min(a.id::text) AS first_alloc
+          FROM public.payment_allocations a
+          JOIN public.charges c ON c.id = a.charge_id
+         WHERE a.payment_id = v_p.id AND a.amount > 0
+         GROUP BY c.student_id
+         ORDER BY min(a.id::text)
+    LOOP
+        v_id := app.uuid_v7();
+        v_number := v_number + 1;
+        IF v_first IS NULL THEN v_first := v_id; END IF;
+        INSERT INTO public.receipts (id, school_id, payment_id, student_id, number, payer_name, credit_amount, identity, issued_by)
+        VALUES (v_id, app.current_school_id(), v_p.id, v_student.student_id, v_number, coalesce(v_payer_name, ''), 0,
+                v_identity, app.current_membership_id());
+        INSERT INTO public.receipt_lines (id, school_id, receipt_id, seq, allocation_id, student_name, group_name)
+        SELECT app.uuid_v7(), app.current_school_id(), v_id, (row_number() OVER (ORDER BY a.id))::smallint, a.id,
+               coalesce(sp.name_ar, sp.name_latin, ''), app.tuition_receipt_group(a.charge_id, v_p.received_on)
+          FROM public.payment_allocations a
+          JOIN public.charges c ON c.id = a.charge_id
+          JOIN public.students s ON s.id = c.student_id
+          JOIN public.persons sp ON sp.school_id = s.school_id AND sp.id = s.person_id
+         WHERE a.payment_id = v_p.id AND a.amount > 0 AND c.student_id = v_student.student_id
+         ORDER BY a.id;
+    END LOOP;
+
+    IF v_credit > 0 OR v_first IS NULL THEN
+        v_id := app.uuid_v7();
+        v_number := v_number + 1;
+        IF v_first IS NULL THEN v_first := v_id; END IF;
+        INSERT INTO public.receipts (id, school_id, payment_id, student_id, number, payer_name, credit_amount, identity, issued_by)
+        VALUES (v_id, app.current_school_id(), v_p.id, NULL, v_number, coalesce(v_payer_name, ''), v_credit,
+                v_identity, app.current_membership_id());
+    END IF;
+    RETURN v_first;
 END
 $$;
 REVOKE EXECUTE ON FUNCTION app.tuition_issue_receipt(uuid) FROM PUBLIC;
@@ -279,9 +312,12 @@ CREATE FUNCTION app.tuition_receipt(p_receipt uuid)
     SET search_path = pg_catalog, public, pg_temp
     AS $$
     SELECT r.id, r.payment_id, r.number, r.payer_name, r.credit_amount, r.backfilled, r.identity, r.issued_at,
-           p.received_on, p.method::text, p.reference, p.amount,
+           p.received_on, p.method::text, p.reference,
+           (coalesce((SELECT sum(a2.amount) FROM public.receipt_lines l2 JOIN public.payment_allocations a2 ON a2.id = l2.allocation_id WHERE l2.receipt_id = r.id), 0) + r.credit_amount)::bigint,
            rev.received_on,
-           (SELECT x.number FROM public.payments rp JOIN public.receipts x ON x.payment_id = rp.id WHERE rp.replaces_id = p.id),
+           (SELECT x.number FROM public.payments rp JOIN public.receipts x ON x.payment_id = rp.id
+             WHERE rp.replaces_id = p.id
+             ORDER BY (x.student_id IS NOT DISTINCT FROM r.student_id) DESC, x.number LIMIT 1),
            l.seq, l.student_name, l.group_name, c.description, c.kind::text, c.period_month, a.amount
       FROM public.receipts r
       JOIN public.payments p ON p.id = r.payment_id
@@ -302,9 +338,12 @@ CREATE FUNCTION app.tuition_receipts_for_payer(p_payer uuid)
     LANGUAGE sql STABLE
     SET search_path = pg_catalog, public, pg_temp
     AS $$
-    SELECT r.id, p.id, r.number, p.received_on, p.amount,
+    SELECT r.id, p.id, r.number, p.received_on,
+           (coalesce((SELECT sum(a2.amount) FROM public.receipt_lines l2 JOIN public.payment_allocations a2 ON a2.id = l2.allocation_id WHERE l2.receipt_id = r.id), 0) + r.credit_amount)::bigint,
            EXISTS (SELECT FROM public.payments rev WHERE rev.reverses_id = p.id),
-           (SELECT x.number FROM public.payments rp JOIN public.receipts x ON x.payment_id = rp.id WHERE rp.replaces_id = p.id)
+           (SELECT x.number FROM public.payments rp JOIN public.receipts x ON x.payment_id = rp.id
+             WHERE rp.replaces_id = p.id
+             ORDER BY (x.student_id IS NOT DISTINCT FROM r.student_id) DESC, x.number LIMIT 1)
       FROM public.receipts r
       JOIN public.payments p ON p.id = r.payment_id
      WHERE p.payer_guardian_id = p_payer
@@ -314,20 +353,35 @@ REVOKE EXECUTE ON FUNCTION app.tuition_receipts_for_payer(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.tuition_receipts_for_payer(uuid) TO manbitna_app;
 
 -- ---------------------------------------------------------------------------------------------
--- Backfill: payments recorded before this migration get a receipt, numbered per school in the order
--- they were recorded (research R14). The school details are those of today, and these receipts are
--- always copies (`backfilled`). Runs as the owner, so the helpers take the school explicitly.
-INSERT INTO receipts (id, school_id, payment_id, number, payer_name, credit_amount, identity, backfilled, issued_by, issued_at)
-SELECT app.uuid_v7(), p.school_id, p.id,
-       row_number() OVER (PARTITION BY p.school_id ORDER BY p.created_at, p.id),
+-- Backfill: payments recorded before this migration get one receipt per allocated student (plus
+-- one for unapplied credit if any), numbered per school in recording order (research R14).
+WITH targets AS (
+    SELECT p.school_id, p.id AS payment_id, c.student_id, 0::bigint AS credit_amount,
+           p.created_at, p.created_by, min(a.id::text) AS ord
+      FROM payments p
+      JOIN payment_allocations a ON a.payment_id = p.id AND a.amount > 0
+      JOIN charges c ON c.id = a.charge_id
+     WHERE p.kind = 'payment'
+     GROUP BY p.school_id, p.id, c.student_id, p.created_at, p.created_by
+    UNION ALL
+    SELECT p.school_id, p.id AS payment_id, NULL::uuid AS student_id,
+           (p.amount - coalesce((SELECT sum(a.amount) FROM payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0), 0))::bigint,
+           p.created_at, p.created_by, NULL::text AS ord
+      FROM payments p
+     WHERE p.kind = 'payment'
+       AND (p.amount > coalesce((SELECT sum(a.amount) FROM payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0), 0)
+            OR NOT EXISTS (SELECT FROM payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0))
+)
+INSERT INTO receipts (id, school_id, payment_id, student_id, number, payer_name, credit_amount, identity, backfilled, issued_by, issued_at)
+SELECT app.uuid_v7(), t.school_id, t.payment_id, t.student_id,
+       row_number() OVER (PARTITION BY t.school_id ORDER BY t.created_at, t.payment_id, t.ord NULLS LAST),
        coalesce(gp.name_ar, gp.name_latin, ''),
-       p.amount - coalesce((SELECT sum(a.amount) FROM payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0), 0),
-       app.tuition_receipt_identity(p.school_id), true, p.created_by, p.created_at
-  FROM payments p
+       t.credit_amount,
+       app.tuition_receipt_identity(t.school_id), true, t.created_by, t.created_at
+  FROM targets t
+  JOIN payments p ON p.id = t.payment_id
   JOIN guardians g ON g.school_id = p.school_id AND g.id = p.payer_guardian_id
-  JOIN persons gp ON gp.school_id = g.school_id AND gp.id = g.person_id
- WHERE p.kind = 'payment'
- ORDER BY p.created_at, p.id;
+  JOIN persons gp ON gp.school_id = g.school_id AND gp.id = g.person_id;
 
 INSERT INTO receipt_lines (id, school_id, receipt_id, seq, allocation_id, student_name, group_name)
 SELECT app.uuid_v7(), r.school_id, r.id, (row_number() OVER (PARTITION BY r.id ORDER BY a.id))::smallint, a.id,
@@ -335,7 +389,7 @@ SELECT app.uuid_v7(), r.school_id, r.id, (row_number() OVER (PARTITION BY r.id O
   FROM receipts r
   JOIN payments p ON p.id = r.payment_id
   JOIN payment_allocations a ON a.payment_id = p.id AND a.amount > 0
-  JOIN charges c ON c.id = a.charge_id
+  JOIN charges c ON c.id = a.charge_id AND c.student_id = r.student_id
   JOIN students s ON s.id = c.student_id
   JOIN persons sp ON sp.school_id = s.school_id AND sp.id = s.person_id
  WHERE r.backfilled;

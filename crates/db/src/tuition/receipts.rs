@@ -102,12 +102,24 @@ pub async fn receipt(tx: &impl GenericClient, id: Uuid) -> TuitionResult<Option<
     Ok(Some(receipt))
 }
 
-/// The receipt of a payment: its id and number. `None` for a reversal, a refund or an unreadable payment.
+/// The first receipt of a payment: its id and number. `None` for a reversal, a refund or an unreadable payment.
 pub async fn for_payment(tx: &impl GenericClient, payment: Uuid) -> TuitionResult<Option<(Uuid, i64)>> {
     let rows = tx
-        .query_typed("SELECT id, number FROM receipts WHERE payment_id = $1", &[(&payment, Type::UUID)])
+        .query_typed("SELECT id, number FROM receipts WHERE payment_id = $1 ORDER BY number LIMIT 1", &[(&payment, Type::UUID)])
         .await?;
     Ok(rows.first().map(|r| (r.get(0), r.get(1))))
+}
+
+/// All receipt ids belonging to the same payment as `receipt_id`, in number order (for 2-up printing of sibling receipts).
+pub async fn sibling_ids(tx: &impl GenericClient, receipt_id: Uuid) -> TuitionResult<Vec<Uuid>> {
+    let rows = tx
+        .query_typed(
+            "SELECT r2.id FROM receipts r1 JOIN receipts r2 ON r2.payment_id = r1.payment_id \
+              WHERE r1.id = $1 ORDER BY r2.number",
+            &[(&receipt_id, Type::UUID)],
+        )
+        .await?;
+    Ok(rows.iter().map(|r| r.get(0)).collect())
 }
 
 /// A receipt in a payer's list.

@@ -261,20 +261,20 @@ crates/domain/src/amount_words.rs                   # NEW: Arabic words for amou
 crates/domain/src/policy.rs                         # ViewReceipt; matrix
 crates/db/src/tuition/receipts.rs                   # NEW: receipt read, print, identifiers
 crates/db/src/tuition/writes.rs                     # record_payment returns the receipt
-crates/app/src/tuition/receipt.rs                   # NEW: receipt to ui::DocumentData, shared by web and API
-crates/app/src/ui.rs                                # DocumentData: payer line, highlight, words, signature
+crates/app/src/tuition/receipt.rs                   # NEW: receipt to ReceiptView, shared by web and API
 crates/app/src/web/finance/receipts.rs              # NEW: view and print
 crates/app/src/web/finance/payers.rs                # receipt number and print action on payments
 crates/app/src/web/family/statement.rs              # receipt links, guardian receipt page
-crates/app/src/web/admin/settings.rs                # legal identifiers on the tuition tab
+crates/app/src/web/finance/settings.rs              # legal identifiers on the tuition tab
 crates/app/src/api/tuition.rs                       # getReceipt, receiptId on Payment
-crates/app/templates/components/document.html       # receipt header, highlight, signature, continuation
+crates/app/templates/components/receipt.html        # NEW: receipt header, highlight, signature, continuation
 crates/app/templates/finance/receipt.html           # NEW
-crates/app/src/tuition/receipt_pdf.rs               # NEW: DocumentData to PDF, subset font (after the spike)
+crates/app/src/tuition/receipt_pdf.rs               # NEW: ReceiptView to PDF, subset font (after the spike)
 crates/app/src/jobs/receipt_pdf.rs                  # NEW: queue consumer, R2 write, variants
 infra/ (staging, demo, production)                  # RECEIPTS_QUEUE with dead-letter, private RECEIPTS_BUCKET, bindings
 spikes/receipt-pdf/                                 # throwaway CPU and bundle measurement (R22 gate)
-static/css/print.css                                # a5-landscape page, receipt layout, continuation
+static/css/receipt.css                              # NEW: page-only receipt layout (keeps product CSS under 25 KB)
+static/css/print.css                                # @page a5l (A5 landscape, 10 mm)
 locales/{ar,fr,en}.ftl
 tools/seed/src/demo/tuition.rs
 tests/access/src/lib.rs, tests/access/tests/tuition_receipts.rs

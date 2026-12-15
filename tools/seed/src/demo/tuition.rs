@@ -261,24 +261,36 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     Ok(())
 }
 
-/// A receipt for each payment, numbered in the order the payments were recorded, as
-/// `app.tuition_record_payment` would have issued them (not `backfilled`: the demo shows originals).
+/// One receipt per student allocated in each payment (plus one for unapplied credit if any),
+/// numbered in recording order as `app.tuition_record_payment` issues them.
 async fn receipts(tx: &Transaction<'_>, finance: Uuid) -> Result<()> {
     tx.execute(
-        "UPDATE public.tuition_settings SET legal_identifiers = $2::text::jsonb WHERE school_id = $1",
-        &[&SCHOOL, &r#"[{"label":"الرقم الجبائي","value":"000123456789012"},{"label":"السجل التجاري","value":"16/00-0123456B21"}]"#],
-    )
-    .await?;
-    tx.execute(
-        "INSERT INTO public.receipts (id, school_id, payment_id, number, payer_name, credit_amount, identity, backfilled, issued_by, issued_at) \
-         SELECT app.uuid_v7(), p.school_id, p.id, row_number() OVER (ORDER BY p.created_at, p.id), \
-                coalesce(gp.name_ar, gp.name_latin, ''), \
-                p.amount - coalesce((SELECT sum(a.amount) FROM public.payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0), 0), \
-                app.tuition_receipt_identity(p.school_id), false, p.created_by, p.created_at \
-           FROM public.payments p \
+        "WITH targets AS ( \
+             SELECT p.school_id, p.id AS payment_id, c.student_id, 0::bigint AS credit_amount, \
+                    p.created_at, p.created_by, min(a.id::text) AS ord \
+               FROM public.payments p \
+               JOIN public.payment_allocations a ON a.payment_id = p.id AND a.amount > 0 \
+               JOIN public.charges c ON c.id = a.charge_id \
+              WHERE p.school_id = $1 AND p.kind = 'payment' \
+              GROUP BY p.school_id, p.id, c.student_id, p.created_at, p.created_by \
+             UNION ALL \
+             SELECT p.school_id, p.id AS payment_id, NULL::uuid AS student_id, \
+                    (p.amount - coalesce((SELECT sum(a.amount) FROM public.payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0), 0))::bigint, \
+                    p.created_at, p.created_by, NULL::text AS ord \
+               FROM public.payments p \
+              WHERE p.school_id = $1 AND p.kind = 'payment' \
+                AND (p.amount > coalesce((SELECT sum(a.amount) FROM public.payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0), 0) \
+                     OR NOT EXISTS (SELECT FROM public.payment_allocations a WHERE a.payment_id = p.id AND a.amount > 0)) \
+         ) \
+         INSERT INTO public.receipts (id, school_id, payment_id, student_id, number, payer_name, credit_amount, identity, backfilled, issued_by, issued_at) \
+         SELECT app.uuid_v7(), t.school_id, t.payment_id, t.student_id, \
+                row_number() OVER (ORDER BY t.created_at, t.payment_id, t.ord NULLS LAST), \
+                coalesce(gp.name_ar, gp.name_latin, ''), t.credit_amount, \
+                app.tuition_receipt_identity(t.school_id), false, t.created_by, t.created_at \
+           FROM targets t \
+           JOIN public.payments p ON p.id = t.payment_id \
            JOIN public.guardians g ON g.school_id = p.school_id AND g.id = p.payer_guardian_id \
-           JOIN public.persons gp ON gp.school_id = g.school_id AND gp.id = g.person_id \
-          WHERE p.school_id = $1 AND p.kind = 'payment'",
+           JOIN public.persons gp ON gp.school_id = g.school_id AND gp.id = g.person_id",
         &[&SCHOOL],
     )
     .await?;
@@ -289,7 +301,7 @@ async fn receipts(tx: &Transaction<'_>, finance: Uuid) -> Result<()> {
            FROM public.receipts r \
            JOIN public.payments p ON p.id = r.payment_id \
            JOIN public.payment_allocations a ON a.payment_id = p.id AND a.amount > 0 \
-           JOIN public.charges c ON c.id = a.charge_id \
+           JOIN public.charges c ON c.id = a.charge_id AND c.student_id = r.student_id \
            JOIN public.students s ON s.id = c.student_id \
            JOIN public.persons sp ON sp.school_id = s.school_id AND sp.id = s.person_id \
           WHERE r.school_id = $1",

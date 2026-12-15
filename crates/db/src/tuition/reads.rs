@@ -128,7 +128,9 @@ pub async fn payments_of(tx: &impl GenericClient, payer: Uuid) -> TuitionResult<
                     p.reverses_id, (SELECT r.id FROM payments r WHERE r.reverses_id = p.id), p.replaces_id, p.reason, \
                     coalesce((SELECT sum(a.amount) FROM payment_allocations a WHERE a.payment_id = p.id), 0)::bigint, \
                     rc.id, rc.number \
-               FROM payments p LEFT JOIN receipts rc ON rc.payment_id = p.id WHERE p.payer_guardian_id = $1 \
+               FROM payments p \
+               LEFT JOIN LATERAL (SELECT id, number FROM receipts WHERE payment_id = p.id ORDER BY number LIMIT 1) rc ON true \
+              WHERE p.payer_guardian_id = $1 \
               ORDER BY p.received_on DESC, p.created_at DESC",
             &[(&payer, Type::UUID)],
         )
@@ -480,6 +482,8 @@ pub struct FollowRow {
     pub charges: i64,
     /// The charge's description (the first one's when grouped by student).
     pub description: String,
+    /// Latest non-reversed receipt allocated to this charge (when not grouped by student).
+    pub receipt_id: Option<Uuid>,
 }
 
 /// A page of the follow-up with the totals of everything the filter matches.
@@ -533,7 +537,7 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
         ) \
         SELECT p.key, p.student_id, coalesce(sp.name_ar, sp.name_latin, ''), p.payer, coalesce(pp.name_ar, pp.name_latin, ''), \
                coalesce(grp.label, ''), p.period_month, p.next_due, p.adjusted, p.paid, p.outstanding, p.overdue, p.status, \
-               p.charges, p.total, p.all_outstanding, p.all_overdue, p.description \
+               p.charges, p.total, p.all_outstanding, p.all_overdue, p.description, rc.id \
           FROM page p \
           JOIN students s ON s.id = p.student_id JOIN persons sp ON sp.id = s.person_id \
           JOIN guardians g ON g.id = p.payer JOIN persons pp ON pp.id = g.person_id \
@@ -543,6 +547,14 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
                 WHERE e.student_id = p.student_id AND e.starts_on <= coalesce(p.next_due, p.period_month, $1) \
                   AND (e.ends_on IS NULL OR coalesce(p.next_due, p.period_month, $1) < e.ends_on) \
                 ORDER BY (gr.id = fs.group_id) DESC NULLS LAST, gr.label, gr.id LIMIT 1) grp ON true \
+          LEFT JOIN LATERAL ( \
+               SELECT r.id FROM payment_allocations pa \
+                 JOIN receipt_lines rl ON rl.allocation_id = pa.id \
+                 JOIN receipts r ON r.id = rl.receipt_id \
+                 JOIN payments py ON py.id = pa.payment_id \
+                WHERE NOT $7 AND pa.charge_id = p.key AND pa.amount > 0 \
+                  AND NOT EXISTS (SELECT FROM payments rev WHERE rev.reverses_id = py.id) \
+                ORDER BY py.received_on DESC, py.created_at DESC, r.number DESC LIMIT 1) rc ON true \
          ORDER BY p.overdue DESC, p.key, p.payer";
     let (after_overdue, after_key, after_payer) = match f.after {
         Some((o, k, p)) => (Some(o), Some(k), Some(p)),
@@ -592,6 +604,7 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
             status: r.get(12),
             charges: r.get(13),
             description: r.get(17),
+            receipt_id: r.get(18),
         })
         .collect();
     if rows.len() > FOLLOW_UP_PAGE {
@@ -610,6 +623,7 @@ pub struct Reconciled {
     pub received_on: NaiveDate,
     pub reference: Option<String>,
     pub amount: i64,
+    pub receipt: Option<(Uuid, i64)>,
 }
 
 /// Cash or transfers received in a range (FR-015, research R10).
@@ -626,8 +640,10 @@ pub async fn reconciliation(tx: &impl GenericClient, from: NaiveDate, to: NaiveD
         "SELECT p.method::text, sum({SIGNED})::bigint, \
                 json_agg(json_build_object('id', p.id, 'payer', p.payer_guardian_id, \
                     'name', coalesce(pp.name_ar, pp.name_latin, ''), 'kind', p.kind::text, 'on', p.received_on, \
-                    'ref', p.reference, 'amount', {SIGNED}) ORDER BY p.received_on, p.created_at, p.id) \
+                    'ref', p.reference, 'amount', {SIGNED}, 'receipt_id', rc.id, 'receipt_number', rc.number) \
+                    ORDER BY p.received_on, p.created_at, p.id) \
            FROM payments p JOIN guardians g ON g.id = p.payer_guardian_id JOIN persons pp ON pp.id = g.person_id \
+           LEFT JOIN LATERAL (SELECT id, number FROM receipts WHERE payment_id = p.id ORDER BY number LIMIT 1) rc ON true \
           WHERE p.received_on >= $1 AND p.received_on <= $2 \
           GROUP BY p.method ORDER BY p.method"
     );
@@ -641,6 +657,10 @@ pub async fn reconciliation(tx: &impl GenericClient, from: NaiveDate, to: NaiveD
                 .into_iter()
                 .flatten()
                 .filter_map(|v| {
+                    let receipt = v["receipt_id"]
+                        .as_str()
+                        .and_then(|s| s.parse().ok())
+                        .zip(v["receipt_number"].as_i64());
                     Some(Reconciled {
                         id: v["id"].as_str()?.parse().ok()?,
                         payer_guardian_id: v["payer"].as_str()?.parse().ok()?,
@@ -649,6 +669,7 @@ pub async fn reconciliation(tx: &impl GenericClient, from: NaiveDate, to: NaiveD
                         received_on: v["on"].as_str()?.parse().ok()?,
                         reference: v["ref"].as_str().map(str::to_string),
                         amount: v["amount"].as_i64()?,
+                        receipt,
                     })
                 })
                 .collect();

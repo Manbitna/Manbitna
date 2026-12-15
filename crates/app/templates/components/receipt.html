@@ -7,78 +7,50 @@
 {% import "components/brand.html" as brand %}
 
 {% macro receipt(v) %}
-<article class="doc doc-receipt" data-kind="receipt" data-size="a5l" lang="{{ v.lang }}" dir="{{ v.dir }}" aria-label="{{ v.title }}" data-testid="receipt">
+{% for s in v.sheets %}
+<article class="doc doc-receipt" data-kind="receipt" data-size="receipts" lang="{{ v.lang }}" dir="{{ v.dir }}" aria-label="{{ v.title }}" data-testid="receipt-sheet"{% if s.is_credit %} data-credit="true"{% endif %}>
   <header class="receipt-head">
     <div class="receipt-school">
       <p class="receipt-school-name"><bdi>{{ v.school_name }}</bdi></p>
-      {% if !v.legal.is_empty() %}
-      <ul class="receipt-legal">{% for d in v.legal %}<li><span class="doc-contact-label">{{ d.label }}</span> <bdi class="ltr">{{ d.value }}</bdi></li>{% endfor %}</ul>
-      {% endif %}
     </div>
     <div class="receipt-mark">
-      {% if !v.logo_url.is_empty() %}{% call brand::mark("logo", 48, "", v.logo_url) %}{% endcall %}{% endif %}
+      <span class="receipt-logo-frame">{% if !v.logo_url.is_empty() %}{% call brand::mark("logo", 48, "", v.logo_url) %}{% endcall %}{% else %}{% call brand::mark("school", 40) %}{% endcall %}{% endif %}</span>
       {% if !v.address.is_empty() %}<p class="receipt-address">{{ v.address }}</p>{% endif %}
-      {% if !v.contact.is_empty() %}
-      <ul class="doc-contact">{% for d in v.contact %}<li><span class="doc-contact-label">{{ d.label }}</span> <bdi class="ltr">{{ d.value }}</bdi></li>{% endfor %}</ul>
-      {% endif %}
     </div>
     <div class="receipt-id">
-      <p class="doc-number"><span class="doc-number-label">{{ v.number_label }}</span> <bdi class="ltr" data-testid="receipt-number">{{ v.number }}</bdi></p>
+      <p class="doc-number"><span class="doc-number-label">{{ v.number_label }}</span><bdi class="ltr receipt-num-val" data-testid="receipt-number">{{ s.number }}</bdi></p>
       {% for m in v.marks %}<p class="doc-reprint" data-testid="receipt-mark">{{ m }}</p>{% endfor %}
       {% if !v.replaced_by.is_empty() %}<p class="receipt-replaced">{{ v.replaced_by }}</p>{% endif %}
     </div>
   </header>
 
+  <div class="receipt-rule" aria-hidden="true"><span class="receipt-diamond"></span></div>
+
   <dl class="receipt-people">
-    {% if v.single %}
-    {% for l in v.lines %}
-    <div class="receipt-row"><dt>{{ v.pupil_label }}</dt><dd data-testid="receipt-pupil"><bdi>{{ l.pupil }}</bdi></dd></div>
-    {% if !l.group.is_empty() %}<div class="receipt-row"><dt>{{ v.group_label }}</dt><dd data-testid="receipt-group"><bdi>{{ l.group }}</bdi></dd></div>{% endif %}
-    {% endfor %}
+    {% if !s.pupil.is_empty() %}
+    <div class="receipt-pair">
+      <div class="receipt-field"><dt>{{ v.pupil_label }}</dt><dd data-testid="receipt-pupil"><bdi>{{ s.pupil }}</bdi></dd></div>
+      {% if !s.group.is_empty() %}<div class="receipt-field receipt-field-group"><dt>{{ v.group_label }}</dt><dd data-testid="receipt-group"><bdi>{{ s.group }}</bdi></dd></div>{% endif %}
+    </div>
     {% endif %}
-    <div class="receipt-row"><dt>{{ v.received_from_label }}</dt><dd data-testid="receipt-payer"><bdi>{{ v.payer }}</bdi></dd></div>
+    <div class="receipt-field"><dt>{{ v.received_from_label }}</dt><dd data-testid="receipt-payer"><bdi>{{ v.payer }}</bdi></dd></div>
   </dl>
 
-  {% if v.single %}
-  {% for l in v.lines %}
-  <section class="receipt-pay" aria-label="{{ v.caption }}">
-    <p class="receipt-charge" data-testid="receipt-charge">{{ l.charge }}</p>
-    <p class="receipt-amount"><span class="receipt-amount-label">{{ v.amount_label }}</span> <bdi class="ltr" data-testid="receipt-amount">{{ v.amount }}</bdi></p>
+  <section class="receipt-pay" aria-label="{{ v.caption }}"{% if s.is_credit %} data-testid="receipt-credit"{% endif %}>
+    <p class="receipt-charge" data-testid="receipt-charge">{{ s.charge }}</p>
+    <p class="receipt-amount"><span class="receipt-amount-label">{{ v.amount_label }}</span> <bdi class="receipt-amount-val" data-testid="receipt-amount">{{ s.amount }}</bdi></p>
   </section>
-  {% endfor %}
-  {% else %}
-  <table class="doc-table receipt-table">
-    <caption class="visually-hidden">{{ v.caption }}</caption>
-    <thead><tr class="receipt-cont"><th colspan="3" scope="colgroup"><span class="doc-number-label">{{ v.number_label }}</span> <bdi class="ltr">{{ v.number }}</bdi></th></tr><tr><th scope="col">{{ v.col_pupil }}</th><th scope="col">{{ v.col_charge }}</th><th scope="col" class="is-num">{{ v.col_amount }}</th></tr></thead>
-    <tbody>
-      {% for l in v.lines %}
-      <tr>
-        <td><bdi>{{ l.pupil }}</bdi>{% if !l.group.is_empty() %}<br><span class="receipt-sub"><bdi>{{ l.group }}</bdi></span>{% endif %}</td>
-        <td>{{ l.charge }}</td>
-        <td class="is-num"><bdi class="ltr">{{ l.amount }}</bdi></td>
-      </tr>
-      {% endfor %}
-      {% if !v.credit.is_empty() %}
-      <tr data-testid="receipt-credit"><td colspan="2">{{ v.credit_label }}</td><td class="is-num"><bdi class="ltr">{{ v.credit }}</bdi></td></tr>
-      {% endif %}
-    </tbody>
-    <tfoot>
-      <tr class="doc-grand"><th scope="row" colspan="2">{{ v.amount_label }}</th><td class="is-num"><bdi class="ltr" data-testid="receipt-amount">{{ v.amount }}</bdi></td></tr>
-    </tfoot>
-  </table>
-  {% endif %}
 
-  {% if !v.words.is_empty() %}
-  <p class="receipt-words"><span class="receipt-words-label">{{ v.words_label }}</span> <span data-testid="receipt-words">{{ v.words }}</span></p>
+  {% if !s.words.is_empty() %}
+  <div class="receipt-words"><span class="receipt-words-label">{{ v.words_label }}</span><span class="receipt-words-val" data-testid="receipt-words">{{ s.words }}</span></div>
   {% endif %}
 
   <footer class="receipt-foot">
-    <dl class="receipt-people receipt-when">
-      <div class="receipt-row"><dt>{{ v.date_label }}</dt><dd data-testid="receipt-date"><bdi>{{ v.date }}</bdi></dd></div>
-      <div class="receipt-row"><dt>{{ v.method_label }}</dt><dd>{{ v.method }}{% if !v.reference.is_empty() %} · <bdi class="ltr">{{ v.reference }}</bdi>{% endif %}</dd></div>
-    </dl>
-    <div class="receipt-sign"><span>{{ v.signature_label }}</span></div>
+    <div class="receipt-meta"><span class="receipt-meta-label">{{ v.date_label }}</span> <strong data-testid="receipt-date"><bdi>{{ v.date }}</bdi></strong></div>
+    <div class="receipt-meta receipt-meta-mid"><span class="receipt-meta-label">{{ v.method_label }}</span> <strong>{{ v.method }}{% if !v.reference.is_empty() %} · <bdi class="ltr">{{ v.reference }}</bdi>{% endif %}</strong></div>
+    <div class="receipt-sign"><span>{{ v.signature_label }}</span><span class="receipt-sign-line" aria-hidden="true"></span></div>
     <p class="doc-endorsement">{% call brand::mark("manbitna", 16) %}{% endcall %}<span>{{ v.endorsement }}</span></p>
   </footer>
 </article>
+{% endfor %}
 {% endmacro %}

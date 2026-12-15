@@ -28,6 +28,25 @@ pub struct LineView {
     pub amount: String,
 }
 
+/// One printable A5 landscape sheet: one per student (plus one for unapplied credit if any),
+/// always following the approved single-student receipt design.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SheetView {
+    /// Empty for an unapplied-credit sheet.
+    pub pupil: String,
+    /// Empty when the group is unknown or for an unapplied-credit sheet.
+    pub group: String,
+    /// «حقوق التمدرس لشهر نوفمبر 2026», combined charges for the student, or unapplied credit label.
+    pub charge: String,
+    pub amount: String,
+    /// Empty when the language or currency has no words.
+    pub words: String,
+    /// Receipt number for this sheet (with `1/2`, `2/2` suffix when a payment prints multiple sheets).
+    pub number: String,
+    /// True for an unapplied-credit sheet.
+    pub is_credit: bool,
+}
+
 /// What the receipt page prints. Every value is formatted for the receipt's own language and digits.
 #[derive(Clone, Debug, Default)]
 pub struct ReceiptView {
@@ -52,6 +71,8 @@ pub struct ReceiptView {
     /// One pupil, one charge, no credit: the layout of the approved sample.
     pub single: bool,
     pub lines: Vec<LineView>,
+    /// One approved A5 landscape sheet per student (and one for unapplied credit when > 0).
+    pub sheets: Vec<SheetView>,
     pub col_pupil: String,
     pub col_charge: String,
     pub col_amount: String,
@@ -106,7 +127,12 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
     as_issued.currency = currency.clone();
     as_issued.currency_minor_units = i16::from(minor_units);
     let fmt = SchoolFormat::new(&as_issued, tr);
-    let money = |v: i64| lrm_after_digit_groups(&amount_text(v, minor_units, digits, &currency, &tr));
+    let scale = 10i64.pow(u32::from(minor_units));
+    let money = |v: i64| {
+        // Whole amounts print without trailing `.00` (e.g. «8 500 د.ج»); fractional amounts keep their decimals.
+        let (val, units) = if minor_units > 0 && v % scale == 0 { (v / scale, 0) } else { (v, minor_units) };
+        lrm_after_digit_groups(&amount_text(val, units, digits, &currency, &tr))
+    };
 
     let name_ar = text(id, "name_ar");
     let name_latin = text(id, "name_latin");
@@ -139,6 +165,15 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
         }
     }
 
+    let format_words = |amt: i64| -> String {
+        if lang == Lang::Ar {
+            amount_in_words(amt, minor_units, &currency)
+                .map(|w| tr.t_args("receipt-words-phrase", &Args::new().str("words", &w)))
+                .unwrap_or_default()
+        } else {
+            String::new()
+        }
+    };
     let lines: Vec<LineView> = r
         .lines
         .iter()
@@ -150,7 +185,33 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
         })
         .collect();
     let number = lrm_after_digit_groups(&format_padded(r.number as u64, 4, digits));
-    let words = if lang == Lang::Ar { amount_in_words(r.amount, minor_units, &currency).unwrap_or_default() } else { String::new() };
+    let words = format_words(r.amount);
+
+    let mut sheets = Vec::new();
+    if !r.lines.is_empty() {
+        let pupil = r.lines[0].student_name.clone();
+        let group = r.lines.iter().find_map(|l| l.group_name.clone()).unwrap_or_default();
+        let charge = r.lines.iter().map(|l| charge_text(l, &fmt, &tr)).collect::<Vec<_>>().join(" · ");
+        sheets.push(SheetView {
+            pupil,
+            group,
+            charge,
+            amount: money(r.amount),
+            words: words.clone(),
+            number: number.clone(),
+            is_credit: false,
+        });
+    } else {
+        sheets.push(SheetView {
+            pupil: String::new(),
+            group: String::new(),
+            charge: tr.t("receipt-credit"),
+            amount: money(r.amount),
+            words: words.clone(),
+            number: number.clone(),
+            is_credit: true,
+        });
+    }
     ReceiptView {
         lang: lang.code(),
         dir: lang.dir(),
@@ -170,6 +231,7 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
         payer: r.payer_name.clone(),
         single: lines.len() == 1 && r.credit_amount == 0,
         lines,
+        sheets,
         col_pupil: tr.t("receipt-col-pupil"),
         col_charge: tr.t("receipt-col-charge"),
         col_amount: tr.t("receipt-col-amount"),
@@ -267,8 +329,8 @@ mod tests {
         assert_eq!(v.lines[0].charge, "حقوق التمدرس لشهر نوفمبر 2026");
         assert_eq!(v.lines[0].pupil, "أمين بن علي");
         assert_eq!(v.lines[0].group, "البراعم 2");
-        assert_eq!(v.words, "ثمانية آلاف وخمسمائة دينار جزائري");
-        assert!(v.amount.contains("8") && v.amount.contains("500"), "{}", v.amount);
+        assert_eq!(v.words, "ثمانية آلاف وخمسمائة دينار جزائري فقط لا غير");
+        assert!(v.amount.contains('8') && v.amount.contains("500") && !v.amount.contains(".00"), "{}", v.amount);
         assert_eq!(v.date, "3 ديسمبر 2026");
         assert_eq!(v.number, "0007");
         assert!(v.marks.is_empty() && v.credit.is_empty());
@@ -322,7 +384,7 @@ mod tests {
         assert_eq!(v.lines.len(), 2);
         assert_eq!(v.lines[1].group, "", "an unknown group is left out");
         assert!(!v.credit.is_empty());
-        assert_eq!(v.words, "تسعة آلاف دينار جزائري");
+        assert_eq!(v.words, "تسعة آلاف دينار جزائري فقط لا غير");
     }
 
     #[test]
