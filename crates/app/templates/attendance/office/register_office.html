@@ -79,7 +79,7 @@
 
 {% else if state == "writable" %}
 {% if !roster.is_empty() %}{{ att::progress(progress.marked, progress.of_total, progress.rest, progress.cells, progress.counts) }}{% endif %}
-<p class="of-foot" data-testid="register-counts">{% for c in counts %}{% if c.kind != "unmarked" %}<span data-count="{{ c.kind }}" data-value="{{ c.value }}">{{ content::status(c.kind, c.label, "", c.formatted) }}</span> {% endif %}{% endfor %}</p>
+<p class="of-pad" data-testid="register-counts">{% for c in counts %}{% if c.kind != "unmarked" %}<span data-count="{{ c.kind }}" data-value="{{ c.value }}">{{ content::status(c.kind, c.label, "", c.formatted) }}</span> {% endif %}{% endfor %}</p>
 {% if !undo_ids.is_empty() %}
 <form method="post" action="{{ clear_url }}" class="att-row" data-testid="undo-mark-remaining-form">
   <input type="hidden" name="student_ids" value="{{ undo_ids }}">

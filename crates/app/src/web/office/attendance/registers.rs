@@ -180,6 +180,84 @@ struct PupilContactRow {
 }
 
 #[derive(Template)]
+#[template(path = "attendance/office/session_state.html")]
+struct SessionStatePage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    sub: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    back_label: String,
+    cancelled: bool,
+    cancel_text: String,
+    teacher_name: String,
+    room_name: String,
+    scan_note: String,
+    change_href: String,
+}
+
+/// The page of a cancelled or not yet open session: the same facts as the register, no attendance actions
+/// (feature 027 FR-008).
+async fn render_unavailable(req: &db::context::Request<'_>, auth: &Auth, session_id: Uuid, cancelled: bool, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
+    let internal = |e: db::Error| auth.internal(e);
+    let v = db::timetable::reads::office_session(&req.tx, session_id).await.map_err(internal)?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let state = db::sessions::state(&req.tx, session_id, false).await.map_err(internal)?;
+    let scan = db::check_in::session_scan(req, session_id, now).await.map_err(internal)?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let slug = &req.actor.school.slug;
+    let root = school_path(slug, format_args!("/{}", req.actor.role.as_str()));
+    let title = tr.t_args("session-title", &i18n::Args::new().str("group", v.group_label.clone()));
+    let time_range = fmt.digits(&format!("{}\u{2013}{}", v.start.format("%H:%M"), v.end.format("%H:%M")));
+    let sub = format!("{}\u{3000}\u{2022}\u{3000}\u{2066}{time_range}\u{2069}", fmt.date(v.date));
+    let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    let ret = auth.return_to(slug);
+    let shell = match &ret {
+        Some(r) => shell.at(&r.nav_path),
+        None => shell,
+    };
+    let back_href = match &ret {
+        Some(r) => format!("{}#row-{session_id}", r.href),
+        None => format!("{root}/registers/outstanding"),
+    };
+    let reason = match v.cancel_reason.as_deref() {
+        Some("holiday" | "closure") => v.holiday_label.clone().unwrap_or_default(),
+        Some(r) => tr.t(&format!("session-cancel-reason-{r}")),
+        None => String::new(),
+    };
+    let cancel_text = [reason, v.cancel_note.clone().unwrap_or_default()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
+    let scan_note = scan.filter(|_| !cancelled).map(|sc| tr.t_args("session-scan-opens", &i18n::Args::new().str("time", fmt.time(sc.opens_at)))).unwrap_or_default();
+    let change_base = format!("{root}/sessions/{session_id}/change");
+    let change_href = if state.as_ref().is_some_and(|s| s.editable()) {
+        match auth.return_to(slug) {
+            Some(r) => crate::page::with_return(&change_base, &r.href),
+            None => change_base,
+        }
+    } else {
+        String::new()
+    };
+    let page = SessionStatePage {
+        layout,
+        tr,
+        shell,
+        title,
+        sub,
+        no_actions: Vec::new(),
+        back_href,
+        back_label: tr.t(ret.as_ref().map_or("action-back", |r| r.label_key)),
+        cancelled,
+        cancel_text,
+        teacher_name: v.teacher_name.unwrap_or_else(|| tr.t("session-no-teacher")),
+        room_name: v.room_name.unwrap_or_else(|| tr.t("session-no-room")),
+        scan_note,
+        change_href,
+    };
+    Ok(crate::web::no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+#[derive(Template)]
 #[template(path = "attendance/office/pupil_attendance.html")]
 struct PupilAttendancePage {
     layout: Layout,
@@ -211,9 +289,13 @@ async fn show_register(
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let now = now_utc(&config);
-    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
-        .await
-        .map_err(|r| map_register_refusal(r, &auth))?;
+    let view = match registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now).await {
+        Ok(view) => view,
+        // A cancelled or not yet open session still has its page: facts, reason and the way to manage it.
+        Err(registers::Refusal::SessionCancelled) => return render_unavailable(&req, &auth, session_id, true, now).await,
+        Err(registers::Refusal::SessionInFuture) => return render_unavailable(&req, &auth, session_id, false, now).await,
+        Err(r) => return Err(map_register_refusal(r, &auth)),
+    };
     let tr = crate::page::translator_for_actor(&req.actor);
     // The ids "mark the rest" just marked, so "undo" can clear exactly those (027 FR-011).
     let undo_ids: String = query.get("undo").map(|u| u.chars().filter(|c| c.is_ascii_hexdigit() || matches!(c, '-' | ',')).collect()).unwrap_or_default();

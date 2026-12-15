@@ -96,6 +96,8 @@ pub struct SubjectWeekPage {
     /// The subject is no longer active today: archived group or room, ended stint, not enrolled.
     pub inactive: bool,
     pub empty: bool,
+    /// A group's week that holds today has no class today (027 FR-006).
+    pub today_empty: bool,
     pub grid: WeekGrid,
 }
 
@@ -176,7 +178,7 @@ impl LinkSet {
 
     /// The links of one cell on `subject`'s week starting `week`: each subject link opens the same week
     /// (FR-002), and the subject's own kind is not repeated (FR-008).
-    pub fn cell(&self, subject: Subject, v: &SessionView, week: chrono::NaiveDate) -> CellLinks {
+    pub fn cell(&self, subject: Subject, v: &SessionView, week: chrono::NaiveDate, ret: &str) -> CellLinks {
         let mut links = SubjectLinks {
             group: self.group(v.group_id, week),
             teacher: v.teacher_id.map_or(Name::Plain, |id| self.office_link(format_args!("staff/{id}/timetable"), week)),
@@ -188,10 +190,9 @@ impl LinkSet {
             Subject::Room(_) => links.room = Name::Hidden,
             Subject::Student(_) => {}
         }
-        let primary = if self.office && v.editable {
-            format!("{}/office/sessions/{}/change", self.root, v.id)
-        } else if v.teacher_id.is_some_and(|id| self.own_staff.contains(&id)) {
-            format!("{}/sessions/{}/register", self.root, v.id)
+        // 027 FR-007: the office opens the one dated session page, coming back to this week.
+        let primary = if self.office || v.teacher_id.is_some_and(|id| self.own_staff.contains(&id)) {
+            crate::page::with_return(&format!("{}/sessions/{}/register", self.root, v.id), ret)
         } else {
             String::new()
         };
@@ -276,11 +277,13 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, query
     // A student's two groups can meet at once (US1 scenario 3); a group, teacher or room clash is the
     // timetable editor's to show.
     let overlapping = if matches!(subject, Subject::Student(_)) { schedule::overlaps(&views) } else { HashSet::new() };
+    let here = format!("{page_base}{}week={}", if page_base.contains('?') { '&' } else { '?' }, w.from);
+    let today_empty = matches!(subject, Subject::Group(_)) && (w.from..=w.to).contains(&w.today) && !views.iter().any(|v| v.date == w.today && !v.is_holiday());
     let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &page_base, tr, &fmt, |v| CellLinks {
         overlap: overlapping.contains(&v.id),
-        ..links.cell(subject, v, w.from)
+        ..links.cell(subject, v, w.from, &here)
     });
-    let page = SubjectWeekPage { layout, tr, shell, title, subtitle, no_actions: Vec::new(), back_href, versions, inactive: !heading.active, empty, grid };
+    let page = SubjectWeekPage { layout, tr, shell, title, subtitle, no_actions: Vec::new(), back_href, versions, inactive: !heading.active, empty, today_empty, grid };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 

@@ -3232,3 +3232,17 @@ scan-recent-title-class = Derniers scans
 scan-class-progress = Présence enregistrée pour { $marked } sur { $total }
 scan-next-ready = Prêt pour la carte suivante
 scan-choose-body = Rien n’est encore enregistré. Choisissez une séance.
+
+# session dialog (feature 027)
+session-stale = La séance a changé depuis l'ouverture de cette page. Vérifiez son état actuel puis réessayez.
+session-apply-note = Le changement s'applique à cette séance seule, pas à l'emploi du temps, et reste consigné avec son motif.
+session-apply-confirm = Confirmer le changement
+session-changed-notice = Le changement a été appliqué à la séance.
+
+# group week (feature 027)
+subject-week-no-class-today = Pas de séance aujourd'hui pour ce groupe. Choisissez une séance de la semaine pour ouvrir son détail et son registre.
+
+# session state (feature 027)
+session-upcoming-title = La séance n'a pas commencé
+session-no-teacher = Sans enseignant
+session-no-room = Sans salle

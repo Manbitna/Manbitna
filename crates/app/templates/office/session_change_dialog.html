@@ -13,11 +13,13 @@
 {% import "schedule/_session_row.html" as sr %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+<div class="of-page">
+{{ nav::page_header(title, no_actions, "", "") }}
+<a class="of-back" data-testid="return-link" href="{{ back_href }}"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-right"/></svg><span>{{ tr.t("action-back") }}</span></a>
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
 {% if let Some(r) = session %}
-<section class="stack" aria-labelledby="chg-session-h" data-testid="change-session">
+<section class="of-panel of-pad stack" aria-labelledby="chg-session-h" data-testid="change-session">
   <h2 class="t-heading" id="chg-session-h">{{ session_label }}</h2>
   <ul class="sched-rows">{% call sr::row(r, "", true) %}{% endcall %}</ul>
 </section>
@@ -26,9 +28,10 @@
 {% if no_kinds %}
 {{ fb::banner("warning", tr.t("problem-session-not-editable")) }}
 {% else %}
-<section class="stack" aria-labelledby="chg-form-h" data-testid="change-form">
+<section class="of-panel of-pad stack" aria-labelledby="chg-form-h" data-testid="change-form">
   <h2 class="t-heading" id="chg-form-h">{{ form_title }}</h2>
   <form method="post" action="{{ form.action }}" class="stack" novalidate>
+    {% if can_apply %}<input type="hidden" name="seen" value="{{ seen }}">{% endif %}
     {% if adding %}
     <input type="hidden" name="kind" value="add">
     {% call inputs::select("group_id", tr.t("changes-field-group"), groups, form.v("group_id"), "", form.e("group_id"), true) %}{% endcall %}
@@ -45,8 +48,11 @@
     {% call inputs::select("teacher_id", tr.t("changes-field-teacher"), teachers, form.v("teacher_id"), tr.t("changes-help-teacher"), form.e("teacher_id")) %}{% endcall %}
     {% endif %}
     {% call inputs::textarea("reason", tr.t("field-reason-required"), 500, form.v("reason"), tr.t("sched-reason-hint"), form.e("reason"), true) %}{% endcall %}
-    {% call actions::button(tr.t("changes-draft-action"), "primary", "submit") %}{% endcall %}
+    {% if can_apply %}<p class="t-small" data-testid="apply-note">{{ tr.t("session-apply-note") }}</p>
+    {% call actions::button(tr.t("session-apply-confirm"), "primary", "submit") %}{% endcall %}
+    <button class="btn" data-variant="secondary" type="submit" formaction="{{ draft_action }}" data-testid="btn-save-draft">{{ tr.t("changes-draft-action") }}</button>{% else %}{% call actions::button(tr.t("changes-draft-action"), "primary", "submit") %}{% endcall %}{% endif %}
   </form>
 </section>
 {% endif %}
+</div>
 {% endblock %}

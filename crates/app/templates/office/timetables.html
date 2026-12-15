@@ -4,7 +4,6 @@
 {% import "components/actions.html" as actions %}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
-{% import "components/week_grid.html" as wg %}
 {% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 <header class="band lattice">
@@ -48,10 +47,7 @@
     <p class="tt-index-facts"><bdi>{{ v.count }}</bdi></p>
     <p><a class="btn" data-variant="secondary" href="{{ v.href }}">{{ tr.t("tt-full") }}</a></p>
   {% endfor %}
-  {% if let Some(g) = grid %}
-    <div class="tt-index-preview">{% call wg::week_grid(g) %}{% endcall %}</div>
-    <p class="t-small">{{ tr.t("tt-reference-week") }}</p>
-  {% else %}<p class="tt-index-empty">{{ tr.t("tt-no-current") }}{% if manage %} <a class="link" href="#prepare-sheet" data-sheet-open="prepare-sheet">{{ tr.t("tt-prepare") }}</a>{% endif %}</p>{% endif %}
+  {% if current.is_empty() %}<p class="tt-index-empty">{{ tr.t("tt-no-current") }}{% if manage %} <a class="link" href="#prepare-sheet" data-sheet-open="prepare-sheet">{{ tr.t("tt-prepare") }}</a>{% endif %}</p>{% endif %}
 </section>
 
 <section class="stack" aria-labelledby="tt-draft-h" data-testid="tt-drafts">

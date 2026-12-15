@@ -225,7 +225,6 @@ struct View {
     offer_assign: bool,
     /// A slot to change, or the sheet to open for a refused add.
     sheet_open: bool,
-    selected_day: Option<String>,
 }
 
 /// The weekday's name and a time, for a line about a slot.
@@ -340,7 +339,6 @@ struct ListPage {
     kinds: Vec<Choice>,
     sources: Vec<Choice>,
     publications_href: String,
-    grid: Option<WeekGrid>,
     overview: Overview,
     groups_href: String,
     periods: Vec<PeriodYear>,
@@ -405,36 +403,6 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         }
         periods.last_mut().expect("year inserted").rows.push(v);
     }
-    let grid = if let Some(source) = source {
-        use chrono::Datelike;
-        let (from, to) = (week_from, week_to);
-        let calendar = db::timetable::reads::week_calendar(req, db::timetable::reads::CalendarViewer::Office, from, to, None).await.map_err(db_problem(auth))?;
-        let week_slots = crate::timetable::project_week(&rows, None, &slots, &calendar, from, None).into_iter().map(|(_, s)| s).collect();
-        let editor = Editor { row: source.clone(), slots: week_slots, check: Default::default(), today, groups: Vec::new(), teachers: Vec::new(), rooms: Vec::new(), week_order: WeekGrid::weekdays(&actor.school.weekend_days) };
-        let mut g = grid_of(tr, &fmt, actor, &editor, None, false);
-        g.selected_day = WeekGrid::selected(view.selected_day.as_deref(), today.weekday().number_from_monday() as i16);
-        for (d, meta) in g.days.iter_mut().zip(calendar.iter()) {
-            d.href = format!("{}?day={}", list_path(actor), d.weekday);
-            if !meta.exceptions.is_empty() {
-                d.reason = meta
-                    .exceptions
-                    .iter()
-                    .map(|e| match &e.programme {
-                        Some(p) => tr.t_args("wg-partial-closure", &Args::new().str("name", e.name.clone()).str("programme", p.clone())),
-                        None => e.name.clone(),
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" · ");
-                d.shade = Some(crate::ui::DayShade::Closure { name: d.reason.clone(), programmes: Vec::new() });
-            } else if meta.teaching {
-                d.shade = None;
-                d.reason.clear();
-            }
-        }
-        Some(g)
-    } else {
-        None
-    };
     let overview = build_overview(req, tr, &fmt, actor, today, week_from, week_to, view.pick.as_deref()).await.map_err(db_problem(auth))?;
     let create = FormView::new(
         "create",
@@ -474,7 +442,6 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         kinds,
         sources,
         publications_href: format!("{}/publications", office_root(actor)),
-        grid,
         overview,
         groups_href: format!("{}/groups", office_root(actor)),
         periods,
@@ -489,7 +456,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
 async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
     let tr = crate::page::translator_for_actor(&req.actor);
-    let view = View { notice: notice_text(tr, &query), selected_day: query.get("day").cloned(), pick: query.get("pick").cloned(), ..View::default() };
+    let view = View { notice: notice_text(tr, &query), pick: query.get("pick").cloned(), ..View::default() };
     let page = build_list(&req, &auth, &view).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -638,7 +605,9 @@ fn occupied_intervals(spans: &mut [(chrono::NaiveTime, chrono::NaiveTime)]) -> V
 
 #[allow(clippy::too_many_arguments)]
 async fn build_overview(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, actor: &Actor, today: chrono::NaiveDate, from: chrono::NaiveDate, to: chrono::NaiveDate, pick: Option<&str>) -> db::Result<Overview> {
-    let sessions = db::timetable::reads::office_sessions(&req.tx, from, to, &db::timetable::reads::Filter::default()).await?;
+    let mut sessions = db::timetable::reads::office_sessions(&req.tx, from, to, &db::timetable::reads::Filter::default()).await?;
+    // A holiday or closure is a shaded day, not a lesson (the week grid drops these rows too).
+    sessions.retain(|v| !v.is_holiday());
     let calendar = db::timetable::reads::week_calendar(req, db::timetable::reads::CalendarViewer::Office, from, to, None).await?;
     let root = office_root(actor);
     let here = list_path(actor);

@@ -61,6 +61,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{o}/sessions/{{id}}"), get(detail))
         .route(&format!("{o}/sessions/{{id}}/change"), get(change_form))
         .route(&format!("{o}/sessions/{{id}}/changes"), axum::routing::post(draft_change))
+        .route(&format!("{o}/sessions/{{id}}/apply"), axum::routing::post(apply))
 }
 
 #[derive(Template)]
@@ -83,7 +84,7 @@ async fn week(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let w = crate::web::teacher::schedule::window(actor, tr, today, query.get("week").map(String::as_str), &base);
     let views = db::timetable::reads::office_sessions(&req.tx, w.from, w.to, &Filter::default()).await.map_err(|e| auth.internal(e))?;
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Office, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
-    let grid = schedule::week_grid_with_holidays(&views, &calendar, w.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| format!("{root}/sessions/{}", v.id).into(), true);
+    let grid = schedule::week_grid_with_holidays(&views, &calendar, w.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| crate::page::with_return(&school_path(&actor.school.slug, format_args!("/{}/sessions/{}/register", actor.role.as_str(), v.id)), &format!("{base}?week={}", w.from)).into(), true);
     let page = SessionsWeekPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/sessions"), ops_tabs: super::daily_ops_tabs(actor, tr, "sessions"), grid };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -365,6 +366,11 @@ struct DialogPage {
     groups: Vec<Choice>,
     teachers: Vec<Choice>,
     rooms: Vec<Choice>,
+    /// What the page showed when it opened: a write against another state is refused (FR-009).
+    seen: String,
+    can_apply: bool,
+    /// Where "save as a draft" posts, to be published with other changes in one go.
+    draft_action: String,
 }
 
 /// The kinds a session can be given now: the three field changes only while it has not started, a cancel
@@ -422,7 +428,9 @@ async fn build_dialog(
         ("session_date", String::new()),
         ("reason", String::new()),
     ];
+    let can_apply = session_id.is_some() && crate::page::may(actor, Action::PublishChanges);
     let action = match session_id {
+        Some(id) if can_apply => format!("{root}/sessions/{id}/apply"),
         Some(id) => format!("{root}/sessions/{id}/changes"),
         None => format!("{root}/sessions/new"),
     };
@@ -442,8 +450,11 @@ async fn build_dialog(
         shell,
         title: title.clone(),
         no_actions: Vec::new(),
-        back_href: format!("{root}/sessions"),
+        back_href: session_id.map_or_else(|| format!("{root}/sessions"), |id| school_path(&actor.school.slug, format_args!("/{}/sessions/{id}/register", actor.role.as_str()))),
         problem,
+        draft_action: session_id.map(|id| format!("{root}/sessions/{id}/changes")).unwrap_or_default(),
+        seen: view.as_ref().map(seen_of).unwrap_or_default(),
+        can_apply,
         session_label: view.as_ref().map(|v| format!("{} · {}", fmt.date(v.date), v.group_label)).unwrap_or_default(),
         session: row,
         no_kinds: !adding && kinds.is_empty(),
@@ -456,6 +467,63 @@ async fn build_dialog(
         teachers: choices.teachers,
         rooms: choices.rooms,
     })
+}
+
+/// The state of a session as the dialog saw it: another change or a cancellation in between makes the page stale.
+fn seen_of(v: &SessionView) -> String {
+    format!("{}|{:?}|{:?}|{}|{}", v.status, v.room_id, v.teacher_id, v.start, v.end)
+}
+
+/// Drafts and publishes one change in one transaction (FR-009): the clash, availability and authority checks of
+/// the publication run now, and a refusal keeps nothing. A page opened before another change is refused.
+async fn apply(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(queue): Extension<crate::jobs::TimetableQueue>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = id_of(&params, "id", &auth)?;
+    let form = Form::parse(&body);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManageSessionChanges)?;
+    allow(&auth, &req.actor, Action::PublishChanges)?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let now = (config.now_ms)();
+    let done_to = crate::web::teacher::attendance::registers::register_path(&auth, &req.actor, session_id, "?notice=session-changed-notice");
+    let view = db::timetable::reads::office_session(&req.tx, session_id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let refused = if seen_of(&view) != form.text("seen") {
+        drop(req);
+        Some((StatusCode::CONFLICT, BTreeMap::new(), tr.t("session-stale")))
+    } else {
+        let id = uuid_v7(now);
+        let input = change_form_of(&form, &form.text("kind"), session_id.to_string());
+        match changes::draft(&req, id, &input).await {
+            Err(failed) => {
+                drop(req);
+                let s = shown(failed, tr, &auth)?;
+                Some((s.status, s.errors, s.banner))
+            }
+            Ok(_) => {
+                let set = changes::SetForm { session_change_ids: vec![id.to_string()], calendar_exception_ids: Vec::new() };
+                match changes::publish(req, queue.as_ref(), uuid_v7(now + 1), &set).await {
+                    Ok(_) => return Ok(see_other(&done_to)),
+                    Err(failed) => {
+                        let s = shown(failed, tr, &auth)?;
+                        let req = auth.begin(&mut conn).await?;
+                        let page = build_dialog(&req, &auth, Some(session_id), Some((&form, s.errors)), Some(s.banner)).await?;
+                        return Ok(no_store(render(s.status, &page, &HeaderMap::new())?));
+                    }
+                }
+            }
+        }
+    };
+    let (status, errors, banner) = refused.expect("only a refusal reaches here");
+    let req = auth.begin(&mut conn).await?;
+    let page = build_dialog(&req, &auth, Some(session_id), Some((&form, errors)), Some(banner)).await?;
+    Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
 async fn change_form(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {

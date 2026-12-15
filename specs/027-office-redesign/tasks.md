@@ -48,11 +48,11 @@
 - [x] T019 [US2] Mark-remaining fills blanks only; undo reverses the operator's last draft action only; keep 004 offline marking and pending-sync label in `static/js/register.js` and the register service (FR-011).
 - [x] T020 [US2] Review step with totals and named exceptions, double-submit and conflict protection; correction dialog with reason and history list (FR-012, FR-013; 004 FR-017).
 - [x] T054 [US2] Show scanned or manual origin, operator, local mark time and entrance or class context to authorised readers on the register, keeping teacher, submitter and correction history distinct, in `crates/app/templates/attendance/office/register_office.html` (FR-013).
-- [ ] T021 [US2] Session management dialog: room change, substitute, cancellation with reason, recheck at confirmation, stale-page refusal showing current state in `crates/app/src/web/office/sessions.rs`, `crates/app/templates/office/session_change_dialog.html` (FR-009).
+- [x] T021 [US2] Session management dialog: room change, substitute, cancellation with reason, recheck at confirmation, stale-page refusal showing current state in `crates/app/src/web/office/sessions.rs`, `crates/app/templates/office/session_change_dialog.html` (FR-009).
 - [x] T022 [US2] Weekly overview with seven school-ordered days, occupied intervals, interval-overlap detection (partial overlaps) and the selectable simultaneous table in `crates/app/src/web/office/timetable.rs`, `crates/app/templates/office/timetables.html` (FR-006, R11).
-- [ ] T023 [US2] Group week page with prev/this/next week, no-class-today message, and preserved group and week on return in `crates/app/src/web/office/groups.rs`, `crates/app/templates/office/group.html` (FR-006–008).
+- [x] T023 [US2] Group week page with prev/this/next week, no-class-today message, and preserved group and week on return in `crates/app/src/web/office/groups.rs`, `crates/app/templates/office/group.html` (FR-006–008).
 - [x] T024 [P] [US2] Add `tests/e2e/redesign/register.spec.ts` for the 13-pupil flow (one absent, one late), undo/refill, review, submit, correct, and another date untouched (SC-002).
-- [ ] T025 [P] [US2] Extend `tests/access/tests/attendance_corrections.rs` and `attendance_cover_access.rs` for expired cover and stale-page writes on the redesigned routes (US2.4).
+- [x] T025 [P] [US2] Extend `tests/access/tests/attendance_corrections.rs` and `attendance_cover_access.rs` for expired cover and stale-page writes on the redesigned routes (US2.4).
 
 ## Phase 5: User Story 3 — Scan at the gate or in class (P1)
 

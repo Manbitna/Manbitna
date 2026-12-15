@@ -3301,3 +3301,17 @@ scan-recent-title-class = آخر البطاقات الممسوحة
 scan-class-progress = سُجّل الحضور لـ { $marked } من { $total }
 scan-next-ready = جاهز للبطاقة التالية
 scan-choose-body = لم يُسجّل الحضور بعد. اختر حصة واحدة.
+
+# session dialog (feature 027)
+session-stale = تغيّرت الحصة منذ فتح هذه الصفحة. راجع حالتها الحالية ثم أعد المحاولة.
+session-apply-note = يُطبَّق التغيير على هذه الحصة وحدها ولا يمس الجدول المتكرر، ويبقى سجله مع السبب.
+session-apply-confirm = تأكيد التغيير
+session-changed-notice = تم تطبيق التغيير على الحصة.
+
+# group week (feature 027)
+subject-week-no-class-today = لا توجد حصة اليوم لهذه المجموعة. اختر حصة من الأسبوع لفتح تفاصيلها وسجل الحضور.
+
+# session state (feature 027)
+session-upcoming-title = الحصة لم تبدأ بعد
+session-no-teacher = بلا معلّم
+session-no-room = بلا قاعة

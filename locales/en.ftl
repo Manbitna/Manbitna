@@ -3232,3 +3232,17 @@ scan-recent-title-class = Recent scans
 scan-class-progress = Attendance recorded for { $marked } of { $total }
 scan-next-ready = Ready for the next card
 scan-choose-body = Nothing is recorded yet. Choose one session.
+
+# session dialog (feature 027)
+session-stale = The session changed since this page opened. Check its current state and try again.
+session-apply-note = The change applies to this session only, not the recurring timetable, and stays on record with its reason.
+session-apply-confirm = Confirm the change
+session-changed-notice = The change was applied to the session.
+
+# group week (feature 027)
+subject-week-no-class-today = No session today for this group. Choose a session of the week to open its details and register.
+
+# session state (feature 027)
+session-upcoming-title = The session has not started
+session-no-teacher = No teacher
+session-no-room = No room

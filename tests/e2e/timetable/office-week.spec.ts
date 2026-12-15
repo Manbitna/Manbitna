@@ -16,8 +16,8 @@ test('the office opens a dated session from the all-groups week', async ({ brows
   await expect(session).toBeVisible();
   const destination = await session.getAttribute('href');
   await session.click();
-  await expect(page).toHaveURL(new RegExp(`${destination}$`));
-  await expect(page.getByTestId('session-row')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${destination!.split('?')[0]}`));
+  await expect(page.getByTestId('session-manage').or(page.getByTestId('register-state'))).toBeVisible();
   await page.goBack();
   await page.getByTestId('week-next').click();
   await expect(page.getByTestId('week-nav')).toBeVisible();

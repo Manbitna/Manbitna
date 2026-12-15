@@ -11,5 +11,6 @@
   {% if inactive %}<p class="t-small" data-testid="subject-week-inactive">{{ tr.t("subject-week-inactive") }}</p>{% endif %}
   {% if empty %}<p class="t-small" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% endif %}
   {% call wg::week_grid(grid) %}{% endcall %}
+  {% if today_empty %}<p class="t-small" data-testid="group-no-class-today">{{ tr.t("subject-week-no-class-today") }}</p>{% endif %}
 </section>
 {% endblock %}

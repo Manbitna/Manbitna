@@ -1,0 +1,20 @@
+{% extends "layouts/app.html" %}
+{# A cancelled or not yet open session (feature 027 FR-008, view 10): its facts and the way to manage it, and no attendance action. #}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+<div class="of-page">
+{{ nav::page_header(title, no_actions, "", "", sub, false, true) }}
+<p class="of-back"><a class="link" data-testid="return-link" href="{{ back_href }}">{{ back_label }}</a></p>
+<section class="of-panel" aria-labelledby="state-h">
+  <div class="of-panel-head">
+    <h2 class="of-title" id="state-h" data-testid="session-cancelled-or-upcoming">{% if cancelled %}{{ tr.t("session-cancelled-title") }}{% else %}{{ tr.t("session-upcoming-title") }}{% endif %}</h2>
+    {% if !change_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ change_href }}" data-testid="session-manage"><svg class="icon icon-md" aria-hidden="true"><use href="#i-settings"/></svg><span>{{ tr.t("session-manage") }}</span></a>{% endif %}
+  </div>
+  <dl class="of-facts">
+    <div><dt>{{ tr.t("records-teacher") }}</dt><dd><bdi>{{ teacher_name }}</bdi></dd></div>
+    <div><dt>{{ tr.t("records-room") }}</dt><dd><bdi>{{ room_name }}</bdi></dd></div>
+  </dl>
+  <p class="of-foot" data-testid="{% if cancelled %}session-cancelled{% else %}session-upcoming{% endif %}">{% if cancelled %}{{ tr.t("session-cancelled-text") }}{% if !cancel_text.is_empty() %} {{ cancel_text }}{% endif %}{% else %}{{ tr.t("session-upcoming-note") }}{% if !scan_note.is_empty() %} {{ scan_note }}{% endif %}{% endif %}</p>
+</section>
+</div>
+{% endblock %}

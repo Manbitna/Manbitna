@@ -28,6 +28,7 @@ mod attendance_outstanding;
 mod attendance_purge;
 mod attendance_register;
 mod attendance_register_access;
+mod session_page;
 mod attendance_release;
 mod attendance_sync;
 mod attendance_teacher_of_record;

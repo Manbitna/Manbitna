@@ -4805,7 +4805,6 @@ display: grid;
 grid-template-columns: minmax(0, 1fr);
 gap: var(--mb-space-6);
 }
-.tt-index-preview,
 .tt-index-current {
 min-inline-size: 0;
 }
@@ -4818,15 +4817,6 @@ border-radius: var(--mb-radius-card);
 }
 .tt-index-current > h2 {
 color: var(--mb-main-text);
-}
-.tt-index-preview .wg {
---wg-row: calc(var(--mb-body-size) / 3);
-}
-.tt-index-preview .wg-sub {
-display: none;
-}
-.tt-index-preview .wg-slot {
-line-height: var(--mb-caption-line);
 }
 .tt-index-facts {
 color: var(--mb-fg2);
@@ -5098,9 +5088,6 @@ overflow: visible;
 .wg-wrap {
 container: wg / inline-size;
 }
-.tt-index-preview .wg-wrap {
-container-type: normal;
-}
 .wg-overflow[data-alt] {
 display: none;
 }
@@ -5172,9 +5159,6 @@ display: block;
 [id="prepare-sheet"] .field-label,
 [id="prepare-sheet"] .fmsg {
 font-size: var(--mb-body-size);
-line-height: var(--mb-body-line);
-}
-.tt-index-preview .wg-slot {
 line-height: var(--mb-body-line);
 }
 .wg-day-picker {
