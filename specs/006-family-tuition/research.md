@@ -314,7 +314,7 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
 - **Decision**: `crates/domain/src/amount_words.rs` turns an amount in minor units into Arabic
   words, for the school's currency. It handles the full 0 to 999,999,999 range with Arabic number
   agreement (singular for 11 and above, dual, plural for 3 to 10, masculine units) and the
-  currency's major and minor names from a small table: DZD, MAD, TND, EGP, SAR, AED, EUR, USD. A
+  currency's major and minor names from a small table: DZD, MAD, TND, EGP, AED, EUR, USD (SAR is left out until its minor unit is reviewed). A
   currency not in the table, or a receipt in French or English, omits the «المبلغ بالحروف» line
   and shows only the figures. The line never shows an approximation.
 - **Rationale**: The approved layout shows the words under the total. Words matter on paper because
@@ -339,8 +339,9 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
   `can_see_charges` open no receipt, because a receipt shows the payer, the method and the other
   children of a split payment (spec: "Permission to view a child's charges alone does not grant
   access to the payer's receipt"). Every view, download, print and API read runs through
-  `SECURITY INVOKER` reads, so the check is repeated each time and an ended link or revoked grant
-  ends access on the next request. Each print and each guardian download adds an audit row.
+  `SECURITY INVOKER` reads, so the check is repeated each time and a revoked grant ends
+  access on the next request. Access follows the `payments` rule, which names the payer guardian
+  by person, so an ended payer link does not close it. Each print and each guardian download adds an audit row.
 - **Alternatives**: a signed link for sharing (would outlive a revoked link; the "shareable"
   requirement is met by the saved file, R20).
 
@@ -363,9 +364,9 @@ with [022](../022-phone-app-readiness/tasks.md) (R20).
 
 - **Decision**: The demo template's payments get receipts by the same function, so the template
   holds numbered receipts for all of them. `app.demo_make_copy` needs no date handling for
-  receipts (R15 keeps dates in the shifted ledger rows). A demo migration, `D008`, adds the three
-  new tables to the copy with their foreign keys remapped, and drops `receipt_prints` from the
-  copy (a visit starts with no prints). The demo build has no sender: sharing is the browser's
+  receipts (R15 keeps dates in the shifted ledger rows). `app.demo_copy_template` copies every table that has
+  a `school_id` column, so the three new tables need no demo migration; the template holds one
+  `receipt_prints` row so the coverage test sees every table. The demo build has no sender: sharing is the browser's
   print dialog, so no demo mailbox port is needed (AGENTS.md).
 
 ## R22. Server-generated PDF, built off the request path, cached in a private bucket

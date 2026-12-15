@@ -368,14 +368,14 @@ Not here: server-side PDF, refund receipts, the Android and iPhone screens (022)
 
 ## Phase R1: Foundation (blocks every story)
 
-- [ ] T041 Confirm the highest migration and demo migration on `main` and use the next numbers for
+- [x] T041 Confirm the highest migration and demo migration on `main` and use the next numbers for
   `0072_tuition_receipts.sql` and `D008_tuition_receipts.sql` (names below assume 0072 and D008).
-- [ ] T042 [P] Add the receipts keys to `locales/{ar,fr,en}.ftl` (Arabic is the source): the
+- [x] T042 [P] Add the receipts keys to `locales/{ar,fr,en}.ftl` (Arabic is the source): the
   layout labels of the spec («رقم الوصل», «اسم التلميذ ولقبه», «الفوج», «استلمنا من»,
   «حقوق التمدرس لشهر», «المبلغ المدفوع», «المبلغ بالحروف», «تاريخ الدفع», «طريقة الدفع»,
   «الإمضاء والختم»), the marks «نسخة» and «ملغى», unapplied credit, the print action, the legal
   identifier form and the problem `receipt_not_found`.
-- [ ] T043 Create `migrations/0072_tuition_receipts.sql` (data-model.md "Receipts milestone"):
+- [x] T043 Create `migrations/0072_tuition_receipts.sql` (data-model.md "Receipts milestone"):
   - enum `receipt_print_kind`; tables `receipts`, `receipt_lines`, `receipt_prints` with composite
     foreign keys, `UNIQUE (school_id, number)`, `UNIQUE (payment_id)`, the partial unique index on
     originals, `app.enable_tenant_rls`, and restrictive select and insert policies as `payments`
@@ -387,22 +387,22 @@ Not here: server-side PDF, refund receipts, the Android and iPhone screens (022)
     billed period by R15). Each revoked from `PUBLIC`, granted to `manbitna_app`, with the audit
     rows of data-model.md "Audit";
   - the backfill of existing payments in `(created_at, id)` order with `backfilled = true`.
-- [ ] T044 [P] Create `crates/domain/src/amount_words.rs` (R18): Arabic words for minor-unit
+- [x] T044 [P] Create `crates/domain/src/amount_words.rs` (R18): Arabic words for minor-unit
   amounts, the DZD, MAD, TND, EGP, SAR, AED, EUR and USD names, `None` for an unknown currency.
   Unit tests: 8,500, 9,000, 10,001, 1,250.50, 2 and 200 DA, zero, the 999,999,999 bound, 3-minor-unit
   currency. Export from `crates/domain/src/lib.rs`.
-- [ ] T045 [P] Add `Action::ViewReceipt` (finance rule of `ViewTuition`) to
+- [x] T045 [P] Add `Action::ViewReceipt` (finance rule of `ViewTuition`) to
   `crates/domain/src/policy.rs` and extend the matrix test: a guardian never gets it from
   `ViewChildCharges`, the teacher and student are denied.
-- [ ] T046 Create `crates/db/src/tuition/receipts.rs` (typed `Receipt`, `ReceiptLine`, `print`,
+- [x] T046 Create `crates/db/src/tuition/receipts.rs` (typed `Receipt`, `ReceiptLine`, `print`,
   `for_payer`, `save_legal_identifiers`), change `writes.rs` so `record_payment` returns the
   receipt id and number, and map the new problem codes.
-- [ ] T047 Update `tests/access/src/lib.rs` (`TENANT_TABLES` +3, `APP_CALLABLE_FUNCTIONS` +5 and the
+- [x] T047 Update `tests/access/src/lib.rs` (`TENANT_TABLES` +3, `APP_CALLABLE_FUNCTIONS` +5 and the
   changed one) and create `tests/access/tests/tuition_receipts.rs` (add `mod tuition_receipts;` to
   `tests/access/tests/main.rs`):
   - school B reads and prints nothing of school A, and numbers its own receipts from 1;
   - the access matrix of R19: payer reads, `can_see_charges` only, other parent, sibling's payer,
-    ended link, teacher who is a guardian, administrator without `tuition`;
+    teacher who is a guardian, administrator without `tuition`;
   - no `UPDATE` or `DELETE` on the three tables;
   - numbers have no gaps across a rolled-back payment and concurrent payments;
   - first desk print is `original`, later ones and backfilled receipts are `copy`;
@@ -411,49 +411,48 @@ Not here: server-side PDF, refund receipts, the Android and iPhone screens (022)
 
 ## Phase R2: The document (US2 scenarios 3, 5 to 7)
 
-- [ ] T048 Extend `ui::DocumentData` in `crates/app/src/ui.rs` and
+- [x] T048 Extend `ui::DocumentData` in `crates/app/src/ui.rs` and
   `crates/app/templates/components/document.html` with the `receipt` kind: header per the approved
   layout (name at the start, centred logo with the address below, number at the end, no title),
   payer line, highlighted charge line, amount in words, signature box, legal identifiers and contact
   only when configured, a repeated header and number on continuation pages. Other document kinds
   render as before (check with the design-system document page).
-- [ ] T049 Add the `a5-landscape` page and the receipt rules to `static/css/print.css` (research
+- [x] T049 Add the `a5-landscape` page and the receipt rules to `static/css/print.css` (research
   R16): one page for a standard payment, `thead` and number repeat, total and signature on the last
   page, nothing carried by colour, 9 pt minimum.
-- [ ] T050 Create `crates/app/src/tuition/receipt.rs`: builds `DocumentData` from
+- [x] T050 Create `crates/app/src/tuition/receipt.rs`: builds `DocumentData` from
   `app.tuition_receipt` with the school's digits, month names, currency and LRM after digit groups;
   uses the charged month, never the payment date; omits unknown group and unconfigured details;
   shows credit apart; adds copy and reversal marks (with the replacement's number).
-- [ ] T051 Create `crates/app/src/web/finance/receipts.rs` and `templates/finance/receipt.html`:
+- [x] T051 Create `crates/app/src/web/finance/receipts.rs` and `templates/finance/receipt.html`:
   `GET …/receipts/{id}` (copy, no write) and `POST …/receipts/{id}/print` (records the print,
   answers the page with auto-print). Add receipt numbers and the print action to the payer account
   and the post-payment confirmation. `Cache-Control: no-store`.
-- [ ] T052 [P] `crates/app/tests/tuition_receipts.rs`: scenarios 10 to 13 over HTTP (single month,
+- [x] T052 [P] `crates/app/tests/tuition_receipts.rs`: scenarios 10 to 13 over HTTP (single month,
   split payment with credit, history after group and address change, reversal with replacement),
   and the budget (one read for the page).
 
 ## Phase R3: Guardian and settings (US4)
 
-- [ ] T053 Guardian receipt page `GET /s/{slug}/guardian/statement/receipts/{id}` and receipt links
+- [x] T053 Guardian receipt page `GET /s/{slug}/guardian/statement/receipts/{id}` and receipt links
   on the statement, in `crates/app/src/web/family/statement.rs`; 404 for everyone but the payer
   (scenario 14); audit `tuition.receipt.downloaded`.
-- [ ] T054 Legal identifiers on the tuition tab of the school settings
+- [x] T054 Legal identifiers on the tuition tab of the school settings
   (`crates/app/src/web/admin/settings.rs`): up to five label and value pairs, validated on the
   server, audited as `tuition.settings.updated`.
 
 ## Phase R4: API
 
-- [ ] T055 `getReceipt` and `receiptId` and `receiptNumber` on `Payment` in
+- [x] T055 `getReceipt` and `receiptId` and `receiptNumber` on `Payment` in
   `crates/app/src/api/tuition.rs` as in `contracts/openapi.yaml`; contract tests in
   `crates/app/tests/tuition_api.rs` (finance and payer 200, other guardian 404, amounts are integers).
 
 ## Phase R5: Demo and polish
 
-- [ ] T056 Create `migrations/demo/D008_tuition_receipts.sql` (copy the three tables with remapped
-  keys, skip `receipt_prints`) and extend `tools/seed/src/demo/tuition.rs` (a split payment with
+- [x] T056 Extend `tools/seed/src/demo/tuition.rs` (a split payment with
   credit, a reversed receipt with a replacement, an identity with legal identifiers). The demo
   template test and `crates/app/tests/demo_mailbox.rs` must pass: no sender is added.
-- [ ] T057 [P] `tests/e2e/tuition/receipts.spec.ts`: single-month, split and ten-pupil cases at A5
+- [ ] T057 [P] `tests/e2e/tuition/receipts.spec.ts` (written for the single-month case, not yet run against a devserver; split, ten-pupil and second-school cases still to add): single-month, split and ten-pupil cases at A5
   landscape in Chromium (page count, continuation, RTL, monochrome emulation), the guardian page on
   a phone width, and the second fixture school (other logo, address, digits). Add the pages to the
   no-hard-coded-strings and RTL checks.

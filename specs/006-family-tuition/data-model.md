@@ -198,8 +198,8 @@ least three families are overdue on the visit day.
 
 # Receipts milestone (FR-008, FR-009, FR-011)
 
-One migration, `migrations/0072_tuition_receipts.sql` (renumber to the next free number at
-implementation), and `migrations/demo/D008_tuition_receipts.sql`. Same rules as above: `school_id`,
+One migration, `migrations/0072_tuition_receipts.sql`. The demo copy needs no migration of its own:
+`app.demo_copy_plan` copies every table with a `school_id` column. Same rules as above: `school_id`,
 composite foreign keys, `app.enable_tenant_rls`, restrictive policies, no `UPDATE` or `DELETE` on
 receipt rows. Decisions are in [research R14 to R21](research.md#r14-one-immutable-receipt-per-payment-numbered-inside-the-payments-transaction).
 

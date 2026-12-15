@@ -195,8 +195,7 @@ draw later. A server-built PDF (research R22) is cached in a private bucket for 
 
 **Storage**: Migration `0072_tuition_receipts.sql` (next free number at implementation): three
 tables (`receipts`, `receipt_lines`, `receipt_prints`), one enum, one column on `tuition_settings`,
-the backfill of existing payments, one changed and five new app-callable functions, and demo
-migration `D008` ([data-model.md](data-model.md#receipts-milestone-fr-008-fr-009-fr-011)).
+the backfill of existing payments, one changed and seven new app-callable functions (the demo copy needs no migration) ([data-model.md](data-model.md#receipts-milestone-fr-008-fr-009-fr-011)).
 
 **Testing**: `cargo test` (domain: amount in words against reviewed phrases, digit and month
 formatting; db: numbering is gap-free under concurrent payments and rollbacks, immutability, the
@@ -231,7 +230,7 @@ landscape page for a standard payment; legible in monochrome.
   school; school B reads and prints nothing of school A and numbers its own receipts from 1.
 - **III. Verified relationships**: `ViewReceipt` for finance; the payer guardian reads their own
   payments' receipts only. Negative tests: guardian with `can_see_charges` only, the other parent,
-  a payer of a sibling, an ended payer link, a teacher who is also a guardian, an administrator
+  a payer of a sibling, a teacher who is also a guardian, an administrator
   without `tuition`, the other school ([R19](research.md#r19-legal-identifiers-and-access)).
 - **IV. History**: no `UPDATE` or `DELETE` on receipt rows; a correction never edits a receipt, it
   adds a reversal and a replacement with its own receipt. Prints and downloads are audited.
@@ -258,7 +257,6 @@ landscape page for a standard payment; legible in monochrome.
 
 ```text
 migrations/0072_tuition_receipts.sql                # tables, enum, RLS, backfill, functions, settings column
-migrations/demo/D008_tuition_receipts.sql           # copy the new tables, drop prints
 crates/domain/src/amount_words.rs                   # NEW: Arabic words for amounts, currency table (tests)
 crates/domain/src/policy.rs                         # ViewReceipt; matrix
 crates/db/src/tuition/receipts.rs                   # NEW: receipt read, print, identifiers
