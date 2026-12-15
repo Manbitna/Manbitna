@@ -3182,3 +3182,29 @@ scan-recent-title = Derniers passages
 scan-recent-count = Total : { $count }
 scan-recent-empty = Aucun scan pour le moment
 scan-recent-open = Ouvrir la séance
+
+# Office session page and register (feature 027 view 10) (feature 027)
+session-title = Séance { $group }
+session-manage = Gérer la séance
+session-roster-title = Liste des élèves
+session-upcoming-note = La séance n'a pas commencé. La liste est en lecture seule jusqu'à l'heure de la séance.
+session-cancelled-title = Séance annulée
+session-cancelled-text = Aucune présence n'est saisie et aucune absence n'est comptée.
+session-cancel-reason-office = Annulée par le bureau.
+session-cancel-reason-teacher_absence = Annulée pour absence de l'enseignant.
+session-scan-opens = Le scan s'ouvre à { $time }.
+session-scan-closed = Le scan s'est terminé à { $time }. Vous pouvez compléter le registre à la main.
+register-review-open = Vérifier et envoyer
+register-review-title = Vérifier le registre avant l'envoi
+register-review-exceptions = Exceptions
+register-review-none = Aucune exception : tout le monde est présent.
+register-review-unmarked = Pas encore saisis : { $count }. Saisissez-les avant l'envoi.
+register-review-confirm = Confirmer l'envoi
+register-review-back = Revenir à la saisie
+register-origin-entrance = Carte à l'entrée
+register-origin-session = Carte en séance
+register-origin-manual = Manuel
+register-origin-title = Saisie
+
+# Office register facts (feature 027) (feature 027)
+records-scope = Type de registre

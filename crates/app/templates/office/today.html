@@ -34,9 +34,13 @@
   {% if !rows.is_empty() %}<p class="of-foot">{{ tr.t("today-hint") }}</p>{% endif %}
 </section>
 
+{% if !recent_href.is_empty() %}
+<section class="of-panel of-pad stack" aria-labelledby="scan-recent-h" id="scan-recent" data-testid="recent-entrances" hx-get="{{ recent_href }}" hx-trigger="load, every 20s" hx-swap="innerHTML"></section>
+{% else %}
 <section class="of-panel" aria-labelledby="today-recent-h" data-testid="recent-entrances">
   <div class="of-panel-head"><h2 class="of-title" id="today-recent-h">{{ tr.t("today-recent-entrances") }}</h2></div>
   <p class="of-pad t-small" data-testid="recent-entrances-empty">{{ tr.t("today-recent-entrances-empty") }}</p>
 </section>
+{% endif %}
 </div>
 {% endblock %}

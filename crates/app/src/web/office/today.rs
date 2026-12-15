@@ -54,6 +54,7 @@ struct TodayPage {
     title: String,
     actions: Vec<HeaderAction>,
     back_href: String,
+    recent_href: String,
     ops_tabs: Vec<Tab>,
     date_label: String,
     banner: Option<String>,
@@ -128,6 +129,7 @@ async fn today_page(auth: Auth, State(config): State<Config>, Extension(db): Ext
             .into_iter()
             .chain([HeaderAction { icon: "search".into(), label: tr.t("today-search-other-day"), href: format!("{root}/office/sessions") }])
             .collect(),
+        recent_href: if super::scan::entrance_action(actor, tr).is_some() { format!("{}/recent", super::scan::entrance_href(actor)) } else { String::new() },
         back_href: String::new(),
         ops_tabs: super::daily_ops_tabs(actor, tr, "today"),
         date_label: fmt.date(date),

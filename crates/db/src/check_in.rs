@@ -533,6 +533,33 @@ pub enum RecentScope {
     Register(Uuid),
 }
 
+/// Who recorded a scanned mark, when and where: the operator's name, the scan time and `entrance` or `session`.
+pub struct ScanOrigin {
+    pub operator: String,
+    pub at: DateTime<Utc>,
+    pub context: String,
+}
+
+/// The accepted scan behind each scanned mark of a register (027 FR-013), newest per pupil. Only the office reads
+/// it: the register page that shows attribution is the office's.
+pub async fn register_origins(req: &Request<'_>, session_id: Uuid) -> crate::Result<std::collections::HashMap<Uuid, ScanOrigin>> {
+    if !req.actor.role.is_office() {
+        return Ok(Default::default());
+    }
+    let rows = req.tx.query_typed(
+        "SELECT DISTINCT ON (a.student_id) a.student_id, coalesce(nullif(btrim(op.name_ar), ''), op.name_latin), a.received_at, a.context::text \
+           FROM check_in_attempts a \
+           JOIN memberships mm ON mm.school_id = a.school_id AND mm.id = a.membership_id \
+           JOIN persons op ON op.school_id = mm.school_id AND op.id = mm.person_id \
+          WHERE a.school_id = (SELECT app.current_school_id()) AND a.session_id = $1 AND a.outcome = 'accepted' \
+          ORDER BY a.student_id, a.received_at DESC, a.id DESC",
+        &[(&session_id, Type::UUID)],
+    ).await?;
+    rows.iter()
+        .map(|r| Ok((r.try_get(0)?, ScanOrigin { operator: r.try_get(1)?, at: r.try_get(2)?, context: r.try_get(3)? })))
+        .collect()
+}
+
 /// Newest-first accepted scans (FR-023). `None` when the register is not readable by the caller.
 pub async fn recent(req: &Request<'_>, scope: RecentScope, limit: i64, now: DateTime<Utc>) -> crate::Result<Option<Recent>> {
     let op = operator(req);

@@ -529,7 +529,6 @@ pub fn office_view(
     let greeting_key = if local.hour() < 14 { "home-greeting-morning" } else { "home-greeting-evening" };
     let weekday = tr.t(&format!("weekday-{}", today.weekday().number_from_monday()));
     let mut actions = Vec::new();
-    // The card scanner's entry joins the band when `office/scan` exists (027 US3, FR-014).
     if access.inbox {
         actions.push(BandAction { label: tr.t("home-action-new-notice"), icon: "pencil", href: format!("{root}/inbox/drafts"), variant: "secondary" });
     }

@@ -197,7 +197,11 @@ async fn office_home(auth: &Auth, config: &Config, request: db::context::Request
     let access = crate::homes::OfficeAccess::of(&actor);
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
-    let v = crate::homes::office_view(&data, access, &person, &root, today, now, &fmt, tr);
+    let mut v = crate::homes::office_view(&data, access, &person, &root, today, now, &fmt, tr);
+    // The entrance scanner leads the band for those who may use it (027 FR-014).
+    if let Some(scan) = crate::web::office::scan::entrance_action(&actor, tr) {
+        v.actions.insert(0, crate::homes::BandAction { label: scan.label, icon: "camera", href: scan.href, variant: "sand" });
+    }
     let page = OfficeHomePage {
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
         shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),

@@ -3246,3 +3246,29 @@ scan-recent-title = آخر عمليات الدخول
 scan-recent-count = العدد: { $count }
 scan-recent-empty = لا توجد عمليات مسح بعد
 scan-recent-open = فتح الحصة
+
+# Office session page and register (feature 027 view 10) (feature 027)
+session-title = حصة { $group }
+session-manage = إدارة الحصة
+session-roster-title = قائمة الطلاب
+session-upcoming-note = لم تبدأ الحصة بعد. القائمة للاطلاع، ويُفتح التسجيل عند موعد الحصة.
+session-cancelled-title = الحصة ملغاة
+session-cancelled-text = لا يُسجَّل حضور في هذه الحصة ولا يُنسب إليها غياب.
+session-cancel-reason-office = أُلغيت من المكتب.
+session-cancel-reason-teacher_absence = أُلغيت بسبب غياب المعلّم.
+session-scan-opens = يفتح مسح البطاقات عند { $time }.
+session-scan-closed = انتهى المسح عند { $time }. يمكنك إكمال السجل يدويًا.
+register-review-open = مراجعة وإرسال
+register-review-title = مراجعة السجل قبل الإرسال
+register-review-exceptions = الاستثناءات
+register-review-none = لا استثناءات: الجميع حاضرون.
+register-review-unmarked = لم يُسجَّل بعد: { $count }. سجّلهم قبل الإرسال.
+register-review-confirm = تأكيد الإرسال
+register-review-back = العودة إلى التعديل
+register-origin-entrance = بطاقة عند الدخول
+register-origin-session = بطاقة في الحصة
+register-origin-manual = يدوي
+register-origin-title = كيف سُجّل
+
+# Office register facts (feature 027) (feature 027)
+records-scope = نوع السجل

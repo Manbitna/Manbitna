@@ -286,7 +286,6 @@
 }
 
 .record-facts,
-.record-summary,
 .record-change {
   display: flex;
   flex-wrap: wrap;
@@ -310,35 +309,9 @@
   gap: var(--mb-space-2);
 }
 
-.record-summary {
-  padding: var(--mb-space-3) var(--mb-space-4);
-}
 
-.record-summary-title {
-  margin-inline-end: auto;
-  font-weight: var(--mb-body-strong-weight);
-}
 
-.record-summary .chip {
-  font-size: var(--mb-body-size);
-}
 
-.record-status .banner-text {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
 
-.record-status strong {
-  font-size: var(--mb-heading-size);
-  line-height: var(--mb-heading-line);
-}
 
-.record-status p {
-  margin-block-start: var(--mb-space-1);
-}
 
-@media (max-width: 599px) {
-  .record-summary-title {
-    flex-basis: 100%;
-  }
-}

@@ -3182,3 +3182,29 @@ scan-recent-title = Recent entrances
 scan-recent-count = Total: { $count }
 scan-recent-empty = No scans yet
 scan-recent-open = Open session
+
+# Office session page and register (feature 027 view 10) (feature 027)
+session-title = Session { $group }
+session-manage = Manage session
+session-roster-title = Student list
+session-upcoming-note = The session has not started. The list is read-only until the session time.
+session-cancelled-title = Session cancelled
+session-cancelled-text = No attendance is taken and no absence is counted.
+session-cancel-reason-office = Cancelled by the office.
+session-cancel-reason-teacher_absence = Cancelled for the teacher's absence.
+session-scan-opens = Card scanning opens at { $time }.
+session-scan-closed = Scanning ended at { $time }. You can finish the register by hand.
+register-review-open = Review and send
+register-review-title = Review the register before sending
+register-review-exceptions = Exceptions
+register-review-none = No exceptions: everyone is present.
+register-review-unmarked = Not marked yet: { $count }. Mark them before sending.
+register-review-confirm = Confirm and send
+register-review-back = Back to editing
+register-origin-entrance = Card at the entrance
+register-origin-session = Card in the session
+register-origin-manual = By hand
+register-origin-title = How it was recorded
+
+# Office register facts (feature 027) (feature 027)
+records-scope = Register type

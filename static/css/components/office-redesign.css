@@ -363,3 +363,37 @@
   align-items: center;
   min-block-size: 44px;
 }
+
+/* The session page: its facts, the roster actions and the review list. */
+.of-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--mb-space-4);
+  margin: 0;
+  padding: var(--mb-space-4) var(--mb-space-6);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.of-facts dt {
+  color: var(--mb-fg2);
+}
+
+.of-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.of-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-3);
+}
+
+.of-reg-list > * {
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.of-back {
+  margin: 0;
+}
