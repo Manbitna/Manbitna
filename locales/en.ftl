@@ -3093,11 +3093,11 @@ today-recent-entrances-empty = No entrance recorded yet.
 # Late registers (feature 027)
 outstanding-range-label = Period
 outstanding-range-today = Today
-outstanding-range-week = Last 7 days
+outstanding-range-week = Last { $days } days
 outstanding-range-custom = Choose a period
 outstanding-range-day = Period: { $date }
 outstanding-range = Period: { $from } to { $to }
-outstanding-range-invalid = Invalid period: pick a start before the end, within 62 days. The last 7 days are shown.
+outstanding-range-invalid = Invalid period: pick a start before the end, within { $max } days. The last { $days } days are shown.
 outstanding-total = Overdue registers: { $count }
 outstanding-reminded-total = Teachers reminded: { $count }
 outstanding-reminded = Reminded
@@ -3117,3 +3117,24 @@ sessions-reset = Reset the search
 sessions-result-count = Sessions: { $count }
 sessions-no-results = No session matches this search.
 sessions-no-results-detail = Change the date or the word, or reset to see today again.
+
+# office home as in the mockup (feature 027)
+home-quick-enrol-hint = Open a new file
+home-quick-group-hint = Roster and timetable
+home-quick-week-hint = Times for every group
+home-alert-registers = Late attendance registers ({ $count })
+home-alert-registers-text = Sessions have ended and their registers are not in yet.
+home-alert-clear = No late attendance registers.
+home-open-details = View details
+home-day-hint = Choose a group to open its session and register.
+home-fees-clear = No overdue fees.
+
+# office pages as in the mockup (feature 027)
+outstanding-sub = Sessions that have ended and whose register the teacher has not sent appear here.
+outstanding-col-reminder = Reminder
+outstanding-foot = The reminder reaches the teacher only. The register stays here until it is sent.
+today-hint = Choose “Open session” to see the roster and record attendance.
+sessions-sub = Choose the period or type a group or teacher name.
+
+# today panel title (feature 027)
+today-panel-title = Today's sessions ({ $count })

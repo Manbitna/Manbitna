@@ -68,6 +68,7 @@ struct OutstandingPage {
     shell: Shell,
     title: String,
     no_actions: Vec<HeaderAction>,
+    sub: String,
     tabs: Vec<Tab>,
     back_href: String,
     notice: Option<String>,
@@ -158,20 +159,22 @@ async fn show(
 
     let n = |v: i64| fmt.digits(&v.to_string());
     let range_label = if from == through { tr.t_args("outstanding-range-day", &Args::new().str("date", fmt.date(from))) } else { tr.t_args("outstanding-range", &Args::new().str("from", fmt.date(from)).str("to", fmt.date(through))) };
-    let chip = |key: &str, href: String, current: bool| RangeChip { label: tr.t(key), href, current };
+    let days = n(db::registers::OVERDUE_LOOKBACK_DAYS + 1);
+    let chip = |key: &str, href: String, current: bool| RangeChip { label: tr.t_args(key, &Args::new().str("days", days.clone())), href, current };
     let is_today = !custom && query.get("range").is_some_and(|r| r == "today");
     let chips = vec![
         chip("outstanding-range-today", format!("{root}/registers/outstanding?range=today"), is_today),
         chip("outstanding-range-week", format!("{root}/registers/outstanding"), !is_today && !custom),
     ];
     let notice = query.get("notice").filter(|k| k.starts_with("outstanding-")).map(|k| tr.t(k));
-    let problem = query.get("problem").filter(|k| k.starts_with("problem-")).map(|k| tr.t(k)).or_else(|| bad_range.then(|| tr.t("outstanding-range-invalid")));
+    let problem = query.get("problem").filter(|k| k.starts_with("problem-")).map(|k| tr.t(k)).or_else(|| bad_range.then(|| tr.t_args("outstanding-range-invalid", &Args::new().str("max", n(MAX_DAYS)).str("days", n(db::registers::OVERDUE_LOOKBACK_DAYS + 1)))));
     let page = OutstandingPage {
         layout,
         tr,
         shell,
         title,
-        no_actions: Vec::new(),
+        no_actions: vec![HeaderAction { icon: "sun".into(), label: tr.t("today-title"), href: format!("{root}/office/today") }],
+        sub: tr.t("outstanding-sub"),
         tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "outstanding"),
         back_href: home_path(&req.actor),
         notice,

@@ -3157,11 +3157,11 @@ today-recent-entrances-empty = لم تُسجَّل أي عملية دخول بع
 # Late registers (feature 027)
 outstanding-range-label = الفترة
 outstanding-range-today = اليوم
-outstanding-range-week = آخر ٧ أيام
+outstanding-range-week = آخر { $days } أيام
 outstanding-range-custom = تحديد فترة
 outstanding-range-day = الفترة: { $date }
 outstanding-range = الفترة: من { $from } إلى { $to }
-outstanding-range-invalid = الفترة غير صحيحة. اختر بداية قبل النهاية في مدة لا تتجاوز ٦٢ يومًا. عُرضت آخر ٧ أيام.
+outstanding-range-invalid = الفترة غير صحيحة. اختر بداية قبل النهاية في مدة لا تتجاوز { $max } يومًا. عُرضت آخر { $days } أيام.
 outstanding-total = سجلات متأخرة: { $count }
 outstanding-reminded-total = تم تذكير المعلّمين: { $count }
 outstanding-reminded = تم التذكير
@@ -3181,3 +3181,24 @@ sessions-reset = إعادة ضبط البحث
 sessions-result-count = عدد الحصص: { $count }
 sessions-no-results = لا توجد حصص تطابق هذا البحث.
 sessions-no-results-detail = غيّر التاريخ أو الكلمة، أو أعد ضبط البحث لعرض حصص اليوم.
+
+# office home as in the mockup (feature 027)
+home-quick-enrol-hint = فتح ملف جديد
+home-quick-group-hint = القائمة والجدول
+home-quick-week-hint = مواعيد كل المجموعات
+home-alert-registers = سجلات الحضور المتأخرة ({ $count })
+home-alert-registers-text = انتهت حصص ولم تصل سجلاتها بعد.
+home-alert-clear = لا توجد سجلات حضور متأخرة.
+home-open-details = عرض التفاصيل
+home-day-hint = اختر اسم المجموعة لفتح الحصة وسجل الحضور.
+home-fees-clear = لا توجد رسوم متأخرة.
+
+# office pages as in the mockup (feature 027)
+outstanding-sub = تظهر هنا الحصص التي انتهت ولم يرسل المعلّم سجلّها.
+outstanding-col-reminder = التذكير
+outstanding-foot = يصل التذكير إلى المعلّم وحده. يبقى السجل هنا حتى يرسله.
+today-hint = اختر «فتح الحصة» لعرض قائمة الطلاب وتسجيل الحضور.
+sessions-sub = اختر الفترة أو اكتب اسم المجموعة أو المعلّم.
+
+# today panel title (feature 027)
+today-panel-title = حصص اليوم ({ $count })

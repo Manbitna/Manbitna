@@ -56,6 +56,7 @@ pub(crate) struct HomeBlock {
     pub href: String,
     pub overdue_href: String,
     pub overdue_line: String,
+    pub overdue_count: i64,
     pub stats: Vec<Stat>,
     pub recent: Vec<HomeRecent>,
 }
@@ -84,6 +85,7 @@ pub(crate) async fn home_block(req: &db::context::Request<'_>, auth: &Auth) -> R
         .collect();
     Ok(HomeBlock {
         overdue_line: format!("{}: {} · {}", tr.t("tuition-home-overdue"), fmt.digits(&summary.overdue_charges.to_string()), money.show(summary.overdue)),
+        overdue_count: summary.overdue_charges,
         overdue_href: format!("{b}?status=overdue"),
         stats: stats(&summary, &money, tr),
         href: b,

@@ -12,36 +12,24 @@
 {% block page %}
 {#- The whole home refreshes itself every few minutes while it is visible (FR-047): static/js/ui.js sends
     `mb:refresh` and htmx swaps in the same block of a fresh copy of this page. -#}
-<div id="home-live" class="stack" data-refresh hx-get="{{ v.refresh_href }}" hx-trigger="mb:refresh" hx-select="#home-live" hx-swap="outerHTML" hx-disinherit="*">
-{{ home::band(v.date, v.greeting, v.sub, v.now, v.actions) }}
+<div id="home-live" class="of-page" data-refresh hx-get="{{ v.refresh_href }}" hx-trigger="mb:refresh" hx-select="#home-live" hx-swap="outerHTML" hx-disinherit="*">
+{{ home::band("", v.greeting, v.sub, "", v.actions) }}
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
-{#- No separate finance links: tuition is its own block below, and nothing links the unbuilt pay area (FR-050). -#}
-{% if !v.decisions_shown && v.marks.is_none() && v.timeline.is_none() && tuition.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
-<div class="home-grid">
-  {% if v.decisions_shown %}{{ home::decisions(v.decisions_title, v.decisions, v.calm, v.info) }}{% endif %}
-  {% if let Some(m) = v.marks %}{{ home::today_marks(v.marks_title, m, tr.t("home-marks-details")) }}{% endif %}
-  {% if let Some(t) = v.timeline %}{{ home::timeline(v.timeline_title, t) }}{% endif %}
-  {% if !v.quick.is_empty() %}{{ home::quick_tasks(v.quick_title, v.quick) }}{% endif %}
-  {% if let Some(g) = v.groups %}{{ home::group_tiles(v.groups_title, g, tr.t("home-groups-full")) }}{% endif %}
-  {% if let Some(n) = v.notice %}
-  <section class="card home-card" data-block="notice" aria-labelledby="home-notice">
-    <header class="home-card-head"><h2 class="home-card-title" id="home-notice">{{ v.notice_title }}</h2><a class="home-more" href="{{ n.href }}">{{ tr.t("home-open-notice") }}</a></header>
-    <blockquote class="home-quote">{{ n.quote }}</blockquote>
-    <p class="home-muted">{{ n.meta }}</p>
-  </section>
-  {% endif %}
+{% if let Some(a) = v.alert %}{{ home::alert(a) }}{% endif %}
+{% if v.day.is_none() && v.quick.is_empty() && tuition.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
+<div class="of-grid">
+  {% if let Some(d) = v.day %}{{ home::day_panel(v.day_title, d, tr.t("ui-col-time"), tr.t("ui-col-group"), tr.t("ui-col-teacher")) }}{% endif %}
+  <div class="of-stack">
+    {% if !v.quick.is_empty() %}{{ home::quick_tasks(v.quick_title, v.quick) }}{% endif %}
+    {% if let Some(t) = tuition %}
+    <section class="of-panel money-figures" data-block="tuition" aria-labelledby="home-tuition">
+      <div class="of-panel-head"><h2 class="of-title" id="home-tuition">{{ tr.t("tuition-home-title") }}</h2><a class="of-more" href="{{ t.href }}">{{ tr.t("tuition-home-open") }}</a></div>
+      {% if t.overdue_count > 0 %}<a class="of-short" data-testid="home-overdue" href="{{ t.overdue_href }}"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-clock"/></svg></span><span class="of-short-text"><b>{{ t.overdue_line }}</b></span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg></a>
+      {% else %}<p class="of-foot" data-testid="home-overdue"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg>{{ tr.t("home-fees-clear") }}</p>{% endif %}
+    </section>
+    {% endif %}
+  </div>
 </div>
-{% if let Some(t) = tuition %}
-<section class="card home-card money-figures" data-block="tuition" aria-labelledby="home-tuition">
-  <header class="home-card-head"><h2 class="home-card-title" id="home-tuition">{{ tr.t("tuition-home-title") }}</h2><a class="home-more" href="{{ t.href }}">{{ tr.t("tuition-home-open") }}</a></header>
-  <dl class="stats">{% for s in t.stats %}<div class="card stat" data-kind="{{ s.kind }}"><dt class="stat-label">{{ s.label }}</dt><dd class="stat-value">{{ s.value }}</dd></div>{% endfor %}</dl>
-  <p><a href="{{ t.overdue_href }}" data-testid="home-overdue">{{ t.overdue_line }}</a></p>
-  {% if !t.recent.is_empty() %}
-  <h3 class="t-small">{{ tr.t("tuition-home-recent") }}</h3>
-  <ul class="home-people" data-testid="home-recent">{% for r in t.recent %}<li><span><b><a href="{{ r.href }}">{{ r.name }}</a></b><small>{{ r.detail }}</small></span></li>{% endfor %}</ul>
-  {% endif %}
-</section>
-{% endif %}
 </div>
 {#- Outside #home-live, so a refresh does not remove a toast that is showing. -#}
 {{ fb::toast_region() }}

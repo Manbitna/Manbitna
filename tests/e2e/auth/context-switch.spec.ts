@@ -78,8 +78,9 @@ test('Yusuf switches school in two taps and nothing of the other school stays', 
     await expect(page.locator('html')).toHaveAttribute('data-palette', 'sidr');
     await expect(page.locator('.school-name')).toHaveText('مدرسة السدر');
     // 012 FR-025: the administrator's home is the director's layout, restricted to what he may see.
-    await expect(page.locator('[data-block="decisions"]')).toBeVisible();
-    await expect(page.locator('[data-decision="enrolment"]')).toBeVisible();
+    // 027 view 1: the late-registers strip and the quick tasks (enrolment is one of them).
+    await expect(page.locator('[data-testid="home-alert"]')).toBeVisible();
+    await expect(page.locator('[data-block="quick-tasks"] a[href$="/students/new"]')).toBeVisible();
 
     // Two taps to Nour, where he is a teacher.
     const taps = await switchTo(page, '/s/nour/teacher/');

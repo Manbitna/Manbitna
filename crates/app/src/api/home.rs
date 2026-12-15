@@ -375,6 +375,8 @@ mod tests {
             contracts_total: 1,
             upcoming: vec![DaySession { id: Uuid::from_u128(7), start: "16:00".into(), end: "17:00".into(), group: "C3".into(), room: None, teacher: None }],
             upcoming_total: 1,
+            day: vec![],
+            day_total: 0,
             groups: vec![GroupTile { id: Uuid::from_u128(5), label: "C3".into(), teacher: None, enrolled: 12, capacity: Some(12) }],
             groups_total: 1,
             ..OfficeHome::default()

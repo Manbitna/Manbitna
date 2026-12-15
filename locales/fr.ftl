@@ -3093,11 +3093,11 @@ today-recent-entrances-empty = Aucune entrée enregistrée pour le moment.
 # Late registers (feature 027)
 outstanding-range-label = Période
 outstanding-range-today = Aujourd’hui
-outstanding-range-week = 7 derniers jours
+outstanding-range-week = { $days } derniers jours
 outstanding-range-custom = Choisir une période
 outstanding-range-day = Période : { $date }
 outstanding-range = Période : du { $from } au { $to }
-outstanding-range-invalid = Période invalide : choisissez un début avant la fin, sur 62 jours au plus. Les 7 derniers jours sont affichés.
+outstanding-range-invalid = Période invalide : choisissez un début avant la fin, sur { $max } jours au plus. Les { $days } derniers jours sont affichés.
 outstanding-total = Registres en retard : { $count }
 outstanding-reminded-total = Enseignants relancés : { $count }
 outstanding-reminded = Rappel envoyé
@@ -3117,3 +3117,24 @@ sessions-reset = Réinitialiser la recherche
 sessions-result-count = Séances : { $count }
 sessions-no-results = Aucune séance ne correspond à cette recherche.
 sessions-no-results-detail = Changez la date ou le mot, ou réinitialisez pour revoir aujourd’hui.
+
+# office home as in the mockup (feature 027)
+home-quick-enrol-hint = Ouvrir un nouveau dossier
+home-quick-group-hint = Liste et emploi du temps
+home-quick-week-hint = Les horaires de tous les groupes
+home-alert-registers = Registres de présence en retard ({ $count })
+home-alert-registers-text = Des séances sont terminées et leur registre n'est pas encore arrivé.
+home-alert-clear = Aucun registre de présence en retard.
+home-open-details = Voir le détail
+home-day-hint = Choisissez un groupe pour ouvrir la séance et son registre.
+home-fees-clear = Aucun frais en retard.
+
+# office pages as in the mockup (feature 027)
+outstanding-sub = Les séances terminées dont l'enseignant n'a pas envoyé le registre apparaissent ici.
+outstanding-col-reminder = Rappel
+outstanding-foot = Le rappel n'est envoyé qu'à l'enseignant. Le registre reste ici jusqu'à son envoi.
+today-hint = Choisissez « Ouvrir la séance » pour voir la liste des élèves et enregistrer la présence.
+sessions-sub = Choisissez la période ou saisissez le nom d'un groupe ou d'un enseignant.
+
+# today panel title (feature 027)
+today-panel-title = Séances du jour ({ $count })

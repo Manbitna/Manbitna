@@ -273,8 +273,39 @@ pub struct TimelineRow {
 #[derive(Clone, Debug, Default)]
 pub struct QuickTask {
     pub label: String,
+    pub hint: String,
     pub icon: &'static str,
     pub href: String,
+}
+
+/// The amber strip under the band (027 view 1): the late registers and where to review them, or the
+/// short line saying none is left.
+#[derive(Clone, Debug, Default)]
+pub struct HomeAlert {
+    pub clear: bool,
+    pub title: String,
+    pub text: String,
+    pub action_label: String,
+    pub action_href: String,
+}
+
+/// One session of today in the home's table: time, the group (a link to its session page), the teacher.
+#[derive(Clone, Debug, Default)]
+pub struct DayRow {
+    pub time: String,
+    pub group: String,
+    pub href: String,
+    pub teacher: String,
+}
+
+/// The "today's sessions" panel of the office home (027 view 1).
+#[derive(Clone, Debug, Default)]
+pub struct DayPanel {
+    pub rows: Vec<DayRow>,
+    pub more_label: String,
+    pub href: String,
+    pub hint: String,
+    pub empty: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -357,6 +388,9 @@ pub struct OfficeHomeView {
     /// viewer may open its page.
     pub quick_title: String,
     pub quick: Vec<QuickTask>,
+    pub alert: Option<HomeAlert>,
+    pub day_title: String,
+    pub day: Option<DayPanel>,
 }
 
 /// What the viewer may see on the office home (FR-027): the caller decides from the policy.
@@ -497,7 +531,7 @@ pub fn office_view(
     let mut actions = Vec::new();
     // The card scanner's entry joins the band when `office/scan` exists (027 US3, FR-014).
     if access.inbox {
-        actions.push(BandAction { label: tr.t("home-action-new-notice"), icon: "bell", href: format!("{root}/inbox/drafts"), variant: "sand" });
+        actions.push(BandAction { label: tr.t("home-action-new-notice"), icon: "pencil", href: format!("{root}/inbox/drafts"), variant: "secondary" });
     }
 
     // Only rows with something to do (FR-045), in `decision_rows` order. Notice reach and contracts
@@ -680,11 +714,49 @@ pub fn office_view(
         })
     });
 
+    let alert = access.registers.then(|| {
+        if home.outstanding == 0 {
+            return HomeAlert { clear: true, text: tr.t("home-alert-clear"), ..HomeAlert::default() };
+        }
+        let (from, to) = crate::schedule::overdue_window(today);
+        HomeAlert {
+            clear: false,
+            title: tr.t_args("home-alert-registers", &Args::new().str("count", n(home.outstanding))),
+            text: home.oldest_outstanding.as_ref().map_or_else(
+                || tr.t("home-alert-registers-text"),
+                |o| {
+                    tr.t_args(
+                        "home-decision-registers-oldest",
+                        &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
+                    )
+                },
+            ),
+            action_label: tr.t("home-decision-registers-action"),
+            action_href: format!("{root}/registers/outstanding?from={from}&to={to}"),
+        }
+    });
+    let day = access.groups.then(|| DayPanel {
+        rows: home
+            .day
+            .iter()
+            .map(|s| DayRow {
+                time: format!("{}–{}", hhmm(fmt, &s.start), hhmm(fmt, &s.end)),
+                group: s.group.clone(),
+                href: crate::page::with_return(&format!("{root}/sessions/{}/register", s.id), &format!("{root}/")),
+                teacher: s.teacher.clone().unwrap_or_default(),
+            })
+            .collect(),
+        more_label: tr.t("home-open-details"),
+        href: format!("{root}/office/today"),
+        hint: tr.t("home-day-hint"),
+        empty: if home.day.is_empty() { tr.t("home-timeline-empty") } else { String::new() },
+    });
+
     OfficeHomeView {
         refresh_href: format!("{root}/"),
         date: format!("{weekday} {}", fmt.date(today)),
         greeting: tr.t_args(greeting_key, &Args::new().str("name", person.to_string())),
-        sub: if home.uncovered == 0 && access.cover { tr.t("home-decision-uncovered-none") } else { String::new() },
+        sub: format!("{weekday} {}\u{3000}\u{2022}\u{3000}{}", fmt.date(today), fmt.time(now)),
         now: tr.t_args("home-now", &Args::new().str("time", fmt.time(now))),
         actions,
         decisions_shown,
@@ -700,17 +772,20 @@ pub fn office_view(
         groups,
         notice_title: tr.t("home-notice-title"),
         notice,
+        alert,
+        day_title: tr.t("home-timeline-title"),
+        day,
         quick_title: tr.t("home-quick-title"),
         quick: {
             let mut quick = Vec::new();
             if access.enrolment {
-                quick.push(QuickTask { label: tr.t("home-action-enrol"), icon: "user-plus", href: format!("{root}/students/new") });
+                quick.push(QuickTask { label: tr.t("home-action-enrol"), hint: tr.t("home-quick-enrol-hint"), icon: "user-plus", href: format!("{root}/students/new") });
             }
             if access.groups {
-                quick.push(QuickTask { label: tr.t("home-quick-group"), icon: "users", href: format!("{root}/office/groups") });
+                quick.push(QuickTask { label: tr.t("home-quick-group"), hint: tr.t("home-quick-group-hint"), icon: "users", href: format!("{root}/office/groups") });
             }
             if access.timetable {
-                quick.push(QuickTask { label: tr.t("home-quick-week"), icon: "calendar-days", href: format!("{root}/office/timetables") });
+                quick.push(QuickTask { label: tr.t("home-quick-week"), hint: tr.t("home-quick-week-hint"), icon: "calendar-days", href: format!("{root}/office/timetables") });
             }
             quick
         },

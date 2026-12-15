@@ -24,6 +24,8 @@ use crate::{Error, Result};
 pub const CONTRACTS_WINDOW_DAYS: i32 = 120;
 /// Rows a home block lists inline (FR-026).
 pub const BLOCK_ROWS: i64 = 5;
+/// The sessions of today the office home lists, finished ones included (027 view 1).
+pub const DAY_ROWS: i64 = 8;
 /// Group tiles a home shows (FR-026).
 pub const GROUP_TILES: i64 = 8;
 
@@ -91,6 +93,9 @@ pub struct OfficeHome {
     pub done_groups: Vec<String>,
     pub upcoming: Vec<DaySession>,
     pub upcoming_total: i64,
+    /// All of today's sessions in time order, finished ones included (027 view 1), and how many there are.
+    pub day: Vec<DaySession>,
+    pub day_total: i64,
     pub groups: Vec<GroupTile>,
     pub groups_total: i64,
     pub seats_taken: i64,
@@ -191,9 +196,14 @@ fn sql() -> String {
             (SELECT coalesce(sum(capacity), 0)::bigint FROM group_tiles),
             (SELECT count(*) FROM group_tiles WHERE capacity IS NOT NULL AND enrolled >= capacity),
             (SELECT json_build_object('group', label, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'))
-               FROM uncovered ORDER BY start_time, label LIMIT 1)
+               FROM uncovered ORDER BY start_time, label LIMIT 1),
+            (SELECT coalesce(json_agg(json_build_object('id', id, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'),
+                     'group', label, 'room', room, 'teacher', teacher) ORDER BY start_time, label), '[]')
+               FROM (SELECT * FROM day_sessions ORDER BY start_time, label LIMIT {day_rows}) x),
+            (SELECT count(*) FROM day_sessions)
           FROM today_marks m CROSS JOIN today_expected te LEFT JOIN notice_reach nr ON true",
         rows = BLOCK_ROWS,
+        day_rows = DAY_ROWS,
         tiles = GROUP_TILES,
     )
 }
@@ -264,5 +274,9 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
         seats_taken: r.try_get(25)?,
         seats_total: r.try_get(26)?,
         groups_full: r.try_get(27)?,
+        day: list(r.try_get(29)?, |v| {
+            Some(DaySession { id: text(v, "id")?.parse().ok()?, start: text(v, "start")?, end: text(v, "end")?, group: text(v, "group")?, room: text(v, "room"), teacher: text(v, "teacher") })
+        })?,
+        day_total: r.try_get(30)?,
     })
 }

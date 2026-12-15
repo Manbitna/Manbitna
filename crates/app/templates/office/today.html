@@ -8,34 +8,35 @@
 {% import "components/navigation.html" as nav %}
 {% import "schedule/_session_row.html" as sr %}
 {% block page %}
+<div class="of-page">
 {{ nav::page_header(title, actions, "", tr.t("action-back"), date_label, false, true) }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
 {% if let Some(b) = banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
 
-<section class="stack" aria-label="{{ tr.t("today-summary") }}">
-  <div class="office-summary" data-tone="{{ summary.tone }}" data-testid="overdue-summary" role="status">
-    {% if !summary.count.is_empty() %}<span class="office-summary-count" data-testid="overdue-count">{{ summary.count }}</span>{% else %}<svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}
-    <p class="office-summary-text">{{ summary.text }}</p>
-    {% if !summary.action_href.is_empty() %}<div class="office-summary-actions"><a class="btn" data-variant="primary" data-size="small" href="{{ summary.action_href }}">{{ summary.action_label }}</a></div>{% endif %}
+<section class="of-strip" data-tone="{{ summary.tone }}" data-testid="overdue-summary" role="status" aria-label="{{ tr.t("today-summary") }}">
+  <div class="of-strip-main">
+    <span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{% if summary.count.is_empty() %}circle-check{% else %}clock{% endif %}"/></svg></span>
+    <div>{% if !summary.title.is_empty() %}<h2>{{ summary.title }}<span class="visually-hidden" data-testid="overdue-count">{{ summary.count }}</span></h2>{% endif %}<p>{{ summary.text }}</p></div>
   </div>
-  {% if let Some(u) = uncovered %}
-  <div class="office-summary" data-tone="{{ u.tone }}" data-testid="uncovered-summary">
-    <span class="office-summary-count">{{ u.count }}</span>
-    <p class="office-summary-text">{{ u.text }}</p>
-    <div class="office-summary-actions"><a class="btn" data-variant="secondary" data-size="small" href="{{ u.action_href }}">{{ u.action_label }}</a></div>
-  </div>
-  {% endif %}
+  {% if !summary.action_href.is_empty() %}<a class="btn" data-variant="primary" href="{{ summary.action_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-clipboard-check"/></svg><span class="btn-label">{{ summary.action_label }}</span></a>{% endif %}
 </section>
+{% if let Some(u) = uncovered %}
+<section class="of-strip" data-tone="{{ u.tone }}" data-testid="uncovered-summary">
+  <div class="of-strip-main"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user-plus"/></svg></span><div><h2>{{ u.count }}</h2><p>{{ u.text }}</p></div></div>
+  <a class="btn" data-variant="secondary" href="{{ u.action_href }}">{{ u.action_label }}</a>
+</section>
+{% endif %}
 
-<section class="stack" aria-labelledby="today-groups-h" data-testid="today-groups">
-  <h2 class="t-heading" id="today-groups-h">{{ tr.t("today-groups") }}</h2>
-  <p class="t-small" data-testid="today-counts">{{ counts }}</p>
-  {% if rows.is_empty() %}{{ fb::empty(tr.t("today-empty"), "", "", "", "calendar") }}{% endif %}
+<section class="of-panel" aria-labelledby="today-groups-h" data-testid="today-groups">
+  <div class="of-panel-head"><h2 class="of-title" id="today-groups-h">{{ panel_title }}</h2><span class="chip" data-kind="neutral" data-testid="today-counts"><span>{{ counts }}</span></span></div>
+  {% if rows.is_empty() %}<p class="of-pad">{{ tr.t("today-empty") }}</p>{% endif %}
   {% call sr::office_table(&rows, tr) %}{% endcall %}
+  {% if !rows.is_empty() %}<p class="of-foot">{{ tr.t("today-hint") }}</p>{% endif %}
 </section>
 
-<section class="stack" aria-labelledby="today-recent-h" data-testid="recent-entrances">
-  <h2 class="t-heading" id="today-recent-h">{{ tr.t("today-recent-entrances") }}</h2>
-  <p class="t-small" data-testid="recent-entrances-empty">{{ tr.t("today-recent-entrances-empty") }}</p>
+<section class="of-panel" aria-labelledby="today-recent-h" data-testid="recent-entrances">
+  <div class="of-panel-head"><h2 class="of-title" id="today-recent-h">{{ tr.t("today-recent-entrances") }}</h2></div>
+  <p class="of-pad t-small" data-testid="recent-entrances-empty">{{ tr.t("today-recent-entrances-empty") }}</p>
 </section>
+</div>
 {% endblock %}

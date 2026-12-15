@@ -38,6 +38,7 @@ pub struct Summary {
     /// `warn` while registers are overdue, `ok` when none is.
     pub tone: &'static str,
     pub count: String,
+    pub title: String,
     pub text: String,
     pub action_label: String,
     pub action_href: String,
@@ -59,6 +60,7 @@ struct TodayPage {
     summary: Summary,
     /// The sessions that lack a teacher, even when their registers are not yet overdue (FR-003).
     uncovered: Option<Summary>,
+    panel_title: String,
     counts: String,
     rows: Vec<Row>,
 }
@@ -74,11 +76,12 @@ pub fn overdue_summary(tr: Translator, fmt: &SchoolFormat, overdue: schedule::Ov
     let (from, to) = schedule::overdue_window(today);
     let count = fmt.digits(&overdue.count.to_string());
     if overdue.count == 0 {
-        Summary { tone: "ok", count: String::new(), text: tr.t("today-overdue-none"), action_label: String::new(), action_href: String::new() }
+        Summary { tone: "ok", count: String::new(), title: String::new(), text: tr.t("today-overdue-none"), action_label: String::new(), action_href: String::new() }
     } else {
         Summary {
             tone: "warn",
-            text: tr.t_args("today-overdue", &Args::new().str("count", count.clone())),
+            title: tr.t_args("home-alert-registers", &Args::new().str("count", count.clone())),
+            text: tr.t("home-alert-registers-text"),
             count,
             action_label: tr.t("home-decision-registers-action"),
             action_href: format!("{root}/registers/outstanding?from={from}&to={to}"),
@@ -113,7 +116,7 @@ async fn today_page(auth: Auth, State(config): State<Config>, Extension(db): Ext
     let count = |n: i64| fmt.digits(&n.to_string());
     let uncovered = (!data.needs_teacher.is_empty()).then(|| {
         let n = count(data.needs_teacher.len() as i64);
-        Summary { tone: "warn", text: tr.t_args("today-needs-count", &Args::new().str("count", n.clone())), count: n, action_label: tr.t("ops-tab-cover"), action_href: format!("{root}/cover") }
+        Summary { tone: "warn", title: String::new(), text: tr.t_args("today-needs-count", &Args::new().str("count", n.clone())), count: n, action_label: tr.t("ops-tab-cover"), action_href: format!("{root}/cover") }
     });
     let page = TodayPage {
         layout,
@@ -129,6 +132,7 @@ async fn today_page(auth: Auth, State(config): State<Config>, Extension(db): Ext
         banner: data.closure.as_ref().map(|(kind, label)| schedule::holiday_banner(tr, kind, label)),
         summary: overdue_summary(tr, &fmt, overdue, &root, local),
         uncovered,
+        panel_title: tr.t_args("today-panel-title", &Args::new().str("count", count(data.scheduled + data.changed))),
         counts: tr.t_args("today-counts", &Args::new().str("scheduled", count(data.scheduled)).str("changed", count(data.changed)).str("cancelled", count(data.cancelled))),
         rows,
     };
