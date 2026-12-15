@@ -113,7 +113,6 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
         .map(|(k, v)| Detail { label: tr.t(k), value: show_amount(&req, tr, *v), ltr: true })
         .collect();
     let base = format!("{}/statement", home_path(&req.actor.school.slug, req.actor.role).trim_end_matches('/'));
-    let receipt_of: HashMap<Uuid, receipts::ReceiptSummary> = receipts::for_payer(&req.tx, guardian).await.map_err(|e| auth.internal(e))?.into_iter().map(|r| (r.payment_id, r)).collect();
     let replaced_by: HashMap<Uuid, &reads::Payment> = payments.iter().filter_map(|p| p.replaces_id.map(|r| (r, p))).collect();
     let page = Page {
         layout: layout_for_actor(&req.actor, tr, tr.t("tuition-statement-title")),
@@ -147,8 +146,8 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
                         kind,
                         Cell { text: tr.t(&format!("tuition-method-{}", p.method)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
                         Cell { text: show_amount(&req, tr, p.amount), ltr: true, ..Cell::default() },
-                        match receipt_of.get(&p.id) {
-                            Some(r) => Cell { text: arabic::digits::format_padded(r.number as u64, 4, tr.digits), href: format!("{base}/receipts/{}", r.receipt_id), ltr: true, ..Cell::default() },
+                        match p.receipt {
+                            Some((id, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: format!("{base}/receipts/{id}"), ltr: true, ..Cell::default() },
                             None => Cell::default(),
                         },
                     ],

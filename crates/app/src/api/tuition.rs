@@ -186,8 +186,7 @@ fn payment_json(p: &reads::Payment, receipt: Option<&(Uuid, i64)>) -> Value {
 
 async fn one_payment(req: &Request<'_>, auth: &Auth, id: Uuid) -> Result<Value, Problem> {
     let p = reads::payment(&req.tx, id).await.map_err(|e| refused(auth, e))?;
-    let receipt = receipts::for_payment(&req.tx, id).await.map_err(|e| refused(auth, e))?;
-    p.map(|p| payment_json(&p, receipt.as_ref())).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    p.map(|p| payment_json(&p, p.receipt.as_ref())).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 async fn summary(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
@@ -412,7 +411,6 @@ async fn account_json(req: &Request<'_>, auth: &Auth, guardian: Uuid, charges: &
     let names = names_of(req, auth, charges, Some(guardian)).await?;
     let payer_name = names.get(&guardian).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let account = reads::account(&req.tx, req.actor.school.today, guardian).await.map_err(|e| refused(auth, e))?.unwrap_or_default();
-    let receipt_of: HashMap<Uuid, (Uuid, i64)> = receipts::for_payer(&req.tx, guardian).await.map_err(|e| refused(auth, e))?.into_iter().map(|r| (r.payment_id, (r.receipt_id, r.number))).collect();
     let sum = |f: fn(&reads::Balance) -> i64| charges.iter().map(f).sum::<i64>();
     Ok(json!({
         "payerId": guardian,
@@ -423,7 +421,7 @@ async fn account_json(req: &Request<'_>, auth: &Auth, guardian: Uuid, charges: &
         "overdue": sum(|c| c.overdue_amount),
         "credit": account.credit,
         "charges": charge_list(req, auth, charges, &names, reader).await?,
-        "payments": payments.iter().map(|p| payment_json(p, receipt_of.get(&p.id))).collect::<Vec<_>>(),
+        "payments": payments.iter().map(|p| payment_json(p, p.receipt.as_ref())).collect::<Vec<_>>(),
     }))
 }
 

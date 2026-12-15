@@ -203,8 +203,6 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
     let name = |id: &Uuid| names.get(id).cloned().unwrap_or_default();
     f.title = name(&payer);
     let payments = reads::payments_of(&req.tx, payer).await.map_err(|e| auth.internal(e))?;
-    // Receipt numbers by payment (only the payments the caller may read a receipt of).
-    let receipt_of: HashMap<Uuid, receipts::ReceiptSummary> = receipts::for_payer(&req.tx, payer).await.map_err(|e| auth.internal(e))?.into_iter().map(|r| (r.payment_id, r)).collect();
     let replaced_by: HashMap<Uuid, &reads::Payment> = payments.iter().filter_map(|p| p.replaces_id.map(|r| (r, p))).collect();
     let can_record = may(&req.actor, Action::RecordTuition);
     let open_lines = if can_record && acc.credit > 0 { lines(req, auth, payer, 0, typed).await? } else { Vec::new() };
@@ -258,8 +256,8 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
                 } else {
                     Cell::default()
                 };
-                let receipt = match receipt_of.get(&p.id) {
-                    Some(r) => Cell { text: arabic::digits::format_padded(r.number as u64, 4, tr.digits), href: format!("{b}/receipts/{}", r.receipt_id), ltr: true, ..Cell::default() },
+                let receipt = match p.receipt {
+                    Some((id, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: format!("{b}/receipts/{id}"), ltr: true, ..Cell::default() },
                     None => Cell::default(),
                 };
                 TableRow {
