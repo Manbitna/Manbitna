@@ -273,8 +273,8 @@ CREATE FUNCTION app.tuition_receipt(p_receipt uuid)
     RETURNS TABLE (receipt_id uuid, payment_id uuid, number bigint, payer_name text, credit_amount bigint,
                    backfilled boolean, identity jsonb, issued_at timestamptz, received_on date, method text,
                    reference text, amount bigint, reversed_on date, replacement_number bigint,
-                   seq smallint, student_name text, group_name text, description text, period_month date,
-                   line_amount bigint)
+                   seq smallint, student_name text, group_name text, description text, charge_kind text,
+                   period_month date, line_amount bigint)
     LANGUAGE sql STABLE
     SET search_path = pg_catalog, public, pg_temp
     AS $$
@@ -282,7 +282,7 @@ CREATE FUNCTION app.tuition_receipt(p_receipt uuid)
            p.received_on, p.method::text, p.reference, p.amount,
            rev.received_on,
            (SELECT x.number FROM public.payments rp JOIN public.receipts x ON x.payment_id = rp.id WHERE rp.replaces_id = p.id),
-           l.seq, l.student_name, l.group_name, c.description, c.period_month, a.amount
+           l.seq, l.student_name, l.group_name, c.description, c.kind::text, c.period_month, a.amount
       FROM public.receipts r
       JOIN public.payments p ON p.id = r.payment_id
       LEFT JOIN public.payments rev ON rev.reverses_id = p.id

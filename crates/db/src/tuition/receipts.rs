@@ -23,6 +23,8 @@ pub struct ReceiptLine {
     pub group_name: Option<String>,
     /// The charge's own description, for example «رسوم شهر نوفمبر».
     pub description: String,
+    /// `tuition`, `opening_balance` or `other`.
+    pub kind: String,
     /// First day of the charged month; `None` for an opening balance or an "other" charge.
     pub period_month: Option<NaiveDate>,
     pub amount: i64,
@@ -59,8 +61,8 @@ pub async fn receipt(tx: &impl GenericClient, id: Uuid) -> TuitionResult<Option<
     let rows = tx
         .query_typed(
             "SELECT receipt_id, payment_id, number, payer_name, credit_amount, backfilled, identity, received_on, method, \
-                    reference, amount, reversed_on, replacement_number, student_name, group_name, description, period_month, \
-                    line_amount \
+                    reference, amount, reversed_on, replacement_number, student_name, group_name, description, charge_kind, \
+                    period_month, line_amount \
                FROM app.tuition_receipt($1)",
             &[(&id, Type::UUID)],
         )
@@ -89,8 +91,9 @@ pub async fn receipt(tx: &impl GenericClient, id: Uuid) -> TuitionResult<Option<
                 student_name,
                 group_name: r.get(14),
                 description: r.get(15),
-                period_month: r.get(16),
-                amount: r.get(17),
+                kind: r.get(16),
+                period_month: r.get(17),
+                amount: r.get(18),
             });
         }
     }
