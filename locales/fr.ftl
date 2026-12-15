@@ -3281,3 +3281,6 @@ calendar-state-past = Terminé
 
 # group week (US4) (feature 027)
 groups-back-to-group = Retour au groupe
+
+# threads empty (US4) (feature 027)
+inbox-empty-threads-hint = Les conversations privées avec les familles et l’équipe apparaissent ici. On en ouvre une depuis la fiche d’un élève ou en réponse à une annonce.

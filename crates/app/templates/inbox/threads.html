@@ -49,7 +49,7 @@
 </form>
 {% endif %}
 {% if rows.is_empty() %}
-{{ fb::empty(tr.t("inbox-no-threads"), "", "", "", "message-circle") }}
+{{ fb::empty(tr.t("inbox-no-threads"), tr.t("inbox-empty-threads-hint"), "", "", "message-circle") }}
 {% else %}
 <ul class="sched-rows">
   {% for row in rows %}

@@ -3281,3 +3281,6 @@ calendar-state-past = Past
 
 # group week (US4) (feature 027)
 groups-back-to-group = Back to the group
+
+# threads empty (US4) (feature 027)
+inbox-empty-threads-hint = Private conversations with families and staff appear here. Start one from a student record or by replying to a notice.

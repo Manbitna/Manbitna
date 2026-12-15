@@ -3350,3 +3350,6 @@ calendar-state-past = منتهٍ
 
 # group week (US4) (feature 027)
 groups-back-to-group = العودة إلى المجموعة
+
+# threads empty (US4) (feature 027)
+inbox-empty-threads-hint = تظهر هنا المحادثات الخاصة مع الأسر والعاملين. تبدأ المحادثة من ملف الطالب أو من رد على إعلان.
