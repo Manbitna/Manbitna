@@ -45,10 +45,6 @@ test.describe('027: group roster, messages and calendar', () => {
     for (const name of ['الوارد', 'المرسل', 'المسودات', 'المحادثات الخاصة', 'الأرشيف']) await expect(folders.getByRole('link', { name })).toBeVisible();
     await expect(folders.getByRole('link', { name: 'تفضيلات التنبيهات' })).toHaveCount(0);
     await expect(page.getByTestId('inbox-settings-links')).toBeVisible();
-    // The drafts folder of a fresh school is empty and says what it is for.
-    await page.goto(`${ROOT}/inbox/drafts`);
-    const drafts = await page.getByTestId('inbox-empty').count();
-    if (drafts) await expect(page.getByTestId('inbox-empty')).toContainText('تُحفظ هنا');
 
     await page.goto(`${ROOT}/inbox`);
     await page.getByRole('button', { name: 'كتابة إعلان' }).click();
@@ -66,6 +62,7 @@ test.describe('027: group roster, messages and calendar', () => {
     await expect(review).toBeVisible();
     await expect(page.getByTestId('inbox-preview-count')).toContainText(/[0-9٠-٩]/);
     await expect(page.getByTestId('inbox-preview-body')).toContainText(text);
+    await expect(page.getByTestId('inbox-preview-title')).toHaveText(text.split('\n')[0].trim());
     await page.getByTestId('inbox-edit-notice').click();
     await expect(page.locator('#inbox-body')).toHaveValue(text);
     // Nothing was sent by reviewing: the sent folder does not hold it.

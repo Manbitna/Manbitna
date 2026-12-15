@@ -917,6 +917,7 @@ async fn end_enrolment(auth: Auth, Path(params): Path<HashMap<String, String>>, 
                 let effect = tr.t_args("groups-review-end-effect", &Args::new().str("group", d.group.label.clone()).str("date", fmt.date(date)));
                 return review(&auth, &req, "groups-membership-end", rows, effect, format!("{}/enrolments/{id}/end", office_root(&req.actor)), &Form::parse(&body), group_path(&req.actor, group), "groups-review-confirm-end", "danger").await;
             }
+            return Err(auth.problem(ProblemCode::NotFound));
         }
     }
     match groups::end_enrolment(&req, id, &input).await {
@@ -1107,6 +1108,8 @@ async fn transfer(auth: Auth, State(config): State<Config>, Extension(db): Exten
                 let back = group_path(&req.actor, from);
                 return review(&auth, &req, "groups-transfer-title", rows, effect, format!("{}/enrolments/transfer", office_root(&req.actor)), &Form::parse(&body), back, "groups-review-confirm-transfer", "primary").await;
             }
+            // A complete form never reaches the write without its review.
+            return Err(auth.problem(ProblemCode::NotFound));
         }
     }
     match groups::transfer(&req, uuid_v7((config.now_ms)()), &input).await {

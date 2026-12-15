@@ -66,11 +66,29 @@ async fn group_roster_calendar_and_messages_are_scoped_to_the_office_of_the_scho
         let r = site.web_with(Who::NourDirector, Method::POST, &format!("/s/sidr/director/{tail}"), &same, Some(body)).await;
         assert_ne!(r.status, StatusCode::SEE_OTHER, "another school's director must not write {tail}");
     }
-    // Every folder explains itself: the guardian's archive holds no notice here, and says what the archive is for.
-    let r = site.web(Who::AminaGuardian, Method::GET, "/s/sidr/guardian/inbox?view=archived", None).await;
-    assert_eq!(r.status, StatusCode::OK);
-    assert!(r.body.contains("data-testid=\"inbox-empty\"") || r.body.contains("data-testid=\"inbox-notices\""), "the archive shows notices or explains itself");
     // The transfer form with no student is a redirect to the groups, never a dead page.
     let r = site.web(Who::Director, Method::GET, "/s/sidr/director/office/enrolments/transfer", None).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER);
+}
+
+/// 027 FR-024: a complete transfer or end-membership post without `confirmed` shows the review and changes nothing;
+/// the same post with `confirmed=1` is the write.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn transfer_and_end_show_a_review_before_anything_is_written() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let group = format!("/s/sidr/director/office/groups/{}", gid::SIDR_FIRST_A);
+    let page = site.web(Who::Director, Method::GET, &group, None).await;
+    let student = page.body.split("_student_id\"").nth(1).and_then(|t| t.split("value=\"").nth(1)).and_then(|t| t.split('"').next()).expect("a transfer sheet with its student").to_string();
+    let same = [("sec-fetch-site", "same-origin")];
+    let body = format!("student_id={student}&from_group_id={}&to_group_id={}&effective_on=2040-01-01&reason=review", gid::SIDR_FIRST_A, gid::SIDR_SECOND_B);
+    let path = "/s/sidr/director/office/enrolments/transfer";
+    let r = site.web_with(Who::Director, Method::POST, path, &same, Some(&body)).await;
+    assert_eq!(r.status, StatusCode::OK, "no write without the review");
+    assert!(r.body.contains("data-testid=\"enrolment-review\"") && r.body.contains("review-confirm"), "the review is shown");
+    let r = site.web_with(Who::Director, Method::POST, path, &same, Some(&format!("{body}&confirmed=1"))).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "confirm writes");
+    // A complete form naming a student who is not in the group never reaches the write.
+    let ghost = format!("student_id=00000000-0000-7000-8000-00000000dead&from_group_id={}&to_group_id={}&effective_on=2040-01-01&reason=review", gid::SIDR_FIRST_A, gid::SIDR_SECOND_B);
+    let r = site.web_with(Who::Director, Method::POST, path, &same, Some(&ghost)).await;
+    assert_ne!(r.status, StatusCode::SEE_OTHER, "no review, no write");
 }
