@@ -10,7 +10,7 @@ screens. This specification governs the product, and where the two differ this
 document wins.
 
 The first release is on the web, on phone and desktop widths. The Android and
-iPhone apps follow in a later feature.
+iPhone design is specified in [032](../032-mobile-progress/spec.md).
 
 ## Clarifications
 
