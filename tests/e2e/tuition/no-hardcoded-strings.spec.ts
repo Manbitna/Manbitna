@@ -6,7 +6,11 @@ import { expect, test } from '@playwright/test';
 
 const ROOT = resolve(__dirname, '../../..');
 const TEMPLATES = join(ROOT, 'crates/app/templates');
-const files = [...readdirSync(join(TEMPLATES, 'finance')).map((f) => `finance/${f}`), 'family/statement.html'];
+const files = [
+  ...readdirSync(join(TEMPLATES, 'finance')).map((f) => `finance/${f}`),
+  'family/statement.html',
+  'components/receipt.html',
+];
 
 test('no user-facing string is hard-coded in the tuition templates', () => {
   expect(files.length).toBeGreaterThan(8);

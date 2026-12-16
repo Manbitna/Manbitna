@@ -311,12 +311,11 @@ pub(crate) struct SessionContext {
 
 impl SessionContext {
     pub(crate) fn card_scan_open(&self, now: DateTime<Utc>) -> bool {
-        let end = if self.scope == Scope::Day { self.due_at.max(self.ends_at) } else { self.ends_at };
         self.self_check_in
             && self.register_status != Some(RegisterStatus::Submitted)
             && matches!(self.session.status.as_str(), "scheduled" | "changed")
-            && check_in::window(self.starts_at, end, self.check_in_lead_minutes as u8, None, false)
-                .is_some_and(|(opens, closes)| opens <= now && now < closes)
+            && check_in::scan_open(
+                self.scope == Scope::Day, self.starts_at, self.ends_at, self.due_at, self.check_in_lead_minutes as u8, now)
     }
 }
 
@@ -1570,7 +1569,24 @@ pub struct OutstandingPage {
     pub items: Vec<OutstandingItem>,
     pub expected_total: i64,
     pub submitted_on_time_total: i64,
+    /// Expected, unsubmitted registers strictly past their deadline in the window and filters
+    /// (027 FR-003): the one overdue count, whatever the page lists.
+    pub overdue_total: i64,
+    /// Of those, the ones with a reminder already sent (027 FR-004).
+    pub reminded_total: i64,
     pub has_more: bool,
+}
+
+/// Days before today the office's overdue window starts (027 FR-003): Home, Today and the late
+/// registers page all count `[today - 6, today + 1)`.
+pub const OVERDUE_LOOKBACK_DAYS: i64 = 6;
+
+/// The one definition of an overdue register (027 FR-003, research R10): expected (so neither
+/// cancelled nor withdrawn, per `app.expected_registers`), not submitted, and strictly past the
+/// per-session grace or the daily cutoff. Aliases `e` (expected_registers) and `r` (registers) must
+/// be in scope; `now_param` is the placeholder of the clock, for example `$2`.
+pub fn overdue_clause(now_param: &str) -> String {
+    format!("(coalesce(r.status::text, 'in_progress') <> 'submitted' AND e.due_at < {now_param})")
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1584,25 +1600,64 @@ pub async fn outstanding(
     limit: i64,
     offset: i64,
 ) -> Result<OutstandingPage> {
+    outstanding_scoped(tx, from, to, group_id, staff_id, now, limit, offset, false).await
+}
+
+/// The late registers page (027 US1): only the overdue ones, the same rows `outstanding` marks overdue.
+#[allow(clippy::too_many_arguments)]
+pub async fn overdue(
+    tx: &impl GenericClient,
+    from: NaiveDate,
+    to: NaiveDate,
+    group_id: Option<Uuid>,
+    staff_id: Option<Uuid>,
+    now: DateTime<Utc>,
+    limit: i64,
+    offset: i64,
+) -> Result<OutstandingPage> {
+    outstanding_scoped(tx, from, to, group_id, staff_id, now, limit, offset, true).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn outstanding_scoped(
+    tx: &impl GenericClient,
+    from: NaiveDate,
+    to: NaiveDate,
+    group_id: Option<Uuid>,
+    staff_id: Option<Uuid>,
+    now: DateTime<Utc>,
+    limit: i64,
+    offset: i64,
+    only_overdue: bool,
+) -> Result<OutstandingPage> {
     let limit = limit.clamp(1, 200);
     let offset = offset.max(0);
     let fetch = limit + 1;
 
     let totals_rows = tx
         .query_typed(
-            "SELECT count(*), \
-                    count(*) FILTER (WHERE r.status = 'submitted' AND r.submitted_at <= r.due_at) \
-               FROM app.expected_registers($1, $2) e \
-               JOIN sessions s ON s.school_id = (SELECT app.current_school_id()) AND s.id = e.session_id \
-               JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id \
-               LEFT JOIN registers r ON r.school_id = s.school_id AND r.session_id = s.id \
-              WHERE ($3::uuid IS NULL OR e.group_id = $3) \
-                AND ($4::uuid IS NULL OR sor.staff_id = $4)",
+            &format!(
+                "SELECT count(*), \
+                        count(*) FILTER (WHERE r.status = 'submitted' AND r.submitted_at <= r.due_at), \
+                        count(*) FILTER (WHERE {overdue}), \
+                        count(*) FILTER (WHERE {overdue} AND EXISTS ( \
+                            SELECT 1 FROM attendance_outbox o \
+                             WHERE o.school_id = s.school_id AND o.kind = 'register.reminder' \
+                               AND o.payload ->> 'session_id' = s.id::text)) \
+                   FROM app.expected_registers($1, $2) e \
+                   JOIN sessions s ON s.school_id = (SELECT app.current_school_id()) AND s.id = e.session_id \
+                   JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id \
+                   LEFT JOIN registers r ON r.school_id = s.school_id AND r.session_id = s.id \
+                  WHERE ($3::uuid IS NULL OR e.group_id = $3) \
+                    AND ($4::uuid IS NULL OR sor.staff_id = $4)",
+                overdue = overdue_clause("$5")
+            ),
             &[
                 (&from, Type::DATE),
                 (&to, Type::DATE),
                 (&group_id, Type::UUID),
                 (&staff_id, Type::UUID),
+                (&now, Type::TIMESTAMPTZ),
             ],
         )
         .await?;
@@ -1629,6 +1684,7 @@ pub async fn outstanding(
               WHERE coalesce(r.status::text, 'in_progress') <> 'submitted' \
                 AND ($3::uuid IS NULL OR e.group_id = $3) \
                 AND ($4::uuid IS NULL OR sor.staff_id = $4) \
+                AND (NOT $8::bool OR e.due_at < $5) \
               ORDER BY (e.due_at < $5) DESC, e.register_date DESC, g.label, s.start_time, e.session_id \
               LIMIT $6 OFFSET $7",
             &[
@@ -1639,6 +1695,7 @@ pub async fn outstanding(
                 (&now, Type::TIMESTAMPTZ),
                 (&fetch, Type::INT8),
                 (&offset, Type::INT8),
+                (&only_overdue, Type::BOOL),
             ],
         )
         .await?;
@@ -1679,8 +1736,55 @@ pub async fn outstanding(
         items,
         expected_total: totals.try_get(0)?,
         submitted_on_time_total: totals.try_get(1)?,
+        overdue_total: totals.try_get(2)?,
+        reminded_total: totals.try_get(3)?,
         has_more,
     })
+}
+
+/// The register state of one expected register of a date range, for the office's session rows
+/// (027 FR-008): keyed by its anchor session, and by group and date for a daily register.
+#[derive(Clone, Debug)]
+pub struct DayRegisterState {
+    pub session_id: Uuid,
+    pub group_id: Uuid,
+    pub date: NaiveDate,
+    pub scope: Scope,
+    pub state: RegisterState,
+    /// Strictly past its deadline and not submitted: the same test as [`overdue_clause`].
+    pub overdue: bool,
+}
+
+/// The expected registers of `[from, to)` with their state (no teacher join, so a session without a
+/// teacher still shows its register).
+pub async fn day_states(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate, now: DateTime<Utc>) -> Result<Vec<DayRegisterState>> {
+    let rows = tx
+        .query_typed(
+            &format!(
+                "SELECT e.session_id, e.group_id, e.register_date, e.scope::text, r.status::text, \
+                        EXISTS (SELECT 1 FROM attendance_marks m WHERE m.school_id = r.school_id AND m.register_id = r.id AND m.mark IS NOT NULL), \
+                        {overdue} \
+                   FROM app.expected_registers($1, $2) e \
+                   LEFT JOIN registers r ON r.school_id = (SELECT app.current_school_id()) AND r.session_id = e.session_id",
+                overdue = overdue_clause("$3")
+            ),
+            &[(&from, Type::DATE), (&to, Type::DATE), (&now, Type::TIMESTAMPTZ)],
+        )
+        .await?;
+    rows.iter()
+        .map(|r| {
+            let status: Option<String> = r.try_get(4)?;
+            let marked: bool = r.try_get(5)?;
+            Ok(DayRegisterState {
+                session_id: r.try_get(0)?,
+                group_id: r.try_get(1)?,
+                date: r.try_get(2)?,
+                scope: parse_scope(&r.try_get::<_, String>(3)?)?,
+                state: register_state(status.as_deref().and_then(RegisterStatus::parse), usize::from(marked)),
+                overdue: r.try_get(6)?,
+            })
+        })
+        .collect()
 }
 
 /// Sends a reminder for an unsubmitted register (max 1 per UTC clock hour via `dedupe_key`).

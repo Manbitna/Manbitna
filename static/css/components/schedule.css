@@ -28,7 +28,6 @@
   gap: var(--mb-space-6);
 }
 
-.tt-index-preview,
 .tt-index-current {
   min-inline-size: 0;
 }
@@ -45,17 +44,8 @@
   color: var(--mb-main-text);
 }
 
-.tt-index-preview .wg {
-  --wg-row: calc(var(--mb-body-size) / 3);
-}
 
-.tt-index-preview .wg-sub {
-  display: none;
-}
 
-.tt-index-preview .wg-slot {
-  line-height: var(--mb-caption-line);
-}
 
 .tt-index-facts {
   color: var(--mb-fg2);
@@ -84,10 +74,6 @@
   cursor: pointer;
   color: var(--mb-main-text);
   padding-block: var(--mb-space-2);
-}
-
-.wg-wrap ~ .tt-days {
-  display: none;
 }
 
 .wg-week-nav,
@@ -385,9 +371,6 @@ a.wg-primary:focus-visible {
   container: wg / inline-size;
 }
 
-.tt-index-preview .wg-wrap {
-  container-type: normal;
-}
 
 .wg-overflow[data-alt] {
   display: none;
@@ -477,9 +460,6 @@ a.wg-primary:focus-visible {
     line-height: var(--mb-body-line);
   }
 
-  .tt-index-preview .wg-slot {
-    line-height: var(--mb-body-line);
-  }
 
   .wg-day-picker {
     display: grid;
@@ -563,38 +543,10 @@ a.wg-primary:focus-visible {
   gap: var(--mb-space-2);
 }
 
-.tt-days {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mb-space-3);
-}
 
-.tt-slot {
-  display: grid;
-  grid-template-columns: 7rem 1fr auto;
-  align-items: center;
-  gap: var(--mb-space-3);
-  padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-3);
-  border-block-end: var(--mb-hair) solid var(--mb-line);
-}
 
-.tt-slot[data-selected] {
-  background-color: var(--mb-main-tint);
-}
 
-.tt-slot-main {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
 
-.tt-flags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
-}
 
 .tt-warnings {
   margin: 0;
@@ -605,21 +557,7 @@ a.wg-primary:focus-visible {
   padding: var(--mb-space-4);
 }
 
-.tt-progress {
-  display: flex;
-  align-items: center;
-  gap: var(--mb-space-3);
-}
 
-@media (max-width: 599px) {
-  .tt-slot {
-    grid-template-columns: 4.5rem 1fr;
-  }
-
-  .tt-slot > .tt-actions {
-    grid-column: 1 / -1;
-  }
-}
 
 /* Without JavaScript the sheet that holds the slot form opens through its :target, as the call sheet does;
    a sheet the server rendered open (a refused form, a slot to change) sits at the bottom of the screen. */

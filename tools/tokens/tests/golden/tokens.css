@@ -443,7 +443,7 @@
       --mb-second-ui: #9B875F;
       --mb-on-main: #F6F2EA;
     }
-    :root:root[data-palette="sidr"] {
+    :root:root[data-palette="sidr"], :root:root [data-pal="sidr"] {
       --mb-main: #1D5C4A;
       --mb-main-pressed: #105241;
       --mb-main-tint: #E0E3DA;
@@ -452,7 +452,7 @@
       --mb-second-ui: #B38E14;
       --mb-on-main: #FFFFFF;
     }
-    :root:root[data-palette="dune"] {
+    :root:root[data-palette="dune"], :root:root [data-pal="dune"] {
       --mb-main: #5B3A1E;
       --mb-main-pressed: #523216;
       --mb-main-tint: #E7E0D6;

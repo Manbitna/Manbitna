@@ -287,7 +287,8 @@ async fn a_partial_payment_leaves_the_rest_outstanding() {
 
     let r = pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "4000", &[(amine, "4000")], &[]).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
-    assert!(r.header("location").ends_with(&format!("/payers/{}?notice=payment", sids::GUARDIAN_KARIM)));
+    // The redirect also names the receipt just issued (FR-008), for the "print receipt" button.
+    assert!(r.header("location").contains(&format!("/payers/{}?notice=payment&receipt=", sids::GUARDIAN_KARIM)));
     assert_eq!(outstanding(&site, amine).await, 600_000, "10,000 − 4,000 = 6,000 DA");
 
     let page = site.get(&account_url(sids::GUARDIAN_KARIM), &finance).await;

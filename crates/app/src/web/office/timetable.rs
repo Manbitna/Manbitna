@@ -24,6 +24,7 @@ use db::context::{Actor, Request};
 use db::timetable::preview::Plan;
 use db::timetable::publish::PublicationRow;
 use db::timetable::slots::SlotRow;
+use db::timetable::reads::SessionView;
 use db::timetable::versions::TimetableRow;
 use crate::timetable::governing;
 use domain::Action;
@@ -165,7 +166,7 @@ fn clock(fmt: &SchoolFormat, t: chrono::NaiveTime) -> String {
     fmt.digits(&domain::timetable::format_time(t))
 }
 
-fn span(fmt: &SchoolFormat, s: chrono::NaiveTime, e: chrono::NaiveTime) -> String {
+pub(crate) fn span(fmt: &SchoolFormat, s: chrono::NaiveTime, e: chrono::NaiveTime) -> String {
     format!("{}–{}", clock(fmt, s), clock(fmt, e))
 }
 
@@ -213,6 +214,8 @@ fn notice_text(tr: Translator, query: &HashMap<String, String>) -> Option<String
 /// What a refused request brings back to a page.
 #[derive(Default)]
 struct View {
+    /// The overview cell whose simultaneous sessions are listed (`weekday-row`).
+    pick: Option<String>,
     notice: Option<String>,
     problem: Option<String>,
     typed: Option<Typed>,
@@ -222,11 +225,10 @@ struct View {
     offer_assign: bool,
     /// A slot to change, or the sheet to open for a refused add.
     sheet_open: bool,
-    selected_day: Option<String>,
 }
 
 /// The weekday's name and a time, for a line about a slot.
-fn day_name(tr: Translator, weekday: i16) -> String {
+pub(crate) fn day_name(tr: Translator, weekday: i16) -> String {
     tr.t(&format!("weekday-{weekday}"))
 }
 
@@ -337,7 +339,8 @@ struct ListPage {
     kinds: Vec<Choice>,
     sources: Vec<Choice>,
     publications_href: String,
-    grid: Option<WeekGrid>,
+    overview: Overview,
+    groups_href: String,
     periods: Vec<PeriodYear>,
     create_open: bool,
     no_source: bool,
@@ -400,36 +403,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         }
         periods.last_mut().expect("year inserted").rows.push(v);
     }
-    let grid = if let Some(source) = source {
-        use chrono::Datelike;
-        let (from, to) = (week_from, week_to);
-        let calendar = db::timetable::reads::week_calendar(req, db::timetable::reads::CalendarViewer::Office, from, to, None).await.map_err(db_problem(auth))?;
-        let week_slots = crate::timetable::project_week(&rows, None, &slots, &calendar, from, None).into_iter().map(|(_, s)| s).collect();
-        let editor = Editor { row: source.clone(), slots: week_slots, check: Default::default(), today, groups: Vec::new(), teachers: Vec::new(), rooms: Vec::new(), week_order: WeekGrid::weekdays(&actor.school.weekend_days) };
-        let mut g = grid_of(tr, &fmt, actor, &editor, None, false);
-        g.selected_day = WeekGrid::selected(view.selected_day.as_deref(), today.weekday().number_from_monday() as i16);
-        for (d, meta) in g.days.iter_mut().zip(calendar.iter()) {
-            d.href = format!("{}?day={}", list_path(actor), d.weekday);
-            if !meta.exceptions.is_empty() {
-                d.reason = meta
-                    .exceptions
-                    .iter()
-                    .map(|e| match &e.programme {
-                        Some(p) => tr.t_args("wg-partial-closure", &Args::new().str("name", e.name.clone()).str("programme", p.clone())),
-                        None => e.name.clone(),
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" · ");
-                d.shade = Some(crate::ui::DayShade::Closure { name: d.reason.clone(), programmes: Vec::new() });
-            } else if meta.teaching {
-                d.shade = None;
-                d.reason.clear();
-            }
-        }
-        Some(g)
-    } else {
-        None
-    };
+    let overview = build_overview(req, tr, &fmt, actor, today, week_from, week_to, view.pick.as_deref()).await.map_err(db_problem(auth))?;
     let create = FormView::new(
         "create",
         list_path(actor),
@@ -468,7 +442,8 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         kinds,
         sources,
         publications_href: format!("{}/publications", office_root(actor)),
-        grid,
+        overview,
+        groups_href: format!("{}/groups", office_root(actor)),
         periods,
         create_open: view.typed.is_some(),
         no_source: source.is_none(),
@@ -481,7 +456,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
 async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
     let tr = crate::page::translator_for_actor(&req.actor);
-    let view = View { notice: notice_text(tr, &query), selected_day: query.get("day").cloned(), ..View::default() };
+    let view = View { notice: notice_text(tr, &query), pick: query.get("pick").cloned(), ..View::default() };
     let page = build_list(&req, &auth, &view).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -561,6 +536,160 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
 }
 
 // ---------------------------------------------------------------------------------------------
+// The weekly overview (feature 027 FR-006, R11): the dated week of the school, only the occupied intervals.
+
+pub struct OverviewLesson {
+    pub group: String,
+    pub time: String,
+    pub room: String,
+    pub href: String,
+    pub cancelled: bool,
+}
+
+pub struct OverviewCell {
+    pub lessons: Vec<OverviewLesson>,
+    pub count: String,
+    pub pick_href: String,
+    pub picked: bool,
+}
+
+pub struct OverviewRow {
+    pub time: String,
+    pub cells: Vec<OverviewCell>,
+}
+
+pub struct OverviewDay {
+    pub weekday: i16,
+    pub name: String,
+    pub date: String,
+    pub reason: String,
+    pub is_today: bool,
+}
+
+pub struct PickRow {
+    pub group: String,
+    pub teacher: String,
+    pub room: String,
+    pub open_href: String,
+    pub group_href: String,
+    pub cancelled: bool,
+}
+
+pub struct OverviewPick {
+    pub title: String,
+    pub time: String,
+    pub rows: Vec<PickRow>,
+}
+
+#[derive(Default)]
+pub struct Overview {
+    pub days: Vec<OverviewDay>,
+    pub rows: Vec<OverviewRow>,
+    pub pick: Option<OverviewPick>,
+    pub heading: String,
+    pub hint: String,
+}
+
+/// Merges sessions into the intervals they occupy: two sessions share a row when their times intersect, not only
+/// when they start together, so a 14:00–16:00 and a 15:00–17:00 lesson are one row with a count.
+pub(crate) fn occupied_intervals(spans: &mut [(chrono::NaiveTime, chrono::NaiveTime)]) -> Vec<(chrono::NaiveTime, chrono::NaiveTime)> {
+    spans.sort();
+    let mut merged: Vec<(chrono::NaiveTime, chrono::NaiveTime)> = Vec::new();
+    for &(start, end) in spans.iter() {
+        match merged.last_mut() {
+            Some(last) if start < last.1 => last.1 = last.1.max(end),
+            _ => merged.push((start, end)),
+        }
+    }
+    merged
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn build_overview(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, actor: &Actor, today: chrono::NaiveDate, from: chrono::NaiveDate, to: chrono::NaiveDate, pick: Option<&str>) -> db::Result<Overview> {
+    let mut sessions = db::timetable::reads::office_sessions(&req.tx, from, to, &db::timetable::reads::Filter::default()).await?;
+    // A holiday or closure is a shaded day, not a lesson (the week grid drops these rows too).
+    sessions.retain(|v| !v.is_holiday());
+    let calendar = db::timetable::reads::week_calendar(req, db::timetable::reads::CalendarViewer::Office, from, to, None).await?;
+    let session_root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
+    let root = office_root(actor);
+    let here = list_path(actor);
+    let order = WeekGrid::weekdays(&actor.school.weekend_days);
+    let dates: Vec<chrono::NaiveDate> = (0..7).map(|i| from + chrono::Duration::days(i)).collect();
+    let days = order
+        .iter()
+        .zip(&dates)
+        .enumerate()
+        .map(|(i, (d, date))| OverviewDay {
+            weekday: *d,
+            name: day_name(tr, *d),
+            date: fmt.date(*date),
+            reason: calendar.get(i).map(|c| c.exceptions.iter().map(|e| e.name.clone()).collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
+            is_today: *date == today,
+        })
+        .collect();
+    let mut spans: Vec<_> = sessions.iter().map(|v| (v.start, v.end)).collect();
+    let intervals = occupied_intervals(&mut spans);
+    let picked = pick.and_then(|p| p.split_once('-')).and_then(|(d, r)| Some((d.parse::<usize>().ok()?, r.parse::<usize>().ok()?)));
+    let mut pick_out = None;
+    let rows = intervals
+        .iter()
+        .enumerate()
+        .map(|(r, (start, end))| {
+            let cells = dates
+                .iter()
+                .enumerate()
+                .map(|(d, date)| {
+                    let in_cell: Vec<&SessionView> = sessions.iter().filter(|v| v.date == *date && v.start >= *start && v.start < *end).collect();
+                    let lessons: Vec<OverviewLesson> = in_cell
+                        .iter()
+                        .map(|v| OverviewLesson {
+                            group: v.group_label.clone(),
+                            time: span(fmt, v.start, v.end),
+                            room: v.room_name.clone().unwrap_or_default(),
+                            href: crate::page::with_return(&format!("{session_root}/sessions/{}/register", v.id), &here),
+                            cancelled: v.status == "cancelled",
+                        })
+                        .collect();
+                    let is_picked = picked == Some((d, r)) && lessons.len() > 1;
+                    if is_picked {
+                        pick_out = Some(OverviewPick {
+                            title: tr.t_args("tt-overview-pick-title", &Args::new().str("day", format!("{} {}", day_name(tr, order[d]), fmt.date(*date)))),
+                            time: span(fmt, *start, *end),
+                            rows: in_cell
+                                .iter()
+                                .map(|v| PickRow {
+                                    group: v.group_label.clone(),
+                                    teacher: v.teacher_name.clone().unwrap_or_default(),
+                                    room: v.room_name.clone().unwrap_or_default(),
+                                    open_href: crate::page::with_return(&format!("{session_root}/sessions/{}/register", v.id), &format!("{here}?pick={d}-{r}")),
+                                    group_href: format!("{root}/groups/{}", v.group_id),
+                                    cancelled: v.status == "cancelled",
+                                })
+                                .collect(),
+                        });
+                    }
+                    OverviewCell {
+                        count: tr.t_args("tt-overview-count", &Args::new().num("count", lessons.len() as i64)),
+                        pick_href: format!("{here}?pick={d}-{r}#overview-pick"),
+                        picked: is_picked,
+                        lessons,
+                    }
+                })
+                .collect();
+            OverviewRow { time: span(fmt, *start, *end), cells }
+        })
+        .collect();
+    let groups = sessions.iter().map(|v| v.group_id).collect::<std::collections::BTreeSet<_>>().len();
+    Ok(Overview {
+        days,
+        rows,
+        pick: pick_out,
+        heading: tr.t_args("tt-stats", &Args::new().str("sessions", tr.t_args("tt-overview-count", &Args::new().num("count", sessions.len() as i64))).str("groups", tr.t_args("tt-group-count", &Args::new().num("count", groups as i64)))),
+        hint: tr.t(if sessions.is_empty() { "tt-overview-hint-empty" } else { "tt-overview-hint" }),
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
 // The editor
 
 pub struct SlotRowView {
@@ -618,7 +747,7 @@ fn day_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, 
     DayView { name: day_name(tr, weekday), rows, add_href: format!("{me}?day={weekday}&new=1#slot-sheet"), can_edit }
 }
 
-fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, selected: Option<Uuid>, island: bool) -> WeekGrid {
+fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, selected: Option<Uuid>, island: bool, live: &HashMap<Uuid, Uuid>) -> WeekGrid {
     let me = tt_path(actor, editor.row.id);
     let can_edit = editor.row.status == "draft" && may(actor, Action::ManageTimetable);
     let first = editor.slots.iter().map(|s| minutes(s.start_time)).min();
@@ -638,7 +767,10 @@ fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, s
                     let marks = slot_marks(tr, editor, s.id);
                     GridSlot {
                         id: s.id.to_string(),
-                        href: format!("{}?day={d}&slot={}#slot-sheet", tt_path(actor, s.timetable_id), s.id),
+                        href: match live.get(&s.id) {
+                            Some(session) => crate::page::with_return(&school_path(&actor.school.slug, format_args!("/{}/sessions/{session}/register", actor.role.as_str())), &format!("{me}?day={d}")),
+                            None => format!("{}?day={d}&slot={}#slot-sheet", tt_path(actor, s.timetable_id), s.id),
+                        },
                         weekday: s.weekday,
                         title: s.group_label.clone(),
                         sub: slot_sub(s),
@@ -757,6 +889,17 @@ fn choice_days(tr: Translator, editor: &Editor) -> Vec<Choice> {
     choices
 }
 
+/// This week's session of each slot of a published timetable; a draft never links to a register.
+async fn live_sessions(req: &Request<'_>, editor: &Editor) -> db::Result<HashMap<Uuid, Uuid>> {
+    if editor.row.status != "published" {
+        return Ok(HashMap::new());
+    }
+    let school = &req.actor.school;
+    let (from, to) = crate::schedule::week_window(None, school.today, domain::calendar::week_start(&school.weekend_days));
+    let slots: Vec<Uuid> = editor.slots.iter().map(|s| s.id).collect();
+    db::timetable::reads::slot_sessions(&req.tx, from, to, &slots).await
+}
+
 async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<String, String>, view: &View) -> Result<EditorPage, Problem> {
     let actor = &req.actor;
     let editor = service::load_editor(req, id).await.map_err(|e| load_problem(e, auth))?;
@@ -850,6 +993,7 @@ async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<
         &[("label", editor.row.label.clone()), ("effective_from", editor.row.effective_from.to_string()), ("effective_to", editor.row.effective_to.map(|d| inclusive_end(d).to_string()).unwrap_or_default())],
     )
     .overlay(typed);
+    let live = live_sessions(req, &editor).await.map_err(db_problem(auth))?;
     Ok(EditorPage {
         layout,
         tr,
@@ -869,7 +1013,7 @@ async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<
         blocking,
         warnings,
         grid: {
-            let mut g = grid_of(tr, &fmt, actor, &editor, selected, true);
+            let mut g = grid_of(tr, &fmt, actor, &editor, selected, true, &live);
             g.selected_day = weekday;
             g
         },
@@ -917,7 +1061,8 @@ async fn day_response(req: &Request<'_>, auth: &Auth, id: Uuid, weekday: Option<
     let editor = service::load_editor(req, id).await.map_err(|e| load_problem(e, auth))?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let mut grid = grid_of(tr, &fmt, &req.actor, &editor, None, true);
+    let live = live_sessions(req, &editor).await.map_err(db_problem(auth))?;
+    let mut grid = grid_of(tr, &fmt, &req.actor, &editor, None, true, &live);
     grid.selected_day = weekday.filter(|d| (1..=7).contains(d)).unwrap_or(grid.selected_day);
     let page = DayFragment { tr, grid };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
@@ -1070,7 +1215,7 @@ async fn grid_response(auth: &Auth, conn: &mut crate::http::Lease, timetable: Uu
     let editor = service::load_editor(&req, timetable).await.map_err(|e| load_problem(e, auth))?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let page = GridFragment { grid: grid_of(tr, &fmt, &req.actor, &editor, None, true), tr };
+    let page = GridFragment { grid: grid_of(tr, &fmt, &req.actor, &editor, None, true, &HashMap::new()), tr };
     let mut response = no_store(render(StatusCode::OK, &page, &HeaderMap::new())?);
     if let Some(value) = trigger {
         response.headers_mut().insert("hx-trigger", value);
@@ -1268,7 +1413,7 @@ async fn build_preview(req: &Request<'_>, auth: &Auth, id: Uuid, plan: &Plan, pr
                 rooms: Vec::new(),
                 week_order: WeekGrid::weekdays(&actor.school.weekend_days),
             };
-            grid_of(tr, &fmt, actor, &editor, None, false)
+            grid_of(tr, &fmt, actor, &editor, None, false, &HashMap::new())
         },
     })
 }

@@ -24,6 +24,8 @@ use crate::{Error, Result};
 pub const CONTRACTS_WINDOW_DAYS: i32 = 120;
 /// Rows a home block lists inline (FR-026).
 pub const BLOCK_ROWS: i64 = 5;
+/// The sessions of today the office home lists, finished ones included (027 view 1).
+pub const DAY_ROWS: i64 = 8;
 /// Group tiles a home shows (FR-026).
 pub const GROUP_TILES: i64 = 8;
 
@@ -41,6 +43,8 @@ pub struct RegisterRef {
 /// One session of today.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DaySession {
+    /// The dated session the row opens (027 FR-007).
+    pub id: Uuid,
     pub start: String,
     pub end: String,
     pub group: String,
@@ -89,6 +93,9 @@ pub struct OfficeHome {
     pub done_groups: Vec<String>,
     pub upcoming: Vec<DaySession>,
     pub upcoming_total: i64,
+    /// All of today's sessions in time order, finished ones included (027 view 1), and how many there are.
+    pub day: Vec<DaySession>,
+    pub day_total: i64,
     pub groups: Vec<GroupTile>,
     pub groups_total: i64,
     pub seats_taken: i64,
@@ -101,18 +108,20 @@ fn sql() -> String {
     let marks = crate::registers::TODAY_MARKS_CTE;
     let contracts = crate::staff::CONTRACTS_ENDING_CTE;
     let attention = crate::search::ATTENTION;
+    let overdue = crate::registers::overdue_clause("$2");
+    let lookback = crate::registers::OVERDUE_LOOKBACK_DAYS;
     format!(
         "{reach}, {marks}, {contracts},
         outstanding AS (
             SELECT g.label, e.register_date, s.start_time, s.end_time, s.id AS session_id
-              FROM app.expected_registers($1 - 6, $1 + 1) e
+              FROM app.expected_registers($1 - {lookback}, $1 + 1) e
               JOIN sessions s ON s.school_id = (SELECT app.current_school_id()) AND s.id = e.session_id
               JOIN groups g ON g.school_id = s.school_id AND g.id = e.group_id
               JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id
               LEFT JOIN registers r ON r.school_id = s.school_id AND r.session_id = s.id
-             WHERE coalesce(r.status::text, 'in_progress') <> 'submitted'
-               -- Only registers already due (012 FR-044): a session still to come today is not late.
-               AND e.due_at <= $2),
+             -- The shared definition (027 FR-003): unsubmitted and strictly past the deadline, so a
+             -- session still to come today is not late (012 FR-044).
+             WHERE {overdue}),
         applicants AS (
             SELECT coalesce(p.name_ar, p.name_latin) AS name, a.unverified_phone OR a.unverified_link AS unverified
               FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id
@@ -136,7 +145,7 @@ fn sql() -> String {
                AND ((tr.staff_id = a.staff_id AND s.status IN ('scheduled', 'changed')) OR d.id IS NOT NULL)
                AND (d.id IS NULL OR d.kind::text = 'uncovered')),
         day_sessions AS (
-            SELECT s.start_time, s.end_time, g.label, rm.name AS room, coalesce(tp.name_ar, tp.name_latin) AS teacher,
+            SELECT s.id, s.group_id, s.start_time, s.end_time, g.label, rm.name AS room, coalesce(tp.name_ar, tp.name_latin) AS teacher,
                    (s.session_date + s.end_time) AT TIME ZONE sc.timezone <= $2 AS done
               FROM sessions s JOIN schools sc ON sc.id = s.school_id
               JOIN groups g ON g.school_id = s.school_id AND g.id = s.group_id
@@ -176,7 +185,7 @@ fn sql() -> String {
             (SELECT count(*) FROM contracts_ending),
             (SELECT count(*) FROM day_sessions WHERE done),
             (SELECT coalesce(json_agg(label ORDER BY label), '[]') FROM (SELECT DISTINCT label FROM day_sessions WHERE done) x),
-            (SELECT coalesce(json_agg(json_build_object('start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'),
+            (SELECT coalesce(json_agg(json_build_object('id', id, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'),
                      'group', label, 'room', room, 'teacher', teacher) ORDER BY start_time, label), '[]')
                FROM (SELECT * FROM day_sessions WHERE NOT done ORDER BY start_time, label LIMIT {rows}) x),
             (SELECT count(*) FROM day_sessions WHERE NOT done),
@@ -187,9 +196,14 @@ fn sql() -> String {
             (SELECT coalesce(sum(capacity), 0)::bigint FROM group_tiles),
             (SELECT count(*) FROM group_tiles WHERE capacity IS NOT NULL AND enrolled >= capacity),
             (SELECT json_build_object('group', label, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'))
-               FROM uncovered ORDER BY start_time, label LIMIT 1)
+               FROM uncovered ORDER BY start_time, label LIMIT 1),
+            (SELECT coalesce(json_agg(json_build_object('id', id, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'),
+                     'group', label, 'room', room, 'teacher', teacher) ORDER BY start_time, label), '[]')
+               FROM (SELECT * FROM day_sessions ORDER BY start_time, label LIMIT {day_rows}) x),
+            (SELECT count(*) FROM day_sessions)
           FROM today_marks m CROSS JOIN today_expected te LEFT JOIN notice_reach nr ON true",
         rows = BLOCK_ROWS,
+        day_rows = DAY_ROWS,
         tiles = GROUP_TILES,
     )
 }
@@ -244,7 +258,7 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
         done: r.try_get(19)?,
         done_groups: list(r.try_get(20)?, |v| v.as_str().map(str::to_string))?,
         upcoming: list(r.try_get(21)?, |v| {
-            Some(DaySession { start: text(v, "start")?, end: text(v, "end")?, group: text(v, "group")?, room: text(v, "room"), teacher: text(v, "teacher") })
+            Some(DaySession { id: text(v, "id")?.parse().ok()?, start: text(v, "start")?, end: text(v, "end")?, group: text(v, "group")?, room: text(v, "room"), teacher: text(v, "teacher") })
         })?,
         upcoming_total: r.try_get(22)?,
         groups: list(r.try_get(23)?, |v| {
@@ -260,5 +274,9 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
         seats_taken: r.try_get(25)?,
         seats_total: r.try_get(26)?,
         groups_full: r.try_get(27)?,
+        day: list(r.try_get(29)?, |v| {
+            Some(DaySession { id: text(v, "id")?.parse().ok()?, start: text(v, "start")?, end: text(v, "end")?, group: text(v, "group")?, room: text(v, "room"), teacher: text(v, "teacher") })
+        })?,
+        day_total: r.try_get(30)?,
     })
 }

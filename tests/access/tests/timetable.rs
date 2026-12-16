@@ -427,3 +427,54 @@ async fn the_office_drafts_checks_previews_and_publishes_over_the_json_api() {
     let bad = site.api(Method::GET, &api(m, "/staff/free?date=nope&start_time=13:00&end_time=14:00"), &token, None).await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
 }
+
+/// 027 FR-007: a published slot links to this week's session, falls back to the details without one, and a
+/// draft slot never leads to a register.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_published_slot_links_to_this_weeks_session_and_a_draft_slot_never_does() {
+    let Some(site) = site().await else { return };
+    let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let o = &site.db.owner;
+    let (tt, slot, group, weekday, teacher) = (new_id(), new_id(), gid::SIDR_FIRST_A, 7i16, None::<Uuid>);
+    o.execute(
+        "INSERT INTO timetables (id, school_id, kind, label, effective_from, created_by) \
+         VALUES ($1, $2, 'regular', 'الجدول المنشور', current_date - 30, $3)",
+        &[&tt, &ids::SIDR, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+    )
+    .await
+    .unwrap();
+    o.execute(
+        "INSERT INTO timetable_slots (id, school_id, timetable_id, slot_key, group_id, weekday, start_time, end_time, created_by, updated_by) \
+         VALUES ($1, $2, $3, app.uuid_v7(), $4, 7, '08:00', '09:00', $5, $5)",
+        &[&slot, &ids::SIDR, &tt, &group, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+    )
+    .await
+    .unwrap();
+    o.execute("UPDATE timetables SET status = 'published', published_at = now(), published_by = $2 WHERE id = $1", &[&tt, &ids::MEMBERSHIP_SIDR_DIRECTOR]).await.unwrap();
+    // مدرسة السدر's week starts on Sunday; the slot's day of the running week.
+    let date: chrono::NaiveDate = o
+        .query_one("SELECT d - extract(dow FROM d)::int + ($1::int % 7) FROM (SELECT (now() AT TIME ZONE 'Africa/Algiers')::date AS d) x", &[&i32::from(weekday)])
+        .await
+        .unwrap()
+        .get(0);
+    let page = format!("/s/sidr/director/office/timetables/{tt}?day={weekday}");
+    let details = format!("slot={slot}#slot-sheet");
+
+    assert!(site.get(&page, &cookie).await.body.contains(&details), "no session this week keeps the details");
+
+    let session = new_id();
+    o.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, timetable_slot_id, slot_key, status, source) \
+         VALUES ($1, $2, $3, $4, TIME '08:00', TIME '09:00', $5, $6, (SELECT slot_key FROM timetable_slots WHERE id = $6), 'scheduled', 'timetable')",
+        &[&session, &ids::SIDR, &group, &date, &teacher, &slot],
+    )
+    .await
+    .unwrap();
+    let body = site.get(&page, &cookie).await.body;
+    assert!(body.contains(&format!("/s/sidr/director/sessions/{session}/register?ret=")) && !body.contains(&details));
+    assert!(body.contains(&format!("office%2Ftimetables%2F{tt}%3Fday%3D{weekday}")), "the way back is this timetable and day");
+
+    let (draft, draft_slot) = draft_in_sidr(&site).await;
+    let body = site.get(&format!("/s/sidr/director/office/timetables/{draft}?day=7"), &cookie).await.body;
+    assert!(body.contains(&format!("slot={draft_slot}#slot-sheet")) && !body.contains("/register?ret="));
+}

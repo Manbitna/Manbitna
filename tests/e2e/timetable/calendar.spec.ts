@@ -40,7 +40,7 @@ async function noHorizontalScroll(page: Page) {
 async function fillForm(form: Locator, fields: Record<string, string>) {
   const sheet = form.locator('xpath=ancestor::dialog[1]');
   if (await sheet.count() && !await sheet.isVisible()) {
-    await form.page().locator(`.band-actions a[href="#${await sheet.getAttribute('id')}"]`).click();
+    await form.page().locator(`a[href="#${await sheet.getAttribute('id')}"]:visible`).first().click();
   }
   const details = form.locator('xpath=ancestor::details[1]');
   if (await details.count()) {

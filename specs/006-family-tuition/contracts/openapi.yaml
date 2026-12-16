@@ -13,7 +13,9 @@ info:
 
     Access: finance reads need `ViewTuition`, writes `RecordTuition`, adjustments `AdjustCharges`, the limit setting
     `ManageTuitionSettings` (research R8). The guardian statement needs a payer link or
-    `can_see_charges`. No receipts in this milestone (FR-008, FR-009, FR-011 deferred).
+    `can_see_charges`. Receipts (2026-12-15, FR-008, FR-009, FR-011): finance reads need `ViewReceipt`,
+    the payer reads their own; `can_see_charges` opens no receipt. A receipt read here (data or PDF) is always a
+    copy and records nothing but an audit event. Problem codes added: `receipt_not_found` (404).
 
     Android and iPhone (2026-12-12): the screens use this contract as it is. Follow-up list:
     `/tuition/charges` with `/tuition/summary`; desk payment: `/tuition/payers/{payerId}` then
@@ -309,6 +311,34 @@ paths:
       responses:
         '200': {description: Charges, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Charge'}}}}}
         '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/receipts/{receiptId}:
+    get:
+      operationId: getReceipt
+      tags: [tuition, statement]
+      summary: A receipt as data, for the app to draw and share (FR-008, FR-009, FR-011)
+      description: |
+        Finance with `ViewReceipt`, or the payer of the payment. Everything the layout needs is
+        here (school identity as at issue, lines, amounts in minor units, state); labels come from
+        the client's own catalog. Always a copy. A guardian's read adds a `tuition.receipt.downloaded`
+        audit event.
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/receiptId'}]
+      responses:
+        '200': {description: Receipt, content: {application/json: {schema: {$ref: '#/components/schemas/Receipt'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/receipts/{receiptId}/pdf:
+    get:
+      operationId: getReceiptPdf
+      tags: [tuition, statement]
+      summary: The receipt as a PDF file, always a copy (FR-011, research R22)
+      description: |
+        Same access as `getReceipt`. Built off the request path and cached; `202` with
+        `Retry-After` (seconds) means it is being built, retry. Adds a `tuition.receipt.downloaded`
+        audit event on success.
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/receiptId'}]
+      responses:
+        '200': {description: PDF, content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '202': {description: Being built, headers: {Retry-After: {schema: {type: integer}}}}
+        '404': {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
@@ -317,6 +347,7 @@ components:
     chargeId: {name: chargeId, in: path, required: true, schema: {type: string, format: uuid}}
     payerId: {name: payerId, in: path, required: true, schema: {type: string, format: uuid}}
     paymentId: {name: paymentId, in: path, required: true, schema: {type: string, format: uuid}}
+    receiptId: {name: receiptId, in: path, required: true, schema: {type: string, format: uuid}}
   responses:
     Problem:
       description: RFC 9457 problem
@@ -462,7 +493,59 @@ components:
         reversesId: {type: [string, 'null'], format: uuid}
         reversedById: {type: [string, 'null'], format: uuid}
         replacesId: {type: [string, 'null'], format: uuid}
+        receiptId: {type: [string, 'null'], format: uuid, description: Only for kind payment, and only when the caller may read the receipt}
+        receiptNumber: {type: [integer, 'null'], format: int64}
         allocations: {type: array, items: {$ref: '#/components/schemas/Allocation'}}
+    Receipt:
+      type: object
+      required: [id, number, paymentId, issuedAt, receivedOn, method, payerName, amount, creditAmount, lines, school, backfilled]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: integer, format: int64, description: Unique and sequential in the school, no gaps}
+        paymentId: {type: string, format: uuid}
+        issuedAt: {type: string, format: date-time}
+        receivedOn: {type: string, format: date}
+        method: {$ref: '#/components/schemas/Method'}
+        reference: {type: [string, 'null']}
+        payerName: {type: string, description: The person who paid, even if another payer was billed}
+        amount: {type: integer, format: int64, description: The single total received}
+        amountInWords: {type: [string, 'null'], description: Arabic words; null when the language or currency has none (research R18)}
+        creditAmount: {type: integer, format: int64, description: Unapplied credit at issue, with no pupil or month}
+        backfilled: {type: boolean}
+        reversal:
+          type: [object, 'null']
+          description: Present when the payment was reversed
+          properties:
+            reversedOn: {type: string, format: date}
+            replacementReceiptNumber: {type: [integer, 'null'], format: int64}
+        lines:
+          type: array
+          description: Lines plus creditAmount equal amount
+          items:
+            type: object
+            required: [studentName, description, amount]
+            properties:
+              studentName: {type: string}
+              groupName: {type: [string, 'null'], description: Group of the billed period; omitted by clients when null}
+              description: {type: string}
+              periodMonth: {type: [string, 'null'], format: date, description: First of the charged month, never the payment date}
+              amount: {type: integer, format: int64}
+        school:
+          type: object
+          description: As at issue, never the current settings
+          required: [name, currency, currencyMinorUnits, digitSystem, monthNames, language]
+          properties:
+            name: {type: string}
+            address: {type: [string, 'null']}
+            phone: {type: [string, 'null']}
+            email: {type: [string, 'null']}
+            logoUrl: {type: [string, 'null']}
+            legalIdentifiers: {type: array, items: {type: object, required: [label, value], properties: {label: {type: string}, value: {type: string}}}}
+            currency: {type: string}
+            currencyMinorUnits: {type: integer}
+            digitSystem: {type: string}
+            monthNames: {type: string}
+            language: {type: string, enum: [ar, fr, en]}
     Account:
       type: object
       required: [payerId, payerName, charged, paid, outstanding, overdue, credit, charges, payments]

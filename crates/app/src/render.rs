@@ -116,6 +116,14 @@ impl SchoolFormat {
         }
     }
 
+    /// A day in a week's column header: the year is in the week's range above it.
+    pub fn day_month(&self, d: NaiveDate) -> String {
+        match self.calendar {
+            CalendarDisplay::Hijri => self.date(d),
+            _ => format!("{} {}", format_int(d.day().into(), self.digits), self.month_name(d.month())),
+        }
+    }
+
     /// An instant on the school's wall clock.
     pub fn local(&self, at: DateTime<Utc>) -> NaiveDateTime {
         self.zone.from_utc_datetime(&at.naive_utc()).naive_local()

@@ -51,7 +51,8 @@ test('the director: the navigation is there, marks the page, and a click reaches
     const main = (await page.locator('.app-main').boundingBox())!;
     expect(side.x + side.width, 'at the right edge').toBeGreaterThan(page.viewportSize()!.width - 2);
     expect(main.x + main.width, 'the page ends where the navigation starts').toBeLessThanOrEqual(side.x + 1);
-    // The office pages are all in it.
+    // The office pages are all in it: the directories and settings behind "المزيد" (027 FR-002).
+    await shown.locator('summary').click();
     for (const path of ['students', 'office/staff', 'office/groups', 'office/timetables', 'office/calendar', 'admin/people', 'admin/settings']) {
       await expect(shown.locator(`a[href="/s/sidr/director/${path}"]`)).toBeVisible();
     }
@@ -60,11 +61,17 @@ test('the director: the navigation is there, marks the page, and a click reaches
     await expect(shown.locator('a')).toHaveCount(5);
     await expect(shown.locator('a').last()).toContainText('المزيد');
   }
-  await shown.locator('a[href="/s/sidr/director/inbox"]').click();
+  if (phone(info)) {
+    // 027: the school messages sit under المزيد on the phone, so the page is reached through its sheet.
+    await shown.locator('a').last().click();
+    await page.locator('#nav-more a[href="/s/sidr/director/inbox"]').click();
+  } else {
+    await shown.locator('a[href="/s/sidr/director/inbox"]').click();
+  }
   await expect(page).toHaveURL(/\/s\/sidr\/director\/inbox$/);
-  await expect(page.getByRole('heading', { name: 'صندوق رسائل المدرسة' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'رسائل المدرسة' })).toBeVisible();
   await expect(shown.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/director/inbox');
+  if (!phone(info)) await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/director/inbox');
 
   await noAxeViolations(page);
   await context.close();

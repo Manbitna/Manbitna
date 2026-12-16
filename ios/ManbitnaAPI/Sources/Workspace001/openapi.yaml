@@ -1037,7 +1037,7 @@ components:
       enum: [director, administrator, teacher, student, guardian, finance_officer]
     Permission:
       type: string
-      enum: [manage_roles, tuition, salary_visibility, contact_visibility, cover_announcements]
+      enum: [manage_roles, tuition, salary_visibility, contact_visibility, cover_announcements, card_scanning]
     MembershipSummary:
       type: object
       required: [membership_id, school, role, person_name]

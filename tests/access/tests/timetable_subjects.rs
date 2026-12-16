@@ -458,7 +458,7 @@ async fn only_the_office_sees_a_draft_and_another_schools_draft_is_not_found() {
     let published = site.get(&format!("{group}?week={exam_week}"), &director).await;
     let drafted = site.get(&format!("{group}?version={exams}&week={exam_week}"), &director).await;
     assert_eq!(drafted.status, StatusCode::OK, "{}", drafted.body);
-    assert!(drafted.body.contains("أسبوع الامتحانات") && !published.body.contains("page-sub"), "the header names the draft");
+    assert!(drafted.body.contains("أسبوع الامتحانات") && !published.body.split("page-sub").skip(1).any(|p| p[..p.len().min(200)].contains("أسبوع الامتحانات")), "the header names the draft");
     assert_eq!((cells(&published.body), cells(&drafted.body)), (2, 1), "Sunday and Monday in force, Wednesday in the draft");
     // A draft for one Monday, with no class: the rest of its week stays the timetable in force (research R4).
     let monday_week = from + Duration::days(14);

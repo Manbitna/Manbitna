@@ -1,0 +1,9 @@
+{# Mailbox and notification settings sit below the folders, not among them (027 FR-025). #}
+{% if !settings.is_empty() %}
+<section class="of-panel of-pad" aria-labelledby="inbox-settings-h" data-testid="inbox-settings-links">
+  <h2 class="t-heading" id="inbox-settings-h">{{ tr.t("inbox-settings-below") }}</h2>
+  <ul class="of-links">
+    {% for l in settings %}<li><a class="link" href="{{ l.href }}">{{ l.label }}</a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}

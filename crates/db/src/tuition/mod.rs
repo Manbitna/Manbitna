@@ -10,6 +10,7 @@
 //! see. A refusal comes back as a [`TuitionError`] carrying the problem code of contracts/openapi.yaml.
 
 pub mod reads;
+pub mod receipts;
 pub mod writes;
 
 use crate::Error;
@@ -26,8 +27,11 @@ pub mod actions {
     pub const SCHEDULE_CREATED: &str = "tuition.schedule.created";
     pub const SCHEDULE_ARCHIVED: &str = "tuition.schedule.archived";
     pub const SETTINGS_UPDATED: &str = "tuition.settings.updated";
+    pub const RECEIPT_ISSUED: &str = "tuition.receipt.issued";
+    pub const RECEIPT_PRINTED: &str = "tuition.receipt.printed";
+    pub const RECEIPT_DOWNLOADED: &str = "tuition.receipt.downloaded";
 
-    pub const ALL: [&str; 10] = [
+    pub const ALL: [&str; 13] = [
         CHARGES_POSTED,
         CHARGE_ADDED,
         CHARGE_ADJUSTED,
@@ -38,6 +42,9 @@ pub mod actions {
         SCHEDULE_CREATED,
         SCHEDULE_ARCHIVED,
         SETTINGS_UPDATED,
+        RECEIPT_ISSUED,
+        RECEIPT_PRINTED,
+        RECEIPT_DOWNLOADED,
     ];
 }
 

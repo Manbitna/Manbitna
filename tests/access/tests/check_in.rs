@@ -324,12 +324,19 @@ async fn student_cards_are_private_audited_and_printable_by_the_office() {
     assert!(printed.body.contains("class=\"student-card-photo\""));
     assert!(printed.body.contains(&format!("?revision={revision}")));
     assert!(printed.body.contains("class=\"student-card-code\""));
+    assert!(printed.body.contains("<article class=\"student-card\" data-pal=\"sidr\">"));
+    assert!(!printed.body.contains("data-pal=\"rumman\""));
+    assert!(!printed.body.contains("card-design"));
     assert_eq!(printed.headers["cache-control"], "no-store");
+    let girl_query = format!("q={}", app::forms::url_encode("ليلى سعدي"));
+    let girl_printed = site.web_with(Who::Director, Method::POST, "/s/sidr/director/students/print-cards", &same_origin, Some(&girl_query)).await;
+    assert_eq!(girl_printed.status, StatusCode::OK, "{}", girl_printed.body);
+    assert!(girl_printed.body.contains("<article class=\"student-card\" data-pal=\"rumman\">"));
     let records = format!(
         "SELECT count(*) FROM audit_events WHERE school_id = '{}' AND actor_membership_id = '{}' AND action = 'directory.printed'",
         ids::SIDR, Who::Director.membership(),
     );
-    assert_eq!(count(&site, &records).await, 1);
+    assert_eq!(count(&site, &records).await, 2);
 
     let refused = site.web_with(Who::Amina, Method::POST, "/s/sidr/teacher/students/print-cards", &same_origin, Some(&query)).await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);

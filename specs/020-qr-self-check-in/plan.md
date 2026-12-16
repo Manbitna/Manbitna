@@ -33,4 +33,4 @@ legacy student locking function. Reuse the demo and arrival mailbox. Verify the 
 role negatives, retries, audited print and rendering. Staging CPU and physical camera checks require
 their respective environments.
 
-For FR-004c reuse the directory hit birth date, authenticated portrait URL, school palette tokens, and shared brand glyph. Offer two CSS print layouts with an accessible selector and carry the choice across batches. Preserve the existing QR encoder, authorization and audit flow. Verify two palettes, missing portraits, long names and actual-size print and scans.
+For FR-004c reuse the directory hit birth date, sex, authenticated portrait URL, curated palette tokens, and shared brand glyph. Render the single top-band CSS print layout independent of the school's palette: boys' cards scope `data-pal="sidr"` and girls' cards scope `data-pal="rumman"` (with light-mode print tokens). Preserve the existing QR encoder, authorization and audit flow. Verify boys' and girls' cards, missing portraits, long names and actual-size print and scans.
