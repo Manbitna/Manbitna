@@ -18,9 +18,9 @@
 
 - [ ] T002 Add the failing table tests for the decision in `data-model.md` "Scoped scan decision" (inside window, 30 minutes exactly and 30 minutes and 1 second after, daily cutoff, not hand-markable, submitted, cancelled, before opening) in `crates/domain/src/attendance/check_in.rs`.
 - [ ] T003 Implement the decision in `crates/domain/src/attendance/check_in.rs` with a constant `ARRIVAL_ALERT_LEEWAY` of 30 minutes; leave `scan_open` and entrance `resolve` unchanged.
-- [ ] T004 Use it in `SessionContext::card_scan_open` in `crates/db/src/registers.rs`, passing whether this actor may still mark by hand (office: not submitted; teacher of record or cover: also `now < window_end`); `can_scan_cards` follows.
-- [ ] T005 In the session-scope write path in `crates/db/src/check_in.rs`, keep the mark and attempt but write `attendance.arrived` only when the decision says so.
-- [ ] T006 Add access tests for every row of the quickstart.md late-scan table, including the other-school and `card_scanning`-only refusals, in `tests/access/tests/check_in.rs`; confirm the entrance case in `tests/access/tests/entrance_scan.rs`.
+- [ ] T004 Add a scoped check beside `SessionContext::card_scan_open` in `crates/db/src/registers.rs` that takes whether the actor may still mark by hand (office: not submitted; teacher of record or cover: also `now < window_end`). Use it for `can_scan_cards` and for `session_scan` (web class scanner, `crates/db/src/check_in.rs`). Leave `card_scan_open` unchanged: confirmed entrance choices rely on it.
+- [ ] T005 In `record` in `crates/db/src/check_in.rs`, use the scoped check for `Kind::Session` only; `Kind::Entrance` keeps `card_scan_open`. Keep the mark and attempt but write `attendance.arrived` only when the decision says so.
+- [ ] T006 Add access tests for every row of the quickstart.md late-scan table, including the other-school, ended-cover and `card_scanning`-only refusals, in `tests/access/tests/check_in.rs`; in `tests/access/tests/entrance_scan.rs` confirm that both a plain entrance scan and a confirmed choice on an ended, still-editable register return `closed` or no match.
 - [ ] T007 Show the late context on the web scan control and scan page for office and teacher (`crates/app/src/web/office/attendance/registers.rs`, `crates/app/src/web/teacher/attendance/registers.rs`, `crates/app/src/web/office/scan.rs`), with strings in `locales/ar.ftl`, `fr.ftl`, `en.ftl`.
 - [ ] T008 [P] Update the `/check-ins` description in `specs/004-attendance-and-cover/contracts/openapi.yaml`, then run `ios/ManbitnaAPI/sync-contracts.sh`.
 
@@ -91,7 +91,7 @@
 - [ ] T037 Empty, loading, stale, retry, focus-return and identity-switch behaviour (FR-022) checked screen by screen; fix in place.
 - [ ] T038 [P] Remove every simulated control and keep preview-only destinations wired to the existing workflows (FR-023); check demo builds still send only to the demo mailbox.
 - [ ] T039 Run `cargo run -p tokens -- parity`, both platforms' test suites and `ios/ManbitnaAPI/sync-contracts.sh --check`.
-- [ ] T040 Run the M11 matrix on emulator and simulator (320, 390, 440 widths, large text, screen reader, denied camera, offline, revoked grant) and record results in `specs/028-mobile-redesign/validation.md`; mark physical cameras and staff trials as not run.
+- [ ] T040 Run the M11 matrix on emulator and simulator (320, 390, 440 widths, large text, screen reader, denied camera, offline, revoked grant) and record results in `specs/028-mobile-redesign/validation.md`, including a second fixture school with other school days, digits and palette (constitution VI). Write the SC-001, SC-002 and SC-004 staff trial script there; mark physical cameras and staff trials as not run.
 - [ ] T041 Arabic copy review by an Arabic-speaking school user; record in `specs/028-mobile-redesign/checklists/requirements.md`. Update `specs/README.md` status.
 
 ## Dependencies

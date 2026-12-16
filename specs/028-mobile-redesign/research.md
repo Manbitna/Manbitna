@@ -14,7 +14,7 @@ The JSON API already has home summary, today, outstanding registers, register re
 
 ## R2 · Late scoped scan
 
-**Decision** One pure function in `crates/domain/src/attendance/check_in.rs` answers, for a scan inside a selected register: refused, accepted with alert, or accepted without alert. Inputs: the existing scan window, `now`, and whether the actor may still mark by hand (office: register not submitted; teacher of record or cover: also inside `correction_window_end`). `SessionContext::card_scan_open` (used by both the write path and `can_scan_cards`) calls it, so web and apps change together.
+**Decision** One pure function in `crates/domain/src/attendance/check_in.rs` answers, for a scan inside a selected register: refused, accepted with alert, or accepted without alert. Inputs: the existing scan window, `now`, and whether the actor may still mark by hand (office: register not submitted; teacher of record or cover: also inside `correction_window_end`). A scoped check beside `SessionContext::card_scan_open` calls it for in-class writes, `can_scan_cards` and the web class scanner, so web and apps change together. `card_scan_open` itself does not change, because a confirmed entrance choice goes through the same write function.
 
 **Rationale** The hand-marking rule already exists (`teacher_can_write`, `can_submit_late`); reusing it gives one rule. Entrance scanning keeps `scan_open`, so an expired class is never matched automatically.
 

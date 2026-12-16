@@ -24,6 +24,8 @@ On an ended session, with a fictional flagged guardian:
 | Submitted or cancelled session | `closed` |
 | `card_scanning` grant only, inside a register | refused |
 | Entrance scan of the same card after the end | no match |
+| Confirmed entrance choice sent after the end | `closed` |
+| Cover teacher whose cover ended | refused |
 | Another school's card or session | refused, no identity shown |
 
 ## Screens
