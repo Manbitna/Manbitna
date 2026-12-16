@@ -22,7 +22,25 @@ Rebuild the Arabic office journeys on Android and iPhone to the [screen contract
 
 **Constraints**: downloads under 15 MB; scans need a connection; no camera footage kept
 
-**Scale/Scope**: 23 requirements, screens M01–M10
+**Scale/Scope**: 24 requirements, screens M01–M10
+
+## Design and navigation reference
+
+The goal is a better experience, so the [prototype](../../design/mockups/028-mobile-redesign/index.html) is what gets built (FR-024). Existing screens are rebuilt to it; their view models, services and offline stores are kept. [screens.md](screens.md) says the same in words, and the spec wins on behaviour.
+
+**Navigation**, as the prototype does it:
+
+- Bottom bar, right to left: الرئيسية، الجدول، المسح (filled), الرسائل، المزيد. Tapping one resets the stack.
+- The bar stays on every page except the dated register, which shows its own progress footer.
+- Pushed pages show رجوع and return to the same tab, filter and scroll position.
+- One trailing header action per page: the user on Home, خيارات on messages, إدارة on a pupil.
+- Short tasks open as bottom sheets: composer, review, absentees today, planning warnings, pupil timetable and attendance, pupil management, programme form, message reader.
+
+**Shared components** built first, once per platform: page header, bottom bar, hero card with lattice, list card and row (icon tile, two lines, tag, chevron), section title with action, time heading with rule, seven-day strip, segmented tabs, search field, status tag, four-choice mark row, sticky footer, bottom sheet, camera frame.
+
+**Type and colour**: Noto Kufi Arabic headings and IBM Plex Sans Arabic text, already the Waha style. Colours come from the school's palette and style tokens (constitution VI). With Sidr and Waha they are close to the prototype; its background is slightly cooler and its corners differ by a few units. Geometry follows the prototype.
+
+**Done means seen**: each slice captures both apps screen by screen next to the prototype and records differences in `validation.md`.
 
 ## Constitution Check
 
@@ -60,7 +78,7 @@ Each slice is one pull request, Android and iPhone together, parity check green.
 | Slice | Content | Requirements |
 | --- | --- | --- |
 | S0 | Server late-scan rule, alert leeway, web label, contracts | 012, 013 |
-| S1 | Bar and المزيد, Home, Today, outstanding work, week, dated session identity and states | 001–006, 022 |
+| S1 | Shared components, bar and المزيد, Home, Today, outstanding work, week, dated session identity and states | 001–006, 022, 024 |
 | S2 | Register, camera, entrance and class scanner, recent list | 007–013 |
 | S3 | Inbox layout, composer, recipient picker, review | 014–017 |
 | S4 | Groups, pupils, profile, programmes, fees | 018–021 |

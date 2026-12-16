@@ -90,6 +90,7 @@ Test concurrent submissions, daily registers shared by multiple occurrences, one
 - **FR-021** Present remaining, overdue subset and collected totals together, with currency and scope. Combine status and name search, distinguish no matches from no charges and open the correct account. Keep 006 ledger precision and permissions.
 - **FR-022** Distinguish loading, empty, unavailable, stale and retry states. Retain permitted work and restore focus after sheets. On school or identity change clear visible prior context, stop capture and recheck all reads and actions.
 - **FR-023** Keep existing workflows reachable where the walkthrough ends in a preview. Use fictional demonstration records and local demo delivery only. Production excludes simulated controls and desktop navigation aids.
+- **FR-024** Reproduce the design and navigation of the [interactive reference](../../design/mockups/028-mobile-redesign/index.html) on both apps: screen composition and order, navigation structure and back behaviour, header actions, lists, cards, tags, tabs, sheets, spacing, shapes and type. Restyling today's screens is not enough. Depart from it only where a requirement here differs, where a simulated control stands in for a real one, or where platform accessibility or the school's palette and style require it, and record each departure.
 
 ### Key Entities
 
@@ -107,6 +108,7 @@ Test concurrent submissions, daily registers shared by multiple occurrences, one
 - **SC-003** Across every M05 case on both platforms, zero wrong-register marks, duplicate effects or unauthorised disclosures occur.
 - **SC-004** All five audience paths survive draft and review tests. No hidden or duplicate recipient receives a message. At least four of five testers can name the intended audience before confirming.
 - **SC-005** Both platforms pass the M11 review matrix with no inaccessible action, clipped essential label or lost edit in the listed journeys.
+- **SC-006** For every screen and sheet in the reference, a side-by-side comparison of each app with the prototype at 390 logical units shows the same composition and navigation, with every difference recorded and accepted by the owner.
 
 ## Assumptions
 
