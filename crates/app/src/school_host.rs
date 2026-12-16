@@ -286,7 +286,7 @@ pub(crate) async fn route(
                 | "/account/mcp-tokens"
                 | "/mcp"
                 | "/.well-known/apple-app-site-association"
-        ) || (read && matches!(path, "/school.webmanifest" | "/school-touch.png"))
+        ) || (read && matches!(path, "/school.webmanifest" | "/school-touch.png" | "/school-icon.svg"))
             || ["/account/mcp-tokens/", "/i/", "/inbox/open/", "/logos/"]
                 .iter()
                 .any(|prefix| path.starts_with(prefix));

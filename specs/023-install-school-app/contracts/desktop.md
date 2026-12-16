@@ -15,7 +15,8 @@ cache a school response in a service worker.
 | Resource | Valid school response |
 | --- | --- |
 | `/school.webmanifest` | 200, `application/manifest+json`, UTF-8. Only the members below. |
-| `/school-touch.png` | 302 to the preferred same-origin PNG or the palette 512 px asset. No arbitrary redirect destination. |
+| `/school-touch.png` | 302 to the logo if it is a square 512 px PNG, else the palette 512 px asset. No arbitrary redirect destination. |
+| `/school-icon.svg` | 200, `image/svg+xml`: the current logo centred on a white 512 px square. 404 without one. Locked-down CSP. Takes no input; the `v` query only changes the URL when the logo does. |
 
 | Manifest member | Value |
 | --- | --- |
@@ -23,7 +24,7 @@ cache a school response in a service worker.
 | `name`, `short_name` | SchoolInstall.name |
 | `lang`, `dir`, `display` | `ar`, `rtl`, `standalone` |
 | `theme_color`, `background_color` | Catalog school main colour and light surface, expressed as CSS hex colours |
-| `icons` | Same-origin `/brand/install/{palette}-{size}.png` for 192 and 512 px, then the eligible `/logos/{key}` if present. Each declares `image/png`, accurate square sizes and purpose `any`. |
+| `icons` | With an eligible logo, only `/school-icon.svg?v={key}` (`image/svg+xml`, sizes `any`, purpose `any`). Without one, same-origin `/brand/install/{palette}-{size}.png` for 192 and 512 px, each `image/png` with accurate square sizes. |
 
 Follow the [logo eligibility rules](../data-model.md#schoolinstall). On a missing or
 unreadable image use the fallback. Preserve 001's restrictions for the logo itself.
