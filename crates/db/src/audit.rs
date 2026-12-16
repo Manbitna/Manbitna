@@ -176,7 +176,7 @@ pub mod actions {
 ///
 /// Feature 004 adds `absence.withdrawn`, `cover.changed` and `register.submitted_late`; its
 /// `cover_coordinator.ended` and `attendance.corrected` are covered by the suffix rule.
-const REASON_REQUIRED: [&str; 17] = [
+const REASON_REQUIRED: [&str; 19] = [
     crate::settings::CAMPUS_ARCHIVED,
     actions::STUDENT_STATUS_CHANGED,
     actions::GUARDIAN_LINK_CHANGED,
@@ -194,6 +194,8 @@ const REASON_REQUIRED: [&str; 17] = [
     crate::registers::actions::SUBMITTED_LATE,
     crate::inventory::actions::RETIRED,
     crate::inventory::actions::RESTORED,
+    crate::progress::actions::VOIDED,
+    crate::progress::actions::PRACTICE_REVERSED,
 ];
 
 /// A phone number for the audit trail: the last four digits, `…1234`. The audit trail is read by

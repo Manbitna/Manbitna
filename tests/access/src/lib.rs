@@ -88,6 +88,9 @@ pub const TIMETABLE_TABLES: [(&str, &str); 5] = [
     ("session_changes", "school_id"),
 ];
 
+/// Feature 029's tenant data. The progress suite supplies its own rows.
+pub const PROGRESS_TABLES: [(&str, &str); 2] = [("progress_lessons", "school_id"), ("progress_practice", "school_id")];
+
 /// Feature 024's tenant data. The photo suite supplies its own revisions.
 pub const PROFILE_PHOTO_TABLES: [(&str, &str); 1] = [("profile_photo_revisions", "school_id")];
 
