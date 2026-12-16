@@ -55,7 +55,7 @@ Rules
 
 ## POST `/check-ins` (existing, session scope)
 
-Unchanged request. New outcome strings `not_authorised`. Scoped scan inside a register never switches register; a card for another group returns `not_on_roster` with no name (020 FR-009).
+Unchanged request. Amended by 028 (FR-012, FR-013): the session scope stays open after the scan window while the operator may still mark the register by hand, and the arrival alert is sent only up to 30 minutes after the window closed. Entrance scope is unchanged. New outcome strings `not_authorised`. Scoped scan inside a register never switches register; a card for another group returns `not_on_roster` with no name (020 FR-009).
 
 ## GET `/check-ins/recent?scope=entrance|register&session_id=uuid&limit=20`
 

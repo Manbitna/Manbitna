@@ -8,6 +8,15 @@
 
 Download and open the HTML locally. The screen contract defines layout, labels, state transitions and review fixtures. The requirements below govern production behaviour where the walkthrough simulates a service or simplifies permissions. This handoff contains design and specification only.
 
+## Clarifications
+
+### Session 2026-12-16
+
+- **How long after a class ends can its cards be scanned?** As long as the operator may still mark that register by hand: a teacher of record or effective cover until the correction window of 004 closes, directors and administrators until the register is submitted.
+- **Do guardians get the arrival alert for a late scan?** Yes if it is only slightly late. An alert is sent for a scan accepted up to 30 minutes after scanning would normally close (class end, or the daily cutoff). Later scans record the mark with no alert.
+- **Does late scanning apply to the web office?** Yes. One server rule for web, Android and iPhone.
+- **Are 027's postponed phone scanner tasks part of this feature?** Yes, the entrance scanner, capability gating and parity (027 T038–T042) are delivered here.
+
 ## User Scenarios & Testing
 
 ### User Story 1 — Find the right class and finish attendance (Priority P1)
@@ -69,8 +78,8 @@ Test concurrent submissions, daily registers shared by multiple occurrences, one
 - **FR-009** Offer entrance scanning without preselection and scoped scanning inside an eligible register. Require the school switch and current authority. Directors and administrators have school scope, teachers and effective cover have assigned scope. Other staff require an explicit school scanning grant. Scanning alone grants no roster browsing, submission, correction or arrival history.
 - **FR-010** Use a real camera when available, request access on entry, prefer rear, allow camera choice, explain denial and offer retry or authorised manual entry. Stop on exit, background or authority loss. Retain no footage. Require connectivity and reconcile uncertain results before retry.
 - **FR-011** At the entrance apply 020 lead, anchor and cutoff rules to the current school's effective roster and occurrences. Deduplicate by register. Follow M05 for zero, one or multiple matches. Revalidate at choice and acceptance.
-- **FR-012** In an explicitly selected ended session allow scanning beyond its ordinary closing time while that register remains open for late attendance and the operator retains scoped rights. Show the late context. Never bypass opening time, a hard lock, withdrawal, cancellation or submission. Never redirect a mismatched card to another lesson.
-- **FR-013** An accepted scan marks only a blank row present. Preserve prior statuses, attribute the event and distinguish scans in history. Do not submit, release or change another row. Preserve 020 arrival notification preferences and deduplication. Rejected cards expose no unrelated identities.
+- **FR-012** In an explicitly selected ended session allow scanning beyond its ordinary closing time while that register remains open for late attendance and the operator retains scoped rights. Show the late context. "Remains open" means the operator may still mark that register by hand. Never bypass opening time, the correction window, withdrawal, cancellation or submission. Never redirect a mismatched card to another lesson. The rule applies to the web office and both phone apps.
+- **FR-013** An accepted scan marks only a blank row present. Preserve prior statuses, attribute the event and distinguish scans in history. Do not submit, release or change another row. Preserve 020 arrival notification preferences and deduplication. Send the arrival alert only for a scan accepted no later than 30 minutes after scanning would normally close. Rejected cards expose no unrelated identities.
 - **FR-014** Keep inbox contents and compose action ahead of settings. Preserve drafts, private conversations, preferences, archive, sent items, unread state, acknowledgement and authorised read tracking under 005.
 - **FR-015** Start with no audience. Offer only authorised choices in M07. Require explicit group types and nonempty restricted selections. Support Arabic-tolerant search, visible retained selections and clearing hidden targets on category change.
 - **FR-016** Save audience, title and text in the editor's school-scoped draft. Allow incomplete drafts with a title. Require complete content and recipients for review. Editing and cancelling review never deliver.
@@ -103,4 +112,4 @@ Test concurrent submissions, daily registers shared by multiple occurrences, one
 
 The director fixture sets layout priorities. Existing permissions and school settings govern actual content. Features 001–006, 009–015, 017–020, 022, 024 and 025 retain their domain rules except the explicit scoped late scan change. Coordinate with the parallel office and scanner work (027, originally PR #54). Its automatic matching and camera behaviour apply here.
 
-FR-012 specifically revises 020 FR-007 and the selected-register cutoff in the office design. The entrance remains time-bound. The implementation plan must reconcile the shared acceptance rule and its tests before enabling late scans. A visible button alone cannot authorise a scan. Web screen redesign, new communication channels and new attendance statuses are outside this handoff.
+FR-012 specifically revises 020 FR-007 and the selected-register cutoff in the office design. The entrance remains time-bound. The implementation plan must reconcile the shared acceptance rule and its tests before enabling late scans. A visible button alone cannot authorise a scan. Web screen redesign (beyond the late context on the register's scan control), new communication channels and new attendance statuses are outside this handoff.
