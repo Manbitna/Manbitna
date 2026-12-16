@@ -285,6 +285,9 @@ struct MapPage {
     unit_label: String,
     preview: Option<Preview>,
     picker: Picker,
+    /// وحدة التعلّم for those who set it, وحدة العرض for a reader's own preview (FR-017).
+    change_label: String,
+    short_label: String,
     page_url: String,
     hizb: u32,
     sectors: Vec<Sector>,
@@ -404,7 +407,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
             let middle = f64::from(j) * 12.0 + 6.0;
             let number = digits(j + 1);
             Some(Sector {
-                href: address.to(map, j * 2 + 1, asked.at),
+                href: address.to(map, j * 2 + 1, None),
                 path: sector_path(j),
                 number_at: point(141.0, middle),
                 glyph_at: point(114.0, middle),
@@ -454,10 +457,11 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
                 _ => String::new(),
             };
             let title = unit_title(tr, &fmt, shown.unit, *u);
-            let range = passage_text(tr, &fmt, *u);
+            // A group of verses is already named by its range.
+            let range = if shown.unit == Unit::Verses { String::new() } else { passage_text(tr, &fmt, *u) };
             Unitrow {
                 href: address.to(map, hizb, Some(u.from)),
-                range: if range == title { String::new() } else { range },
+                range,
                 title,
                 detail,
                 mark: mark_of(*u),
@@ -593,6 +597,8 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
         unit_label: tr.t_args("progress-unit-current", &Args::new().str("unit", unit_name(tr, &fmt, shown))),
         preview,
         picker,
+        change_label: tr.t(if can_set { "progress-unit-change" } else { "progress-view-change" }),
+        short_label: tr.t_args("progress-short-surahs", &Args::new().str("hizb", digits(60))),
         page_url,
         hizb,
         sectors,

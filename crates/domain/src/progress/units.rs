@@ -143,6 +143,18 @@ pub fn on_boundaries(passage: Interval) -> bool {
     passage.is_valid() && ok(passage.from) && ok(passage.to)
 }
 
+/// Whether a passage sent as positions is one a teacher could pick: a unit of the reference, or whole
+/// verses of one surah. A group never continues into another surah.
+pub fn is_passage(passage: Interval) -> bool {
+    let unit = |unit| Preference { unit, size: 1 }.is_unit(passage);
+    let one_surah = || {
+        let (first, last) = super::ends(passage);
+        first.surah == last.surah && !first.partial && !last.partial
+    };
+    on_boundaries(passage)
+        && ([Unit::Surah, Unit::Page, Unit::Eighth, Unit::Quarter, Unit::Half, Unit::Hizb].into_iter().any(unit) || one_surah())
+}
+
 /// What a map shows for a passage (FR-006), from worst to best after `Untouched`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum State {
@@ -362,6 +374,16 @@ mod tests {
         assert!(on_boundaries(preference(Unit::Eighth).containing(91_151)));
         assert!(!on_boundaries(Interval { from: 1500, to: 3000 }));
         assert!(!on_boundaries(Interval { from: 3000, to: 3000 }));
+    }
+
+    #[test]
+    fn a_picked_passage_is_a_unit_or_verses_of_one_surah() {
+        for unit in Unit::ALL {
+            assert!(is_passage(preference(unit).containing(91_151)), "{unit:?}");
+        }
+        assert!(is_passage(verses(67, 4, 7).unwrap()));
+        assert!(!is_passage(Interval { from: 2000, to: 300_000 }), "it crosses surahs");
+        assert!(!is_passage(Interval { from: 1500, to: 2500 }));
     }
 
     #[test]

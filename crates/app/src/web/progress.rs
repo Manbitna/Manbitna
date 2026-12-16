@@ -247,11 +247,11 @@ impl Values {
     }
 }
 
-/// A passage sent as `from-to`: cut only where the reference cuts.
+/// A passage sent as `from-to`: only one a teacher could pick.
 fn picked(raw: &str) -> Option<Interval> {
     let (from, to) = raw.split_once('-')?;
     let passage = Interval { from: from.parse().ok()?, to: to.parse().ok()? };
-    rules::on_boundaries(passage).then_some(passage)
+    rules::is_passage(passage).then_some(passage)
 }
 
 fn reason_ok(reason: &str) -> bool {

@@ -307,6 +307,8 @@ async fn the_maps_follow_the_pupils_unit_and_a_preview_changes_nothing() {
     assert!(form.body.contains(&format!("name=\"passage\" value=\"{passage}\"")), "{}", form.body);
     let cut = site.form(&format!("{staff}/lessons"), &teacher, &[("date", &today), ("kind", "new"), ("passage", "1500-2500")]).await;
     assert_eq!(cut.status, StatusCode::UNPROCESSABLE_ENTITY, "not a boundary of the reference");
+    let across = site.form(&format!("{staff}/lessons"), &teacher, &[("date", &today), ("kind", "new"), ("passage", "2000-300000")]).await;
+    assert_eq!(across.status, StatusCode::UNPROCESSABLE_ENTITY, "a group never continues into another surah");
     let lesson = [("date", today.as_str()), ("kind", "new"), ("passage", passage.as_str()), ("mark", "17"), ("target", "10")];
     let recorded = site.form(&format!("{staff}/lessons"), &teacher, &lesson).await;
     assert_eq!(recorded.status, StatusCode::SEE_OTHER, "{}", recorded.body);

@@ -27,4 +27,4 @@
 .progress-text { display: grid; flex: 1 1 9rem; min-inline-size: 0; }
 .progress-word { margin-inline-start: auto; }
 
-.progress-notice { overflow-wrap: anywhere; font-family: var(--mb-font-mono); font-size: var(--mb-caption-size); }
+.progress-notice, .progress-credits a { overflow-wrap: anywhere; font-family: var(--mb-font-mono); font-size: var(--mb-caption-size); }

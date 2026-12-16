@@ -13,8 +13,8 @@
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 <div class="progress-unit">
   <p>{{ unit_label }}</p>
-  <a class="btn" data-variant="secondary" href="{{ picker.open_href }}">{{ tr.t("progress-unit-change") }}</a>
-  {% if !picker.short_href.is_empty() %}<a class="link" href="{{ picker.short_href }}">{{ tr.t("progress-short-surahs") }}</a>{% endif %}
+  <a class="btn" data-variant="secondary" href="{{ picker.open_href }}">{{ change_label }}</a>
+  {% if !picker.short_href.is_empty() %}<a class="link" href="{{ picker.short_href }}">{{ short_label }}</a>{% endif %}
 </div>
 {% if let Some(p) = preview %}
 <section class="card stack" aria-labelledby="preview-h">
@@ -92,7 +92,7 @@
 <p><a class="link" href="{{ sources_href }}">{{ tr.t("progress-sources") }}</a></p>
 
 {% if picker.open %}
-{% call fb::sheet("unit-picker", tr.t("progress-unit-change"), tr.t("action-close"), "action", true, picker.close_href) %}
+{% call fb::sheet("unit-picker", change_label.as_str(), tr.t("action-close"), "action", true, picker.close_href) %}
   <form method="get" action="{{ page_url }}" class="stack">
     <input type="hidden" name="hizb" value="{{ hizb }}">
     {% call inputs::select("unit", tr.t("progress-unit"), picker.units, picker.unit) %}{% endcall %}
