@@ -117,6 +117,7 @@ pub struct GroupLesson {
     pub teacher_href: Option<String>,
     pub href: String,
     pub cancelled: bool,
+    pub marks: Vec<String>,
 }
 
 pub struct GroupWeek {
@@ -347,6 +348,7 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, query
                     teacher_href: link_of(cell.subjects.as_ref().map(|l| &l.teacher)),
                     href: cell.primary,
                     cancelled: v.status == "cancelled",
+                    marks: crate::schedule::session_marks(v).iter().map(|m| tr.t(m.key())).collect(),
                 }
             }).collect()).collect(),
         }).collect();

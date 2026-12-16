@@ -163,20 +163,7 @@ pub fn week_grid_with_holidays(
                 .filter(|v| v.date == date)
                 .map(|v| {
                     let r = row(v, tr, fmt, "");
-                    let mut marks = Vec::new();
-                    if v.status == "cancelled" {
-                        marks.push(SessionMark::Cancelled);
-                    }
-                    for mark in v.marks() {
-                        marks.push(match mark {
-                            Mark::Room { .. } => SessionMark::RoomChanged,
-                            Mark::Time { .. } => SessionMark::TimeChanged,
-                            Mark::Teacher { .. } => SessionMark::Substitute,
-                        });
-                    }
-                    if v.cover {
-                        marks.push(SessionMark::Cover);
-                    }
+                    let mut marks = session_marks(v);
                     let CellLinks { primary, subjects, overlap } = links(v);
                     if overlap {
                         marks.push(SessionMark::Overlap);
@@ -348,6 +335,25 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
         editable: view.editable,
         ..Row::default()
     }
+}
+
+/// What changed about one session: cancelled, moved, another teacher, cover.
+pub(crate) fn session_marks(v: &SessionView) -> Vec<SessionMark> {
+    let mut marks = Vec::new();
+    if v.status == "cancelled" {
+        marks.push(SessionMark::Cancelled);
+    }
+    for mark in v.marks() {
+        marks.push(match mark {
+            Mark::Room { .. } => SessionMark::RoomChanged,
+            Mark::Time { .. } => SessionMark::TimeChanged,
+            Mark::Teacher { .. } => SessionMark::Substitute,
+        });
+    }
+    if v.cover {
+        marks.push(SessionMark::Cover);
+    }
+    marks
 }
 
 /// The register of a session as the office rows show it.
