@@ -75,11 +75,56 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
         timezone: "Africa/Algiers",
         term: cal::SIDR_TERM_1,
         groups: vec![
-            Group { id: ids::SIDR_FIRST_A, programme: cal::SIDR_FULL_TIME, label: "الأولى أ", capacity: 30, teacher: staff::STAFF_SIDR_AMINA, members: 0..25, also: 0..0, with_salma: false },
-            Group { id: ids::SIDR_SECOND_B, programme: cal::SIDR_FULL_TIME, label: "الثانية ب", capacity: 15, teacher: ids::STAFF_SIDR_HALA, members: 25..31, also: 0..5, with_salma: true },
-            Group { id: ids::SIDR_THIRD_A, programme: cal::SIDR_FULL_TIME, label: "الثالثة أ", capacity: 10, teacher: staff::STAFF_SIDR_AMINA, members: 5..15, also: 0..0, with_salma: false },
-            Group { id: ids::SIDR_ARABIC_BEGINNERS, programme: cal::SIDR_ARABIC, label: "العربية للمبتدئين", capacity: 12, teacher: staff::STAFF_SIDR_KHALED, members: 10..18, also: 0..0, with_salma: false },
-            Group { id: ids::SIDR_QURAN_CIRCLE, programme: cal::SIDR_QURAN, label: "حلقة القرآن", capacity: 12, teacher: staff::STAFF_SIDR_SAID, members: 18..26, also: 0..0, with_salma: false },
+            Group {
+                id: ids::SIDR_FIRST_A,
+                programme: cal::SIDR_FULL_TIME,
+                label: "الأولى أ",
+                capacity: 30,
+                teacher: staff::STAFF_SIDR_AMINA,
+                members: 0..25,
+                also: 0..0,
+                with_salma: false,
+            },
+            Group {
+                id: ids::SIDR_SECOND_B,
+                programme: cal::SIDR_FULL_TIME,
+                label: "الثانية ب",
+                capacity: 15,
+                teacher: ids::STAFF_SIDR_HALA,
+                members: 25..31,
+                also: 0..5,
+                with_salma: true,
+            },
+            Group {
+                id: ids::SIDR_THIRD_A,
+                programme: cal::SIDR_FULL_TIME,
+                label: "الثالثة أ",
+                capacity: 10,
+                teacher: staff::STAFF_SIDR_AMINA,
+                members: 5..15,
+                also: 0..0,
+                with_salma: false,
+            },
+            Group {
+                id: ids::SIDR_ARABIC_BEGINNERS,
+                programme: cal::SIDR_ARABIC,
+                label: "العربية للمبتدئين",
+                capacity: 12,
+                teacher: staff::STAFF_SIDR_KHALED,
+                members: 10..18,
+                also: 0..0,
+                with_salma: false,
+            },
+            Group {
+                id: ids::SIDR_QURAN_CIRCLE,
+                programme: cal::SIDR_QURAN,
+                label: "حلقة القرآن",
+                capacity: 12,
+                teacher: staff::STAFF_SIDR_SAID,
+                members: 18..26,
+                also: 0..0,
+                with_salma: false,
+            },
         ],
     };
     let nour = School {
@@ -88,8 +133,26 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
         timezone: "Europe/Paris",
         term: cal::NOUR_TERM_1,
         groups: vec![
-            Group { id: ids::NOUR_FIRST, programme: cal::NOUR_PROGRAMME, label: "الفوج الأول", capacity: 10, teacher: staff::STAFF_NOUR_YUSUF, members: 0..8, also: 0..0, with_salma: false },
-            Group { id: ids::NOUR_SECOND, programme: cal::NOUR_PROGRAMME, label: "الفوج الثاني", capacity: 8, teacher: staff::STAFF_NOUR_YUSUF, members: 6..12, also: 0..0, with_salma: false },
+            Group {
+                id: ids::NOUR_FIRST,
+                programme: cal::NOUR_PROGRAMME,
+                label: "الفوج الأول",
+                capacity: 10,
+                teacher: staff::STAFF_NOUR_YUSUF,
+                members: 0..8,
+                also: 0..0,
+                with_salma: false,
+            },
+            Group {
+                id: ids::NOUR_SECOND,
+                programme: cal::NOUR_PROGRAMME,
+                label: "الفوج الثاني",
+                capacity: 8,
+                teacher: staff::STAFF_NOUR_YUSUF,
+                members: 6..12,
+                also: 0..0,
+                with_salma: false,
+            },
         ],
     };
     for school in [&sidr, &nour] {
@@ -101,7 +164,10 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
 }
 
 async fn write(tx: &Transaction<'_>, s: &School) -> Result<()> {
-    let today: NaiveDate = tx.query_one("SELECT (now() AT TIME ZONE $1)::date", &[&s.timezone]).await?.get(0);
+    let today: NaiveDate = tx
+        .query_one("SELECT (now() AT TIME ZONE $1)::date", &[&s.timezone])
+        .await?
+        .get(0);
 
     if s.id == base::SIDR {
         // The second teacher, from 002's fixtures: a regular stint, no declared availability.
@@ -123,7 +189,11 @@ async fn write(tx: &Transaction<'_>, s: &School) -> Result<()> {
         .iter()
         .map(|r| r.get(0))
         .collect();
-    let others: Vec<Uuid> = students.iter().copied().filter(|id| *id != people::STUDENT_SALMA).collect();
+    let others: Vec<Uuid> = students
+        .iter()
+        .copied()
+        .filter(|id| *id != people::STUDENT_SALMA)
+        .collect();
 
     for g in &s.groups {
         tx.execute(

@@ -10,8 +10,8 @@ use tokio_postgres::Transaction;
 use uuid::Uuid;
 
 use super::{
-    Exception, Ids, Programme, Rows, SCHOOL, SPRING_BREAK, TERM_1, TERM_2, TERM_3, Term, WINTER_BREAK, YEAR_END,
-    YEAR_START, ts,
+    Exception, Ids, Programme, Rows, SCHOOL, SPRING_BREAK, TERM_1, TERM_2, TERM_3, Term,
+    WINTER_BREAK, YEAR_END, YEAR_START, ts,
 };
 use crate::Result;
 
@@ -24,17 +24,41 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     r.campus = ids.id();
     r.year = ids.id();
     r.terms = vec![
-        Term { id: ids.id(), label: "الفصل الأول", range: TERM_1 },
-        Term { id: ids.id(), label: "الفصل الثاني", range: TERM_2 },
-        Term { id: ids.id(), label: "الفصل الثالث", range: TERM_3 },
+        Term {
+            id: ids.id(),
+            label: "الفصل الأول",
+            range: TERM_1,
+        },
+        Term {
+            id: ids.id(),
+            label: "الفصل الثاني",
+            range: TERM_2,
+        },
+        Term {
+            id: ids.id(),
+            label: "الفصل الثالث",
+            range: TERM_3,
+        },
     ];
     // Teaching days: the full-time programme follows the school (Sunday to Thursday); the two
     // afternoon programmes choose their own; Arabic also teaches on Saturday, a weekly rest day, so
     // the week tables show a weekend session (013 FR-009).
     r.programmes = vec![
-        Programme { id: ids.id(), name: "الأقسام الكاملة", days: None },
-        Programme { id: ids.id(), name: "العربية", days: Some(vec![7, 2, 4, 6]) },
-        Programme { id: ids.id(), name: "حلقة القرآن", days: Some(vec![1, 3]) },
+        Programme {
+            id: ids.id(),
+            name: "الأقسام الكاملة",
+            days: None,
+        },
+        Programme {
+            id: ids.id(),
+            name: "العربية",
+            days: Some(vec![7, 2, 4, 6]),
+        },
+        Programme {
+            id: ids.id(),
+            name: "حلقة القرآن",
+            days: Some(vec![1, 3]),
+        },
     ];
     r.rooms = vec![
         (ids.id(), "غرفة 1"),
@@ -45,8 +69,20 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         (ids.id(), "المكتبة"),
     ];
     r.exceptions = vec![
-        Exception { id: ids.id(), kind: "holiday", label: "عطلة الشتاء", range: WINTER_BREAK, published: true },
-        Exception { id: ids.id(), kind: "holiday", label: "عطلة الربيع", range: SPRING_BREAK, published: true },
+        Exception {
+            id: ids.id(),
+            kind: "holiday",
+            label: "عطلة الشتاء",
+            range: WINTER_BREAK,
+            published: true,
+        },
+        Exception {
+            id: ids.id(),
+            kind: "holiday",
+            label: "عطلة الربيع",
+            range: SPRING_BREAK,
+            published: true,
+        },
         // A draft the office has not published yet: a day of closure for works.
         Exception {
             id: ids.id(),

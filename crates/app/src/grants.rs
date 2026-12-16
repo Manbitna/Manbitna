@@ -66,10 +66,16 @@ fn refusal(error: GrantError) -> GrantFailure {
     GrantFailure::Refused(match error {
         GrantError::ReasonRequired => GrantRefusal::Field("reason", "validation-reason-required"),
         GrantError::NotFound => GrantRefusal::Field("membership_id", "validation-required"),
-        GrantError::MembershipEnded => GrantRefusal::Field("membership_id", "grant-error-membership-ended"),
-        GrantError::NotApplicable => GrantRefusal::Field("permission", "grant-error-not-applicable"),
+        GrantError::MembershipEnded => {
+            GrantRefusal::Field("membership_id", "grant-error-membership-ended")
+        }
+        GrantError::NotApplicable => {
+            GrantRefusal::Field("permission", "grant-error-not-applicable")
+        }
         GrantError::EndsInPast => GrantRefusal::Field("ends_at", "grant-error-ends-past"),
-        GrantError::AlreadyGranted => GrantRefusal::Field("permission", "grant-error-already-granted"),
+        GrantError::AlreadyGranted => {
+            GrantRefusal::Field("permission", "grant-error-already-granted")
+        }
         GrantError::NotActive => GrantRefusal::State("grant-error-not-active"),
         GrantError::LastManager => GrantRefusal::LastManager,
         GrantError::Db(e) => return GrantFailure::Db(e),
@@ -78,7 +84,9 @@ fn refusal(error: GrantError) -> GrantFailure {
 
 /// The UTC day of `now_ms`, for the cover coordinator's date.
 fn today(now_ms: u64) -> chrono::NaiveDate {
-    DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default().date_naive()
+    DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0))
+        .unwrap_or_default()
+        .date_naive()
 }
 
 /// Creates a grant for a membership of the actor's school if the policy lets the actor, by one of its
@@ -101,9 +109,12 @@ pub async fn create_grant_with(
     let is_coordinator = if grant_route(&actor, &request, false).is_ok() {
         false
     } else {
-        coordinator.is_cover_coordinator(req.actor.membership_id, today(now_ms)).await
+        coordinator
+            .is_cover_coordinator(req.actor.membership_id, today(now_ms))
+            .await
     };
-    let route = grant_route(&actor, &request, is_coordinator).map_err(|_| GrantFailure::Refused(GrantRefusal::Forbidden))?;
+    let route = grant_route(&actor, &request, is_coordinator)
+        .map_err(|_| GrantFailure::Refused(GrantRefusal::Forbidden))?;
     db::grants::create(
         req,
         &NewGrant {
@@ -121,21 +132,31 @@ pub async fn create_grant_with(
 }
 
 /// [`create_grant_with`] against the application's relationships ([`crate::Relationships`]).
-pub async fn create_grant(req: &Request<'_>, input: &GrantInput, now_ms: u64) -> Result<GrantRow, GrantFailure> {
+pub async fn create_grant(
+    req: &Request<'_>,
+    input: &GrantInput,
+    now_ms: u64,
+) -> Result<GrantRow, GrantFailure> {
     create_grant_with(req, input, &crate::Relationships::new(&req.tx), now_ms).await
 }
 
 /// Revokes a grant in force. Needs `manage_roles` (the director, or an administrator holding it);
 /// the cover-desk exception covers creation only, so a cover grant is ended by its `ends_at` or by a
 /// manager.
-pub async fn revoke_grant(req: &Request<'_>, grant_id: Uuid, reason: &str) -> Result<GrantRow, GrantFailure> {
+pub async fn revoke_grant(
+    req: &Request<'_>,
+    grant_id: Uuid,
+    reason: &str,
+) -> Result<GrantRow, GrantFailure> {
     if !crate::page::may(&req.actor, domain::Action::ManageGrants) {
         return Err(GrantFailure::Refused(GrantRefusal::Forbidden));
     }
-    db::grants::revoke(req, grant_id, reason).await.map_err(|e| match e {
-        GrantError::NotFound => GrantFailure::Refused(GrantRefusal::NotFound),
-        other => refusal(other),
-    })
+    db::grants::revoke(req, grant_id, reason)
+        .await
+        .map_err(|e| match e {
+            GrantError::NotFound => GrantFailure::Refused(GrantRefusal::NotFound),
+            other => refusal(other),
+        })
 }
 
 /// Whether a commit failure is the deferred guard of FR-019 (two requests raced past the pre-check).

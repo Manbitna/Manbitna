@@ -57,7 +57,10 @@ SELECT o.id, o.kind::text, sc.default_language, sc.digit_system::text, coalesce(
 /// The facts of the rows of `ids` that are not processed yet, in the order they were created.
 pub async fn facts(job: &Job<'_>, ids: &[Uuid]) -> Result<Vec<EventFacts>> {
     let ids = ids.to_vec();
-    let rows = job.tx.query_typed(FACTS, &[(&ids, Type::UUID_ARRAY)]).await?;
+    let rows = job
+        .tx
+        .query_typed(FACTS, &[(&ids, Type::UUID_ARRAY)])
+        .await?;
     rows.iter()
         .map(|r| {
             Ok(EventFacts {
@@ -201,7 +204,12 @@ SELECT ARRAY(SELECT id FROM intents), (SELECT count(*) FROM processed)";
 /// Writes the notices of `projections` with their recipients, paths and alert intents, and marks
 /// every row of `ids` processed (an event with no recipient, or one outside `projections`, is
 /// processed without a notice). Returns the new intents, to be announced to the inbox queue.
-pub async fn project(job: &Job<'_>, ids: &[Uuid], projections: &[Projection], school_label: &str) -> Result<Vec<Uuid>> {
+pub async fn project(
+    job: &Job<'_>,
+    ids: &[Uuid],
+    projections: &[Projection],
+    school_label: &str,
+) -> Result<Vec<Uuid>> {
     let ids = ids.to_vec();
     let events: Vec<Uuid> = projections.iter().map(|p| p.event_id).collect();
     let notices: Vec<Uuid> = projections.iter().map(|p| p.notice_id).collect();
@@ -219,6 +227,8 @@ pub async fn project(job: &Job<'_>, ids: &[Uuid], projections: &[Projection], sc
             ],
         )
         .await?;
-    let row = row.first().ok_or_else(|| crate::Error::Data("attendance projection returned no row".into()))?;
+    let row = row
+        .first()
+        .ok_or_else(|| crate::Error::Data("attendance projection returned no row".into()))?;
     Ok(row.try_get(0)?)
 }

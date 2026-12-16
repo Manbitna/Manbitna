@@ -37,7 +37,12 @@ pub mod actions {
     pub const STAFF_ENDED: &str = "staff.ended";
     pub const STAFF_AVAILABILITY_REPLACED: &str = "staff.availability_replaced";
 
-    pub const ALL: [&str; 4] = [STAFF_CREATED, STAFF_UPDATED, STAFF_ENDED, STAFF_AVAILABILITY_REPLACED];
+    pub const ALL: [&str; 4] = [
+        STAFF_CREATED,
+        STAFF_UPDATED,
+        STAFF_ENDED,
+        STAFF_AVAILABILITY_REPLACED,
+    ];
 }
 
 /// Why a staff write was refused.
@@ -85,7 +90,9 @@ pub type Outcome<T> = std::result::Result<T, Refusal>;
 pub(crate) fn classify(e: tokio_postgres::Error) -> Refusal {
     if let Some(db) = e.as_db_error() {
         match (db.code().code(), db.constraint()) {
-            ("23P01", Some("staff_availability_no_overlap")) => return Refusal::Window(WindowError::Overlap),
+            ("23P01", Some("staff_availability_no_overlap")) => {
+                return Refusal::Window(WindowError::Overlap);
+            }
             ("23P01", _) => return Refusal::StintOverlap,
             ("23503", _) => return Refusal::UnknownPerson,
             _ => {}
@@ -126,7 +133,9 @@ pub async fn contracts_ending(
     today: NaiveDate,
     within_days: i32,
 ) -> Result<Vec<ContractEnd>> {
-    let sql = format!("WITH {CONTRACTS_ENDING_CTE} SELECT id, name, kind, ends_on FROM contracts_ending ORDER BY ends_on, name, id");
+    let sql = format!(
+        "WITH {CONTRACTS_ENDING_CTE} SELECT id, name, kind, ends_on FROM contracts_ending ORDER BY ends_on, name, id"
+    );
     // `$2` (the instant) is the home statement's; typed parameters let this one leave it unused.
     let no_instant: Option<chrono::DateTime<chrono::Utc>> = None;
     let rows = tx
@@ -140,6 +149,13 @@ pub async fn contracts_ending(
         )
         .await?;
     rows.iter()
-        .map(|r| Ok(ContractEnd { staff_id: r.try_get(0)?, name: r.try_get(1)?, kind: r.try_get(2)?, ends_on: r.try_get(3)? }))
+        .map(|r| {
+            Ok(ContractEnd {
+                staff_id: r.try_get(0)?,
+                name: r.try_get(1)?,
+                kind: r.try_get(2)?,
+                ends_on: r.try_get(3)?,
+            })
+        })
         .collect()
 }

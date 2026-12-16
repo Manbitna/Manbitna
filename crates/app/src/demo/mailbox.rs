@@ -14,10 +14,10 @@
 
 use arabic::digits::localise_digits;
 use askama::Template;
+use axum::Extension;
 use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use axum::Extension;
 use chrono::Utc;
 use chrono_tz::Tz;
 use db::context::{Entry, Request, begin_request_diagnosed, my_memberships};
@@ -31,18 +31,30 @@ use crate::account::Session;
 use crate::api::reply;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
-use crate::ui::HeaderAction;
 use crate::page::{Shell, layout_for_actor, translator_for_actor};
+use crate::ui::HeaderAction;
 use crate::web::{no_store, render};
 
 /// The persona's own request: the one usable membership of its account in the copy.
-async fn begin<'a>(session: &Session, client: &'a mut Client) -> Result<(Request<'a>, Vec<db::context::MembershipChoice>), Problem> {
+async fn begin<'a>(
+    session: &Session,
+    client: &'a mut Client,
+) -> Result<(Request<'a>, Vec<db::context::MembershipChoice>), Problem> {
     let hash = session.token.hash();
-    let known = my_memberships(&*client, &hash).await.map_err(|e| session.internal(e))?;
+    let known = my_memberships(&*client, &hash)
+        .await
+        .map_err(|e| session.internal(e))?;
     let Some(membership_id) = known.iter().filter_map(|m| m.membership_id).min() else {
-        return Err(session.problem(if known.is_empty() { ProblemCode::Unauthenticated } else { ProblemCode::Forbidden }));
+        return Err(session.problem(if known.is_empty() {
+            ProblemCode::Unauthenticated
+        } else {
+            ProblemCode::Forbidden
+        }));
     };
-    match begin_request_diagnosed(client, &hash, membership_id, session.request_id).await.map_err(|e| session.internal(e))? {
+    match begin_request_diagnosed(client, &hash, membership_id, session.request_id)
+        .await
+        .map_err(|e| session.internal(e))?
+    {
         Entry::Ready(req) => Ok((req, known)),
         Entry::NoSession => Err(session.problem(ProblemCode::Unauthenticated)),
         Entry::NoMembership => Err(session.problem(ProblemCode::Forbidden)),
@@ -117,7 +129,10 @@ fn kind_label(tr: Translator, kind: &str) -> String {
 
 /// The time as the school reads it: its zone, its digits.
 fn time_text(tr: Translator, zone: &str, at: chrono::DateTime<Utc>) -> String {
-    let local = zone.parse::<Tz>().map_or_else(|_| at.format("%Y-%m-%d %H:%M").to_string(), |z| at.with_timezone(&z).format("%Y-%m-%d %H:%M").to_string());
+    let local = zone.parse::<Tz>().map_or_else(
+        |_| at.format("%Y-%m-%d %H:%M").to_string(),
+        |z| at.with_timezone(&z).format("%Y-%m-%d %H:%M").to_string(),
+    );
     localise_digits(&local, tr.digits)
 }
 
@@ -127,10 +142,16 @@ fn message_view(tr: Translator, zone: &str, m: &MailboxMessage) -> MessageView {
         .lines()
         .map(|line| {
             let text = line.trim_end().to_string();
-            let inbox = text.strip_prefix("/inbox/open/").is_some_and(|locator| crate::inbox::delivery::decode_locator(locator).is_some());
-            let absolute = (text.starts_with("https://") || text.starts_with("http://")) && !text.contains(char::is_whitespace);
+            let inbox = text
+                .strip_prefix("/inbox/open/")
+                .is_some_and(|locator| crate::inbox::delivery::decode_locator(locator).is_some());
+            let absolute = (text.starts_with("https://") || text.starts_with("http://"))
+                && !text.contains(char::is_whitespace);
             let is_link = inbox || absolute;
-            LineView { href: is_link.then(|| text.clone()), text }
+            LineView {
+                href: is_link.then(|| text.clone()),
+                text,
+            }
         })
         .collect();
     MessageView {
@@ -149,7 +170,9 @@ fn message_view(tr: Translator, zone: &str, m: &MailboxMessage) -> MessageView {
 pub async fn page(session: Session, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
     let (req, memberships) = begin(&session, &mut conn).await?;
-    let messages = db::demo::mailbox(&req.tx).await.map_err(|e| session.internal(e))?;
+    let messages = db::demo::mailbox(&req.tx)
+        .await
+        .map_err(|e| session.internal(e))?;
     let actor = req.actor.clone();
     req.commit().await.map_err(|e| session.internal(e))?;
     let tr = translator_for_actor(&actor);
@@ -159,7 +182,12 @@ pub async fn page(session: Session, Extension(db): Extension<Db>) -> Result<Resp
         .map(|m| RowView {
             href: format!("/demo/mailbox/{}", m.id),
             subject: m.subject.clone(),
-            detail: format!("{} · {} · {}", m.recipient, kind_label(tr, &m.kind), time_text(tr, &zone, m.created_at)),
+            detail: format!(
+                "{} · {} · {}",
+                m.recipient,
+                kind_label(tr, &m.kind),
+                time_text(tr, &zone, m.created_at)
+            ),
         })
         .collect();
     let page = MailboxPage {
@@ -179,17 +207,30 @@ pub async fn page(session: Session, Extension(db): Extension<Db>) -> Result<Resp
 }
 
 /// `GET /demo/mailbox/{id}`: a page, or the sheet's fragment for htmx.
-pub async fn message(session: Session, headers: HeaderMap, Path(id): Path<Uuid>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+pub async fn message(
+    session: Session,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
     let (req, memberships) = begin(&session, &mut conn).await?;
-    let found = db::demo::mailbox_message(&req.tx, id).await.map_err(|e| session.internal(e))?;
+    let found = db::demo::mailbox_message(&req.tx, id)
+        .await
+        .map_err(|e| session.internal(e))?;
     let actor = req.actor.clone();
     req.commit().await.map_err(|e| session.internal(e))?;
-    let Some(found) = found else { return Err(session.problem(ProblemCode::NotFound)) };
+    let Some(found) = found else {
+        return Err(session.problem(ProblemCode::NotFound));
+    };
     let tr = translator_for_actor(&actor);
     let view = message_view(tr, &actor.school.timezone, &found);
     if headers.contains_key("hx-request") {
-        return Ok(no_store(render(StatusCode::OK, &MessageFragment { message: view }, &HeaderMap::new())?));
+        return Ok(no_store(render(
+            StatusCode::OK,
+            &MessageFragment { message: view },
+            &HeaderMap::new(),
+        )?));
     }
     let page = MessagePage {
         layout: layout_for_actor(&actor, tr, found.subject.clone()),
@@ -208,7 +249,9 @@ pub async fn message(session: Session, headers: HeaderMap, Path(id): Path<Uuid>,
 pub async fn api(session: Session, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
     let (req, _) = begin(&session, &mut conn).await?;
-    let messages = db::demo::mailbox(&req.tx).await.map_err(|e| session.internal(e))?;
+    let messages = db::demo::mailbox(&req.tx)
+        .await
+        .map_err(|e| session.internal(e))?;
     req.commit().await.map_err(|e| session.internal(e))?;
     let list: Vec<_> = messages
         .iter()

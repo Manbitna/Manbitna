@@ -23,8 +23,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::Config;
-use crate::api::reply;
 use crate::api::context::home_json as plain_home_json;
+use crate::api::reply;
 
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
@@ -83,10 +83,18 @@ pub async fn home_json(req: &Request<'_>) -> db::Result<Value> {
         use crate::schedule::{Home, session_json};
         let (section, items): (&str, Vec<Value>) = match crate::schedule::home_data(req).await? {
             Home::Teacher(views) => ("next_session", views.iter().map(session_json).collect()),
-            Home::Student { sessions, .. } => ("todays_classes", sessions.iter().map(session_json).collect()),
+            Home::Student { sessions, .. } => (
+                "todays_classes",
+                sessions.iter().map(session_json).collect(),
+            ),
             Home::Office { today, .. } => (
                 "todays_groups",
-                today.groups.iter().flat_map(|(_, _, views)| views.iter()).map(session_json).collect(),
+                today
+                    .groups
+                    .iter()
+                    .flat_map(|(_, _, views)| views.iter())
+                    .map(session_json)
+                    .collect(),
             ),
             Home::Nothing => ("", Vec::new()),
         };
@@ -120,8 +128,12 @@ async fn children(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, 
     if req.actor.role != Role::Guardian {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let today = crate::students::today(&req).await.map_err(|e| auth.internal(e))?;
-    let linked = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
+    let today = crate::students::today(&req)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let linked = crate::family::children(&req, today)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let body = Value::Array(linked.iter().map(child_json).collect());
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
@@ -129,7 +141,12 @@ async fn children(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, 
 
 /// openapi `ChildProfile` of a record the policy let the caller see: the date of birth and sex when
 /// the policy allows them, the relationship for a guardian, and the groups from feature 003.
-fn profile_json_with_groups(record: &db::students::Record, birth_sex: bool, relationship: Option<&str>, groups: Value) -> Value {
+fn profile_json_with_groups(
+    record: &db::students::Record,
+    birth_sex: bool,
+    relationship: Option<&str>,
+    groups: Value,
+) -> Value {
     let mut out = json!({
         "student_id": record.student_id,
         "name_ar": record.name_ar,
@@ -151,46 +168,90 @@ fn profile_json_with_groups(record: &db::students::Record, birth_sex: bool, rela
     out
 }
 
-async fn profile_json(req: &db::context::Request<'_>, record: &db::students::Record, birth_sex: bool, relationship: Option<&str>) -> db::Result<Value> {
+async fn profile_json(
+    req: &db::context::Request<'_>,
+    record: &db::students::Record,
+    birth_sex: bool,
+    relationship: Option<&str>,
+) -> db::Result<Value> {
     let groups = crate::api::students::students::groups_json(req, record.student_id).await?;
-    Ok(profile_json_with_groups(record, birth_sex, relationship, groups))
+    Ok(profile_json_with_groups(
+        record,
+        birth_sex,
+        relationship,
+        groups,
+    ))
 }
 
 /// `GET /children/{studentId}`: a linked child's profile. 403 without a current link (the same answer
 /// for a sibling, another payer's child and an id that does not exist), so nothing is discoverable.
-async fn child(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
-    let student_id = params.get("studentId").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+async fn child(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let student_id = params
+        .get("studentId")
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if req.actor.role != Role::Guardian {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let loaded = crate::family::load_child(&req, student_id).await.map_err(|e| auth.internal(e))?;
+    let loaded = crate::family::load_child(&req, student_id)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let child = match loaded {
         Ok(child) => child,
         Err(crate::family::Refusal::Forbidden) => return Err(auth.problem(ProblemCode::Forbidden)),
         Err(crate::family::Refusal::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
     };
     let relationship = child.relationship.as_ref().map(|c| c.relationship.as_str());
-    let mut body = profile_json_with_groups(&child.record, child.birth_sex, relationship, child.groups);
-    if let Some(photo) = crate::profile_photos::inline_media(&req.actor, &services, child.record.person_id, child.record.photo).await {
+    let mut body =
+        profile_json_with_groups(&child.record, child.birth_sex, relationship, child.groups);
+    if let Some(photo) = crate::profile_photos::inline_media(
+        &req.actor,
+        &services,
+        child.record.person_id,
+        child.record.photo,
+    )
+    .await
+    {
         body["photo"] = json!(photo);
     }
     Ok(reply(StatusCode::OK, &body))
 }
 
 /// `GET /me/student`: the student's own profile. 403 for any other role.
-async fn own_profile(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>) -> Result<Response, Problem> {
+async fn own_profile(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if req.actor.role != Role::Student {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let Some(own) = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))? else {
+    let Some(own) = crate::family::load_own(&req)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    let mut body = profile_json(&req, &own.record, own.birth_sex, None).await.map_err(|e| auth.internal(e))?;
-    if let Some(photo) = crate::profile_photos::inline_media(&req.actor, &services, own.record.person_id, own.record.photo).await {
+    let mut body = profile_json(&req, &own.record, own.birth_sex, None)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    if let Some(photo) = crate::profile_photos::inline_media(
+        &req.actor,
+        &services,
+        own.record.person_id,
+        own.record.photo,
+    )
+    .await
+    {
         body["photo"] = json!(photo);
     }
     Ok(reply(StatusCode::OK, &body))

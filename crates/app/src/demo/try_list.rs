@@ -11,7 +11,6 @@
 use domain::Role;
 use i18n::Translator;
 
-
 /// One suggestion: its Fluent id (`demo-try-<id>`) and the page it opens, after `/s/{slug}/{role}/`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Suggestion {
@@ -41,9 +40,14 @@ const ADMINISTRATOR: &[Suggestion] = &[
     s("groups", "office/groups"),
 ];
 
-const FINANCE_OFFICER: &[Suggestion] = &[s("tuition", "finance/tuition"), s("students", "students")];
+const FINANCE_OFFICER: &[Suggestion] =
+    &[s("tuition", "finance/tuition"), s("students", "students")];
 
-const TEACHER: &[Suggestion] = &[s("my-week", "schedule"), s("my-groups", "groups"), s("my-record", "me")];
+const TEACHER: &[Suggestion] = &[
+    s("my-week", "schedule"),
+    s("my-groups", "groups"),
+    s("my-record", "me"),
+];
 
 const GUARDIAN: &[Suggestion] = &[s("home-children", "")];
 
@@ -108,7 +112,12 @@ mod tests {
                 let tr = Translator::new(lang, arabic::DigitSystem::Latn);
                 for suggestion in list {
                     let key = format!("demo-try-{}", suggestion.id);
-                    assert_ne!(title(tr, suggestion), key, "{persona}/{} has no {lang:?} title", suggestion.id);
+                    assert_ne!(
+                        title(tr, suggestion),
+                        key,
+                        "{persona}/{} has no {lang:?} title",
+                        suggestion.id
+                    );
                 }
             }
         }
@@ -117,8 +126,17 @@ mod tests {
 
     #[test]
     fn a_suggestion_opens_a_page_of_the_persons_role_in_the_copy() {
-        assert_eq!(href("demo-1a2b3c4d", Role::Director, &s("enrol", "students/new")), "/s/demo-1a2b3c4d/director/students/new");
-        assert_eq!(href("x", Role::Guardian, &s("home-children", "")), "/s/x/guardian/");
-        assert_eq!(template_path("adult_learner", &s("profile", "profile")), "/s/{slug}/student/profile");
+        assert_eq!(
+            href("demo-1a2b3c4d", Role::Director, &s("enrol", "students/new")),
+            "/s/demo-1a2b3c4d/director/students/new"
+        );
+        assert_eq!(
+            href("x", Role::Guardian, &s("home-children", "")),
+            "/s/x/guardian/"
+        );
+        assert_eq!(
+            template_path("adult_learner", &s("profile", "profile")),
+            "/s/{slug}/student/profile"
+        );
     }
 }

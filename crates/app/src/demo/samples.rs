@@ -24,17 +24,18 @@ use i18n::Translator;
 use serde_json::{Value, json};
 
 use crate::Config;
+use crate::api::students::imports::refusal;
 use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::imports::{self, BatchIn, ChunkIn, Failure, RowIn};
 use crate::page::translator_for_actor;
-use crate::web::students::common::base_path;
-use crate::api::students::imports::refusal;
 use crate::web::see_other;
+use crate::web::students::common::base_path;
 
 /// The canonical rows of the sample rosters, as the island would upload them.
-const CANONICAL: &str = include_str!("../../../../tools/seed/fixtures/roster-sample.canonical.json");
+const CANONICAL: &str =
+    include_str!("../../../../tools/seed/fixtures/roster-sample.canonical.json");
 
 /// A sample roster: the file name the island reads, its format, and its Fluent label.
 pub struct Sample {
@@ -46,10 +47,26 @@ pub struct Sample {
 /// The sample rosters, in the order offered. The first two are one-click choices; the others are the
 /// same rows in the encodings the import must read (a semicolon CSV, Windows-1256).
 pub const SAMPLES: [Sample; 4] = [
-    Sample { file_name: "roster-sample.csv", format: "csv", label: "demo-import-sample-csv" },
-    Sample { file_name: "roster-sample.xlsx", format: "xlsx", label: "demo-import-sample-xlsx" },
-    Sample { file_name: "roster-sample-semicolon.csv", format: "csv", label: "demo-import-sample-semicolon" },
-    Sample { file_name: "roster-sample-windows-1256.csv", format: "csv", label: "demo-import-sample-windows" },
+    Sample {
+        file_name: "roster-sample.csv",
+        format: "csv",
+        label: "demo-import-sample-csv",
+    },
+    Sample {
+        file_name: "roster-sample.xlsx",
+        format: "xlsx",
+        label: "demo-import-sample-xlsx",
+    },
+    Sample {
+        file_name: "roster-sample-semicolon.csv",
+        format: "csv",
+        label: "demo-import-sample-semicolon",
+    },
+    Sample {
+        file_name: "roster-sample-windows-1256.csv",
+        format: "csv",
+        label: "demo-import-sample-windows",
+    },
 ];
 
 /// How many samples the page offers as buttons.
@@ -83,8 +100,16 @@ pub fn offer(tr: Translator) -> Offer {
     Offer {
         title: tr.t("demo-import-title"),
         intro: tr.t("demo-import-intro"),
-        choices: SAMPLES.iter().take(ONE_CLICK).map(|s| (s.file_name.to_string(), tr.t(s.label))).collect(),
-        only_files: SAMPLES.iter().map(|s| s.file_name).collect::<Vec<_>>().join("|"),
+        choices: SAMPLES
+            .iter()
+            .take(ONE_CLICK)
+            .map(|s| (s.file_name.to_string(), tr.t(s.label)))
+            .collect(),
+        only_files: SAMPLES
+            .iter()
+            .map(|s| s.file_name)
+            .collect::<Vec<_>>()
+            .join("|"),
         err_only_files: tr.t("demo-import-only-samples"),
     }
 }
@@ -102,11 +127,35 @@ fn key(row: &RowIn) -> String {
     }
     let mut parts = Vec::new();
     if let Some(s) = &row.student {
-        parts.extend([&s.name_ar, &s.name_latin, &s.date_of_birth, &s.sex, &s.school_number, &s.enrolled_on, &s.adult_learner].map(t));
+        parts.extend(
+            [
+                &s.name_ar,
+                &s.name_latin,
+                &s.date_of_birth,
+                &s.sex,
+                &s.school_number,
+                &s.enrolled_on,
+                &s.adult_learner,
+            ]
+            .map(t),
+        );
     }
     parts.push("|");
     for g in row.guardians.iter().flatten() {
-        parts.extend([&g.name_ar, &g.name_latin, &g.relationship, &g.phone, &g.email, &g.priority, &g.receives_attendance, &g.can_see_charges, &g.is_payer].map(t));
+        parts.extend(
+            [
+                &g.name_ar,
+                &g.name_latin,
+                &g.relationship,
+                &g.phone,
+                &g.email,
+                &g.priority,
+                &g.receives_attendance,
+                &g.can_see_charges,
+                &g.is_payer,
+            ]
+            .map(t),
+        );
         parts.push("|");
     }
     parts.join("\u{1f}")
@@ -117,7 +166,12 @@ pub fn allows_chunk(rows: &[RowIn]) -> bool {
     let samples = canonical_rows();
     rows.iter().all(|row| {
         let Some(no) = row.row_no else { return false };
-        let Some(expected) = samples.iter().find(|r| r.get("row_no").and_then(Value::as_i64) == Some(no)) else { return false };
+        let Some(expected) = samples
+            .iter()
+            .find(|r| r.get("row_no").and_then(Value::as_i64) == Some(no))
+        else {
+            return false;
+        };
         serde_json::from_value::<RowIn>(expected.clone()).is_ok_and(|e| key(&e) == key(row))
     })
 }
@@ -140,7 +194,9 @@ pub async fn import_sample(
     body: Bytes,
 ) -> Result<Response, Problem> {
     let name = Form::parse(&body).text("sample");
-    let Some(sample) = sample_named(&name) else { return Err(auth.problem(ProblemCode::ValidationFailed)) };
+    let Some(sample) = sample_named(&name) else {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);

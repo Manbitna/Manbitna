@@ -10,9 +10,9 @@
 //! Publishing and withdrawing a published exception belong to feature 003's changes story: here an
 //! exception is only drafted, changed and discarded.
 
-use chrono::NaiveDate;
 use crate::context::Request;
 use crate::{Error, Result};
+use chrono::NaiveDate;
 
 pub mod exceptions;
 pub mod programmes;
@@ -104,7 +104,11 @@ pub type Outcome<T> = std::result::Result<T, Refusal>;
 
 /// Maps the constraint errors the calendar tables can raise to a [`Refusal`]; anything else stays a
 /// database failure. `unique_field` names the field a unique violation is shown on.
-pub(crate) fn classify(e: tokio_postgres::Error, unique_field: &'static str, reference_field: &'static str) -> Refusal {
+pub(crate) fn classify(
+    e: tokio_postgres::Error,
+    unique_field: &'static str,
+    reference_field: &'static str,
+) -> Refusal {
     if let Some(db) = e.as_db_error() {
         match db.code().code() {
             "23505" => return Refusal::Duplicate(unique_field),

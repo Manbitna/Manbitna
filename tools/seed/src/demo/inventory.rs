@@ -39,7 +39,16 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Vec<Item> {
         for _ in 0..count {
             let number = i32::try_from(items.len()).unwrap_or_default() + 1;
             let (id, events) = (ids.id(), (ids.id(), ids.id()));
-            items.push(Item { id, events, number, kind, room: place, needs_repair: false, note, retired: None });
+            items.push(Item {
+                id,
+                events,
+                number,
+                kind,
+                room: place,
+                needs_repair: false,
+                note,
+                retired: None,
+            });
         }
     }
     items[34].needs_repair = true;
@@ -50,7 +59,11 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Vec<Item> {
 
 /// Written as the owner, in the template's transaction.
 pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
-    let account = r.memberships.iter().find(|m| m.id == r.director).and_then(|m| m.account);
+    let account = r
+        .memberships
+        .iter()
+        .find(|m| m.id == r.director)
+        .and_then(|m| m.account);
     let added = ts(ANCHOR - chrono::Duration::days(80), "09:15:00");
     let retired = ts(ANCHOR - chrono::Duration::days(12), "14:00:00");
     for i in &r.inventory {

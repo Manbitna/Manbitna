@@ -33,7 +33,10 @@ pub(crate) enum Subject {
 impl Subject {
     fn parse(params: &HashMap<String, String>, auth: &Auth) -> Result<Self, Problem> {
         let missing = || auth.problem(ProblemCode::NotFound);
-        let id = params.get("id").and_then(|id| Uuid::parse_str(id).ok()).ok_or_else(missing)?;
+        let id = params
+            .get("id")
+            .and_then(|id| Uuid::parse_str(id).ok())
+            .ok_or_else(missing)?;
         match params.get("kind").map(String::as_str) {
             Some("student") => Ok(Self::Student(id)),
             Some("staff") => Ok(Self::Staff(id)),
@@ -52,35 +55,62 @@ impl Subject {
 }
 
 pub(crate) fn photo_path(actor: &Actor, subject: Subject) -> String {
-    format!("{}{}", page::home_path(&actor.school.slug, actor.role), subject.relative_path())
+    format!(
+        "{}{}",
+        page::home_path(&actor.school.slug, actor.role),
+        subject.relative_path()
+    )
 }
 
-pub(crate) async fn photo_url(req: &Request<'_>, subject: Subject, person: Uuid) -> db::Result<Option<String>> {
-    Ok(photo_url_of(&req.actor, subject, revisions::current(req, person).await?))
+pub(crate) async fn photo_url(
+    req: &Request<'_>,
+    subject: Subject,
+    person: Uuid,
+) -> db::Result<Option<String>> {
+    Ok(photo_url_of(
+        &req.actor,
+        subject,
+        revisions::current(req, person).await?,
+    ))
 }
 
-pub(crate) fn photo_url_of(actor: &Actor, subject: Subject, revision: Option<Uuid>) -> Option<String> {
-    revision.map(|revision| {
-        format!("{}?revision={revision}", photo_path(actor, subject))
-    })
+pub(crate) fn photo_url_of(
+    actor: &Actor,
+    subject: Subject,
+    revision: Option<Uuid>,
+) -> Option<String> {
+    revision.map(|revision| format!("{}?revision={revision}", photo_path(actor, subject)))
 }
 
 pub(crate) fn eligible_role(role: Role) -> bool {
-    matches!(role, Role::Student | Role::Teacher | Role::Director | Role::Administrator | Role::FinanceOfficer)
+    matches!(
+        role,
+        Role::Student | Role::Teacher | Role::Director | Role::Administrator | Role::FinanceOfficer
+    )
 }
 
 async fn person(req: &Request<'_>, subject: Subject, write: bool) -> db::Result<Option<Uuid>> {
     match subject {
         Subject::Student(_) if write && !page::may(&req.actor, Action::WriteStudents) => Ok(None),
         Subject::Student(id) => match req.actor.role {
-            Role::Guardian => Ok(crate::family::load_child(req, id).await?.ok()
-                .filter(|child| child.record.photo.is_some()).map(|child| child.record.person_id)),
-            Role::Student => Ok(crate::family::load_own(req).await?
-                .filter(|own| own.record.student_id == id).map(|own| own.record.person_id)),
-            _ => Ok(crate::students::load(req, id).await?.ok().map(|loaded| loaded.record.person_id)),
+            Role::Guardian => Ok(crate::family::load_child(req, id)
+                .await?
+                .ok()
+                .filter(|child| child.record.photo.is_some())
+                .map(|child| child.record.person_id)),
+            Role::Student => Ok(crate::family::load_own(req)
+                .await?
+                .filter(|own| own.record.student_id == id)
+                .map(|own| own.record.person_id)),
+            _ => Ok(crate::students::load(req, id)
+                .await?
+                .ok()
+                .map(|loaded| loaded.record.person_id)),
         },
         Subject::Staff(id) => {
-            let Some(row) = db::staff::directory::get(&req.tx, id).await? else { return Ok(None) };
+            let Some(row) = db::staff::directory::get(&req.tx, id).await? else {
+                return Ok(None);
+            };
             let allowed = if write {
                 page::may(&req.actor, Action::ManageStaff)
             } else {
@@ -88,7 +118,10 @@ async fn person(req: &Request<'_>, subject: Subject, write: bool) -> db::Result<
             };
             Ok(allowed.then_some(row.person_id))
         }
-        Subject::Own(id) => Ok((!write && id == req.actor.person_id && eligible_role(req.actor.role)).then_some(id)),
+        Subject::Own(id) => Ok((!write
+            && id == req.actor.person_id
+            && eligible_role(req.actor.role))
+        .then_some(id)),
     }
 }
 
@@ -97,8 +130,12 @@ fn object_key(school: Uuid, person: Uuid, revision: Uuid) -> String {
 }
 
 pub(crate) fn invalid(auth: &Auth) -> Problem {
-    let mut problem = auth.problem(ProblemCode::ValidationFailed).with_page_body("profile-photo-invalid");
-    problem.errors.insert("photo".into(), auth.translator.t("profile-photo-invalid"));
+    let mut problem = auth
+        .problem(ProblemCode::ValidationFailed)
+        .with_page_body("profile-photo-invalid");
+    problem
+        .errors
+        .insert("photo".into(), auth.translator.t("profile-photo-invalid"));
     problem
 }
 
@@ -107,25 +144,44 @@ pub(crate) fn decode_json(value: Option<&str>, auth: &Auth) -> Result<Option<Vec
     if value.len() > MAX_BYTES.div_ceil(3) * 4 {
         return Err(invalid(auth));
     }
-    STANDARD.decode(value).ok().and_then(|bytes| clean_jpeg(&bytes)).map(Some)
+    STANDARD
+        .decode(value)
+        .ok()
+        .and_then(|bytes| clean_jpeg(&bytes))
+        .map(Some)
         .ok_or_else(|| invalid(auth))
 }
 
 /// Card media is optional. Its caller has already checked that this is the pupil's own card.
-pub(crate) async fn own_card_photo(req: &Request<'_>, services: &Services) -> db::Result<Option<String>> {
+pub(crate) async fn own_card_photo(
+    req: &Request<'_>,
+    services: &Services,
+) -> db::Result<Option<String>> {
     inline_photo(req, services, req.actor.person_id).await
 }
 
 /// A bounded portrait for a response that has already authorised the person's profile.
-pub(crate) async fn inline_photo(req: &Request<'_>, services: &Services, person: Uuid) -> db::Result<Option<String>> {
+pub(crate) async fn inline_photo(
+    req: &Request<'_>,
+    services: &Services,
+    person: Uuid,
+) -> db::Result<Option<String>> {
     let media = revisions::current_media(req, person).await?;
     Ok(inline_media(&req.actor, services, person, media).await)
 }
 
-pub(crate) async fn inline_media(actor: &Actor, services: &Services, person: Uuid, media: Option<(Uuid, bool)>) -> Option<String> {
+pub(crate) async fn inline_media(
+    actor: &Actor,
+    services: &Services,
+    person: Uuid,
+    media: Option<(Uuid, bool)>,
+) -> Option<String> {
     let (revision, sample) = media?;
     read_image(services, actor.school_id, person, revision, sample)
-        .await.ok().flatten().map(|bytes| STANDARD.encode(bytes))
+        .await
+        .ok()
+        .flatten()
+        .map(|bytes| STANDARD.encode(bytes))
 }
 
 async fn read_image(
@@ -135,14 +191,17 @@ async fn read_image(
     revision: Uuid,
     _sample: bool,
 ) -> Result<Option<Vec<u8>>, crate::services::StoreError> {
-    let Some(store) = services.profile_photos.as_ref() else { return Ok(None) };
+    let Some(store) = services.profile_photos.as_ref() else {
+        return Ok(None);
+    };
     let key = object_key(school, person, revision);
     if let Some(object) = store.get(&key).await? {
         return Ok(Some(object.bytes));
     }
     #[cfg(feature = "demo")]
     if _sample {
-        let bytes = sample_photo().ok_or_else(|| crate::services::StoreError("invalid demo portrait".into()))?;
+        let bytes = sample_photo()
+            .ok_or_else(|| crate::services::StoreError("invalid demo portrait".into()))?;
         store.put(&key, bytes.clone(), MIME).await?;
         return Ok(Some(bytes));
     }
@@ -222,9 +281,20 @@ pub(crate) fn clean_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-pub(crate) fn form(headers: &HeaderMap, body: &[u8], auth: &Auth) -> Result<(Form, Option<Vec<u8>>), Problem> {
-    let content_type = headers.get(header::CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or_default();
-    if !content_type.split(';').next().is_some_and(|kind| kind.trim().eq_ignore_ascii_case("multipart/form-data")) {
+pub(crate) fn form(
+    headers: &HeaderMap,
+    body: &[u8],
+    auth: &Auth,
+) -> Result<(Form, Option<Vec<u8>>), Problem> {
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    if !content_type
+        .split(';')
+        .next()
+        .is_some_and(|kind| kind.trim().eq_ignore_ascii_case("multipart/form-data"))
+    {
         return Ok((Form::parse(body), None));
     }
     if body.len() > MAX_BYTES + 32 * 1024 {
@@ -245,7 +315,10 @@ pub(crate) fn form(headers: &HeaderMap, body: &[u8], auth: &Auth) -> Result<(For
             }
             photo = Some(clean_jpeg(&part.data).ok_or_else(|| invalid(auth))?);
         } else if part.filename.is_none() {
-            fields.push((part.name, String::from_utf8(part.data).map_err(|_| invalid(auth))?));
+            fields.push((
+                part.name,
+                String::from_utf8(part.data).map_err(|_| invalid(auth))?,
+            ));
         }
     }
     Ok((Form::from_fields(fields), photo))
@@ -260,29 +333,50 @@ pub(crate) async fn set(
     change: Change,
     now_ms: u64,
 ) -> Result<(), Problem> {
-    let store = services.profile_photos.as_ref().ok_or_else(|| storage_error(auth, "portrait store unavailable"))?;
+    let store = services
+        .profile_photos
+        .as_ref()
+        .ok_or_else(|| storage_error(auth, "portrait store unavailable"))?;
     let revision = uuid_v7(now_ms);
-    revisions::lock(req, person).await.map_err(|error| auth.internal(error))?;
-    revisions::append(req, person, revision, change).await.map_err(|error| auth.internal(error))?;
+    revisions::lock(req, person)
+        .await
+        .map_err(|error| auth.internal(error))?;
+    revisions::append(req, person, revision, change)
+        .await
+        .map_err(|error| auth.internal(error))?;
     let key = object_key(req.actor.school_id, person, revision);
-    store.put(&key, bytes, MIME).await.map_err(|error| storage_error(auth, error))
+    store
+        .put(&key, bytes, MIME)
+        .await
+        .map_err(|error| storage_error(auth, error))
 }
 
 fn storage_error(auth: &Auth, cause: impl std::fmt::Display) -> Problem {
-    let mut problem = auth.problem(ProblemCode::ProfilePhotoUnavailable).with_cause(cause);
-    problem.errors.insert("photo".into(), auth.translator.t("profile-photo-unavailable"));
+    let mut problem = auth
+        .problem(ProblemCode::ProfilePhotoUnavailable)
+        .with_cause(cause);
+    problem.errors.insert(
+        "photo".into(),
+        auth.translator.t("profile-photo-unavailable"),
+    );
     problem
 }
 
 pub(crate) fn web_routes() -> Router<Config> {
     Router::new()
-        .route("/s/{slug}/{role}/profile-photos/{kind}/{id}", get(read).post(save_form))
+        .route(
+            "/s/{slug}/{role}/profile-photos/{kind}/{id}",
+            get(read).post(save_form),
+        )
         .layer(DefaultBodyLimit::max(MAX_BYTES + 32 * 1024))
 }
 
 pub(crate) fn api_routes() -> Router<Config> {
     Router::new()
-        .route("/api/v1/m/{membershipId}/profile-photos/{kind}/{id}", get(read).put(put).delete(delete))
+        .route(
+            "/api/v1/m/{membershipId}/profile-photos/{kind}/{id}",
+            get(read).put(put).delete(delete),
+        )
         .layer(DefaultBodyLimit::max(MAX_BYTES.div_ceil(3) * 4 + 1024))
 }
 
@@ -295,11 +389,20 @@ async fn read(
 ) -> Result<Response, Problem> {
     let subject = Subject::parse(&params, &auth)?;
     let missing = || auth.problem(ProblemCode::NotFound);
-    let revision = query.get("revision").and_then(|value| Uuid::parse_str(value).ok()).ok_or_else(missing)?;
+    let revision = query
+        .get("revision")
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .ok_or_else(missing)?;
     let mut conn = db.lease().await.map_err(|error| auth.internal(error))?;
     let req = auth.begin(&mut conn).await?;
-    let id = person(&req, subject, false).await.map_err(|error| auth.internal(error))?.ok_or_else(missing)?;
-    let Some((current, sample)) = revisions::current_media(&req, id).await.map_err(|error| auth.internal(error))? else {
+    let id = person(&req, subject, false)
+        .await
+        .map_err(|error| auth.internal(error))?
+        .ok_or_else(missing)?;
+    let Some((current, sample)) = revisions::current_media(&req, id)
+        .await
+        .map_err(|error| auth.internal(error))?
+    else {
         return Err(missing());
     };
     if current != revision {
@@ -308,13 +411,26 @@ async fn read(
     let school = req.actor.school_id;
     req.commit().await.map_err(|error| auth.internal(error))?;
     drop(conn);
-    let bytes = read_image(&services, school, id, revision, sample).await
-        .map_err(|error| storage_error(&auth, error))?.ok_or_else(missing)?;
+    let bytes = read_image(&services, school, id, revision, sample)
+        .await
+        .map_err(|error| storage_error(&auth, error))?
+        .ok_or_else(missing)?;
     let mut response = (StatusCode::OK, bytes).into_response();
-    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(MIME));
-    response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
-    response.headers_mut().insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
-    response.headers_mut().insert(HeaderName::from_static("cross-origin-resource-policy"), HeaderValue::from_static("same-origin"));
+    response
+        .headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static(MIME));
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    response.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    response.headers_mut().insert(
+        HeaderName::from_static("cross-origin-resource-policy"),
+        HeaderValue::from_static("same-origin"),
+    );
     Ok(response)
 }
 
@@ -328,14 +444,32 @@ async fn update(
 ) -> Result<Actor, Problem> {
     let mut conn = db.lease().await.map_err(|error| auth.internal(error))?;
     let req = auth.begin(&mut conn).await?;
-    let id = person(&req, subject, true).await.map_err(|error| auth.internal(error))?
+    let id = person(&req, subject, true)
+        .await
+        .map_err(|error| auth.internal(error))?
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     if let Some(photo) = photo {
-        set(&req, auth, services, id, photo, Change::ProfileUpdate, now_ms).await?;
+        set(
+            &req,
+            auth,
+            services,
+            id,
+            photo,
+            Change::ProfileUpdate,
+            now_ms,
+        )
+        .await?;
     } else {
-        revisions::lock(&req, id).await.map_err(|error| auth.internal(error))?;
-        if revisions::current(&req, id).await.map_err(|error| auth.internal(error))?.is_some() {
-            revisions::append(&req, id, uuid_v7(now_ms), Change::ProfileRemove).await
+        revisions::lock(&req, id)
+            .await
+            .map_err(|error| auth.internal(error))?;
+        if revisions::current(&req, id)
+            .await
+            .map_err(|error| auth.internal(error))?
+            .is_some()
+        {
+            revisions::append(&req, id, uuid_v7(now_ms), Change::ProfileRemove)
+                .await
                 .map_err(|error| auth.internal(error))?;
         }
     }
@@ -366,7 +500,10 @@ async fn save_form(
         Subject::Staff(id) => format!("office/staff/{id}"),
         Subject::Own(_) => return Err(auth.problem(ProblemCode::NotFound)),
     };
-    Ok(web::see_other(&school_path(&actor.school.slug, format_args!("/{}/{path}", actor.role.as_str()))))
+    Ok(web::see_other(&school_path(
+        &actor.school.slug,
+        format_args!("/{}/{path}", actor.role.as_str()),
+    )))
 }
 
 async fn put(
@@ -379,17 +516,31 @@ async fn put(
     body: Bytes,
 ) -> Result<StatusCode, Problem> {
     let subject = Subject::parse(&params, &auth)?;
-    let photo = match headers.get(header::CONTENT_TYPE).and_then(|value| value.to_str().ok()) {
+    let photo = match headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+    {
         Some(MIME) => clean_jpeg(&body),
         Some("application/json" | "application/json; charset=utf-8") => {
             #[derive(serde::Deserialize)]
-            struct Input { photo: String }
+            struct Input {
+                photo: String,
+            }
             let input: Input = serde_json::from_slice(&body).map_err(|_| invalid(&auth))?;
             decode_json(Some(&input.photo), &auth)?
         }
         _ => None,
-    }.ok_or_else(|| invalid(&auth))?;
-    update(&auth, &db, &services, subject, Some(photo), (config.now_ms)()).await?;
+    }
+    .ok_or_else(|| invalid(&auth))?;
+    update(
+        &auth,
+        &db,
+        &services,
+        subject,
+        Some(photo),
+        (config.now_ms)(),
+    )
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -400,13 +551,23 @@ async fn delete(
     Extension(services): Extension<Services>,
     Path(params): Path<HashMap<String, String>>,
 ) -> Result<StatusCode, Problem> {
-    update(&auth, &db, &services, Subject::parse(&params, &auth)?, None, (config.now_ms)()).await?;
+    update(
+        &auth,
+        &db,
+        &services,
+        Subject::parse(&params, &auth)?,
+        None,
+        (config.now_ms)(),
+    )
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(any(test, feature = "demo"))]
 fn sample_photo() -> Option<Vec<u8>> {
-    clean_jpeg(include_bytes!("../../../tools/seed/src/demo/profile_portrait.jpg"))
+    clean_jpeg(include_bytes!(
+        "../../../tools/seed/src/demo/profile_portrait.jpg"
+    ))
 }
 
 #[cfg(test)]
@@ -429,7 +590,10 @@ mod tests {
     #[test]
     fn rejects_a_jpeg_with_an_oversized_frame() {
         let mut sample = sample_photo().unwrap();
-        let sof = sample.windows(2).position(|bytes| bytes == [0xff, 0xc0]).unwrap();
+        let sof = sample
+            .windows(2)
+            .position(|bytes| bytes == [0xff, 0xc0])
+            .unwrap();
         sample[sof + 5..sof + 7].copy_from_slice(&1024_u16.to_be_bytes());
         assert_eq!(clean_jpeg(&sample), None);
     }

@@ -45,7 +45,10 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/my/staff"), get(mine))
         .route(&format!("{m}/staff/{{staffId}}"), get(one).patch(change))
         .route(&format!("{m}/staff/{{staffId}}/end"), post(end))
-        .route(&format!("{m}/staff/{{staffId}}/availability"), put(replace_availability))
+        .route(
+            &format!("{m}/staff/{{staffId}}/availability"),
+            put(replace_availability),
+        )
         .route(&format!("{m}/staff/{{staffId}}/contact"), put(set_contact))
 }
 
@@ -68,7 +71,15 @@ fn summary_json(row: &StaffRow, groups: Option<&[db::staff::GroupRef]>) -> Value
         "has_account": row.has_account, "roles": row.roles,
     });
     if let (Some(groups), Value::Object(map)) = (groups, &mut body) {
-        map.insert("current_groups".into(), Value::Array(groups.iter().map(|g| json!({ "id": g.id, "label": g.label })).collect()));
+        map.insert(
+            "current_groups".into(),
+            Value::Array(
+                groups
+                    .iter()
+                    .map(|g| json!({ "id": g.id, "label": g.label }))
+                    .collect(),
+            ),
+        );
     }
     body
 }
@@ -94,7 +105,10 @@ fn detail_json(detail: &Detail, actor: &Actor) -> Value {
     });
     // The key is absent, never null, when the caller may not see it or the person has no number.
     if let (Some(c), Value::Object(map)) = (&detail.contact, &mut body) {
-        map.insert("contact".into(), contact_json(&c.number_e164, c.verified, actor));
+        map.insert(
+            "contact".into(),
+            contact_json(&c.number_e164, c.verified, actor),
+        );
     }
     body
 }
@@ -133,11 +147,18 @@ pub(crate) fn problem_of(refused: Refused, tr: Translator, auth: &Auth) -> Probl
 }
 
 pub(crate) fn allow(auth: &Auth, req: &Request<'_>, action: Action) -> Result<(), Problem> {
-    if may(&req.actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
+    if may(&req.actor, action) {
+        Ok(())
+    } else {
+        Err(auth.problem(ProblemCode::Forbidden))
+    }
 }
 
 fn staff_id(params: &HashMap<String, String>, auth: &Auth) -> Result<Uuid, Problem> {
-    params.get("staffId").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params
+        .get("staffId")
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 fn load_problem(e: LoadError, auth: &Auth) -> Problem {
@@ -158,13 +179,22 @@ macro_rules! begin {
 
 /// The detail of a record after a write, in the same transaction.
 async fn detail_after(req: &Request<'_>, auth: &Auth, id: Uuid) -> Result<Value, Problem> {
-    let detail = staff::load_detail(req, id).await.map_err(|e| load_problem(e, auth))?;
+    let detail = staff::load_detail(req, id)
+        .await
+        .map_err(|e| load_problem(e, auth))?;
     detail_with_photo(req, auth, &detail).await
 }
 
-async fn detail_with_photo(req: &Request<'_>, auth: &Auth, detail: &Detail) -> Result<Value, Problem> {
+async fn detail_with_photo(
+    req: &Request<'_>,
+    auth: &Auth,
+    detail: &Detail,
+) -> Result<Value, Problem> {
     let mut body = detail_json(detail, &req.actor);
-    if let Some(revision) = db::profile_photos::current(req, detail.row.person_id).await.map_err(|e| auth.internal(e))? {
+    if let Some(revision) = db::profile_photos::current(req, detail.row.person_id)
+        .await
+        .map_err(|e| auth.internal(e))?
+    {
         body["photo_revision"] = json!(revision);
     }
     Ok(body)
@@ -175,7 +205,10 @@ pub(crate) fn text(body: &Map<String, Value>, key: &str) -> Option<String> {
     body.get(key).and_then(Value::as_str).map(str::to_string)
 }
 
-pub(crate) fn object(headers: &axum::http::HeaderMap, body: &[u8]) -> Result<Map<String, Value>, Problem> {
+pub(crate) fn object(
+    headers: &axum::http::HeaderMap,
+    body: &[u8],
+) -> Result<Map<String, Value>, Problem> {
     match read_json::<Value>(headers, body)? {
         Value::Object(map) => Ok(map),
         _ => Err(crate::api::problem(ProblemCode::ValidationFailed, headers)),
@@ -185,26 +218,49 @@ pub(crate) fn object(headers: &axum::http::HeaderMap, body: &[u8]) -> Result<Map
 // ---------------------------------------------------------------------------------------------
 // Reading
 
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn list(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewStaffDirectory);
-    let offset: i64 = query.get("cursor").and_then(|c| c.parse().ok()).filter(|o| *o >= 0).unwrap_or(0);
+    let offset: i64 = query
+        .get("cursor")
+        .and_then(|c| c.parse().ok())
+        .filter(|o| *o >= 0)
+        .unwrap_or(0);
     let kind = query.get("kind").cloned().filter(|k| !k.is_empty());
     if let Some(kind) = &kind
         && domain::staff::StaffKind::parse(kind).is_none()
     {
-        return Err(crate::api::validation(&axum::http::HeaderMap::new(), &[("kind", translator_for_actor(&req.actor).t("validation-choice-invalid"))]));
-    }
-    let directory = query.get("directory").map(|raw| {
-        db::staff::Directory::parse(raw).ok_or_else(|| crate::api::validation(
+        return Err(crate::api::validation(
             &axum::http::HeaderMap::new(),
-            &[("directory", translator_for_actor(&req.actor).t("validation-choice-invalid"))],
-        ))
-    }).transpose()?;
+            &[(
+                "kind",
+                translator_for_actor(&req.actor).t("validation-choice-invalid"),
+            )],
+        ));
+    }
+    let directory = query
+        .get("directory")
+        .map(|raw| {
+            db::staff::Directory::parse(raw).ok_or_else(|| {
+                crate::api::validation(
+                    &axum::http::HeaderMap::new(),
+                    &[(
+                        "directory",
+                        translator_for_actor(&req.actor).t("validation-choice-invalid"),
+                    )],
+                )
+            })
+        })
+        .transpose()?;
     let active_on = match query.get("active_on").filter(|d| !d.is_empty()) {
         None => None,
         Some(d) => Some(domain::calendar::parse_date(d).map_err(|key| {
             let mut p = auth.problem(ProblemCode::ValidationFailed);
-            p.errors.insert("active_on".into(), translator_for_actor(&req.actor).t(key));
+            p.errors
+                .insert("active_on".into(), translator_for_actor(&req.actor).t(key));
             p
         })?),
     };
@@ -222,32 +278,62 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     .await
     .map_err(|e| auth.internal(e))?;
     let more = rows.len() as i64 > staff::PAGE_SIZE;
-    let items: Vec<Value> = rows.iter().take(staff::PAGE_SIZE as usize).map(|(row, groups)| summary_json(row, Some(groups))).collect();
+    let items: Vec<Value> = rows
+        .iter()
+        .take(staff::PAGE_SIZE as usize)
+        .map(|(row, groups)| summary_json(row, Some(groups)))
+        .collect();
     let next = more.then(|| (offset + staff::PAGE_SIZE).to_string());
-    Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next })))
+    Ok(reply(
+        StatusCode::OK,
+        &json!({ "items": items, "next_cursor": next }),
+    ))
 }
 
-async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>) -> Result<Response, Problem> {
+async fn one(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+) -> Result<Response, Problem> {
     let id = staff_id(&params, &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     // The office reads any record, anyone else only their own (decided per record, research R8).
-    let detail = staff::load_detail(&req, id).await.map_err(|e| load_problem(e, &auth))?;
+    let detail = staff::load_detail(&req, id)
+        .await
+        .map_err(|e| load_problem(e, &auth))?;
     let body = detail_with_inline_photo(&req, &auth, &services, &detail).await?;
     Ok(reply(StatusCode::OK, &body))
 }
 
-async fn mine(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>) -> Result<Response, Problem> {
+async fn mine(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let detail = staff::load_own(&req).await.map_err(|e| load_problem(e, &auth))?;
-    Ok(reply(StatusCode::OK, &detail_with_inline_photo(&req, &auth, &services, &detail).await?))
+    let detail = staff::load_own(&req)
+        .await
+        .map_err(|e| load_problem(e, &auth))?;
+    Ok(reply(
+        StatusCode::OK,
+        &detail_with_inline_photo(&req, &auth, &services, &detail).await?,
+    ))
 }
 
-async fn detail_with_inline_photo(req: &Request<'_>, auth: &Auth, services: &crate::services::Services, detail: &Detail) -> Result<Value, Problem> {
+async fn detail_with_inline_photo(
+    req: &Request<'_>,
+    auth: &Auth,
+    services: &crate::services::Services,
+    detail: &Detail,
+) -> Result<Value, Problem> {
     let mut body = detail_json(detail, &req.actor);
     if let Some(photo) = crate::profile_photos::inline_photo(req, services, detail.row.person_id)
-        .await.map_err(|e| auth.internal(e))? {
+        .await
+        .map_err(|e| auth.internal(e))?
+    {
         body["photo"] = json!(photo);
     }
     Ok(body)
@@ -271,13 +357,29 @@ async fn create(
         Some(Value::String(value)) => crate::profile_photos::decode_json(Some(value), &auth)?,
         _ => return Err(crate::profile_photos::invalid(&auth)),
     };
-    let teaching = input.get("teaching").map(|value| {
-        value.as_bool().ok_or_else(|| crate::api::validation(
-            &headers, &[("teaching", translator_for_actor(&req.actor).t("validation-choice-invalid"))],
-        ))
-    }).transpose()?.unwrap_or(false);
+    let teaching = input
+        .get("teaching")
+        .map(|value| {
+            value.as_bool().ok_or_else(|| {
+                crate::api::validation(
+                    &headers,
+                    &[(
+                        "teaching",
+                        translator_for_actor(&req.actor).t("validation-choice-invalid"),
+                    )],
+                )
+            })
+        })
+        .transpose()?
+        .unwrap_or(false);
     let person = input.get("person").and_then(Value::as_object);
-    let from_person = |key: &str| person.and_then(|p| p.get(key)).and_then(Value::as_str).unwrap_or_default().to_string();
+    let from_person = |key: &str| {
+        person
+            .and_then(|p| p.get(key))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
     let form = StaffForm {
         teaching,
         person_id: text(&input, "person_id").unwrap_or_default(),
@@ -297,8 +399,16 @@ async fn create(
     match staff::create(&req, now_ms, id, &form).await {
         Ok(row) => {
             if let Some(photo) = photo {
-                crate::profile_photos::set(&req, &auth, &services, row.person_id, photo,
-                    db::profile_photos::Change::StaffCreation, now_ms).await?;
+                crate::profile_photos::set(
+                    &req,
+                    &auth,
+                    &services,
+                    row.person_id,
+                    photo,
+                    db::profile_photos::Change::StaffCreation,
+                    now_ms,
+                )
+                .await?;
             }
             let body = detail_after(&req, &auth, id).await?;
             req.commit().await.map_err(|e| auth.internal(e))?;
@@ -319,11 +429,15 @@ async fn change(
     let input = object(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageStaff);
     let form = UpdateForm {
-        title: input.get("title").map(|v| v.as_str().unwrap_or_default().to_string()),
+        title: input
+            .get("title")
+            .map(|v| v.as_str().unwrap_or_default().to_string()),
         kind: text(&input, "kind"),
         starts_on: text(&input, "starts_on"),
         // `null` makes the stint open; a date is the exclusive end.
-        ends_on: input.get("ends_on").map(|v| v.as_str().unwrap_or_default().to_string()),
+        ends_on: input
+            .get("ends_on")
+            .map(|v| v.as_str().unwrap_or_default().to_string()),
     };
     let tr = translator_for_actor(&req.actor);
     match staff::update(&req, id, &form).await {
@@ -346,7 +460,10 @@ async fn end(
     let id = staff_id(&params, &auth)?;
     let input = object(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageStaff);
-    let form = EndForm { ends_on: text(&input, "effective_on").unwrap_or_default(), reason: text(&input, "reason").unwrap_or_default() };
+    let form = EndForm {
+        ends_on: text(&input, "effective_on").unwrap_or_default(),
+        reason: text(&input, "reason").unwrap_or_default(),
+    };
     let tr = translator_for_actor(&req.actor);
     match staff::end(&req, id, &form).await {
         Ok(ended) => {
@@ -382,15 +499,26 @@ async fn replace_availability(
         .iter()
         .map(|w| WindowInput {
             weekday: w.get("weekday").map(|d| d.to_string()).unwrap_or_default(),
-            start: w.get("start_time").and_then(Value::as_str).unwrap_or_default().to_string(),
-            end: w.get("end_time").and_then(Value::as_str).unwrap_or_default().to_string(),
+            start: w
+                .get("start_time")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            end: w
+                .get("end_time")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
         })
         .collect();
     let tr = translator_for_actor(&req.actor);
     match staff::replace_availability(&req, id, &rows).await {
         Ok(windows) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(reply(StatusCode::OK, &Value::Array(windows.iter().map(window_json).collect())))
+            Ok(reply(
+                StatusCode::OK,
+                &Value::Array(windows.iter().map(window_json).collect()),
+            ))
         }
         Err(refused) => Err(problem_of(refused, tr, &auth)),
     }
@@ -403,7 +531,10 @@ fn phone_invalid(tr: Translator) -> Response {
         "status": StatusCode::UNPROCESSABLE_ENTITY.as_u16(), "code": "phone_invalid",
     });
     let mut response = (StatusCode::UNPROCESSABLE_ENTITY, body.to_string()).into_response();
-    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/problem+json"));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/problem+json"),
+    );
     response
 }
 
@@ -421,7 +552,8 @@ async fn set_contact(
     // Someone who cannot see numbers must not type them (`contact_visibility`).
     allow(&auth, &req, Action::ChangeContactNumber)?;
     let tr = translator_for_actor(&req.actor);
-    let Some(e164) = staff::phone_e164(&req.actor, &text(&input, "phone").unwrap_or_default()) else {
+    let Some(e164) = staff::phone_e164(&req.actor, &text(&input, "phone").unwrap_or_default())
+    else {
         return Ok(phone_invalid(tr));
     };
     let reason = text(&input, "reason").unwrap_or_default();
@@ -440,11 +572,17 @@ async fn set_contact(
 
 /// `GET /staff/print?directory=teachers|employees&q&kind&on&cursor`: the same audited print document
 /// as the web `POST …/print`, as `text/html`. The staff directory's own access check applies.
-pub async fn print(auth: Auth, Extension(db): Extension<Db>, uri: axum::http::Uri) -> Result<Response, Problem> {
+pub async fn print(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    uri: axum::http::Uri,
+) -> Result<Response, Problem> {
     let query = uri.query().unwrap_or("");
     let directory = form_urlencoded::parse(query.as_bytes())
         .find(|(k, _)| k == "directory")
-        .map_or(Some(db::staff::Directory::Teachers), |(_, v)| db::staff::Directory::parse(&v))
+        .map_or(Some(db::staff::Directory::Teachers), |(_, v)| {
+            db::staff::Directory::parse(&v)
+        })
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     crate::web::office::staff::print_directory(auth, &db, directory, query.as_bytes()).await
 }

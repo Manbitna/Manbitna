@@ -58,11 +58,7 @@ async fn every_page_is_arabic_rtl_and_follows_the_defaults() {
 #[tokio::test]
 async fn switches_set_the_root_attributes() {
     for page in PAGES {
-        let (status, html) = get(
-            on(),
-            &format!("{page}?palette=sidr&style=waha&theme=dark"),
-        )
-        .await;
+        let (status, html) = get(on(), &format!("{page}?palette=sidr&style=waha&theme=dark")).await;
         assert_eq!(status, StatusCode::OK, "{page}");
         assert!(
             html.contains(r#"data-palette="sidr" data-style="waha" data-theme="dark""#),

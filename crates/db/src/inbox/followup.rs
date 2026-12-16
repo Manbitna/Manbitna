@@ -202,8 +202,13 @@ pub struct NoticeReach {
 }
 
 impl NoticeReach {
-    pub(crate) fn from_row(r: &tokio_postgres::Row, at: usize) -> crate::Result<Option<NoticeReach>> {
-        let Some(notice_id) = r.try_get::<_, Option<Uuid>>(at)? else { return Ok(None) };
+    pub(crate) fn from_row(
+        r: &tokio_postgres::Row,
+        at: usize,
+    ) -> crate::Result<Option<NoticeReach>> {
+        let Some(notice_id) = r.try_get::<_, Option<Uuid>>(at)? else {
+            return Ok(None);
+        };
         Ok(Some(NoticeReach {
             notice_id,
             published_at: r.try_get(at + 1)?,

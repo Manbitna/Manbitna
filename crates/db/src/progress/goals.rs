@@ -21,14 +21,28 @@ pub async fn goals(tx: &impl GenericClient, student: Uuid, kind: PeriodKind) -> 
             &[(&student, Type::UUID), (&kind.as_str(), Type::TEXT)],
         )
         .await?;
-    let Some(r) = rows.first() else { return Ok(Goals::default()) };
-    Ok(Goals { new: number(r.try_get(0)?), revision: number(r.try_get(1)?) })
+    let Some(r) = rows.first() else {
+        return Ok(Goals::default());
+    };
+    Ok(Goals {
+        new: number(r.try_get(0)?),
+        revision: number(r.try_get(1)?),
+    })
 }
 
 /// Sets the goals and audits the change. Setting the same again writes nothing.
-pub async fn set_goals(req: &Request<'_>, id: Uuid, student: Uuid, kind: PeriodKind, new: Goals) -> Result<()> {
+pub async fn set_goals(
+    req: &Request<'_>,
+    id: Uuid,
+    student: Uuid,
+    kind: PeriodKind,
+    new: Goals,
+) -> Result<()> {
     req.tx
-        .query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6293))", &[(&student, Type::UUID)])
+        .query_typed(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6293))",
+            &[(&student, Type::UUID)],
+        )
         .await?;
     let old = goals(&req.tx, student, kind).await?;
     if old == new {
@@ -58,14 +72,27 @@ pub async fn set_goals(req: &Request<'_>, id: Uuid, student: Uuid, kind: PeriodK
 }
 
 /// The days of `[from, to)` on which every submitted register of the pupil is visible to families.
-pub async fn recorded_days(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<u32> {
+pub async fn recorded_days(
+    tx: &impl GenericClient,
+    student: Uuid,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<u32> {
     let rows = tx
         .query_typed(
             "SELECT count(*)::int FROM (SELECT 1 FROM student_attendance_effective \
               WHERE student_id = $1 AND register_date >= $2 AND register_date < $3 \
               GROUP BY register_date HAVING bool_and(released_at IS NOT NULL)) d",
-            &[(&student, Type::UUID), (&from, Type::DATE), (&to, Type::DATE)],
+            &[
+                (&student, Type::UUID),
+                (&from, Type::DATE),
+                (&to, Type::DATE),
+            ],
         )
         .await?;
-    Ok(rows.first().map(|r| r.try_get(0)).transpose()?.map_or(0, number))
+    Ok(rows
+        .first()
+        .map(|r| r.try_get(0))
+        .transpose()?
+        .map_or(0, number))
 }

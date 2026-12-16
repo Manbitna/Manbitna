@@ -6,13 +6,13 @@ use axum::Router;
 use crate::Config;
 
 pub mod audit;
+pub mod campuses;
 pub mod grants;
 pub mod memberships;
 pub mod nav;
-pub mod support;
-pub mod campuses;
 pub mod people;
 pub mod settings;
+pub mod support;
 
 pub fn routes() -> Router<Config> {
     Router::new()

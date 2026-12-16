@@ -112,12 +112,27 @@ impl Services {
     /// adds a port (005's push, 004's alerts) does not compile until it is listed here, and the
     /// demo test then fails until a demo implementation is wired for it.
     pub fn outbound(&self) -> Vec<(&'static str, bool)> {
-        let Services { settings: _, mailer, inbox, invitations, logos: _, profile_photos: _, code_limiter: _, background: _ } = self;
+        let Services {
+            settings: _,
+            mailer,
+            inbox,
+            invitations,
+            logos: _,
+            profile_photos: _,
+            code_limiter: _,
+            background: _,
+        } = self;
         vec![
             ("mailer", mailer.is_demo()),
             ("invitation queue", invitations.queue().is_demo()),
-            ("inbox push", inbox.as_ref().is_some_and(|ports| ports.push.is_demo())),
-            ("inbox email", inbox.as_ref().is_some_and(|ports| ports.email.is_demo())),
+            (
+                "inbox push",
+                inbox.as_ref().is_some_and(|ports| ports.push.is_demo()),
+            ),
+            (
+                "inbox email",
+                inbox.as_ref().is_some_and(|ports| ports.email.is_demo()),
+            ),
         ]
     }
 }
@@ -177,7 +192,12 @@ pub struct MemoryRateLimiter {
 
 impl MemoryRateLimiter {
     pub fn new(limit: u32, period_ms: u64, now_ms: fn() -> u64) -> Self {
-        MemoryRateLimiter { limit, period_ms, now_ms, windows: Arc::default() }
+        MemoryRateLimiter {
+            limit,
+            period_ms,
+            now_ms,
+            windows: Arc::default(),
+        }
     }
 
     fn admit(&self, key: &str) -> bool {
@@ -234,14 +254,24 @@ mod tests {
         let limiter = MemoryRateLimiter::new(2, 60_000, clock);
         assert!(limiter.admit("code:a"));
         assert!(limiter.admit("code:a"));
-        assert!(!limiter.admit("code:a"), "the third request in the window is refused");
+        assert!(
+            !limiter.admit("code:a"),
+            "the third request in the window is refused"
+        );
         assert!(limiter.admit("code:b"), "another client has its own window");
         CLOCK.store(61_000, Ordering::SeqCst);
-        assert!(limiter.admit("code:a"), "a new window starts after the period");
+        assert!(
+            limiter.admit("code:a"),
+            "a new window starts after the period"
+        );
         assert_eq!(limiter.windows.lock().unwrap().len(), 2);
         CLOCK.store(200_000, Ordering::SeqCst);
         assert!(limiter.admit("code:c"));
-        assert_eq!(limiter.windows.lock().unwrap().len(), 1, "ended windows are pruned");
+        assert_eq!(
+            limiter.windows.lock().unwrap().len(),
+            1,
+            "ended windows are pruned"
+        );
     }
 
     #[test]
@@ -261,7 +291,10 @@ mod tests {
         assert_eq!(store.get("a").await.unwrap(), None);
         store.put("a", vec![1, 2, 3], "image/png").await.unwrap();
         let got = store.get("a").await.unwrap().unwrap();
-        assert_eq!((got.bytes, got.content_type), (vec![1, 2, 3], "image/png".to_string()));
+        assert_eq!(
+            (got.bytes, got.content_type),
+            (vec![1, 2, 3], "image/png".to_string())
+        );
         store.delete("a").await.unwrap();
         assert_eq!(store.get("a").await.unwrap(), None);
     }

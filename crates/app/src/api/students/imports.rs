@@ -42,7 +42,10 @@ pub fn routes() -> Router<Config> {
 }
 
 fn batch_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
-    params.get("batchId").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params
+        .get("batchId")
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 /// What a refusal of `crate::imports` answers: the contract's coded problems (409, 422), a field
@@ -62,12 +65,21 @@ async fn history(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, P
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
     match imports::history(&req).await {
-        Ok(batches) => Ok(reply(StatusCode::OK, &json!({ "items": batches.iter().map(imports::batch_json).collect::<Vec<_>>() }))),
+        Ok(batches) => Ok(reply(
+            StatusCode::OK,
+            &json!({ "items": batches.iter().map(imports::batch_json).collect::<Vec<_>>() }),
+        )),
         Err(f) => refusal(&auth, tr, f),
     }
 }
 
-async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn create(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
@@ -81,7 +93,11 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
     }
 }
 
-async fn read(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn read(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let id = batch_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -103,7 +119,10 @@ async fn chunk(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
-    let index: i64 = params.get("chunkIndex").and_then(|p| p.parse().ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let index: i64 = params
+        .get("chunkIndex")
+        .and_then(|p| p.parse().ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let input: ChunkIn = read_json(&headers, &body)?;
     match imports::stage(&req, id, index, &input).await {
         Ok(batch) => {
@@ -114,7 +133,11 @@ async fn chunk(
     }
 }
 
-async fn analyse(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn analyse(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let id = batch_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -141,10 +164,12 @@ async fn rows(
     let bad = |field: &str| {
         let mut p = auth.problem(ProblemCode::ValidationFailed);
         p.translator = tr;
-        p.errors.insert(field.to_string(), tr.t("validation-choice-invalid"));
+        p.errors
+            .insert(field.to_string(), tr.t("validation-choice-invalid"));
         p
     };
-    let filter = imports::filter_of(query.get("filter").map(String::as_str)).ok_or_else(|| bad("filter"))?;
+    let filter =
+        imports::filter_of(query.get("filter").map(String::as_str)).ok_or_else(|| bad("filter"))?;
     let after: i32 = match query.get("cursor").filter(|c| !c.is_empty()) {
         Some(c) => c.parse().map_err(|_| bad("cursor"))?,
         None => 0,
@@ -194,7 +219,11 @@ async fn confirm(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
-    let input: ConfirmIn = if body.is_empty() { ConfirmIn::default() } else { read_json(&headers, &body)? };
+    let input: ConfirmIn = if body.is_empty() {
+        ConfirmIn::default()
+    } else {
+        read_json(&headers, &body)?
+    };
     match imports::confirm(&req, id, input.skip_errors.unwrap_or(false)).await {
         Ok(batch) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
@@ -204,7 +233,11 @@ async fn confirm(
     }
 }
 
-async fn apply(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn apply(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let id = batch_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -218,7 +251,11 @@ async fn apply(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<Hash
     }
 }
 
-async fn cancel(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn cancel(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let id = batch_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;

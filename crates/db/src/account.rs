@@ -41,7 +41,10 @@ impl Account {
 /// disabled.
 pub async fn my_account(client: &impl GenericClient, token_hash: &[u8]) -> Result<Option<Account>> {
     let rows = client
-        .query_typed("SELECT * FROM app.my_account($1)", &[(&token_hash, Type::BYTEA)])
+        .query_typed(
+            "SELECT * FROM app.my_account($1)",
+            &[(&token_hash, Type::BYTEA)],
+        )
         .await?;
     rows.first().map(Account::from_row).transpose()
 }
@@ -60,9 +63,15 @@ pub struct SessionInfo {
 }
 
 /// `app.my_sessions`: the live sessions of the caller's account, this one first, then by last use.
-pub async fn my_sessions(client: &impl GenericClient, token_hash: &[u8]) -> Result<Vec<SessionInfo>> {
+pub async fn my_sessions(
+    client: &impl GenericClient,
+    token_hash: &[u8],
+) -> Result<Vec<SessionInfo>> {
     let rows = client
-        .query_typed("SELECT * FROM app.my_sessions($1)", &[(&token_hash, Type::BYTEA)])
+        .query_typed(
+            "SELECT * FROM app.my_sessions($1)",
+            &[(&token_hash, Type::BYTEA)],
+        )
         .await?;
     rows.iter()
         .map(|r| {
@@ -121,7 +130,10 @@ pub async fn update_preferences(
     update: &PreferencesUpdate,
 ) -> std::result::Result<Option<Account>, PreferencesError> {
     let set_language = update.preferred_language.is_some();
-    let language: Option<&str> = update.preferred_language.as_ref().and_then(|l| l.as_deref());
+    let language: Option<&str> = update
+        .preferred_language
+        .as_ref()
+        .and_then(|l| l.as_deref());
     let set_appearance = update.appearance.is_some();
     let appearance: Option<&str> = update.appearance.as_deref();
     let rows = client

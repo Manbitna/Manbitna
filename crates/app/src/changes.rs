@@ -13,10 +13,10 @@
 //! holiday to the queue, like the timetable publish; a lost message is repaired by the daily catch-up.
 
 use chrono::NaiveDate;
+use db::changes::Kind;
 use db::changes::drafts::{self, ChangeRow, NewChange};
 use db::changes::exceptions::{self as exceptions_db, Withdrawn};
 use db::changes::publish::{self as publish_db, Applied, ChangeSet};
-use db::changes::Kind;
 use db::context::Request;
 use db::registers::RegisterMarks;
 use domain::calendar as calendar_rules;
@@ -28,7 +28,11 @@ use crate::jobs::{TimetableJobs, send_windows};
 use crate::timetable::{Failed, Outcome};
 
 fn invalid(errors: Errors) -> Outcome<()> {
-    if errors.is_empty() { Ok(()) } else { Err(Failed::Refused(Refused::Invalid(errors))) }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(Failed::Refused(Refused::Invalid(errors)))
+    }
 }
 
 fn internal(what: &str) -> Failed {
@@ -51,7 +55,11 @@ pub struct ChangeForm {
     pub session_date: String,
 }
 
-fn optional_id(text: &Option<String>, field: &'static str, errors: &mut Errors) -> Option<Option<Uuid>> {
+fn optional_id(
+    text: &Option<String>,
+    field: &'static str,
+    errors: &mut Errors,
+) -> Option<Option<Uuid>> {
     let text = text.as_deref()?.trim();
     if text.is_empty() {
         return Some(None);
@@ -71,38 +79,83 @@ fn required_id(text: &str, field: &'static str, errors: &mut Errors) -> Option<U
         errors.insert(field, "validation-required");
         return None;
     }
-    Uuid::parse_str(text).map_err(|_| errors.insert(field, "validation-choice-invalid")).ok()
+    Uuid::parse_str(text)
+        .map_err(|_| errors.insert(field, "validation-choice-invalid"))
+        .ok()
 }
 
 /// Drafts a change after checking what was typed; the database then checks the session.
 pub async fn draft(req: &Request<'_>, id: Uuid, form: &ChangeForm) -> Outcome<ChangeRow> {
     let mut errors = Errors::new();
     let kind = Kind::parse(&form.kind).or_else(|| {
-        errors.insert("kind", if form.kind.trim().is_empty() { "validation-required" } else { "validation-choice-invalid" });
+        errors.insert(
+            "kind",
+            if form.kind.trim().is_empty() {
+                "validation-required"
+            } else {
+                "validation-choice-invalid"
+            },
+        );
         None
     });
-    let reason = domain::groups::reason(&form.reason).map_err(|key| errors.insert("reason", key)).ok();
+    let reason = domain::groups::reason(&form.reason)
+        .map_err(|key| errors.insert("reason", key))
+        .ok();
     let Some(kind) = kind else {
         invalid(errors)?;
         return Err(internal("checked above"));
     };
-    let session_id = if kind == Kind::Add { None } else { required_id(&form.session_id, "session_id", &mut errors) };
-    let mut new = NewChange { id, kind, session_id, reason: reason.clone().unwrap_or_default(), room_id: None, times: None, teacher_id: None, group_id: None, session_date: None };
+    let session_id = if kind == Kind::Add {
+        None
+    } else {
+        required_id(&form.session_id, "session_id", &mut errors)
+    };
+    let mut new = NewChange {
+        id,
+        kind,
+        session_id,
+        reason: reason.clone().unwrap_or_default(),
+        room_id: None,
+        times: None,
+        teacher_id: None,
+        group_id: None,
+        session_date: None,
+    };
     match kind {
         Kind::Room => {
             // A room change always states the room: blank means "no room".
-            new.room_id = Some(optional_id(&Some(form.room_id.clone().unwrap_or_default()), "room_id", &mut errors).flatten());
+            new.room_id = Some(
+                optional_id(
+                    &Some(form.room_id.clone().unwrap_or_default()),
+                    "room_id",
+                    &mut errors,
+                )
+                .flatten(),
+            );
         }
         Kind::Teacher => {
-            new.teacher_id = Some(optional_id(&Some(form.teacher_id.clone().unwrap_or_default()), "teacher_id", &mut errors).flatten());
+            new.teacher_id = Some(
+                optional_id(
+                    &Some(form.teacher_id.clone().unwrap_or_default()),
+                    "teacher_id",
+                    &mut errors,
+                )
+                .flatten(),
+            );
         }
         Kind::Time => {
-            new.times = rules::slot_times(&form.start_time, &form.end_time).map_err(|(field, key)| errors.insert(field, key)).ok();
+            new.times = rules::slot_times(&form.start_time, &form.end_time)
+                .map_err(|(field, key)| errors.insert(field, key))
+                .ok();
         }
         Kind::Add => {
             new.group_id = required_id(&form.group_id, "group_id", &mut errors);
-            new.session_date = calendar_rules::parse_date(&form.session_date).map_err(|key| errors.insert("session_date", key)).ok();
-            new.times = rules::slot_times(&form.start_time, &form.end_time).map_err(|(field, key)| errors.insert(field, key)).ok();
+            new.session_date = calendar_rules::parse_date(&form.session_date)
+                .map_err(|key| errors.insert("session_date", key))
+                .ok();
+            new.times = rules::slot_times(&form.start_time, &form.end_time)
+                .map_err(|(field, key)| errors.insert(field, key))
+                .ok();
             new.teacher_id = optional_id(&form.teacher_id, "teacher_id", &mut errors);
             new.room_id = optional_id(&form.room_id, "room_id", &mut errors);
         }
@@ -130,12 +183,20 @@ fn set_of(form: &SetForm) -> Outcome<ChangeSet> {
     let parse = |list: &[String], field: &'static str, errors: &mut Errors| -> Vec<Uuid> {
         list.iter()
             .filter(|t| !t.trim().is_empty())
-            .filter_map(|t| Uuid::parse_str(t.trim()).map_err(|_| errors.insert(field, "validation-choice-invalid")).ok())
+            .filter_map(|t| {
+                Uuid::parse_str(t.trim())
+                    .map_err(|_| errors.insert(field, "validation-choice-invalid"))
+                    .ok()
+            })
             .collect()
     };
     let set = ChangeSet {
         session_changes: parse(&form.session_change_ids, "session_change_ids", &mut errors),
-        exceptions: parse(&form.calendar_exception_ids, "calendar_exception_ids", &mut errors),
+        exceptions: parse(
+            &form.calendar_exception_ids,
+            "calendar_exception_ids",
+            &mut errors,
+        ),
     };
     if set.is_empty() && errors.is_empty() {
         errors.insert("session_change_ids", "changes-error-empty");
@@ -154,7 +215,12 @@ pub async fn preview(req: &Request<'_>, form: &SetForm) -> Outcome<Applied> {
 
 /// Publishes the chosen drafts as one publication, commits, and sends the further generation windows of a
 /// long holiday to the queue. The request is consumed: a refusal drops it and nothing is kept.
-pub async fn publish(req: Request<'_>, queue: &dyn TimetableJobs, publication_id: Uuid, form: &SetForm) -> Outcome<Applied> {
+pub async fn publish(
+    req: Request<'_>,
+    queue: &dyn TimetableJobs,
+    publication_id: Uuid,
+    form: &SetForm,
+) -> Outcome<Applied> {
     let set = set_of(form)?;
     let today = db::timetable::today(&req).await?;
     let marks = RegisterMarks::new(&req.tx);
@@ -167,8 +233,15 @@ pub async fn publish(req: Request<'_>, queue: &dyn TimetableJobs, publication_id
 
 /// Withdraws a published holiday or closure (the reason is required), commits, and queues the generation
 /// windows of the dates it gives back.
-pub async fn withdraw_exception(req: Request<'_>, queue: &dyn TimetableJobs, publication_id: Uuid, id: Uuid, reason: &str) -> Outcome<Withdrawn> {
-    let reason = domain::groups::reason(reason).map_err(|key| Failed::Refused(Refused::Invalid(Errors::from([("reason", key)]))))?;
+pub async fn withdraw_exception(
+    req: Request<'_>,
+    queue: &dyn TimetableJobs,
+    publication_id: Uuid,
+    id: Uuid,
+    reason: &str,
+) -> Outcome<Withdrawn> {
+    let reason = domain::groups::reason(reason)
+        .map_err(|key| Failed::Refused(Refused::Invalid(Errors::from([("reason", key)]))))?;
     let today = db::timetable::today(&req).await?;
     let done = exceptions_db::withdraw(&req, id, publication_id, today, &reason).await?;
     let school = req.actor.school_id;
@@ -205,9 +278,15 @@ mod tests {
     #[test]
     fn nothing_ticked_is_refused() {
         assert!(set_of(&SetForm::default()).is_err());
-        let one = SetForm { session_change_ids: vec![Uuid::nil().to_string()], ..SetForm::default() };
+        let one = SetForm {
+            session_change_ids: vec![Uuid::nil().to_string()],
+            ..SetForm::default()
+        };
         assert!(set_of(&one).is_ok());
-        let bad = SetForm { calendar_exception_ids: vec!["nope".into()], ..SetForm::default() };
+        let bad = SetForm {
+            calendar_exception_ids: vec!["nope".into()],
+            ..SetForm::default()
+        };
         assert!(set_of(&bad).is_err());
     }
 }

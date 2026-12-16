@@ -40,7 +40,10 @@ pub struct CalendarDay {
 pub enum CalendarViewer {
     Office,
     Teacher,
-    Family { reach: Reach, student: Uuid },
+    Family {
+        reach: Reach,
+        student: Uuid,
+    },
     /// One subject's week (feature 019 research R3): only the programmes the subject meets in shade a day.
     /// The office may ask for any subject, a teacher for a group or a student. This read does not check
     /// reach: the caller has decided it in the same request before asking.
@@ -70,8 +73,17 @@ impl Subject {
 
 /// One bounded read of the calendar visible through this request's relationships. A programme-specific
 /// exception never escapes its audience, including weeks without materialised sessions.
-pub async fn week_calendar(req: &crate::context::Request<'_>, viewer: CalendarViewer, from: NaiveDate, to: NaiveDate, group: Option<Uuid>) -> Result<Vec<CalendarDay>> {
-    let office = matches!(req.actor.role, domain::Role::Director | domain::Role::Administrator);
+pub async fn week_calendar(
+    req: &crate::context::Request<'_>,
+    viewer: CalendarViewer,
+    from: NaiveDate,
+    to: NaiveDate,
+    group: Option<Uuid>,
+) -> Result<Vec<CalendarDay>> {
+    let office = matches!(
+        req.actor.role,
+        domain::Role::Director | domain::Role::Administrator
+    );
     let (kind, subject) = match viewer {
         CalendarViewer::Subject(s) => {
             let (kind, id) = s.parts();
@@ -80,12 +92,22 @@ pub async fn week_calendar(req: &crate::context::Request<'_>, viewer: CalendarVi
         _ => (None, None),
     };
     let (role, student) = match viewer {
-        CalendarViewer::Subject(Subject::Group(_) | Subject::Student(_)) if office || req.actor.role == domain::Role::Teacher => ("subject", None),
+        CalendarViewer::Subject(Subject::Group(_) | Subject::Student(_))
+            if office || req.actor.role == domain::Role::Teacher =>
+        {
+            ("subject", None)
+        }
         CalendarViewer::Subject(_) if office => ("subject", None),
         CalendarViewer::Office if office => ("office", None),
         CalendarViewer::Teacher if req.actor.role == domain::Role::Teacher => ("teacher", None),
-        CalendarViewer::Family { reach: Reach::Guardian, student } if req.actor.role == domain::Role::Guardian => ("guardian", Some(student)),
-        CalendarViewer::Family { reach: Reach::Student, student } if req.actor.role == domain::Role::Student => ("student", Some(student)),
+        CalendarViewer::Family {
+            reach: Reach::Guardian,
+            student,
+        } if req.actor.role == domain::Role::Guardian => ("guardian", Some(student)),
+        CalendarViewer::Family {
+            reach: Reach::Student,
+            student,
+        } if req.actor.role == domain::Role::Student => ("student", Some(student)),
         _ => return Ok(Vec::new()),
     };
     let rows = req
@@ -137,12 +159,21 @@ pub async fn week_calendar(req: &crate::context::Request<'_>, viewer: CalendarVi
     for r in rows {
         let date = r.try_get(0)?;
         if days.last().is_none_or(|d| d.date != date) {
-            days.push(CalendarDay { date, rest: r.try_get(1)?, ..CalendarDay::default() });
+            days.push(CalendarDay {
+                date,
+                rest: r.try_get(1)?,
+                ..CalendarDay::default()
+            });
         }
         let day = days.last_mut().expect("day inserted");
         day.teaching |= r.try_get::<_, bool>(2)?;
         if let Some(kind) = r.try_get::<_, Option<String>>(3)? {
-            let shade = CalendarShade { kind, name: r.try_get(4)?, programme: r.try_get(5)?, programme_id: r.try_get(6)? };
+            let shade = CalendarShade {
+                kind,
+                name: r.try_get(4)?,
+                programme: r.try_get(5)?,
+                programme_id: r.try_get(6)?,
+            };
             if !day.exceptions.contains(&shade) {
                 day.exceptions.push(shade);
             }
@@ -194,9 +225,16 @@ pub struct SessionView {
 /// What differs from the usual timetable (FR-019), for the "changed" marks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mark {
-    Room { usual: Option<String> },
-    Time { usual_start: NaiveTime, usual_end: NaiveTime },
-    Teacher { usual: Option<String> },
+    Room {
+        usual: Option<String>,
+    },
+    Time {
+        usual_start: NaiveTime,
+        usual_end: NaiveTime,
+    },
+    Teacher {
+        usual: Option<String>,
+    },
 }
 
 impl SessionView {
@@ -207,22 +245,30 @@ impl SessionView {
             return marks;
         }
         if self.usual_room_id != self.room_id {
-            marks.push(Mark::Room { usual: self.usual_room_name.clone() });
+            marks.push(Mark::Room {
+                usual: self.usual_room_name.clone(),
+            });
         }
         if let (Some(s), Some(e)) = (self.usual_start, self.usual_end)
             && (s, e) != (self.start, self.end)
         {
-            marks.push(Mark::Time { usual_start: s, usual_end: e });
+            marks.push(Mark::Time {
+                usual_start: s,
+                usual_end: e,
+            });
         }
         if self.usual_teacher_id != self.teacher_id {
-            marks.push(Mark::Teacher { usual: self.usual_teacher_name.clone() });
+            marks.push(Mark::Teacher {
+                usual: self.usual_teacher_name.clone(),
+            });
         }
         marks
     }
 
     /// Cancelled by a holiday or a closure: families and teachers see a banner instead of a row.
     pub fn is_holiday(&self) -> bool {
-        self.status == "cancelled" && matches!(self.cancel_reason.as_deref(), Some("holiday" | "closure"))
+        self.status == "cancelled"
+            && matches!(self.cancel_reason.as_deref(), Some("holiday" | "closure"))
     }
 }
 
@@ -304,7 +350,12 @@ pub struct Filter {
 
 /// The sessions of `[from, to)` for the office: every status but `withdrawn`, holiday cancellations
 /// included, narrowed by the filters.
-pub async fn office_sessions(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate, filter: &Filter) -> Result<Vec<SessionView>> {
+pub async fn office_sessions(
+    tx: &impl GenericClient,
+    from: NaiveDate,
+    to: NaiveDate,
+    filter: &Filter,
+) -> Result<Vec<SessionView>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -323,7 +374,12 @@ pub async fn office_sessions(tx: &impl GenericClient, from: NaiveDate, to: Naive
 
 /// Slot id to session id over `[from, to)`: where a published slot's link leads (027 FR-007). Withdrawn
 /// sessions and holiday or closure days have no page to open.
-pub async fn slot_sessions(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate, slots: &[Uuid]) -> Result<std::collections::HashMap<Uuid, Uuid>> {
+pub async fn slot_sessions(
+    tx: &impl GenericClient,
+    from: NaiveDate,
+    to: NaiveDate,
+    slots: &[Uuid],
+) -> Result<std::collections::HashMap<Uuid, Uuid>> {
     let rows = tx
         .query_typed(
             "SELECT timetable_slot_id, id FROM sessions \
@@ -333,7 +389,9 @@ pub async fn slot_sessions(tx: &impl GenericClient, from: NaiveDate, to: NaiveDa
             &[(&from, Type::DATE), (&to, Type::DATE), (&slots, Type::UUID_ARRAY)],
         )
         .await?;
-    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).collect()
+    rows.iter()
+        .map(|r| Ok((r.try_get(0)?, r.try_get(1)?)))
+        .collect()
 }
 
 /// One session, for the office (any), as the API shows it.
@@ -345,7 +403,12 @@ pub async fn office_session(tx: &impl GenericClient, id: Uuid) -> Result<Option<
 /// The sessions of the teacher whose person is `person_id` over `[from, to)`, through
 /// `app.session_teacher_of_record` (so cover appears with no change once 004 replaces it), in time
 /// order. Holiday cancellations are in the rows (`is_holiday`): the page shows them as a banner.
-pub async fn teacher_sessions(tx: &impl GenericClient, person_id: Uuid, from: NaiveDate, to: NaiveDate) -> Result<Vec<SessionView>> {
+pub async fn teacher_sessions(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<SessionView>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -401,7 +464,15 @@ pub struct FamilyWeek {
 /// `today`; a student needs the record to be their own; a teacher needs a staff stint, a teaching assignment
 /// and the child's enrolment in that group, all covering `today`, and the child enrolled. Another family
 /// never reaches it through this function.
-pub async fn family_week(tx: &impl GenericClient, person_id: Uuid, reach: Reach, student_id: Uuid, today: NaiveDate, from: NaiveDate, to: NaiveDate) -> Result<Option<FamilyWeek>> {
+pub async fn family_week(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    reach: Reach,
+    student_id: Uuid,
+    today: NaiveDate,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Option<FamilyWeek>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -443,7 +514,10 @@ pub async fn family_week(tx: &impl GenericClient, person_id: Uuid, reach: Reach,
     if !first.try_get::<_, bool>(0)? {
         return Ok(None);
     }
-    let mut week = FamilyWeek { student_name: name_of(first.try_get(1)?, first.try_get(2)?), ..FamilyWeek::default() };
+    let mut week = FamilyWeek {
+        student_name: name_of(first.try_get(1)?, first.try_get(2)?),
+        ..FamilyWeek::default()
+    };
     for r in &rows {
         // `v.*` starts at column 3; a reachable student with no session has one row of nulls.
         if r.try_get::<_, Option<Uuid>>(3)?.is_none() {
@@ -452,7 +526,11 @@ pub async fn family_week(tx: &impl GenericClient, person_id: Uuid, reach: Reach,
         let view = view_of_offset(r, 3)?;
         if view.is_holiday() {
             let kind = view.cancel_reason.clone().unwrap_or_default();
-            week.holidays.push((kind, view.holiday_label.clone().unwrap_or_default(), view.date));
+            week.holidays.push((
+                kind,
+                view.holiday_label.clone().unwrap_or_default(),
+                view.date,
+            ));
         } else {
             week.sessions.push(view);
         }
@@ -507,7 +585,11 @@ pub async fn office_today(tx: &impl GenericClient, date: NaiveDate) -> Result<Ve
 /// The sessions of `[from, to)` that need a teacher (FR-020): none of record (`unassigned`) or a teacher
 /// whose stint ended on or before the session date (`teacher_ended`). Cancelled sessions are left out.
 /// 004 adds `absent_uncovered` here.
-pub async fn needs_teacher(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) -> Result<Vec<SessionView>> {
+pub async fn needs_teacher(
+    tx: &impl GenericClient,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<SessionView>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -522,7 +604,11 @@ pub async fn needs_teacher(tx: &impl GenericClient, from: NaiveDate, to: NaiveDa
 }
 
 /// How many sessions of `[from, to)` need a teacher, for a home section (one query).
-pub async fn needs_teacher_count(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) -> Result<i64> {
+pub async fn needs_teacher_count(
+    tx: &impl GenericClient,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<i64> {
     let rows = tx
         .query_typed(
             "SELECT count(*) FROM sessions s \
@@ -540,7 +626,11 @@ pub async fn needs_teacher_count(tx: &impl GenericClient, from: NaiveDate, to: N
 /// The upcoming sessions of a teacher for the home page: those that have not ended yet, in the school's
 /// clock, within the next `days` days, cancelled ones included (marked) and holiday cancellations left out
 /// (the page shows a banner). The first non-cancelled row is "the next session". One query; at most 12 rows.
-pub async fn teacher_upcoming(tx: &impl GenericClient, person_id: Uuid, days: i32) -> Result<Vec<SessionView>> {
+pub async fn teacher_upcoming(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    days: i32,
+) -> Result<Vec<SessionView>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -571,31 +661,62 @@ pub struct SubjectHeading {
 
 /// The school's today in `timezone` and the subject's heading, in one query; the heading is `None` when
 /// the id is not one of the current school's.
-pub async fn subject_heading(tx: &impl GenericClient, subject: Subject, timezone: &str) -> Result<(NaiveDate, Option<SubjectHeading>)> {
+pub async fn subject_heading(
+    tx: &impl GenericClient,
+    subject: Subject,
+    timezone: &str,
+) -> Result<(NaiveDate, Option<SubjectHeading>)> {
     let (inner, id) = match subject {
-        Subject::Group(id) => ("SELECT g.label, NULL::text, g.archived_at IS NULL FROM groups g \
-              WHERE g.school_id = (SELECT app.current_school_id()) AND g.id = $1", id),
-        Subject::Teacher(id) => ("SELECT p.name_ar, p.name_latin, st.starts_on <= t.d AND (st.ends_on IS NULL OR t.d < st.ends_on) \
+        Subject::Group(id) => (
+            "SELECT g.label, NULL::text, g.archived_at IS NULL FROM groups g \
+              WHERE g.school_id = (SELECT app.current_school_id()) AND g.id = $1",
+            id,
+        ),
+        Subject::Teacher(id) => (
+            "SELECT p.name_ar, p.name_latin, st.starts_on <= t.d AND (st.ends_on IS NULL OR t.d < st.ends_on) \
                FROM staff st JOIN persons p ON p.school_id = st.school_id AND p.id = st.person_id \
-              WHERE st.school_id = (SELECT app.current_school_id()) AND st.id = $1", id),
-        Subject::Room(id) => ("SELECT r.name || coalesce(' · ' || c.name, ''), NULL::text, r.archived_at IS NULL \
+              WHERE st.school_id = (SELECT app.current_school_id()) AND st.id = $1",
+            id,
+        ),
+        Subject::Room(id) => (
+            "SELECT r.name || coalesce(' · ' || c.name, ''), NULL::text, r.archived_at IS NULL \
                FROM rooms r LEFT JOIN campuses c ON c.school_id = r.school_id AND c.id = r.campus_id \
-              WHERE r.school_id = (SELECT app.current_school_id()) AND r.id = $1", id),
-        Subject::Student(id) => ("SELECT p.name_ar, p.name_latin, s.status = 'enrolled' \
+              WHERE r.school_id = (SELECT app.current_school_id()) AND r.id = $1",
+            id,
+        ),
+        Subject::Student(id) => (
+            "SELECT p.name_ar, p.name_latin, s.status = 'enrolled' \
                FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id \
-              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1", id),
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1",
+            id,
+        ),
     };
-    let sql = format!("SELECT t.d, x.a, x.b, x.c FROM (SELECT (now() AT TIME ZONE $2)::date AS d) t LEFT JOIN LATERAL ({inner}) x(a, b, c) ON true");
-    let rows = tx.query_typed(&sql, &[(&id, Type::UUID), (&timezone, Type::TEXT)]).await?;
+    let sql = format!(
+        "SELECT t.d, x.a, x.b, x.c FROM (SELECT (now() AT TIME ZONE $2)::date AS d) t LEFT JOIN LATERAL ({inner}) x(a, b, c) ON true"
+    );
+    let rows = tx
+        .query_typed(&sql, &[(&id, Type::UUID), (&timezone, Type::TEXT)])
+        .await?;
     let row = &rows[0];
     let active: Option<bool> = row.get(3);
-    Ok((row.get(0), active.map(|active| SubjectHeading { name_ar: row.get(1), name_latin: row.get(2), active })))
+    Ok((
+        row.get(0),
+        active.map(|active| SubjectHeading {
+            name_ar: row.get(1),
+            name_latin: row.get(2),
+            active,
+        }),
+    ))
 }
 
 /// What a teacher may open from a subject week's cells, at `today` (feature 019 research R7): the groups
 /// they teach (a teaching assignment and a staff stint covering today; cover gives none) and their own
 /// staff records, whose sessions' registers they write.
-pub async fn teacher_links(tx: &impl GenericClient, person_id: Uuid, today: NaiveDate) -> Result<(Vec<Uuid>, Vec<Uuid>)> {
+pub async fn teacher_links(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    today: NaiveDate,
+) -> Result<(Vec<Uuid>, Vec<Uuid>)> {
     let row = tx
         .query_typed(
             "SELECT coalesce(array_agg(DISTINCT a.group_id) FILTER (WHERE a.group_id IS NOT NULL), '{}'), coalesce(array_agg(DISTINCT st.id), '{}') \
@@ -607,5 +728,8 @@ pub async fn teacher_links(tx: &impl GenericClient, person_id: Uuid, today: Naiv
             &[(&person_id, Type::UUID), (&today, Type::DATE)],
         )
         .await?;
-    Ok(row.first().map(|r| (r.get(0), r.get(1))).unwrap_or_default())
+    Ok(row
+        .first()
+        .map(|r| (r.get(0), r.get(1)))
+        .unwrap_or_default())
 }

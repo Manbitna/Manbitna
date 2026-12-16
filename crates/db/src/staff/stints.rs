@@ -48,12 +48,20 @@ fn date_json(d: Option<NaiveDate>) -> Value {
 pub async fn lock_submission(req: &Request<'_>, id: Uuid) -> crate::Result<bool> {
     let key = format!("{}/{id}", req.actor.school_id);
     req.tx
-        .query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1, 6182))", &[(&key, Type::TEXT)])
+        .query_typed(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1, 6182))",
+            &[(&key, Type::TEXT)],
+        )
         .await?;
-    let rows = req.tx
+    let rows = req
+        .tx
         .query_typed(
             "SELECT 1 FROM staff WHERE id = $1 AND school_id = $2 AND created_by = $3",
-            &[(&id, Type::UUID), (&req.actor.school_id, Type::UUID), (&req.actor.membership_id, Type::UUID)],
+            &[
+                (&id, Type::UUID),
+                (&req.actor.school_id, Type::UUID),
+                (&req.actor.membership_id, Type::UUID),
+            ],
         )
         .await?;
     Ok(!rows.is_empty())
@@ -94,7 +102,9 @@ pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewStint) -> Outc
         .change("starts_on", Value::Null, json!(new.starts_on.to_string()))
         .change("ends_on", Value::Null, date_json(new.ends_on));
     audit(&req.tx, req, req.request_id, &event).await?;
-    directory::get(&req.tx, new.id).await?.ok_or(Refusal::NotFound)
+    directory::get(&req.tx, new.id)
+        .await?
+        .ok_or(Refusal::NotFound)
 }
 
 /// What to change on a stint. `None` leaves a field alone.
@@ -114,9 +124,18 @@ pub struct Change {
 /// an end: it goes through `app.end_staff` and ends the open assignments from the same date, with
 /// `planned_reason`. A later end only extends the stint. The rules of the resulting stint are those
 /// of [`create`].
-pub async fn update(req: &Request<'_>, id: Uuid, today: NaiveDate, change: &Change, planned_reason: &str) -> Outcome<StaffRow> {
-    let old = directory::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
-    let old_kind = StaffKind::parse(&old.kind).ok_or_else(|| crate::Error::Data(format!("unknown staff kind `{}`", old.kind)))?;
+pub async fn update(
+    req: &Request<'_>,
+    id: Uuid,
+    today: NaiveDate,
+    change: &Change,
+    planned_reason: &str,
+) -> Outcome<StaffRow> {
+    let old = directory::get(&req.tx, id)
+        .await?
+        .ok_or(Refusal::NotFound)?;
+    let old_kind = StaffKind::parse(&old.kind)
+        .ok_or_else(|| crate::Error::Data(format!("unknown staff kind `{}`", old.kind)))?;
     let kind = change.kind.unwrap_or(old_kind);
     let title = change.title.clone().unwrap_or_else(|| old.title.clone());
     let starts_on = change.starts_on.unwrap_or(old.starts_on);
@@ -135,7 +154,11 @@ pub async fn update(req: &Request<'_>, id: Uuid, today: NaiveDate, change: &Chan
     }
     check_stint(kind, starts_on, ends_on).map_err(Refusal::Stint)?;
 
-    if kind == old_kind && title == old.title && starts_on == old.starts_on && ends_on == old.ends_on {
+    if kind == old_kind
+        && title == old.title
+        && starts_on == old.starts_on
+        && ends_on == old.ends_on
+    {
         return Ok(old); // nothing changes: nothing is written, nothing is audited
     }
 
@@ -159,7 +182,9 @@ pub async fn update(req: &Request<'_>, id: Uuid, today: NaiveDate, change: &Chan
         change_end(&req.tx, id, old.ends_on, ends_on, planned_reason).await?;
     }
 
-    let new = directory::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
+    let new = directory::get(&req.tx, id)
+        .await?
+        .ok_or(Refusal::NotFound)?;
     let mut event = AuditEvent::new(actions::STAFF_UPDATED, "staff", id);
     if new.kind != old.kind {
         event = event.change("kind", json!(old.kind), json!(new.kind));
@@ -168,7 +193,11 @@ pub async fn update(req: &Request<'_>, id: Uuid, today: NaiveDate, change: &Chan
         event = event.change("title", json!(old.title), json!(new.title));
     }
     if new.starts_on != old.starts_on {
-        event = event.change("starts_on", json!(old.starts_on.to_string()), json!(new.starts_on.to_string()));
+        event = event.change(
+            "starts_on",
+            json!(old.starts_on.to_string()),
+            json!(new.starts_on.to_string()),
+        );
     }
     if new.ends_on != old.ends_on {
         event = event.change("ends_on", date_json(old.ends_on), date_json(new.ends_on));
@@ -194,13 +223,21 @@ async fn change_end(
         (None, Some(e)) => end_stint(tx, id, e, planned_reason).await,
         (Some(c), Some(e)) if e < c => end_stint(tx, id, e, planned_reason).await,
         (Some(c), Some(e)) if e > c => {
-            tx.execute_typed("UPDATE staff SET ends_on = $2 WHERE id = $1", &[(&id, Type::UUID), (&e, Type::DATE)]).await.map_err(classify)?;
+            tx.execute_typed(
+                "UPDATE staff SET ends_on = $2 WHERE id = $1",
+                &[(&id, Type::UUID), (&e, Type::DATE)],
+            )
+            .await
+            .map_err(classify)?;
             Ok(0)
         }
         (Some(_), None) => {
-            tx.execute_typed("UPDATE staff SET ends_on = NULL, ended_reason = NULL WHERE id = $1", &[(&id, Type::UUID)])
-                .await
-                .map_err(classify)?;
+            tx.execute_typed(
+                "UPDATE staff SET ends_on = NULL, ended_reason = NULL WHERE id = $1",
+                &[(&id, Type::UUID)],
+            )
+            .await
+            .map_err(classify)?;
             Ok(0)
         }
         _ => Ok(0),
@@ -218,18 +255,29 @@ pub struct Ended {
 }
 
 /// Runs `app.end_staff` and returns the number of assignments it ended.
-async fn end_stint(tx: &impl GenericClient, id: Uuid, ends_on: NaiveDate, reason: &str) -> Outcome<i64> {
+async fn end_stint(
+    tx: &impl GenericClient,
+    id: Uuid,
+    ends_on: NaiveDate,
+    reason: &str,
+) -> Outcome<i64> {
     let rows = tx
         .query_typed(
             "SELECT app.end_staff($1, $2, $3)",
-            &[(&id, Type::UUID), (&ends_on, Type::DATE), (&reason, Type::TEXT)],
+            &[
+                (&id, Type::UUID),
+                (&ends_on, Type::DATE),
+                (&reason, Type::TEXT),
+            ],
         )
         .await
-        .map_err(|e| match e.as_db_error().map(|d| (d.code().code(), d.constraint())) {
-            Some(("23514", Some("staff_range"))) => Refusal::EndBeforeStart,
-            Some(("P0002", _)) => Refusal::NotFound,
-            _ => classify(e),
-        })?;
+        .map_err(
+            |e| match e.as_db_error().map(|d| (d.code().code(), d.constraint())) {
+                Some(("23514", Some("staff_range"))) => Refusal::EndBeforeStart,
+                Some(("P0002", _)) => Refusal::NotFound,
+                _ => classify(e),
+            },
+        )?;
     Ok(i64::from(rows[0].try_get::<_, i32>(0)?))
 }
 
@@ -237,9 +285,17 @@ async fn end_stint(tx: &impl GenericClient, id: Uuid, ends_on: NaiveDate, reason
 /// (`staff.ended`), today or later (`effective_date_in_past` otherwise), not before the stint
 /// starts and not later than a planned end. The person's open assignments end the same day, in the
 /// same transaction, through `app.end_staff`. The reason's length is the caller's rule.
-pub async fn end(req: &Request<'_>, id: Uuid, today: NaiveDate, ends_on: NaiveDate, reason: &str) -> Outcome<Ended> {
+pub async fn end(
+    req: &Request<'_>,
+    id: Uuid,
+    today: NaiveDate,
+    ends_on: NaiveDate,
+    reason: &str,
+) -> Outcome<Ended> {
     check_effective_date(ends_on, today).map_err(|_| Refusal::EffectiveDateInPast)?;
-    let old = directory::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
+    let old = directory::get(&req.tx, id)
+        .await?
+        .ok_or(Refusal::NotFound)?;
     if ends_on < old.starts_on {
         return Err(Refusal::EndBeforeStart);
     }
@@ -257,9 +313,19 @@ pub async fn end(req: &Request<'_>, id: Uuid, today: NaiveDate, ends_on: NaiveDa
     let future_sessions_needing_teacher: i64 = future[0].try_get(0)?;
     let event = AuditEvent::new(actions::STAFF_ENDED, "staff", id)
         .reason(reason)
-        .change("ends_on", date_json(old.ends_on), json!(ends_on.to_string()))
+        .change(
+            "ends_on",
+            date_json(old.ends_on),
+            json!(ends_on.to_string()),
+        )
         .change("assignments_ended", json!(0), json!(assignments_ended));
     audit(&req.tx, req, req.request_id, &event).await?;
-    let staff = directory::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
-    Ok(Ended { staff, assignments_ended, future_sessions_needing_teacher })
+    let staff = directory::get(&req.tx, id)
+        .await?
+        .ok_or(Refusal::NotFound)?;
+    Ok(Ended {
+        staff,
+        assignments_ended,
+        future_sessions_needing_teacher,
+    })
 }

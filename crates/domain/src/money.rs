@@ -49,9 +49,16 @@ pub fn parse(input: &str, minor_units: u8) -> Result<i64, MoneyError> {
         return Err(MoneyError::TooPrecise);
     }
     let mut value: i64 = 0;
-    let digits = whole.iter().chain(frac.iter()).copied().chain(std::iter::repeat_n(0, minor_units as usize - frac.len()));
+    let digits = whole
+        .iter()
+        .chain(frac.iter())
+        .copied()
+        .chain(std::iter::repeat_n(0, minor_units as usize - frac.len()));
     for d in digits {
-        value = value.checked_mul(10).and_then(|v| v.checked_add(i64::from(d))).ok_or(MoneyError::TooLarge)?;
+        value = value
+            .checked_mul(10)
+            .and_then(|v| v.checked_add(i64::from(d)))
+            .ok_or(MoneyError::TooLarge)?;
     }
     if value <= 0 {
         return Err(MoneyError::NotPositive);

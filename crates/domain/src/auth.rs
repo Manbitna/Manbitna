@@ -69,7 +69,11 @@ pub fn effective_invitation_status(
 }
 
 /// Whether the link can still be accepted: pending, and not past `expires_at` (single use).
-pub fn invitation_acceptable(status: InvitationStatus, expires_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
+pub fn invitation_acceptable(
+    status: InvitationStatus,
+    expires_at: DateTime<Utc>,
+    now: DateTime<Utc>,
+) -> bool {
     effective_invitation_status(status, expires_at, now) == InvitationStatus::Pending
 }
 
@@ -188,7 +192,10 @@ pub struct SessionState {
 pub enum SessionCheck {
     /// The session is valid. `refresh` says whether `last_seen_at` is touched (and the lifetime
     /// extended) by this request; `idle_timeout` is the timeout stored after it.
-    Valid { refresh: bool, idle_timeout: Duration },
+    Valid {
+        refresh: bool,
+        idle_timeout: Duration,
+    },
     Revoked,
     /// Past `expires_at`.
     Expired,
@@ -198,7 +205,11 @@ pub enum SessionCheck {
 
 /// The decision of `app.begin_request` for a session and the membership it asks for
 /// (`used_membership_is_sensitive`).
-pub fn check_session(session: &SessionState, used_membership_is_sensitive: bool, now: DateTime<Utc>) -> SessionCheck {
+pub fn check_session(
+    session: &SessionState,
+    used_membership_is_sensitive: bool,
+    now: DateTime<Utc>,
+) -> SessionCheck {
     if session.revoked {
         return SessionCheck::Revoked;
     }
@@ -229,10 +240,22 @@ mod tests {
         let created = t(0);
         let expires = invitation_expires_at(created);
         assert_eq!(expires - created, Duration::days(7));
-        assert!(invitation_acceptable(InvitationStatus::Pending, expires, expires - Duration::seconds(1)));
-        assert!(!invitation_acceptable(InvitationStatus::Pending, expires, expires));
+        assert!(invitation_acceptable(
+            InvitationStatus::Pending,
+            expires,
+            expires - Duration::seconds(1)
+        ));
+        assert!(!invitation_acceptable(
+            InvitationStatus::Pending,
+            expires,
+            expires
+        ));
         assert_eq!(
-            effective_invitation_status(InvitationStatus::Pending, expires, expires + Duration::days(1)),
+            effective_invitation_status(
+                InvitationStatus::Pending,
+                expires,
+                expires + Duration::days(1)
+            ),
             InvitationStatus::Expired
         );
     }
@@ -240,7 +263,11 @@ mod tests {
     #[test]
     fn an_invitation_is_single_use_and_revocable() {
         let expires = invitation_expires_at(t(0));
-        for status in [InvitationStatus::Accepted, InvitationStatus::Revoked, InvitationStatus::Expired] {
+        for status in [
+            InvitationStatus::Accepted,
+            InvitationStatus::Revoked,
+            InvitationStatus::Expired,
+        ] {
             assert!(!invitation_acceptable(status, expires, t(1)), "{status:?}");
             assert_eq!(effective_invitation_status(status, expires, t(1)), status);
         }
@@ -264,13 +291,28 @@ mod tests {
             consumed: false,
         };
         assert_eq!(code.expires_at - issued, Duration::minutes(10));
-        assert_eq!(code_availability(&code, issued + Duration::minutes(9)), CodeAvailability::Usable);
-        assert_eq!(code_availability(&code, issued + Duration::minutes(10)), CodeAvailability::Expired);
-        let four = CodeState { attempts: 4, ..code };
-        let five = CodeState { attempts: 5, ..code };
+        assert_eq!(
+            code_availability(&code, issued + Duration::minutes(9)),
+            CodeAvailability::Usable
+        );
+        assert_eq!(
+            code_availability(&code, issued + Duration::minutes(10)),
+            CodeAvailability::Expired
+        );
+        let four = CodeState {
+            attempts: 4,
+            ..code
+        };
+        let five = CodeState {
+            attempts: 5,
+            ..code
+        };
         assert_eq!(code_availability(&four, issued), CodeAvailability::Usable);
         assert_eq!(code_availability(&five, issued), CodeAvailability::Locked);
-        let used = CodeState { consumed: true, ..code };
+        let used = CodeState {
+            consumed: true,
+            ..code
+        };
         assert_eq!(code_availability(&used, issued), CodeAvailability::Used);
         assert_eq!(attempts_left(0), 5);
         assert_eq!(attempts_left(4), 1);
@@ -299,7 +341,10 @@ mod tests {
     fn a_session_unused_for_thirty_days_is_refused() {
         let s = session(0, Duration::days(SESSION_IDLE_TIMEOUT_DAYS));
         let day = |d: i64| t(24 * d);
-        assert!(matches!(check_session(&s, false, day(29)), SessionCheck::Valid { refresh: true, .. }));
+        assert!(matches!(
+            check_session(&s, false, day(29)),
+            SessionCheck::Valid { refresh: true, .. }
+        ));
         assert_eq!(check_session(&s, false, day(31)), SessionCheck::Expired);
         // Idle past the timeout while the absolute lifetime was extended by a later use.
         let extended = SessionState {
@@ -316,10 +361,16 @@ mod tests {
     #[test]
     fn a_sensitive_membership_times_out_after_twelve_hours_and_stays_short() {
         let s = session(0, Duration::days(30));
-        assert!(matches!(check_session(&s, true, t(11)), SessionCheck::Valid { .. }));
+        assert!(matches!(
+            check_session(&s, true, t(11)),
+            SessionCheck::Valid { .. }
+        ));
         assert_eq!(check_session(&s, true, t(13)), SessionCheck::Idle);
         // An ordinary membership of the same session is still fine at 13 hours.
-        assert!(matches!(check_session(&s, false, t(13)), SessionCheck::Valid { .. }));
+        assert!(matches!(
+            check_session(&s, false, t(13)),
+            SessionCheck::Valid { .. }
+        ));
         // Once lowered, the timeout is stored and never raised by an ordinary membership.
         match check_session(&s, true, t(1)) {
             SessionCheck::Valid { idle_timeout, .. } => {
@@ -337,7 +388,9 @@ mod tests {
         let at = |minutes: i64| t(0) + Duration::minutes(minutes);
         for (minutes, refresh) in [(1, false), (5, false), (6, true), (60, true)] {
             match check_session(&s, false, at(minutes)) {
-                SessionCheck::Valid { refresh: r, .. } => assert_eq!(r, refresh, "{minutes} minutes"),
+                SessionCheck::Valid { refresh: r, .. } => {
+                    assert_eq!(r, refresh, "{minutes} minutes")
+                }
                 other => panic!("{other:?}"),
             }
         }
@@ -346,8 +399,14 @@ mod tests {
     #[test]
     fn tuition_and_salary_make_a_membership_sensitive() {
         assert!(is_sensitive(&[Permission::Tuition]));
-        assert!(is_sensitive(&[Permission::ManageRoles, Permission::SalaryVisibility]));
-        assert!(!is_sensitive(&[Permission::ManageRoles, Permission::ContactVisibility]));
+        assert!(is_sensitive(&[
+            Permission::ManageRoles,
+            Permission::SalaryVisibility
+        ]));
+        assert!(!is_sensitive(&[
+            Permission::ManageRoles,
+            Permission::ContactVisibility
+        ]));
         assert!(!is_sensitive(&[]));
     }
 

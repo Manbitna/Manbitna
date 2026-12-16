@@ -30,8 +30,8 @@ use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::page::{may, translator_for_actor};
 use crate::students::{
-    Code, CorrectOutcome, CorrectionInput, DirectoryPage, DirectoryQuery, DirectoryView, EnrolInput, EnrolOutcome, GuardianInput, LoadError, Loaded,
-    Perms,
+    Code, CorrectOutcome, CorrectionInput, DirectoryPage, DirectoryQuery, DirectoryView,
+    EnrolInput, EnrolOutcome, GuardianInput, LoadError, Loaded, Perms,
 };
 
 pub fn routes() -> Router<Config> {
@@ -40,7 +40,10 @@ pub fn routes() -> Router<Config> {
         .route(base, get(list).post(create))
         .route(&format!("{base}/print"), get(print))
         .route(&format!("{base}/{{studentId}}"), get(read).patch(patch))
-        .route(&format!("{base}/{{studentId}}/status"), axum::routing::post(status))
+        .route(
+            &format!("{base}/{{studentId}}/status"),
+            axum::routing::post(status),
+        )
         .route(&format!("{base}/{{studentId}}/history"), get(history))
 }
 
@@ -109,8 +112,12 @@ pub fn attach_input(a: &ApiAttach) -> GuardianInput {
         name_latin: new.and_then(|n| n.name_latin.clone()).unwrap_or_default(),
         email: new.and_then(|n| n.email.clone()).unwrap_or_default(),
         phone: new.and_then(|n| n.phone.clone()).unwrap_or_default(),
-        language: new.and_then(|n| n.contact_language.clone()).unwrap_or_default(),
-        relationship: link.and_then(|l| l.relationship.clone()).unwrap_or_default(),
+        language: new
+            .and_then(|n| n.contact_language.clone())
+            .unwrap_or_default(),
+        relationship: link
+            .and_then(|l| l.relationship.clone())
+            .unwrap_or_default(),
         priority: link.and_then(|l| l.priority),
         receives_attendance: link.and_then(|l| l.receives_attendance).unwrap_or(true),
         can_see_charges: link.and_then(|l| l.can_see_charges).unwrap_or(false),
@@ -129,7 +136,10 @@ fn problem_body(tr: Translator, code: Code, status: StatusCode) -> Value {
 
 fn problem_response(status: StatusCode, body: &Value) -> Response {
     let mut response = (status, body.to_string()).into_response();
-    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/problem+json"));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/problem+json"),
+    );
     response
 }
 
@@ -209,10 +219,19 @@ fn contact_json(g: &db::relationships::GuardianLinkView, region: &str) -> Option
     let mut out = Map::new();
     if let Some(n) = &c.number {
         out.insert("phone_e164".into(), json!(n.number_e164));
-        out.insert("phone_display".into(), json!(domain::phone::display(&n.number_e164, region)));
-        out.insert("phone_verified_at".into(), json!(n.verified_at.map(|t| t.to_rfc3339())));
+        out.insert(
+            "phone_display".into(),
+            json!(domain::phone::display(&n.number_e164, region)),
+        );
+        out.insert(
+            "phone_verified_at".into(),
+            json!(n.verified_at.map(|t| t.to_rfc3339())),
+        );
     }
-    out.insert("phone_verified".into(), json!(c.number.as_ref().is_some_and(|n| n.verified_at.is_some())));
+    out.insert(
+        "phone_verified".into(),
+        json!(c.number.as_ref().is_some_and(|n| n.verified_at.is_some())),
+    );
     out.insert("email".into(), json!(c.email));
     out.insert("contact_language".into(), json!(c.language));
     Some(Value::Object(out))
@@ -221,7 +240,12 @@ fn contact_json(g: &db::relationships::GuardianLinkView, region: &str) -> Option
 /// openapi `GuardianLinkView`, narrowed for the caller: flags and verification for the office
 /// (a finance officer gets `is_payer` and `can_see_charges` only), names and relationship for a
 /// teacher, `contact` only when the policy allowed it.
-pub fn link_json(g: &db::relationships::GuardianLinkView, perms: &Perms, region: &str, scheduled: &[db::relationships::ScheduledLinkChange]) -> Value {
+pub fn link_json(
+    g: &db::relationships::GuardianLinkView,
+    perms: &Perms,
+    region: &str,
+    scheduled: &[db::relationships::ScheduledLinkChange],
+) -> Value {
     let mut out = json!({
         "link_id": g.link_id,
         "guardian_id": g.guardian_id,
@@ -297,13 +321,22 @@ pub fn scheduled_json(c: &db::relationships::ScheduledLinkChange) -> Value {
 }
 
 /// openapi `StudentSummary` plus the fields of `StudentDetail`.
-pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnings: &[&str]) -> db::Result<Value> {
+pub async fn detail_json(
+    req: &db::context::Request<'_>,
+    loaded: &Loaded,
+    warnings: &[&str],
+) -> db::Result<Value> {
     let groups = groups_json(req, loaded.record.student_id).await?;
     Ok(detail_json_with_groups(req, loaded, warnings, groups))
 }
 
 /// Same as [`detail_json`] when the caller already knows the groups (e.g. `[]` for a newly enrolled student).
-pub fn detail_json_with_groups(req: &db::context::Request<'_>, loaded: &Loaded, warnings: &[&str], groups: Value) -> Value {
+pub fn detail_json_with_groups(
+    req: &db::context::Request<'_>,
+    loaded: &Loaded,
+    warnings: &[&str],
+    groups: Value,
+) -> Value {
     let r = &loaded.record;
     let region = req.actor.school.phone_region.as_str();
     let scheduled = &loaded.scheduled;
@@ -353,7 +386,10 @@ pub fn detail_json_with_groups(req: &db::context::Request<'_>, loaded: &Loaded, 
 
 /// The groups of a student (openapi `GroupEnrolmentSummary`), from feature 003 through the port.
 pub async fn groups_json(req: &db::context::Request<'_>, student_id: Uuid) -> db::Result<Value> {
-    let groups = crate::Enrolments::new(req).list_for_student(student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
+    let groups = crate::Enrolments::new(req)
+        .list_for_student(student_id)
+        .await
+        .map_err(|e| db::Error::Data(e.to_string()))?;
     Ok(json!(
         groups
             .iter()
@@ -378,7 +414,10 @@ fn refusal(auth: &Auth, e: LoadError) -> Problem {
 }
 
 pub fn student_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
-    params.get("studentId").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params
+        .get("studentId")
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -436,22 +475,37 @@ pub fn limit_of(query: &HashMap<String, String>) -> Option<Option<i64>> {
 fn bad(auth: &Auth, tr: Translator, field: &str) -> Problem {
     let mut p = auth.problem(ProblemCode::ValidationFailed);
     p.translator = tr;
-    p.errors.insert(field.to_string(), tr.t("validation-choice-invalid"));
+    p.errors
+        .insert(field.to_string(), tr.t("validation-choice-invalid"));
     p
 }
 
 /// `GET /students?q=&status=&attention=&cursor=&limit=`. Teachers get only students in their reach;
 /// archived students are excluded unless `status` asks for them; a guardian or a student answers 403.
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn list(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
     let mut statuses = Vec::new();
-    for word in query.get("status").map(String::as_str).unwrap_or_default().split(',').filter(|w| !w.is_empty()) {
-        statuses.push(domain::students::StudentStatus::parse(word).ok_or_else(|| bad(&auth, tr, "status"))?);
+    for word in query
+        .get("status")
+        .map(String::as_str)
+        .unwrap_or_default()
+        .split(',')
+        .filter(|w| !w.is_empty())
+    {
+        statuses.push(
+            domain::students::StudentStatus::parse(word).ok_or_else(|| bad(&auth, tr, "status"))?,
+        );
     }
     let attention = match query.get("attention").filter(|a| !a.is_empty()) {
-        Some(a) => Some(db::search::Attention::parse(a).ok_or_else(|| bad(&auth, tr, "attention"))?),
+        Some(a) => {
+            Some(db::search::Attention::parse(a).ok_or_else(|| bad(&auth, tr, "attention"))?)
+        }
         None => None,
     };
     let cursor = match query.get("cursor").filter(|c| !c.is_empty()) {
@@ -459,8 +513,20 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         None => None,
     };
     let limit = limit_of(&query).ok_or_else(|| bad(&auth, tr, "limit"))?;
-    let dq = DirectoryQuery { q: query.get("q").map(|q| q.trim().to_string()).unwrap_or_default(), statuses, attention, cursor, limit };
-    let Some(DirectoryPage { hits, next, view }) = crate::students::directory(&req, &dq).await.map_err(|e| auth.internal(e))? else {
+    let dq = DirectoryQuery {
+        q: query
+            .get("q")
+            .map(|q| q.trim().to_string())
+            .unwrap_or_default(),
+        statuses,
+        attention,
+        cursor,
+        limit,
+    };
+    let Some(DirectoryPage { hits, next, view }) = crate::students::directory(&req, &dq)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
         return Err(auth.problem(ProblemCode::Forbidden));
     };
     let body = json!({
@@ -473,20 +539,44 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
 // ---------------------------------------------------------------------------------------------
 // Handlers
 
-async fn read(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn read(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let student_id = student_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
-    let groups = groups_json(&req, student_id).await.map_err(|e| auth.internal(e))?;
+    let loaded = crate::students::load(&req, student_id)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .map_err(|e| refusal(&auth, e))?;
+    let groups = groups_json(&req, student_id)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let mut body = detail_json_with_groups(&req, &loaded, &[], groups);
-    if let Some(photo) = crate::profile_photos::inline_media(&req.actor, &services, loaded.record.person_id, loaded.record.photo).await {
+    if let Some(photo) = crate::profile_photos::inline_media(
+        &req.actor,
+        &services,
+        loaded.record.person_id,
+        loaded.record.photo,
+    )
+    .await
+    {
         body["photo"] = json!(photo);
     }
     Ok(reply(StatusCode::OK, &body))
 }
 
-async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn create(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if !may(&req.actor, Action::WriteStudents) {
@@ -505,19 +595,38 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
         adult_learner: b.adult_learner.unwrap_or(false),
         status: b.status.unwrap_or_default(),
         enrolled_on: b.enrolled_on.unwrap_or_default(),
-        guardians: b.guardians.unwrap_or_default().iter().map(attach_input).collect(),
+        guardians: b
+            .guardians
+            .unwrap_or_default()
+            .iter()
+            .map(attach_input)
+            .collect(),
         distinct_from: confirmations.distinct_from.unwrap_or_default(),
         all_distinct: false,
         shared_phone: confirmations.shared_phone.unwrap_or(false),
     };
     let now_ms = (config.now_ms)();
-    match crate::students::enrol(&req, &input, now_ms).await.map_err(|e| auth.internal(e))? {
+    match crate::students::enrol(&req, &input, now_ms)
+        .await
+        .map_err(|e| auth.internal(e))?
+    {
         EnrolOutcome::Created { enrolled, warnings } => {
             if let Some(photo) = photo {
-                crate::profile_photos::set(&req, &auth, &services, enrolled.person_id, photo,
-                    db::profile_photos::Change::Enrolment, now_ms).await?;
+                crate::profile_photos::set(
+                    &req,
+                    &auth,
+                    &services,
+                    enrolled.person_id,
+                    photo,
+                    db::profile_photos::Change::Enrolment,
+                    now_ms,
+                )
+                .await?;
             }
-            let loaded = crate::students::load(&req, enrolled.student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+            let loaded = crate::students::load(&req, enrolled.student_id)
+                .await
+                .map_err(|e| auth.internal(e))?
+                .map_err(|e| refusal(&auth, e))?;
             let body = detail_json_with_groups(&req, &loaded, &warnings, json!([]));
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::CREATED, &body))
@@ -547,7 +656,9 @@ async fn patch(
     let tr = translator_for_actor(&req.actor);
     let fields: Map<String, Value> = read_json(&headers, &body)?;
     let text = |key: &str| -> Option<String> {
-        fields.get(key).map(|v| v.as_str().map(str::to_string).unwrap_or_default())
+        fields
+            .get(key)
+            .map(|v| v.as_str().map(str::to_string).unwrap_or_default())
     };
     let input = CorrectionInput {
         name_ar: text("name_ar"),
@@ -558,10 +669,18 @@ async fn patch(
         adult_learner: fields.get("adult_learner").and_then(Value::as_bool),
         reason: text("reason").unwrap_or_default(),
     };
-    match crate::students::correct(&req, student_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
+    match crate::students::correct(&req, student_id, &input, (config.now_ms)())
+        .await
+        .map_err(|e| auth.internal(e))?
+    {
         CorrectOutcome::Saved { warnings, .. } => {
-            let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
-            let body = detail_json(&req, &loaded, &warnings).await.map_err(|e| auth.internal(e))?;
+            let loaded = crate::students::load(&req, student_id)
+                .await
+                .map_err(|e| auth.internal(e))?
+                .map_err(|e| refusal(&auth, e))?;
+            let body = detail_json(&req, &loaded, &warnings)
+                .await
+                .map_err(|e| auth.internal(e))?;
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::OK, &body))
         }
@@ -600,11 +719,23 @@ async fn status(
     }
     let tr = translator_for_actor(&req.actor);
     let b: ApiStatus = read_json(&headers, &body)?;
-    let input = crate::lifecycle::StatusInput { to: b.to.unwrap_or_default(), effective_on: b.effective_on.unwrap_or_default(), reason: b.reason.unwrap_or_default() };
-    match crate::lifecycle::change_status(&req, student_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
+    let input = crate::lifecycle::StatusInput {
+        to: b.to.unwrap_or_default(),
+        effective_on: b.effective_on.unwrap_or_default(),
+        reason: b.reason.unwrap_or_default(),
+    };
+    match crate::lifecycle::change_status(&req, student_id, &input, (config.now_ms)())
+        .await
+        .map_err(|e| auth.internal(e))?
+    {
         crate::lifecycle::StatusOutcome::Changed(_) => {
-            let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
-            let body = detail_json(&req, &loaded, &[]).await.map_err(|e| auth.internal(e))?;
+            let loaded = crate::students::load(&req, student_id)
+                .await
+                .map_err(|e| auth.internal(e))?
+                .map_err(|e| refusal(&auth, e))?;
+            let body = detail_json(&req, &loaded, &[])
+                .await
+                .map_err(|e| auth.internal(e))?;
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::OK, &body))
         }
@@ -616,7 +747,11 @@ async fn status(
 
 /// openapi `HistoryEvent`: one line of the history. Phone numbers are masked in `details`; the link
 /// flags are in `details` for the office only.
-pub fn history_event_json(tr: Translator, e: &db::students::HistoryEvent, sex: domain::students::Sex) -> Value {
+pub fn history_event_json(
+    tr: Translator,
+    e: &db::students::HistoryEvent,
+    sex: domain::students::Sex,
+) -> Value {
     json!({
         "kind": e.kind,
         "occurred_at": e.occurred_at.to_rfc3339(),
@@ -643,11 +778,16 @@ async fn history(
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
     let cursor = match query.get("cursor").filter(|c| !c.is_empty()) {
-        Some(c) => Some(db::students::HistoryCursor::decode(c).ok_or_else(|| bad(&auth, tr, "cursor"))?),
+        Some(c) => {
+            Some(db::students::HistoryCursor::decode(c).ok_or_else(|| bad(&auth, tr, "cursor"))?)
+        }
         None => None,
     };
     let limit = limit_of(&query).ok_or_else(|| bad(&auth, tr, "limit"))?;
-    let (_, view) = crate::lifecycle::history(&req, student_id, cursor.as_ref(), limit).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+    let (_, view) = crate::lifecycle::history(&req, student_id, cursor.as_ref(), limit)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .map_err(|e| refusal(&auth, e))?;
     let body = json!({
         "items": view.items.iter().map(|e| history_event_json(tr, e, view.sex)).collect::<Vec<_>>(),
         "next_cursor": view.next.map(|c| c.encode()),
@@ -662,6 +802,15 @@ async fn history(
 
 /// `GET /students/print?q&status&attention&cursor` (018 FR-004): the same audited print document as
 /// the web `POST …/students/print`, as `text/html`.
-pub async fn print(auth: Auth, Extension(db): Extension<Db>, uri: axum::http::Uri) -> Result<Response, Problem> {
-    crate::web::students::directory::print_directory(auth, &db, uri.query().unwrap_or("").as_bytes()).await
+pub async fn print(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    uri: axum::http::Uri,
+) -> Result<Response, Problem> {
+    crate::web::students::directory::print_directory(
+        auth,
+        &db,
+        uri.query().unwrap_or("").as_bytes(),
+    )
+    .await
 }

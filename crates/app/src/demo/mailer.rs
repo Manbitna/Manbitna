@@ -18,7 +18,8 @@ use db::context::{begin_invitation_job, begin_job};
 
 use crate::http::{BoxFuture, Db, uuid_v7};
 use crate::mail::{
-    Email, EmailQueue, InvitationSender, MailError, Mailer, QueueError, QueuedInvitation, Quota, render_invitation,
+    Email, EmailQueue, InvitationSender, MailError, Mailer, QueueError, QueuedInvitation, Quota,
+    render_invitation,
 };
 
 /// The message kind of an invitation (`demo_mailbox.kind`).
@@ -38,27 +39,57 @@ impl DemoMailer {
     }
 
     /// Files `email` in the mailbox of `school_id`, in one system transaction of that school.
-    pub async fn store(&self, school_id: uuid::Uuid, kind: &str, email: &Email) -> Result<(), QueueError> {
+    pub async fn store(
+        &self,
+        school_id: uuid::Uuid,
+        kind: &str,
+        email: &Email,
+    ) -> Result<(), QueueError> {
         let fail = |e: db::Error| QueueError(format!("demo mailbox: {e}"));
         let mut conn = self.db.lease().await.map_err(fail)?;
-        let job = begin_job(&mut conn, school_id, uuid_v7((self.now_ms)())).await.map_err(fail)?;
-        db::demo::store_message(&job.tx, kind, &email.to, &email.subject, &email.text).await.map_err(fail)?;
+        let job = begin_job(&mut conn, school_id, uuid_v7((self.now_ms)()))
+            .await
+            .map_err(fail)?;
+        db::demo::store_message(&job.tx, kind, &email.to, &email.subject, &email.text)
+            .await
+            .map_err(fail)?;
         job.commit().await.map_err(fail)?;
         Ok(())
     }
 }
 
 impl EmailQueue for DemoMailer {
-    fn enqueue<'a>(&'a self, message: &'a QueuedInvitation, _delay_secs: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn enqueue<'a>(
+        &'a self,
+        message: &'a QueuedInvitation,
+        _delay_secs: u32,
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async move {
-            let email = render_invitation(&message.to, &message.content, Some(message.invitation_id.to_string()))
-                .map_err(|e| QueueError(e.to_string()))?;
+            let email = render_invitation(
+                &message.to,
+                &message.content,
+                Some(message.invitation_id.to_string()),
+            )
+            .map_err(|e| QueueError(e.to_string()))?;
             let fail = |e: db::Error| QueueError(format!("demo mailbox: {e}"));
             let mut conn = self.db.lease().await.map_err(fail)?;
-            let job = begin_invitation_job(&mut conn, message.school_id, message.invitation_id, uuid_v7((self.now_ms)()))
-                .await.map_err(fail)?;
-            db::demo::store_message(&job.tx, KIND_INVITATION, &email.to, &email.subject, &email.text)
-                .await.map_err(fail)?;
+            let job = begin_invitation_job(
+                &mut conn,
+                message.school_id,
+                message.invitation_id,
+                uuid_v7((self.now_ms)()),
+            )
+            .await
+            .map_err(fail)?;
+            db::demo::store_message(
+                &job.tx,
+                KIND_INVITATION,
+                &email.to,
+                &email.subject,
+                &email.text,
+            )
+            .await
+            .map_err(fail)?;
             job.commit().await.map_err(fail)?;
             Ok(())
         })
@@ -82,9 +113,18 @@ impl Mailer for DemoMailer {
 
 /// The senders of a demo build: the demo mailer as the port and as the invitations' queue.
 pub fn outbound(
-    db: Db, now_ms: fn() -> u64,
-) -> (Arc<dyn Mailer>, InvitationSender, crate::inbox::delivery::Outbound) {
+    db: Db,
+    now_ms: fn() -> u64,
+) -> (
+    Arc<dyn Mailer>,
+    InvitationSender,
+    crate::inbox::delivery::Outbound,
+) {
     let inbox = super::inbox_delivery::outbound(db.clone(), now_ms);
     let mailer = DemoMailer::new(db, now_ms);
-    (Arc::new(mailer.clone()), InvitationSender::new(Arc::new(mailer), Quota::default()), inbox)
+    (
+        Arc::new(mailer.clone()),
+        InvitationSender::new(Arc::new(mailer), Quota::default()),
+        inbox,
+    )
 }

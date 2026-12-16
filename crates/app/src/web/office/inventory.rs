@@ -45,7 +45,10 @@ pub fn routes() -> Router<Config> {
 }
 
 fn base(actor: &Actor) -> String {
-    school_path(&actor.school.slug, format_args!("/{}/office/inventory", actor.role.as_str()))
+    school_path(
+        &actor.school.slug,
+        format_args!("/{}/office/inventory", actor.role.as_str()),
+    )
 }
 
 /// What a form shows back, and the message next to each refused field.
@@ -78,9 +81,15 @@ impl Values {
     /// The checked input, or the translation key of each refused field.
     fn check(&self) -> Result<(Option<i32>, ItemInput), Errors> {
         let mut errors = Errors::new();
-        let number = rules::number(&self.number).map_err(|k| errors.insert("number", k)).ok();
-        let kind = rules::kind(&self.kind).map_err(|k| errors.insert("type", k)).ok();
-        let note = rules::note(&self.note).map_err(|k| errors.insert("note", k)).ok();
+        let number = rules::number(&self.number)
+            .map_err(|k| errors.insert("number", k))
+            .ok();
+        let kind = rules::kind(&self.kind)
+            .map_err(|k| errors.insert("type", k))
+            .ok();
+        let note = rules::note(&self.note)
+            .map_err(|k| errors.insert("note", k))
+            .ok();
         let room_id = match self.room.as_str() {
             "" => Some(None),
             id => id.parse().ok().map(Some),
@@ -89,9 +98,15 @@ impl Values {
             errors.insert("room", "inventory-error-room");
         }
         match (number, kind, note, room_id) {
-            (Some(number), Some(kind), Some(note), Some(room_id)) if errors.is_empty() => {
-                Ok((number, ItemInput { kind, room_id, needs_repair: self.needs_repair, note }))
-            }
+            (Some(number), Some(kind), Some(note), Some(room_id)) if errors.is_empty() => Ok((
+                number,
+                ItemInput {
+                    kind,
+                    room_id,
+                    needs_repair: self.needs_repair,
+                    note,
+                },
+            )),
             _ => Err(errors),
         }
     }
@@ -124,12 +139,20 @@ pub(crate) fn limited(tr: Translator, key: &str) -> String {
 }
 
 fn translated(tr: Translator, errors: Errors) -> HashMap<&'static str, String> {
-    errors.into_iter().map(|(field, key)| (field, limited(tr, key))).collect()
+    errors
+        .into_iter()
+        .map(|(field, key)| (field, limited(tr, key)))
+        .collect()
 }
 
 /// The room's name, with its campus when the school's rooms are on several.
 fn room_label(name: &str, campus: Option<&str>, rooms: &[RoomOption]) -> String {
-    let several = rooms.iter().filter_map(|r| r.campus.as_deref()).collect::<std::collections::BTreeSet<_>>().len() > 1;
+    let several = rooms
+        .iter()
+        .filter_map(|r| r.campus.as_deref())
+        .collect::<std::collections::BTreeSet<_>>()
+        .len()
+        > 1;
     match campus {
         Some(campus) if several => format!("{name} · {campus}"),
         _ => name.to_string(),
@@ -143,13 +166,21 @@ fn room_choices(tr: Translator, rooms: &[RoomOption], current: Option<Uuid>) -> 
         rooms
             .iter()
             .filter(|r| !r.archived || Some(r.id) == current)
-            .map(|r| Choice::new(r.id.to_string(), room_label(&r.name, r.campus.as_deref(), rooms))),
+            .map(|r| {
+                Choice::new(
+                    r.id.to_string(),
+                    room_label(&r.name, r.campus.as_deref(), rooms),
+                )
+            }),
     );
     choices
 }
 
 fn condition_choices(tr: Translator) -> Vec<Choice> {
-    vec![Choice::new("good", tr.t("inventory-condition-good")), Choice::new("repair", tr.t("inventory-condition-repair"))]
+    vec![
+        Choice::new("good", tr.t("inventory-condition-good")),
+        Choice::new("repair", tr.t("inventory-condition-repair")),
+    ]
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -201,9 +232,18 @@ async fn respond(
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let base = base(actor);
-    let text = |key: &str| query.get(key).map(|v| v.trim().to_string()).unwrap_or_default();
+    let text = |key: &str| {
+        query
+            .get(key)
+            .map(|v| v.trim().to_string())
+            .unwrap_or_default()
+    };
     let (number, room, kind, state) = (text("number"), text("room"), text("type"), text("state"));
-    let offset = text("cursor").parse::<i64>().ok().filter(|o| *o > 0).unwrap_or(0);
+    let offset = text("cursor")
+        .parse::<i64>()
+        .ok()
+        .filter(|o| *o > 0)
+        .unwrap_or(0);
 
     let filter = Filter {
         // A number that is not one matches nothing rather than everything.
@@ -218,10 +258,18 @@ async fn respond(
         },
         retired: state == "retired",
     };
-    let (items, total) = inventory::list(&req.tx, &filter, PAGE, offset).await.map_err(|e| auth.internal(e))?;
-    let rooms = inventory::rooms(&req.tx).await.map_err(|e| auth.internal(e))?;
-    let types = inventory::kinds(&req.tx).await.map_err(|e| auth.internal(e))?;
-    let next = inventory::next_number(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let (items, total) = inventory::list(&req.tx, &filter, PAGE, offset)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let rooms = inventory::rooms(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let types = inventory::kinds(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let next = inventory::next_number(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
 
     let table = items
         .iter()
@@ -232,13 +280,26 @@ async fn respond(
             };
             TableRow {
                 cells: vec![
-                    Cell { ltr: true, ..Cell::link(fmt.digits(&item.number.to_string()), format!("{base}/{}", item.id)) },
+                    Cell {
+                        ltr: true,
+                        ..Cell::link(
+                            fmt.digits(&item.number.to_string()),
+                            format!("{base}/{}", item.id),
+                        )
+                    },
                     Cell::plain(item.kind.clone()),
-                    Cell::plain(item.room.as_deref().map_or_else(|| tr.t("inventory-no-room"), |n| room_label(n, item.campus.as_deref(), &rooms))),
+                    Cell::plain(item.room.as_deref().map_or_else(
+                        || tr.t("inventory-no-room"),
+                        |n| room_label(n, item.campus.as_deref(), &rooms),
+                    )),
                     Cell {
                         chip_kind: chip_kind.into(),
                         chip_label,
-                        ..Cell::plain(if item.needs_repair { String::new() } else { tr.t("inventory-condition-good") })
+                        ..Cell::plain(if item.needs_repair {
+                            String::new()
+                        } else {
+                            tr.t("inventory-condition-good")
+                        })
                     },
                     Cell::plain(item.note.clone().unwrap_or_default()),
                 ],
@@ -248,18 +309,31 @@ async fn respond(
         })
         .collect();
 
-    let mut room_filter = vec![Choice::new("", tr.t("inventory-filter-all-rooms")), Choice::new("none", tr.t("inventory-no-room"))];
+    let mut room_filter = vec![
+        Choice::new("", tr.t("inventory-filter-all-rooms")),
+        Choice::new("none", tr.t("inventory-no-room")),
+    ];
     room_filter.extend(
         rooms
             .iter()
             .filter(|r| !r.archived || r.holds_items)
-            .map(|r| Choice::new(r.id.to_string(), room_label(&r.name, r.campus.as_deref(), &rooms))),
+            .map(|r| {
+                Choice::new(
+                    r.id.to_string(),
+                    room_label(&r.name, r.campus.as_deref(), &rooms),
+                )
+            }),
     );
     let mut kind_filter = vec![Choice::new("", tr.t("inventory-filter-all-types"))];
     kind_filter.extend(types.iter().map(|k| Choice::new(k.clone(), k.clone())));
-    let states = [("", "inventory-state-service"), ("good", "inventory-condition-good"), ("repair", "inventory-condition-repair"), ("retired", "inventory-state-retired")]
-        .map(|(v, k)| Choice::new(v, tr.t(k)))
-        .to_vec();
+    let states = [
+        ("", "inventory-state-service"),
+        ("good", "inventory-condition-good"),
+        ("repair", "inventory-condition-repair"),
+        ("retired", "inventory-state-retired"),
+    ]
+    .map(|(v, k)| Choice::new(v, tr.t(k)))
+    .to_vec();
     let next_href = (offset + (items.len() as i64) < total).then(|| {
         format!(
             "{base}?number={}&room={}&type={}&state={}&cursor={}",
@@ -279,12 +353,25 @@ async fn respond(
         tr,
         shell,
         title,
-        actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("inventory-add"), href: "#add-item".into() }],
+        actions: vec![HeaderAction {
+            icon: "plus".into(),
+            label: tr.t("inventory-add"),
+            href: "#add-item".into(),
+        }],
         notice,
         count: tr.t_args("inventory-count", &Args::new().num("count", total)),
-        columns: ["inventory-number", "inventory-type", "inventory-room", "inventory-condition", "inventory-note"]
-            .map(|k| Column { label: tr.t(k), ..Column::default() })
-            .to_vec(),
+        columns: [
+            "inventory-number",
+            "inventory-type",
+            "inventory-room",
+            "inventory-condition",
+            "inventory-note",
+        ]
+        .map(|k| Column {
+            label: tr.t(k),
+            ..Column::default()
+        })
+        .to_vec(),
         table,
         empty: tr.t("inventory-empty"),
         next_href,
@@ -298,7 +385,10 @@ async fn respond(
         form_rooms: room_choices(tr, &rooms, None),
         conditions: condition_choices(tr),
         types,
-        number_help: tr.t_args("inventory-number-help", &Args::new().str("next", fmt.digits(&next.to_string()))),
+        number_help: tr.t_args(
+            "inventory-number-help",
+            &Args::new().str("next", fmt.digits(&next.to_string())),
+        ),
         quantity_help: limited(tr, "inventory-quantity-help"),
         open: !errors.is_empty(),
         errors: translated(tr, errors),
@@ -308,14 +398,31 @@ async fn respond(
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn list(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageInventory)?;
-    respond(&req, &auth, &query, Values::default(), Errors::new(), StatusCode::OK).await
+    respond(
+        &req,
+        &auth,
+        &query,
+        Values::default(),
+        Errors::new(),
+        StatusCode::OK,
+    )
+    .await
 }
 
-async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+async fn add(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageInventory)?;
@@ -329,7 +436,15 @@ async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<
             if let Err(key) = quantity {
                 errors.insert("quantity", key);
             }
-            return respond(&req, &auth, &HashMap::new(), values, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
+            return respond(
+                &req,
+                &auth,
+                &HashMap::new(),
+                values,
+                errors,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            )
+            .await;
         }
     };
     let ids: Vec<Uuid> = (0..quantity).map(|_| uuid_v7((config.now_ms)())).collect();
@@ -344,7 +459,15 @@ async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<
             // The refused insert aborted the transaction.
             drop(req);
             let req = auth.begin(&mut conn).await?;
-            respond(&req, &auth, &HashMap::new(), values, errors, StatusCode::UNPROCESSABLE_ENTITY).await
+            respond(
+                &req,
+                &auth,
+                &HashMap::new(),
+                values,
+                errors,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            )
+            .await
         }
     }
 }
@@ -397,31 +520,60 @@ async fn show(
     let number = fmt.digits(&item.number.to_string());
     let title = format!("{} {number}", item.kind);
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
-    let rooms = inventory::rooms(&req.tx).await.map_err(|e| auth.internal(e))?;
-    let types = inventory::kinds(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let rooms = inventory::rooms(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let types = inventory::kinds(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let history = inventory::history(&req.tx, id)
         .await
         .map_err(|e| auth.internal(e))?
         .into_iter()
         .map(|row| {
-            let name = row.actor_name_ar.or(row.actor_name_latin).unwrap_or_else(|| tr.t("audit-actor-unknown"));
+            let name = row
+                .actor_name_ar
+                .or(row.actor_name_latin)
+                .unwrap_or_else(|| tr.t("audit-actor-unknown"));
             Event {
-                heading: format!("{} · {} · {name}", action_text(tr, &row.action), fmt.datetime(row.at)),
+                heading: format!(
+                    "{} · {} · {name}",
+                    action_text(tr, &row.action),
+                    fmt.datetime(row.at)
+                ),
                 changes: change_lines(tr, &row.changes),
                 reason: row.reason,
             }
         })
         .collect();
-    let room = item.room.as_deref().map_or_else(|| tr.t("inventory-no-room"), |n| room_label(n, item.campus.as_deref(), &rooms));
-    let fact = |key: &str, value: String| crate::ui::Detail { label: tr.t(key), value, ltr: false };
+    let room = item.room.as_deref().map_or_else(
+        || tr.t("inventory-no-room"),
+        |n| room_label(n, item.campus.as_deref(), &rooms),
+    );
+    let fact = |key: &str, value: String| crate::ui::Detail {
+        label: tr.t(key),
+        value,
+        ltr: false,
+    };
     let facts = vec![
         fact("inventory-number", number),
         fact("inventory-type", item.kind.clone()),
         fact("inventory-room", room),
-        fact("inventory-condition", tr.t(if item.needs_repair { "inventory-condition-repair" } else { "inventory-condition-good" })),
+        fact(
+            "inventory-condition",
+            tr.t(if item.needs_repair {
+                "inventory-condition-repair"
+            } else {
+                "inventory-condition-good"
+            }),
+        ),
         fact("inventory-note", item.note.clone().unwrap_or_default()),
     ];
-    let status = if typed.is_some() { StatusCode::UNPROCESSABLE_ENTITY } else { StatusCode::OK };
+    let status = if typed.is_some() {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
     let (form, errors) = typed.unwrap_or_else(|| {
         let saved = Values {
             number: item.number.to_string(),
@@ -487,7 +639,14 @@ async fn update(
         Ok((Some(number), input)) => (number, input),
         // An item always has a number: blank is only "propose one" when adding.
         Ok((None, _)) => {
-            return show(&req, &auth, id, None, Some((values, Errors::from([("number", "inventory-error-number")])))).await;
+            return show(
+                &req,
+                &auth,
+                id,
+                None,
+                Some((values, Errors::from([("number", "inventory-error-number")]))),
+            )
+            .await;
         }
         Err(errors) => return show(&req, &auth, id, None, Some((values, errors))).await,
     };
@@ -506,7 +665,13 @@ async fn update(
     }
 }
 
-async fn set_retired(auth: Auth, db: Db, id: Uuid, retire: bool, body: Bytes) -> Result<Response, Problem> {
+async fn set_retired(
+    auth: Auth,
+    db: Db,
+    id: Uuid,
+    retire: bool,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageInventory)?;
@@ -524,10 +689,20 @@ async fn set_retired(auth: Auth, db: Db, id: Uuid, retire: bool, body: Bytes) ->
     Ok(see_other(&to))
 }
 
-async fn retire(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+async fn retire(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path((_, _, id)): Path<(String, String, Uuid)>,
+    body: Bytes,
+) -> Result<Response, Problem> {
     set_retired(auth, db, id, true, body).await
 }
 
-async fn restore(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+async fn restore(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path((_, _, id)): Path<(String, String, Uuid)>,
+    body: Bytes,
+) -> Result<Response, Problem> {
     set_retired(auth, db, id, false, body).await
 }

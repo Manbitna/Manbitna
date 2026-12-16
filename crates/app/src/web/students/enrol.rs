@@ -26,8 +26,9 @@ use i18n::Translator;
 use uuid::Uuid;
 
 use super::common::{
-    ConflictView, FormErrors, GuardianBlock, allow, base_path, block_of, chosen_note, chrome, code_text, conflict_view, date_cfg, empty_block, home_path,
-    read_guardians, record_path, warn_param,
+    ConflictView, FormErrors, GuardianBlock, allow, base_path, block_of, chosen_note, chrome,
+    code_text, conflict_view, date_cfg, empty_block, home_path, read_guardians, record_path,
+    warn_param,
 };
 use crate::Config;
 use crate::auth::Auth;
@@ -42,7 +43,9 @@ use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/students";
-    Router::new().route(base, post(create)).route(&format!("{base}/new"), get(new_form))
+    Router::new()
+        .route(base, post(create))
+        .route(&format!("{base}/new"), get(new_form))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -116,7 +119,10 @@ struct NewResults {
 }
 
 fn sex_choices(tr: Translator) -> Vec<Choice> {
-    Sex::ALL.iter().map(|s| Choice::new(s.as_str(), tr.t(&format!("sex-{}", s.as_str())))).collect()
+    Sex::ALL
+        .iter()
+        .map(|s| Choice::new(s.as_str(), tr.t(&format!("sex-{}", s.as_str()))))
+        .collect()
 }
 
 fn status_choices(tr: Translator) -> Vec<Choice> {
@@ -160,25 +166,49 @@ async fn search(req: &Request<'_>, tr: Translator, q: &str) -> db::Result<Option
             .iter()
             .map(|s| HitStudent {
                 name: crate::students::brief_name(s),
-                secondary: format!("{} · {}", arabic::digits::localise_digits(&s.school_number, tr.digits), super::common::day(s.date_of_birth, tr)),
+                secondary: format!(
+                    "{} · {}",
+                    arabic::digits::localise_digits(&s.school_number, tr.digits),
+                    super::common::day(s.date_of_birth, tr)
+                ),
                 status: status_word(tr, s.status, s.sex),
                 href: record_path(actor, s.student_id),
                 action_label: if s.status.is_archived() {
-                    tr.t_args("students-reenrol-action", &i18n::Args::new().gender(if s.sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male }))
+                    tr.t_args(
+                        "students-reenrol-action",
+                        &i18n::Args::new().gender(if s.sex.is_female() {
+                            i18n::Gender::Female
+                        } else {
+                            i18n::Gender::Male
+                        }),
+                    )
                 } else {
                     String::new()
                 },
-                action_href: if s.status.is_archived() { format!("{}/status?to=enrolled", record_path(actor, s.student_id)) } else { String::new() },
+                action_href: if s.status.is_archived() {
+                    format!("{}/status?to=enrolled", record_path(actor, s.student_id))
+                } else {
+                    String::new()
+                },
             })
             .collect(),
         people: people
             .iter()
             .map(|p| {
                 let name = display_name(p.name_ar.as_deref(), p.name_latin.as_deref());
-                let roles = p.roles.iter().filter_map(|r| domain::Role::parse(r)).map(|r| tr.t(r.message_key())).collect::<Vec<_>>().join("، ");
+                let roles = p
+                    .roles
+                    .iter()
+                    .filter_map(|r| domain::Role::parse(r))
+                    .map(|r| tr.t(r.message_key()))
+                    .collect::<Vec<_>>()
+                    .join("، ");
                 let mut secondary = Vec::new();
                 if p.guardian_id.is_some() {
-                    secondary.push(tr.t_args("guardians-children-count", &i18n::Args::new().num("count", p.children)));
+                    secondary.push(tr.t_args(
+                        "guardians-children-count",
+                        &i18n::Args::new().num("count", p.children),
+                    ));
                 } else {
                     secondary.push(tr.t("guardians-same-person"));
                 }
@@ -189,7 +219,11 @@ async fn search(req: &Request<'_>, tr: Translator, q: &str) -> db::Result<Option
                     Some(g) => format!("{base}/new?guardian_id={g}"),
                     None => format!("{base}/new?person_id={}", p.person_id),
                 };
-                HitPerson { name, secondary: secondary.join(" · "), href }
+                HitPerson {
+                    name,
+                    secondary: secondary.join(" · "),
+                    href,
+                }
             })
             .collect(),
     }))
@@ -218,10 +252,19 @@ async fn new_form(
     // A guardian or a person chosen in the search is kept as a hidden id in the first section.
     let with_phone = crate::page::may(&req.actor, Action::ChangeContactNumber);
     let mut inputs: Vec<GuardianInput> = Vec::new();
-    for id in [query.get("guardian_id"), query.get("person_id")].into_iter().flatten() {
+    for id in [query.get("guardian_id"), query.get("person_id")]
+        .into_iter()
+        .flatten()
+    {
         if let Ok(id) = Uuid::parse_str(id) {
-            let mut g = GuardianInput { receives_attendance: true, ..GuardianInput::default() };
-            if query.get("guardian_id").is_some_and(|v| *v == id.to_string()) {
+            let mut g = GuardianInput {
+                receives_attendance: true,
+                ..GuardianInput::default()
+            };
+            if query
+                .get("guardian_id")
+                .is_some_and(|v| *v == id.to_string())
+            {
                 g.guardian_id = Some(id);
             } else {
                 g.person_id = Some(id);
@@ -233,14 +276,32 @@ async fn new_form(
     for i in 0..GUARDIAN_SLOTS {
         match inputs.get(i) {
             Some(g) => {
-                let note = chosen_note(&req, g, tr).await.map_err(|e| auth.internal(e))?;
+                let note = chosen_note(&req, g, tr)
+                    .await
+                    .map_err(|e| auth.internal(e))?;
                 guardians.push(block_of(i, g, note, tr, with_phone));
             }
             None => guardians.push(empty_block(i, tr, with_phone, false)),
         }
     }
-    let form = StudentForm { sex: String::new(), status: "enrolled".into(), ..StudentForm::default() };
-    let page = build(&req, &auth, tr, &q, hits, form, FormErrors::default(), guardians, None, None).await?;
+    let form = StudentForm {
+        sex: String::new(),
+        status: "enrolled".into(),
+        ..StudentForm::default()
+    };
+    let page = build(
+        &req,
+        &auth,
+        tr,
+        &q,
+        hits,
+        form,
+        FormErrors::default(),
+        guardians,
+        None,
+        None,
+    )
+    .await?;
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
@@ -260,7 +321,16 @@ async fn build(
     let actor = &req.actor;
     let (tr, layout, shell) = chrome(req, auth, &tr.t("students-new-title")).await?;
     for g in &mut guardians {
-        for field in ["name_ar", "name_latin", "email", "phone", "language", "relationship", "verification", "starts_on"] {
+        for field in [
+            "name_ar",
+            "name_latin",
+            "email",
+            "phone",
+            "language",
+            "relationship",
+            "verification",
+            "starts_on",
+        ] {
             let path = crate::students::guardian_path(g.index, field);
             let message = errors.get(&path);
             if !message.is_empty() {
@@ -329,11 +399,17 @@ async fn create(
     // chosen guardians.
     let mut notes = Vec::new();
     for g in &input.guardians {
-        notes.push(chosen_note(&req, g, tr).await.map_err(|e| auth.internal(e))?);
+        notes.push(
+            chosen_note(&req, g, tr)
+                .await
+                .map_err(|e| auth.internal(e))?,
+        );
     }
 
     let now_ms = (config.now_ms)();
-    let outcome = crate::students::enrol(&req, &input, now_ms).await.map_err(|e| auth.internal(e))?;
+    let outcome = crate::students::enrol(&req, &input, now_ms)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let student_form = StudentForm {
         name_ar: input.name_ar.clone(),
         name_latin: input.name_latin.clone(),
@@ -341,20 +417,40 @@ async fn create(
         date_of_birth: input.date_of_birth.clone(),
         school_number: input.school_number.clone(),
         adult_learner: input.adult_learner,
-        status: if input.status.is_empty() { "enrolled".into() } else { input.status.clone() },
+        status: if input.status.is_empty() {
+            "enrolled".into()
+        } else {
+            input.status.clone()
+        },
     };
     let blocks = || -> Vec<GuardianBlock> {
-        input.guardians.iter().enumerate().map(|(i, g)| block_of(i, g, notes[i].clone(), tr, with_phone)).collect()
+        input
+            .guardians
+            .iter()
+            .enumerate()
+            .map(|(i, g)| block_of(i, g, notes[i].clone(), tr, with_phone))
+            .collect()
     };
     match outcome {
         EnrolOutcome::Created { enrolled, warnings } => {
             if let Some(photo) = photo {
-                crate::profile_photos::set(&req, &auth, &services, enrolled.person_id, photo,
-                    db::profile_photos::Change::Enrolment, now_ms).await?;
+                crate::profile_photos::set(
+                    &req,
+                    &auth,
+                    &services,
+                    enrolled.person_id,
+                    photo,
+                    db::profile_photos::Change::Enrolment,
+                    now_ms,
+                )
+                .await?;
             }
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            let mut to = format!("{}?notice=students-created", record_path(&actor, enrolled.student_id));
+            let mut to = format!(
+                "{}?notice=students-created",
+                record_path(&actor, enrolled.student_id)
+            );
             if !warnings.is_empty() {
                 to.push_str(&format!("&warn={}", warn_param(&warnings)));
             }
@@ -363,8 +459,24 @@ async fn create(
         EnrolOutcome::Forbidden => Err(auth.problem(ProblemCode::Forbidden)),
         EnrolOutcome::Invalid(errors) => {
             let errors = FormErrors::from_errors(&errors, tr);
-            let page = build(&req, &auth, tr, "", None, student_form, errors, blocks(), None, None).await?;
-            Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &HeaderMap::new())?))
+            let page = build(
+                &req,
+                &auth,
+                tr,
+                "",
+                None,
+                student_form,
+                errors,
+                blocks(),
+                None,
+                None,
+            )
+            .await?;
+            Ok(no_store(render(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &page,
+                &HeaderMap::new(),
+            )?))
         }
         EnrolOutcome::Problem(code) => {
             let mut errors = FormErrors::default();
@@ -374,13 +486,37 @@ async fn create(
             } else {
                 Some(code_text(code, tr))
             };
-            let page = build(&req, &auth, tr, "", None, student_form, errors, blocks(), None, problem).await?;
+            let page = build(
+                &req,
+                &auth,
+                tr,
+                "",
+                None,
+                student_form,
+                errors,
+                blocks(),
+                None,
+                problem,
+            )
+            .await?;
             Ok(no_store(render(code.status(), &page, &HeaderMap::new())?))
         }
         EnrolOutcome::Conflict(findings) => {
             let view = conflict_view(&findings, &req.actor, tr);
             let code = Code::of_findings(&findings);
-            let page = build(&req, &auth, tr, "", None, student_form, FormErrors::default(), blocks(), Some(view), None).await?;
+            let page = build(
+                &req,
+                &auth,
+                tr,
+                "",
+                None,
+                student_form,
+                FormErrors::default(),
+                blocks(),
+                Some(view),
+                None,
+            )
+            .await?;
             Ok(no_store(render(code.status(), &page, &HeaderMap::new())?))
         }
     }
@@ -391,7 +527,12 @@ mod tests {
     use super::{GuardianBlock, guardian_has_values};
 
     fn empty_guardian() -> GuardianBlock {
-        GuardianBlock { index: 2, language: "ar".into(), receives_attendance: true, ..GuardianBlock::default() }
+        GuardianBlock {
+            index: 2,
+            language: "ar".into(),
+            receives_attendance: true,
+            ..GuardianBlock::default()
+        }
     }
 
     #[test]
@@ -403,20 +544,62 @@ mod tests {
     fn entered_fields_and_changed_flags_open_the_guardian() {
         let empty = empty_guardian();
         for filled in [
-            GuardianBlock { name_ar: "وليّ تجريبي".into(), ..empty.clone() },
-            GuardianBlock { name_latin: "Fictional guardian".into(), ..empty.clone() },
-            GuardianBlock { email: "guardian@example.test".into(), ..empty.clone() },
-            GuardianBlock { phone: "0555 00 00 00".into(), ..empty.clone() },
-            GuardianBlock { guardian_id: "chosen-guardian".into(), ..empty.clone() },
-            GuardianBlock { person_id: "chosen-person".into(), ..empty.clone() },
-            GuardianBlock { note: "Chosen guardian".into(), ..empty.clone() },
-            GuardianBlock { relationship: "father".into(), ..empty.clone() },
-            GuardianBlock { language: "fr".into(), ..empty.clone() },
-            GuardianBlock { receives_attendance: false, ..empty.clone() },
-            GuardianBlock { can_see_charges: true, ..empty.clone() },
-            GuardianBlock { is_payer: true, ..empty.clone() },
-            GuardianBlock { verify: true, ..empty.clone() },
-            GuardianBlock { document: "id_card".into(), ..empty },
+            GuardianBlock {
+                name_ar: "وليّ تجريبي".into(),
+                ..empty.clone()
+            },
+            GuardianBlock {
+                name_latin: "Fictional guardian".into(),
+                ..empty.clone()
+            },
+            GuardianBlock {
+                email: "guardian@example.test".into(),
+                ..empty.clone()
+            },
+            GuardianBlock {
+                phone: "0555 00 00 00".into(),
+                ..empty.clone()
+            },
+            GuardianBlock {
+                guardian_id: "chosen-guardian".into(),
+                ..empty.clone()
+            },
+            GuardianBlock {
+                person_id: "chosen-person".into(),
+                ..empty.clone()
+            },
+            GuardianBlock {
+                note: "Chosen guardian".into(),
+                ..empty.clone()
+            },
+            GuardianBlock {
+                relationship: "father".into(),
+                ..empty.clone()
+            },
+            GuardianBlock {
+                language: "fr".into(),
+                ..empty.clone()
+            },
+            GuardianBlock {
+                receives_attendance: false,
+                ..empty.clone()
+            },
+            GuardianBlock {
+                can_see_charges: true,
+                ..empty.clone()
+            },
+            GuardianBlock {
+                is_payer: true,
+                ..empty.clone()
+            },
+            GuardianBlock {
+                verify: true,
+                ..empty.clone()
+            },
+            GuardianBlock {
+                document: "id_card".into(),
+                ..empty
+            },
         ] {
             assert!(guardian_has_values(&filled));
         }

@@ -86,50 +86,266 @@ struct Def {
     section: Option<Section>,
 }
 
-use Section::{Admin, Community, Comms, Daily, More, Planning, Today};
+use Section::{Admin, Comms, Community, Daily, More, Planning, Today};
 
 /// The roles whose navigation is the office's rail (027 FR-001); the others keep their own.
 const OFFICE: &[Role] = &[Role::Director, Role::Administrator];
 /// Every role but the office's: entries only the office's rail replaces (027 FR-001).
-const NOT_OFFICE: &[Role] = &[Role::Teacher, Role::Guardian, Role::Student, Role::FinanceOfficer];
+const NOT_OFFICE: &[Role] = &[
+    Role::Teacher,
+    Role::Guardian,
+    Role::Student,
+    Role::FinanceOfficer,
+];
 
 /// Every page that has an entry, in the order of the navigation: unsectioned entries first, then
 /// each section's entries (FR-015). Pages not listed here do not exist yet.
 const DEFS: &[Def] = &[
-    Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: OFFICE, section: None },
-    Def { id: "profile", label: "family-profile-title", icon: "user", path: "profile", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: None },
+    Def {
+        id: "inbox",
+        label: "inbox-title",
+        icon: "inbox",
+        path: "inbox",
+        also: &[],
+        action: Action::ViewInbox,
+        hide_from: OFFICE,
+        section: None,
+    },
+    Def {
+        id: "profile",
+        label: "family-profile-title",
+        icon: "user",
+        path: "profile",
+        also: &[],
+        action: Action::ViewHome(Role::Student),
+        hide_from: &[],
+        section: None,
+    },
     // The office's rail, in the order of screens.md "Shared layout" (027 FR-001). Every destination the
     // earlier rail had stays: the cover desk, absences and release stay one tab away on these pages
     // (`daily_ops_tabs`), the directories and settings keep their sections below (FR-002).
-    Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/changes", "cover", "attendance", "office/attendance"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Daily) },
-    Def { id: "sessions", label: "nav-sessions-search", icon: "search", path: "office/sessions", also: &[], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Daily) },
-    Def { id: "timetable", label: "timetable-title", icon: "calendar-days", path: "office/timetables", also: &["office/publications"], action: Action::ViewDraftTimetable, hide_from: &[], section: Some(Planning) },
-    Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
+    Def {
+        id: "today",
+        label: "today-title",
+        icon: "sun",
+        path: "office/today",
+        also: &["office/changes", "cover", "attendance", "office/attendance"],
+        action: Action::ViewSchedule,
+        hide_from: &[Role::Teacher],
+        section: Some(Daily),
+    },
+    Def {
+        id: "sessions",
+        label: "nav-sessions-search",
+        icon: "search",
+        path: "office/sessions",
+        also: &[],
+        action: Action::ViewSchedule,
+        hide_from: &[Role::Teacher],
+        section: Some(Daily),
+    },
+    Def {
+        id: "timetable",
+        label: "timetable-title",
+        icon: "calendar-days",
+        path: "office/timetables",
+        also: &["office/publications"],
+        action: Action::ViewDraftTimetable,
+        hide_from: &[],
+        section: Some(Planning),
+    },
+    Def {
+        id: "groups",
+        label: "groups-title",
+        icon: "users",
+        path: "office/groups",
+        also: &["office/enrolments", "office/students"],
+        action: Action::ViewGroups,
+        hide_from: &[],
+        section: Some(Planning),
+    },
     // Without a selected group the entry asks which group before it opens its week (screens.md).
-    Def { id: "group-week", label: "nav-group-week", icon: "calendar-days", path: "office/groups?pick=week", also: &[], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
-    Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: NOT_OFFICE, section: Some(Comms) },
-    Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &["office/rooms"], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Comms) },
+    Def {
+        id: "group-week",
+        label: "nav-group-week",
+        icon: "calendar-days",
+        path: "office/groups?pick=week",
+        also: &[],
+        action: Action::ViewGroups,
+        hide_from: &[],
+        section: Some(Planning),
+    },
+    Def {
+        id: "inbox",
+        label: "inbox-title",
+        icon: "inbox",
+        path: "inbox",
+        also: &[],
+        action: Action::ViewInbox,
+        hide_from: NOT_OFFICE,
+        section: Some(Comms),
+    },
+    Def {
+        id: "calendar",
+        label: "calendar-title",
+        icon: "calendar",
+        path: "office/calendar",
+        also: &["office/rooms"],
+        action: Action::ViewCalendar,
+        hide_from: &[Role::Teacher],
+        section: Some(Comms),
+    },
     // Less important than the daily run, so it opens the fold (the user's call, 027 screens.md).
-    Def { id: "late-registers", label: "outstanding-title", icon: "clipboard-check", path: "registers/outstanding", also: &["registers"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(More) },
-    Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &["registers", "sessions", "absences"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Today) },
-    Def { id: "my-week", label: "schedule-family-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: Some(Today) },
+    Def {
+        id: "late-registers",
+        label: "outstanding-title",
+        icon: "clipboard-check",
+        path: "registers/outstanding",
+        also: &["registers"],
+        action: Action::ViewSchedule,
+        hide_from: &[Role::Teacher],
+        section: Some(More),
+    },
+    Def {
+        id: "my-week",
+        label: "schedule-teacher-title",
+        icon: "calendar-days",
+        path: "schedule",
+        also: &["registers", "sessions", "absences"],
+        action: Action::ViewOwnSchedule,
+        hide_from: &[],
+        section: Some(Today),
+    },
+    Def {
+        id: "my-week",
+        label: "schedule-family-title",
+        icon: "calendar-days",
+        path: "schedule",
+        also: &[],
+        action: Action::ViewHome(Role::Student),
+        hide_from: &[],
+        section: Some(Today),
+    },
     // 019 US4: one entry to the children's weeks; the children themselves stay a switcher (012 FR-017).
-    Def { id: "children-timetable", label: "nav-children-timetable", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Guardian), hide_from: &[], section: Some(Today) },
-    Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher], section: Some(Community) },
-    Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &["students"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
-    Def { id: "staff", label: "teachers-directory-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
-    Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
-    Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
-    Def { id: "employees", label: "employees-directory-title", icon: "users", path: "admin/employees", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Admin) },
-    Def { id: "inventory", label: "inventory-title", icon: "layout-grid", path: "office/inventory", also: &[], action: Action::ManageInventory, hide_from: &[], section: Some(Admin) },
-    Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[], section: Some(Admin) },
-    Def { id: "pay", label: "area-pay-title", icon: "wallet", path: "finance/pay", also: &[], action: Action::ViewSalary, hide_from: &[], section: Some(Admin) },
-    Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
+    Def {
+        id: "children-timetable",
+        label: "nav-children-timetable",
+        icon: "calendar-days",
+        path: "schedule",
+        also: &[],
+        action: Action::ViewHome(Role::Guardian),
+        hide_from: &[],
+        section: Some(Today),
+    },
+    Def {
+        id: "students",
+        label: "students-directory-title",
+        icon: "graduation-cap",
+        path: "students",
+        also: &[],
+        action: Action::ListStudents,
+        hide_from: &[Role::Teacher],
+        section: Some(Community),
+    },
+    Def {
+        id: "my-groups",
+        label: "groups-teacher-title",
+        icon: "users",
+        path: "groups",
+        also: &["students"],
+        action: Action::ViewOwnSchedule,
+        hide_from: &[],
+        section: Some(Community),
+    },
+    Def {
+        id: "staff",
+        label: "teachers-directory-title",
+        icon: "user",
+        path: "office/staff",
+        also: &[],
+        action: Action::ViewStaffDirectory,
+        hide_from: &[],
+        section: Some(Community),
+    },
+    Def {
+        id: "my-record",
+        label: "staff-me-title",
+        icon: "user",
+        path: "me",
+        also: &[],
+        action: Action::ViewOwnSchedule,
+        hide_from: &[],
+        section: Some(Community),
+    },
+    Def {
+        id: "people",
+        label: "admin-nav-people",
+        icon: "user-plus",
+        path: "admin/people",
+        also: &["admin"],
+        action: Action::ViewPeople,
+        hide_from: &[],
+        section: Some(Community),
+    },
+    Def {
+        id: "employees",
+        label: "employees-directory-title",
+        icon: "users",
+        path: "admin/employees",
+        also: &[],
+        action: Action::ViewStaffDirectory,
+        hide_from: &[],
+        section: Some(Admin),
+    },
+    Def {
+        id: "inventory",
+        label: "inventory-title",
+        icon: "layout-grid",
+        path: "office/inventory",
+        also: &[],
+        action: Action::ManageInventory,
+        hide_from: &[],
+        section: Some(Admin),
+    },
+    Def {
+        id: "tuition",
+        label: "area-tuition-title",
+        icon: "banknote",
+        path: "finance/tuition",
+        also: &[],
+        action: Action::ViewTuition,
+        hide_from: &[],
+        section: Some(Admin),
+    },
+    Def {
+        id: "pay",
+        label: "area-pay-title",
+        icon: "wallet",
+        path: "finance/pay",
+        also: &[],
+        action: Action::ViewSalary,
+        hide_from: &[],
+        section: Some(Admin),
+    },
+    Def {
+        id: "settings",
+        label: "settings-title",
+        icon: "settings",
+        path: "admin/settings",
+        also: &["admin/campuses"],
+        action: Action::ManageSettings,
+        hide_from: &[],
+        section: Some(Admin),
+    },
 ];
 
 fn allowed(member: &Member, action: Action) -> bool {
     matches!(
-        domain::can(&domain::Actor::Member(member.clone()), action, &Resource::School(member.school_id)),
+        domain::can(
+            &domain::Actor::Member(member.clone()),
+            action,
+            &Resource::School(member.school_id)
+        ),
         Decision::Allow
     )
 }
@@ -176,7 +392,11 @@ pub fn mark(list: &mut [Entry], path: &str) {
         for owned in &e.owns {
             let owned = owned.trim_end_matches('/');
             // The home's own address is a prefix of every page of the role: it matches exactly.
-            let hit = if e.id == "home" { path == owned } else { path == owned || path.strip_prefix(owned).is_some_and(|r| r.starts_with('/')) };
+            let hit = if e.id == "home" {
+                path == owned
+            } else {
+                path == owned || path.strip_prefix(owned).is_some_and(|r| r.starts_with('/'))
+            };
             if hit && best.is_none_or(|(_, len)| owned.len() > len) {
                 best = Some((i, owned.len()));
             }
@@ -250,14 +470,30 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
     let mut last: Option<Option<Section>> = None;
     for (e, item) in list.iter().zip(&flat) {
         if last != Some(e.section) {
-            side.push(NavGroup { label: e.section.filter(|s| *s != More).map(|s| tr.t(s.label_key())).unwrap_or_default(), items: Vec::new(), ..NavGroup::default() });
+            side.push(NavGroup {
+                label: e
+                    .section
+                    .filter(|s| *s != More)
+                    .map(|s| tr.t(s.label_key()))
+                    .unwrap_or_default(),
+                items: Vec::new(),
+                ..NavGroup::default()
+            });
             last = Some(e.section);
         }
-        side.last_mut().expect("pushed above").items.push(item.clone());
+        side.last_mut()
+            .expect("pushed above")
+            .items
+            .push(item.clone());
     }
     if list.iter().any(|e| e.section == Some(Section::Office)) {
         let folded = |e: &&Entry| matches!(e.section, Some(More | Community | Admin));
-        let count = list.iter().filter(folded).filter_map(|e| e.section.map(|s| s.label_key())).collect::<std::collections::HashSet<_>>().len();
+        let count = list
+            .iter()
+            .filter(folded)
+            .filter_map(|e| e.section.map(|s| s.label_key()))
+            .collect::<std::collections::HashSet<_>>()
+            .len();
         if count > 0 {
             let first = side.len() - count;
             side[first].fold_start = true;
@@ -297,7 +533,12 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
             current: rest.iter().any(|i| i.current),
             ..NavItem::default()
         });
-        let sheet = MoreSheet { id, title: tr.t("nav-more-title"), close_label: tr.t("action-close"), items: rest };
+        let sheet = MoreSheet {
+            id,
+            title: tr.t("nav-more-title"),
+            close_label: tr.t("action-close"),
+            items: rest,
+        };
         (bar, Some(sheet))
     };
     Some(NavView {
@@ -322,11 +563,20 @@ mod tests {
     use uuid::Uuid;
 
     fn member(role: Role, grants: &[Permission]) -> Member {
-        Member { school_id: Uuid::nil(), membership_id: Uuid::nil(), person_id: Uuid::nil(), role, grants: grants.to_vec() }
+        Member {
+            school_id: Uuid::nil(),
+            membership_id: Uuid::nil(),
+            person_id: Uuid::nil(),
+            role,
+            grants: grants.to_vec(),
+        }
     }
 
     fn ids(role: Role, grants: &[Permission]) -> Vec<String> {
-        items(&member(role, grants), "sidr").into_iter().map(|e| e.id).collect()
+        items(&member(role, grants), "sidr")
+            .into_iter()
+            .map(|e| e.id)
+            .collect()
     }
 
     #[test]
@@ -334,16 +584,49 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
+            [
+                "home",
+                "today",
+                "sessions",
+                "timetable",
+                "groups",
+                "group-week",
+                "inbox",
+                "calendar",
+                "late-registers",
+                "students",
+                "staff",
+                "employees",
+                "inventory"
+            ]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
+            [
+                "home",
+                "today",
+                "sessions",
+                "timetable",
+                "groups",
+                "group-week",
+                "inbox",
+                "calendar",
+                "late-registers",
+                "students",
+                "staff",
+                "people",
+                "employees",
+                "inventory",
+                "settings"
+            ]
         );
         // Both office roles get Employees and the inventory. Settings and People still need their own grant.
         assert_eq!(ids(Role::Administrator, &[]), ids(Role::Director, &[]));
-        assert_eq!(ids(Role::Administrator, &admin), ids(Role::Director, &admin));
+        assert_eq!(
+            ids(Role::Administrator, &admin),
+            ids(Role::Director, &admin)
+        );
     }
 
     #[test]
@@ -355,7 +638,9 @@ mod tests {
         // Money areas need their grant, for the office and for finance.
         assert!(ids(Role::Director, &[Permission::Tuition]).contains(&"tuition".to_string()));
         assert!(!ids(Role::Director, &[Permission::Tuition]).contains(&"pay".to_string()));
-        assert!(ids(Role::Administrator, &[Permission::SalaryVisibility]).contains(&"pay".to_string()));
+        assert!(
+            ids(Role::Administrator, &[Permission::SalaryVisibility]).contains(&"pay".to_string())
+        );
     }
 
     #[test]
@@ -363,7 +648,10 @@ mod tests {
         // FR-012: the staff page opens without `contact_visibility`; the page hides the numbers.
         let without = ids(Role::Administrator, &[]);
         assert!(without.contains(&"staff".to_string()));
-        assert_eq!(without, ids(Role::Administrator, &[Permission::ContactVisibility]));
+        assert_eq!(
+            without,
+            ids(Role::Administrator, &[Permission::ContactVisibility])
+        );
     }
 
     #[test]
@@ -371,32 +659,66 @@ mod tests {
         // FR-012: the teacher's navigation is their own.
         for grants in [&[][..], &Permission::ALL[..]] {
             let got = ids(Role::Teacher, grants);
-            for office in ["students", "staff", "groups", "timetable", "calendar", "inventory", "people", "settings", "tuition", "pay"] {
-                assert!(!got.contains(&office.to_string()), "{office} for a teacher with {grants:?}");
+            for office in [
+                "students",
+                "staff",
+                "groups",
+                "timetable",
+                "calendar",
+                "inventory",
+                "people",
+                "settings",
+                "tuition",
+                "pay",
+            ] {
+                assert!(
+                    !got.contains(&office.to_string()),
+                    "{office} for a teacher with {grants:?}"
+                );
             }
             assert_eq!(got, ["home", "inbox", "my-week", "my-groups", "my-record"]);
         }
-        let hrefs: Vec<String> = items(&member(Role::Teacher, &[]), "sidr").into_iter().map(|e| e.href).collect();
-        assert!(hrefs.iter().all(|h| !h.contains("/office/") && !h.contains("/admin/")), "{hrefs:?}");
+        let hrefs: Vec<String> = items(&member(Role::Teacher, &[]), "sidr")
+            .into_iter()
+            .map(|e| e.href)
+            .collect();
+        assert!(
+            hrefs
+                .iter()
+                .all(|h| !h.contains("/office/") && !h.contains("/admin/")),
+            "{hrefs:?}"
+        );
     }
 
     #[test]
     fn a_guardian_gets_no_child_entries() {
         // 012 FR-017: children are a switcher on the guardian's page, never navigation entries; 019 US4 adds
         // one entry to their weeks.
-        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "inbox", "children-timetable"]);
+        assert_eq!(
+            ids(Role::Guardian, &Permission::ALL),
+            ["home", "inbox", "children-timetable"]
+        );
     }
 
     #[test]
     fn a_student_gets_the_home_and_their_own_record() {
-        assert_eq!(ids(Role::Student, &Permission::ALL), ["home", "inbox", "profile", "my-week"]);
+        assert_eq!(
+            ids(Role::Student, &Permission::ALL),
+            ["home", "inbox", "profile", "my-week"]
+        );
     }
 
     #[test]
     fn a_finance_officer_sees_what_their_grants_open() {
         assert_eq!(ids(Role::FinanceOfficer, &[]), ["home", "inbox"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["home", "inbox", "students", "tuition"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["home", "inbox", "pay"]);
+        assert_eq!(
+            ids(Role::FinanceOfficer, &[Permission::Tuition]),
+            ["home", "inbox", "students", "tuition"]
+        );
+        assert_eq!(
+            ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]),
+            ["home", "inbox", "pay"]
+        );
     }
 
     #[test]
@@ -422,28 +744,89 @@ mod tests {
         assert_eq!(at("/s/sidr/director/").as_deref(), Some("home"));
         assert_eq!(at("/s/sidr/director").as_deref(), Some("home"));
         assert_eq!(at("/s/sidr/director/students").as_deref(), Some("students"));
-        assert_eq!(at("/s/sidr/director/office/today").as_deref(), Some("today"));
-        assert_eq!(at("/s/sidr/director/office/sessions/5").as_deref(), Some("sessions"));
-        assert_eq!(at("/s/sidr/director/office/changes/preview").as_deref(), Some("today"));
-        assert_eq!(at("/s/sidr/director/students/import").as_deref(), Some("students"));
-        assert_eq!(at("/s/sidr/director/office/staff/123").as_deref(), Some("staff"));
-        assert_eq!(at("/s/sidr/director/office/inventory/9").as_deref(), Some("inventory"));
-        assert_eq!(at("/s/sidr/director/office/publications/9").as_deref(), Some("timetable"));
-        assert_eq!(at("/s/sidr/director/admin/employees/new").as_deref(), Some("employees"));
-        assert_eq!(at("/s/sidr/director/admin/grants").as_deref(), Some("people"));
-        assert_eq!(at("/s/sidr/director/admin/settings").as_deref(), Some("settings"));
-        assert_eq!(at("/s/sidr/director/admin/campuses").as_deref(), Some("settings"));
+        assert_eq!(
+            at("/s/sidr/director/office/today").as_deref(),
+            Some("today")
+        );
+        assert_eq!(
+            at("/s/sidr/director/office/sessions/5").as_deref(),
+            Some("sessions")
+        );
+        assert_eq!(
+            at("/s/sidr/director/office/changes/preview").as_deref(),
+            Some("today")
+        );
+        assert_eq!(
+            at("/s/sidr/director/students/import").as_deref(),
+            Some("students")
+        );
+        assert_eq!(
+            at("/s/sidr/director/office/staff/123").as_deref(),
+            Some("staff")
+        );
+        assert_eq!(
+            at("/s/sidr/director/office/inventory/9").as_deref(),
+            Some("inventory")
+        );
+        assert_eq!(
+            at("/s/sidr/director/office/publications/9").as_deref(),
+            Some("timetable")
+        );
+        assert_eq!(
+            at("/s/sidr/director/admin/employees/new").as_deref(),
+            Some("employees")
+        );
+        assert_eq!(
+            at("/s/sidr/director/admin/grants").as_deref(),
+            Some("people")
+        );
+        assert_eq!(
+            at("/s/sidr/director/admin/settings").as_deref(),
+            Some("settings")
+        );
+        assert_eq!(
+            at("/s/sidr/director/admin/campuses").as_deref(),
+            Some("settings")
+        );
         // 019 FR-004: a subject's week marks its own section; the timetable item still opens the timetables.
-        assert_eq!(at("/s/sidr/director/office/groups/7/timetable").as_deref(), Some("groups"));
-        assert_eq!(at("/s/sidr/director/office/staff/7/timetable").as_deref(), Some("staff"));
-        assert_eq!(at("/s/sidr/director/students/7/timetable").as_deref(), Some("students"));
-        assert_eq!(at("/s/sidr/director/office/rooms/7").as_deref(), Some("calendar"));
-        assert_eq!(at("/s/sidr/director/inbox/drafts").as_deref(), Some("inbox"));
-        assert_eq!(at("/s/sidr/director/office/timetables").as_deref(), Some("timetable"));
-        assert_eq!(at("/s/sidr/director/office/staffing"), None, "a prefix of letters is not a parent");
+        assert_eq!(
+            at("/s/sidr/director/office/groups/7/timetable").as_deref(),
+            Some("groups")
+        );
+        assert_eq!(
+            at("/s/sidr/director/office/staff/7/timetable").as_deref(),
+            Some("staff")
+        );
+        assert_eq!(
+            at("/s/sidr/director/students/7/timetable").as_deref(),
+            Some("students")
+        );
+        assert_eq!(
+            at("/s/sidr/director/office/rooms/7").as_deref(),
+            Some("calendar")
+        );
+        assert_eq!(
+            at("/s/sidr/director/inbox/drafts").as_deref(),
+            Some("inbox")
+        );
+        assert_eq!(
+            at("/s/sidr/director/office/timetables").as_deref(),
+            Some("timetable")
+        );
+        assert_eq!(
+            at("/s/sidr/director/office/staffing"),
+            None,
+            "a prefix of letters is not a parent"
+        );
         // 019 research R5: a teacher's pupil week stays under "my groups".
-        assert_eq!(current(Role::Teacher, &[], "/s/sidr/teacher/students/7/timetable").as_deref(), Some("my-groups"));
-        assert_eq!(current(Role::Teacher, &[], "/s/sidr/teacher/groups/7").as_deref(), Some("my-groups"));
+        assert_eq!(
+            current(Role::Teacher, &[], "/s/sidr/teacher/students/7/timetable").as_deref(),
+            Some("my-groups")
+        );
+        assert_eq!(
+            current(Role::Teacher, &[], "/s/sidr/teacher/groups/7").as_deref(),
+            Some("my-groups")
+        );
         assert_eq!(at("/account"), None);
     }
 
@@ -456,7 +839,10 @@ mod tests {
         assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 15);
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
-        assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
+        assert!(
+            v.bar[BAR_MAX - 1].current,
+            "the current page is under المزيد"
+        );
         assert_eq!(v.more.as_ref().unwrap().items.len(), 15 - (BAR_MAX - 1));
         // Few entries: no folding.
         let teacher = items(&member(Role::Teacher, &[]), "sidr");
@@ -464,16 +850,32 @@ mod tests {
         assert_eq!(v.bar.len(), 5);
         assert!(v.more.is_none());
         // Finance roles also have an inbox for staff notices.
-        assert_eq!(view(&items(&member(Role::FinanceOfficer, &[]), "sidr"), tr).unwrap().bar.len(), 2);
+        assert_eq!(
+            view(&items(&member(Role::FinanceOfficer, &[]), "sidr"), tr)
+                .unwrap()
+                .bar
+                .len(),
+            2
+        );
     }
 
     #[test]
     fn the_side_navigation_groups_the_directors_entries_in_three_sections() {
         // 027 FR-001: the office, the daily follow-up, planning, communication, then the school community and administration.
         let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
-        let list = items(&member(Role::Director, &[Permission::ManageRoles, Permission::Tuition]), "sidr");
+        let list = items(
+            &member(
+                Role::Director,
+                &[Permission::ManageRoles, Permission::Tuition],
+            ),
+            "sidr",
+        );
         let v = view(&list, tr).unwrap();
-        let groups: Vec<(String, usize)> = v.side.iter().map(|g| (g.label.clone(), g.items.len())).collect();
+        let groups: Vec<(String, usize)> = v
+            .side
+            .iter()
+            .map(|g| (g.label.clone(), g.items.len()))
+            .collect();
         assert_eq!(
             groups,
             [
@@ -490,23 +892,55 @@ mod tests {
 
     #[test]
     fn daily_operations_and_teacher_registers_keep_their_navigation_entry() {
-        for path in ["/s/sidr/director/cover", "/s/sidr/director/attendance", "/s/sidr/director/office/attendance/release"] {
-            assert_eq!(current(Role::Director, &[], path).as_deref(), Some("today"), "{path}");
+        for path in [
+            "/s/sidr/director/cover",
+            "/s/sidr/director/attendance",
+            "/s/sidr/director/office/attendance/release",
+        ] {
+            assert_eq!(
+                current(Role::Director, &[], path).as_deref(),
+                Some("today"),
+                "{path}"
+            );
         }
         // 027: the late registers and the search have their own rail entries; a session page keeps the
         // parent it was opened from through its `ret`, and falls back to today.
-        for path in ["/s/sidr/director/registers/outstanding", "/s/sidr/director/registers/release"] {
-            assert_eq!(current(Role::Director, &[], path).as_deref(), Some("late-registers"), "{path}");
+        for path in [
+            "/s/sidr/director/registers/outstanding",
+            "/s/sidr/director/registers/release",
+        ] {
+            assert_eq!(
+                current(Role::Director, &[], path).as_deref(),
+                Some("late-registers"),
+                "{path}"
+            );
         }
-        assert_eq!(current(Role::Director, &[], "/s/sidr/director/office/sessions").as_deref(), Some("sessions"));
-        assert_eq!(current(Role::Director, &[], "/s/sidr/director/office/sessions/week").as_deref(), Some("sessions"));
-        assert_eq!(current(Role::Director, &[], "/s/sidr/director/office/groups/7/timetable").as_deref(), Some("groups"));
+        assert_eq!(
+            current(Role::Director, &[], "/s/sidr/director/office/sessions").as_deref(),
+            Some("sessions")
+        );
+        assert_eq!(
+            current(Role::Director, &[], "/s/sidr/director/office/sessions/week").as_deref(),
+            Some("sessions")
+        );
+        assert_eq!(
+            current(
+                Role::Director,
+                &[],
+                "/s/sidr/director/office/groups/7/timetable"
+            )
+            .as_deref(),
+            Some("groups")
+        );
         for path in [
             "/s/sidr/teacher/registers",
             "/s/sidr/teacher/sessions/123/register",
             "/s/sidr/teacher/absences",
         ] {
-            assert_eq!(current(Role::Teacher, &[], path).as_deref(), Some("my-week"));
+            assert_eq!(
+                current(Role::Teacher, &[], path).as_deref(),
+                Some("my-week")
+            );
         }
     }
 }

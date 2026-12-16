@@ -168,7 +168,10 @@ pub struct CheckIn {
 fn history() -> Vec<NaiveDate> {
     let before_last = ANCHOR - Duration::days(14);
     let last = ANCHOR - Duration::days(7);
-    (0..4).map(|d| before_last + Duration::days(d)).chain([0, 1, 3].map(|d| last + Duration::days(d))).collect()
+    (0..4)
+        .map(|d| before_last + Duration::days(d))
+        .chain([0, 1, 3].map(|d| last + Duration::days(d)))
+        .collect()
 }
 
 /// Tuesday of last week: the day of the confirmed absence.
@@ -182,7 +185,11 @@ fn roster(r: &Rows, group: usize, date: NaiveDate) -> Vec<Uuid> {
     r.enrolments
         .iter()
         .filter(|e| e.group == g && e.starts_on <= date && e.ends_on.is_none_or(|end| date < end))
-        .filter(|e| r.students.iter().any(|s| s.id == e.student && s.status == "enrolled"))
+        .filter(|e| {
+            r.students
+                .iter()
+                .any(|s| s.id == e.student && s.status == "enrolled")
+        })
         .map(|e| e.student)
         .collect()
 }
@@ -199,7 +206,11 @@ fn marks_of(r: &Rows, rng: &mut Rng, ids: &mut Ids, group: usize, date: NaiveDat
                 2 if i % 5 == 0 => "excused",
                 _ => "present",
             };
-            Mark { id: ids.id(), student: *student, mark }
+            Mark {
+                id: ids.id(),
+                student: *student,
+                mark,
+            }
         })
         .collect()
 }
@@ -207,7 +218,8 @@ fn marks_of(r: &Rows, rng: &mut Rng, ids: &mut Ids, group: usize, date: NaiveDat
 /// A local time of a date as the UTC text `ts` writes, `plus_minutes` later.
 fn utc(date: NaiveDate, local: &str, plus_minutes: i64) -> String {
     let time = NaiveTime::parse_from_str(local, "%H:%M").expect("a slot time");
-    let at = date.and_time(time) + Duration::minutes(plus_minutes) - Duration::hours(LOCAL_OFFSET_HOURS);
+    let at =
+        date.and_time(time) + Duration::minutes(plus_minutes) - Duration::hours(LOCAL_OFFSET_HOURS);
     ts(at.date(), &at.time().to_string())
 }
 
@@ -217,8 +229,18 @@ fn group_days(r: &Rows, sunday: NaiveDate) -> Vec<(usize, NaiveDate, &'static st
     let mut days = Vec::new();
     for (g, group) in r.groups.iter().enumerate() {
         for weekday in [7_i16, 1, 2, 3, 4, 5, 6] {
-            if let Some(slot) = r.slots.iter().filter(|s| s.group == group.id && s.weekday == weekday).min_by_key(|s| s.start) {
-                days.push((g, sunday + Duration::days(i64::from(weekday % 7)), slot.start, slot.end));
+            if let Some(slot) = r
+                .slots
+                .iter()
+                .filter(|s| s.group == group.id && s.weekday == weekday)
+                .min_by_key(|s| s.start)
+            {
+                days.push((
+                    g,
+                    sunday + Duration::days(i64::from(weekday % 7)),
+                    slot.start,
+                    slot.end,
+                ));
             }
         }
     }
@@ -228,9 +250,17 @@ fn group_days(r: &Rows, sunday: NaiveDate) -> Vec<(usize, NaiveDate, &'static st
 
 pub fn build(r: &mut Rows, ids: &mut Ids) {
     let mut rng = Rng::new(SEED);
-    let teacher_membership = r.personas.iter().find(|p| p.0 == "teacher").map(|p| p.1).expect("the teacher persona");
+    let teacher_membership = r
+        .personas
+        .iter()
+        .find(|p| p.0 == "teacher")
+        .map(|p| p.1)
+        .expect("the teacher persona");
     let administrator = r.administrator;
-    let mut d = Data { coordinator: Some(ids.id()), ..Data::default() };
+    let mut d = Data {
+        coordinator: Some(ids.id()),
+        ..Data::default()
+    };
 
     // The absence of last Tuesday, reported the evening before, confirmed the next morning.
     let day = absence_day();
@@ -306,7 +336,10 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
 
     // The registers of the history, with deterministic marks: mostly present, a few absent, late or excused.
     for date in history() {
-        for (group, created, submitted) in [(FIRST_A, "07:05:00", "07:25:00"), (SECOND_A, "08:20:00", "08:40:00")] {
+        for (group, created, submitted) in [
+            (FIRST_A, "07:05:00", "07:25:00"),
+            (SECOND_A, "08:20:00", "08:40:00"),
+        ] {
             let marks = marks_of(r, &mut rng, ids, group, date);
             d.registers.push(Register {
                 id: ids.id(),
@@ -325,32 +358,63 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     d.story_registers = d.registers.len();
     // The first register of last Sunday is the one the stories look at: its first pupil is absent, the
     // second is the one whose absence was converted, and both are in the call and the correction.
-    let focus = d.registers.iter().position(|reg| reg.group == FIRST_A && reg.date == ANCHOR - Duration::days(7)).expect("last Sunday's register");
+    let focus = d
+        .registers
+        .iter()
+        .position(|reg| reg.group == FIRST_A && reg.date == ANCHOR - Duration::days(7))
+        .expect("last Sunday's register");
     d.registers[focus].marks[0].mark = "absent";
     d.registers[focus].marks[1].mark = "absent";
-    d.corrections = vec![Correction { id: ids.id(), register: focus, mark: 1, op: ids.id() }];
-    d.contact = Some(Contact { id: ids.id(), register: focus, mark: 0 });
+    d.corrections = vec![Correction {
+        id: ids.id(),
+        register: focus,
+        mark: 1,
+        op: ids.id(),
+    }];
+    d.contact = Some(Contact {
+        id: ids.id(),
+        register: focus,
+        mark: 0,
+    });
 
     // Feature 012: the registers of every other group-day of last week, then of the anchor week. Last
     // Thursday's two Arabic registers were never sent (with the substitute's of Tuesday: three outstanding).
     // On the Wednesday of the anchor week the teacher persona's two groups have none: she is away, and
     // her absence is still waiting for the desk.
     let last = ANCHOR - Duration::days(7);
-    let never_sent = [(ARABIC_BEGINNERS, last + Duration::days(4)), (ARABIC_ADVANCED, last + Duration::days(4))];
+    let never_sent = [
+        (ARABIC_BEGINNERS, last + Duration::days(4)),
+        (ARABIC_ADVANCED, last + Duration::days(4)),
+    ];
     let own_groups = [FIRST_A, SECOND_A];
     let away = ANCHOR + Duration::days(3);
     let teacher_staff_id = r.staff[TEACHER_1].id;
     let wanted = group_days(r, last)
         .into_iter()
         // The 004 story already holds the teacher's own groups from Sunday to Wednesday.
-        .filter(|(g, date, ..)| !(own_groups.contains(g) && *date < last + Duration::days(4)) && !never_sent.contains(&(*g, *date)))
-        .chain(group_days(r, ANCHOR).into_iter().filter(|(g, date, ..)| !(own_groups.contains(g) && *date == away)));
+        .filter(|(g, date, ..)| {
+            !(own_groups.contains(g) && *date < last + Duration::days(4))
+                && !never_sent.contains(&(*g, *date))
+        })
+        .chain(
+            group_days(r, ANCHOR)
+                .into_iter()
+                .filter(|(g, date, ..)| !(own_groups.contains(g) && *date == away)),
+        );
     let wanted: Vec<_> = wanted.collect();
     for (group, date, start, end) in wanted {
         let marks = marks_of(r, &mut rng, ids, group, date);
-        let by = if r.groups[group].teacher == teacher_staff_id { teacher_membership } else { administrator };
+        let by = if r.groups[group].teacher == teacher_staff_id {
+            teacher_membership
+        } else {
+            administrator
+        };
         // The cutoff of a daily register is 10:00; a group that teaches past it is due after its last bell.
-        let due_at = if end > "10:00" { utc(date, end, 15) } else { utc(date, "10:00", 0) };
+        let due_at = if end > "10:00" {
+            utc(date, end, 15)
+        } else {
+            utc(date, "10:00", 0)
+        };
         d.registers.push(Register {
             id: ids.id(),
             group,
@@ -366,43 +430,112 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
 
     // Feature 020: an operator scanned the persona's card and another pupil's card, then rescanned the first.
     if let Some(student) = r.student_persona {
-        let found = d.registers.iter().enumerate().rev().filter(|(_, reg)| reg.date < ANCHOR).find_map(|(i, reg)| {
-            let mine = reg.marks.iter().position(|m| m.student == student && m.mark == "present")?;
-            let theirs = reg.marks.iter().position(|m| m.student != student && m.mark == "present")?;
-            Some((i, mine, theirs))
-        });
+        let found = d
+            .registers
+            .iter()
+            .enumerate()
+            .rev()
+            .filter(|(_, reg)| reg.date < ANCHOR)
+            .find_map(|(i, reg)| {
+                let mine = reg
+                    .marks
+                    .iter()
+                    .position(|m| m.student == student && m.mark == "present")?;
+                let theirs = reg
+                    .marks
+                    .iter()
+                    .position(|m| m.student != student && m.mark == "present")?;
+                Some((i, mine, theirs))
+            });
         if let Some((register, mine, theirs)) = found {
-            for (mark, outcome) in [(mine, "accepted"), (theirs, "accepted"), (mine, "already_recorded")] {
-                d.check_ins.push(CheckIn { register, mark, id: ids.id(), scan: ids.id(), outcome });
+            for (mark, outcome) in [
+                (mine, "accepted"),
+                (theirs, "accepted"),
+                (mine, "already_recorded"),
+            ] {
+                d.check_ins.push(CheckIn {
+                    register,
+                    mark,
+                    id: ids.id(),
+                    scan: ids.id(),
+                    outcome,
+                });
             }
         }
     }
 
     // The events the outbox announced, all processed; the keys and the payloads hold ids only.
     let reg = &d.registers[focus];
-    let mut event = |kind: &'static str, key: String, payload: String, at: String| Event { id: ids.id(), kind, key, payload, at };
+    let mut event = |kind: &'static str, key: String, payload: String, at: String| Event {
+        id: ids.id(),
+        kind,
+        key,
+        payload,
+        at,
+    };
     d.events = vec![
-        event("absence.reported", format!("absence.reported:{confirmed_id}"), format!("{{\"absence_id\": \"{confirmed_id}\"}}"), ts(day - Duration::days(1), "17:40:00")),
-        event("absence.confirmed", format!("absence.confirmed:{confirmed_id}"), format!("{{\"absence_id\": \"{confirmed_id}\"}}"), ts(day, "06:10:00")),
-        event("absence.reported", format!("absence.reported:{pending_id}"), format!("{{\"absence_id\": \"{pending_id}\"}}"), ts(ANCHOR + Duration::days(1), "16:00:00")),
+        event(
+            "absence.reported",
+            format!("absence.reported:{confirmed_id}"),
+            format!("{{\"absence_id\": \"{confirmed_id}\"}}"),
+            ts(day - Duration::days(1), "17:40:00"),
+        ),
+        event(
+            "absence.confirmed",
+            format!("absence.confirmed:{confirmed_id}"),
+            format!("{{\"absence_id\": \"{confirmed_id}\"}}"),
+            ts(day, "06:10:00"),
+        ),
+        event(
+            "absence.reported",
+            format!("absence.reported:{pending_id}"),
+            format!("{{\"absence_id\": \"{pending_id}\"}}"),
+            ts(ANCHOR + Duration::days(1), "16:00:00"),
+        ),
     ];
     for dec in &d.decisions {
         let (id, absence) = (dec.id, dec.absence);
-        d.events.push(Event { id: ids.id(), kind: "cover.decided", key: format!("cover.decided:{id}"), payload: format!("{{\"decision_id\": \"{id}\", \"absence_id\": \"{absence}\"}}"), at: dec.decided_at.clone() });
+        d.events.push(Event {
+            id: ids.id(),
+            kind: "cover.decided",
+            key: format!("cover.decided:{id}"),
+            payload: format!("{{\"decision_id\": \"{id}\", \"absence_id\": \"{absence}\"}}"),
+            at: dec.decided_at.clone(),
+        });
     }
     for (i, m) in reg.marks.iter().take(2).enumerate() {
         let (register, student, mark) = (reg.id, m.student, m.id);
-        let key = if i == 1 { format!("attendance.visible:{register}:{student}:1") } else { format!("attendance.visible:{register}:{student}:absent") };
-        let payload = if i == 1 {
-            format!("{{\"register_id\": \"{register}\", \"student_id\": \"{student}\", \"mark_id\": \"{mark}\", \"seq\": 1}}")
+        let key = if i == 1 {
+            format!("attendance.visible:{register}:{student}:1")
         } else {
-            format!("{{\"register_id\": \"{register}\", \"student_id\": \"{student}\", \"mark_id\": \"{mark}\"}}")
+            format!("attendance.visible:{register}:{student}:absent")
         };
-        d.events.push(Event { id: ids.id(), kind: "attendance.visible", key, payload, at: reg.submitted_at.clone() });
+        let payload = if i == 1 {
+            format!(
+                "{{\"register_id\": \"{register}\", \"student_id\": \"{student}\", \"mark_id\": \"{mark}\", \"seq\": 1}}"
+            )
+        } else {
+            format!(
+                "{{\"register_id\": \"{register}\", \"student_id\": \"{student}\", \"mark_id\": \"{mark}\"}}"
+            )
+        };
+        d.events.push(Event {
+            id: ids.id(),
+            kind: "attendance.visible",
+            key,
+            payload,
+            at: reg.submitted_at.clone(),
+        });
     }
     r.attendance = d;
     for (days_before, action, entity_type, entity_id) in audit(r) {
-        r.audit.push(super::Audit { id: ids.id(), days_before, action, entity_type, entity_id });
+        r.audit.push(super::Audit {
+            id: ids.id(),
+            days_before,
+            action,
+            entity_type,
+            entity_id,
+        });
     }
 }
 
@@ -414,11 +547,22 @@ pub fn audit(r: &Rows) -> Vec<(i64, &'static str, &'static str, Uuid)> {
         (7, "absence.confirmed", "teacher_absence", d.absences[0].id),
         (5, "absence.reported", "teacher_absence", d.absences[1].id),
     ];
-    out.extend(d.decisions.iter().map(|dec| (7, "cover.decided", "cover_decision", dec.id)));
+    out.extend(
+        d.decisions
+            .iter()
+            .map(|dec| (7, "cover.decided", "cover_decision", dec.id)),
+    );
     if let Some(c) = &d.contact {
         out.push((7, "contact.attempted", "family_contact_attempt", c.id));
     }
-    out.extend(d.corrections.iter().map(|c| (7, "attendance.corrected", "attendance_mark", d.registers[c.register].marks[c.mark].id)));
+    out.extend(d.corrections.iter().map(|c| {
+        (
+            7,
+            "attendance.corrected",
+            "attendance_mark",
+            d.registers[c.register].marks[c.mark].id,
+        )
+    }));
     out
 }
 
@@ -434,12 +578,18 @@ async fn session_of(tx: &Transaction<'_>, group: Uuid, date: NaiveDate) -> Resul
             &[&SCHOOL, &group, &date],
         )
         .await?;
-    row.map(|row| row.get::<_, Uuid>(0)).ok_or_else(|| format!("the template has no session of group {group} on {date}").into())
+    row.map(|row| row.get::<_, Uuid>(0))
+        .ok_or_else(|| format!("the template has no session of group {group} on {date}").into())
 }
 
 pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     let d = &r.attendance;
-    let teacher_membership = r.personas.iter().find(|p| p.0 == "teacher").map(|p| p.1).expect("the teacher persona");
+    let teacher_membership = r
+        .personas
+        .iter()
+        .find(|p| p.0 == "teacher")
+        .map(|p| p.1)
+        .expect("the teacher persona");
     let administrator = r.administrator;
 
     // The settings: the defaults the trigger wrote, stated; and the cover coordinator, from the start of term.
@@ -534,8 +684,17 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             .filter(|c| c.register == registers.len() && c.outcome == "accepted")
             .map(|c| reg.marks[c.mark].id)
             .collect();
-        let m_sources: Vec<&str> =
-            reg.marks.iter().map(|m| if scanned.contains(&m.id) { "check_in_card" } else { "teacher" }).collect();
+        let m_sources: Vec<&str> = reg
+            .marks
+            .iter()
+            .map(|m| {
+                if scanned.contains(&m.id) {
+                    "check_in_card"
+                } else {
+                    "teacher"
+                }
+            })
+            .collect();
         tx.execute(
             "INSERT INTO public.attendance_marks (id, school_id, register_id, student_id, mark, marked_by, marked_at, received_at, batch_id, source) \
              SELECT m.id, $1, $2, m.student, m.mark::text::public.attendance_mark, $3, $4::text::timestamptz, $5::text::timestamptz, $6, \
@@ -544,7 +703,8 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             &[&SCHOOL, &reg.id, &by, &reg.created_at, &reg.submitted_at, &reg.batch, &m_ids, &m_students, &m_marks, &m_sources],
         )
         .await?;
-        tx.execute("SELECT app.lock_session($1, true)", &[&session]).await?;
+        tx.execute("SELECT app.lock_session($1, true)", &[&session])
+            .await?;
         let roster = i16::try_from(reg.marks.len()).map_err(|_| "a roster over 32,000 pupils")?;
         tx.execute(
             "UPDATE public.registers SET status = 'submitted', revision = 2, roster_size = $3, submitted_at = $4::text::timestamptz, \
@@ -557,9 +717,19 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     }
 
     // The receipts of the last two submissions of last week.
-    for (reg, (session, _)) in d.registers.iter().zip(&registers).take(d.story_registers).rev().take(2) {
+    for (reg, (session, _)) in d
+        .registers
+        .iter()
+        .zip(&registers)
+        .take(d.story_registers)
+        .rev()
+        .take(2)
+    {
         let hash = digest(&format!("demo-batch-{}", reg.batch));
-        let response = format!("{{\"revision\": 2, \"applied\": {}, \"submitted\": true, \"replayed\": false}}", reg.marks.len());
+        let response = format!(
+            "{{\"revision\": 2, \"applied\": {}, \"submitted\": true, \"replayed\": false}}",
+            reg.marks.len()
+        );
         tx.execute(
             "INSERT INTO public.register_syncs (school_id, batch_id, session_id, kind, request_hash, response, received_at, received_by) \
              VALUES ($1, $2, $3, 'marks', $4, $5::text::jsonb, $6::text::timestamptz, $7)",

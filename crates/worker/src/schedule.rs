@@ -187,7 +187,9 @@ fn timetable_catch_up(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
 fn register_syncs_purge(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     Box::pin(async move {
         let removed = jobs::purge_register_syncs(&ctx.db, ctx.now_ms).await?;
-        Ok(format!("purged {removed} expired register sync receipts and check-in attempts"))
+        Ok(format!(
+            "purged {removed} expired register sync receipts and check-in attempts"
+        ))
     })
 }
 
@@ -200,11 +202,20 @@ fn outbox_sweep(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
         let done = jobs::outbox_sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await;
         match (inbox, done) {
             (Ok(inbox), Ok(done)) => {
-                let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
-                Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs{beyond}", done.schools, done.resent, done.messages))
+                let beyond = if done.exhausted > 0 {
+                    format!(", {} rows beyond their attempts", done.exhausted)
+                } else {
+                    String::new()
+                };
+                Ok(format!(
+                    "swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs{beyond}",
+                    done.schools, done.resent, done.messages
+                ))
             }
             (Err(e), Ok(_)) | (Ok(_), Err(e)) => Err(e),
-            (Err(inbox_err), Err(outbox_err)) => Err(JobError(format!("inbox: {inbox_err}; outbox: {outbox_err}"))),
+            (Err(inbox_err), Err(outbox_err)) => Err(JobError(format!(
+                "inbox: {inbox_err}; outbox: {outbox_err}"
+            ))),
         }
     })
 }
@@ -251,7 +262,10 @@ mod tests {
             .filter(|&(h, m)| is_daily_tick(at(h, m)))
             .collect();
         assert_eq!(daily, vec![(2, 0)]);
-        assert!(is_daily_tick(at(2, 9)), "a tick that runs a few minutes late is still the 02:00 one");
+        assert!(
+            is_daily_tick(at(2, 9)),
+            "a tick that runs a few minutes late is still the 02:00 one"
+        );
         assert!(!is_daily_tick(at(1, 59)));
         assert!(!is_daily_tick(at(2, 10)));
         // The same on another day.
@@ -283,20 +297,41 @@ mod tests {
             expected.push(("demo.erase_expired", Cadence::EveryTick));
         }
         assert_eq!(names, expected);
-        let every_tick = expected.iter().filter(|(_, c)| *c == Cadence::EveryTick).count();
-        assert_eq!(due(&JOBS, at(3, 0)).count(), every_tick, "no daily job on an ordinary tick");
+        let every_tick = expected
+            .iter()
+            .filter(|(_, c)| *c == Cadence::EveryTick)
+            .count();
+        assert_eq!(
+            due(&JOBS, at(3, 0)).count(),
+            every_tick,
+            "no daily job on an ordinary tick"
+        );
         assert_eq!(due(&JOBS, at(2, 0)).count(), expected.len());
-        assert!(due(&JOBS, at(2, 0)).any(|j| j.name == "import_purge"), "the purge runs in the 02:00 UTC tick");
+        assert!(
+            due(&JOBS, at(2, 0)).any(|j| j.name == "import_purge"),
+            "the purge runs in the 02:00 UTC tick"
+        );
         // Feature 004: the sweep runs on every tick, in the table, with no trigger of its own.
-        assert!(due(&JOBS, at(3, 0)).any(|j| j.name == "outbox_sweep"), "the sweep runs on every tick");
+        assert!(
+            due(&JOBS, at(3, 0)).any(|j| j.name == "outbox_sweep"),
+            "the sweep runs on every tick"
+        );
         assert!(due(&JOBS, at(2, 0)).any(|j| j.name == "outbox_sweep"));
     }
 
     #[test]
     fn every_tick_jobs_run_on_each_tick_and_daily_ones_once() {
         let table = [
-            Job { name: "sweep", cadence: Cadence::EveryTick, run: noop },
-            Job { name: "daily", cadence: Cadence::Daily, run: noop },
+            Job {
+                name: "sweep",
+                cadence: Cadence::EveryTick,
+                run: noop,
+            },
+            Job {
+                name: "daily",
+                cadence: Cadence::Daily,
+                run: noop,
+            },
         ];
         let names = |t| due(&table, t).map(|j| j.name).collect::<Vec<_>>();
         assert_eq!(names(at(5, 30)), vec!["sweep"]);
@@ -306,8 +341,16 @@ mod tests {
     #[tokio::test]
     async fn a_failing_job_does_not_stop_the_others() {
         let table = [
-            Job { name: "first", cadence: Cadence::EveryTick, run: boom },
-            Job { name: "second", cadence: Cadence::EveryTick, run: noop },
+            Job {
+                name: "first",
+                cadence: Cadence::EveryTick,
+                run: boom,
+            },
+            Job {
+                name: "second",
+                cadence: Cadence::EveryTick,
+                run: noop,
+            },
         ];
         // No job here touches the database, so a handle that cannot connect is enough.
         let db = Db::single(|| Box::pin(async { Err(db::Error::Data("unused".into())) }));

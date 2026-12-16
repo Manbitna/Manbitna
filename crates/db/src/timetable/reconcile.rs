@@ -96,7 +96,11 @@ impl std::ops::AddAssign for Counts {
 
 /// Reconciles the sessions of `[from, to)` with `app.desired_sessions`, in the caller's transaction (a
 /// request's or a job's school). Idempotent: running it again changes nothing.
-pub async fn reconcile_window(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) -> Result<Counts> {
+pub async fn reconcile_window(
+    tx: &impl GenericClient,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Counts> {
     let rows = tx
         .query_typed(
             concat!(
@@ -131,7 +135,12 @@ pub async fn reconcile_window(tx: &impl GenericClient, from: NaiveDate, to: Naiv
         )
         .await?;
     let r = &rows[0];
-    Ok(Counts { created: r.try_get(0)?, updated: r.try_get(1)?, withdrawn: r.try_get(2)?, cancelled: r.try_get(3)? })
+    Ok(Counts {
+        created: r.try_get(0)?,
+        updated: r.try_get(1)?,
+        withdrawn: r.try_get(2)?,
+        cancelled: r.try_get(3)?,
+    })
 }
 
 /// What reconciling `[from, to)` would do, without doing it (the publish preview, research R9).
@@ -168,7 +177,12 @@ pub async fn dry_run(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) ->
         .await?;
     let r = &rows[0];
     Ok(DryRun {
-        counts: Counts { created: r.try_get(0)?, updated: r.try_get(1)?, withdrawn: r.try_get(2)?, cancelled: r.try_get(3)? },
+        counts: Counts {
+            created: r.try_get(0)?,
+            updated: r.try_get(1)?,
+            withdrawn: r.try_get(2)?,
+            cancelled: r.try_get(3)?,
+        },
         kept_one_offs: r.try_get(4)?,
         orphaned_one_offs: r.try_get(5)?,
     })
@@ -176,7 +190,10 @@ pub async fn dry_run(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) ->
 
 /// The exclusive end of the furthest term of the school that has groups (not archived) and ends after
 /// `from`: the range a catch-up reconciles. `None` when no such term exists.
-pub async fn furthest_term_end(tx: &impl GenericClient, from: NaiveDate) -> Result<Option<NaiveDate>> {
+pub async fn furthest_term_end(
+    tx: &impl GenericClient,
+    from: NaiveDate,
+) -> Result<Option<NaiveDate>> {
     let rows = tx
         .query_typed(
             "SELECT max(g.active_until) FROM groups g \

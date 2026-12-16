@@ -16,13 +16,13 @@ use domain::{Action, Resource, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
-use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
+use crate::school_host::school_path;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
 use crate::web::students::common::{chrome, home_path};
@@ -76,10 +76,15 @@ struct SettingsPage {
 }
 
 fn progress_settings_href(actor: &db::context::Actor) -> String {
-    school_path(&actor.school.slug, format_args!("/{}/office/progress-settings", actor.role.as_str()))
+    school_path(
+        &actor.school.slug,
+        format_args!("/{}/office/progress-settings", actor.role.as_str()),
+    )
 }
 
-async fn load_staff_memberships(tx: &impl db::tokio_postgres::GenericClient) -> db::Result<Vec<(Uuid, String)>> {
+async fn load_staff_memberships(
+    tx: &impl db::tokio_postgres::GenericClient,
+) -> db::Result<Vec<(Uuid, String)>> {
     let rows = tx
         .query_typed(
             "SELECT m.id, coalesce(nullif(btrim(p.name_ar), ''), p.name_latin, ''), m.role::text \
@@ -110,11 +115,15 @@ async fn build_page(
     problem: Option<String>,
     coordinator_reason: String,
 ) -> Result<SettingsPage, Problem> {
-    let stored = attendance_settings::get(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let stored = attendance_settings::get(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let coord = attendance_settings::current_coordinator(&req.tx, today)
         .await
         .map_err(|e| auth.internal(e))?;
-    let staff = load_staff_memberships(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let staff = load_staff_memberships(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("attendance-settings-title");
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
@@ -136,7 +145,10 @@ async fn build_page(
                 .filter(|x| !x.trim().is_empty())
                 .or(c.name_latin.as_deref())
                 .unwrap_or_default();
-            tr.t_args("attendance-settings-coordinator-current", &Args::new().str("name", name))
+            tr.t_args(
+                "attendance-settings-coordinator-current",
+                &Args::new().str("name", name),
+            )
         }
         None => tr.t("attendance-settings-coordinator-none"),
     };
@@ -148,7 +160,10 @@ async fn build_page(
             selected: current_coord_id == Some(id),
         })
         .collect();
-    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
+    let root = school_path(
+        &req.actor.school.slug,
+        format_args!("/{}", req.actor.role.as_str()),
+    );
     Ok(SettingsPage {
         layout,
         tr,
@@ -198,11 +213,20 @@ async fn show(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(&req, Action::ManageAttendanceSettings, &Resource::School(req.actor.school_id), today).await {
+    if !allow_action(
+        &req,
+        Action::ManageAttendanceSettings,
+        &Resource::School(req.actor.school_id),
+        today,
+    )
+    .await
+    {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let tr = crate::page::translator_for_actor(&req.actor);
-    let notice = query.get("saved").map(|_| tr.t("attendance-settings-saved"));
+    let notice = query
+        .get("saved")
+        .map(|_| tr.t("attendance-settings-saved"));
     let page = build_page(&req, &auth, today, notice, None, String::new()).await?;
     Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
 }
@@ -217,12 +241,22 @@ async fn save(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(&req, Action::ManageAttendanceSettings, &Resource::School(req.actor.school_id), today).await {
+    if !allow_action(
+        &req,
+        Action::ManageAttendanceSettings,
+        &Resource::School(req.actor.school_id),
+        today,
+    )
+    .await
+    {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let form = Form::parse(&body);
     let tr = crate::page::translator_for_actor(&req.actor);
-    let reason = form.get("coordinator_change_reason").unwrap_or("").to_string();
+    let reason = form
+        .get("coordinator_change_reason")
+        .unwrap_or("")
+        .to_string();
 
     let parse_result = (|| -> Result<AttendanceSettings, String> {
         let release_policy = form
@@ -263,8 +297,8 @@ async fn save(
                 pairs.push((key, v));
             }
         }
-        let mark_labels = MarkLabels::from_pairs(pairs)
-            .map_err(|_| tr.t("attendance-labels-error-length"))?;
+        let mark_labels =
+            MarkLabels::from_pairs(pairs).map_err(|_| tr.t("attendance-labels-error-length"))?;
         Ok(AttendanceSettings {
             release_policy,
             correction_window_teaching_days: window,
@@ -282,7 +316,11 @@ async fn save(
         Ok(s) => s,
         Err(msg) => {
             let page = build_page(&req, &auth, today, None, Some(msg), reason).await?;
-            return Ok(private_no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &headers)?));
+            return Ok(private_no_store(render(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &page,
+                &headers,
+            )?));
         }
     };
 
@@ -292,16 +330,25 @@ async fn save(
             _ => tr.t("problem-forbidden"),
         };
         let page = build_page(&req, &auth, today, None, Some(msg), reason).await?;
-        return Ok(private_no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &headers)?));
+        return Ok(private_no_store(render(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            &page,
+            &headers,
+        )?));
     }
 
-    let coord_raw = form.get("cover_coordinator_membership_id").unwrap_or("").trim();
+    let coord_raw = form
+        .get("cover_coordinator_membership_id")
+        .unwrap_or("")
+        .trim();
     let existing = attendance_settings::current_coordinator(&req.tx, today)
         .await
         .map_err(|e| auth.internal(e))?;
     let coord_res = if coord_raw.is_empty() {
         if existing.is_some() {
-            attendance_settings::end_coordinator(&req, today, &reason).await.map(|_| ())
+            attendance_settings::end_coordinator(&req, today, &reason)
+                .await
+                .map(|_| ())
         } else {
             Ok(())
         }
@@ -331,10 +378,19 @@ async fn save(
             _ => tr.t("problem-validation-failed"),
         };
         let page = build_page(&req, &auth, today, None, Some(msg), reason).await?;
-        return Ok(private_no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &headers)?));
+        return Ok(private_no_store(render(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            &page,
+            &headers,
+        )?));
     }
 
-    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
+    let root = school_path(
+        &req.actor.school.slug,
+        format_args!("/{}", req.actor.role.as_str()),
+    );
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(private_no_store(see_other(&format!("{root}/admin/attendance-settings?saved=1"))))
+    Ok(private_no_store(see_other(&format!(
+        "{root}/admin/attendance-settings?saved=1"
+    ))))
 }

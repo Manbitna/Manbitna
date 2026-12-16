@@ -229,7 +229,14 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
     let window = CONTRACTS_WINDOW_DAYS;
     let rows = req
         .tx
-        .query_typed(&sql(), &[(&today, Type::DATE), (&now, Type::TIMESTAMPTZ), (&window, Type::INT4)])
+        .query_typed(
+            &sql(),
+            &[
+                (&today, Type::DATE),
+                (&now, Type::TIMESTAMPTZ),
+                (&window, Type::INT4),
+            ],
+        )
         .await?;
     let r = &rows[0];
     let oldest: Option<Value> = r.try_get(1)?;
@@ -237,14 +244,32 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
     Ok(OfficeHome {
         outstanding: r.try_get(0)?,
         oldest_outstanding: oldest.and_then(|v| {
-            Some(RegisterRef { group: text(&v, "group")?, date: date(&v, "date")?, start: text(&v, "start")?, end: text(&v, "end")?, session_id: text(&v, "session")?.parse().ok()? })
+            Some(RegisterRef {
+                group: text(&v, "group")?,
+                date: date(&v, "date")?,
+                start: text(&v, "start")?,
+                end: text(&v, "end")?,
+                session_id: text(&v, "session")?.parse().ok()?,
+            })
         }),
         applicants: r.try_get(2)?,
         applicant_names: list(r.try_get(3)?, |v| v.as_str().map(str::to_string))?,
         applicants_unverified: r.try_get(4)?,
         uncovered: r.try_get(5)?,
-        first_uncovered: first_uncovered.and_then(|v| Some(SessionRef { group: text(&v, "group")?, start: text(&v, "start")?, end: text(&v, "end")? })),
-        marks: TodayMarks { present: r.try_get(6)?, absent: r.try_get(7)?, late: r.try_get(8)?, excused: r.try_get(9)?, expected: r.try_get(10)? },
+        first_uncovered: first_uncovered.and_then(|v| {
+            Some(SessionRef {
+                group: text(&v, "group")?,
+                start: text(&v, "start")?,
+                end: text(&v, "end")?,
+            })
+        }),
+        marks: TodayMarks {
+            present: r.try_get(6)?,
+            absent: r.try_get(7)?,
+            late: r.try_get(8)?,
+            excused: r.try_get(9)?,
+            expected: r.try_get(10)?,
+        },
         reach: NoticeReach::from_row(r, 11)?,
         contracts: list(r.try_get(17)?, |v| {
             Some(ContractEnd {
@@ -258,7 +283,14 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
         done: r.try_get(19)?,
         done_groups: list(r.try_get(20)?, |v| v.as_str().map(str::to_string))?,
         upcoming: list(r.try_get(21)?, |v| {
-            Some(DaySession { id: text(v, "id")?.parse().ok()?, start: text(v, "start")?, end: text(v, "end")?, group: text(v, "group")?, room: text(v, "room"), teacher: text(v, "teacher") })
+            Some(DaySession {
+                id: text(v, "id")?.parse().ok()?,
+                start: text(v, "start")?,
+                end: text(v, "end")?,
+                group: text(v, "group")?,
+                room: text(v, "room"),
+                teacher: text(v, "teacher"),
+            })
         })?,
         upcoming_total: r.try_get(22)?,
         groups: list(r.try_get(23)?, |v| {
@@ -275,7 +307,14 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
         seats_total: r.try_get(26)?,
         groups_full: r.try_get(27)?,
         day: list(r.try_get(29)?, |v| {
-            Some(DaySession { id: text(v, "id")?.parse().ok()?, start: text(v, "start")?, end: text(v, "end")?, group: text(v, "group")?, room: text(v, "room"), teacher: text(v, "teacher") })
+            Some(DaySession {
+                id: text(v, "id")?.parse().ok()?,
+                start: text(v, "start")?,
+                end: text(v, "end")?,
+                group: text(v, "group")?,
+                room: text(v, "room"),
+                teacher: text(v, "teacher"),
+            })
         })?,
         day_total: r.try_get(30)?,
     })

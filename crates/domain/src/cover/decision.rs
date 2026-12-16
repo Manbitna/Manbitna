@@ -24,7 +24,10 @@ pub struct ValidatedDecision {
     pub override_reason: Option<String>,
 }
 
-pub fn check_expected_decision(expected: Option<Uuid>, current: Option<Uuid>) -> Result<(), CoverError> {
+pub fn check_expected_decision(
+    expected: Option<Uuid>,
+    current: Option<Uuid>,
+) -> Result<(), CoverError> {
     if expected == current {
         Ok(())
     } else {
@@ -90,7 +93,9 @@ pub fn validate_decision(
                     let r = require_reason(override_reason, CoverError::OverrideReasonRequired)?;
                     (flags.clone(), Some(r))
                 }
-                Some(Eligibility::Blocked(_)) | None => return Err(CoverError::SubstituteUnavailable),
+                Some(Eligibility::Blocked(_)) | None => {
+                    return Err(CoverError::SubstituteUnavailable);
+                }
             }
         }
         DecisionKind::Cancelled | DecisionKind::Uncovered => (Vec::new(), None),

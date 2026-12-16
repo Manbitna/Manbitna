@@ -25,7 +25,9 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::staff::{self, LoadError};
 use crate::ui::{Detail as Fact, HeaderAction};
-use crate::web::office::staff::{AssignmentView, ContactView, assignment_views, contact_view, facts, window_lines};
+use crate::web::office::staff::{
+    AssignmentView, ContactView, assignment_views, contact_view, facts, window_lines,
+};
 use crate::web::students::common::{allow, chrome};
 use crate::web::{no_store, render};
 
@@ -51,7 +53,11 @@ struct MePage {
     contact: Option<ContactView>,
 }
 
-async fn me(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn me(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
     // Only the teacher's own context has "my record"; the office reads the directory instead.
     if params.get("role").and_then(|r| Role::parse(r)) != Some(Role::Teacher) {
         return Err(auth.problem(ProblemCode::NotFound));
@@ -70,8 +76,13 @@ async fn me(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(d
     let fmt = SchoolFormat::new(&actor.school, tr);
     let order = domain::calendar::week_order(&actor.school.weekend_days, &[1, 2, 3, 4, 5, 6, 7]);
     let page = MePage {
-        photo: crate::profile_photos::photo_url(&req, crate::profile_photos::Subject::Staff(detail.row.id), detail.row.person_id)
-            .await.map_err(|e| auth.internal(e))?,
+        photo: crate::profile_photos::photo_url(
+            &req,
+            crate::profile_photos::Subject::Staff(detail.row.id),
+            detail.row.person_id,
+        )
+        .await
+        .map_err(|e| auth.internal(e))?,
         photo_name: detail.row.name(),
         layout,
         tr,

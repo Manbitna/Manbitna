@@ -20,5 +20,10 @@ pub mod students;
 
 /// The routes of the student API, mounted by [`super::routes`].
 pub fn routes() -> Router<Config> {
-    Router::new().merge(students::routes()).merge(guardians::routes()).merge(links::routes()).merge(imports::routes()).merge(duplicates::routes())
+    Router::new()
+        .merge(students::routes())
+        .merge(guardians::routes())
+        .merge(links::routes())
+        .merge(imports::routes())
+        .merge(duplicates::routes())
 }

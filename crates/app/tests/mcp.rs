@@ -6,11 +6,14 @@
 
 use std::sync::Arc;
 
-use access_tests::seed::ids;
 use access_tests::TestDb;
+use access_tests::seed::ids;
 use app::auth::{SESSION_COOKIE, Token};
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
-use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
+use app::mail::{
+    DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota,
+    render_invitation,
+};
 use app::school_host::WebOrigin;
 use app::services::{Inline, MemoryLogoStore, Services, Settings, Unlimited};
 use app::{Config, router, router_for_origin};
@@ -44,11 +47,18 @@ impl Source for TestSource {
 struct InlineQueue(DevMailer);
 
 impl EmailQueue for InlineQueue {
-    fn enqueue<'a>(&'a self, m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn enqueue<'a>(
+        &'a self,
+        m: &'a QueuedInvitation,
+        _delay: u32,
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async move {
             let email = render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string()))
                 .map_err(|e| QueueError(e.to_string()))?;
-            self.0.send(&email).await.map_err(|e| QueueError(e.to_string()))
+            self.0
+                .send(&email)
+                .await
+                .map_err(|e| QueueError(e.to_string()))
         })
     }
 }
@@ -88,7 +98,10 @@ impl Site {
         let account_id: Uuid = self
             .db
             .owner
-            .query_one("SELECT account_id FROM memberships WHERE id = $1", &[&membership_id])
+            .query_one(
+                "SELECT account_id FROM memberships WHERE id = $1",
+                &[&membership_id],
+            )
             .await
             .unwrap()
             .get(0);
@@ -111,7 +124,8 @@ impl Site {
         let body = if bytes.is_empty() {
             Value::Null
         } else {
-            serde_json::from_slice(&bytes).unwrap_or_else(|_| json!({ "raw": String::from_utf8_lossy(&bytes) }))
+            serde_json::from_slice(&bytes)
+                .unwrap_or_else(|_| json!({ "raw": String::from_utf8_lossy(&bytes) }))
         };
         (status, body)
     }
@@ -134,11 +148,23 @@ async fn director_mcp_end_to_end_parity_isolation_and_live_revocation() {
 
     // Unauthenticated /mcp -> 401; GET /mcp -> 405.
     let (st, _) = s
-        .send(Request::builder().method(Method::POST).uri("/mcp").body(Body::empty()).unwrap())
+        .send(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/mcp")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
     let (st, _) = s
-        .send(Request::builder().method(Method::GET).uri("/mcp").body(Body::empty()).unwrap())
+        .send(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/mcp")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await;
     assert_eq!(st, StatusCode::METHOD_NOT_ALLOWED);
 
@@ -204,12 +230,18 @@ async fn director_mcp_end_to_end_parity_isolation_and_live_revocation() {
     assert_eq!(init["result"]["serverInfo"]["name"], "manbitna");
 
     let (st, _) = s
-        .mcp(&pat, json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))
+        .mcp(
+            &pat,
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+        )
         .await;
     assert_eq!(st, StatusCode::ACCEPTED);
 
     let (st, tools) = s
-        .mcp(&pat, json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }))
+        .mcp(
+            &pat,
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
+        )
         .await;
     assert_eq!(st, StatusCode::OK);
     assert!(tools["result"]["tools"].as_array().unwrap().len() >= 150);
@@ -227,7 +259,10 @@ async fn director_mcp_end_to_end_parity_isolation_and_live_revocation() {
         .await;
     assert_eq!(st, StatusCode::OK);
     let ctx_text = res_read["result"]["contents"][0]["text"].as_str().unwrap();
-    assert!(ctx_text.contains("sidr"), "context resource should belong to Sidr: {ctx_text}");
+    assert!(
+        ctx_text.contains("sidr"),
+        "context resource should belong to Sidr: {ctx_text}"
+    );
 
     // 2. Call tools across core director domains.
     for (idx, (tool, args)) in [
@@ -265,13 +300,15 @@ async fn director_mcp_end_to_end_parity_isolation_and_live_revocation() {
     }
 
     // 3. Cross-tenant negative test: Sidr director cannot read Nour's student.
-    let nour_student_id: Uuid = s
-        .db
-        .owner
-        .query_one("SELECT id FROM students WHERE school_id = $1 LIMIT 1", &[&ids::NOUR])
-        .await
-        .unwrap()
-        .get(0);
+    let nour_student_id: Uuid =
+        s.db.owner
+            .query_one(
+                "SELECT id FROM students WHERE school_id = $1 LIMIT 1",
+                &[&ids::NOUR],
+            )
+            .await
+            .unwrap()
+            .get(0);
     let (st, cross) = s
         .mcp(
             &pat,
@@ -284,7 +321,11 @@ async fn director_mcp_end_to_end_parity_isolation_and_live_revocation() {
         )
         .await;
     assert_eq!(st, StatusCode::OK);
-    assert_eq!(cross["result"]["isError"], json!(true), "cross-school read must fail: {cross}");
+    assert_eq!(
+        cross["result"]["isError"],
+        json!(true),
+        "cross-school read must fail: {cross}"
+    );
 
     // 4. Live permission revocation: revoking `tuition` immediately blocks tuition tools.
     s.db
@@ -329,14 +370,19 @@ async fn director_mcp_end_to_end_parity_isolation_and_live_revocation() {
     assert_eq!(st, StatusCode::OK);
 
     let (st, _) = s
-        .mcp(&pat, json!({ "jsonrpc": "2.0", "id": 99, "method": "ping" }))
+        .mcp(
+            &pat,
+            json!({ "jsonrpc": "2.0", "id": 99, "method": "ping" }),
+        )
         .await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn school_subdomain_allows_account_mcp_tokens_and_scoped_mcp_endpoint() {
-    let Some(db) = TestDb::start().await else { return };
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
     let db = Arc::new(db);
     let mailer = DevMailer::new(|_| {});
     let origin = WebOrigin::production("https://manbitna.com", true).unwrap();
@@ -399,9 +445,18 @@ async fn school_subdomain_allows_account_mcp_tokens_and_scoped_mcp_endpoint() {
         )
         .await
         .unwrap();
-    assert_eq!(resp.status(), StatusCode::CREATED, "POST /account/mcp-tokens on school subdomain");
+    assert_eq!(
+        resp.status(),
+        StatusCode::CREATED,
+        "POST /account/mcp-tokens on school subdomain"
+    );
     let html = String::from_utf8(
-        resp.into_body().collect().await.unwrap().to_bytes().to_vec(),
+        resp.into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .to_vec(),
     )
     .unwrap();
     let marker = "data-testid=\"mcp-token-value\">";
@@ -463,7 +518,9 @@ async fn school_subdomain_allows_account_mcp_tokens_and_scoped_mcp_endpoint() {
         .oneshot(
             Request::builder()
                 .method(Method::POST)
-                .uri(format!("https://sidr.manbitna.com/account/mcp-tokens/{token_id}/revoke"))
+                .uri(format!(
+                    "https://sidr.manbitna.com/account/mcp-tokens/{token_id}/revoke"
+                ))
                 .header("host", "sidr.manbitna.com")
                 .header("sec-fetch-site", "same-origin")
                 .header("cookie", format!("{SESSION_COOKIE}={}", web_token.encode()))

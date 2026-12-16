@@ -19,7 +19,6 @@ use domain::attendance::{Mark, RegisterState, Scope, remaining_unmarked};
 use i18n::Translator;
 use uuid::Uuid;
 
-use crate::school_host::school_path;
 use crate::Config;
 use crate::api::registers::{
     correction_result_json, map_register_refusal, parse_correction_request, parse_sync_request,
@@ -33,6 +32,7 @@ use crate::http::{Db, Problem, ProblemCode, is_json_request, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
+use crate::school_host::school_path;
 use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{
     attendance_words, mark_label, now_utc, private_no_store, school_today,
@@ -45,11 +45,20 @@ const OFFLINE_AT: &str = "x-mb-register-offline-at";
 const OFFLINE_UNTIL: &str = "x-mb-register-offline-until";
 
 pub(crate) fn register_scope(actor: &db::context::Actor) -> String {
-    format!("{}:{}:{}", actor.account_id, actor.school_id, actor.membership_id)
+    format!(
+        "{}:{}:{}",
+        actor.account_id, actor.school_id, actor.membership_id
+    )
 }
 
-fn check_queue_scope(headers: &HeaderMap, auth: &Auth, actor: &db::context::Actor) -> Result<(), Problem> {
-    if headers.get(REGISTER_SCOPE).and_then(|value| value.to_str().ok())
+fn check_queue_scope(
+    headers: &HeaderMap,
+    auth: &Auth,
+    actor: &db::context::Actor,
+) -> Result<(), Problem> {
+    if headers
+        .get(REGISTER_SCOPE)
+        .and_then(|value| value.to_str().ok())
         != Some(register_scope(actor).as_str())
     {
         let mut problem = auth.problem(ProblemCode::Forbidden);
@@ -66,10 +75,16 @@ async fn recheck_replay(
     now: DateTime<Utc>,
 ) -> Result<(), Problem> {
     // A receipt predates any change to the teacher's assignment. It is not a read grant.
-    registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
-        .await
-        .map(|_| ())
-        .map_err(|refusal| map_register_refusal(refusal, auth))
+    registers::get_register(
+        &req.tx,
+        req.actor.membership_id,
+        req.actor.role,
+        session_id,
+        now,
+    )
+    .await
+    .map(|_| ())
+    .map_err(|refusal| map_register_refusal(refusal, auth))
 }
 
 fn cacheable_register(
@@ -78,7 +93,9 @@ fn cacheable_register(
     checked_at: DateTime<Utc>,
     expires_at: DateTime<Utc>,
 ) -> Response {
-    if expires_at > checked_at && let Ok(value) = HeaderValue::from_str(scope) {
+    if expires_at > checked_at
+        && let Ok(value) = HeaderValue::from_str(scope)
+    {
         let headers = response.headers_mut();
         headers.insert(REGISTER_SCOPE, value);
         headers.insert(OFFLINE_AT, checked_at.timestamp_millis().into());
@@ -97,17 +114,33 @@ pub(crate) struct CorrectionFeedback {
 
 impl CorrectionFeedback {
     pub(crate) fn replacement_for(&self, student_id: &str) -> &str {
-        if self.student_id == student_id { &self.replacement } else { "" }
+        if self.student_id == student_id {
+            &self.replacement
+        } else {
+            ""
+        }
     }
 }
 
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/registers", get(list_mine))
-        .route("/s/{slug}/{role}/sessions/{sessionId}/register/sync", post(sync_island))
-        .route("/s/{slug}/{role}/sessions/{sessionId}/register/mark-remaining", post(mark_remaining_nojs))
-        .route("/s/{slug}/{role}/sessions/{sessionId}/register/clear", post(clear_nojs))
-        .route("/s/{slug}/{role}/sessions/{sessionId}/register/corrections", post(corrections))
+        .route(
+            "/s/{slug}/{role}/sessions/{sessionId}/register/sync",
+            post(sync_island),
+        )
+        .route(
+            "/s/{slug}/{role}/sessions/{sessionId}/register/mark-remaining",
+            post(mark_remaining_nojs),
+        )
+        .route(
+            "/s/{slug}/{role}/sessions/{sessionId}/register/clear",
+            post(clear_nojs),
+        )
+        .route(
+            "/s/{slug}/{role}/sessions/{sessionId}/register/corrections",
+            post(corrections),
+        )
 }
 
 struct MyRegRow {
@@ -224,20 +257,33 @@ pub(crate) fn ordered<T>(mut rows: Vec<T>, mark: impl Fn(&T) -> Option<&str>) ->
 
 /// The progress card: counts per state and one cell per pupil, present first then absent, late,
 /// excused and unmarked (as the bar of the reference). `rest_template` keeps `{n}` for register.js.
-fn progress(roster: &[PupilRow], words: &crate::ui::AttendanceWords, fmt: &SchoolFormat, tr: Translator) -> Progress {
+fn progress(
+    roster: &[PupilRow],
+    words: &crate::ui::AttendanceWords,
+    fmt: &SchoolFormat,
+    tr: Translator,
+) -> Progress {
     let marks: Vec<&str> = roster.iter().map(|p| p.mark.as_str()).collect();
     progress_of(&marks, words, fmt, tr)
 }
 
 /// The same card from the marks alone (the office register shares it).
-pub(crate) fn progress_of(marks: &[&str], words: &crate::ui::AttendanceWords, fmt: &SchoolFormat, tr: Translator) -> Progress {
+pub(crate) fn progress_of(
+    marks: &[&str],
+    words: &crate::ui::AttendanceWords,
+    fmt: &SchoolFormat,
+    tr: Translator,
+) -> Progress {
     let count = |k: &str| marks.iter().filter(|m| **m == k).count();
     let kinds = ["present", "absent", "late", "excused"];
     let marked: usize = kinds.iter().map(|k| count(k)).sum();
     let total = marks.len();
     let rest = total - marked;
     let n = |v: usize| fmt.digits(&v.to_string());
-    let mut cells: Vec<String> = kinds.iter().flat_map(|k| std::iter::repeat_n(k.to_string(), count(k))).collect();
+    let mut cells: Vec<String> = kinds
+        .iter()
+        .flat_map(|k| std::iter::repeat_n(k.to_string(), count(k)))
+        .collect();
     cells.extend(std::iter::repeat_n(String::new(), rest));
     let word = |k: &str| match k {
         "present" => words.present.clone(),
@@ -247,16 +293,41 @@ pub(crate) fn progress_of(marks: &[&str], words: &crate::ui::AttendanceWords, fm
     };
     Progress {
         marked: n(marked),
-        of_total: tr.t_args("register-progress-of", &i18n::Args::new().str("total", n(total))),
-        rest: if rest > 0 { tr.t_args("register-progress-rest", &i18n::Args::new().str("count", n(rest))) } else { tr.t("register-progress-done") },
-        rest_template: tr.t_args("register-progress-rest", &i18n::Args::new().str("count", "{n}")),
+        of_total: tr.t_args(
+            "register-progress-of",
+            &i18n::Args::new().str("total", n(total)),
+        ),
+        rest: if rest > 0 {
+            tr.t_args(
+                "register-progress-rest",
+                &i18n::Args::new().str("count", n(rest)),
+            )
+        } else {
+            tr.t("register-progress-done")
+        },
+        rest_template: tr.t_args(
+            "register-progress-rest",
+            &i18n::Args::new().str("count", "{n}"),
+        ),
         done_text: tr.t("register-progress-done"),
         cells,
-        counts: kinds.iter().map(|k| crate::ui::Stat { kind: (*k).into(), label: word(k), value: n(count(k)) }).collect(),
+        counts: kinds
+            .iter()
+            .map(|k| crate::ui::Stat {
+                kind: (*k).into(),
+                label: word(k),
+                value: n(count(k)),
+            })
+            .collect(),
         unmarked: rest,
         unmarked_text: n(rest),
         marked_count: marked,
-        foot_info: tr.t_args("register-progress-marked", &i18n::Args::new().str("marked", n(marked)).str("total", n(total))),
+        foot_info: tr.t_args(
+            "register-progress-marked",
+            &i18n::Args::new()
+                .str("marked", n(marked))
+                .str("total", n(total)),
+        ),
     }
 }
 
@@ -299,9 +370,15 @@ async fn list_mine(
     let title = tr.t("register-my-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let raw = registers::list_mine(&req.tx, req.actor.person_id, today, today + Duration::days(3), now)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let raw = registers::list_mine(
+        &req.tx,
+        req.actor.person_id,
+        today,
+        today + Duration::days(3),
+        now,
+    )
+    .await
+    .map_err(|e| auth.internal(e))?;
     let slug = &req.actor.school.slug;
     let items = raw
         .iter()
@@ -310,11 +387,18 @@ async fn list_mine(
             scope: i.scope.as_str().to_string(),
             scope_label: scope_label(tr, i.scope),
             date_label: fmt.date(i.session.session_date),
-            time_label: format!("{}-{}", i.session.start_time.format("%H:%M"), i.session.end_time.format("%H:%M")),
+            time_label: format!(
+                "{}-{}",
+                i.session.start_time.format("%H:%M"),
+                i.session.end_time.format("%H:%M")
+            ),
             cover: i.cover,
             status_label: tr.t(i.status.message_key()),
             chip_class: state_chip(i.status),
-            href: school_path(slug, format_args!("/teacher/sessions/{}/register", i.session.id)),
+            href: school_path(
+                slug,
+                format_args!("/teacher/sessions/{}/register", i.session.id),
+            ),
         })
         .collect();
     let page = MyRegistersPage {
@@ -331,14 +415,30 @@ async fn list_mine(
     Ok(if raw.iter().any(|item| item.cover) {
         private_no_store(response)
     } else {
-        cacheable_register(response, &register_scope(&req.actor), now, now + Duration::hours(72))
+        cacheable_register(
+            response,
+            &register_scope(&req.actor),
+            now,
+            now + Duration::hours(72),
+        )
     })
 }
 
 #[allow(clippy::too_many_arguments)]
 /// The register page of this caller's role, with the page it was opened from kept (027 FR-007).
-pub(crate) fn register_path(auth: &Auth, actor: &db::context::Actor, session_id: Uuid, query: &str) -> String {
-    let base = school_path(&actor.school.slug, format_args!("/{}/sessions/{session_id}/register{query}", actor.role.as_str()));
+pub(crate) fn register_path(
+    auth: &Auth,
+    actor: &db::context::Actor,
+    session_id: Uuid,
+    query: &str,
+) -> String {
+    let base = school_path(
+        &actor.school.slug,
+        format_args!(
+            "/{}/sessions/{session_id}/register{query}",
+            actor.role.as_str()
+        ),
+    );
     match auth.return_to(&actor.school.slug) {
         Some(r) => crate::page::with_return(&base, &r.href),
         None => base,
@@ -359,7 +459,17 @@ async fn render_register_page(
 ) -> Result<Response, Problem> {
     if req.actor.role.is_office() {
         return crate::web::office::attendance::registers::render_register_page(
-            req, auth, view, notice, problem, undo_ids, correction, corrected_id, status, headers, false,
+            req,
+            auth,
+            view,
+            notice,
+            problem,
+            undo_ids,
+            correction,
+            corrected_id,
+            status,
+            headers,
+            false,
         )
         .await;
     }
@@ -384,26 +494,48 @@ async fn render_register_page(
                 mark: m,
                 mark_label: ml,
                 corrected: e.corrected,
-                scanned: e.source.as_deref().is_some_and(|source| source.starts_with("check_in_")),
+                scanned: e
+                    .source
+                    .as_deref()
+                    .is_some_and(|source| source.starts_with("check_in_")),
             }
         })
         .collect();
     let roster = ordered(roster, |p| Some(p.mark.as_str()));
     let progress = progress(&roster, &words, &fmt, tr);
-    let weekday = tr.t(&format!("weekday-{}", chrono::Datelike::weekday(&view.session.session_date).number_from_monday()));
+    let weekday = tr.t(&format!(
+        "weekday-{}",
+        chrono::Datelike::weekday(&view.session.session_date).number_from_monday()
+    ));
     let mut chips = Vec::new();
     if let Some(room) = &view.session.room_name {
         chips.push(("school", room.clone()));
     }
-    chips.push(("clock", fmt.digits(&format!("{}–{}", view.session.start_time.format("%H:%M"), view.session.end_time.format("%H:%M")))));
-    chips.push(("users", tr.t_args("register-pupils", &i18n::Args::new().str("count", fmt.digits(&roster.len().to_string())))));
+    chips.push((
+        "clock",
+        fmt.digits(&format!(
+            "{}–{}",
+            view.session.start_time.format("%H:%M"),
+            view.session.end_time.format("%H:%M")
+        )),
+    ));
+    chips.push((
+        "users",
+        tr.t_args(
+            "register-pupils",
+            &i18n::Args::new().str("count", fmt.digits(&roster.len().to_string())),
+        ),
+    ));
     let (sync_state, sync_text) = match view.status {
         RegisterState::Untouched => ("idle", tr.t(view.status.message_key())),
         RegisterState::InProgress => ("sent", tr.t("register-draft-received")),
-        RegisterState::Submitted => ("submitted", view.submitted_at.map_or_else(
-            || tr.t("register-submitted-toast"),
-            |at| receipt_text(tr, &fmt, "register-final-received-at", at),
-        )),
+        RegisterState::Submitted => (
+            "submitted",
+            view.submitted_at.map_or_else(
+                || tr.t("register-submitted-toast"),
+                |at| receipt_text(tr, &fmt, "register-final-received-at", at),
+            ),
+        ),
     };
     let page = RegisterPage {
         layout,
@@ -413,9 +545,15 @@ async fn render_register_page(
         back_href: school_path(slug, "/teacher/registers"),
         session_id: sid.to_string(),
         sync_url: school_path(slug, format_args!("/teacher/sessions/{sid}/register/sync")),
-        corr_url: school_path(slug, format_args!("/teacher/sessions/{sid}/register/corrections")),
+        corr_url: school_path(
+            slug,
+            format_args!("/teacher/sessions/{sid}/register/corrections"),
+        ),
         submit_url: school_path(slug, format_args!("/teacher/sessions/{sid}/register")),
-        mark_remaining_url: school_path(slug, format_args!("/teacher/sessions/{sid}/register/mark-remaining")),
+        mark_remaining_url: school_path(
+            slug,
+            format_args!("/teacher/sessions/{sid}/register/mark-remaining"),
+        ),
         clear_url: school_path(slug, format_args!("/teacher/sessions/{sid}/register/clear")),
         revision: view.revision,
         status: view.status.as_str().to_string(),
@@ -435,7 +573,13 @@ async fn render_register_page(
         can_write: view.can.write,
         can_correct: view.can.correct,
         roster,
-        over: tr.t_args("register-over", &i18n::Args::new().str("date", format!("{weekday} {}", fmt.date(view.session.session_date)))),
+        over: tr.t_args(
+            "register-over",
+            &i18n::Args::new().str(
+                "date",
+                format!("{weekday} {}", fmt.date(view.session.session_date)),
+            ),
+        ),
         chips,
         progress,
         words,
@@ -444,19 +588,26 @@ async fn render_register_page(
         marked_hint: tr.t("register-marked-hint"),
         empty_text: tr.t("register-empty-roster"),
         group_href: school_path(slug, "/teacher/groups"),
-        scan_href: if view.can_scan_cards { crate::web::office::scan::session_href(&req.actor, sid) } else { String::new() },
+        scan_href: if view.can_scan_cards {
+            crate::web::office::scan::session_href(&req.actor, sid)
+        } else {
+            String::new()
+        },
         digits: req.actor.school.digit_system.clone(),
     };
     let response = render(status, &page, headers)?;
-    Ok(if let Some(until) = view.offline_until.filter(|_| status.is_success()) {
-        cacheable_register(response, &page.queue_scope, view.server_time, until)
-    } else {
-        private_no_store(response)
-    })
+    Ok(
+        if let Some(until) = view.offline_until.filter(|_| status.is_success()) {
+            cacheable_register(response, &page.queue_scope, view.server_time, until)
+        } else {
+            private_no_store(response)
+        },
+    )
 }
 
 pub(crate) fn corrected_pupil(query: &HashMap<String, String>) -> String {
-    query.get("corrected")
+    query
+        .get("corrected")
         .and_then(|id| Uuid::parse_str(id).ok())
         .map_or_else(String::new, |id| id.to_string())
 }
@@ -473,13 +624,31 @@ pub(crate) async fn show(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
-    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
-        .await
-        .map_err(|r| map_register_refusal(r, &auth))?;
+    let view = registers::get_register(
+        &req.tx,
+        req.actor.membership_id,
+        req.actor.role,
+        session_id,
+        now,
+    )
+    .await
+    .map_err(|r| map_register_refusal(r, &auth))?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let notice = query.get("notice").map(|k| tr.t(k));
     let undo_ids = query.get("undo").cloned().unwrap_or_default();
-    render_register_page(&req, &auth, &view, notice, None, undo_ids, None, corrected_pupil(&query), StatusCode::OK, &headers).await
+    render_register_page(
+        &req,
+        &auth,
+        &view,
+        notice,
+        None,
+        undo_ids,
+        None,
+        corrected_pupil(&query),
+        StatusCode::OK,
+        &headers,
+    )
+    .await
 }
 
 pub(crate) async fn submit_nojs(
@@ -495,9 +664,15 @@ pub(crate) async fn submit_nojs(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let form = Form::parse(&body);
-    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
-        .await
-        .map_err(|r| map_register_refusal(r, &auth))?;
+    let view = registers::get_register(
+        &req.tx,
+        req.actor.membership_id,
+        req.actor.role,
+        session_id,
+        now,
+    )
+    .await
+    .map_err(|r| map_register_refusal(r, &auth))?;
 
     let mut ops = Vec::new();
     let mut student_ids = Vec::with_capacity(view.roster.len());
@@ -533,7 +708,11 @@ pub(crate) async fn submit_nojs(
 
     match registers::sync_batch(&req, &batch).await {
         Ok(_) => {
-            let tail = if to_review { "?review=1" } else { "?notice=register-submitted-toast" };
+            let tail = if to_review {
+                "?review=1"
+            } else {
+                "?notice=register-submitted-toast"
+            };
             let to = register_path(&auth, &req.actor, session_id, tail);
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(private_no_store(see_other(&to)))
@@ -545,10 +724,26 @@ pub(crate) async fn submit_nojs(
                 .filter(|r| missing.contains(&r.student_id))
                 .map(|r| r.name.clone())
                 .collect();
-            let msg = format!("{} ({})", tr.t("problem-roster-incomplete"), names.join("، "));
+            let msg = format!(
+                "{} ({})",
+                tr.t("problem-roster-incomplete"),
+                names.join("، ")
+            );
             let mut updated_view = view;
             updated_view.roster = roster;
-            render_register_page(&req, &auth, &updated_view, None, Some(msg), String::new(), None, String::new(), StatusCode::UNPROCESSABLE_ENTITY, &headers).await
+            render_register_page(
+                &req,
+                &auth,
+                &updated_view,
+                None,
+                Some(msg),
+                String::new(),
+                None,
+                String::new(),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &headers,
+            )
+            .await
         }
         Err(r) => Err(map_register_refusal(r, &auth)),
     }
@@ -566,9 +761,15 @@ async fn mark_remaining_nojs(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let form = Form::parse(&body);
-    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
-        .await
-        .map_err(|r| map_register_refusal(r, &auth))?;
+    let view = registers::get_register(
+        &req.tx,
+        req.actor.membership_id,
+        req.actor.role,
+        session_id,
+        now,
+    )
+    .await
+    .map_err(|r| map_register_refusal(r, &auth))?;
 
     let mut current: BTreeMap<Uuid, Option<Mark>> = BTreeMap::new();
     let mut ops = Vec::new();
@@ -598,7 +799,11 @@ async fn mark_remaining_nojs(
             marked_at: now,
         });
     }
-    let undo: String = to_mark.iter().map(Uuid::to_string).collect::<Vec<_>>().join(",");
+    let undo: String = to_mark
+        .iter()
+        .map(Uuid::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
     let to = register_path(&auth, &req.actor, session_id, &format!("?undo={undo}"));
     if !ops.is_empty() {
         let batch = SyncBatchInput {
@@ -678,19 +883,21 @@ async fn sync_island(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let now = now_utc(&config);
     let batch = parse_sync_request(session_id, &input, &config, now, &auth)?;
-    let res = registers::sync_batch(&req, &batch)
-        .await
-        .map_err(|r| {
-            let mut problem = map_register_refusal(r, &auth);
-            problem.translator = tr;
-            problem
-        })?;
+    let res = registers::sync_batch(&req, &batch).await.map_err(|r| {
+        let mut problem = map_register_refusal(r, &auth);
+        problem.translator = tr;
+        problem
+    })?;
     if res.replayed {
         recheck_replay(&req, &auth, session_id, now).await?;
     }
     req.commit().await.map_err(|e| auth.internal(e))?;
     let mut result = sync_result_json(&res);
-    let key = if res.register.status == "submitted" { "register-final-received-at" } else { "register-draft-received-at" };
+    let key = if res.register.status == "submitted" {
+        "register-final-received-at"
+    } else {
+        "register-draft-received-at"
+    };
     result["receipt_text"] = receipt_text(tr, &fmt, key, res.received_at).into();
     Ok(reply(StatusCode::OK, &result))
 }
@@ -728,26 +935,30 @@ async fn corrections(
         check_queue_scope(&headers, &auth, &req.actor)?;
         let input = object(&headers, &body)?;
         let batch = parse_correction_request(session_id, &input, now, &auth)?;
-        if batch.corrections.iter().any(|op| op.from_mark == Some(op.to_mark)) {
+        if batch
+            .corrections
+            .iter()
+            .any(|op| op.from_mark == Some(op.to_mark))
+        {
             let mut p = auth.problem(ProblemCode::ValidationFailed);
             p.translator = tr;
-            p.errors.insert("to_mark".into(), tr.t("register-correct-unchanged"));
+            p.errors
+                .insert("to_mark".into(), tr.t("register-correct-unchanged"));
             return Err(p);
         }
-        let res = registers::correct_batch(&req, &batch)
-            .await
-            .map_err(|r| {
-                let mut problem = map_register_refusal(r, &auth);
-                problem.translator = tr;
-                problem
-            })?;
+        let res = registers::correct_batch(&req, &batch).await.map_err(|r| {
+            let mut problem = map_register_refusal(r, &auth);
+            problem.translator = tr;
+            problem
+        })?;
         if res.replayed {
             recheck_replay(&req, &auth, session_id, now).await?;
         }
         req.commit().await.map_err(|e| auth.internal(e))?;
         let mut result = correction_result_json(&res);
         for (i, rejected) in res.rejected.iter().enumerate() {
-            result["rejected"][i]["title"] = correction_rejection_title(tr, &rejected.reason).into();
+            result["rejected"][i]["title"] =
+                correction_rejection_title(tr, &rejected.reason).into();
         }
         return Ok(reply(StatusCode::OK, &result));
     }
@@ -784,8 +995,17 @@ async fn corrections(
             Ok(result) if !result.applied.is_empty() => {
                 let slug = &req.actor.school.slug;
                 let role = req.actor.role.as_str();
-                let row = if req.actor.role.is_office() { "pupil" } else { "teacher-pupil" };
-                let location = school_path(slug, format_args!("/{role}/sessions/{session_id}/register?corrected={student_id}#{row}-{student_id}"));
+                let row = if req.actor.role.is_office() {
+                    "pupil"
+                } else {
+                    "teacher-pupil"
+                };
+                let location = school_path(
+                    slug,
+                    format_args!(
+                        "/{role}/sessions/{session_id}/register?corrected={student_id}#{row}-{student_id}"
+                    ),
+                );
                 req.commit().await.map_err(|e| auth.internal(e))?;
                 return Ok(private_no_store(see_other(&location)));
             }
@@ -816,10 +1036,20 @@ async fn corrections(
     } else {
         tr.t("problem-validation-failed")
     };
-    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
-        .await
-        .map_err(|r| map_register_refusal(r, &auth))?;
-    if !view.roster.iter().any(|pupil| pupil.student_id == student_id) {
+    let view = registers::get_register(
+        &req.tx,
+        req.actor.membership_id,
+        req.actor.role,
+        session_id,
+        now,
+    )
+    .await
+    .map_err(|r| map_register_refusal(r, &auth))?;
+    if !view
+        .roster
+        .iter()
+        .any(|pupil| pupil.student_id == student_id)
+    {
         return Err(auth.problem(ProblemCode::NotFound));
     }
     let correction = CorrectionFeedback {
@@ -828,7 +1058,19 @@ async fn corrections(
         reason: reason.chars().take(280).collect(),
         replacement: replacement.into(),
     };
-    render_register_page(&req, &auth, &view, None, None, String::new(), Some(correction), String::new(), status, &headers).await
+    render_register_page(
+        &req,
+        &auth,
+        &view,
+        None,
+        None,
+        String::new(),
+        Some(correction),
+        String::new(),
+        status,
+        &headers,
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -838,11 +1080,18 @@ mod tests {
     #[test]
     fn the_roster_lists_unmarked_then_absent_late_excused_and_present() {
         // 012 FR-028 (T030): unmarked first, then absences and lates before presents, stable inside.
-        let marks = ["present", "", "late", "absent", "", "excused", "present", "absent"];
+        let marks = [
+            "present", "", "late", "absent", "", "excused", "present", "absent",
+        ];
         let rows: Vec<(usize, &str)> = marks.iter().copied().enumerate().collect();
         let got: Vec<(usize, &str)> = ordered(rows, |r| Some(r.1));
         let order: Vec<&str> = got.iter().map(|r| r.1).collect();
-        assert_eq!(order, ["", "", "absent", "absent", "late", "excused", "present", "present"]);
+        assert_eq!(
+            order,
+            [
+                "", "", "absent", "absent", "late", "excused", "present", "present"
+            ]
+        );
         assert_eq!(got[0].0, 1, "stable: the first unmarked keeps its place");
         assert_eq!(got[2].0, 3);
     }

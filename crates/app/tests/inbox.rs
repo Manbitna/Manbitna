@@ -42,10 +42,19 @@ async fn session(db: &TestDb, membership: uuid::Uuid) -> Token {
 }
 
 /// What a browser sends when a person goes to a page (as opposed to a prefetch or a script's fetch).
-const NAVIGATION: [(&str, &str); 2] = [("sec-fetch-mode", "navigate"), ("sec-fetch-dest", "document")];
+const NAVIGATION: [(&str, &str); 2] = [
+    ("sec-fetch-mode", "navigate"),
+    ("sec-fetch-dest", "document"),
+];
 
 /// A web page request as a signed-in browser makes it, with the headers it adds on its own.
-async fn page(router: &axum::Router, method: &str, uri: &str, token: &Token, headers: &[(&str, &str)]) -> (StatusCode, String) {
+async fn page(
+    router: &axum::Router,
+    method: &str,
+    uri: &str,
+    token: &Token,
+    headers: &[(&str, &str)],
+) -> (StatusCode, String) {
     let mut request = Request::builder()
         .method(method)
         .uri(uri)
@@ -54,9 +63,17 @@ async fn page(router: &axum::Router, method: &str, uri: &str, token: &Token, hea
     for (name, value) in headers {
         request = request.header(*name, *value);
     }
-    let response = router.clone().oneshot(request.body(Body::empty()).unwrap()).await.unwrap();
+    let response = router
+        .clone()
+        .oneshot(request.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
     let status = response.status();
-    (status, String::from_utf8_lossy(&response.into_body().collect().await.unwrap().to_bytes()).into_owned())
+    (
+        status,
+        String::from_utf8_lossy(&response.into_body().collect().await.unwrap().to_bytes())
+            .into_owned(),
+    )
 }
 
 /// Where a navigation to `uri` sends the browser on (the `Location` of its answer).
@@ -70,13 +87,22 @@ async fn redirect(router: &axum::Router, uri: &str, token: &Token) -> (StatusCod
         .body(Body::empty())
         .unwrap();
     let response = router.clone().oneshot(request).await.unwrap();
-    let location = response.headers().get("location").and_then(|v| v.to_str().ok()).map(str::to_string);
+    let location = response
+        .headers()
+        .get("location")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
     (response.status(), location)
 }
 
 /// A form post as a browser sends it from one of the site's own pages.
 #[cfg(not(feature = "demo"))]
-async fn post_form(router: &axum::Router, uri: &str, token: &Token, body: &str) -> (StatusCode, Option<String>) {
+async fn post_form(
+    router: &axum::Router,
+    uri: &str,
+    token: &Token,
+    body: &str,
+) -> (StatusCode, Option<String>) {
     let request = Request::builder()
         .method("POST")
         .uri(uri)
@@ -86,7 +112,11 @@ async fn post_form(router: &axum::Router, uri: &str, token: &Token, body: &str) 
         .body(Body::from(body.to_string()))
         .unwrap();
     let response = router.clone().oneshot(request).await.unwrap();
-    let location = response.headers().get("location").and_then(|v| v.to_str().ok()).map(str::to_string);
+    let location = response
+        .headers()
+        .get("location")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
     (response.status(), location)
 }
 
@@ -181,7 +211,10 @@ async fn student_enquiry_choices_reflect_current_school_policy() {
     let (status, page) = api(&router, "GET", &threads, &student_session, Value::Null).await;
     assert_eq!(status, StatusCode::OK, "{page}");
     assert_eq!(page["questionChildren"].as_array().unwrap().len(), 1);
-    assert_eq!(page["questionChildren"][0]["id"], json!(family::STUDENT_SALMA));
+    assert_eq!(
+        page["questionChildren"][0]["id"],
+        json!(family::STUDENT_SALMA)
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -234,7 +267,10 @@ async fn send_from_api_read_arabic_and_acknowledge_as_the_linked_guardian() {
 
     let detail = format!("{guardian_inbox}/notices/{notice_id}");
     let (_, item) = api(&router, "GET", &detail, &guardian, Value::Null).await;
-    assert_eq!(item["item"]["state"], "not_opened", "an API read registers nothing");
+    assert_eq!(
+        item["item"]["state"], "not_opened",
+        "an API read registers nothing"
+    );
     assert_eq!(item["canOpen"], true);
     // One acknowledgement also records the opening (015 FR-026), so it is offered before the notice is opened.
     assert_eq!(item["canAcknowledge"], true);
@@ -252,12 +288,26 @@ async fn send_from_api_read_arabic_and_acknowledge_as_the_linked_guardian() {
         ("x-moz", "prefetch"),
     ] {
         let (status, _) = page(&router, "GET", &web, &guardian, &[speculative]).await;
-        assert_eq!(status, StatusCode::TOO_EARLY, "{speculative:?} is declined, never displayed");
+        assert_eq!(
+            status,
+            StatusCode::TOO_EARLY,
+            "{speculative:?} is declined, never displayed"
+        );
     }
-    assert_eq!(page(&router, "HEAD", &web, &guardian, &[]).await.0, StatusCode::OK);
+    assert_eq!(
+        page(&router, "HEAD", &web, &guardian, &[]).await.0,
+        StatusCode::OK
+    );
     let script = [("sec-fetch-mode", "cors"), ("sec-fetch-dest", "empty")];
-    assert_eq!(page(&router, "GET", &web, &guardian, &script).await.0, StatusCode::OK);
-    assert_eq!(receipts(&db, notice_id, family::PERSON_FATIMA).await, 0, "none of them opened the notice");
+    assert_eq!(
+        page(&router, "GET", &web, &guardian, &script).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        receipts(&db, notice_id, family::PERSON_FATIMA).await,
+        0,
+        "none of them opened the notice"
+    );
     let (_, item) = api(&router, "GET", &detail, &guardian, Value::Null).await;
     assert_eq!(item["item"]["state"], "not_opened");
 
@@ -267,16 +317,33 @@ async fn send_from_api_read_arabic_and_acknowledge_as_the_linked_guardian() {
     assert!(html.contains("dir=\"rtl\""), "{html}");
     assert!(html.contains(notice_text), "{html}");
     assert!(html.contains("أمينة بوزيد"), "{html}");
-    assert!(html.contains("/acknowledgements"), "the one explicit act that remains is on the page");
-    assert!(!html.contains("/opened"), "nothing to tap to record an opening");
+    assert!(
+        html.contains("/acknowledgements"),
+        "the one explicit act that remains is on the page"
+    );
+    assert!(
+        !html.contains("/opened"),
+        "nothing to tap to record an opening"
+    );
     let (_, item) = api(&router, "GET", &detail, &guardian, Value::Null).await;
     assert_eq!(item["item"]["state"], "opened");
     assert_eq!(item["canOpen"], false);
     assert_eq!(item["canAcknowledge"], true, "opened is not acknowledged");
     page(&router, "GET", &web, &guardian, &NAVIGATION).await;
-    assert_eq!(receipts(&db, notice_id, family::PERSON_FATIMA).await, 1, "a revisit writes nothing");
+    assert_eq!(
+        receipts(&db, notice_id, family::PERSON_FATIMA).await,
+        1,
+        "a revisit writes nothing"
+    );
     // The sender's own copy of the page is theirs to read, not an opening.
-    let sender = page(&router, "GET", &format!("/s/sidr/teacher/inbox/notices/{notice_id}"), &teacher, &NAVIGATION).await;
+    let sender = page(
+        &router,
+        "GET",
+        &format!("/s/sidr/teacher/inbox/notices/{notice_id}"),
+        &teacher,
+        &NAVIGATION,
+    )
+    .await;
     assert_eq!(sender.0, StatusCode::OK);
     assert_eq!(receipts(&db, notice_id, ids::PERSON_SIDR_AMINA).await, 0);
 
@@ -317,7 +384,8 @@ async fn send_from_api_read_arabic_and_acknowledge_as_the_linked_guardian() {
         assert_eq!(status, StatusCode::OK, "{ack}");
         let receipt_fixture: Value = serde_json::from_str(include_str!(
             "../../../specs/005-school-inbox/contracts/fixtures/acknowledged.json"
-        )).unwrap();
+        ))
+        .unwrap();
         assert_eq!(ack, receipt_fixture);
     }
     let (_, page) = api(
@@ -423,7 +491,8 @@ async fn send_from_api_read_arabic_and_acknowledge_as_the_linked_guardian() {
     assert_eq!(status, StatusCode::CONFLICT, "{problem}");
     let problem_fixture: Value = serde_json::from_str(include_str!(
         "../../../specs/005-school-inbox/contracts/fixtures/acknowledgement-unavailable.json"
-    )).unwrap();
+    ))
+    .unwrap();
     for key in ["type", "status", "code"] {
         assert_eq!(problem[key], problem_fixture[key]);
     }
@@ -455,55 +524,120 @@ async fn going_to_a_notice_opens_it_and_acknowledging_is_one_act_that_also_recor
     let notice = fixtures::publish(
         &req,
         Selection::AllGuardians,
-        Flags { request_acknowledgement: true, ..Flags::default() },
+        Flags {
+            request_acknowledgement: true,
+            ..Flags::default()
+        },
     )
     .await;
     req.commit().await.unwrap();
     let id = notice.id.to_string();
-    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let router =
+        app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
     let karim = session(&db, family::MEMBERSHIP_SIDR_KARIM).await;
     let fatima = session(&db, family::MEMBERSHIP_SIDR_FATIMA).await;
     let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let here = format!("/s/sidr/guardian/inbox/notices/{id}");
 
     // The list shows the notice as a plain link and opens nothing, for anyone who reads it.
-    let (status, list) = page(&router, "GET", "/s/sidr/guardian/inbox", &karim, &NAVIGATION).await;
+    let (status, list) = page(
+        &router,
+        "GET",
+        "/s/sidr/guardian/inbox",
+        &karim,
+        &NAVIGATION,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     assert!(list.contains(&format!("href=\"{here}\"")), "{list}");
-    assert!(!list.contains("/opened"), "no button to mark a notice opened");
+    assert!(
+        !list.contains("/opened"),
+        "no button to mark a notice opened"
+    );
     assert_eq!(all_receipts(&db, notice.id).await, 0);
 
     // The link in an alert resolves to the notice and records nothing itself; the page it leads to does.
     let recipient = fixtures::notice_recipient(&db, notice.id, family::MEMBERSHIP_SIDR_KARIM).await;
-    let link = format!("/inbox/open/{}", delivery::locator(family::MEMBERSHIP_SIDR_KARIM, recipient));
-    assert_eq!(redirect(&router, &link, &karim).await, (StatusCode::SEE_OTHER, Some(here.clone())));
-    assert_eq!(all_receipts(&db, notice.id).await, 0, "resolving a link is not an opening");
+    let link = format!(
+        "/inbox/open/{}",
+        delivery::locator(family::MEMBERSHIP_SIDR_KARIM, recipient)
+    );
+    assert_eq!(
+        redirect(&router, &link, &karim).await,
+        (StatusCode::SEE_OTHER, Some(here.clone()))
+    );
+    assert_eq!(
+        all_receipts(&db, notice.id).await,
+        0,
+        "resolving a link is not an opening"
+    );
     // Fetched ahead of the tap, as the speculation rules of every page would, the notice is not shown.
     let ahead = [("sec-purpose", "prefetch")];
-    assert_eq!(page(&router, "GET", &here, &karim, &ahead).await.0, StatusCode::TOO_EARLY);
+    assert_eq!(
+        page(&router, "GET", &here, &karim, &ahead).await.0,
+        StatusCode::TOO_EARLY
+    );
     assert_eq!(all_receipts(&db, notice.id).await, 0);
     let (status, html) = page(&router, "GET", &here, &karim, &NAVIGATION).await;
     assert_eq!(status, StatusCode::OK);
     assert!(html.contains(&format!("{here}/acknowledgements")), "{html}");
-    assert_eq!(receipts(&db, &id, family::PERSON_KARIM).await, 1, "going to the notice opened it");
-    assert_eq!(all_receipts(&db, notice.id).await, 1, "it opened nobody else's copy");
+    assert_eq!(
+        receipts(&db, &id, family::PERSON_KARIM).await,
+        1,
+        "going to the notice opened it"
+    );
+    assert_eq!(
+        all_receipts(&db, notice.id).await,
+        1,
+        "it opened nobody else's copy"
+    );
     // The person who sent it reads the notice without being its recipient, and leaves no receipt.
     let theirs = format!("/s/sidr/director/inbox/notices/{id}");
-    assert_eq!(page(&router, "GET", &theirs, &director, &NAVIGATION).await.0, StatusCode::OK);
+    assert_eq!(
+        page(&router, "GET", &theirs, &director, &NAVIGATION)
+            .await
+            .0,
+        StatusCode::OK
+    );
     assert_eq!(all_receipts(&db, notice.id).await, 1);
 
     // The acknowledgement is its own act, from the page, with no JavaScript.
-    let (status, location) = post_form(&router, &format!("{here}/acknowledgements"), &karim, &format!("command={}&revision=1", new_id())).await;
-    assert_eq!((status, location), (StatusCode::SEE_OTHER, Some(here.clone())));
-    assert_eq!(receipts(&db, &id, family::PERSON_KARIM).await, 2, "one opening and one acknowledgement");
+    let (status, location) = post_form(
+        &router,
+        &format!("{here}/acknowledgements"),
+        &karim,
+        &format!("command={}&revision=1", new_id()),
+    )
+    .await;
+    assert_eq!(
+        (status, location),
+        (StatusCode::SEE_OTHER, Some(here.clone()))
+    );
+    assert_eq!(
+        receipts(&db, &id, family::PERSON_KARIM).await,
+        2,
+        "one opening and one acknowledgement"
+    );
     // The same act again (a second tap, another device) adds nothing.
-    let (status, _) = post_form(&router, &format!("{here}/acknowledgements"), &karim, &format!("command={}&revision=1", new_id())).await;
+    let (status, _) = post_form(
+        &router,
+        &format!("{here}/acknowledgements"),
+        &karim,
+        &format!("command={}&revision=1", new_id()),
+    )
+    .await;
     assert_eq!(status, StatusCode::SEE_OTHER);
     assert_eq!(receipts(&db, &id, family::PERSON_KARIM).await, 2);
 
     // Acknowledging a notice never opened records the opening with it, once.
     assert_eq!(receipts(&db, &id, family::PERSON_FATIMA).await, 0);
-    let (status, _) = post_form(&router, &format!("{here}/acknowledgements"), &fatima, &format!("command={}&revision=1", new_id())).await;
+    let (status, _) = post_form(
+        &router,
+        &format!("{here}/acknowledgements"),
+        &fatima,
+        &format!("command={}&revision=1", new_id()),
+    )
+    .await;
     assert_eq!(status, StatusCode::SEE_OTHER);
     assert_eq!(receipts(&db, &id, family::PERSON_FATIMA).await, 2);
     let kinds: Vec<String> = db
@@ -523,7 +657,10 @@ async fn going_to_a_notice_opens_it_and_acknowledging_is_one_act_that_also_recor
     // Her page afterwards shows it acknowledged, and a revisit is still a no-op.
     let (_, html) = page(&router, "GET", &here, &fatima, &NAVIGATION).await;
     assert!(html.contains("تم تأكيد الاطّلاع"), "{html}");
-    assert!(!html.contains(&format!("{here}/acknowledgements")), "nothing left to acknowledge: {html}");
+    assert!(
+        !html.contains(&format!("{here}/acknowledgements")),
+        "nothing left to acknowledge: {html}"
+    );
     assert_eq!(all_receipts(&db, notice.id).await, 4);
 }
 
@@ -629,26 +766,72 @@ async fn apns_registration_takes_only_a_hex_token_and_a_demo_server_refuses_it()
         return;
     };
     let db = Arc::new(db);
-    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let router =
+        app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
     let teacher = session(&db, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
-    let devices = format!("/api/v1/m/{}/inbox/devices", ids::MEMBERSHIP_SIDR_AMINA_TEACHER);
-    let accepted = if cfg!(feature = "demo") { StatusCode::UNPROCESSABLE_ENTITY } else { StatusCode::CREATED };
+    let devices = format!(
+        "/api/v1/m/{}/inbox/devices",
+        ids::MEMBERSHIP_SIDR_AMINA_TEACHER
+    );
+    let accepted = if cfg!(feature = "demo") {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::CREATED
+    };
 
     for token in ["0".repeat(64), "ab12".repeat(50), "f".repeat(200)] {
-        let (status, body) = api(&router, "POST", &devices, &teacher, json!({"kind": "apns", "token": token})).await;
+        let (status, body) = api(
+            &router,
+            "POST",
+            &devices,
+            &teacher,
+            json!({"kind": "apns", "token": token}),
+        )
+        .await;
         assert_eq!(status, accepted, "{} characters: {body}", token.len());
     }
-    for token in ["a".repeat(63), "a".repeat(201), "A".repeat(64), "g".repeat(64), format!("{} ", "a".repeat(64)), String::new()] {
-        let (status, body) = api(&router, "POST", &devices, &teacher, json!({"kind": "apns", "token": token})).await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{token:?}: {body}");
+    for token in [
+        "a".repeat(63),
+        "a".repeat(201),
+        "A".repeat(64),
+        "g".repeat(64),
+        format!("{} ", "a".repeat(64)),
+        String::new(),
+    ] {
+        let (status, body) = api(
+            &router,
+            "POST",
+            &devices,
+            &teacher,
+            json!({"kind": "apns", "token": token}),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{token:?}: {body}"
+        );
     }
-    let (status, _) = api(&router, "POST", &devices, &teacher, json!({"kind": "apns", "token": "a".repeat(64), "extra": 1})).await;
+    let (status, _) = api(
+        &router,
+        "POST",
+        &devices,
+        &teacher,
+        json!({"kind": "apns", "token": "a".repeat(64), "extra": 1}),
+    )
+    .await;
     assert!(status.is_client_error());
     let (status, _) = api(&router, "POST", &devices, &teacher, json!({"kind": "apns"})).await;
     assert!(status.is_client_error());
     if !cfg!(feature = "demo") {
-        let kinds: Vec<String> = db.owner.query("SELECT DISTINCT kind FROM inbox_devices", &[]).await.unwrap()
-            .iter().map(|row| row.get(0)).collect();
+        let kinds: Vec<String> = db
+            .owner
+            .query("SELECT DISTINCT kind FROM inbox_devices", &[])
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.get(0))
+            .collect();
         assert_eq!(kinds, ["apns"]);
     }
 }
@@ -696,7 +879,13 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
     let db = Arc::new(db);
     fixtures::verify_sidr_guardians(&db).await;
     let logo = format!("{}-fictional-email.png", ids::SIDR);
-    db.owner.execute("UPDATE schools SET logo_object_key=$1 WHERE id=$2", &[&logo, &ids::SIDR]).await.unwrap();
+    db.owner
+        .execute(
+            "UPDATE schools SET logo_object_key=$1 WHERE id=$2",
+            &[&logo, &ids::SIDR],
+        )
+        .await
+        .unwrap();
     let mut conn = db.app().await;
     let req = db.act_as(&mut conn, family::MEMBERSHIP_SIDR_FATIMA).await;
     dispatch::register(&req, dispatch::Device::Fcm("fictional-token"), new_id())
@@ -732,7 +921,8 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
     let source = Db::new(FromTestDb(db.clone()));
     let settings = Settings {
         app_origin: app::school_host::WebOrigin::production("https://example.test", true).unwrap(),
-        otp_pepper: "fictional-pepper".into(), check_in_secret: "fictional-check-in-secret".into(),
+        otp_pepper: "fictional-pepper".into(),
+        check_in_secret: "fictional-check-in-secret".into(),
     };
     let now = (app::Config::default().now_ms)();
     let school_id = ids::SIDR;
@@ -756,12 +946,27 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
     let ids = push.0.lock().unwrap().clone();
     assert_eq!(ids.len(), 1, "duplicate jobs respect due time");
     let recipient = fixtures::notice_recipient(&db, notice.id, family::MEMBERSHIP_SIDR_KARIM).await;
-    let link = format!("https://sidr.example.test/inbox/open/{}", delivery::locator(family::MEMBERSHIP_SIDR_KARIM, recipient));
+    let link = format!(
+        "https://sidr.example.test/inbox/open/{}",
+        delivery::locator(family::MEMBERSHIP_SIDR_KARIM, recipient)
+    );
     let emails = mailer.outbox();
-    assert_eq!(emails.len(), 1, "no duplicate or fallback email for the recipient with push");
+    assert_eq!(
+        emails.len(),
+        1,
+        "no duplicate or fallback email for the recipient with push"
+    );
     assert!(emails[0].html.contains(&link) && emails[0].text.contains(&link));
-    assert!(emails[0].html.contains(design::palette("sidr").unwrap().light.main));
-    assert!(emails[0].html.contains(&format!("https://sidr.example.test/logos/{logo}")));
+    assert!(
+        emails[0]
+            .html
+            .contains(design::palette("sidr").unwrap().light.main)
+    );
+    assert!(
+        emails[0]
+            .html
+            .contains(&format!("https://sidr.example.test/logos/{logo}"))
+    );
     assert!(emails[0].html.contains("بدعم من منبتنا"));
     assert!(!emails[0].html.contains("مدرسة النور"));
     db.owner

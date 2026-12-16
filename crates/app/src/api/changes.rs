@@ -35,10 +35,19 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/session-changes"), get(list).post(create))
-        .route(&format!("{m}/session-changes/{{changeId}}/discard"), post(discard))
-        .route(&format!("{m}/changes/publish-preview"), post(publish_preview))
+        .route(
+            &format!("{m}/session-changes/{{changeId}}/discard"),
+            post(discard),
+        )
+        .route(
+            &format!("{m}/changes/publish-preview"),
+            post(publish_preview),
+        )
         .route(&format!("{m}/changes/publish"), post(publish))
-        .route(&format!("{m}/calendar-exceptions/{{exceptionId}}/withdraw"), post(withdraw))
+        .route(
+            &format!("{m}/calendar-exceptions/{{exceptionId}}/withdraw"),
+            post(withdraw),
+        )
 }
 
 macro_rules! begin {
@@ -82,19 +91,35 @@ fn applied_json(a: &Applied) -> Value {
     })
 }
 
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn list(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
-    let status = query.get("status").filter(|s| !s.is_empty()).map(String::as_str);
+    let status = query
+        .get("status")
+        .filter(|s| !s.is_empty())
+        .map(String::as_str);
     if status.is_some_and(|s| !["draft", "published", "discarded"].contains(&s)) {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
     const PAGE: i64 = 30;
-    let offset: i64 = query.get("cursor").and_then(|c| c.parse().ok()).filter(|o| *o >= 0).unwrap_or(0);
-    let rows = db::changes::drafts::list(&req.tx, status, PAGE + 1, offset).await.map_err(|e| auth.internal(e))?;
+    let offset: i64 = query
+        .get("cursor")
+        .and_then(|c| c.parse().ok())
+        .filter(|o| *o >= 0)
+        .unwrap_or(0);
+    let rows = db::changes::drafts::list(&req.tx, status, PAGE + 1, offset)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let more = rows.len() as i64 > PAGE;
     let items: Vec<Value> = rows.iter().take(PAGE as usize).map(change_json).collect();
     let next = more.then(|| (offset + PAGE).to_string());
-    Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next })))
+    Ok(reply(
+        StatusCode::OK,
+        &json!({ "items": items, "next_cursor": next }),
+    ))
 }
 
 /// A body field that is absent (`None`), `null` or `""` (`Some("")`), or a string.
@@ -106,7 +131,13 @@ fn nullable(body: &Map<String, Value>, key: &str) -> Option<String> {
     }
 }
 
-async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn create(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let input = object(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageSessionChanges);
     let tr = translator_for_actor(&req.actor);
@@ -130,7 +161,11 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
     }
 }
 
-async fn discard(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn discard(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
     let id = path_id(&params, "changeId", &auth)?;
     begin!(auth, db, conn, req, Action::ManageSessionChanges);
     let tr = translator_for_actor(&req.actor);
@@ -145,12 +180,28 @@ async fn discard(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
 
 fn set_of(input: &Map<String, Value>) -> SetForm {
     let ids = |key: &str| -> Vec<String> {
-        input.get(key).and_then(Value::as_array).map(|a| a.iter().map(|v| v.as_str().unwrap_or("x").to_string()).collect()).unwrap_or_default()
+        input
+            .get(key)
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .map(|v| v.as_str().unwrap_or("x").to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
     };
-    SetForm { session_change_ids: ids("session_change_ids"), calendar_exception_ids: ids("calendar_exception_ids") }
+    SetForm {
+        session_change_ids: ids("session_change_ids"),
+        calendar_exception_ids: ids("calendar_exception_ids"),
+    }
 }
 
-async fn publish_preview(auth: Auth, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn publish_preview(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let input = object(&headers, &body)?;
     begin!(auth, db, conn, req, Action::PublishChanges);
     let tr = translator_for_actor(&req.actor);
@@ -172,8 +223,18 @@ async fn publish(
     let input = object(&headers, &body)?;
     begin!(auth, db, conn, req, Action::PublishChanges);
     let tr = translator_for_actor(&req.actor);
-    match changes::publish(req, queue.as_ref(), uuid_v7((config.now_ms)()), &set_of(&input)).await {
-        Ok(applied) => Ok(reply(StatusCode::OK, &publication_json(&applied.publication))),
+    match changes::publish(
+        req,
+        queue.as_ref(),
+        uuid_v7((config.now_ms)()),
+        &set_of(&input),
+    )
+    .await
+    {
+        Ok(applied) => Ok(reply(
+            StatusCode::OK,
+            &publication_json(&applied.publication),
+        )),
         Err(failed) => Err(problem_of_failed(failed, tr, &auth)),
     }
 }
@@ -194,18 +255,29 @@ async fn withdraw(
     allow(&auth, &req, Action::PublishChanges)?;
     let tr = translator_for_actor(&req.actor);
     let reason = text(&input, "reason").unwrap_or_default();
-    let current = db::calendar::exceptions::get(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let current = db::calendar::exceptions::get(&req.tx, id)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     if current.status == "draft" {
         return match crate::calendar::discard_exception(&req, id, &reason).await {
             Ok(e) => {
                 req.commit().await.map_err(|e| auth.internal(e))?;
-                Ok(reply(StatusCode::OK, &crate::api::calendar::exception_json(&e)))
+                Ok(reply(
+                    StatusCode::OK,
+                    &crate::api::calendar::exception_json(&e),
+                ))
             }
             Err(refused) => Err(crate::api::staff::problem_of(refused, tr, &auth)),
         };
     }
-    match changes::withdraw_exception(req, queue.as_ref(), uuid_v7((config.now_ms)()), id, &reason).await {
-        Ok(done) => Ok(reply(StatusCode::OK, &crate::api::calendar::exception_json(&done.exception))),
+    match changes::withdraw_exception(req, queue.as_ref(), uuid_v7((config.now_ms)()), id, &reason)
+        .await
+    {
+        Ok(done) => Ok(reply(
+            StatusCode::OK,
+            &crate::api::calendar::exception_json(&done.exception),
+        )),
         Err(failed) => Err(problem_of_failed(failed, tr, &auth)),
     }
 }

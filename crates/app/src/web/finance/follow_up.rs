@@ -25,8 +25,8 @@ use crate::http::{Db, Problem};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::tuition::{encode_after, parse_after};
 use crate::tuition::{Filter, STATUSES};
+use crate::tuition::{encode_after, parse_after};
 use crate::ui::{Cell, Column, Stat, TableRow};
 use crate::ui_forms::Choice;
 use crate::web::{no_store, render};
@@ -47,7 +47,11 @@ pub(crate) fn stats(s: &reads::Summary, money: &Money<'_>, tr: Translator) -> Ve
         ("tuition-summary-collected", s.collected_month, "present"),
     ]
     .iter()
-    .map(|(k, v, kind)| Stat { value: money.show(*v), label: tr.t(k), kind: (*kind).into() })
+    .map(|(k, v, kind)| Stat {
+        value: money.show(*v),
+        label: tr.t(k),
+        kind: (*kind).into(),
+    })
     .collect()
 }
 
@@ -59,14 +63,24 @@ pub(crate) struct HomeBlock {
     pub overdue_count: i64,
 }
 
-pub(crate) async fn home_block(req: &db::context::Request<'_>, auth: &Auth) -> Result<HomeBlock, Problem> {
+pub(crate) async fn home_block(
+    req: &db::context::Request<'_>,
+    auth: &Auth,
+) -> Result<HomeBlock, Problem> {
     let tr = crate::page::translator_for_actor(&req.actor);
     let money = Money::of(&req.actor, tr);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let b = base(&req.actor);
-    let summary = reads::summary(&req.tx, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
+    let summary = reads::summary(&req.tx, req.actor.school.today)
+        .await
+        .map_err(|e| auth.internal(e))?;
     Ok(HomeBlock {
-        overdue_line: format!("{}: {} · {}", tr.t("tuition-home-overdue"), fmt.digits(&summary.overdue_charges.to_string()), money.show(summary.overdue)),
+        overdue_line: format!(
+            "{}: {} · {}",
+            tr.t("tuition-home-overdue"),
+            fmt.digits(&summary.overdue_charges.to_string()),
+            money.show(summary.overdue)
+        ),
         overdue_count: summary.overdue_charges,
         overdue_href: format!("{b}?status=overdue"),
         href: b,
@@ -104,16 +118,28 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<R
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, Action::ViewTuition)?;
     let filter = Filter::parse(q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let status = if filter.all { None } else { Some(filter.status.clone().unwrap_or_else(|| "overdue".into())) };
+    let status = if filter.all {
+        None
+    } else {
+        Some(filter.status.clone().unwrap_or_else(|| "overdue".into()))
+    };
     let today = req.actor.school.today;
     let (layout, shell, f) = frame(&req, &auth, "tuition-followup-title", "followup", None).await?;
     let tr = f.tr;
     let money = Money::of(&req.actor, tr);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let b = base(&req.actor);
-    let summary = reads::summary(&req.tx, today).await.map_err(|e| auth.internal(e))?;
-    let targets = reads::schedule_targets(&req.tx).await.map_err(|e| auth.internal(e))?;
-    let name = filter.q.as_deref().map(arabic::normalise).filter(|n| !n.is_empty());
+    let summary = reads::summary(&req.tx, today)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let targets = reads::schedule_targets(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let name = filter
+        .q
+        .as_deref()
+        .map(arabic::normalise)
+        .filter(|n| !n.is_empty());
     let page = reads::follow_up(
         &req.tx,
         today,
@@ -133,29 +159,74 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<R
 
     let status_value = status.clone().unwrap_or_else(|| "all".into());
     let month = filter.month.map(month_value).unwrap_or_default();
-    let (group, programme) = (filter.group.map(|g| g.to_string()).unwrap_or_default(), filter.programme.map(|g| g.to_string()).unwrap_or_default());
-    let by = if filter.by_student { "student" } else { "charge" };
+    let (group, programme) = (
+        filter.group.map(|g| g.to_string()).unwrap_or_default(),
+        filter.programme.map(|g| g.to_string()).unwrap_or_default(),
+    );
+    let by = if filter.by_student {
+        "student"
+    } else {
+        "charge"
+    };
     let query = filter.q.clone().unwrap_or_default();
     let next_href = page.next.map_or_else(String::new, |a| {
-        let pairs = [("status", status_value.as_str()), ("month", &month), ("group", &group), ("programme", &programme), ("q", &query), ("by", by), ("after", &encode_after(a))];
-        let qs: Vec<String> = pairs.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| format!("{k}={}", url_encode(v))).collect();
+        let pairs = [
+            ("status", status_value.as_str()),
+            ("month", &month),
+            ("group", &group),
+            ("programme", &programme),
+            ("q", &query),
+            ("by", by),
+            ("after", &encode_after(a)),
+        ];
+        let qs: Vec<String> = pairs
+            .iter()
+            .filter(|(_, v)| !v.is_empty())
+            .map(|(k, v)| format!("{k}={}", url_encode(v)))
+            .collect();
         format!("{b}?{}", qs.join("&"))
     });
 
     let any = |targets: &[reads::Target], is_group: bool, key: &str| -> Vec<Choice> {
         std::iter::once(Choice::new("", tr.t(key)))
-            .chain(targets.iter().filter(|t| t.is_group == is_group).map(|t| Choice::new(t.id.to_string(), t.name.clone())))
+            .chain(
+                targets
+                    .iter()
+                    .filter(|t| t.is_group == is_group)
+                    .map(|t| Choice::new(t.id.to_string(), t.name.clone())),
+            )
             .collect()
     };
     let mut statuses = vec![Choice::new("all", tr.t("tuition-filter-any"))];
-    statuses.extend(STATUSES.iter().map(|s| Choice::new(*s, tr.t(&format!("tuition-status-{s}")))));
-    let first = if filter.by_student { "tuition-charges" } else { "tuition-filter-month" };
+    statuses.extend(
+        STATUSES
+            .iter()
+            .map(|s| Choice::new(*s, tr.t(&format!("tuition-status-{s}")))),
+    );
+    let first = if filter.by_student {
+        "tuition-charges"
+    } else {
+        "tuition-filter-month"
+    };
     let can_record = may(&req.actor, Action::RecordTuition);
-    let mut columns: Vec<Column> = ["tuition-student", "tuition-filter-group", "tuition-payer", first, "tuition-adjusted-amount", "tuition-paid-amount", "tuition-summary-overdue", "tuition-filter-status"]
-        .iter()
-        .enumerate()
-        .map(|(i, k)| Column { label: tr.t(k), numeric: (4..=6).contains(&i), ..Column::default() })
-        .collect();
+    let mut columns: Vec<Column> = [
+        "tuition-student",
+        "tuition-filter-group",
+        "tuition-payer",
+        first,
+        "tuition-adjusted-amount",
+        "tuition-paid-amount",
+        "tuition-summary-overdue",
+        "tuition-filter-status",
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, k)| Column {
+        label: tr.t(k),
+        numeric: (4..=6).contains(&i),
+        ..Column::default()
+    })
+    .collect();
     columns.push(Column::default());
     let rows = page
         .rows
@@ -164,31 +235,85 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<R
             let period = if filter.by_student {
                 fmt.digits(&r.charges.to_string())
             } else {
-                r.period_month.map(|m| format!("{} {}", fmt.month_name(chrono::Datelike::month(&m)), fmt.digits(&chrono::Datelike::year(&m).to_string()))).unwrap_or_default()
+                r.period_month
+                    .map(|m| {
+                        format!(
+                            "{} {}",
+                            fmt.month_name(chrono::Datelike::month(&m)),
+                            fmt.digits(&chrono::Datelike::year(&m).to_string())
+                        )
+                    })
+                    .unwrap_or_default()
             };
-            let href = if filter.by_student { String::new() } else { format!("{b}/charges/{}", r.key) };
+            let href = if filter.by_student {
+                String::new()
+            } else {
+                format!("{b}/charges/{}", r.key)
+            };
             let action = if r.outstanding > 0 && can_record {
                 let pay = if filter.by_student {
                     format!("{b}/payers/{}/payments/new", r.payer_guardian_id)
                 } else {
-                    format!("{b}/payers/{}/payments/new?charge={}", r.payer_guardian_id, r.key)
+                    format!(
+                        "{b}/payers/{}/payments/new?charge={}",
+                        r.payer_guardian_id, r.key
+                    )
                 };
-                Cell { text: tr.t("tuition-pay-action"), href: pay, ..Cell::default() }
+                Cell {
+                    text: tr.t("tuition-pay-action"),
+                    href: pay,
+                    ..Cell::default()
+                }
             } else if let Some(receipt_id) = r.receipt_id {
-                Cell { text: tr.t("receipt-print"), href: format!("{b}/receipts/{receipt_id}"), ..Cell::default() }
+                Cell {
+                    text: tr.t("receipt-print"),
+                    href: format!("{b}/receipts/{receipt_id}"),
+                    ..Cell::default()
+                }
             } else {
                 Cell::default()
             };
             TableRow {
                 cells: vec![
-                    Cell { text: r.student.clone(), href, ..Cell::default() },
-                    Cell { text: r.group.clone(), ..Cell::default() },
-                    Cell { text: r.payer.clone(), href: format!("{b}/payers/{}", r.payer_guardian_id), ..Cell::default() },
-                    Cell { text: period, sub: r.next_due_on.map(|d| fmt.date(d)).unwrap_or_default(), ..Cell::default() },
-                    Cell { text: money.show(r.adjusted_amount), ltr: true, ..Cell::default() },
-                    Cell { text: money.show(r.paid_amount), ltr: true, ..Cell::default() },
-                    Cell { text: money.show(r.overdue_amount), ltr: true, ..Cell::default() },
-                    Cell { chip_kind: status_chip(&r.status).into(), chip_label: tr.t(&format!("tuition-status-{}", r.status)), ..Cell::default() },
+                    Cell {
+                        text: r.student.clone(),
+                        href,
+                        ..Cell::default()
+                    },
+                    Cell {
+                        text: r.group.clone(),
+                        ..Cell::default()
+                    },
+                    Cell {
+                        text: r.payer.clone(),
+                        href: format!("{b}/payers/{}", r.payer_guardian_id),
+                        ..Cell::default()
+                    },
+                    Cell {
+                        text: period,
+                        sub: r.next_due_on.map(|d| fmt.date(d)).unwrap_or_default(),
+                        ..Cell::default()
+                    },
+                    Cell {
+                        text: money.show(r.adjusted_amount),
+                        ltr: true,
+                        ..Cell::default()
+                    },
+                    Cell {
+                        text: money.show(r.paid_amount),
+                        ltr: true,
+                        ..Cell::default()
+                    },
+                    Cell {
+                        text: money.show(r.overdue_amount),
+                        ltr: true,
+                        ..Cell::default()
+                    },
+                    Cell {
+                        chip_kind: status_chip(&r.status).into(),
+                        chip_label: tr.t(&format!("tuition-status-{}", r.status)),
+                        ..Cell::default()
+                    },
                     action,
                 ],
                 testid: format!("due-{}", r.key),
@@ -197,7 +322,15 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<R
             }
         })
         .collect();
-    let found = format!("{}: {} · {} {} · {} {}", tr.t("tuition-found"), fmt.digits(&page.total.to_string()), tr.t("tuition-outstanding"), money.show(page.outstanding), tr.t("tuition-summary-overdue"), money.show(page.overdue));
+    let found = format!(
+        "{}: {} · {} {} · {} {}",
+        tr.t("tuition-found"),
+        fmt.digits(&page.total.to_string()),
+        tr.t("tuition-outstanding"),
+        money.show(page.outstanding),
+        tr.t("tuition-summary-overdue"),
+        money.show(page.overdue)
+    );
     let html = Page {
         layout,
         tr,
@@ -207,7 +340,10 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<R
         statuses,
         groups: any(&targets, true, "tuition-filter-any"),
         programmes: any(&targets, false, "tuition-filter-any"),
-        views: vec![Choice::new("charge", tr.t("tuition-view-charge")), Choice::new("student", tr.t("tuition-view-student"))],
+        views: vec![
+            Choice::new("charge", tr.t("tuition-view-charge")),
+            Choice::new("student", tr.t("tuition-view-student")),
+        ],
         status: status_value,
         month,
         group,
@@ -240,7 +376,11 @@ struct PickPage {
 /// How many payers the picker lists before asking for a name.
 const PICK_LIMIT: i64 = 30;
 
-async fn pick_payer(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<Response, Problem> {
+async fn pick_payer(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(q): Q,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, Action::RecordTuition)?;
@@ -255,6 +395,14 @@ async fn pick_payer(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Re
         .map(|(id, name)| (name, format!("{b}/payers/{id}")))
         .collect();
     let tr = f.tr;
-    let page = PickPage { layout, tr, shell, action: format!("{b}/payers"), q: query, found, f };
+    let page = PickPage {
+        layout,
+        tr,
+        shell,
+        action: format!("{b}/payers"),
+        q: query,
+        found,
+        f,
+    };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

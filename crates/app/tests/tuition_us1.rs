@@ -12,7 +12,10 @@ use access_tests::seed::{self, ids};
 use access_tests::{TestDb, new_id};
 use app::auth::Token;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
-use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
+use app::mail::{
+    DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota,
+    render_invitation,
+};
 use app::services::{Inline, MemoryLogoStore, Services, Settings, Unlimited};
 use app::{Config, router};
 use axum::Router;
@@ -45,10 +48,18 @@ impl Source for TestSource {
 struct InlineQueue(DevMailer);
 
 impl EmailQueue for InlineQueue {
-    fn enqueue<'a>(&'a self, m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn enqueue<'a>(
+        &'a self,
+        m: &'a QueuedInvitation,
+        _delay: u32,
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async move {
-            let email = render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string())).map_err(|e| QueueError(e.to_string()))?;
-            self.0.send(&email).await.map_err(|e| QueueError(e.to_string()))
+            let email = render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string()))
+                .map_err(|e| QueueError(e.to_string()))?;
+            self.0
+                .send(&email)
+                .await
+                .map_err(|e| QueueError(e.to_string()))
         })
     }
 }
@@ -62,7 +73,11 @@ async fn site() -> Option<Site> {
     let db = Arc::new(TestDb::start().await?);
     let mailer = DevMailer::new(|_| {});
     let services = Services {
-        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
+        settings: Settings {
+            app_origin: "http://localhost:8787".into(),
+            otp_pepper: "test-pepper".into(),
+            check_in_secret: "fictional-check-in-secret".into(),
+        },
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
@@ -71,7 +86,9 @@ async fn site() -> Option<Site> {
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
     };
-    let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services));
+    let app = router(Config::default())
+        .layer(axum::Extension(Db::new(TestSource(db.clone()))))
+        .layer(axum::Extension(services));
     Some(Site { app, db })
 }
 
@@ -83,7 +100,11 @@ struct Reply {
 
 impl Reply {
     fn header(&self, name: &str) -> String {
-        self.headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string()
+        self.headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_string()
     }
     fn json(&self) -> Value {
         serde_json::from_str(&self.body).unwrap_or_else(|_| panic!("not JSON: {}", self.body))
@@ -94,19 +115,42 @@ impl Site {
     async fn send(&self, req: Request<Body>) -> Reply {
         let res: Response<Body> = self.app.clone().oneshot(req).await.unwrap();
         let (parts, body) = res.into_parts();
-        Reply { status: parts.status, headers: parts.headers, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned() }
+        Reply {
+            status: parts.status,
+            headers: parts.headers,
+            body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned(),
+        }
     }
 
     async fn get(&self, uri: &str, cookie: &str) -> Reply {
-        self.send(Request::builder().uri(uri).header("cookie", cookie).body(Body::empty()).unwrap()).await
+        self.send(
+            Request::builder()
+                .uri(uri)
+                .header("cookie", cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
     }
 
     async fn get_fragment(&self, uri: &str, cookie: &str) -> Reply {
-        self.send(Request::builder().uri(uri).header("cookie", cookie).header("hx-request", "true").body(Body::empty()).unwrap()).await
+        self.send(
+            Request::builder()
+                .uri(uri)
+                .header("cookie", cookie)
+                .header("hx-request", "true")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
     }
 
     async fn form(&self, uri: &str, cookie: &str, fields: &[(&str, &str)]) -> Reply {
-        let body: String = fields.iter().map(|(k, v)| format!("{}={}", enc(k), enc(v))).collect::<Vec<_>>().join("&");
+        let body: String = fields
+            .iter()
+            .map(|(k, v)| format!("{}={}", enc(k), enc(v)))
+            .collect::<Vec<_>>()
+            .join("&");
         self.send(
             Request::builder()
                 .method(Method::POST)
@@ -122,7 +166,16 @@ impl Site {
 
     async fn api(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Reply {
         let body = body.map_or_else(Body::empty, |v| Body::from(v.to_string()));
-        self.send(Request::builder().method(method).uri(uri).header("content-type", "application/json").header("authorization", format!("Bearer {token}")).body(body).unwrap()).await
+        self.send(
+            Request::builder()
+                .method(method)
+                .uri(uri)
+                .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {token}"))
+                .body(body)
+                .unwrap(),
+        )
+        .await
     }
 
     async fn token_for(&self, membership: Uuid) -> String {
@@ -148,8 +201,24 @@ impl Site {
     async fn member(&self, role: &str, email: &str) -> Uuid {
         let (account, person, membership) = (new_id(), new_id(), new_id());
         let o = &self.db.owner;
-        o.execute("INSERT INTO accounts (id, email) VALUES ($1, $2::text::citext)", &[&account, &email]).await.unwrap();
-        db::persons::insert_person(o, ids::SIDR, &db::persons::NewPerson { id: person, name_ar: Some("عضو"), name_latin: None, email: None }).await.unwrap();
+        o.execute(
+            "INSERT INTO accounts (id, email) VALUES ($1, $2::text::citext)",
+            &[&account, &email],
+        )
+        .await
+        .unwrap();
+        db::persons::insert_person(
+            o,
+            ids::SIDR,
+            &db::persons::NewPerson {
+                id: person,
+                name_ar: Some("عضو"),
+                name_latin: None,
+                email: None,
+            },
+        )
+        .await
+        .unwrap();
         o.execute(
             "INSERT INTO memberships (id, school_id, person_id, account_id, role, status, starts_on, created_by) \
              VALUES ($1, $2, $3, $4, $5::text::role, 'active', DATE '2025-09-01', $6)",
@@ -161,15 +230,18 @@ impl Site {
     }
 
     async fn count(&self, table: &str) -> i64 {
-        self.db.owner.query_one(&format!("SELECT count(*) FROM {table}"), &[]).await.unwrap().get(0)
+        self.db
+            .owner
+            .query_one(&format!("SELECT count(*) FROM {table}"), &[])
+            .await
+            .unwrap()
+            .get(0)
     }
 }
 
 fn enc(s: &str) -> String {
     app::forms::url_encode(s)
 }
-
-
 
 // ---------------------------------------------------------------------------------------------
 // Helpers of this story
@@ -195,16 +267,33 @@ fn location(r: &Reply) -> String {
 /// The charge id at the end of a `…/charges/{id}?notice=…` redirect.
 fn charge_of(r: &Reply) -> Uuid {
     let loc = location(r);
-    let tail = loc.split("/charges/").nth(1).unwrap_or_else(|| panic!("not a charge redirect: {} {}", r.status, r.body));
+    let tail = loc
+        .split("/charges/")
+        .nth(1)
+        .unwrap_or_else(|| panic!("not a charge redirect: {} {}", r.status, r.body));
     tail.split('?').next().unwrap().parse().unwrap()
 }
 
 async fn finance_officer(site: &Site) -> (Uuid, String) {
-    let m = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition"]).await;
+    let m = member(
+        &site.db.owner,
+        ids::SIDR,
+        ids::MEMBERSHIP_SIDR_DIRECTOR,
+        "finance_officer",
+        &["tuition"],
+    )
+    .await;
     (m, site.cookie_for(m).await)
 }
 
-async fn new_charge(site: &Site, cookie: &str, url: &str, amount: &str, month: &str, due_on: &str) -> Reply {
+async fn new_charge(
+    site: &Site,
+    cookie: &str,
+    url: &str,
+    amount: &str,
+    month: &str,
+    due_on: &str,
+) -> Reply {
     site.form(
         url,
         cookie,
@@ -255,7 +344,16 @@ async fn busy_group(site: &Site) -> (Uuid, NaiveDate) {
 
 async fn add_schedule(site: &Site, cookie: &str, group: Uuid) -> Uuid {
     let r = site
-        .form(&fin("/schedules"), cookie, &[("name", "رسوم الفوج"), ("target", &format!("g:{group}")), ("amount", "12000"), ("due_day", "5")])
+        .form(
+            &fin("/schedules"),
+            cookie,
+            &[
+                ("name", "رسوم الفوج"),
+                ("target", &format!("g:{group}")),
+                ("amount", "12000"),
+                ("due_day", "5"),
+            ],
+        )
         .await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     site.db
@@ -268,7 +366,8 @@ async fn add_schedule(site: &Site, cookie: &str, group: Uuid) -> Uuid {
 
 /// The hidden hash of the preview form.
 fn hash_of(body: &str) -> String {
-    let at = body.find("name=\"hash\" value=\"").expect("a hash field") + "name=\"hash\" value=\"".len();
+    let at =
+        body.find("name=\"hash\" value=\"").expect("a hash field") + "name=\"hash\" value=\"".len();
     body[at..].split('"').next().unwrap().to_string()
 }
 
@@ -289,8 +388,16 @@ async fn a_discounted_charge_is_due_net_with_its_approver_and_reason() {
     let r = site.get(&fin("/charges/new?q=أمين"), &finance).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.body);
     assert!(r.body.contains(&format!("student={}", sids::STUDENT_AMINE)));
-    let r = site.get(&fin(&format!("/charges/new?student={}", sids::STUDENT_AMINE)), &finance).await;
-    assert!(r.body.contains(&sids::GUARDIAN_KARIM.to_string()), "the payer is offered");
+    let r = site
+        .get(
+            &fin(&format!("/charges/new?student={}", sids::STUDENT_AMINE)),
+            &finance,
+        )
+        .await;
+    assert!(
+        r.body.contains(&sids::GUARDIAN_KARIM.to_string()),
+        "the payer is offered"
+    );
 
     // Instalments that do not add up are refused on their field; nothing is written.
     let r = site
@@ -314,26 +421,62 @@ async fn a_discounted_charge_is_due_net_with_its_approver_and_reason() {
     assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(site.count("charges").await, 0);
 
-    let r = new_charge(&site, &finance, &fin("/charges/new"), "12000", "2026-10", "2026-10-05").await;
+    let r = new_charge(
+        &site,
+        &finance,
+        &fin("/charges/new"),
+        "12000",
+        "2026-10",
+        "2026-10-05",
+    )
+    .await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     let charge = charge_of(&r);
 
     // The limit starts at zero: the finance officer may not discount, the director may.
-    let discount = [("kind", "discount"), ("amount", "2000"), ("reason", "خصم الأخوة")];
-    let r = site.form(&fin(&format!("/charges/{charge}/adjustments")), &finance, &discount).await;
+    let discount = [
+        ("kind", "discount"),
+        ("amount", "2000"),
+        ("reason", "خصم الأخوة"),
+    ];
+    let r = site
+        .form(
+            &fin(&format!("/charges/{charge}/adjustments")),
+            &finance,
+            &discount,
+        )
+        .await;
     assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.body);
-    let r = site.form(&dir(&format!("/charges/{charge}/adjustments")), &director, &discount).await;
+    let r = site
+        .form(
+            &dir(&format!("/charges/{charge}/adjustments")),
+            &director,
+            &discount,
+        )
+        .await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
 
-    assert_eq!(outstanding(&site, charge).await.1, 1_000_000, "12,000 − 2,000 = 10,000 DA due");
-    let page = site.get(&fin(&format!("/charges/{charge}")), &finance).await;
+    assert_eq!(
+        outstanding(&site, charge).await.1,
+        1_000_000,
+        "12,000 − 2,000 = 10,000 DA due"
+    );
+    let page = site
+        .get(&fin(&format!("/charges/{charge}")), &finance)
+        .await;
     assert_eq!(page.status, StatusCode::OK);
     assert!(page.body.contains("خصم الأخوة"), "the reason is shown");
-    assert!(page.body.contains("10\u{202F}000.00"), "the net amount is shown");
+    assert!(
+        page.body.contains("10\u{202F}000.00"),
+        "the net amount is shown"
+    );
     let approver: String = site
         .db
         .owner
-        .query_one("SELECT approver_role::text FROM charge_adjustments WHERE charge_id = $1", &[&charge])
+        .query_one(
+            "SELECT approver_role::text FROM charge_adjustments WHERE charge_id = $1",
+            &[&charge],
+        )
         .await
         .unwrap()
         .get(0);
@@ -348,36 +491,131 @@ async fn the_director_sets_the_limit_and_above_it_only_the_director_adjusts() {
     let settings = "/s/sidr/director/admin/settings/tuition";
     assert_eq!(site.get(settings, &director).await.status, StatusCode::OK);
     // The finance officer sets it too; the administrator does not.
-    assert_eq!(site.get("/s/sidr/finance_officer/admin/settings/tuition", &finance).await.status, StatusCode::OK);
-    let admin = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "administrator", &["tuition"]).await;
+    assert_eq!(
+        site.get("/s/sidr/finance_officer/admin/settings/tuition", &finance)
+            .await
+            .status,
+        StatusCode::OK
+    );
+    let admin = member(
+        &site.db.owner,
+        ids::SIDR,
+        ids::MEMBERSHIP_SIDR_DIRECTOR,
+        "administrator",
+        &["tuition"],
+    )
+    .await;
     let admin_cookie = site.cookie_for(admin).await;
-    assert_eq!(site.get("/s/sidr/administrator/admin/settings/tuition", &admin_cookie).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        site.get(
+            "/s/sidr/administrator/admin/settings/tuition",
+            &admin_cookie
+        )
+        .await
+        .status,
+        StatusCode::FORBIDDEN
+    );
     let r = site.form(settings, &director, &[("limit", "1000")]).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
-    let limit: i64 = site.db.owner.query_one("SELECT approval_limit FROM tuition_settings WHERE school_id = $1", &[&ids::SIDR]).await.unwrap().get(0);
+    let limit: i64 = site
+        .db
+        .owner
+        .query_one(
+            "SELECT approval_limit FROM tuition_settings WHERE school_id = $1",
+            &[&ids::SIDR],
+        )
+        .await
+        .unwrap()
+        .get(0);
     assert_eq!(limit, 100_000);
     let audited: i64 = site
         .db
         .owner
-        .query_one("SELECT count(*) FROM audit_events WHERE action = 'tuition.settings.updated'", &[])
+        .query_one(
+            "SELECT count(*) FROM audit_events WHERE action = 'tuition.settings.updated'",
+            &[],
+        )
         .await
         .unwrap()
         .get(0);
     assert_eq!(audited, 1);
 
-    let charge = charge_of(&new_charge(&site, &finance, &fin("/charges/new"), "12000", "2026-10", "2026-10-05").await);
-    let page = site.get(&fin(&format!("/charges/{charge}")), &finance).await;
-    assert!(page.body.contains("1\u{202F}000.00"), "the form states the limit");
-    let over = [("kind", "discount"), ("amount", "2000"), ("reason", "خصم الأخوة")];
-    let r = site.form(&fin(&format!("/charges/{charge}/adjustments")), &finance, &over).await;
+    let charge = charge_of(
+        &new_charge(
+            &site,
+            &finance,
+            &fin("/charges/new"),
+            "12000",
+            "2026-10",
+            "2026-10-05",
+        )
+        .await,
+    );
+    let page = site
+        .get(&fin(&format!("/charges/{charge}")), &finance)
+        .await;
+    assert!(
+        page.body.contains("1\u{202F}000.00"),
+        "the form states the limit"
+    );
+    let over = [
+        ("kind", "discount"),
+        ("amount", "2000"),
+        ("reason", "خصم الأخوة"),
+    ];
+    let r = site
+        .form(
+            &fin(&format!("/charges/{charge}/adjustments")),
+            &finance,
+            &over,
+        )
+        .await;
     assert_eq!(r.status, StatusCode::FORBIDDEN);
-    let within = [("kind", "discount"), ("amount", "500"), ("reason", "خصم التسجيل المبكر")];
-    assert_eq!(site.form(&fin(&format!("/charges/{charge}/adjustments")), &finance, &within).await.status, StatusCode::SEE_OTHER);
+    let within = [
+        ("kind", "discount"),
+        ("amount", "500"),
+        ("reason", "خصم التسجيل المبكر"),
+    ];
+    assert_eq!(
+        site.form(
+            &fin(&format!("/charges/{charge}/adjustments")),
+            &finance,
+            &within
+        )
+        .await
+        .status,
+        StatusCode::SEE_OTHER
+    );
     // The administrator with the grant adjusts within the limit, like the finance officer.
     let admin_url = format!("/s/sidr/administrator/finance/tuition/charges/{charge}/adjustments");
-    assert_eq!(site.form(&admin_url, &admin_cookie, &over).await.status, StatusCode::FORBIDDEN);
-    assert_eq!(site.form(&admin_url, &admin_cookie, &[("kind", "discount"), ("amount", "300"), ("reason", "خصم إداري")]).await.status, StatusCode::SEE_OTHER);
-    assert_eq!(site.form(&dir(&format!("/charges/{charge}/adjustments")), &director, &over).await.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        site.form(&admin_url, &admin_cookie, &over).await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        site.form(
+            &admin_url,
+            &admin_cookie,
+            &[
+                ("kind", "discount"),
+                ("amount", "300"),
+                ("reason", "خصم إداري")
+            ]
+        )
+        .await
+        .status,
+        StatusCode::SEE_OTHER
+    );
+    assert_eq!(
+        site.form(
+            &dir(&format!("/charges/{charge}/adjustments")),
+            &director,
+            &over
+        )
+        .await
+        .status,
+        StatusCode::SEE_OTHER
+    );
     assert_eq!(outstanding(&site, charge).await.1, 920_000);
 }
 
@@ -410,10 +648,18 @@ async fn a_month_is_previewed_posted_once_and_a_changed_preview_is_refused() {
         .await
         .unwrap();
 
-    let url = fin(&format!("/generate?schedule={schedule}&month={}", month_str(month)));
+    let url = fin(&format!(
+        "/generate?schedule={schedule}&month={}",
+        month_str(month)
+    ));
     let preview = site.get(&url, &finance).await;
     assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
-    assert!(preview.body.contains(&format!("data-testid=\"preview-{orphan}\" data-state=\"no_payer\"")), "the child without a payer is marked");
+    assert!(
+        preview.body.contains(&format!(
+            "data-testid=\"preview-{orphan}\" data-state=\"no_payer\""
+        )),
+        "the child without a payer is marked"
+    );
     assert!(preview.body.contains("data-state=\"new\""));
     assert!(preview.body.contains("12\u{202F}000.00"));
     let hash = hash_of(&preview.body);
@@ -423,7 +669,16 @@ async fn a_month_is_previewed_posted_once_and_a_changed_preview_is_refused() {
         let finance = finance.clone();
         let site = &site;
         async move {
-            site.form(&fin("/generate"), &finance, &[("schedule", &schedule.to_string()), ("month", &month_str(month)), ("hash", &hash)]).await
+            site.form(
+                &fin("/generate"),
+                &finance,
+                &[
+                    ("schedule", &schedule.to_string()),
+                    ("month", &month_str(month)),
+                    ("hash", &hash),
+                ],
+            )
+            .await
         }
     };
     let stale = post("0".repeat(32)).await;
@@ -433,14 +688,35 @@ async fn a_month_is_previewed_posted_once_and_a_changed_preview_is_refused() {
 
     let r = post(hash.clone()).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
-    let posted: i64 = site.db.owner.query_one("SELECT count(*) FROM charges WHERE fee_schedule_id = $1", &[&schedule]).await.unwrap().get(0);
+    let posted: i64 = site
+        .db
+        .owner
+        .query_one(
+            "SELECT count(*) FROM charges WHERE fee_schedule_id = $1",
+            &[&schedule],
+        )
+        .await
+        .unwrap()
+        .get(0);
     assert!(posted > 0);
     // Posting the same preview again charges nobody twice.
     assert_eq!(post(hash).await.status, StatusCode::CONFLICT);
-    let again: i64 = site.db.owner.query_one("SELECT count(*) FROM charges WHERE fee_schedule_id = $1", &[&schedule]).await.unwrap().get(0);
+    let again: i64 = site
+        .db
+        .owner
+        .query_one(
+            "SELECT count(*) FROM charges WHERE fee_schedule_id = $1",
+            &[&schedule],
+        )
+        .await
+        .unwrap()
+        .get(0);
     assert_eq!(again, posted);
     let after = site.get(&url, &finance).await;
-    assert!(!after.body.contains("data-state=\"new\""), "every child is now already charged");
+    assert!(
+        !after.body.contains("data-state=\"new\""),
+        "every child is now already charged"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -492,9 +768,22 @@ async fn a_payer_change_from_next_month_moves_only_the_later_charges() {
     .unwrap();
 
     for m in [month, next] {
-        let url = fin(&format!("/generate?schedule={schedule}&month={}", month_str(m)));
+        let url = fin(&format!(
+            "/generate?schedule={schedule}&month={}",
+            month_str(m)
+        ));
         let hash = hash_of(&site.get(&url, &finance).await.body);
-        let r = site.form(&fin("/generate"), &finance, &[("schedule", &schedule.to_string()), ("month", &month_str(m)), ("hash", &hash)]).await;
+        let r = site
+            .form(
+                &fin("/generate"),
+                &finance,
+                &[
+                    ("schedule", &schedule.to_string()),
+                    ("month", &month_str(m)),
+                    ("hash", &hash),
+                ],
+            )
+            .await;
         assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     }
     let payers: Vec<(NaiveDate, Uuid)> = o
@@ -515,18 +804,53 @@ async fn a_withdrawn_childs_remaining_months_are_cancelled_and_past_payments_sta
     let Some(site) = site().await else { return };
     let (sidr, _) = seed_both_schools(&site.db.owner).await;
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let today = site.db.owner.query_one("SELECT (now() AT TIME ZONE timezone)::date FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get::<_, NaiveDate>(0);
-    let later = today.checked_add_months(Months::new(2)).unwrap().with_day(1).unwrap();
-    let r = new_charge(&site, &director, &dir("/charges/new"), "12000", &month_str(later), &later.with_day(5).unwrap().to_string()).await;
+    let today = site
+        .db
+        .owner
+        .query_one(
+            "SELECT (now() AT TIME ZONE timezone)::date FROM schools WHERE id = $1",
+            &[&ids::SIDR],
+        )
+        .await
+        .unwrap()
+        .get::<_, NaiveDate>(0);
+    let later = today
+        .checked_add_months(Months::new(2))
+        .unwrap()
+        .with_day(1)
+        .unwrap();
+    let r = new_charge(
+        &site,
+        &director,
+        &dir("/charges/new"),
+        "12000",
+        &month_str(later),
+        &later.with_day(5).unwrap().to_string(),
+    )
+    .await;
     let future = charge_of(&r);
     let before = outstanding(&site, sidr.charge).await;
     let r = site
-        .form(&dir(&format!("/charges/{future}/adjustments")), &director, &[("kind", "cancellation"), ("amount", "12000"), ("reason", "انسحاب التلميذ")])
+        .form(
+            &dir(&format!("/charges/{future}/adjustments")),
+            &director,
+            &[
+                ("kind", "cancellation"),
+                ("amount", "12000"),
+                ("reason", "انسحاب التلميذ"),
+            ],
+        )
         .await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     assert_eq!(outstanding(&site, future).await.1, 0);
-    assert_eq!(outstanding(&site, sidr.charge).await, before, "the paid month keeps its payment");
-    let page = site.get(&dir(&format!("/charges/{future}")), &director).await;
+    assert_eq!(
+        outstanding(&site, sidr.charge).await,
+        before,
+        "the paid month keeps its payment"
+    );
+    let page = site
+        .get(&dir(&format!("/charges/{future}")), &director)
+        .await;
     assert!(page.body.contains("انسحاب التلميذ"));
 }
 
@@ -539,10 +863,21 @@ async fn without_the_tuition_grant_every_page_is_forbidden() {
     let admin = site.member("administrator", "admin-006@example.test").await;
     let cookie = site.cookie_for(admin).await;
     for path in ["/schedules", "/charges/new", "/generate"] {
-        let r = site.get(&format!("/s/sidr/administrator/finance/tuition{path}"), &cookie).await;
+        let r = site
+            .get(
+                &format!("/s/sidr/administrator/finance/tuition{path}"),
+                &cookie,
+            )
+            .await;
         assert_eq!(r.status, StatusCode::FORBIDDEN, "{path}");
     }
-    let r = site.form("/s/sidr/administrator/finance/tuition/schedules", &cookie, &[("name", "x")]).await;
+    let r = site
+        .form(
+            "/s/sidr/administrator/finance/tuition/schedules",
+            &cookie,
+            &[("name", "x")],
+        )
+        .await;
     assert_eq!(r.status, StatusCode::FORBIDDEN);
 }
 
@@ -552,14 +887,32 @@ async fn a_three_decimal_school_with_arabic_digits_stores_and_shows_its_own_amou
     let Some(site) = site().await else { return };
     site.db
         .owner
-        .execute("UPDATE schools SET currency_minor_units = 3, digit_system = 'arab' WHERE id = $1", &[&ids::SIDR])
+        .execute(
+            "UPDATE schools SET currency_minor_units = 3, digit_system = 'arab' WHERE id = $1",
+            &[&ids::SIDR],
+        )
         .await
         .unwrap();
     let (_, finance) = finance_officer(&site).await;
-    let r = new_charge(&site, &finance, &fin("/charges/new"), "1250.5", "2026-10", "2026-10-05").await;
+    let r = new_charge(
+        &site,
+        &finance,
+        &fin("/charges/new"),
+        "1250.5",
+        "2026-10",
+        "2026-10-05",
+    )
+    .await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     let charge = charge_of(&r);
     assert_eq!(outstanding(&site, charge).await, (1_250_500, 1_250_500));
-    let page = site.get(&fin(&format!("/charges/{charge}")), &finance).await;
-    assert!(page.body.contains('٥') && page.body.contains("١\u{202F}٢٥٠") || page.body.contains("١٬٢٥٠"), "{}", page.body);
+    let page = site
+        .get(&fin(&format!("/charges/{charge}")), &finance)
+        .await;
+    assert!(
+        page.body.contains('٥') && page.body.contains("١\u{202F}٢٥٠")
+            || page.body.contains("١٬٢٥٠"),
+        "{}",
+        page.body
+    );
 }

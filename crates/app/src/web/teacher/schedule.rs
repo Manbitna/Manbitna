@@ -19,7 +19,6 @@ use axum::{Extension, Router};
 use domain::{Action, Role};
 use i18n::{Args, Translator};
 
-use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
@@ -27,6 +26,7 @@ use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::schedule;
+use crate::school_host::school_path;
 use crate::ui::{HeaderAction, WeekGrid};
 use crate::web::students::common::{allow, chrome};
 use crate::web::{no_store, render};
@@ -71,7 +71,13 @@ pub struct Window {
 
 /// The week a request names: `?week=` (any date in it) or this one, on the school's first teaching day, with
 /// the links to the weeks around it (`base` is the page's own path).
-pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDate, week: Option<&str>, base: &str) -> Window {
+pub fn window(
+    actor: &db::context::Actor,
+    tr: Translator,
+    today: chrono::NaiveDate,
+    week: Option<&str>,
+    base: &str,
+) -> Window {
     let fmt = SchoolFormat::new(&actor.school, tr);
     let start = schedule::week_start(&actor.school.weekend_days);
     let (from, to) = schedule::week_window(week, today, start);
@@ -80,13 +86,27 @@ pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDa
         from,
         to,
         today,
-        label: tr.t_args("schedule-week-label", &Args::new().str("from", fmt.date(from)).str("to", fmt.date(last))),
-        prev: format!("{base}{}week={}", schedule::query_sep(base), from - chrono::Duration::days(7)),
+        label: tr.t_args(
+            "schedule-week-label",
+            &Args::new()
+                .str("from", fmt.date(from))
+                .str("to", fmt.date(last)),
+        ),
+        prev: format!(
+            "{base}{}week={}",
+            schedule::query_sep(base),
+            from - chrono::Duration::days(7)
+        ),
         next: format!("{base}{}week={}", schedule::query_sep(base), to),
     }
 }
 
-async fn week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn week(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     match params.get("role").and_then(|r| Role::parse(r)) {
         Some(Role::Teacher) => teacher_week(auth, db, query).await,
         Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query).await,
@@ -95,7 +115,11 @@ async fn week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension
     }
 }
 
-async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Result<Response, Problem> {
+async fn teacher_week(
+    auth: Auth,
+    db: Db,
+    query: HashMap<String, String>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewOwnSchedule)?;
@@ -103,18 +127,58 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
     let title = crate::page::translator_for_actor(actor).t("schedule-teacher-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
-    let base = school_path(&actor.school.slug, format_args!("/{}/schedule", actor.role.as_str()));
-    let w = window(actor, tr, today, query.get("week").map(String::as_str), &base);
-    let views = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, w.from, w.to).await.map_err(|e| auth.internal(e))?;
-    let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Teacher, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
+    let today = db::timetable::today(&req)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let base = school_path(
+        &actor.school.slug,
+        format_args!("/{}/schedule", actor.role.as_str()),
+    );
+    let w = window(
+        actor,
+        tr,
+        today,
+        query.get("week").map(String::as_str),
+        &base,
+    );
+    let views = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, w.from, w.to)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let calendar = db::timetable::reads::week_calendar(
+        &req,
+        db::timetable::reads::CalendarViewer::Teacher,
+        w.from,
+        w.to,
+        None,
+    )
+    .await
+    .map_err(|e| auth.internal(e))?;
     // 019 US3: a group the teacher teaches today opens its week; teacher (their own) and room stay plain.
-    let links = crate::web::subject_week::LinkSet::load(&req, today).await.map_err(|e| auth.internal(e))?;
-    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| schedule::CellLinks {
-        primary: school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", v.id)),
-        subjects: Some(schedule::SubjectLinks { group: links.group(v.group_id, w.from), teacher: schedule::Name::Hidden, room: schedule::Name::Plain }),
-        overlap: false,
-    });
+    let links = crate::web::subject_week::LinkSet::load(&req, today)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let grid = schedule::week_grid(
+        &views,
+        &calendar,
+        w.from,
+        w.today,
+        query.get("day").map(String::as_str),
+        &base,
+        tr,
+        &fmt,
+        |v| schedule::CellLinks {
+            primary: school_path(
+                &actor.school.slug,
+                format_args!("/teacher/sessions/{}/register", v.id),
+            ),
+            subjects: Some(schedule::SubjectLinks {
+                group: links.group(v.group_id, w.from),
+                teacher: schedule::Name::Hidden,
+                room: schedule::Name::Plain,
+            }),
+            overlap: false,
+        },
+    );
     let page = WeekPage {
         layout,
         tr,

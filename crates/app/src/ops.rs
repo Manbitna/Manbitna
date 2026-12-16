@@ -86,7 +86,11 @@ mod tests {
     }
 
     fn usage(n: u32, metric: &str, value: i64) -> Usage {
-        Usage { day: day(n), metric: metric.into(), value }
+        Usage {
+            day: day(n),
+            metric: metric.into(),
+            value,
+        }
     }
 
     #[test]

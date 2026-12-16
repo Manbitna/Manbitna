@@ -28,7 +28,9 @@ use db::account::{Account, PreferencesError, SessionInfo};
 use i18n::{Args, Translator};
 
 use crate::Config;
-use crate::account::{Preferences, Session, layout_for_account, sign_out_all, translator_for_account};
+use crate::account::{
+    Preferences, Session, layout_for_account, sign_out_all, translator_for_account,
+};
 use crate::auth::{Token, clear_session_cookie};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
@@ -43,7 +45,10 @@ pub fn routes() -> Router<Config> {
         .route("/account/preferences", post(save_preferences))
         .route("/account/sign-out-all", post(sign_out_everywhere))
         .route("/account/mcp-tokens", post(create_mcp_token_web))
-        .route("/account/mcp-tokens/{tokenId}/revoke", post(revoke_mcp_token_web))
+        .route(
+            "/account/mcp-tokens/{tokenId}/revoke",
+            post(revoke_mcp_token_web),
+        )
 }
 
 pub struct SessionView {
@@ -139,24 +144,40 @@ fn session_view(tr: Translator, s: &SessionInfo) -> SessionView {
         tr.t("account-session-client-ios")
     } else if s.client == "mcp" {
         let base = tr.t("account-session-client-mcp");
-        match s.device_label.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
+        match s
+            .device_label
+            .as_deref()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+        {
             Some(name) => format!("{base} · {name}"),
             None => base,
         }
     } else {
         let label = super::browser_label(s.device_label.as_deref().unwrap_or_default());
-        if label == "web" { tr.t("account-session-client-web") } else { label }
+        if label == "web" {
+            tr.t("account-session-client-web")
+        } else {
+            label
+        }
     };
     SessionView {
         label,
-        last_seen: localise_digits(&s.last_seen_at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits),
+        last_seen: localise_digits(
+            &s.last_seen_at.format("%Y-%m-%d %H:%M UTC").to_string(),
+            tr.digits,
+        ),
         current: s.is_current,
     }
 }
 
 fn language_choices(tr: Translator, account: &Account) -> Vec<Choice> {
     let mut choices = vec![Choice::new("", tr.t("language-default"))];
-    for (code, key) in [("ar", "language-ar"), ("fr", "language-fr"), ("en", "language-en")] {
+    for (code, key) in [
+        ("ar", "language-ar"),
+        ("fr", "language-fr"),
+        ("en", "language-en"),
+    ] {
         if account.available_languages.iter().any(|l| l == code) {
             choices.push(Choice::new(code, tr.t(key)));
         }
@@ -179,26 +200,50 @@ async fn build(
 ) -> Result<(AccountPage, Option<Account>), Problem> {
     let conn = db.lease().await.map_err(|e| session.internal(e))?;
     let hash = session.token.hash();
-    let Some(account) = db::account::my_account(&*conn, &hash).await.map_err(|e| session.internal(e))? else {
+    let Some(account) = db::account::my_account(&*conn, &hash)
+        .await
+        .map_err(|e| session.internal(e))?
+    else {
         return Err(session.problem(ProblemCode::Unauthenticated));
     };
-    let sessions = db::account::my_sessions(&*conn, &hash).await.map_err(|e| session.internal(e))?;
-    let mut memberships = db::context::my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
-    if let Some(host) = &session.school_host { memberships.retain(|m| host.includes(m)); }
-    let mcp_tokens = db::mcp::list_tokens(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    let sessions = db::account::my_sessions(&*conn, &hash)
+        .await
+        .map_err(|e| session.internal(e))?;
+    let mut memberships = db::context::my_memberships(&*conn, &hash)
+        .await
+        .map_err(|e| session.internal(e))?;
+    if let Some(host) = &session.school_host {
+        memberships.retain(|m| host.includes(m));
+    }
+    let mcp_tokens = db::mcp::list_tokens(&*conn, &hash)
+        .await
+        .map_err(|e| session.internal(e))?;
     drop(conn);
 
     let tr = translator_for_account(account.preferred_language.as_deref(), session.translator);
-    let language = shown.language.clone().unwrap_or_else(|| account.preferred_language.clone().unwrap_or_default());
-    let appearance = shown.appearance.clone().unwrap_or_else(|| account.appearance.clone());
+    let language = shown
+        .language
+        .clone()
+        .unwrap_or_else(|| account.preferred_language.clone().unwrap_or_default());
+    let appearance = shown
+        .appearance
+        .clone()
+        .unwrap_or_else(|| account.appearance.clone());
     let count = i64::try_from(sessions.len()).unwrap_or(0);
     let director_memberships: Vec<DirectorMembershipChoice> = memberships
         .iter()
         .filter(|m| m.role.as_deref() == Some("director"))
         .filter_map(|m| {
             let id = m.membership_id?;
-            let school = m.school_name_ar.clone().or_else(|| m.school_slug.clone()).unwrap_or_default();
-            Some(DirectorMembershipChoice { id: id.to_string(), label: school })
+            let school = m
+                .school_name_ar
+                .clone()
+                .or_else(|| m.school_slug.clone())
+                .unwrap_or_default();
+            Some(DirectorMembershipChoice {
+                id: id.to_string(),
+                label: school,
+            })
         })
         .collect();
     let mcp_token_views: Vec<McpTokenView> = mcp_tokens
@@ -207,14 +252,21 @@ async fn build(
             id: t.id.to_string(),
             label: t.label.clone(),
             school_name: t.school_name_ar.clone(),
-            last_seen: localise_digits(&t.last_seen_at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits),
+            last_seen: localise_digits(
+                &t.last_seen_at.format("%Y-%m-%d %H:%M UTC").to_string(),
+                tr.digits,
+            ),
             expires_at: localise_digits(&t.expires_at.format("%Y-%m-%d").to_string(), tr.digits),
             revoke_action: format!("/account/mcp-tokens/{}/revoke", t.id),
         })
         .collect();
     let page = AccountPage {
         // Session has already verified a current membership on this host.
-        install_school: session.school_host.as_ref().and_then(|host| host.branding()).map(|s| s.name_ar.clone()),
+        install_school: session
+            .school_host
+            .as_ref()
+            .and_then(|host| host.branding())
+            .map(|s| s.name_ar.clone()),
         layout: layout_for_account(&account.appearance, tr, tr.t("account-title")),
         title: tr.t("account-title"),
         back_href: "/choose".to_string(),
@@ -275,15 +327,24 @@ async fn page(
         Some("mcp-revoked") => Some("account-mcp-revoked-notice".to_string()),
         _ => None,
     };
-    let shown = Shown { notice, ..Shown::default() };
+    let shown = Shown {
+        notice,
+        ..Shown::default()
+    };
     let (page, _) = build(&session, &db, shown).await?;
-    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
+    Ok(no_store(render(
+        StatusCode::OK,
+        &page,
+        &axum::http::HeaderMap::new(),
+    )?))
 }
 
 /// The preferences of a submitted form: a field that is absent is left alone.
 fn preferences_of(form: &Form) -> Preferences {
     Preferences {
-        language: form.get("language").map(|l| Some(l.trim().to_string()).filter(|l| !l.is_empty())),
+        language: form
+            .get("language")
+            .map(|l| Some(l.trim().to_string()).filter(|l| !l.is_empty())),
         appearance: form.get("appearance").map(|a| a.trim().to_string()),
     }
 }
@@ -310,11 +371,17 @@ async fn save_preferences(
             }
         }
         let (page, _) = build(&session, &db, refused).await?;
-        return Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &axum::http::HeaderMap::new())?));
+        return Ok(no_store(render(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            &page,
+            &axum::http::HeaderMap::new(),
+        )?));
     }
 
     let conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let outcome = db::account::update_preferences(&*conn, &session.token.hash(), &preferences.to_update()).await;
+    let outcome =
+        db::account::update_preferences(&*conn, &session.token.hash(), &preferences.to_update())
+            .await;
     drop(conn);
     match outcome {
         Ok(Some(_)) => Ok(no_store(see_other("/account?notice=saved"))),
@@ -322,12 +389,20 @@ async fn save_preferences(
         Err(PreferencesError::Language) => {
             refused.language_error = tr.t("validation-language-unavailable");
             let (page, _) = build(&session, &db, refused).await?;
-            Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &axum::http::HeaderMap::new())?))
+            Ok(no_store(render(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &page,
+                &axum::http::HeaderMap::new(),
+            )?))
         }
         Err(PreferencesError::Appearance) => {
             refused.appearance_error = tr.t("validation-appearance-invalid");
             let (page, _) = build(&session, &db, refused).await?;
-            Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &axum::http::HeaderMap::new())?))
+            Ok(no_store(render(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &page,
+                &axum::http::HeaderMap::new(),
+            )?))
         }
         Err(PreferencesError::Db(e)) => Err(session.internal(e)),
     }
@@ -344,14 +419,22 @@ async fn sign_out_everywhere(
     let mut memberships = db::context::my_memberships(&*conn, &session.token.hash())
         .await
         .map_err(|e| session.internal(e))?;
-    if let Some(host) = &session.school_host { memberships.retain(|m| host.includes(m)); }
+    if let Some(host) = &session.school_host {
+        memberships.retain(|m| host.includes(m));
+    }
     if memberships.is_empty() {
-        return Ok(no_store(see_other_with_cookie("/sign-in", &clear_session_cookie())));
+        return Ok(no_store(see_other_with_cookie(
+            "/sign-in",
+            &clear_session_cookie(),
+        )));
     }
     sign_out_all(&mut conn, &session.token, &memberships, (config.now_ms)())
         .await
         .map_err(|e| session.internal(e))?;
-    Ok(no_store(see_other_with_cookie("/sign-in", &clear_session_cookie())))
+    Ok(no_store(see_other_with_cookie(
+        "/sign-in",
+        &clear_session_cookie(),
+    )))
 }
 
 async fn create_mcp_token_web(
@@ -382,8 +465,20 @@ async fn create_mcp_token_web(
     };
 
     if let Some(msg) = err_msg {
-        let (page, _) = build(&session, &db, Shown { problem: Some(msg), ..Shown::default() }).await?;
-        return Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &axum::http::HeaderMap::new())?));
+        let (page, _) = build(
+            &session,
+            &db,
+            Shown {
+                problem: Some(msg),
+                ..Shown::default()
+            },
+        )
+        .await?;
+        return Ok(no_store(render(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            &page,
+            &axum::http::HeaderMap::new(),
+        )?));
     }
 
     let now = DateTime::<Utc>::from_timestamp_millis(i64::try_from((config.now_ms)()).unwrap_or(0))
@@ -411,19 +506,33 @@ async fn create_mcp_token_web(
         let (page, _) = build(
             &session,
             &db,
-            Shown { problem: Some(tr.t("problem-forbidden")), ..Shown::default() },
+            Shown {
+                problem: Some(tr.t("problem-forbidden")),
+                ..Shown::default()
+            },
         )
         .await?;
-        return Ok(no_store(render(StatusCode::FORBIDDEN, &page, &axum::http::HeaderMap::new())?));
+        return Ok(no_store(render(
+            StatusCode::FORBIDDEN,
+            &page,
+            &axum::http::HeaderMap::new(),
+        )?));
     }
 
     let (page, _) = build(
         &session,
         &db,
-        Shown { created_mcp_token: Some(pat.encode()), ..Shown::default() },
+        Shown {
+            created_mcp_token: Some(pat.encode()),
+            ..Shown::default()
+        },
     )
     .await?;
-    Ok(no_store(render(StatusCode::CREATED, &page, &axum::http::HeaderMap::new())?))
+    Ok(no_store(render(
+        StatusCode::CREATED,
+        &page,
+        &axum::http::HeaderMap::new(),
+    )?))
 }
 
 async fn revoke_mcp_token_web(

@@ -3,8 +3,8 @@
 
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc};
 use domain::attendance::check_in::{
-    Code, CodeKind, MAC_BYTES, Outcome, check_time, format_code, grace_ends_at, mac_input, parse_code, phone_key_input,
-    print_key_input, step_of, step_start, window,
+    Code, CodeKind, MAC_BYTES, Outcome, check_time, format_code, grace_ends_at, mac_input,
+    parse_code, phone_key_input, print_key_input, step_of, step_start, window,
 };
 use uuid::Uuid;
 
@@ -27,14 +27,23 @@ fn the_vector_codes_read_back_to_their_parts_and_print_the_same_text() {
     for p in v["phone"].as_array().unwrap() {
         let text = p["code"].as_str().unwrap();
         let code = parse_code(text).expect("a phone code");
-        assert_eq!((code.kind, code.session, code.teacher), (CodeKind::Phone, session, Some(teacher)));
+        assert_eq!(
+            (code.kind, code.session, code.teacher),
+            (CodeKind::Phone, session, Some(teacher))
+        );
         assert_eq!(code.step, p["step"].as_i64());
-        assert_eq!(step_of(at(p["unix_seconds"].as_i64().unwrap())), p["step"].as_i64().unwrap());
+        assert_eq!(
+            step_of(at(p["unix_seconds"].as_i64().unwrap())),
+            p["step"].as_i64().unwrap()
+        );
         assert_eq!(format_code(&code), text);
     }
     let text = v["print"]["code"].as_str().unwrap();
     let code = parse_code(text).expect("a printed code");
-    assert_eq!((code.kind, code.session, code.teacher, code.step), (CodeKind::Print, session, None, None));
+    assert_eq!(
+        (code.kind, code.session, code.teacher, code.step),
+        (CodeKind::Print, session, None, None)
+    );
     assert_eq!(format_code(&code), text);
 }
 
@@ -68,15 +77,27 @@ fn the_hashed_inputs_have_fixed_bytes() {
     let mac = mac_input(CodeKind::Phone, session, Some(258));
     assert_eq!(&mac[mac.len() - 8..], &[0, 0, 0, 0, 0, 0, 1, 2]);
     assert_eq!(mac_input(CodeKind::Print, session, None).len(), 5 + 16);
-    assert_ne!(phone_key_input(school, session, teacher), phone_key_input(school, session, Uuid::from_u128(4)));
+    assert_ne!(
+        phone_key_input(school, session, teacher),
+        phone_key_input(school, session, Uuid::from_u128(4))
+    );
 }
 
 #[test]
 fn the_window_opens_before_the_start_and_closes_at_the_end_or_the_submission() {
     let (start, end) = (at(10_000), at(13_600));
-    assert_eq!(window(start, end, 15, None, false), Some((at(10_000 - 900), end)));
-    assert_eq!(window(start, end, 0, Some(at(11_000)), false), Some((start, at(11_000))));
-    assert_eq!(window(start, end, 15, Some(at(20_000)), false), Some((at(9_100), end)));
+    assert_eq!(
+        window(start, end, 15, None, false),
+        Some((at(10_000 - 900), end))
+    );
+    assert_eq!(
+        window(start, end, 0, Some(at(11_000)), false),
+        Some((start, at(11_000)))
+    );
+    assert_eq!(
+        window(start, end, 15, Some(at(20_000)), false),
+        Some((at(9_100), end))
+    );
     assert_eq!(window(start, end, 15, None, true), None);
 }
 
@@ -88,7 +109,13 @@ fn the_grace_ends_at_the_schools_midnight() {
 }
 
 fn phone(step: i64) -> Code {
-    Code { kind: CodeKind::Phone, session: Uuid::nil(), teacher: Some(Uuid::nil()), step: Some(step), mac: [0; MAC_BYTES] }
+    Code {
+        kind: CodeKind::Phone,
+        session: Uuid::nil(),
+        teacher: Some(Uuid::nil()),
+        step: Some(step),
+        mac: [0; MAC_BYTES],
+    }
 }
 
 #[test]
@@ -97,31 +124,80 @@ fn freshness_refuses_forwarded_late_and_future_scans_and_keeps_honest_offline_on
     let grace = at(80_000);
     let code = phone(200); // shown at 2000
     // Online, a few seconds after the code was shown.
-    assert_eq!(check_time(&code, w, false, at(2_005), at(2_006), grace), Ok(()));
+    assert_eq!(
+        check_time(&code, w, false, at(2_005), at(2_006), grace),
+        Ok(())
+    );
     // Offline, scanned on time and sent hours later, before the grace.
-    assert_eq!(check_time(&code, w, false, at(2_005), at(40_000), grace), Ok(()));
+    assert_eq!(
+        check_time(&code, w, false, at(2_005), at(40_000), grace),
+        Ok(())
+    );
     // A forwarded photo scanned two minutes later.
-    assert_eq!(check_time(&code, w, false, at(2_120), at(2_121), grace), Err(Outcome::Expired));
+    assert_eq!(
+        check_time(&code, w, false, at(2_120), at(2_121), grace),
+        Err(Outcome::Expired)
+    );
     // Stamped in the future.
-    assert_eq!(check_time(&code, w, false, at(2_005), at(1_900), grace), Err(Outcome::Invalid));
+    assert_eq!(
+        check_time(&code, w, false, at(2_005), at(1_900), grace),
+        Err(Outcome::Invalid)
+    );
     // After the grace.
-    assert_eq!(check_time(&code, w, false, at(2_005), at(80_001), grace), Err(Outcome::Expired));
+    assert_eq!(
+        check_time(&code, w, false, at(2_005), at(80_001), grace),
+        Err(Outcome::Expired)
+    );
     // A code shown before the window opens or after it closes.
-    assert_eq!(check_time(&phone(90), w, false, at(905), at(906), grace), Err(Outcome::Expired));
-    assert_eq!(check_time(&phone(510), w, false, at(5_105), at(5_106), grace), Err(Outcome::Expired));
+    assert_eq!(
+        check_time(&phone(90), w, false, at(905), at(906), grace),
+        Err(Outcome::Expired)
+    );
+    assert_eq!(
+        check_time(&phone(510), w, false, at(5_105), at(5_106), grace),
+        Err(Outcome::Expired)
+    );
     // Cancelled or submitted.
-    assert_eq!(check_time(&code, None, false, at(2_005), at(2_006), grace), Err(Outcome::Closed));
-    assert_eq!(check_time(&code, w, true, at(2_005), at(2_006), grace), Err(Outcome::Closed));
+    assert_eq!(
+        check_time(&code, None, false, at(2_005), at(2_006), grace),
+        Err(Outcome::Closed)
+    );
+    assert_eq!(
+        check_time(&code, w, true, at(2_005), at(2_006), grace),
+        Err(Outcome::Closed)
+    );
     assert_eq!(step_start(200), Some(at(2_000)));
 }
 
 #[test]
 fn a_printed_code_is_judged_by_the_scans_time_only() {
-    let print = Code { kind: CodeKind::Print, session: Uuid::nil(), teacher: None, step: None, mac: [0; MAC_BYTES] };
+    let print = Code {
+        kind: CodeKind::Print,
+        session: Uuid::nil(),
+        teacher: None,
+        step: None,
+        mac: [0; MAC_BYTES],
+    };
     let w = Some((at(1_000), at(5_000)));
-    assert_eq!(check_time(&print, w, false, at(4_999), at(30_000), at(80_000)), Ok(()));
-    assert_eq!(check_time(&print, w, false, at(5_001), at(5_002), at(80_000)), Err(Outcome::Expired));
-    assert_eq!(check_time(&print, w, false, at(999), at(999) + Duration::seconds(1), at(80_000)), Err(Outcome::Expired));
+    assert_eq!(
+        check_time(&print, w, false, at(4_999), at(30_000), at(80_000)),
+        Ok(())
+    );
+    assert_eq!(
+        check_time(&print, w, false, at(5_001), at(5_002), at(80_000)),
+        Err(Outcome::Expired)
+    );
+    assert_eq!(
+        check_time(
+            &print,
+            w,
+            false,
+            at(999),
+            at(999) + Duration::seconds(1),
+            at(80_000)
+        ),
+        Err(Outcome::Expired)
+    );
 }
 
 #[test]

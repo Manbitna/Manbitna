@@ -56,8 +56,17 @@ fn reached(r: &Rows) -> Vec<(Uuid, Vec<(Uuid, Uuid)>)> {
             let links: Vec<(Uuid, Uuid)> = r
                 .links
                 .iter()
-                .filter(|l| l.guardian == g.id && l.verified && l.starts_on <= ANCHOR && l.ends_on.is_none_or(|end| ANCHOR < end))
-                .filter(|l| r.students.iter().any(|s| s.id == l.student && s.status == "enrolled"))
+                .filter(|l| {
+                    l.guardian == g.id
+                        && l.verified
+                        && l.starts_on <= ANCHOR
+                        && l.ends_on.is_none_or(|end| ANCHOR < end)
+                })
+                .filter(|l| {
+                    r.students
+                        .iter()
+                        .any(|s| s.id == l.student && s.status == "enrolled")
+                })
                 .map(|l| (l.student, l.id))
                 .collect();
             (!links.is_empty()).then_some((g.person, links))
@@ -69,7 +78,12 @@ pub fn build(r: &mut Rows, ids: &mut Ids) -> Data {
     let mut data = base(ids);
     let (persona, _) = r.guardian_persona.as_ref().expect("demo guardian");
     let persona = *persona;
-    let persona_membership = r.personas.iter().find(|row| row.0 == "guardian").expect("demo guardian membership").1;
+    let persona_membership = r
+        .personas
+        .iter()
+        .find(|row| row.0 == "guardian")
+        .expect("demo guardian membership")
+        .1;
     let reached = reached(r);
     let mut guardians_with_app = 0;
     for (i, (person, links)) in reached.into_iter().enumerate() {
@@ -78,7 +92,17 @@ pub fn build(r: &mut Rows, ids: &mut Ids) -> Data {
         let paths = links
             .into_iter()
             .enumerate()
-            .map(|(k, (student, link))| (if is_persona && k == 0 { data.path } else { ids.id() }, student, link))
+            .map(|(k, (student, link))| {
+                (
+                    if is_persona && k == 0 {
+                        data.path
+                    } else {
+                        ids.id()
+                    },
+                    student,
+                    link,
+                )
+            })
             .collect();
         // Four in five open it (the fifth, the ninth, ... do not); the persona always has.
         let opened = if is_persona {
@@ -87,7 +111,10 @@ pub fn build(r: &mut Rows, ids: &mut Ids) -> Data {
             None
         } else {
             guardians_with_app += 1;
-            let account = Account { id: ids.id(), email: format!("template.guardian.{guardians_with_app}@demo.manbitna.invalid") };
+            let account = Account {
+                id: ids.id(),
+                email: format!("template.guardian.{guardians_with_app}@demo.manbitna.invalid"),
+            };
             let membership = Membership {
                 id: ids.id(),
                 person,
@@ -102,7 +129,12 @@ pub fn build(r: &mut Rows, ids: &mut Ids) -> Data {
             r.memberships.push(membership);
             opened
         };
-        data.recipients.push(Recipient { id, person, paths, opened });
+        data.recipients.push(Recipient {
+            id,
+            person,
+            paths,
+            opened,
+        });
     }
     data
 }
@@ -183,7 +215,11 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
     let paths: Vec<(Uuid, Uuid, Uuid, Uuid)> = ids
         .recipients
         .iter()
-        .flat_map(|x| x.paths.iter().map(|(path, student, link)| (*path, x.id, *student, *link)))
+        .flat_map(|x| {
+            x.paths
+                .iter()
+                .map(|(path, student, link)| (*path, x.id, *student, *link))
+        })
         .collect();
     let path_ids: Vec<Uuid> = paths.iter().map(|p| p.0).collect();
     let path_recipients: Vec<Uuid> = paths.iter().map(|p| p.1).collect();
@@ -214,7 +250,10 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
     let opened: Vec<(Uuid, Uuid, Uuid, i32)> = ids
         .recipients
         .iter()
-        .filter_map(|x| x.opened.map(|(receipt, actor, minutes)| (receipt, x.id, actor, minutes)))
+        .filter_map(|x| {
+            x.opened
+                .map(|(receipt, actor, minutes)| (receipt, x.id, actor, minutes))
+        })
         .collect();
     let receipt_ids: Vec<Uuid> = opened.iter().map(|o| o.0).collect();
     let receipt_recipients: Vec<Uuid> = opened.iter().map(|o| o.1).collect();

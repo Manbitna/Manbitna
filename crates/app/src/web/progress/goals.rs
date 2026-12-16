@@ -13,7 +13,9 @@ use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::context::Request;
 use db::progress::{self, Entry};
-use domain::progress::{self as rules, Award, Goals, Lesson, MAX_NEW_TARGET, MAX_REVISION_TARGET, PeriodKind};
+use domain::progress::{
+    self as rules, Award, Goals, Lesson, MAX_NEW_TARGET, MAX_REVISION_TARGET, PeriodKind,
+};
 use domain::{Action, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
@@ -32,9 +34,18 @@ use crate::web::{no_store, render, see_other};
 
 pub(super) fn routes() -> Router<Config> {
     Router::new()
-        .route("/s/{slug}/{role}/students/{student_id}/progress/goals", post(save))
-        .route("/s/{slug}/{role}/students/{student_id}/progress/certificates/{award}", get(staff_certificate))
-        .route("/s/{slug}/{role}/family/progress/{student_id}/certificates/{award}", get(family_certificate))
+        .route(
+            "/s/{slug}/{role}/students/{student_id}/progress/goals",
+            post(save),
+        )
+        .route(
+            "/s/{slug}/{role}/students/{student_id}/progress/certificates/{award}",
+            get(staff_certificate),
+        )
+        .route(
+            "/s/{slug}/{role}/family/progress/{student_id}/certificates/{award}",
+            get(family_certificate),
+        )
 }
 
 /// The goals of the shown period, how far they are, and what it earned.
@@ -52,7 +63,11 @@ pub(super) async fn load(
     days: &[(Uuid, NaiveDate, bool)],
 ) -> db::Result<Earned> {
     let Some(current) = periods.current.as_ref() else {
-        return Ok(Earned { goals: Goals::default(), done: (0, 0), awards: Vec::new() });
+        return Ok(Earned {
+            goals: Goals::default(),
+            done: (0, 0),
+            awards: Vec::new(),
+        });
     };
     let range = current.range;
     let goals = progress::goals(&req.tx, subject.id, periods.kind).await?;
@@ -71,7 +86,11 @@ pub(super) async fn load(
         missed_days: u32::try_from(missed).unwrap_or(u32::MAX),
         goals,
     });
-    Ok(Earned { goals, done: rules::passages(lessons.iter().copied(), range), awards })
+    Ok(Earned {
+        goals,
+        done: rules::passages(lessons.iter().copied(), range),
+        awards,
+    })
 }
 
 /// What the report page shows of them.
@@ -86,21 +105,54 @@ pub(super) struct Section {
     pub revision: String,
 }
 
-pub(super) fn section(tr: Translator, fmt: &SchoolFormat, earned: &Earned, periods: &Periods, page_href: &str, can_set: bool) -> Section {
+pub(super) fn section(
+    tr: Translator,
+    fmt: &SchoolFormat,
+    earned: &Earned,
+    periods: &Periods,
+    page_href: &str,
+    can_set: bool,
+) -> Section {
     let digits = |n: u32| fmt.digits(&n.to_string());
     let line = |key: &str, done: u32, target: u32| {
         (target > 0).then(|| {
-            tr.t_args("progress-goal-line", &Args::new().str("label", tr.t(key)).str("done", digits(done)).str("target", digits(target)))
+            tr.t_args(
+                "progress-goal-line",
+                &Args::new()
+                    .str("label", tr.t(key))
+                    .str("done", digits(done))
+                    .str("target", digits(target)),
+            )
         })
     };
     let kept = periods.query();
-    let query = if kept.is_empty() { String::new() } else { format!("?{kept}") };
+    let query = if kept.is_empty() {
+        String::new()
+    } else {
+        format!("?{kept}")
+    };
     Section {
-        lines: [line("progress-goal-new", earned.done.0, earned.goals.new), line("progress-goal-revision", earned.done.1, earned.goals.revision)]
-            .into_iter()
-            .flatten()
+        lines: [
+            line("progress-goal-new", earned.done.0, earned.goals.new),
+            line(
+                "progress-goal-revision",
+                earned.done.1,
+                earned.goals.revision,
+            ),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+        awards: earned
+            .awards
+            .iter()
+            .map(|a| {
+                (
+                    tr.t(&format!("progress-award-{}", a.as_str())),
+                    format!("{page_href}/certificates/{}{query}", a.as_str()),
+                )
+            })
             .collect(),
-        awards: earned.awards.iter().map(|a| (tr.t(&format!("progress-award-{}", a.as_str())), format!("{page_href}/certificates/{}{query}", a.as_str()))).collect(),
         can_set,
         action: format!("{page_href}/goals"),
         period: periods.kind.as_str(),
@@ -125,15 +177,32 @@ async fn save(
     let form = Form::parse(&body);
     let target = |name: &str, max: u32| match form.text(name) {
         typed if typed.is_empty() => Some(0),
-        typed => arabic::digits::fold_digits(&typed).parse::<u32>().ok().filter(|n| *n <= max),
+        typed => arabic::digits::fold_digits(&typed)
+            .parse::<u32>()
+            .ok()
+            .filter(|n| *n <= max),
     };
-    let (Some(kind), Some(new), Some(revision)) =
-        (PeriodKind::parse(&form.text("period")), target("new", MAX_NEW_TARGET), target("revision", MAX_REVISION_TARGET))
-    else {
+    let (Some(kind), Some(new), Some(revision)) = (
+        PeriodKind::parse(&form.text("period")),
+        target("new", MAX_NEW_TARGET),
+        target("revision", MAX_REVISION_TARGET),
+    ) else {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     };
-    progress::set_goals(&req, uuid_v7((config.now_ms)()), student, kind, Goals { new, revision }).await.map_err(|e| auth.internal(e))?;
-    let to = format!("{}?period={}&notice=goals", href(&req.actor.school.slug, req.actor.role, student), kind.as_str());
+    progress::set_goals(
+        &req,
+        uuid_v7((config.now_ms)()),
+        student,
+        kind,
+        Goals { new, revision },
+    )
+    .await
+    .map_err(|e| auth.internal(e))?;
+    let to = format!(
+        "{}?period={}&notice=goals",
+        href(&req.actor.school.slug, req.actor.role, student),
+        kind.as_str()
+    );
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(see_other(&to))
 }
@@ -152,10 +221,19 @@ struct CertificatePage {
     back_href: String,
 }
 
-async fn certificate(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
+async fn certificate(
+    auth: Auth,
+    db: Db,
+    params: HashMap<String, String>,
+    query: HashMap<String, String>,
+    family: bool,
+) -> Result<Response, Problem> {
     let student = student_of(&auth, &params)?;
     let not_found = || auth.problem(ProblemCode::NotFound);
-    let award = params.get("award").and_then(|a| Award::parse(a)).ok_or_else(not_found)?;
+    let award = params
+        .get("award")
+        .and_then(|a| Award::parse(a))
+        .ok_or_else(not_found)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if family != (req.actor.role == Role::Guardian) {
@@ -165,11 +243,17 @@ async fn certificate(auth: Auth, db: Db, params: HashMap<String, String>, query:
     let actor = &req.actor;
     let (tr, layout, shell) = chrome(&req, &auth, &subject.name).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let periods = Periods::load(&req, tr, &fmt, &query).await.map_err(|e| auth.internal(e))?;
+    let periods = Periods::load(&req, tr, &fmt, &query)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let both = periods.both();
-    let records = progress::results_of(&req.tx, &[student], both.from, both.to).await.map_err(|e| auth.internal(e))?;
+    let records = progress::results_of(&req.tx, &[student], both.from, both.to)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let entries: Vec<Entry> = records.lessons.into_iter().map(|(_, e)| e).collect();
-    let earned = load(&req, &subject, &periods, &entries, &records.days).await.map_err(|e| auth.internal(e))?;
+    let earned = load(&req, &subject, &periods, &entries, &records.days)
+        .await
+        .map_err(|e| auth.internal(e))?;
     // Only an earned one exists (contracts/web-routes.md).
     if !earned.awards.contains(&award) {
         return Err(not_found());
@@ -181,10 +265,21 @@ async fn certificate(auth: Auth, db: Db, params: HashMap<String, String>, query:
         tr,
         shell,
         title: subject.name,
-        school: display_name(Some(&actor.school.name_ar), actor.school.name_latin.as_deref()),
+        school: display_name(
+            Some(&actor.school.name_ar),
+            actor.school.name_latin.as_deref(),
+        ),
         award: tr.t(&format!("progress-award-{}", award.as_str())),
-        period: periods.current.as_ref().map(|p| p.label.clone()).unwrap_or_default(),
-        back_href: if kept.is_empty() { report } else { format!("{report}?{kept}") },
+        period: periods
+            .current
+            .as_ref()
+            .map(|p| p.label.clone())
+            .unwrap_or_default(),
+        back_href: if kept.is_empty() {
+            report
+        } else {
+            format!("{report}?{kept}")
+        },
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

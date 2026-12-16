@@ -47,13 +47,23 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route("/api/v1/branding/catalog", get(catalog))
         .route(&format!("{base}/settings"), get(show).patch(patch))
-        .route(&format!("{base}/settings/logo"), put(upload_logo).delete(delete_logo))
+        .route(
+            &format!("{base}/settings/logo"),
+            put(upload_logo).delete(delete_logo),
+        )
         .route(&format!("{base}/campuses"), get(campuses).post(add))
-        .route(&format!("{base}/campuses/{{campusId}}/archive"), post(archive))
+        .route(
+            &format!("{base}/campuses/{{campusId}}/archive"),
+            post(archive),
+        )
 }
 
 fn allow(auth: &Auth, actor: &Actor, action: Action) -> Result<(), Problem> {
-    if may(actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
+    if may(actor, action) {
+        Ok(())
+    } else {
+        Err(auth.problem(ProblemCode::Forbidden))
+    }
 }
 
 /// openapi `SchoolIdentity`.
@@ -101,8 +111,15 @@ pub fn campus_json(c: &Campus) -> Value {
 }
 
 async fn catalog() -> Response {
-    let palettes: Vec<Value> = design::PALETTES.iter().filter(|p| p.offered).map(|p| palette_json(p.id)).collect();
-    reply(StatusCode::OK, &json!({ "palettes": palettes, "typefaces": [] }))
+    let palettes: Vec<Value> = design::PALETTES
+        .iter()
+        .filter(|p| p.offered)
+        .map(|p| palette_json(p.id))
+        .collect();
+    reply(
+        StatusCode::OK,
+        &json!({ "palettes": palettes, "typefaces": [] }),
+    )
 }
 
 async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
@@ -115,7 +132,9 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
 }
 
 /// A field that may be absent (leave it), `null` (clear it) or a value.
-fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
+fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<Option<T>>, D::Error> {
     Option::<T>::deserialize(d).map(Some)
 }
 
@@ -193,8 +212,12 @@ async fn patch(
             return Err(p);
         }
     };
-    db::settings::update(&req, &new).await.map_err(|e| auth.internal(e))?;
-    let now = db::settings::current(&req.tx).await.map_err(|e| auth.internal(e))?;
+    db::settings::update(&req, &new)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let now = db::settings::current(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let body = settings_json(req.actor.school_id, &now);
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
@@ -225,9 +248,12 @@ async fn upload_logo(
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageSettings)?;
     let tr = translator_for_actor(&req.actor);
-    let bytes = axum::body::to_bytes(body, MAX_LOGO_BYTES).await.map_err(|_| too_large(&auth, tr))?;
+    let bytes = axum::body::to_bytes(body, MAX_LOGO_BYTES)
+        .await
+        .map_err(|_| too_large(&auth, tr))?;
     let declared = headers.get(CONTENT_TYPE).and_then(|v| v.to_str().ok());
-    let change = match school::replace_logo(&req, &*services.logos, bytes.to_vec(), declared).await {
+    let change = match school::replace_logo(&req, &*services.logos, bytes.to_vec(), declared).await
+    {
         Ok(change) => change,
         Err(LogoRefusal::TooLarge) => return Err(too_large(&auth, tr)),
         Err(other) => {
@@ -248,7 +274,9 @@ async fn delete_logo(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageSettings)?;
-    let change = school::remove_logo(&req).await.map_err(|e| auth.internal(format!("{e:?}")))?;
+    let change = school::remove_logo(&req)
+        .await
+        .map_err(|e| auth.internal(format!("{e:?}")))?;
     finish(req, &auth, &services, change).await
 }
 
@@ -342,7 +370,9 @@ async fn archive(
         .and_then(|p| Uuid::parse_str(p).ok())
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     #[derive(Deserialize)]
-    struct Archive { reason: String }
+    struct Archive {
+        reason: String,
+    }
     let archive: Archive = read_json(&headers, &body)?;
     match archive_campus(&req, id, &archive.reason).await {
         Ok(campus) => {
@@ -350,11 +380,15 @@ async fn archive(
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::OK, &body))
         }
-        Err(CampusError::NotFound | CampusError::NameTaken) => Err(auth.problem(ProblemCode::NotFound)),
+        Err(CampusError::NotFound | CampusError::NameTaken) => {
+            Err(auth.problem(ProblemCode::NotFound))
+        }
         Err(CampusError::InvalidReason(key)) => {
             let mut problem = auth.problem(ProblemCode::ValidationFailed);
             problem.translator = translator_for_actor(&req.actor);
-            problem.errors.insert("reason".into(), problem.translator.t(key));
+            problem
+                .errors
+                .insert("reason".into(), problem.translator.t(key));
             Err(problem)
         }
         Err(CampusError::Db(e)) => Err(auth.internal(e)),

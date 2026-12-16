@@ -26,7 +26,8 @@ use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::page::{may, translator_for_actor};
 use crate::support::{
-    SupportFailure, SupportInput, SupportRefusal, create_support_grant, operator_for_email, revoke_support_grant,
+    SupportFailure, SupportInput, SupportRefusal, create_support_grant, operator_for_email,
+    revoke_support_grant,
 };
 
 pub fn routes() -> Router<Config> {
@@ -71,7 +72,9 @@ fn problem_of(auth: &Auth, tr: i18n::Translator, refusal: SupportRefusal) -> Pro
     let mut problem = match refusal {
         SupportRefusal::Forbidden => auth.problem(ProblemCode::Forbidden),
         SupportRefusal::NotFound => auth.problem(ProblemCode::NotFound),
-        SupportRefusal::Field(..) | SupportRefusal::State(_) => auth.problem(ProblemCode::ValidationFailed),
+        SupportRefusal::Field(..) | SupportRefusal::State(_) => {
+            auth.problem(ProblemCode::ValidationFailed)
+        }
     };
     problem.translator = tr;
     match refusal {
@@ -79,14 +82,19 @@ fn problem_of(auth: &Auth, tr: i18n::Translator, refusal: SupportRefusal) -> Pro
             problem.errors.insert(field.to_string(), tr.t(key));
         }
         SupportRefusal::State(key) => {
-            problem.errors.insert("support_grant".to_string(), tr.t(key));
+            problem
+                .errors
+                .insert("support_grant".to_string(), tr.t(key));
         }
         _ => {}
     }
     problem
 }
 
-async fn operator_names(req: &db::context::Request<'_>, auth: &Auth) -> Result<HashMap<Uuid, String>, Problem> {
+async fn operator_names(
+    req: &db::context::Request<'_>,
+    auth: &Auth,
+) -> Result<HashMap<Uuid, String>, Problem> {
     Ok(db::support::operators(&req.tx)
         .await
         .map_err(|e| auth.internal(e))?
@@ -101,10 +109,15 @@ async fn list(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     if !may(&req.actor, Action::ManageSupportGrants) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let rows = db::support::list(&req.tx, &req.actor.school.timezone, 200).await.map_err(|e| auth.internal(e))?;
+    let rows = db::support::list(&req.tx, &req.actor.school.timezone, 200)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let names = operator_names(&req, &auth).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &Value::Array(rows.iter().map(|g| support_json(g, &names)).collect())))
+    Ok(reply(
+        StatusCode::OK,
+        &Value::Array(rows.iter().map(|g| support_json(g, &names)).collect()),
+    ))
 }
 
 async fn add(
@@ -121,13 +134,26 @@ async fn add(
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let tr = translator_for_actor(&req.actor);
-    let Some(operator) = operator_for_email(&req, &request.operator_email).await.map_err(|e| auth.internal(e))? else {
-        return Err(problem_of(&auth, tr, SupportRefusal::Field("operator_email", "support-error-operator")));
+    let Some(operator) = operator_for_email(&req, &request.operator_email)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
+        return Err(problem_of(
+            &auth,
+            tr,
+            SupportRefusal::Field("operator_email", "support-error-operator"),
+        ));
     };
     let moment = |text: &str, field: &'static str| {
         DateTime::parse_from_rfc3339(text.trim())
             .map(|at| at.with_timezone(&Utc))
-            .map_err(|_| problem_of(&auth, tr, SupportRefusal::Field(field, "validation-date-invalid")))
+            .map_err(|_| {
+                problem_of(
+                    &auth,
+                    tr,
+                    SupportRefusal::Field(field, "validation-date-invalid"),
+                )
+            })
     };
     let input = SupportInput {
         operator_account_id: operator,

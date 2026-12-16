@@ -4,9 +4,12 @@ pub mod affected;
 pub mod state;
 pub mod validate;
 
-pub use affected::{DeskState, SessionCandidate, affected_sessions, local_to_utc, session_overlaps_absence};
+pub use affected::{
+    DeskState, SessionCandidate, affected_sessions, local_to_utc, session_overlaps_absence,
+};
 pub use state::AbsenceStatus;
 pub use validate::{
     AbsenceError, MAX_ABSENCE_DAYS, MAX_TEXT_CHARS, MIN_REASON_CHARS, ValidatedReport,
-    clean_optional_reason, validate_edit, validate_range, validate_report, validate_required_reason,
+    clean_optional_reason, validate_edit, validate_range, validate_report,
+    validate_required_reason,
 };

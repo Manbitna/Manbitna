@@ -9,7 +9,11 @@ pub enum AbsenceStatus {
 }
 
 impl AbsenceStatus {
-    pub const ALL: [AbsenceStatus; 3] = [AbsenceStatus::Reported, AbsenceStatus::Confirmed, AbsenceStatus::Withdrawn];
+    pub const ALL: [AbsenceStatus; 3] = [
+        AbsenceStatus::Reported,
+        AbsenceStatus::Confirmed,
+        AbsenceStatus::Withdrawn,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -27,8 +31,10 @@ impl AbsenceStatus {
     pub fn can_become(self, next: AbsenceStatus) -> bool {
         matches!(
             (self, next),
-            (AbsenceStatus::Reported, AbsenceStatus::Confirmed | AbsenceStatus::Withdrawn)
-                | (AbsenceStatus::Confirmed, AbsenceStatus::Withdrawn)
+            (
+                AbsenceStatus::Reported,
+                AbsenceStatus::Confirmed | AbsenceStatus::Withdrawn
+            ) | (AbsenceStatus::Confirmed, AbsenceStatus::Withdrawn)
         )
     }
 

@@ -14,18 +14,21 @@ use domain::students::{ContactLanguage, Relationship, VerificationDocument};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
-use crate::school_host::school_path;
 use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name, layout_for_actor, may, translator_for_actor};
+use crate::school_host::school_path;
 use crate::students::{Code, Errors, GUARDIAN_SLOTS, GuardianInput, guardian_path};
 use crate::ui_forms::{Choice, DateCfg};
 
 /// `/s/{slug}/{role}/students`.
 pub fn base_path(actor: &Actor) -> String {
-    school_path(&actor.school.slug, format_args!("/{}/students", actor.role.as_str()))
+    school_path(
+        &actor.school.slug,
+        format_args!("/{}/students", actor.role.as_str()),
+    )
 }
 
 /// `/s/{slug}/{role}/students/{id}`.
@@ -40,7 +43,11 @@ pub fn home_path(actor: &Actor) -> String {
 
 /// 403 unless the policy allows `action` on the school.
 pub fn allow(auth: &Auth, actor: &Actor, action: Action) -> Result<(), Problem> {
-    if may(actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
+    if may(actor, action) {
+        Ok(())
+    } else {
+        Err(auth.problem(ProblemCode::Forbidden))
+    }
 }
 
 /// The weekdays, month names and digits of the school for the date picker (ISO weekdays 1 to 7
@@ -54,7 +61,11 @@ pub fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
         .find(|d| !weekend.contains(&((d + 1) % 7)))
         .map_or(0, |d| ((d + 1) % 7) as u8);
     DateCfg {
-        weekend: weekend.iter().map(i16::to_string).collect::<Vec<_>>().join(","),
+        weekend: weekend
+            .iter()
+            .map(i16::to_string)
+            .collect::<Vec<_>>()
+            .join(","),
         first_day,
         calendar: match s.calendar_display.as_str() {
             "hijri" => "hijri",
@@ -67,7 +78,11 @@ pub fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
             _ => "ar-SA",
         }
         .to_string(),
-        digits: if s.digit_system == "arab" { "arab" } else { "latn" },
+        digits: if s.digit_system == "arab" {
+            "arab"
+        } else {
+            "latn"
+        },
         open_label: tr.t("date-open"),
         prev_label: tr.t("date-prev-month"),
         next_label: tr.t("date-next-month"),
@@ -77,11 +92,21 @@ pub fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
 }
 
 /// The layout and the header of a page of this feature, for the caller's school and language.
-pub async fn chrome(req: &Request<'_>, auth: &Auth, title: &str) -> Result<(Translator, Layout, Shell), Problem> {
+pub async fn chrome(
+    req: &Request<'_>,
+    auth: &Auth,
+    title: &str,
+) -> Result<(Translator, Layout, Shell), Problem> {
     let tr = translator_for_actor(&req.actor);
-    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
+        .await
+        .map_err(|e| auth.internal(e))?;
     let shell = Shell::new(&req.actor, tr, &memberships, auth.school_host.as_ref());
-    Ok((tr, layout_for_actor(&req.actor, tr, title), shell.at(&auth.path)))
+    Ok((
+        tr,
+        layout_for_actor(&req.actor, tr, title),
+        shell.at(&auth.path),
+    ))
 }
 
 /// A date for people: digits in the school's style.
@@ -98,7 +123,12 @@ pub struct FormErrors(BTreeMap<String, String>);
 
 impl FormErrors {
     pub fn from_errors(errors: &Errors, tr: Translator) -> FormErrors {
-        FormErrors(errors.iter().map(|(path, key)| (path.clone(), tr.t(key))).collect())
+        FormErrors(
+            errors
+                .iter()
+                .map(|(path, key)| (path.clone(), tr.t(key)))
+                .collect(),
+        )
     }
 
     pub fn put(&mut self, path: impl Into<String>, text: String) {
@@ -163,24 +193,48 @@ impl GuardianBlock {
 /// The options of the relationship select (not `self`), with a first empty choice.
 pub fn relationship_choices(tr: Translator) -> Vec<Choice> {
     let mut list = vec![Choice::new("", tr.t("action-choose"))];
-    list.extend(Relationship::ALL.iter().filter(|r| r.is_for_a_guardian()).map(|r| Choice::new(r.as_str(), tr.t(r.message_key()))));
+    list.extend(
+        Relationship::ALL
+            .iter()
+            .filter(|r| r.is_for_a_guardian())
+            .map(|r| Choice::new(r.as_str(), tr.t(r.message_key()))),
+    );
     list
 }
 
 pub fn language_choices(tr: Translator) -> Vec<Choice> {
-    ContactLanguage::ALL.iter().map(|l| Choice::new(l.as_str(), tr.t(&format!("contact-language-{}", l.as_str())))).collect()
+    ContactLanguage::ALL
+        .iter()
+        .map(|l| {
+            Choice::new(
+                l.as_str(),
+                tr.t(&format!("contact-language-{}", l.as_str())),
+            )
+        })
+        .collect()
 }
 
 pub fn document_choices(tr: Translator) -> Vec<Choice> {
-    VerificationDocument::ALL.iter().map(|d| Choice::new(d.as_str(), tr.t(d.message_key()))).collect()
+    VerificationDocument::ALL
+        .iter()
+        .map(|d| Choice::new(d.as_str(), tr.t(d.message_key())))
+        .collect()
 }
 
 /// An empty section `i`: the receives-attendance box on by default (data-model.md, FR-005).
-pub fn empty_block(i: usize, tr: Translator, with_phone: bool, digits_number: bool) -> GuardianBlock {
+pub fn empty_block(
+    i: usize,
+    tr: Translator,
+    with_phone: bool,
+    digits_number: bool,
+) -> GuardianBlock {
     let _ = digits_number;
     GuardianBlock {
         index: i,
-        title: tr.t_args("guardians-section-n", &Args::new().num("number", (i + 1) as i64)),
+        title: tr.t_args(
+            "guardians-section-n",
+            &Args::new().num("number", (i + 1) as i64),
+        ),
         language: "ar".into(),
         receives_attendance: true,
         relationships: relationship_choices(tr),
@@ -208,18 +262,30 @@ pub fn read_guardian(form: &Form, i: usize) -> GuardianInput {
         receives_attendance: form.get(&format!("g{i}_attendance")).is_some(),
         can_see_charges: form.get(&format!("g{i}_charges")).is_some(),
         is_payer: form.get(&format!("g{i}_payer")).is_some(),
-        verification: if form.get(&format!("g{i}_verify")).is_some() { f("document") } else { String::new() },
+        verification: if form.get(&format!("g{i}_verify")).is_some() {
+            f("document")
+        } else {
+            String::new()
+        },
         starts_on: String::new(),
     }
 }
 
 /// Reads every section of a submitted enrolment form.
 pub fn read_guardians(form: &Form) -> Vec<GuardianInput> {
-    (0..GUARDIAN_SLOTS).map(|i| read_guardian(form, i)).collect()
+    (0..GUARDIAN_SLOTS)
+        .map(|i| read_guardian(form, i))
+        .collect()
 }
 
 /// A section as the person left it, with the note of a chosen guardian.
-pub fn block_of(i: usize, input: &GuardianInput, note: String, tr: Translator, with_phone: bool) -> GuardianBlock {
+pub fn block_of(
+    i: usize,
+    input: &GuardianInput,
+    note: String,
+    tr: Translator,
+    with_phone: bool,
+) -> GuardianBlock {
     GuardianBlock {
         guardian_id: input.guardian_id.map(|g| g.to_string()).unwrap_or_default(),
         person_id: input.person_id.map(|p| p.to_string()).unwrap_or_default(),
@@ -228,7 +294,11 @@ pub fn block_of(i: usize, input: &GuardianInput, note: String, tr: Translator, w
         name_latin: input.name_latin.clone(),
         email: input.email.clone(),
         phone: input.phone.clone(),
-        language: if input.language.is_empty() { "ar".into() } else { input.language.clone() },
+        language: if input.language.is_empty() {
+            "ar".into()
+        } else {
+            input.language.clone()
+        },
         relationship: input.relationship.clone(),
         receives_attendance: input.receives_attendance,
         can_see_charges: input.can_see_charges,
@@ -241,13 +311,23 @@ pub fn block_of(i: usize, input: &GuardianInput, note: String, tr: Translator, w
 
 /// The note of a chosen guardian or person ("وليّ أمر مسجّل: فاطمة"), looked up before anything
 /// is written so a refused form can show it again.
-pub async fn chosen_note(req: &Request<'_>, input: &GuardianInput, tr: Translator) -> db::Result<String> {
+pub async fn chosen_note(
+    req: &Request<'_>,
+    input: &GuardianInput,
+    tr: Translator,
+) -> db::Result<String> {
     if input.guardian_id.is_none() && input.person_id.is_none() {
         return Ok(String::new());
     }
     let names = db::guardians::names_of(&req.tx, input.guardian_id, input.person_id).await?;
-    let name = names.map(|(ar, latin)| display_name(ar.as_deref(), latin.as_deref())).unwrap_or_default();
-    let key = if input.guardian_id.is_some() { "guardians-existing-note" } else { "guardians-person-note" };
+    let name = names
+        .map(|(ar, latin)| display_name(ar.as_deref(), latin.as_deref()))
+        .unwrap_or_default();
+    let key = if input.guardian_id.is_some() {
+        "guardians-existing-note"
+    } else {
+        "guardians-person-note"
+    };
     Ok(tr.t_args(key, &Args::new().str("name", name)))
 }
 
@@ -278,14 +358,21 @@ pub fn conflict_view(findings: &Findings, actor: &Actor, tr: Translator) -> Conf
             .iter()
             .map(|m| MatchLine {
                 primary: display_name(m.name_ar.as_deref(), m.name_latin.as_deref()),
-                secondary: format!("{} · {}", localise_digits(&m.school_number, tr.digits), day(m.date_of_birth, tr)),
+                secondary: format!(
+                    "{} · {}",
+                    localise_digits(&m.school_number, tr.digits),
+                    day(m.date_of_birth, tr)
+                ),
                 href: record_path(actor, m.student_id),
             })
             .collect(),
         phones: findings
             .phones
             .iter()
-            .map(|m| MatchLine { primary: display_name(m.name_ar.as_deref(), m.name_latin.as_deref()), ..MatchLine::default() })
+            .map(|m| MatchLine {
+                primary: display_name(m.name_ar.as_deref(), m.name_latin.as_deref()),
+                ..MatchLine::default()
+            })
             .collect(),
         needs_distinct: !findings.duplicates.is_empty(),
         needs_phone: !findings.phones.is_empty(),

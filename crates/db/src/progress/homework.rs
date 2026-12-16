@@ -34,7 +34,14 @@ pub async fn exercises(tx: &impl GenericClient, group: Uuid) -> Result<Vec<Exerc
         )
         .await?;
     rows.iter()
-        .map(|r| Ok(Exercise { root_id: r.try_get(0)?, title: r.try_get(1)?, subject: r.try_get(2)?, due_on: r.try_get(3)? }))
+        .map(|r| {
+            Ok(Exercise {
+                root_id: r.try_get(0)?,
+                title: r.try_get(1)?,
+                subject: r.try_get(2)?,
+                due_on: r.try_get(3)?,
+            })
+        })
         .collect()
 }
 
@@ -50,7 +57,12 @@ pub struct Homework {
 
 /// What these pupils were set with a due date in `[from, to)`: the exercises of the groups each was in on
 /// that date, latest first.
-pub async fn homework_of(tx: &impl GenericClient, students: &[Uuid], from: NaiveDate, to: NaiveDate) -> Result<Vec<Homework>> {
+pub async fn homework_of(
+    tx: &impl GenericClient,
+    students: &[Uuid],
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<Homework>> {
     let rows = tx
         .query_typed(
             "SELECT en.student_id, e.title, e.subject, e.due_on, coalesce(h.received, false) \
@@ -68,7 +80,15 @@ pub async fn homework_of(tx: &impl GenericClient, students: &[Uuid], from: Naive
         )
         .await?;
     rows.iter()
-        .map(|r| Ok(Homework { student: r.try_get(0)?, title: r.try_get(1)?, subject: r.try_get(2)?, due_on: r.try_get(3)?, received: r.try_get(4)? }))
+        .map(|r| {
+            Ok(Homework {
+                student: r.try_get(0)?,
+                title: r.try_get(1)?,
+                subject: r.try_get(2)?,
+                due_on: r.try_get(3)?,
+                received: r.try_get(4)?,
+            })
+        })
         .collect()
 }
 
@@ -85,7 +105,14 @@ pub async fn received(tx: &impl GenericClient, exercise: Uuid) -> Result<Vec<Uui
 }
 
 /// A new exercise of a group; `title` and `subject` are already validated. Its id is its root.
-pub async fn create(req: &Request<'_>, id: Uuid, group: Uuid, title: &str, subject: &str, due_on: NaiveDate) -> Result<()> {
+pub async fn create(
+    req: &Request<'_>,
+    id: Uuid,
+    group: Uuid,
+    title: &str,
+    subject: &str,
+    due_on: NaiveDate,
+) -> Result<()> {
     req.tx
         .execute_typed(
             "INSERT INTO progress_exercises (school_id, id, root_id, group_id, title, subject, due_on, actor_membership_id) \
@@ -105,7 +132,13 @@ pub async fn create(req: &Request<'_>, id: Uuid, group: Uuid, title: &str, subje
 }
 
 /// Takes an exercise of this group out of every report, with a reason. `false` when the group has none.
-pub async fn withdraw(req: &Request<'_>, id: Uuid, group: Uuid, exercise: Uuid, reason: &str) -> Result<bool> {
+pub async fn withdraw(
+    req: &Request<'_>,
+    id: Uuid,
+    group: Uuid,
+    exercise: Uuid,
+    reason: &str,
+) -> Result<bool> {
     lock(req, exercise).await?;
     let done = req
         .tx
@@ -120,14 +153,27 @@ pub async fn withdraw(req: &Request<'_>, id: Uuid, group: Uuid, exercise: Uuid, 
     if done == 0 {
         return Ok(false);
     }
-    audit(&req.tx, req, req.request_id, &AuditEvent::new(actions::EXERCISE_WITHDRAWN, ENTITY, exercise).reason(reason)).await?;
+    audit(
+        &req.tx,
+        req,
+        req.request_id,
+        &AuditEvent::new(actions::EXERCISE_WITHDRAWN, ENTITY, exercise).reason(reason),
+    )
+    .await?;
     Ok(true)
 }
 
 /// Records that the pupil handed the exercise in, or takes that back with a reason. Nothing is written
 /// when it would change nothing, when the exercise is not a current one of this group, or when the pupil
 /// was not in the group on the due date.
-pub async fn hand_in(req: &Request<'_>, id: Uuid, group: Uuid, exercise: Uuid, student: Uuid, undo: Option<&str>) -> Result<bool> {
+pub async fn hand_in(
+    req: &Request<'_>,
+    id: Uuid,
+    group: Uuid,
+    exercise: Uuid,
+    student: Uuid,
+    undo: Option<&str>,
+) -> Result<bool> {
     lock(req, exercise).await?;
     let received = undo.is_none();
     let done = req
@@ -156,13 +202,24 @@ pub async fn hand_in(req: &Request<'_>, id: Uuid, group: Uuid, exercise: Uuid, s
         return Ok(false);
     }
     if let Some(reason) = undo {
-        audit(&req.tx, req, req.request_id, &AuditEvent::new(actions::HANDIN_REVERSED, ENTITY, exercise).reason(reason)).await?;
+        audit(
+            &req.tx,
+            req,
+            req.request_id,
+            &AuditEvent::new(actions::HANDIN_REVERSED, ENTITY, exercise).reason(reason),
+        )
+        .await?;
     }
     Ok(true)
 }
 
 /// Serialises the writes on one exercise, so a hand-in cannot slip past a withdrawal.
 async fn lock(req: &Request<'_>, exercise: Uuid) -> Result<()> {
-    req.tx.query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6292))", &[(&exercise, Type::UUID)]).await?;
+    req.tx
+        .query_typed(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6292))",
+            &[(&exercise, Type::UUID)],
+        )
+        .await?;
     Ok(())
 }

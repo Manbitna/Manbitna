@@ -62,7 +62,11 @@ pub(crate) fn row_of(r: &tokio_postgres::Row) -> Result<TimetableRow> {
 }
 
 /// The versions, newest first (drafts, then by first day), optionally of one kind or one status.
-pub async fn list(tx: &impl GenericClient, kind: Option<&str>, status: Option<&str>) -> Result<Vec<TimetableRow>> {
+pub async fn list(
+    tx: &impl GenericClient,
+    kind: Option<&str>,
+    status: Option<&str>,
+) -> Result<Vec<TimetableRow>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -77,7 +81,9 @@ pub async fn list(tx: &impl GenericClient, kind: Option<&str>, status: Option<&s
 
 /// One version.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<TimetableRow>> {
-    let rows = tx.query_typed(&format!("{SELECT} WHERE t.id = $1"), &[(&id, Type::UUID)]).await?;
+    let rows = tx
+        .query_typed(&format!("{SELECT} WHERE t.id = $1"), &[(&id, Type::UUID)])
+        .await?;
     rows.first().map(row_of).transpose()
 }
 
@@ -95,18 +101,34 @@ pub struct NewTimetable {
 }
 
 fn range_refusal((field, key): (&'static str, &'static str)) -> Refusal {
-    if key == "effective_date_in_past" { Refusal::EffectiveDateInPast } else { Refusal::Invalid(field, key) }
+    if key == "effective_date_in_past" {
+        Refusal::EffectiveDateInPast
+    } else {
+        Refusal::Invalid(field, key)
+    }
 }
 
 /// Creates a draft, blank or cloned.
-pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewTimetable) -> Outcome<TimetableRow> {
+pub async fn create(
+    req: &Request<'_>,
+    today: NaiveDate,
+    new: &NewTimetable,
+) -> Outcome<TimetableRow> {
     check_range(new.kind, new.effective_from, new.effective_to, today).map_err(range_refusal)?;
     let by = req.actor.membership_id;
     if let Some(source) = new.clone_from {
-        let found = req.tx.query_typed("SELECT status::text FROM timetables WHERE id = $1", &[(&source, Type::UUID)]).await?;
+        let found = req
+            .tx
+            .query_typed(
+                "SELECT status::text FROM timetables WHERE id = $1",
+                &[(&source, Type::UUID)],
+            )
+            .await?;
         match found.first() {
             None => return Err(Refusal::UnknownReference("clone_from_id")),
-            Some(r) if r.try_get::<_, String>(0)? == "discarded" => return Err(Refusal::UnknownReference("clone_from_id")),
+            Some(r) if r.try_get::<_, String>(0)? == "discarded" => {
+                return Err(Refusal::UnknownReference("clone_from_id"));
+            }
             Some(_) => {}
         }
     }
@@ -136,7 +158,11 @@ pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewTimetable) -> 
             .change("based_on_id", json!(null), json!(source.to_string()))
             .change("slots", json!(null), json!(copied))
             .change("kind", json!(null), json!(kind))
-            .change("effective_from", json!(null), json!(new.effective_from.to_string()));
+            .change(
+                "effective_from",
+                json!(null),
+                json!(new.effective_from.to_string()),
+            );
         audit(&req.tx, req, req.request_id, &event).await?;
     }
     get(&req.tx, new.id).await?.ok_or(Refusal::NotFound)
@@ -152,7 +178,12 @@ pub struct TimetableChange {
 }
 
 /// Changes the label or dates of a draft.
-pub async fn update(req: &Request<'_>, today: NaiveDate, id: Uuid, change: &TimetableChange) -> Outcome<TimetableRow> {
+pub async fn update(
+    req: &Request<'_>,
+    today: NaiveDate,
+    id: Uuid,
+    change: &TimetableChange,
+) -> Outcome<TimetableRow> {
     let old = get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
     if old.status != "draft" {
         return Err(Refusal::NotADraft);
@@ -164,7 +195,11 @@ pub async fn update(req: &Request<'_>, today: NaiveDate, id: Uuid, change: &Time
     // An unchanged first day that has passed since the draft was made is not a new past date: only a
     // change of the first day is held to today. (Publishing holds it again.)
     if change.effective_from.is_some() || change.effective_to.is_some() {
-        let floor = if change.effective_from.is_some() { today } else { from };
+        let floor = if change.effective_from.is_some() {
+            today
+        } else {
+            from
+        };
         check_range(kind, from, to, floor).map_err(range_refusal)?;
     }
     req.tx
@@ -186,8 +221,17 @@ pub async fn discard(req: &Request<'_>, id: Uuid, reason: Option<&str>) -> Outco
     if old.status != "draft" {
         return Err(Refusal::NotADraft);
     }
-    req.tx.execute_typed("UPDATE timetables SET status = 'discarded' WHERE id = $1 AND status = 'draft'", &[(&id, Type::UUID)]).await?;
-    let mut event = AuditEvent::new(actions::DISCARDED, "timetable", id).change("status", json!("draft"), json!("discarded"));
+    req.tx
+        .execute_typed(
+            "UPDATE timetables SET status = 'discarded' WHERE id = $1 AND status = 'draft'",
+            &[(&id, Type::UUID)],
+        )
+        .await?;
+    let mut event = AuditEvent::new(actions::DISCARDED, "timetable", id).change(
+        "status",
+        json!("draft"),
+        json!("discarded"),
+    );
     if let Some(reason) = reason.filter(|r| !r.trim().is_empty()) {
         event = event.reason(reason);
     }

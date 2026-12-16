@@ -32,7 +32,9 @@ use crate::page::{may, translator_for_actor};
 
 pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/student-duplicates";
-    Router::new().route(base, get(list)).route(&format!("{base}/resolve"), axum::routing::post(resolve))
+    Router::new()
+        .route(base, get(list))
+        .route(&format!("{base}/resolve"), axum::routing::post(resolve))
 }
 
 /// openapi `StudentSummary` of one side of a pair (the office sees the date of birth).
@@ -54,12 +56,17 @@ fn side_json(s: &DuplicateSide) -> Value {
 fn bad(auth: &Auth, tr: i18n::Translator, field: &str) -> Problem {
     let mut p = auth.problem(ProblemCode::ValidationFailed);
     p.translator = tr;
-    p.errors.insert(field.to_string(), tr.t("validation-choice-invalid"));
+    p.errors
+        .insert(field.to_string(), tr.t("validation-choice-invalid"));
     p
 }
 
 /// `GET /student-duplicates?cursor=&limit=`.
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn list(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
@@ -68,7 +75,10 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         None => None,
     };
     let limit = limit_of(&query).ok_or_else(|| bad(&auth, tr, "limit"))?;
-    let Some((page, _)) = lifecycle::duplicates(&req, cursor, limit).await.map_err(|e| auth.internal(e))? else {
+    let Some((page, _)) = lifecycle::duplicates(&req, cursor, limit)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
         return Err(auth.problem(ProblemCode::Forbidden));
     };
     let body = json!({
@@ -113,7 +123,10 @@ async fn resolve(
         archive_student_id: b.archive_student_id,
         reason: b.reason.unwrap_or_default(),
     };
-    match lifecycle::resolve_duplicate(&req, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
+    match lifecycle::resolve_duplicate(&req, &input, (config.now_ms)())
+        .await
+        .map_err(|e| auth.internal(e))?
+    {
         ResolveOutcome::Resolved => {
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(StatusCode::NO_CONTENT.into_response())

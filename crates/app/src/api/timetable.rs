@@ -35,26 +35,58 @@ use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode, Surface, uuid_v7};
 use crate::jobs::TimetableQueue;
 use crate::page::translator_for_actor;
-use crate::timetable::{self, CreateForm, Failed, LoadError, PublishForm, SlotChangeForm, SlotForm, UpdateForm};
+use crate::timetable::{
+    self, CreateForm, Failed, LoadError, PublishForm, SlotChangeForm, SlotForm, UpdateForm,
+};
 
 /// The routes of this group, mounted by [`super::routes`].
 pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/timetables"), get(list).post(create))
-        .route(&format!("{m}/timetables/{{timetableId}}"), get(one).patch(change))
-        .route(&format!("{m}/timetables/{{timetableId}}/discard"), post(discard))
-        .route(&format!("{m}/timetables/{{timetableId}}/withdraw"), post(withdraw))
-        .route(&format!("{m}/timetables/{{timetableId}}/slots"), post(add_slot))
-        .route(&format!("{m}/timetable-slots/{{slotId}}"), patch(change_slot))
-        .route(&format!("{m}/timetable-slots/{{slotId}}/remove"), post(remove_slot))
+        .route(
+            &format!("{m}/timetables/{{timetableId}}"),
+            get(one).patch(change),
+        )
+        .route(
+            &format!("{m}/timetables/{{timetableId}}/discard"),
+            post(discard),
+        )
+        .route(
+            &format!("{m}/timetables/{{timetableId}}/withdraw"),
+            post(withdraw),
+        )
+        .route(
+            &format!("{m}/timetables/{{timetableId}}/slots"),
+            post(add_slot),
+        )
+        .route(
+            &format!("{m}/timetable-slots/{{slotId}}"),
+            patch(change_slot),
+        )
+        .route(
+            &format!("{m}/timetable-slots/{{slotId}}/remove"),
+            post(remove_slot),
+        )
         .route(&format!("{m}/timetables/{{timetableId}}/check"), get(check))
-        .route(&format!("{m}/timetables/{{timetableId}}/projection"), get(projection))
-        .route(&format!("{m}/timetables/{{timetableId}}/publish-preview"), post(publish_preview))
-        .route(&format!("{m}/timetables/{{timetableId}}/publish"), post(publish))
+        .route(
+            &format!("{m}/timetables/{{timetableId}}/projection"),
+            get(projection),
+        )
+        .route(
+            &format!("{m}/timetables/{{timetableId}}/publish-preview"),
+            post(publish_preview),
+        )
+        .route(
+            &format!("{m}/timetables/{{timetableId}}/publish"),
+            post(publish),
+        )
         .route(&format!("{m}/staff/free"), get(free))
         .route(&format!("{m}/publications"), get(publications))
-        .route(&format!("{m}/publications/{{publicationId}}"), get(publication))
+        .route(
+            &format!("{m}/publications/{{publicationId}}"),
+            get(publication),
+        )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -100,7 +132,8 @@ pub(crate) fn warning_text(w: &Warning, tr: Translator) -> String {
 
 /// openapi `Warning`.
 pub(crate) fn warning_json(w: &Warning, tr: Translator) -> Value {
-    let mut body = json!({ "code": w.code.as_str(), "message": warning_text(w, tr), "slot_ids": w.slot_ids });
+    let mut body =
+        json!({ "code": w.code.as_str(), "message": warning_text(w, tr), "slot_ids": w.slot_ids });
     if let (Some(n), Value::Object(map)) = (w.student_count, &mut body) {
         map.insert("student_count".into(), json!(n));
     }
@@ -200,14 +233,27 @@ pub(crate) fn problem_of_failed(failed: Failed, tr: Translator, auth: &Auth) -> 
         }
         Failed::Orphans(n) => {
             let mut p = Problem::new(ProblemCode::PublicationBlocked, Surface::Api, tr);
-            p.errors.insert("confirm_withdrawn_one_offs".into(), tr.t_args("timetable-error-confirm-one-offs", &Args::new().num("count", n)));
+            p.errors.insert(
+                "confirm_withdrawn_one_offs".into(),
+                tr.t_args(
+                    "timetable-error-confirm-one-offs",
+                    &Args::new().num("count", n),
+                ),
+            );
             p
         }
     }
 }
 
-pub(crate) fn path_id(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
-    params.get(key).and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+pub(crate) fn path_id(
+    params: &HashMap<String, String>,
+    key: &str,
+    auth: &Auth,
+) -> Result<Uuid, Problem> {
+    params
+        .get(key)
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 macro_rules! begin {
@@ -246,7 +292,11 @@ fn load_problem(e: LoadError, auth: &Auth) -> Problem {
 // ---------------------------------------------------------------------------------------------
 // Versions
 
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn list(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
     let tr = translator_for_actor(&req.actor);
     let one_of = |key: &str, allowed: &[&str]| -> Result<Option<String>, Problem> {
@@ -255,18 +305,33 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
             Some(v) if allowed.contains(&v.as_str()) => Ok(Some(v.clone())),
             Some(_) => {
                 let mut p = auth.problem(ProblemCode::ValidationFailed);
-                p.errors.insert(key.to_string(), tr.t("validation-choice-invalid"));
+                p.errors
+                    .insert(key.to_string(), tr.t("validation-choice-invalid"));
                 Err(p)
             }
         }
     };
     let kind = one_of("kind", &["regular", "special"])?;
-    let status = one_of("status", &["draft", "published", "superseded", "discarded", "withdrawn"])?;
-    let rows = db::timetable::versions::list(&req.tx, kind.as_deref(), status.as_deref()).await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &Value::Array(rows.iter().map(timetable_json).collect())))
+    let status = one_of(
+        "status",
+        &["draft", "published", "superseded", "discarded", "withdrawn"],
+    )?;
+    let rows = db::timetable::versions::list(&req.tx, kind.as_deref(), status.as_deref())
+        .await
+        .map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &Value::Array(rows.iter().map(timetable_json).collect()),
+    ))
 }
 
-async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn create(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let input = object(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageTimetable);
     let tr = translator_for_actor(&req.actor);
@@ -287,13 +352,22 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
     }
 }
 
-async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn one(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
     let id = path_id(&params, "timetableId", &auth)?;
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
-    let editor = timetable::load_editor(&req, id).await.map_err(|e| load_problem(e, &auth))?;
+    let editor = timetable::load_editor(&req, id)
+        .await
+        .map_err(|e| load_problem(e, &auth))?;
     let mut body = timetable_json(&editor.row);
     if let Value::Object(map) = &mut body {
-        map.insert("slots".into(), Value::Array(editor.slots.iter().map(slot_json).collect()));
+        map.insert(
+            "slots".into(),
+            Value::Array(editor.slots.iter().map(slot_json).collect()),
+        );
         map.insert("week_order".into(), json!(editor.week_order));
     }
     Ok(reply(StatusCode::OK, &body))
@@ -302,27 +376,50 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
 /// `GET /timetables/{timetableId}/projection?from&to&{subject}` (019 US2): an open draft read as the timetable
 /// of its dates, for one subject: on the draft's own dates its slots, elsewhere the timetable in force. The
 /// office only; an id that is not an open draft of the school is not found.
-async fn projection(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
-    use db::timetable::reads::Subject;
+async fn projection(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     use crate::timetable::{Narrow, project_window, window_versions};
+    use db::timetable::reads::Subject;
     let id = path_id(&params, "timetableId", &auth)?;
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
     let internal = |e: db::Error| auth.internal(e);
-    let rows = db::timetable::versions::list(&req.tx, None, None).await.map_err(internal)?;
+    let rows = db::timetable::versions::list(&req.tx, None, None)
+        .await
+        .map_err(internal)?;
     if !rows.iter().any(|t| t.id == id && t.status == "draft") {
         return Err(auth.problem(ProblemCode::NotFound));
     }
     let tr = translator_for_actor(&req.actor);
     let (from, to) = crate::api::schedule::window(&query, &auth, tr)?;
     let subject = crate::api::schedule::subject_query(&query, &auth)?;
-    let (_, heading) = db::timetable::reads::subject_heading(&req.tx, subject, &req.actor.school.timezone).await.map_err(internal)?;
+    let (_, heading) =
+        db::timetable::reads::subject_heading(&req.tx, subject, &req.actor.school.timezone)
+            .await
+            .map_err(internal)?;
     if heading.is_none() {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Subject(subject), from, to, None).await.map_err(internal)?;
-    let slots = db::timetable::slots::list_many(&req.tx, &window_versions(&rows, Some(id), from, to)).await.map_err(internal)?;
+    let calendar = db::timetable::reads::week_calendar(
+        &req,
+        db::timetable::reads::CalendarViewer::Subject(subject),
+        from,
+        to,
+        None,
+    )
+    .await
+    .map_err(internal)?;
+    let slots =
+        db::timetable::slots::list_many(&req.tx, &window_versions(&rows, Some(id), from, to))
+            .await
+            .map_err(internal)?;
     let enrolments = match subject {
-        Subject::Student(student) => db::groups::enrolments_for_student(&req.tx, student).await.map_err(internal)?,
+        Subject::Student(student) => db::groups::enrolments_for_student(&req.tx, student)
+            .await
+            .map_err(internal)?,
         _ => Vec::new(),
     };
     let narrow = match subject {
@@ -331,22 +428,23 @@ async fn projection(auth: Auth, Path(params): Path<HashMap<String, String>>, Ext
         Subject::Room(r) => Narrow::Room(r),
         Subject::Student(_) => Narrow::Student(&enrolments),
     };
-    let items: Vec<Value> = project_window(&rows, Some(id), &slots, &calendar, from, to, Some(&narrow))
-        .into_iter()
-        .map(|(date, s)| {
-            json!({
-                "date": date.to_string(),
-                "start": s.start_time.format("%H:%M").to_string(),
-                "end": s.end_time.format("%H:%M").to_string(),
-                "group_id": s.group_id,
-                "group_label": s.group_label,
-                "teacher_id": s.teacher_id,
-                "teacher_name": s.teacher_name,
-                "room_id": s.room_id,
-                "room_name": s.room_name,
+    let items: Vec<Value> =
+        project_window(&rows, Some(id), &slots, &calendar, from, to, Some(&narrow))
+            .into_iter()
+            .map(|(date, s)| {
+                json!({
+                    "date": date.to_string(),
+                    "start": s.start_time.format("%H:%M").to_string(),
+                    "end": s.end_time.format("%H:%M").to_string(),
+                    "group_id": s.group_id,
+                    "group_label": s.group_label,
+                    "teacher_id": s.teacher_id,
+                    "teacher_name": s.teacher_name,
+                    "room_id": s.room_id,
+                    "room_name": s.room_name,
+                })
             })
-        })
-        .collect();
+            .collect();
     Ok(reply(StatusCode::OK, &Value::Array(items)))
 }
 
@@ -375,7 +473,11 @@ async fn change(
     }
 }
 
-async fn discard(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn discard(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
     let id = path_id(&params, "timetableId", &auth)?;
     begin!(auth, db, conn, req, Action::ManageTimetable);
     let tr = translator_for_actor(&req.actor);
@@ -402,7 +504,15 @@ async fn withdraw(
     begin!(auth, db, conn, req, Action::PublishTimetable);
     let tr = translator_for_actor(&req.actor);
     let publication_id = uuid_v7((config.now_ms)());
-    match timetable::withdraw(req, queue.as_ref(), publication_id, id, &text(&input, "reason").unwrap_or_default()).await {
+    match timetable::withdraw(
+        req,
+        queue.as_ref(),
+        publication_id,
+        id,
+        &text(&input, "reason").unwrap_or_default(),
+    )
+    .await
+    {
         Ok(done) => Ok(reply(StatusCode::OK, &timetable_json(&done.timetable))),
         Err(failed) => Err(problem_of_failed(failed, tr, &auth)),
     }
@@ -435,7 +545,10 @@ async fn add_slot(
     match timetable::add_slot(&req, (config.now_ms)(), id, &form).await {
         Ok(saved) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(reply(StatusCode::CREATED, &json!({ "slot": slot_json(&saved.slot), "warnings": saved.warnings.iter().map(|w| warning_json(w, tr)).collect::<Vec<_>>() })))
+            Ok(reply(
+                StatusCode::CREATED,
+                &json!({ "slot": slot_json(&saved.slot), "warnings": saved.warnings.iter().map(|w| warning_json(w, tr)).collect::<Vec<_>>() }),
+            ))
         }
         Err(failed) => Err(problem_of_failed(failed, tr, &auth)),
     }
@@ -465,7 +578,10 @@ async fn change_slot(
     match timetable::change_slot(&req, (config.now_ms)(), id, &form).await {
         Ok(saved) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(reply(StatusCode::OK, &json!({ "slot": slot_json(&saved.slot), "warnings": saved.warnings.iter().map(|w| warning_json(w, tr)).collect::<Vec<_>>() })))
+            Ok(reply(
+                StatusCode::OK,
+                &json!({ "slot": slot_json(&saved.slot), "warnings": saved.warnings.iter().map(|w| warning_json(w, tr)).collect::<Vec<_>>() }),
+            ))
         }
         Err(failed) => Err(problem_of_failed(failed, tr, &auth)),
     }
@@ -482,7 +598,13 @@ async fn remove_slot(
     let input = object(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageTimetable);
     let tr = translator_for_actor(&req.actor);
-    match timetable::remove_slot(&req, id, &number_text(&input, "revision").unwrap_or_default()).await {
+    match timetable::remove_slot(
+        &req,
+        id,
+        &number_text(&input, "revision").unwrap_or_default(),
+    )
+    .await
+    {
         Ok(()) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(StatusCode::NO_CONTENT.into_response())
@@ -494,12 +616,21 @@ async fn remove_slot(
 // ---------------------------------------------------------------------------------------------
 // Check, preview and publish
 
-async fn check(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn check(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
     let id = path_id(&params, "timetableId", &auth)?;
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
     let tr = translator_for_actor(&req.actor);
-    let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
-    let result = db::timetable::check::check(&req.tx, id, today).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let today = db::timetable::today(&req)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let result = db::timetable::check::check(&req.tx, id, today)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     Ok(reply(
         StatusCode::OK,
         &json!({
@@ -512,7 +643,10 @@ async fn check(auth: Auth, Path(params): Path<HashMap<String, String>>, Extensio
 fn publish_form(input: &Map<String, Value>) -> PublishForm {
     PublishForm {
         replaces_id: nullable(input, "replaces_id"),
-        confirm_withdrawn_one_offs: input.get("confirm_withdrawn_one_offs").and_then(Value::as_bool).unwrap_or(false),
+        confirm_withdrawn_one_offs: input
+            .get("confirm_withdrawn_one_offs")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
     }
 }
 
@@ -524,7 +658,11 @@ async fn publish_preview(
     body: Bytes,
 ) -> Result<Response, Problem> {
     let id = path_id(&params, "timetableId", &auth)?;
-    let input = if body.is_empty() { Map::new() } else { object(&headers, &body)? };
+    let input = if body.is_empty() {
+        Map::new()
+    } else {
+        object(&headers, &body)?
+    };
     begin!(auth, db, conn, req, Action::PublishTimetable);
     let tr = translator_for_actor(&req.actor);
     // Nothing is written: the request is dropped, which rolls back the savepoint's work and the rest.
@@ -544,11 +682,23 @@ async fn publish(
     body: Bytes,
 ) -> Result<Response, Problem> {
     let id = path_id(&params, "timetableId", &auth)?;
-    let input = if body.is_empty() { Map::new() } else { object(&headers, &body)? };
+    let input = if body.is_empty() {
+        Map::new()
+    } else {
+        object(&headers, &body)?
+    };
     begin!(auth, db, conn, req, Action::PublishTimetable);
     let tr = translator_for_actor(&req.actor);
     let publication_id = uuid_v7((config.now_ms)());
-    match timetable::publish(req, queue.as_ref(), publication_id, id, &publish_form(&input)).await {
+    match timetable::publish(
+        req,
+        queue.as_ref(),
+        publication_id,
+        id,
+        &publish_form(&input),
+    )
+    .await
+    {
         Ok(done) => Ok(reply(StatusCode::OK, &publication_json(&done.publication))),
         Err(failed) => Err(problem_of_failed(failed, tr, &auth)),
     }
@@ -557,18 +707,29 @@ async fn publish(
 // ---------------------------------------------------------------------------------------------
 // Free teachers and publications
 
-async fn free(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn free(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewSchedule);
     let tr = translator_for_actor(&req.actor);
     let mut errors: Vec<(&str, String)> = Vec::new();
-    let date = domain::calendar::parse_date(query.get("date").map_or("", String::as_str)).map_err(|key| errors.push(("date", tr.t(key)))).ok();
-    let times = domain::timetable::slot_times(query.get("start_time").map_or("", String::as_str), query.get("end_time").map_or("", String::as_str))
-        .map_err(|(field, key)| errors.push((field, tr.t(key))))
+    let date = domain::calendar::parse_date(query.get("date").map_or("", String::as_str))
+        .map_err(|key| errors.push(("date", tr.t(key))))
         .ok();
+    let times = domain::timetable::slot_times(
+        query.get("start_time").map_or("", String::as_str),
+        query.get("end_time").map_or("", String::as_str),
+    )
+    .map_err(|(field, key)| errors.push((field, tr.t(key))))
+    .ok();
     let (Some(date), Some((start, end))) = (date, times) else {
         return Err(validation(&axum::http::HeaderMap::new(), &errors));
     };
-    let rows = db::timetable::free::free_teachers(&req.tx, date, start, end).await.map_err(|e| auth.internal(e))?;
+    let rows = db::timetable::free::free_teachers(&req.tx, date, start, end)
+        .await
+        .map_err(|e| auth.internal(e))?;
     // A directory row: no phone number and no pay field, by design (FR-005, FR-007).
     Ok(reply(
         StatusCode::OK,
@@ -580,20 +741,44 @@ async fn free(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     ))
 }
 
-async fn publications(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn publications(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewSchedule);
     const PAGE: i64 = 30;
-    let offset: i64 = query.get("cursor").and_then(|c| c.parse().ok()).filter(|o| *o >= 0).unwrap_or(0);
-    let rows = db::timetable::publish::list_publications(&req.tx, PAGE + 1, offset).await.map_err(|e| auth.internal(e))?;
+    let offset: i64 = query
+        .get("cursor")
+        .and_then(|c| c.parse().ok())
+        .filter(|o| *o >= 0)
+        .unwrap_or(0);
+    let rows = db::timetable::publish::list_publications(&req.tx, PAGE + 1, offset)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let more = rows.len() as i64 > PAGE;
-    let items: Vec<Value> = rows.iter().take(PAGE as usize).map(publication_json).collect();
+    let items: Vec<Value> = rows
+        .iter()
+        .take(PAGE as usize)
+        .map(publication_json)
+        .collect();
     let next = more.then(|| (offset + PAGE).to_string());
-    Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next })))
+    Ok(reply(
+        StatusCode::OK,
+        &json!({ "items": items, "next_cursor": next }),
+    ))
 }
 
-async fn publication(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn publication(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
     let id = path_id(&params, "publicationId", &auth)?;
     begin!(auth, db, conn, req, Action::ViewSchedule);
-    let row = db::timetable::publish::get_publication(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let row = db::timetable::publish::get_publication(&req.tx, id)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     Ok(reply(StatusCode::OK, &publication_json(&row)))
 }

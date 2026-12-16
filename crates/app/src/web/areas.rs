@@ -26,8 +26,7 @@ use crate::web::finance::guard;
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
-    Router::new()
-        .route("/s/{slug}/{role}/finance/pay", get(pay))
+    Router::new().route("/s/{slug}/{role}/finance/pay", get(pay))
 }
 
 #[derive(Template)]
@@ -45,7 +44,12 @@ struct AreaPage {
     back_label: String,
 }
 
-pub(crate) async fn show(auth: Auth, db: Db, area: AreaDef, action: Action) -> Result<Response, Problem> {
+pub(crate) async fn show(
+    auth: Auth,
+    db: Db,
+    area: AreaDef,
+    action: Action,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, action)?;
@@ -67,7 +71,11 @@ pub(crate) async fn show(auth: Auth, db: Db, area: AreaDef, action: Action) -> R
         back_label: tr.t("area-back"),
         tr,
     };
-    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
+    Ok(no_store(render(
+        StatusCode::OK,
+        &page,
+        &axum::http::HeaderMap::new(),
+    )?))
 }
 
 async fn pay(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {

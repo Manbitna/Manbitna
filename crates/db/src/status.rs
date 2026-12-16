@@ -17,9 +17,9 @@ use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
+use crate::Error;
 use crate::audit::{AuditEvent, actions, audit};
 use crate::context::Actor;
-use crate::Error;
 
 /// Why a status change was refused.
 #[derive(Debug)]
@@ -88,14 +88,18 @@ pub async fn change_status(
             &[(&student_id, Type::UUID), (&today, Type::DATE)],
         )
         .await?;
-    let Some(row) = rows.first() else { return Err(StatusFailure::NotFound) };
+    let Some(row) = rows.first() else {
+        return Err(StatusFailure::NotFound);
+    };
     let status: String = row.try_get(0)?;
-    let from = StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?;
+    let from = StudentStatus::parse(&status)
+        .ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?;
     let adult: bool = row.try_get(1)?;
     let previous: Option<NaiveDate> = row.try_get(2)?;
     let guardians = usize::try_from(row.try_get::<_, i64>(3)?).unwrap_or(0);
 
-    students::check_status_change(from, to, effective_on, previous, today, adult, guardians).map_err(StatusFailure::Rule)?;
+    students::check_status_change(from, to, effective_on, previous, today, adult, guardians)
+        .map_err(StatusFailure::Rule)?;
     let reason = reason.trim();
     if reason.chars().count() < 3 {
         return Err(StatusFailure::ReasonRequired);
@@ -124,7 +128,10 @@ pub async fn change_status(
     )
     .await?;
     if to.is_archived() {
-        enrolments.end_enrolments_for_student(student_id, effective_on, reason).await.map_err(StatusFailure::Port)?;
+        enrolments
+            .end_enrolments_for_student(student_id, effective_on, reason)
+            .await
+            .map_err(StatusFailure::Port)?;
     }
     audit(
         tx,
@@ -136,5 +143,10 @@ pub async fn change_status(
             .change("effective_on", Value::Null, json!(effective_on.to_string())),
     )
     .await?;
-    Ok(StatusChanged { from, to, effective_on, change_id })
+    Ok(StatusChanged {
+        from,
+        to,
+        effective_on,
+        change_id,
+    })
 }

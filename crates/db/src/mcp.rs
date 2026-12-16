@@ -106,10 +106,7 @@ pub async fn revoke_token(
 }
 
 /// Resolves an incoming `POST /mcp` Bearer token hash to its bound director membership and school.
-pub async fn resolve_token(
-    client: &Client,
-    token_hash: &[u8],
-) -> Result<Option<ResolvedMcpToken>> {
+pub async fn resolve_token(client: &Client, token_hash: &[u8]) -> Result<Option<ResolvedMcpToken>> {
     let row = client
         .query_typed_opt(
             "SELECT session_id, membership_id, school_id, school_slug \

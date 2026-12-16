@@ -16,7 +16,9 @@ use std::collections::{BTreeSet, HashMap};
 use db::context::Request;
 use db::imports::{Batch, ImportError, NewBatch, RowFilter, RowView};
 use domain::Action;
-use domain::import::{self, Context, DateFormat, IssueCode, MAX_GUARDIANS, RawGuardian, RawRow, RawStudent};
+use domain::import::{
+    self, Context, DateFormat, IssueCode, MAX_GUARDIANS, RawGuardian, RawRow, RawStudent,
+};
 use i18n::{Args, Translator};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -167,7 +169,11 @@ impl From<ImportError> for Failure {
 
 /// 403 unless the caller may import.
 pub fn guard(req: &Request<'_>) -> Result<(), Failure> {
-    if may(&req.actor, Action::ImportStudents) { Ok(()) } else { Err(Failure::Forbidden) }
+    if may(&req.actor, Action::ImportStudents) {
+        Ok(())
+    } else {
+        Err(Failure::Forbidden)
+    }
 }
 
 fn invalid(path: &str, key: &'static str) -> Failure {
@@ -180,7 +186,11 @@ fn invalid(path: &str, key: &'static str) -> Failure {
 /// Starts a batch (`POST /student-imports`).
 pub async fn start(req: &Request<'_>, input: &BatchIn, now_ms: u64) -> Result<Batch, Failure> {
     guard(req)?;
-    let name = input.file_name.as_deref().map(str::trim).unwrap_or_default();
+    let name = input
+        .file_name
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or_default();
     if name.is_empty() || name.chars().count() > 200 {
         return Err(invalid("file_name", "validation-required"));
     }
@@ -205,13 +215,23 @@ pub async fn start(req: &Request<'_>, input: &BatchIn, now_ms: u64) -> Result<Ba
         return Err(Failure::Coded(Code::ImportTooLarge));
     }
     let id = crate::http::uuid_v7(now_ms);
-    let new = NewBatch { file_name: name, source_format: source, date_format: format.as_str(), rows_expected: expected as i32 };
+    let new = NewBatch {
+        file_name: name,
+        source_format: source,
+        date_format: format.as_str(),
+        rows_expected: expected as i32,
+    };
     Ok(db::imports::create(&req.tx, &req.actor, req.request_id, id, &new).await?)
 }
 
 /// Stages one chunk of at most 50 rows (`PUT …/chunks/{chunkIndex}`): each row is validated and
 /// normalised here, the file is never parsed. Safe to repeat.
-pub async fn stage(req: &Request<'_>, batch_id: Uuid, chunk_index: i64, chunk: &ChunkIn) -> Result<Batch, Failure> {
+pub async fn stage(
+    req: &Request<'_>,
+    batch_id: Uuid,
+    chunk_index: i64,
+    chunk: &ChunkIn,
+) -> Result<Batch, Failure> {
     guard(req)?;
     if !(0..=(import::MAX_ROWS / import::CHUNK_ROWS) as i64).contains(&chunk_index) {
         return Err(invalid("chunk_index", "validation-choice-invalid"));
@@ -223,7 +243,9 @@ pub async fn stage(req: &Request<'_>, batch_id: Uuid, chunk_index: i64, chunk: &
     let chunk_ctx = db::imports::chunk_context(&req.tx, batch_id).await?;
     // ...and only the rows of those samples, whatever the batch is called (feature 010 FR-013).
     #[cfg(feature = "demo")]
-    if !crate::demo::samples::allows_batch(&chunk_ctx.batch.file_name) || !crate::demo::samples::allows_chunk(rows) {
+    if !crate::demo::samples::allows_batch(&chunk_ctx.batch.file_name)
+        || !crate::demo::samples::allows_chunk(rows)
+    {
         return Err(invalid("rows", "demo-import-only-samples"));
     }
     let format = DateFormat::parse(&chunk_ctx.batch.date_format).unwrap_or(DateFormat::Auto);
@@ -239,12 +261,25 @@ pub async fn stage(req: &Request<'_>, batch_id: Uuid, chunk_index: i64, chunk: &
     for (i, row) in rows.iter().enumerate() {
         let no = row.row_no.unwrap_or(0);
         if no < 1 || no > i64::from(i32::MAX) || !seen.insert(no) {
-            return Err(invalid(&format!("rows.{i}.row_no"), "validation-choice-invalid"));
+            return Err(invalid(
+                &format!("rows.{i}.row_no"),
+                "validation-choice-invalid",
+            ));
         }
-        if row.guardians.as_ref().is_some_and(|g| g.len() > MAX_GUARDIANS) {
-            return Err(invalid(&format!("rows.{i}.guardians"), "validation-choice-invalid"));
+        if row
+            .guardians
+            .as_ref()
+            .is_some_and(|g| g.len() > MAX_GUARDIANS)
+        {
+            return Err(invalid(
+                &format!("rows.{i}.guardians"),
+                "validation-choice-invalid",
+            ));
         }
-        staged.push(db::imports::stage_row(&import::check_row(&raw_row(no as i32, row), &ctx)));
+        staged.push(db::imports::stage_row(&import::check_row(
+            &raw_row(no as i32, row),
+            &ctx,
+        )));
     }
     Ok(db::imports::put_chunk(&req.tx, &chunk_ctx, chunk_index as i32, &staged).await?)
 }
@@ -256,7 +291,11 @@ pub async fn analyse(req: &Request<'_>, batch_id: Uuid) -> Result<Batch, Failure
 }
 
 /// `POST …/decisions`: `create` or `skip` for flagged rows.
-pub async fn decide(req: &Request<'_>, batch_id: Uuid, input: &DecisionsIn) -> Result<Batch, Failure> {
+pub async fn decide(
+    req: &Request<'_>,
+    batch_id: Uuid,
+    input: &DecisionsIn,
+) -> Result<Batch, Failure> {
     guard(req)?;
     let list = input.decisions.as_deref().unwrap_or_default();
     if list.is_empty() || list.len() > 500 {
@@ -267,10 +306,16 @@ pub async fn decide(req: &Request<'_>, batch_id: Uuid, input: &DecisionsIn) -> R
         let no = d.row_no.unwrap_or(0);
         let value = d.decision.as_deref().unwrap_or_default();
         if no < 1 || no > i64::from(i32::MAX) {
-            return Err(invalid(&format!("decisions.{i}.row_no"), "validation-choice-invalid"));
+            return Err(invalid(
+                &format!("decisions.{i}.row_no"),
+                "validation-choice-invalid",
+            ));
         }
         if !matches!(value, "create" | "skip") {
-            return Err(invalid(&format!("decisions.{i}.decision"), "validation-choice-invalid"));
+            return Err(invalid(
+                &format!("decisions.{i}.decision"),
+                "validation-choice-invalid",
+            ));
         }
         decisions.push((no as i32, value));
     }
@@ -279,11 +324,17 @@ pub async fn decide(req: &Request<'_>, batch_id: Uuid, input: &DecisionsIn) -> R
         // A row that is not flagged, does not exist, or has an error and cannot be created.
         return Err(invalid("decisions", "validation-choice-invalid"));
     }
-    db::imports::get(&req.tx, batch_id).await?.ok_or(Failure::NotFound)
+    db::imports::get(&req.tx, batch_id)
+        .await?
+        .ok_or(Failure::NotFound)
 }
 
 /// `POST …/confirm`.
-pub async fn confirm(req: &Request<'_>, batch_id: Uuid, skip_errors: bool) -> Result<Batch, Failure> {
+pub async fn confirm(
+    req: &Request<'_>,
+    batch_id: Uuid,
+    skip_errors: bool,
+) -> Result<Batch, Failure> {
     guard(req)?;
     Ok(db::imports::confirm(&req.tx, &req.actor, req.request_id, batch_id, skip_errors).await?)
 }
@@ -303,7 +354,9 @@ pub async fn cancel(req: &Request<'_>, batch_id: Uuid) -> Result<Batch, Failure>
 /// `GET …/student-imports/{batchId}`.
 pub async fn get(req: &Request<'_>, batch_id: Uuid) -> Result<Batch, Failure> {
     guard(req)?;
-    db::imports::get(&req.tx, batch_id).await?.ok_or(Failure::NotFound)
+    db::imports::get(&req.tx, batch_id)
+        .await?
+        .ok_or(Failure::NotFound)
 }
 
 /// `GET …/student-imports`: the history.
@@ -317,7 +370,10 @@ pub async fn history(req: &Request<'_>) -> Result<Vec<Batch>, Failure> {
 
 /// openapi `ImportBatch`.
 pub fn batch_json(b: &Batch) -> Value {
-    let name = display_name(b.created_by_name_ar.as_deref(), b.created_by_name_latin.as_deref());
+    let name = display_name(
+        b.created_by_name_ar.as_deref(),
+        b.created_by_name_latin.as_deref(),
+    );
     json!({
         "batch_id": b.batch_id,
         "file_name": b.file_name,
@@ -380,12 +436,18 @@ pub struct RowItem {
 }
 
 fn uuid_of(v: &Value, key: &str) -> Option<Uuid> {
-    v.get(key).and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok())
+    v.get(key)
+        .and_then(Value::as_str)
+        .and_then(|s| Uuid::parse_str(s).ok())
 }
 
 /// Turns stored rows into rows with sentences: the names of what a row refers to (an existing
 /// student or guardian of this school) are read in one query.
-pub async fn items(req: &Request<'_>, tr: Translator, rows: Vec<RowView>) -> db::Result<Vec<RowItem>> {
+pub async fn items(
+    req: &Request<'_>,
+    tr: Translator,
+    rows: Vec<RowView>,
+) -> db::Result<Vec<RowItem>> {
     let mut guardians: Vec<Uuid> = Vec::new();
     let mut students: Vec<Uuid> = Vec::new();
     for r in &rows {
@@ -396,7 +458,13 @@ pub async fn items(req: &Request<'_>, tr: Translator, rows: Vec<RowView>) -> db:
             }
         }
         students.extend(uuid_of(&r.proposal, "student_id"));
-        for g in r.proposal.get("guardians").and_then(Value::as_array).into_iter().flatten() {
+        for g in r
+            .proposal
+            .get("guardians")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
             if g.get("action").and_then(Value::as_str) == Some("link_existing") {
                 guardians.extend(uuid_of(g, "guardian_id"));
             }
@@ -405,7 +473,12 @@ pub async fn items(req: &Request<'_>, tr: Translator, rows: Vec<RowView>) -> db:
     let named: HashMap<Uuid, String> = db::imports::names(&req.tx, &guardians, &students)
         .await?
         .into_iter()
-        .map(|n| (n.id, display_name(n.name_ar.as_deref(), n.name_latin.as_deref())))
+        .map(|n| {
+            (
+                n.id,
+                display_name(n.name_ar.as_deref(), n.name_latin.as_deref()),
+            )
+        })
         .collect();
     let name_of = |id: Option<Uuid>| id.and_then(|i| named.get(&i).cloned()).unwrap_or_default();
 
@@ -420,7 +493,10 @@ pub async fn items(req: &Request<'_>, tr: Translator, rows: Vec<RowView>) -> db:
                 .filter_map(|i| {
                     let code = IssueCode::parse(i.get("code")?.as_str()?)?;
                     let related = i.get("related").cloned().unwrap_or(Value::Null);
-                    let who = name_of(uuid_of(&related, "student_id").or_else(|| uuid_of(&related, "guardian_id")));
+                    let who = name_of(
+                        uuid_of(&related, "student_id")
+                            .or_else(|| uuid_of(&related, "guardian_id")),
+                    );
                     let row = related.get("row_no").and_then(Value::as_i64).unwrap_or(0);
                     let args = Args::new().str("name", who).num("row", row);
                     Some(IssueView {
@@ -438,17 +514,38 @@ pub async fn items(req: &Request<'_>, tr: Translator, rows: Vec<RowView>) -> db:
                     let slot = g.get("slot").and_then(Value::as_i64).unwrap_or(0);
                     let row = g.get("row_no").and_then(Value::as_i64).unwrap_or(0);
                     let (key, who) = match g.get("action").and_then(Value::as_str) {
-                        Some("link_existing") => ("import-proposal-guardian-link-existing", name_of(uuid_of(g, "guardian_id"))),
-                        Some("link_in_file") => ("import-proposal-guardian-link-in-file", String::new()),
-                        Some("create_shared_phone") => ("import-proposal-guardian-create-shared", String::new()),
+                        Some("link_existing") => (
+                            "import-proposal-guardian-link-existing",
+                            name_of(uuid_of(g, "guardian_id")),
+                        ),
+                        Some("link_in_file") => {
+                            ("import-proposal-guardian-link-in-file", String::new())
+                        }
+                        Some("create_shared_phone") => {
+                            ("import-proposal-guardian-create-shared", String::new())
+                        }
                         _ => ("import-proposal-guardian-create", String::new()),
                     };
-                    lines.push(tr.t_args(key, &Args::new().num("slot", slot).num("row", row).str("name", who)));
+                    lines.push(
+                        tr.t_args(
+                            key,
+                            &Args::new()
+                                .num("slot", slot)
+                                .num("row", row)
+                                .str("name", who),
+                        ),
+                    );
                 }
             }
             if r.proposal.get("student").and_then(Value::as_str) == Some("existing") {
                 let who = name_of(uuid_of(&r.proposal, "student_id"));
-                lines.insert(0, tr.t_args("import-proposal-student-existing", &Args::new().str("name", who)));
+                lines.insert(
+                    0,
+                    tr.t_args(
+                        "import-proposal-student-existing",
+                        &Args::new().str("name", who),
+                    ),
+                );
             }
             let can_create = !issues.iter().any(|i| i.severity == "error");
             let name = display_name(r.name_ar.as_deref(), r.name_latin.as_deref());
@@ -464,7 +561,8 @@ pub async fn items(req: &Request<'_>, tr: Translator, rows: Vec<RowView>) -> db:
                 outcome: r.outcome.clone(),
                 student_id: r.student_id,
                 can_create,
-                decidable: matches!(r.status.as_str(), "needs_review" | "ready") && r.outcome == "pending",
+                decidable: matches!(r.status.as_str(), "needs_review" | "ready")
+                    && r.outcome == "pending",
                 raw_proposal: r.proposal,
             }
         })
@@ -504,7 +602,9 @@ pub async fn row_page(
     limit: i64,
 ) -> Result<(Vec<RowItem>, Option<i32>), Failure> {
     guard(req)?;
-    db::imports::get(&req.tx, batch_id).await?.ok_or(Failure::NotFound)?;
+    db::imports::get(&req.tx, batch_id)
+        .await?
+        .ok_or(Failure::NotFound)?;
     let (rows, next) = db::imports::rows(&req.tx, batch_id, filter, after, limit).await?;
     Ok((items(req, tr, rows).await?, next))
 }

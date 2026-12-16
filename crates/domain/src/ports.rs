@@ -62,7 +62,10 @@ pub trait EnrolmentPort {
 pub struct NoEnrolments;
 
 impl EnrolmentPort for NoEnrolments {
-    async fn list_for_student(&self, _student_id: Uuid) -> Result<Vec<EnrolmentSummary>, PortError> {
+    async fn list_for_student(
+        &self,
+        _student_id: Uuid,
+    ) -> Result<Vec<EnrolmentSummary>, PortError> {
         Ok(Vec::new())
     }
 
@@ -113,6 +116,9 @@ mod tests {
         let student = Uuid::from_u128(1);
         let today = NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
         assert_eq!(block_on(port.list_for_student(student)), Ok(Vec::new()));
-        assert_eq!(block_on(port.end_enrolments_for_student(student, today, "withdrawn")), Ok(()));
+        assert_eq!(
+            block_on(port.end_enrolments_for_student(student, today, "withdrawn")),
+            Ok(())
+        );
     }
 }

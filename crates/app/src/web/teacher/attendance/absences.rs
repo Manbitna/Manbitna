@@ -14,17 +14,17 @@ use domain::{Action, Resource};
 use i18n::Translator;
 use uuid::Uuid;
 
-use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
+use crate::school_host::school_path;
 use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{
-    absence_status_chip, allow_action, date_time_input, format_datetime_local, format_school_datetime, now_utc,
-    parse_school_datetime, private_no_store, school_today,
+    absence_status_chip, allow_action, date_time_input, format_datetime_local,
+    format_school_datetime, now_utc, parse_school_datetime, private_no_store, school_today,
 };
 use crate::web::office::attendance::absences::{AffectedRow, affected_rows};
 use crate::web::students::common::{chrome, date_cfg, home_path};
@@ -122,7 +122,14 @@ pub(crate) async fn list(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(&req, Action::ReportAbsence, &Resource::School(req.actor.school_id), today).await {
+    if !allow_action(
+        &req,
+        Action::ReportAbsence,
+        &Resource::School(req.actor.school_id),
+        today,
+    )
+    .await
+    {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let tr = crate::page::translator_for_actor(&req.actor);
@@ -134,10 +141,17 @@ pub(crate) async fn list(
         .await
         .map_err(|e| auth.internal(e))?;
     let items = if let Some(sid) = staff_id {
-        absences::list(&req.tx, &ListFilter { staff_id: Some(sid), limit: 100, ..Default::default() })
-            .await
-            .map_err(|e| auth.internal(e))?
-            .0
+        absences::list(
+            &req.tx,
+            &ListFilter {
+                staff_id: Some(sid),
+                limit: 100,
+                ..Default::default()
+            },
+        )
+        .await
+        .map_err(|e| auth.internal(e))?
+        .0
     } else {
         Vec::new()
     };
@@ -180,7 +194,14 @@ pub(crate) async fn new_form(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(&req, Action::ReportAbsence, &Resource::School(req.actor.school_id), today).await {
+    if !allow_action(
+        &req,
+        Action::ReportAbsence,
+        &Resource::School(req.actor.school_id),
+        today,
+    )
+    .await
+    {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let tr = crate::page::translator_for_actor(&req.actor);
@@ -216,7 +237,14 @@ pub(crate) async fn create(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
-    if !allow_action(&req, Action::ReportAbsence, &Resource::School(req.actor.school_id), today).await {
+    if !allow_action(
+        &req,
+        Action::ReportAbsence,
+        &Resource::School(req.actor.school_id),
+        today,
+    )
+    .await
+    {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let form = Form::parse(&body);
@@ -230,7 +258,11 @@ pub(crate) async fn create(
     let own_staff = absences::staff_id_for_person(&req.tx, req.actor.person_id, today)
         .await
         .map_err(|e| auth.internal(e))?;
-    let res = match (own_staff, parse_school_datetime(&starts_s, &tz), parse_school_datetime(&ends_s, &tz)) {
+    let res = match (
+        own_staff,
+        parse_school_datetime(&starts_s, &tz),
+        parse_school_datetime(&ends_s, &tz),
+    ) {
         (Some(staff_id), Some(starts_at), Some(ends_at)) => absences::report(
             &req,
             &NewAbsence {
@@ -253,7 +285,10 @@ pub(crate) async fn create(
     match res {
         Ok(row) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(private_no_store(see_other(&format!("{base}/{}?notice=absence-saved-toast", row.id))))
+            Ok(private_no_store(see_other(&format!(
+                "{base}/{}?notice=absence-saved-toast",
+                row.id
+            ))))
         }
         Err(msg) => {
             let title = tr.t("absence-new-title");
@@ -273,7 +308,11 @@ pub(crate) async fn create(
                 ends_at: ends_s,
                 reason: reason_s,
             };
-            Ok(private_no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &headers)?))
+            Ok(private_no_store(render(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &page,
+                &headers,
+            )?))
         }
     }
 }
@@ -336,7 +375,10 @@ pub(crate) async fn detail(
     let id = parse_id(&params, &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let Some(row) = absences::get(&req.tx, id).await.map_err(|e| auth.internal(e))? else {
+    let Some(row) = absences::get(&req.tx, id)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
     if row.staff_person_id != req.actor.person_id {
@@ -357,7 +399,10 @@ pub(crate) async fn edit(
     let id = parse_id(&params, &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let Some(existing) = absences::get(&req.tx, id).await.map_err(|e| auth.internal(e))? else {
+    let Some(existing) = absences::get(&req.tx, id)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
     if existing.staff_person_id != req.actor.person_id {
@@ -368,17 +413,44 @@ pub(crate) async fn edit(
     let tr = crate::page::translator_for_actor(&req.actor);
     let starts_at = parse_school_datetime(&date_time_input(&form, "starts_at"), &tz);
     let ends_at = parse_school_datetime(&date_time_input(&form, "ends_at"), &tz);
-    if (form.get("starts_at").is_some() && starts_at.is_none()) || (form.get("ends_at").is_some() && ends_at.is_none()) {
-        return render_teacher_detail(&req, &auth, &existing, None, Some(tr.t("problem-validation-failed")), StatusCode::UNPROCESSABLE_ENTITY, &headers).await;
+    if (form.get("starts_at").is_some() && starts_at.is_none())
+        || (form.get("ends_at").is_some() && ends_at.is_none())
+    {
+        return render_teacher_detail(
+            &req,
+            &auth,
+            &existing,
+            None,
+            Some(tr.t("problem-validation-failed")),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            &headers,
+        )
+        .await;
     }
-    let reason = form.get("reason").map(|s| if s.trim().is_empty() { None } else { Some(s) });
+    let reason = form
+        .get("reason")
+        .map(|s| if s.trim().is_empty() { None } else { Some(s) });
     let base = school_path(&req.actor.school.slug, "/teacher/absences");
     match absences::update(&req, id, starts_at, ends_at, reason).await {
         Ok(row) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(private_no_store(see_other(&format!("{base}/{}?notice=absence-saved-toast", row.id))))
+            Ok(private_no_store(see_other(&format!(
+                "{base}/{}?notice=absence-saved-toast",
+                row.id
+            ))))
         }
-        Err(r) => render_teacher_detail(&req, &auth, &existing, None, Some(refusal_text(r, tr)), StatusCode::UNPROCESSABLE_ENTITY, &headers).await,
+        Err(r) => {
+            render_teacher_detail(
+                &req,
+                &auth,
+                &existing,
+                None,
+                Some(refusal_text(r, tr)),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &headers,
+            )
+            .await
+        }
     }
 }
 
@@ -393,7 +465,10 @@ pub(crate) async fn withdraw(
     let id = parse_id(&params, &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let Some(existing) = absences::get(&req.tx, id).await.map_err(|e| auth.internal(e))? else {
+    let Some(existing) = absences::get(&req.tx, id)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
     if existing.staff_person_id != req.actor.person_id || !existing.status.can_edit() {
@@ -406,8 +481,22 @@ pub(crate) async fn withdraw(
     match absences::withdraw(&req, id, uuid_v7((config.now_ms)()), reason).await {
         Ok(row) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(private_no_store(see_other(&format!("{base}/{}?notice=absence-withdrawn-toast", row.id))))
+            Ok(private_no_store(see_other(&format!(
+                "{base}/{}?notice=absence-withdrawn-toast",
+                row.id
+            ))))
         }
-        Err(r) => render_teacher_detail(&req, &auth, &existing, None, Some(refusal_text(r, tr)), StatusCode::UNPROCESSABLE_ENTITY, &headers).await,
+        Err(r) => {
+            render_teacher_detail(
+                &req,
+                &auth,
+                &existing,
+                None,
+                Some(refusal_text(r, tr)),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &headers,
+            )
+            .await
+        }
     }
 }

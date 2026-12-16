@@ -47,7 +47,16 @@ pub struct SlotRow {
 impl SlotRow {
     /// The slot as the pure rules see it.
     pub fn data(&self) -> domain::timetable::SlotData {
-        domain::timetable::SlotData { id: self.id, slot_key: self.slot_key, group_id: self.group_id, weekday: self.weekday, start: self.start_time, end: self.end_time, teacher_id: self.teacher_id, room_id: self.room_id }
+        domain::timetable::SlotData {
+            id: self.id,
+            slot_key: self.slot_key,
+            group_id: self.group_id,
+            weekday: self.weekday,
+            start: self.start_time,
+            end: self.end_time,
+            teacher_id: self.teacher_id,
+            room_id: self.room_id,
+        }
     }
 }
 
@@ -74,7 +83,11 @@ pub(crate) fn slot_of(r: &tokio_postgres::Row) -> Result<SlotRow> {
         start_time: r.try_get(6)?,
         end_time: r.try_get(7)?,
         teacher_id,
-        teacher_name: if teacher_id.is_some() { Some(name_of(r.try_get(9)?, r.try_get(10)?)) } else { None },
+        teacher_name: if teacher_id.is_some() {
+            Some(name_of(r.try_get(9)?, r.try_get(10)?))
+        } else {
+            None
+        },
         room_id: r.try_get(11)?,
         room_name: r.try_get(12)?,
         revision: r.try_get(13)?,
@@ -107,12 +120,28 @@ pub async fn list_many(tx: &impl GenericClient, ids: &[Uuid]) -> Result<Vec<Prev
             &[(&ids, Type::UUID_ARRAY)],
         )
         .await?;
-    rows.iter().map(|r| Ok(PreviewSlot { slot: slot_of(r)?, programme_id: r.try_get(14)?, term_from: r.try_get(15)?, term_to: r.try_get(16)? })).collect()
+    rows.iter()
+        .map(|r| {
+            Ok(PreviewSlot {
+                slot: slot_of(r)?,
+                programme_id: r.try_get(14)?,
+                term_from: r.try_get(15)?,
+                term_to: r.try_get(16)?,
+            })
+        })
+        .collect()
 }
 
 /// One slot that has not been removed.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<SlotRow>> {
-    let rows = tx.query_typed(&format!("SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.id = $1 AND sl.removed_at IS NULL"), &[(&id, Type::UUID)]).await?;
+    let rows = tx
+        .query_typed(
+            &format!(
+                "SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.id = $1 AND sl.removed_at IS NULL"
+            ),
+            &[(&id, Type::UUID)],
+        )
+        .await?;
     rows.first().map(slot_of).transpose()
 }
 
@@ -195,9 +224,31 @@ SELECT t.status::text, t.effective_from, t.effective_to, \
    FOR SHARE OF t";
 
 #[allow(clippy::too_many_arguments)]
-async fn context(tx: &impl GenericClient, timetable_id: Uuid, group_id: Uuid, teacher_id: Option<Uuid>, room_id: Option<Uuid>, weekday: i16, start: NaiveTime, end: NaiveTime, exclude: Option<Uuid>) -> Result<Option<Context>> {
+async fn context(
+    tx: &impl GenericClient,
+    timetable_id: Uuid,
+    group_id: Uuid,
+    teacher_id: Option<Uuid>,
+    room_id: Option<Uuid>,
+    weekday: i16,
+    start: NaiveTime,
+    end: NaiveTime,
+    exclude: Option<Uuid>,
+) -> Result<Option<Context>> {
     let rows = tx
-        .query_typed(CONTEXT_SQL, &[(&timetable_id, Type::UUID), (&group_id, Type::UUID), (&teacher_id, Type::UUID), (&room_id, Type::UUID), (&weekday, Type::INT2), (&start, Type::TIME), (&end, Type::TIME), (&exclude, Type::UUID)])
+        .query_typed(
+            CONTEXT_SQL,
+            &[
+                (&timetable_id, Type::UUID),
+                (&group_id, Type::UUID),
+                (&teacher_id, Type::UUID),
+                (&room_id, Type::UUID),
+                (&weekday, Type::INT2),
+                (&start, Type::TIME),
+                (&end, Type::TIME),
+                (&exclude, Type::UUID),
+            ],
+        )
         .await?;
     let Some(r) = rows.first() else {
         return Ok(None);
@@ -280,7 +331,12 @@ impl Context {
 }
 
 /// The rows a booking clashes with, one entry per clashing resource and slot, named for the message.
-async fn clash_rows(tx: &impl GenericClient, timetable_id: Uuid, v: &Values, exclude: Option<Uuid>) -> Result<Vec<Clash>> {
+async fn clash_rows(
+    tx: &impl GenericClient,
+    timetable_id: Uuid,
+    v: &Values,
+    exclude: Option<Uuid>,
+) -> Result<Vec<Clash>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -296,16 +352,39 @@ async fn clash_rows(tx: &impl GenericClient, timetable_id: Uuid, v: &Values, exc
     for r in &rows {
         let other = slot_of(r)?;
         let mut push = |resource, resource_id, resource_name: String| {
-            out.push(Clash { resource, resource_id, resource_name, slot_id: Some(other.id), session_id: None, group_label: other.group_label.clone(), weekday: other.weekday, date: None, start: other.start_time, end: other.end_time });
+            out.push(Clash {
+                resource,
+                resource_id,
+                resource_name,
+                slot_id: Some(other.id),
+                session_id: None,
+                group_label: other.group_label.clone(),
+                weekday: other.weekday,
+                date: None,
+                start: other.start_time,
+                end: other.end_time,
+            });
         };
         if other.group_id == v.group_id {
-            push(ClashResource::Group, Some(other.group_id), other.group_label.clone());
+            push(
+                ClashResource::Group,
+                Some(other.group_id),
+                other.group_label.clone(),
+            );
         }
         if v.room_id.is_some() && other.room_id == v.room_id {
-            push(ClashResource::Room, other.room_id, other.room_name.clone().unwrap_or_default());
+            push(
+                ClashResource::Room,
+                other.room_id,
+                other.room_name.clone().unwrap_or_default(),
+            );
         }
         if v.teacher_id.is_some() && other.teacher_id == v.teacher_id {
-            push(ClashResource::Teacher, other.teacher_id, other.teacher_name.clone().unwrap_or_default());
+            push(
+                ClashResource::Teacher,
+                other.teacher_id,
+                other.teacher_name.clone().unwrap_or_default(),
+            );
         }
     }
     Ok(out)
@@ -315,7 +394,9 @@ async fn clash_rows(tx: &impl GenericClient, timetable_id: Uuid, v: &Values, exc
 /// users at once): the transaction is spent, so the refusal carries no rows.
 fn classify(e: tokio_postgres::Error) -> Refusal {
     match constraint_of(&e) {
-        Some(("23P01", c)) if ClashResource::from_constraint(c).is_some() => Refusal::SlotClash(Vec::new()),
+        Some(("23P01", c)) if ClashResource::from_constraint(c).is_some() => {
+            Refusal::SlotClash(Vec::new())
+        }
         Some(("23514", "timetable_slots_draft_only")) => Refusal::NotADraft,
         _ => Refusal::Db(Error::Postgres(e)),
     }
@@ -326,13 +407,34 @@ fn classify(e: tokio_postgres::Error) -> Refusal {
 /// unknown room, and `slot_clash` naming what is booked. Warnings (availability, student overlap, no
 /// teacher or room, …) come back with the slot and never block.
 pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewSlot) -> Outcome<Saved> {
-    let ctx = context(&req.tx, new.timetable_id, new.group_id, new.teacher_id, new.room_id, new.weekday, new.start_time, new.end_time, None).await?.ok_or(Refusal::NotFound)?;
-    let values = Values { group_id: new.group_id, weekday: new.weekday, start: new.start_time, end: new.end_time, teacher_id: new.teacher_id, room_id: new.room_id };
+    let ctx = context(
+        &req.tx,
+        new.timetable_id,
+        new.group_id,
+        new.teacher_id,
+        new.room_id,
+        new.weekday,
+        new.start_time,
+        new.end_time,
+        None,
+    )
+    .await?
+    .ok_or(Refusal::NotFound)?;
+    let values = Values {
+        group_id: new.group_id,
+        weekday: new.weekday,
+        start: new.start_time,
+        end: new.end_time,
+        teacher_id: new.teacher_id,
+        room_id: new.room_id,
+    };
     if let Some(refusal) = ctx.refuse(&values, false) {
         return Err(refusal);
     }
     if ctx.clashes() {
-        return Err(Refusal::SlotClash(clash_rows(&req.tx, new.timetable_id, &values, None).await?));
+        return Err(Refusal::SlotClash(
+            clash_rows(&req.tx, new.timetable_id, &values, None).await?,
+        ));
     }
     insert(req, new).await?;
     saved(req, today, new.id, new.timetable_id).await
@@ -362,7 +464,12 @@ async fn insert(req: &Request<'_>, new: &NewSlot) -> Outcome<()> {
     Ok(())
 }
 
-async fn saved(req: &Request<'_>, today: NaiveDate, id: Uuid, timetable_id: Uuid) -> Outcome<Saved> {
+async fn saved(
+    req: &Request<'_>,
+    today: NaiveDate,
+    id: Uuid,
+    timetable_id: Uuid,
+) -> Outcome<Saved> {
     let slot = get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
     let warnings = check::warnings(&req.tx, timetable_id, Some(id), today).await?;
     Ok(Saved { slot, warnings })
@@ -386,7 +493,14 @@ async fn current(tx: &impl GenericClient, id: Uuid) -> Outcome<(SlotRow, String)
 
 /// Changes a slot of a draft. `revision` is the revision the caller read: if the slot has moved on,
 /// the answer is `stale_revision` (research R13). A new group makes a new slot (see the module).
-pub async fn update(req: &Request<'_>, today: NaiveDate, id: Uuid, revision: i32, change: &SlotChange, new_ids: (Uuid, Uuid)) -> Outcome<Saved> {
+pub async fn update(
+    req: &Request<'_>,
+    today: NaiveDate,
+    id: Uuid,
+    revision: i32,
+    change: &SlotChange,
+    new_ids: (Uuid, Uuid),
+) -> Outcome<Saved> {
     let (old, status) = current(&req.tx, id).await?;
     if status != "draft" {
         return Err(Refusal::NotADraft);
@@ -405,12 +519,26 @@ pub async fn update(req: &Request<'_>, today: NaiveDate, id: Uuid, revision: i32
     if values.start >= values.end {
         return Err(Refusal::Invalid("end_time", "timetable-error-time-order"));
     }
-    let ctx = context(&req.tx, old.timetable_id, values.group_id, values.teacher_id, values.room_id, values.weekday, values.start, values.end, Some(id)).await?.ok_or(Refusal::NotFound)?;
+    let ctx = context(
+        &req.tx,
+        old.timetable_id,
+        values.group_id,
+        values.teacher_id,
+        values.room_id,
+        values.weekday,
+        values.start,
+        values.end,
+        Some(id),
+    )
+    .await?
+    .ok_or(Refusal::NotFound)?;
     if let Some(refusal) = ctx.refuse(&values, values.room_id == old.room_id) {
         return Err(refusal);
     }
     if ctx.clashes() {
-        return Err(Refusal::SlotClash(clash_rows(&req.tx, old.timetable_id, &values, Some(id)).await?));
+        return Err(Refusal::SlotClash(
+            clash_rows(&req.tx, old.timetable_id, &values, Some(id)).await?,
+        ));
     }
     let by = req.actor.membership_id;
     if values.group_id != old.group_id {

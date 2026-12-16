@@ -76,7 +76,10 @@ impl Mailer for Failing {
 
 async fn sent_at_is_set(db: &TestDb, invitation: Uuid) -> bool {
     db.owner
-        .query_one("SELECT sent_at IS NOT NULL FROM invitations WHERE id = $1", &[&invitation])
+        .query_one(
+            "SELECT sent_at IS NOT NULL FROM invitations WHERE id = $1",
+            &[&invitation],
+        )
         .await
         .unwrap()
         .get(0)
@@ -84,7 +87,10 @@ async fn sent_at_is_set(db: &TestDb, invitation: Uuid) -> bool {
 
 async fn queued_until_is_set(db: &TestDb, invitation: Uuid) -> bool {
     db.owner
-        .query_one("SELECT queued_until IS NOT NULL FROM invitations WHERE id = $1", &[&invitation])
+        .query_one(
+            "SELECT queued_until IS NOT NULL FROM invitations WHERE id = $1",
+            &[&invitation],
+        )
         .await
         .unwrap()
         .get(0)
@@ -92,7 +98,10 @@ async fn queued_until_is_set(db: &TestDb, invitation: Uuid) -> bool {
 
 async fn usage(db: &TestDb, metric: &str) -> Vec<(NaiveDate, i64)> {
     db.owner
-        .query("SELECT day, value FROM usage_daily WHERE metric = $1 ORDER BY day", &[&metric])
+        .query(
+            "SELECT day, value FROM usage_daily WHERE metric = $1 ORDER BY day",
+            &[&metric],
+        )
         .await
         .unwrap()
         .iter()
@@ -102,7 +111,9 @@ async fn usage(db: &TestDb, metric: &str) -> Vec<(NaiveDate, i64)> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn delivery_sends_once_records_it_and_counts_against_the_quota() {
-    let Some(test_db) = TestDb::start().await else { return };
+    let Some(test_db) = TestDb::start().await else {
+        return;
+    };
     let test_db = Arc::new(test_db);
     let db = Db::new(TestSource(test_db.clone()));
     let mailer = DevMailer::new(|_| {});
@@ -110,60 +121,108 @@ async fn delivery_sends_once_records_it_and_counts_against_the_quota() {
     let now = now_ms();
     let m = message(ids::SIDR, ids::INVITATION_SIDR, "salma@example.test", now);
 
-    assert_eq!(jobs::deliver_invitation(&db, &mailer, &quota, &m, now).await.unwrap(), Delivery::Sent);
+    assert_eq!(
+        jobs::deliver_invitation(&db, &mailer, &quota, &m, now)
+            .await
+            .unwrap(),
+        Delivery::Sent
+    );
     let outbox = mailer.outbox();
     assert_eq!(outbox.len(), 1);
     assert_eq!(outbox[0].to, "salma@example.test");
-    assert_eq!(outbox[0].idempotency_key.as_deref(), Some(ids::INVITATION_SIDR.to_string().as_str()));
+    assert_eq!(
+        outbox[0].idempotency_key.as_deref(),
+        Some(ids::INVITATION_SIDR.to_string().as_str())
+    );
     assert!(sent_at_is_set(&test_db, ids::INVITATION_SIDR).await);
-    assert_eq!(usage(&test_db, "emails_sent").await, vec![(jobs::quota_date(now), 1)]);
+    assert_eq!(
+        usage(&test_db, "emails_sent").await,
+        vec![(jobs::quota_date(now), 1)]
+    );
 
     // Redelivery of the same message (a retry after a lost ack) sends nothing more.
     assert_eq!(
-        jobs::deliver_invitation(&db, &mailer, &quota, &m, now).await.unwrap(),
+        jobs::deliver_invitation(&db, &mailer, &quota, &m, now)
+            .await
+            .unwrap(),
         Delivery::NoLongerNeeded
     );
     assert_eq!(mailer.outbox().len(), 1);
-    assert_eq!(usage(&test_db, "emails_sent").await, vec![(jobs::quota_date(now), 1)]);
+    assert_eq!(
+        usage(&test_db, "emails_sent").await,
+        vec![(jobs::quota_date(now), 1)]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_used_quota_holds_the_invitation_and_records_queued_until() {
-    let Some(test_db) = TestDb::start().await else { return };
+    let Some(test_db) = TestDb::start().await else {
+        return;
+    };
     let test_db = Arc::new(test_db);
     let db = Db::new(TestSource(test_db.clone()));
     let mailer = DevMailer::new(|_| {});
     // One invitation a day, nothing reserved.
-    let quota = Quota { daily_limit: 1, reserved_for_codes: 0 };
+    let quota = Quota {
+        daily_limit: 1,
+        reserved_for_codes: 0,
+    };
     let now = now_ms();
 
     let first = message(ids::SIDR, ids::INVITATION_SIDR, "salma@example.test", now);
     let second = message(ids::NOUR, ids::INVITATION_NOUR, "huda@example.test", now);
-    assert_eq!(jobs::deliver_invitation(&db, &mailer, &quota, &first, now).await.unwrap(), Delivery::Sent);
+    assert_eq!(
+        jobs::deliver_invitation(&db, &mailer, &quota, &first, now)
+            .await
+            .unwrap(),
+        Delivery::Sent
+    );
 
-    match jobs::deliver_invitation(&db, &mailer, &quota, &second, now).await.unwrap() {
+    match jobs::deliver_invitation(&db, &mailer, &quota, &second, now)
+        .await
+        .unwrap()
+    {
         Delivery::Hold { retry_in_secs } => assert!((1..=12 * 3600).contains(&retry_in_secs)),
         other => panic!("{other:?}"),
     }
     assert_eq!(mailer.outbox().len(), 1, "the second was not sent");
     assert!(!sent_at_is_set(&test_db, ids::INVITATION_NOUR).await);
-    assert!(queued_until_is_set(&test_db, ids::INVITATION_NOUR).await, "the office sees it as queued");
+    assert!(
+        queued_until_is_set(&test_db, ids::INVITATION_NOUR).await,
+        "the office sees it as queued"
+    );
 
     // The next day the quota is fresh: the same message goes out and clears the hold.
     let tomorrow = app::mail::next_quota_day_ms(now) + 1000;
     assert_eq!(
-        jobs::deliver_invitation(&db, &mailer, &quota, &message(ids::NOUR, ids::INVITATION_NOUR, "huda@example.test", tomorrow), tomorrow)
-            .await
-            .unwrap(),
+        jobs::deliver_invitation(
+            &db,
+            &mailer,
+            &quota,
+            &message(
+                ids::NOUR,
+                ids::INVITATION_NOUR,
+                "huda@example.test",
+                tomorrow
+            ),
+            tomorrow
+        )
+        .await
+        .unwrap(),
         Delivery::Sent
     );
     assert!(sent_at_is_set(&test_db, ids::INVITATION_NOUR).await);
-    assert!(!queued_until_is_set(&test_db, ids::INVITATION_NOUR).await, "sending clears the hold");
+    assert!(
+        !queued_until_is_set(&test_db, ids::INVITATION_NOUR).await,
+        "sending clears the hold"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn not_due_revoked_and_failing_messages() {
-    let Some(test_db) = TestDb::start().await else { return };
+    let Some(test_db) = TestDb::start().await else {
+        return;
+    };
     let test_db = Arc::new(test_db);
     let db = Db::new(TestSource(test_db.clone()));
     let mailer = DevMailer::new(|_| {});
@@ -171,19 +230,33 @@ async fn not_due_revoked_and_failing_messages() {
     let now = now_ms();
 
     // Not due yet: wait, send nothing.
-    let later = message(ids::SIDR, ids::INVITATION_SIDR, "salma@example.test", now + 60_000);
+    let later = message(
+        ids::SIDR,
+        ids::INVITATION_SIDR,
+        "salma@example.test",
+        now + 60_000,
+    );
     assert_eq!(
-        jobs::deliver_invitation(&db, &mailer, &quota, &later, now).await.unwrap(),
+        jobs::deliver_invitation(&db, &mailer, &quota, &later, now)
+            .await
+            .unwrap(),
         Delivery::Wait { retry_in_secs: 60 }
     );
     assert!(mailer.outbox().is_empty());
 
     // A transient provider failure: retry, and nothing is recorded as sent or counted.
     let due = message(ids::SIDR, ids::INVITATION_SIDR, "salma@example.test", now);
-    let busy = Failing(MailError::Transient { retry_after_secs: Some(30), detail: "429".into() });
+    let busy = Failing(MailError::Transient {
+        retry_after_secs: Some(30),
+        detail: "429".into(),
+    });
     assert_eq!(
-        jobs::deliver_invitation(&db, &busy, &quota, &due, now).await.unwrap(),
-        Delivery::Retry { retry_in_secs: Some(30) }
+        jobs::deliver_invitation(&db, &busy, &quota, &due, now)
+            .await
+            .unwrap(),
+        Delivery::Retry {
+            retry_in_secs: Some(30)
+        }
     );
     assert!(!sent_at_is_set(&test_db, ids::INVITATION_SIDR).await);
     assert!(usage(&test_db, "emails_sent").await.is_empty());
@@ -191,7 +264,9 @@ async fn not_due_revoked_and_failing_messages() {
     // A permanent refusal: failed, not retried, nothing recorded.
     let refused = Failing(MailError::Permanent("invalid address".into()));
     assert_eq!(
-        jobs::deliver_invitation(&db, &refused, &quota, &due, now).await.unwrap(),
+        jobs::deliver_invitation(&db, &refused, &quota, &due, now)
+            .await
+            .unwrap(),
         Delivery::Failed("invalid address".into())
     );
     assert!(!sent_at_is_set(&test_db, ids::INVITATION_SIDR).await);
@@ -206,7 +281,9 @@ async fn not_due_revoked_and_failing_messages() {
         .await
         .unwrap();
     assert_eq!(
-        jobs::deliver_invitation(&db, &mailer, &quota, &due, now).await.unwrap(),
+        jobs::deliver_invitation(&db, &mailer, &quota, &due, now)
+            .await
+            .unwrap(),
         Delivery::NoLongerNeeded
     );
     assert!(mailer.outbox().is_empty());
@@ -214,7 +291,9 @@ async fn not_due_revoked_and_failing_messages() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_daily_release_clears_only_stale_holds() {
-    let Some(test_db) = TestDb::start().await else { return };
+    let Some(test_db) = TestDb::start().await else {
+        return;
+    };
     let test_db = Arc::new(test_db);
     let db = Db::new(TestSource(test_db.clone()));
 
@@ -237,14 +316,26 @@ async fn the_daily_release_clears_only_stale_holds() {
         .unwrap();
 
     assert_eq!(jobs::release_quota_holds(&db, now_ms()).await.unwrap(), 1);
-    assert!(queued_until_is_set(&test_db, ids::INVITATION_SIDR).await, "a live hold stays");
-    assert!(!queued_until_is_set(&test_db, ids::INVITATION_NOUR).await, "a stale label is gone");
-    assert_eq!(jobs::release_quota_holds(&db, now_ms()).await.unwrap(), 0, "idempotent");
+    assert!(
+        queued_until_is_set(&test_db, ids::INVITATION_SIDR).await,
+        "a live hold stays"
+    );
+    assert!(
+        !queued_until_is_set(&test_db, ids::INVITATION_NOUR).await,
+        "a stale label is gone"
+    );
+    assert_eq!(
+        jobs::release_quota_holds(&db, now_ms()).await.unwrap(),
+        0,
+        "idempotent"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_daily_purge_removes_only_old_sign_in_codes() {
-    let Some(test_db) = TestDb::start().await else { return };
+    let Some(test_db) = TestDb::start().await else {
+        return;
+    };
     let test_db = Arc::new(test_db);
     let db = Db::new(TestSource(test_db.clone()));
     for (age, label) in [("30 hours", "old"), ("1 hour", "new")] {
@@ -275,29 +366,51 @@ async fn the_daily_purge_removes_only_old_sign_in_codes() {
 struct Figures(Vec<(&'static str, i64)>);
 
 impl UsageSource for Figures {
-    fn figures<'a>(&'a self, _day: NaiveDate) -> BoxFuture<'a, Result<Vec<(&'static str, i64)>, JobError>> {
+    fn figures<'a>(
+        &'a self,
+        _day: NaiveDate,
+    ) -> BoxFuture<'a, Result<Vec<(&'static str, i64)>, JobError>> {
         Box::pin(async move { Ok(self.0.clone()) })
     }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_daily_usage_job_records_yesterdays_figures_as_a_system_job() {
-    let Some(test_db) = TestDb::start().await else { return };
+    let Some(test_db) = TestDb::start().await else {
+        return;
+    };
     let test_db = Arc::new(test_db);
     let db = Db::new(TestSource(test_db.clone()));
     let now = now_ms();
     let yesterday = jobs::quota_date(now).pred_opt().unwrap();
 
-    assert_eq!(jobs::record_daily_usage(&db, &Figures(vec![]), now).await.unwrap(), 0);
+    assert_eq!(
+        jobs::record_daily_usage(&db, &Figures(vec![]), now)
+            .await
+            .unwrap(),
+        0
+    );
     assert!(usage(&test_db, "worker_requests").await.is_empty());
 
-    let source = Figures(vec![("worker_requests", 1200), ("hyperdrive_queries", 4800)]);
-    assert_eq!(jobs::record_daily_usage(&db, &source, now).await.unwrap(), 2);
-    assert_eq!(usage(&test_db, "worker_requests").await, vec![(yesterday, 1200)]);
+    let source = Figures(vec![
+        ("worker_requests", 1200),
+        ("hyperdrive_queries", 4800),
+    ]);
+    assert_eq!(
+        jobs::record_daily_usage(&db, &source, now).await.unwrap(),
+        2
+    );
+    assert_eq!(
+        usage(&test_db, "worker_requests").await,
+        vec![(yesterday, 1200)]
+    );
     // A second run replaces the figure.
     let source = Figures(vec![("worker_requests", 1300)]);
     jobs::record_daily_usage(&db, &source, now).await.unwrap();
-    assert_eq!(usage(&test_db, "worker_requests").await, vec![(yesterday, 1300)]);
+    assert_eq!(
+        usage(&test_db, "worker_requests").await,
+        vec![(yesterday, 1300)]
+    );
 
     // An unknown metric is refused before it reaches the database.
     let bad = Figures(vec![("page_views", 1)]);
@@ -310,9 +423,14 @@ async fn inbox_and_invitation_reservations_compete_for_one_non_otp_slot() {
     use db::context::begin_job;
     use db::usage::{self as usage_db, MailKind};
 
-    let Some(test_db) = TestDb::start().await else { return };
+    let Some(test_db) = TestDb::start().await else {
+        return;
+    };
     let day = jobs::quota_date(now_ms());
-    let quota = Quota { daily_limit: 2, reserved_for_codes: 1 };
+    let quota = Quota {
+        daily_limit: 2,
+        reserved_for_codes: 1,
+    };
     let capacity = quota.daily_limit - quota.reserved_for_codes;
     let first = new_id();
     let second = new_id();
@@ -320,24 +438,44 @@ async fn inbox_and_invitation_reservations_compete_for_one_non_otp_slot() {
     let (one, two) = tokio::join!(
         async {
             let job = begin_job(&mut a, ids::SIDR, new_id()).await.unwrap();
-            let held = usage_db::reserve_mail(&job.tx, day, MailKind::Inbox, first, capacity).await.unwrap();
+            let held = usage_db::reserve_mail(&job.tx, day, MailKind::Inbox, first, capacity)
+                .await
+                .unwrap();
             job.commit().await.unwrap();
             held
         },
         async {
             let job = begin_job(&mut b, ids::NOUR, new_id()).await.unwrap();
-            let held = usage_db::reserve_mail(&job.tx, day, MailKind::Invitation, second, capacity).await.unwrap();
+            let held = usage_db::reserve_mail(&job.tx, day, MailKind::Invitation, second, capacity)
+                .await
+                .unwrap();
             job.commit().await.unwrap();
             held
         },
     );
     assert_ne!(one, two);
-    let (winner, key) = if one { (MailKind::Inbox, first) } else { (MailKind::Invitation, second) };
+    let (winner, key) = if one {
+        (MailKind::Inbox, first)
+    } else {
+        (MailKind::Invitation, second)
+    };
     let job = begin_job(&mut a, ids::SIDR, new_id()).await.unwrap();
-    assert!(usage_db::reserve_mail(&job.tx, day, winner, key, capacity).await.unwrap());
-    usage_db::confirm_mail(&job.tx, day, winner, key).await.unwrap();
-    usage_db::confirm_mail(&job.tx, day, winner, key).await.unwrap();
-    assert!(!usage_db::reserve_mail(&job.tx, day, MailKind::Inbox, new_id(), capacity).await.unwrap());
+    assert!(
+        usage_db::reserve_mail(&job.tx, day, winner, key, capacity)
+            .await
+            .unwrap()
+    );
+    usage_db::confirm_mail(&job.tx, day, winner, key)
+        .await
+        .unwrap();
+    usage_db::confirm_mail(&job.tx, day, winner, key)
+        .await
+        .unwrap();
+    assert!(
+        !usage_db::reserve_mail(&job.tx, day, MailKind::Inbox, new_id(), capacity)
+            .await
+            .unwrap()
+    );
     job.commit().await.unwrap();
     assert_eq!(usage(&test_db, "emails_sent").await, vec![(day, 1)]);
 }

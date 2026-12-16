@@ -37,7 +37,13 @@ pub fn canonical_sync_bytes(
     out.push_str(&format!("marks|{session_id}|{batch_id}|"));
     for op in sorted {
         let m = op.mark.map_or("_", Mark::as_str);
-        out.push_str(&format!("{}:{}:{}:{};", op.op_id, op.student_id, m, op.marked_at.timestamp_millis()));
+        out.push_str(&format!(
+            "{}:{}:{}:{};",
+            op.op_id,
+            op.student_id,
+            m,
+            op.marked_at.timestamp_millis()
+        ));
     }
     if let Some(sub) = submit {
         let mut ids: Vec<Uuid> = sub.student_ids.to_vec();

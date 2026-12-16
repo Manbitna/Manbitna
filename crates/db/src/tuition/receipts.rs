@@ -68,7 +68,9 @@ pub async fn receipt(tx: &impl GenericClient, id: Uuid) -> TuitionResult<Option<
             &[(&id, Type::UUID)],
         )
         .await?;
-    let Some(first) = rows.first() else { return Ok(None) };
+    let Some(first) = rows.first() else {
+        return Ok(None);
+    };
     let mut receipt = Receipt {
         id: first.get(0),
         payment_id: first.get(1),
@@ -103,9 +105,15 @@ pub async fn receipt(tx: &impl GenericClient, id: Uuid) -> TuitionResult<Option<
 }
 
 /// The first receipt of a payment: its id and number. `None` for a reversal, a refund or an unreadable payment.
-pub async fn for_payment(tx: &impl GenericClient, payment: Uuid) -> TuitionResult<Option<(Uuid, i64)>> {
+pub async fn for_payment(
+    tx: &impl GenericClient,
+    payment: Uuid,
+) -> TuitionResult<Option<(Uuid, i64)>> {
     let rows = tx
-        .query_typed("SELECT id, number FROM receipts WHERE payment_id = $1 ORDER BY number LIMIT 1", &[(&payment, Type::UUID)])
+        .query_typed(
+            "SELECT id, number FROM receipts WHERE payment_id = $1 ORDER BY number LIMIT 1",
+            &[(&payment, Type::UUID)],
+        )
         .await?;
     Ok(rows.first().map(|r| (r.get(0), r.get(1))))
 }
@@ -166,26 +174,45 @@ pub enum PrintKind {
 
 /// Records a desk print and says whether it is the original or a copy. Finance only.
 pub async fn print(req: &Request<'_>, receipt: Uuid) -> TuitionResult<PrintKind> {
-    let kind: String = req.tx.query_typed("SELECT app.tuition_print_receipt($1)", &[(&receipt, Type::UUID)]).await?[0].get(0);
+    let kind: String = req
+        .tx
+        .query_typed(
+            "SELECT app.tuition_print_receipt($1)",
+            &[(&receipt, Type::UUID)],
+        )
+        .await?[0]
+        .get(0);
     let mut event = AuditEvent::new(actions::RECEIPT_PRINTED, "receipt", receipt);
     event.changes = json!({"kind": [Value::Null, kind]});
-    audit(&req.tx, req, req.request_id, &event).await.map_err(TuitionError::from)?;
-    Ok(if kind == "original" { PrintKind::Original } else { PrintKind::Copy })
+    audit(&req.tx, req, req.request_id, &event)
+        .await
+        .map_err(TuitionError::from)?;
+    Ok(if kind == "original" {
+        PrintKind::Original
+    } else {
+        PrintKind::Copy
+    })
 }
 
 /// Audits the issue of the receipt of a payment just recorded in this transaction.
 pub(super) async fn audit_issued(req: &Request<'_>, payment: Uuid) -> TuitionResult<()> {
-    let Some((id, number)) = for_payment(&req.tx, payment).await? else { return Ok(()) };
+    let Some((id, number)) = for_payment(&req.tx, payment).await? else {
+        return Ok(());
+    };
     let mut event = AuditEvent::new(actions::RECEIPT_ISSUED, "receipt", id);
     event.changes = json!({"number": [Value::Null, number], "payment": [Value::Null, payment]});
-    audit(&req.tx, req, req.request_id, &event).await.map_err(TuitionError::from)
+    audit(&req.tx, req, req.request_id, &event)
+        .await
+        .map_err(TuitionError::from)
 }
 
 /// A payer's or a guardian's view or download of a receipt (an audit row, nothing else).
 pub async fn audit_downloaded(req: &Request<'_>, receipt: Uuid, number: i64) -> TuitionResult<()> {
     let mut event = AuditEvent::new(actions::RECEIPT_DOWNLOADED, "receipt", receipt);
     event.changes = json!({"number": number});
-    audit(&req.tx, req, req.request_id, &event).await.map_err(TuitionError::from)
+    audit(&req.tx, req, req.request_id, &event)
+        .await
+        .map_err(TuitionError::from)
 }
 
 /// One legal identifier printed on the receipts (research R19).
@@ -204,13 +231,27 @@ pub async fn legal_identifiers(tx: &impl GenericClient) -> TuitionResult<Vec<Leg
             &[],
         )
         .await?;
-    Ok(rows.iter().map(|r| LegalIdentifier { label: r.get(0), value: r.get(1) }).collect())
+    Ok(rows
+        .iter()
+        .map(|r| LegalIdentifier {
+            label: r.get(0),
+            value: r.get(1),
+        })
+        .collect())
 }
 
 /// Saves the legal identifiers (at most five, label and value both set). Row-level security admits
 /// the director and the finance officer; another role updates no row and gets [`TuitionError::Forbidden`].
-pub async fn set_legal_identifiers(req: &Request<'_>, items: &[LegalIdentifier]) -> TuitionResult<()> {
-    let body = Value::Array(items.iter().map(|i| json!({"label": i.label.trim(), "value": i.value.trim()})).collect());
+pub async fn set_legal_identifiers(
+    req: &Request<'_>,
+    items: &[LegalIdentifier],
+) -> TuitionResult<()> {
+    let body = Value::Array(
+        items
+            .iter()
+            .map(|i| json!({"label": i.label.trim(), "value": i.value.trim()}))
+            .collect(),
+    );
     let by = req.actor.membership_id;
     let old = req
         .tx
@@ -226,5 +267,7 @@ pub async fn set_legal_identifiers(req: &Request<'_>, items: &[LegalIdentifier])
     };
     let mut event = AuditEvent::new(actions::SETTINGS_UPDATED, "school", req.actor.school_id);
     event.changes = json!({"legal_identifiers": [old, body]});
-    audit(&req.tx, req, req.request_id, &event).await.map_err(TuitionError::from)
+    audit(&req.tx, req, req.request_id, &event)
+        .await
+        .map_err(TuitionError::from)
 }

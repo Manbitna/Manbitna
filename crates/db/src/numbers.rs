@@ -34,7 +34,11 @@ pub struct RevealedNumber {
 /// The person's number current on `on`, when the caller may see it: a holder of an active
 /// `contact_visibility` grant, or the person themselves. `None` otherwise, and when the person
 /// has no number. Reach to the student or guardian is checked by the calling query.
-pub async fn reveal_number(tx: &impl GenericClient, person_id: Uuid, on: NaiveDate) -> Result<Option<RevealedNumber>> {
+pub async fn reveal_number(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    on: NaiveDate,
+) -> Result<Option<RevealedNumber>> {
     let rows = tx
         .query_typed(
             "SELECT contact_number_id, number_e164, verified_at FROM app.reveal_contact_number($1, $2)",
@@ -92,7 +96,9 @@ pub async fn change_number(
     change: &NumberChange<'_>,
 ) -> Result<NumberOutcome> {
     if !domain::phone::is_e164(change.number_e164) {
-        return Err(Error::Data("the number must be E.164: `+` and 8 to 15 digits".into()));
+        return Err(Error::Data(
+            "the number must be E.164: `+` and 8 to 15 digits".into(),
+        ));
     }
     let reason = change.reason.map(str::trim).filter(|r| !r.is_empty());
 
@@ -101,7 +107,10 @@ pub async fn change_number(
         .query_typed(
             "SELECT id, number_e164 FROM public.contact_numbers \
               WHERE school_id = $1 AND person_id = $2 AND ends_on IS NULL FOR UPDATE",
-            &[(&actor.school_id, Type::UUID), (&change.person_id, Type::UUID)],
+            &[
+                (&actor.school_id, Type::UUID),
+                (&change.person_id, Type::UUID),
+            ],
         )
         .await?;
     let previous: Option<(Uuid, String)> = match current.first() {
@@ -118,7 +127,11 @@ pub async fn change_number(
         };
         tx.execute_typed(
             "UPDATE public.contact_numbers SET ends_on = $2, ended_reason = $3 WHERE id = $1",
-            &[(id, Type::UUID), (&change.today, Type::DATE), (&reason, Type::TEXT)],
+            &[
+                (id, Type::UUID),
+                (&change.today, Type::DATE),
+                (&reason, Type::TEXT),
+            ],
         )
         .await?;
     }
@@ -140,7 +153,11 @@ pub async fn change_number(
     let new_masked = Value::String(redact_number(change.number_e164));
     let (event, outcome) = match &previous {
         None => (
-            AuditEvent::new(actions::CONTACT_NUMBER_ADDED, "contact_number", change.id).change("number", Value::Null, new_masked),
+            AuditEvent::new(actions::CONTACT_NUMBER_ADDED, "contact_number", change.id).change(
+                "number",
+                Value::Null,
+                new_masked,
+            ),
             NumberOutcome::Added { id: change.id },
         ),
         Some((previous_id, old)) => (
@@ -148,7 +165,10 @@ pub async fn change_number(
                 .reason(reason.unwrap_or_default())
                 .change("number", json!(redact_number(old)), new_masked)
                 .change("previous_id", Value::Null, json!(previous_id.to_string())),
-            NumberOutcome::Changed { id: change.id, previous_id: *previous_id },
+            NumberOutcome::Changed {
+                id: change.id,
+                previous_id: *previous_id,
+            },
         ),
     };
     audit(tx, actor, request_id, &event).await?;
@@ -171,7 +191,11 @@ pub async fn stamp_verified(
             "UPDATE public.contact_numbers SET verified_at = now(), verified_by = $2, \
                     verification_document = $3::text::verification_document \
               WHERE id = $1 AND ends_on IS NULL",
-            &[(&contact_number_id, Type::UUID), (&membership_id, Type::UUID), (&doc, Type::TEXT)],
+            &[
+                (&contact_number_id, Type::UUID),
+                (&membership_id, Type::UUID),
+                (&doc, Type::TEXT),
+            ],
         )
         .await?;
     Ok(done == 1)

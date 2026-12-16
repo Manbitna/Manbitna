@@ -90,7 +90,9 @@ impl Directory {
     }
 
     pub fn parse(raw: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|directory| directory.as_str() == raw)
+        Self::ALL
+            .into_iter()
+            .find(|directory| directory.as_str() == raw)
     }
 
     pub fn teaching(self) -> bool {
@@ -144,7 +146,11 @@ fn from_row(r: &tokio_postgres::Row) -> Result<StaffRow> {
 
 /// The directory: current and future stints first, then ended ones, each by name. `today` is the
 /// school-local date that decides "ended".
-pub async fn list(tx: &impl GenericClient, query: &Query, today: NaiveDate) -> Result<Vec<StaffRow>> {
+pub async fn list(
+    tx: &impl GenericClient,
+    query: &Query,
+    today: NaiveDate,
+) -> Result<Vec<StaffRow>> {
     let pattern = query.q.as_deref().and_then(crate::persons::search_pattern);
     let kind = query.kind.as_deref();
     let teaching = query.directory.map(Directory::teaching);
@@ -186,7 +192,11 @@ pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<StaffRow>> 
 
 /// The stint of a person that is active on `on`, or else their latest one: the record a teacher
 /// sees as their own.
-pub async fn of_person(tx: &impl GenericClient, person_id: Uuid, on: NaiveDate) -> Result<Option<StaffRow>> {
+pub async fn of_person(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    on: NaiveDate,
+) -> Result<Option<StaffRow>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -201,7 +211,11 @@ pub async fn of_person(tx: &impl GenericClient, person_id: Uuid, on: NaiveDate) 
 }
 
 /// The groups each of `staff_ids` is assigned to on `on` (assignments current that day).
-pub async fn current_groups(tx: &impl GenericClient, staff_ids: &[Uuid], on: NaiveDate) -> Result<HashMap<Uuid, Vec<GroupRef>>> {
+pub async fn current_groups(
+    tx: &impl GenericClient,
+    staff_ids: &[Uuid],
+    on: NaiveDate,
+) -> Result<HashMap<Uuid, Vec<GroupRef>>> {
     let mut map: HashMap<Uuid, Vec<GroupRef>> = HashMap::new();
     if staff_ids.is_empty() {
         return Ok(map);
@@ -216,7 +230,10 @@ pub async fn current_groups(tx: &impl GenericClient, staff_ids: &[Uuid], on: Nai
         )
         .await?;
     for r in &rows {
-        map.entry(r.try_get(0)?).or_default().push(GroupRef { id: r.try_get(1)?, label: r.try_get(2)? });
+        map.entry(r.try_get(0)?).or_default().push(GroupRef {
+            id: r.try_get(1)?,
+            label: r.try_get(2)?,
+        });
     }
     Ok(map)
 }
@@ -243,7 +260,10 @@ pub async fn assignments(tx: &impl GenericClient, staff_id: Uuid) -> Result<Vec<
                 group_id: r.try_get(1)?,
                 group_label: r.try_get(2)?,
                 staff_id: r.try_get(3)?,
-                staff_name: name_ar.filter(|n| !n.trim().is_empty()).or(name_latin).unwrap_or_default(),
+                staff_name: name_ar
+                    .filter(|n| !n.trim().is_empty())
+                    .or(name_latin)
+                    .unwrap_or_default(),
                 starts_on: r.try_get(6)?,
                 ends_on: r.try_get(7)?,
                 ended_reason: r.try_get(8)?,

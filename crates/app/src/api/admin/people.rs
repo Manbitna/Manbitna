@@ -25,8 +25,8 @@ use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::page::{may, translator_for_actor};
 use crate::people::{
-    EmailOutcome, InviteInput, PersonInput, create_person, dispatch, invite, invite_error_message, resend, set_email,
-    validate_person,
+    EmailOutcome, InviteInput, PersonInput, create_person, dispatch, invite, invite_error_message,
+    resend, set_email, validate_person,
 };
 use crate::services::Services;
 
@@ -36,14 +36,27 @@ pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/admin";
     Router::new()
         .route(&format!("{base}/people"), get(list).post(add_person))
-        .route(&format!("{base}/people/{{personId}}/email"), put(save_email))
+        .route(
+            &format!("{base}/people/{{personId}}/email"),
+            put(save_email),
+        )
         .route(&format!("{base}/invitations"), post(add_invitation))
-        .route(&format!("{base}/invitations/{{invitationId}}/revoke"), post(revoke_invitation))
-        .route(&format!("{base}/invitations/{{invitationId}}/resend"), post(resend_invitation))
+        .route(
+            &format!("{base}/invitations/{{invitationId}}/revoke"),
+            post(revoke_invitation),
+        )
+        .route(
+            &format!("{base}/invitations/{{invitationId}}/resend"),
+            post(resend_invitation),
+        )
 }
 
 fn allow(auth: &Auth, actor: &Actor, action: Action) -> Result<(), Problem> {
-    if may(actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
+    if may(actor, action) {
+        Ok(())
+    } else {
+        Err(auth.problem(ProblemCode::Forbidden))
+    }
 }
 
 /// openapi `Person`. A guardian's email is left out unless the viewer holds `contact_visibility`.
@@ -112,18 +125,30 @@ async fn list(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewPeople)?;
-    let offset = query.get("cursor").and_then(|c| c.parse::<i64>().ok()).unwrap_or(0).max(0);
+    let offset = query
+        .get("cursor")
+        .and_then(|c| c.parse::<i64>().ok())
+        .unwrap_or(0)
+        .max(0);
     let q = PeopleQuery {
         q: query.get("q").cloned(),
         role: query.get("role").and_then(|r| Role::parse(r)),
-        status: query.get("status").filter(|s| ["invited", "active", "ended"].contains(&s.as_str())).cloned(),
+        status: query
+            .get("status")
+            .filter(|s| ["invited", "active", "ended"].contains(&s.as_str()))
+            .cloned(),
         // `show=staff|guardians|students|all`; without it, everyone (the contract's default).
-        audience: query.get("show").and_then(|s| db::persons::Audience::parse(s)).unwrap_or_default(),
+        audience: query
+            .get("show")
+            .and_then(|s| db::persons::Audience::parse(s))
+            .unwrap_or_default(),
         limit: PAGE_SIZE + 1,
         offset,
         filter: None,
     };
-    let mut entries = db::persons::list_people(&req.tx, &q).await.map_err(|e| auth.internal(e))?;
+    let mut entries = db::persons::list_people(&req.tx, &q)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let more = entries.len() as i64 > PAGE_SIZE;
     entries.truncate(PAGE_SIZE as usize);
     let body = json!({
@@ -199,7 +224,10 @@ async fn save_email(
         .and_then(|p| Uuid::parse_str(p).ok())
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let input: EmailSet = read_json(&headers, &body)?;
-    match set_email(&req, person_id, input.email.as_deref()).await.map_err(|e| auth.internal(e))? {
+    match set_email(&req, person_id, input.email.as_deref())
+        .await
+        .map_err(|e| auth.internal(e))?
+    {
         EmailOutcome::Saved => {
             let person = db::persons::get_person(&req.tx, person_id)
                 .await
@@ -229,14 +257,22 @@ struct InvitationCreate {
     photo: Option<String>,
 }
 
-fn day(auth: &Auth, tr: i18n::Translator, field: &str, text: &Option<String>) -> Result<Option<NaiveDate>, Problem> {
+fn day(
+    auth: &Auth,
+    tr: i18n::Translator,
+    field: &str,
+    text: &Option<String>,
+) -> Result<Option<NaiveDate>, Problem> {
     match text.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
         None => Ok(None),
-        Some(t) => NaiveDate::parse_from_str(t, "%Y-%m-%d").map(Some).map_err(|_| {
-            let mut p = auth.problem(ProblemCode::ValidationFailed);
-            p.errors.insert(field.to_string(), tr.t("validation-date-invalid"));
-            p
-        }),
+        Some(t) => NaiveDate::parse_from_str(t, "%Y-%m-%d")
+            .map(Some)
+            .map_err(|_| {
+                let mut p = auth.problem(ProblemCode::ValidationFailed);
+                p.errors
+                    .insert(field.to_string(), tr.t("validation-date-invalid"));
+                p
+            }),
     }
 }
 
@@ -262,7 +298,8 @@ async fn add_invitation(
     for g in &input.grants {
         grants.push(Permission::parse(g).ok_or_else(|| {
             let mut p = auth.problem(ProblemCode::ValidationFailed);
-            p.errors.insert("grants".into(), tr.t("validation-required"));
+            p.errors
+                .insert("grants".into(), tr.t("validation-required"));
             p
         })?);
     }
@@ -282,8 +319,16 @@ async fn add_invitation(
         .await
         .map_err(|e| invite_problem(&auth, tr, e))?;
     if let Some(photo) = photo {
-        crate::profile_photos::set(&req, &auth, &services, input.person_id, photo,
-            db::profile_photos::Change::Invitation, now_ms).await?;
+        crate::profile_photos::set(
+            &req,
+            &auth,
+            &services,
+            input.person_id,
+            photo,
+            db::profile_photos::Change::Invitation,
+            now_ms,
+        )
+        .await?;
     }
     req.commit().await.map_err(|e| auth.internal(e))?;
     let record = dispatch(&db, conn, &services.invitations, sent, now_ms)
@@ -319,7 +364,8 @@ async fn revoke_invitation(
     let input: Reason = read_json(&headers, &body)?;
     if input.reason.trim().chars().count() < 3 {
         let mut p = auth.problem(ProblemCode::ValidationFailed);
-        p.errors.insert("reason".into(), tr.t("validation-reason-required"));
+        p.errors
+            .insert("reason".into(), tr.t("validation-reason-required"));
         return Err(p);
     }
     let record = db::invitations::revoke(&req, id, input.reason.trim())

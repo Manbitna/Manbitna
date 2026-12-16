@@ -170,8 +170,16 @@ async fn list(
         settings: super::settings_links(&req.actor, tr),
         queue_tabs: [
             ("mine", "inbox-threads", action.clone()),
-            ("office", "inbox-office-queue", format!("{action}?view=office")),
-            ("handover", "inbox-handover", format!("{action}?view=handover")),
+            (
+                "office",
+                "inbox-office-queue",
+                format!("{action}?view=office"),
+            ),
+            (
+                "handover",
+                "inbox-handover",
+                format!("{action}?view=handover"),
+            ),
         ]
         .into_iter()
         .map(|(id, key, href)| Tab {

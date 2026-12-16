@@ -19,10 +19,17 @@ fn dt(y: i32, m: u32, d: u32, h: u32, min: u32) -> chrono::DateTime<Utc> {
 fn absence_range_rejects_empty_backwards_and_over_sixty_days() {
     let s = dt(2026, 11, 1, 7, 30);
     assert_eq!(validate_edit(s, s, None), Err(AbsenceError::RangeInvalid));
-    assert_eq!(validate_edit(s, s - Duration::minutes(1), None), Err(AbsenceError::RangeInvalid));
+    assert_eq!(
+        validate_edit(s, s - Duration::minutes(1), None),
+        Err(AbsenceError::RangeInvalid)
+    );
     assert!(validate_edit(s, s + Duration::days(MAX_ABSENCE_DAYS), None).is_ok());
     assert_eq!(
-        validate_edit(s, s + Duration::days(MAX_ABSENCE_DAYS) + Duration::seconds(1), None),
+        validate_edit(
+            s,
+            s + Duration::days(MAX_ABSENCE_DAYS) + Duration::seconds(1),
+            None
+        ),
         Err(AbsenceError::TooLong)
     );
 }
@@ -35,9 +42,18 @@ fn absence_reason_is_optional_and_bounded_to_280_chars() {
     let exact = "أ".repeat(MAX_TEXT_CHARS);
     assert_eq!(validate_edit(s, e, Some(&exact)), Ok(Some(exact)));
     let over = "أ".repeat(MAX_TEXT_CHARS + 1);
-    assert_eq!(validate_edit(s, e, Some(&over)), Err(AbsenceError::ReasonTooLong));
-    assert_eq!(validate_required_reason(Some("ab")), Err(AbsenceError::ReasonRequired));
-    assert_eq!(validate_required_reason(Some("  عذر ")), Ok("عذر".to_string()));
+    assert_eq!(
+        validate_edit(s, e, Some(&over)),
+        Err(AbsenceError::ReasonTooLong)
+    );
+    assert_eq!(
+        validate_required_reason(Some("ab")),
+        Err(AbsenceError::ReasonRequired)
+    );
+    assert_eq!(
+        validate_required_reason(Some("  عذر ")),
+        Ok("عذر".to_string())
+    );
 }
 
 #[test]
@@ -49,7 +65,8 @@ fn absence_late_reason_is_required_only_when_on_behalf_and_after_start() {
     assert!(!self_late.on_behalf);
     assert!(self_late.entered_after_start);
     // Office entering ahead of start needs no late reason.
-    let office_early = validate_report(start, end, None, true, dt(2026, 11, 1, 7, 0), None).unwrap();
+    let office_early =
+        validate_report(start, end, None, true, dt(2026, 11, 1, 7, 0), None).unwrap();
     assert!(office_early.on_behalf);
     assert!(!office_early.entered_after_start);
     // Office entering after start requires late_reason (>= 3 chars).
@@ -61,7 +78,15 @@ fn absence_late_reason_is_required_only_when_on_behalf_and_after_start() {
         validate_report(start, end, None, true, dt(2026, 11, 1, 8, 30), Some("لا")),
         Err(AbsenceError::LateReasonRequired)
     );
-    let ok = validate_report(start, end, Some("طارئ عائلي"), true, dt(2026, 11, 1, 8, 30), Some("أبلغت هاتفياً بعد الثامنة")).unwrap();
+    let ok = validate_report(
+        start,
+        end,
+        Some("طارئ عائلي"),
+        true,
+        dt(2026, 11, 1, 8, 30),
+        Some("أبلغت هاتفياً بعد الثامنة"),
+    )
+    .unwrap();
     assert!(ok.on_behalf && ok.entered_after_start);
     assert_eq!(ok.late_reason.as_deref(), Some("أبلغت هاتفياً بعد الثامنة"));
 }
@@ -75,12 +100,28 @@ fn absence_state_machine_enforces_transitions_and_editability() {
     assert!(!Confirmed.can_become(Reported));
     assert!(!Withdrawn.can_become(Reported));
     assert!(!Withdrawn.can_become(Confirmed));
-    assert!(Reported.can_edit() && Reported.can_confirm() && Reported.can_withdraw() && !Reported.can_amend());
-    assert!(!Confirmed.can_edit() && !Confirmed.can_confirm() && Confirmed.can_withdraw() && Confirmed.can_amend());
+    assert!(
+        Reported.can_edit()
+            && Reported.can_confirm()
+            && Reported.can_withdraw()
+            && !Reported.can_amend()
+    );
+    assert!(
+        !Confirmed.can_edit()
+            && !Confirmed.can_confirm()
+            && Confirmed.can_withdraw()
+            && Confirmed.can_amend()
+    );
     assert!(!Withdrawn.can_edit() && !Withdrawn.can_withdraw() && !Withdrawn.can_amend());
-    assert_eq!(DeskState::derive(Reported, None), DeskState::PendingConfirmation);
+    assert_eq!(
+        DeskState::derive(Reported, None),
+        DeskState::PendingConfirmation
+    );
     assert_eq!(DeskState::derive(Confirmed, None), DeskState::Pending);
-    assert_eq!(DeskState::derive(Confirmed, Some(DecisionKind::Assigned)), DeskState::Assigned);
+    assert_eq!(
+        DeskState::derive(Confirmed, Some(DecisionKind::Assigned)),
+        DeskState::Assigned
+    );
 }
 
 #[test]
@@ -100,15 +141,60 @@ fn absence_affected_sessions_respects_school_timezone_and_half_open_bounds() {
     let s5 = Uuid::from_u128(105); // 08:00-09:00 cancelled -> NOT affected unless decision exists
 
     let cands = [
-        SessionCandidate { session_id: s1, session_date: day, start_time: NaiveTime::from_hms_opt(8, 0, 0).unwrap(), end_time: NaiveTime::from_hms_opt(9, 0, 0).unwrap(), status: SessionStatus::Scheduled, teacher_of_record_id: Some(amina), has_decision_for_absence: false },
-        SessionCandidate { session_id: s2, session_date: day, start_time: NaiveTime::from_hms_opt(10, 0, 0).unwrap(), end_time: NaiveTime::from_hms_opt(11, 0, 0).unwrap(), status: SessionStatus::Changed, teacher_of_record_id: Some(amina), has_decision_for_absence: false },
-        SessionCandidate { session_id: s3, session_date: day, start_time: NaiveTime::from_hms_opt(11, 0, 0).unwrap(), end_time: NaiveTime::from_hms_opt(12, 0, 0).unwrap(), status: SessionStatus::Scheduled, teacher_of_record_id: Some(amina), has_decision_for_absence: false },
-        SessionCandidate { session_id: s4, session_date: day, start_time: NaiveTime::from_hms_opt(8, 0, 0).unwrap(), end_time: NaiveTime::from_hms_opt(9, 0, 0).unwrap(), status: SessionStatus::Scheduled, teacher_of_record_id: Some(other), has_decision_for_absence: false },
-        SessionCandidate { session_id: s5, session_date: day, start_time: NaiveTime::from_hms_opt(8, 0, 0).unwrap(), end_time: NaiveTime::from_hms_opt(9, 0, 0).unwrap(), status: SessionStatus::Cancelled, teacher_of_record_id: Some(amina), has_decision_for_absence: false },
+        SessionCandidate {
+            session_id: s1,
+            session_date: day,
+            start_time: NaiveTime::from_hms_opt(8, 0, 0).unwrap(),
+            end_time: NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
+            status: SessionStatus::Scheduled,
+            teacher_of_record_id: Some(amina),
+            has_decision_for_absence: false,
+        },
+        SessionCandidate {
+            session_id: s2,
+            session_date: day,
+            start_time: NaiveTime::from_hms_opt(10, 0, 0).unwrap(),
+            end_time: NaiveTime::from_hms_opt(11, 0, 0).unwrap(),
+            status: SessionStatus::Changed,
+            teacher_of_record_id: Some(amina),
+            has_decision_for_absence: false,
+        },
+        SessionCandidate {
+            session_id: s3,
+            session_date: day,
+            start_time: NaiveTime::from_hms_opt(11, 0, 0).unwrap(),
+            end_time: NaiveTime::from_hms_opt(12, 0, 0).unwrap(),
+            status: SessionStatus::Scheduled,
+            teacher_of_record_id: Some(amina),
+            has_decision_for_absence: false,
+        },
+        SessionCandidate {
+            session_id: s4,
+            session_date: day,
+            start_time: NaiveTime::from_hms_opt(8, 0, 0).unwrap(),
+            end_time: NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
+            status: SessionStatus::Scheduled,
+            teacher_of_record_id: Some(other),
+            has_decision_for_absence: false,
+        },
+        SessionCandidate {
+            session_id: s5,
+            session_date: day,
+            start_time: NaiveTime::from_hms_opt(8, 0, 0).unwrap(),
+            end_time: NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
+            status: SessionStatus::Cancelled,
+            teacher_of_record_id: Some(amina),
+            has_decision_for_absence: false,
+        },
     ];
 
-    assert_eq!(affected_sessions(tz, amina, AbsenceStatus::Confirmed, starts, ends, &cands), vec![s1, s2]);
-    assert!(affected_sessions(tz, amina, AbsenceStatus::Withdrawn, starts, ends, &cands).is_empty());
+    assert_eq!(
+        affected_sessions(tz, amina, AbsenceStatus::Confirmed, starts, ends, &cands),
+        vec![s1, s2]
+    );
+    assert!(
+        affected_sessions(tz, amina, AbsenceStatus::Withdrawn, starts, ends, &cands).is_empty()
+    );
 
     // Paris summer (UTC+2): 09:00-10:00 local is 07:00-08:00 UTC.
     let summer = NaiveDate::from_ymd_opt(2026, 6, 15).unwrap();

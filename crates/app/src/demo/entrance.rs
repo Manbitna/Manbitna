@@ -14,12 +14,12 @@
 use std::collections::HashMap;
 
 use askama::Template;
+use axum::Extension;
 use axum::body::Bytes;
 use axum::extract::{Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use axum::Extension;
 use db::account::PreferencesUpdate;
 use db::auth::ClientKind;
 use db::demo::{DemoError, Entered, Persona};
@@ -27,7 +27,10 @@ use domain::Role;
 use domain::auth::SESSION_COOKIE_MAX_AGE_SECONDS;
 use i18n::{Lang, Translator};
 
-use super::{try_list, PERSONAS, PeerAddress, Settings, address, clear_visit_cookie, see_other_with_cookies, school_today, visit_cookie, visit_token};
+use super::{
+    PERSONAS, PeerAddress, Settings, address, clear_visit_cookie, school_today,
+    see_other_with_cookies, try_list, visit_cookie, visit_token,
+};
 use crate::Config;
 use crate::auth::{Token, session_cookie};
 use crate::forms::Form;
@@ -147,7 +150,10 @@ fn views(personas: &[Persona], tr: Translator) -> Vec<PersonaView> {
                 label: tr.t(&format!("demo-persona-{}", p.key)),
                 name,
                 line: tr.t(&format!("demo-persona-{}-line", p.key)),
-                tries: try_list::for_persona(&p.key).iter().map(|s| try_list::title(tr, s)).collect(),
+                tries: try_list::for_persona(&p.key)
+                    .iter()
+                    .map(|s| try_list::title(tr, s))
+                    .collect(),
                 palette: palette_of(&p.key),
             }
         })
@@ -164,10 +170,19 @@ fn entrance(
     cookies: &[String],
 ) -> Result<Response, Problem> {
     let tr = Translator::new(lang, DigitSystem::Latn);
-    let langs = [(Lang::Ar, "العربية"), (Lang::Fr, "Français"), (Lang::En, "English")]
-        .into_iter()
-        .map(|(l, label)| LangLink { code: l.code(), label, href: format!("/?lang={}", l.code()), current: l == lang })
-        .collect();
+    let langs = [
+        (Lang::Ar, "العربية"),
+        (Lang::Fr, "Français"),
+        (Lang::En, "English"),
+    ]
+    .into_iter()
+    .map(|(l, label)| LangLink {
+        code: l.code(),
+        label,
+        href: format!("/?lang={}", l.code()),
+        current: l == lang,
+    })
+    .collect();
     let page = EntrancePage {
         layout: layout_public(tr, tr.t("demo-entrance-title")),
         title: tr.t("demo-entrance-title"),
@@ -177,8 +192,15 @@ fn entrance(
         roles_label: tr.t("demo-entrance-roles"),
         try_title: tr.t("demo-try-title"),
         try_intro: tr.t("demo-try-intro"),
-        continue_text: if has_copy { tr.t("demo-entrance-continue") } else { String::new() },
-        notice: notice.map(|n| NoticeView { kind: n.kind(), text: tr.t(n.message()) }),
+        continue_text: if has_copy {
+            tr.t("demo-entrance-continue")
+        } else {
+            String::new()
+        },
+        notice: notice.map(|n| NoticeView {
+            kind: n.kind(),
+            text: tr.t(n.message()),
+        }),
         personas: views(personas, tr),
         langs,
         lang_label: tr.t("demo-entrance-language"),
@@ -188,7 +210,9 @@ fn entrance(
     let mut response = no_store(render(status, &page, headers)?);
     for cookie in cookies {
         if let Ok(v) = axum::http::HeaderValue::from_str(cookie) {
-            response.headers_mut().append(axum::http::header::SET_COOKIE, v);
+            response
+                .headers_mut()
+                .append(axum::http::header::SET_COOKIE, v);
         }
     }
     Ok(response)
@@ -203,7 +227,10 @@ async fn refused(
     notice: Notice,
     cookies: &[String],
 ) -> Result<Response, Problem> {
-    let conn = db.lease().await.map_err(|e| problem(ProblemCode::Internal, headers).with_cause(e))?;
+    let conn = db
+        .lease()
+        .await
+        .map_err(|e| problem(ProblemCode::Internal, headers).with_cause(e))?;
     let hash = visit.map(Token::hash);
     let personas = db::demo::personas(&*conn, hash.as_ref().map(|h| h.as_slice()))
         .await
@@ -220,7 +247,10 @@ pub async fn page(
 ) -> Result<Response, Problem> {
     let lang = language(&headers, query.get("lang").map(String::as_str));
     let visit = visit_token(&headers, false);
-    let conn = db.lease().await.map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
+    let conn = db
+        .lease()
+        .await
+        .map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
     let hash = visit.as_ref().map(Token::hash);
     let personas = db::demo::personas(&*conn, hash.as_ref().map(|h| h.as_slice()))
         .await
@@ -228,7 +258,14 @@ pub async fn page(
     let has_copy = personas.first().is_some_and(|p| p.has_copy);
     // A cookie whose copy is gone: say so once, and forget it.
     if visit.is_some() && !has_copy {
-        return entrance(&headers, lang, &personas, false, Some(Notice::Ended), &[clear_visit_cookie()]);
+        return entrance(
+            &headers,
+            lang,
+            &personas,
+            false,
+            Some(Notice::Ended),
+            &[clear_visit_cookie()],
+        );
     }
     entrance(&headers, lang, &personas, has_copy, None, &[])
 }
@@ -248,7 +285,11 @@ fn pick(parts: &Parts, body: &Bytes) -> Pick {
         persona: form.text("persona"),
         lang: language(&parts.headers, form.get("lang")),
         visit: visit_token(&parts.headers, false),
-        settings: parts.extensions.get::<Settings>().copied().unwrap_or_default(),
+        settings: parts
+            .extensions
+            .get::<Settings>()
+            .copied()
+            .unwrap_or_default(),
         address: address(&parts.headers, parts.extensions.get::<PeerAddress>()),
     }
 }
@@ -261,24 +302,76 @@ async fn signed_in(
     visit: &Token,
 ) -> Result<Response, DemoError> {
     let session = Token::generate();
-    let entered: Entered = db::demo::enter(conn, &visit.hash(), &pick.persona, &session.hash(), ClientKind::Web, Some(&device_label(headers))).await?;
+    let entered: Entered = db::demo::enter(
+        conn,
+        &visit.hash(),
+        &pick.persona,
+        &session.hash(),
+        ClientKind::Web,
+        Some(&device_label(headers)),
+    )
+    .await?;
     // The visitor's language follows them into the copy: the account's preference, not the school's.
-    let update = PreferencesUpdate { preferred_language: Some(Some(pick.lang.code().to_string())), appearance: None };
+    let update = PreferencesUpdate {
+        preferred_language: Some(Some(pick.lang.code().to_string())),
+        appearance: None,
+    };
     let _ = db::account::update_preferences(conn, &session.hash(), &update).await;
-    let home = Role::parse(&entered.role).map_or_else(|| "/choose".to_string(), |role| home_path(&entered.school_slug, role));
+    let home = Role::parse(&entered.role).map_or_else(
+        || "/choose".to_string(),
+        |role| home_path(&entered.school_slug, role),
+    );
     Ok(see_other_with_cookies(
         &home,
-        &[session_cookie(&session, SESSION_COOKIE_MAX_AGE_SECONDS), visit_cookie(visit)],
+        &[
+            session_cookie(&session, SESSION_COOKIE_MAX_AGE_SECONDS),
+            visit_cookie(visit),
+        ],
     ))
 }
 
 /// The entrance for a refusal of the database, or the internal error.
-async fn answer(db: &Db, headers: &HeaderMap, pick: &Pick, error: DemoError) -> Result<Response, Problem> {
+async fn answer(
+    db: &Db,
+    headers: &HeaderMap,
+    pick: &Pick,
+    error: DemoError,
+) -> Result<Response, Problem> {
     match error {
         DemoError::Busy => refused(db, headers, pick.lang, None, Notice::Busy, &[]).await,
-        DemoError::RateLimited => refused(db, headers, pick.lang, pick.visit.as_ref(), Notice::Limited, &[]).await,
-        DemoError::CopyEnded => refused(db, headers, pick.lang, None, Notice::Ended, &[clear_visit_cookie()]).await,
-        DemoError::UnknownPersona => refused(db, headers, pick.lang, pick.visit.as_ref(), Notice::Unknown, &[]).await,
+        DemoError::RateLimited => {
+            refused(
+                db,
+                headers,
+                pick.lang,
+                pick.visit.as_ref(),
+                Notice::Limited,
+                &[],
+            )
+            .await
+        }
+        DemoError::CopyEnded => {
+            refused(
+                db,
+                headers,
+                pick.lang,
+                None,
+                Notice::Ended,
+                &[clear_visit_cookie()],
+            )
+            .await
+        }
+        DemoError::UnknownPersona => {
+            refused(
+                db,
+                headers,
+                pick.lang,
+                pick.visit.as_ref(),
+                Notice::Unknown,
+                &[],
+            )
+            .await
+        }
         DemoError::Db(e) => Err(problem(ProblemCode::Internal, headers).with_cause(e)),
     }
 }
@@ -294,7 +387,10 @@ pub async fn enter(
     if !PERSONAS.contains(&pick.persona.as_str()) {
         return answer(&db, &parts.headers, &pick, DemoError::UnknownPersona).await;
     }
-    let conn = db.lease().await.map_err(|e| problem(ProblemCode::Internal, &parts.headers).with_cause(e))?;
+    let conn = db
+        .lease()
+        .await
+        .map_err(|e| problem(ProblemCode::Internal, &parts.headers).with_cause(e))?;
     let (visit, fresh) = match &pick.visit {
         Some(t) => (t.clone(), false),
         None => (Token::generate(), true),
@@ -324,12 +420,19 @@ pub async fn enter(
 }
 
 /// `POST /demo/role`: another persona of the same copy; the previous session is revoked.
-pub async fn role(parts: Parts, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+pub async fn role(
+    parts: Parts,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let pick = pick(&parts, &body);
     let Some(visit) = pick.visit.clone() else {
         return Ok(crate::web::see_other("/"));
     };
-    let conn = db.lease().await.map_err(|e| problem(ProblemCode::Internal, &parts.headers).with_cause(e))?;
+    let conn = db
+        .lease()
+        .await
+        .map_err(|e| problem(ProblemCode::Internal, &parts.headers).with_cause(e))?;
     match signed_in(&conn, &parts.headers, &pick, &visit).await {
         Ok(response) => Ok(no_store(response)),
         Err(e) => {
@@ -350,7 +453,10 @@ pub async fn start_over(
     let Some(visit) = pick.visit.clone() else {
         return Ok(crate::web::see_other("/"));
     };
-    let conn = db.lease().await.map_err(|e| problem(ProblemCode::Internal, &parts.headers).with_cause(e))?;
+    let conn = db
+        .lease()
+        .await
+        .map_err(|e| problem(ProblemCode::Internal, &parts.headers).with_cause(e))?;
     let made = db::demo::start_over(
         &*conn,
         &visit.hash(),
@@ -380,7 +486,10 @@ mod tests {
     #[test]
     fn arabic_is_the_default_even_when_the_browser_requests_another_language() {
         let mut headers = HeaderMap::new();
-        headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("en-US,en;q=0.9,fr;q=0.8"));
+        headers.insert(
+            header::ACCEPT_LANGUAGE,
+            HeaderValue::from_static("en-US,en;q=0.9,fr;q=0.8"),
+        );
         for requested in [None, Some(""), Some("not-a-language")] {
             assert_eq!(language(&headers, requested), Lang::Ar);
         }

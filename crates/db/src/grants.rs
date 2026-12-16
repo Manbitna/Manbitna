@@ -64,7 +64,9 @@ impl std::fmt::Display for GrantError {
             GrantError::ReasonRequired => f.write_str("a reason is required"),
             GrantError::NotFound => f.write_str("no such membership or grant"),
             GrantError::MembershipEnded => f.write_str("the holder's role has ended"),
-            GrantError::NotApplicable => f.write_str("the permission does not apply to the holder's role"),
+            GrantError::NotApplicable => {
+                f.write_str("the permission does not apply to the holder's role")
+            }
             GrantError::EndsInPast => f.write_str("the end is not in the future"),
             GrantError::AlreadyGranted => f.write_str("the holder already has this permission"),
             GrantError::NotActive => f.write_str("the grant is not in force"),
@@ -161,7 +163,8 @@ fn grant_row(r: &tokio_postgres::Row) -> Result<GrantRow> {
         membership_id: r.try_get(1)?,
         holder_name_ar: r.try_get(2)?,
         holder_name_latin: r.try_get(3)?,
-        holder_role: Role::parse(&role_text).ok_or_else(|| Error::Data(format!("unknown role `{role_text}`")))?,
+        holder_role: Role::parse(&role_text)
+            .ok_or_else(|| Error::Data(format!("unknown role `{role_text}`")))?,
         permission: Permission::parse(&permission_text)
             .ok_or_else(|| Error::Data(format!("unknown permission `{permission_text}`")))?,
         group_id: group.and_then(|g| Uuid::parse_str(&g).ok()),
@@ -186,9 +189,15 @@ fn grant_row(r: &tokio_postgres::Row) -> Result<GrantRow> {
 }
 
 /// The grants of the school, newest first. `timezone` is the school's, for the local times.
-pub async fn list(tx: &impl tokio_postgres::GenericClient, timezone: &str, limit: i64) -> Result<Vec<GrantRow>> {
+pub async fn list(
+    tx: &impl tokio_postgres::GenericClient,
+    timezone: &str,
+    limit: i64,
+) -> Result<Vec<GrantRow>> {
     let sql = format!("{SELECT_GRANTS} ORDER BY g.granted_at DESC, g.id DESC LIMIT $2");
-    let rows = tx.query_typed(&sql, &[(&timezone, Type::TEXT), (&limit, Type::INT8)]).await?;
+    let rows = tx
+        .query_typed(&sql, &[(&timezone, Type::TEXT), (&limit, Type::INT8)])
+        .await?;
     rows.iter().map(grant_row).collect()
 }
 
@@ -199,7 +208,9 @@ pub async fn get(
     grant_id: Uuid,
 ) -> Result<Option<GrantRow>> {
     let sql = format!("{SELECT_GRANTS} WHERE g.id = $2");
-    let rows = tx.query_typed(&sql, &[(&timezone, Type::TEXT), (&grant_id, Type::UUID)]).await?;
+    let rows = tx
+        .query_typed(&sql, &[(&timezone, Type::TEXT), (&grant_id, Type::UUID)])
+        .await?;
     rows.first().map(grant_row).transpose()
 }
 
@@ -221,7 +232,10 @@ pub async fn day_start(
 
 /// Creates the grant for a membership of the actor's school and audits it as `grant.created` with
 /// the actor, the time and the reason. The holder's next request carries the permission.
-pub async fn create(req: &Request<'_>, new: &NewGrant<'_>) -> std::result::Result<GrantRow, GrantError> {
+pub async fn create(
+    req: &Request<'_>,
+    new: &NewGrant<'_>,
+) -> std::result::Result<GrantRow, GrantError> {
     let reason = new.reason.trim();
     if reason.chars().count() < MIN_REASON_CHARS {
         return Err(GrantError::ReasonRequired);
@@ -240,14 +254,18 @@ pub async fn create(req: &Request<'_>, new: &NewGrant<'_>) -> std::result::Resul
     if status == "ended" {
         return Err(GrantError::MembershipEnded);
     }
-    let role = Role::parse(&role_text).ok_or_else(|| Error::Data(format!("unknown role `{role_text}`")))?;
+    let role = Role::parse(&role_text)
+        .ok_or_else(|| Error::Data(format!("unknown role `{role_text}`")))?;
     if !new.permission.applies_to(role) {
         return Err(GrantError::NotApplicable);
     }
     if let Some(ends_at) = new.ends_at {
         let future: bool = req
             .tx
-            .query_typed("SELECT $1::timestamptz > now()", &[(&ends_at, Type::TIMESTAMPTZ)])
+            .query_typed(
+                "SELECT $1::timestamptz > now()",
+                &[(&ends_at, Type::TIMESTAMPTZ)],
+            )
             .await?[0]
             .try_get(0)
             .map_err(Error::from)?;
@@ -292,7 +310,11 @@ pub async fn create(req: &Request<'_>, new: &NewGrant<'_>) -> std::result::Resul
     let mut event = AuditEvent::new(GRANT_CREATED, "permission_grant", new.grant_id)
         .reason(reason)
         .change("permission", Value::Null, json!(permission))
-        .change("membership_id", Value::Null, json!(new.membership_id.to_string()))
+        .change(
+            "membership_id",
+            Value::Null,
+            json!(new.membership_id.to_string()),
+        )
         .change("route", Value::Null, json!(new.route.as_str()));
     if let Some(group) = new.group_id {
         event = event.change("group_id", Value::Null, json!(group.to_string()));
@@ -301,7 +323,9 @@ pub async fn create(req: &Request<'_>, new: &NewGrant<'_>) -> std::result::Resul
         event = event.change("ends_at", Value::Null, json!(ends_at.to_rfc3339()));
     }
     audit(&req.tx, req, req.request_id, &event).await?;
-    get(&req.tx, &req.actor.school.timezone, new.grant_id).await?.ok_or(GrantError::NotFound)
+    get(&req.tx, &req.actor.school.timezone, new.grant_id)
+        .await?
+        .ok_or(GrantError::NotFound)
 }
 
 /// Revokes a grant that is in force, with a reason kept apart from the reason it was granted for
@@ -309,7 +333,11 @@ pub async fn create(req: &Request<'_>, new: &NewGrant<'_>) -> std::result::Resul
 /// the permission. Refused with [`GrantError::LastManager`] when it is the school's last
 /// `manage_roles` grant (FR-019; the deferred constraint of migration 0003 stays the net for a race,
 /// see [`crate::memberships::is_last_manager`]).
-pub async fn revoke(req: &Request<'_>, grant_id: Uuid, reason: &str) -> std::result::Result<GrantRow, GrantError> {
+pub async fn revoke(
+    req: &Request<'_>,
+    grant_id: Uuid,
+    reason: &str,
+) -> std::result::Result<GrantRow, GrantError> {
     let reason = reason.trim();
     if reason.chars().count() < MIN_REASON_CHARS {
         return Err(GrantError::ReasonRequired);
@@ -358,8 +386,14 @@ pub async fn revoke(req: &Request<'_>, grant_id: Uuid, reason: &str) -> std::res
     let event = AuditEvent::new(GRANT_REVOKED, "permission_grant", grant_id)
         .reason(reason)
         .change("permission", json!(permission), Value::Null)
-        .change("membership_id", json!(membership_id.to_string()), Value::Null)
+        .change(
+            "membership_id",
+            json!(membership_id.to_string()),
+            Value::Null,
+        )
         .change("status", json!("active"), json!("revoked"));
     audit(&req.tx, req, req.request_id, &event).await?;
-    get(&req.tx, &req.actor.school.timezone, grant_id).await?.ok_or(GrantError::NotFound)
+    get(&req.tx, &req.actor.school.timezone, grant_id)
+        .await?
+        .ok_or(GrantError::NotFound)
 }

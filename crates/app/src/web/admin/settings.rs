@@ -33,11 +33,11 @@ use design::PALETTES;
 use domain::Action;
 use domain::logo::MAX_LOGO_BYTES;
 use domain::settings::{
-    ATTENDANCE_MODES, CALENDAR_DISPLAYS, DIGIT_SYSTEMS, LANGUAGES, MONTH_NAMES, SUPPORTED_TIMEZONES, Settings, apply,
+    ATTENDANCE_MODES, CALENDAR_DISPLAYS, DIGIT_SYSTEMS, LANGUAGES, MONTH_NAMES,
+    SUPPORTED_TIMEZONES, Settings, apply,
 };
 use i18n::{Args, Translator};
 
-use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -47,6 +47,7 @@ use crate::multipart;
 use crate::page::{Shell, layout_for_actor, logo_path, may, translator_for_actor};
 use crate::render::{SchoolFormat, filters};
 use crate::school::{self, LogoChange, LogoRefusal, WEEKDAYS};
+use crate::school_host::school_path;
 use crate::services::Services;
 use crate::ui::{HeaderAction, Tab};
 use crate::ui_forms::{BrandingPicker, BrandingText, Choice};
@@ -147,7 +148,11 @@ impl Values {
             .iter()
             .filter_map(|d| d.trim().parse::<i16>().ok())
             .collect();
-        self.enabled_languages = form.all("enabled_languages").iter().map(|l| l.trim().to_string()).collect();
+        self.enabled_languages = form
+            .all("enabled_languages")
+            .iter()
+            .map(|l| l.trim().to_string())
+            .collect();
         self
     }
 }
@@ -260,22 +265,43 @@ fn notice_key(value: &str) -> Option<&'static str> {
 }
 
 fn base(actor: &Actor) -> String {
-    school_path(&actor.school.slug, format_args!("/{}/admin", actor.role.as_str()))
+    school_path(
+        &actor.school.slug,
+        format_args!("/{}/admin", actor.role.as_str()),
+    )
 }
 
 /// The tabs of the school administration, with `selected` current.
 pub fn admin_tabs(actor: &Actor, tr: Translator, selected: &str) -> Vec<Tab> {
     let b = base(actor);
     // A finance officer reaches only the tuition tab; the others would answer 403 (006).
-    let admin = if may(actor, Action::ManageSettings) { &[("people", "admin-nav-people"), ("settings", "admin-nav-settings"), ("campuses", "admin-nav-campuses")][..] } else { &[] };
+    let admin = if may(actor, Action::ManageSettings) {
+        &[
+            ("people", "admin-nav-people"),
+            ("settings", "admin-nav-settings"),
+            ("campuses", "admin-nav-campuses"),
+        ][..]
+    } else {
+        &[]
+    };
     let mut tabs: Vec<Tab> = admin
         .iter()
         .copied()
-        .map(|(id, key)| Tab { label: tr.t(key), href: format!("{b}/{id}"), selected: id == selected, badge: String::new() })
+        .map(|(id, key)| Tab {
+            label: tr.t(key),
+            href: format!("{b}/{id}"),
+            selected: id == selected,
+            badge: String::new(),
+        })
         .collect();
     // 006: the approval limit, for the director and the finance officer (ManageTuitionSettings).
     if may(actor, Action::ManageTuitionSettings) {
-        tabs.push(Tab { label: tr.t("tuition-settings-title"), href: format!("{b}/settings/tuition"), selected: selected == "tuition", badge: String::new() });
+        tabs.push(Tab {
+            label: tr.t("tuition-settings-title"),
+            href: format!("{b}/settings/tuition"),
+            selected: selected == "tuition",
+            badge: String::new(),
+        });
     }
     tabs
 }
@@ -287,11 +313,21 @@ fn back(actor: &Actor, notice: &str) -> Response {
 fn ticks(values: &[&str], selected: &[String], label: impl Fn(&str) -> String) -> Vec<Tick> {
     values
         .iter()
-        .map(|v| Tick { value: (*v).to_string(), label: label(v), checked: selected.iter().any(|s| s == v) })
+        .map(|v| Tick {
+            value: (*v).to_string(),
+            label: label(v),
+            checked: selected.iter().any(|s| s == v),
+        })
         .collect()
 }
 
-fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth: &Auth, now_ms: u64, view: &View) -> SettingsPage {
+fn build(
+    req: &Request<'_>,
+    memberships: &[db::context::MembershipChoice],
+    auth: &Auth,
+    now_ms: u64,
+    view: &View,
+) -> SettingsPage {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
     let school = &actor.school;
@@ -301,7 +337,8 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
         None => Values::of(&saved),
     };
     let fmt = SchoolFormat::new(school, tr);
-    let now = DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default();
+    let now =
+        DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default();
     let today = fmt.local_date(now);
     let b = base(actor);
     let settings_action = format!("{b}/settings");
@@ -325,13 +362,25 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
     let weekend_names = if school.weekend_days.is_empty() {
         tr.t("settings-weekend-none")
     } else {
-        school.weekend_days.iter().map(|d| weekday(*d)).collect::<Vec<_>>().join("، ")
+        school
+            .weekend_days
+            .iter()
+            .map(|d| weekday(*d))
+            .collect::<Vec<_>>()
+            .join("، ")
     };
     let choices = |list: &[&str], key: &str| -> Vec<Choice> {
-        list.iter().map(|v| Choice::new(*v, tr.t(&format!("{key}-{}", v.replace('_', "-"))))).collect()
+        list.iter()
+            .map(|v| Choice::new(*v, tr.t(&format!("{key}-{}", v.replace('_', "-")))))
+            .collect()
     };
-    let language_options: Vec<Choice> = LANGUAGES.iter().map(|l| Choice::new(*l, tr.t(&format!("language-{l}")))).collect();
-    let enabled = ticks(&LANGUAGES, &values.enabled_languages, |l| tr.t(&format!("language-{l}")));
+    let language_options: Vec<Choice> = LANGUAGES
+        .iter()
+        .map(|l| Choice::new(*l, tr.t(&format!("language-{l}"))))
+        .collect();
+    let enabled = ticks(&LANGUAGES, &values.enabled_languages, |l| {
+        tr.t(&format!("language-{l}"))
+    });
 
     let palette = Some(school.palette_id.as_str());
     // Every school renders the default style until a second one is offered (012 research R14).
@@ -348,7 +397,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
             school_name: school.name_ar.clone(),
             school_role: shell_person_line(actor, tr),
             button: tr.t("branding-preview-button"),
-        chip: tr.t("mark-present"),
+            chip: tr.t("mark-present"),
             notice: tr.t("branding-preview-notice"),
             save: tr.t("settings-save-appearance"),
         },
@@ -358,7 +407,10 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
     SettingsPage {
         layout: layout_for_actor(actor, tr, tr.t("settings-title")),
         tr,
-        shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&school_path(&actor.school.slug, format_args!("/{}/admin/settings", actor.role.as_str()))),
+        shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&school_path(
+            &actor.school.slug,
+            format_args!("/{}/admin/settings", actor.role.as_str()),
+        )),
         title: tr.t("settings-title"),
         no_actions: Vec::new(),
         tabs_label: tr.t("admin-title"),
@@ -378,7 +430,10 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
         address_label: tr.t("setting-contact-address"),
         logo_title: tr.t("setting-logo"),
         logo_url: logo_path(school.logo_object_key.as_deref()),
-        logo_alt: tr.t_args("logo-alt", &Args::new().str("school", school.name_ar.clone())),
+        logo_alt: tr.t_args(
+            "logo-alt",
+            &Args::new().str("school", school.name_ar.clone()),
+        ),
         logo_none: tr.t("logo-none"),
         logo_action: format!("{b}/settings/logo"),
         logo_remove_action: format!("{b}/settings/logo/remove"),
@@ -393,7 +448,11 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
         logo_upload_label: tr.t("action-upload"),
         logo_accept: "image/png,image/svg+xml,image/webp,.png,.svg,.webp",
         logo_max_bytes: MAX_LOGO_BYTES,
-        digits_style: if school.digit_system == "arab" { "arab" } else { "latn" },
+        digits_style: if school.digit_system == "arab" {
+            "arab"
+        } else {
+            "latn"
+        },
         branding_title: tr.t("settings-section-branding"),
         branding,
         calendar_title: tr.t("settings-section-calendar"),
@@ -436,7 +495,10 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
 }
 
 fn shell_person_line(actor: &Actor, tr: Translator) -> String {
-    let person = crate::page::display_name(actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
+    let person = crate::page::display_name(
+        actor.person_name_ar.as_deref(),
+        actor.person_name_latin.as_deref(),
+    );
     format!("{} · {person}", tr.t(actor.role.message_key()))
 }
 
@@ -455,7 +517,11 @@ async fn respond(
 }
 
 fn allow(auth: &Auth, actor: &Actor) -> Result<(), Problem> {
-    if may(actor, Action::ManageSettings) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
+    if may(actor, Action::ManageSettings) {
+        Ok(())
+    } else {
+        Err(auth.problem(ProblemCode::Forbidden))
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -470,7 +536,10 @@ async fn show(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor)?;
-    let view = View { notice: query.get("notice").and_then(|n| notice_key(n)), ..View::default() };
+    let view = View {
+        notice: query.get("notice").and_then(|n| notice_key(n)),
+        ..View::default()
+    };
     respond(&req, &auth, (config.now_ms)(), &view, StatusCode::OK).await
 }
 
@@ -485,9 +554,20 @@ fn refusal_view(tr: Translator, form: Form, refused: &domain::settings::Refused)
     let problem = if form.get("section") == Some("main") {
         Some(tr.t("problem-validation-failed"))
     } else {
-        Some(refused.values().map(|key| tr.t(key)).collect::<Vec<_>>().join(" "))
+        Some(
+            refused
+                .values()
+                .map(|key| tr.t(key))
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
     };
-    View { form: Some(form), errors: Errors(errors), problem, ..View::default() }
+    View {
+        form: Some(form),
+        errors: Errors(errors),
+        problem,
+        ..View::default()
+    }
 }
 
 async fn save(
@@ -509,21 +589,32 @@ async fn save(
     let current = db::settings::settings_of(&req.actor.school);
     match apply(&current, &update) {
         Ok(new) => {
-            db::settings::update(&req, &new).await.map_err(|e| auth.internal(e))?;
+            db::settings::update(&req, &new)
+                .await
+                .map_err(|e| auth.internal(e))?;
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(back(&actor, "settings-saved"))
         }
         Err(refused) => {
             let view = refusal_view(tr, form, &refused);
-            respond(&req, &auth, (config.now_ms)(), &view, StatusCode::UNPROCESSABLE_ENTITY).await
+            respond(
+                &req,
+                &auth,
+                (config.now_ms)(),
+                &view,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            )
+            .await
         }
     }
 }
 
 /// Reads the body of a logo upload, at most a little over the logo limit.
 async fn read_body(body: Body) -> Option<Bytes> {
-    axum::body::to_bytes(body, MAX_LOGO_BYTES + 64 * 1024).await.ok()
+    axum::body::to_bytes(body, MAX_LOGO_BYTES + 64 * 1024)
+        .await
+        .ok()
 }
 
 async fn finish_logo(
@@ -559,23 +650,41 @@ async fn upload_logo(
     allow(&auth, &req.actor)?;
     let tr = translator_for_actor(&req.actor);
     let refuse = |status: StatusCode, key: &str| {
-        (status, View { logo_error: tr.t(key), ..View::default() })
+        (
+            status,
+            View {
+                logo_error: tr.t(key),
+                ..View::default()
+            },
+        )
     };
     let outcome = async {
-        let bytes = read_body(body).await.ok_or_else(|| refuse(StatusCode::PAYLOAD_TOO_LARGE, "logo-size-error"))?;
+        let bytes = read_body(body)
+            .await
+            .ok_or_else(|| refuse(StatusCode::PAYLOAD_TOO_LARGE, "logo-size-error"))?;
         let boundary = headers
             .get(CONTENT_TYPE)
             .and_then(|v| v.to_str().ok())
             .and_then(multipart::boundary)
             .ok_or_else(|| refuse(StatusCode::UNPROCESSABLE_ENTITY, "logo-required"))?;
-        let parts = multipart::parse(&boundary, &bytes).ok_or_else(|| refuse(StatusCode::UNPROCESSABLE_ENTITY, "logo-required"))?;
+        let parts = multipart::parse(&boundary, &bytes)
+            .ok_or_else(|| refuse(StatusCode::UNPROCESSABLE_ENTITY, "logo-required"))?;
         let file = parts
             .into_iter()
             .find(|p| p.name == "logo" && !p.data.is_empty())
             .ok_or_else(|| refuse(StatusCode::UNPROCESSABLE_ENTITY, "logo-required"))?;
-        match school::replace_logo(&req, &*services.logos, file.data, file.content_type.as_deref()).await {
+        match school::replace_logo(
+            &req,
+            &*services.logos,
+            file.data,
+            file.content_type.as_deref(),
+        )
+        .await
+        {
             Ok(change) => Ok(change),
-            Err(LogoRefusal::TooLarge) => Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, "logo-size-error")),
+            Err(LogoRefusal::TooLarge) => {
+                Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, "logo-size-error"))
+            }
             Err(other) => match other.message_key() {
                 Some(key) => Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, key)),
                 None => Err((StatusCode::INTERNAL_SERVER_ERROR, View::default())),
@@ -598,6 +707,8 @@ async fn delete_logo(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor)?;
-    let change = school::remove_logo(&req).await.map_err(|e| auth.internal(format!("{e:?}")))?;
+    let change = school::remove_logo(&req)
+        .await
+        .map_err(|e| auth.internal(format!("{e:?}")))?;
     finish_logo(req, &auth, &services, change, "logo-removed").await
 }

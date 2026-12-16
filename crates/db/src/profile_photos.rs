@@ -15,7 +15,11 @@ pub(crate) const STUDENT_MEDIA_JOIN: &str = "LEFT JOIN LATERAL (
     ORDER BY position DESC LIMIT 1
 ) photo ON true";
 
-pub(crate) fn media_columns(row: &tokio_postgres::Row, revision: usize, sample: usize) -> Result<Option<(Uuid, bool)>> {
+pub(crate) fn media_columns(
+    row: &tokio_postgres::Row,
+    revision: usize,
+    sample: usize,
+) -> Result<Option<(Uuid, bool)>> {
     let revision: Option<Uuid> = row.try_get(revision)?;
     match revision {
         Some(revision) => Ok(Some((revision, row.try_get(sample)?))),
@@ -38,11 +42,14 @@ pub async fn lock(req: &Request<'_>, person: Uuid) -> Result<()> {
 
 /// Return the current portrait revision, including the absent state following a removal.
 pub async fn current(req: &Request<'_>, person: Uuid) -> Result<Option<Uuid>> {
-    Ok(current_media(req, person).await?.map(|(revision, _)| revision))
+    Ok(current_media(req, person)
+        .await?
+        .map(|(revision, _)| revision))
 }
 
 pub async fn current_media(req: &Request<'_>, person: Uuid) -> Result<Option<(Uuid, bool)>> {
-    let rows = req.tx
+    let rows = req
+        .tx
         .query_typed(
             "SELECT id, present, reason = 'demo_sample'
                FROM profile_photo_revisions
@@ -51,7 +58,9 @@ pub async fn current_media(req: &Request<'_>, person: Uuid) -> Result<Option<(Uu
             &[(&person, Type::UUID)],
         )
         .await?;
-    let Some(row) = rows.first() else { return Ok(None) };
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
     if row.try_get(1)? {
         Ok(Some((row.try_get(0)?, row.try_get(2)?)))
     } else {
@@ -61,16 +70,21 @@ pub async fn current_media(req: &Request<'_>, person: Uuid) -> Result<Option<(Uu
 
 /// Resolve an already authorised print batch in one statement.
 pub async fn current_many(req: &Request<'_>, people: &[Uuid]) -> Result<HashMap<Uuid, Uuid>> {
-    let rows = req.tx.query_typed(
-        "SELECT person_id, id FROM (
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT person_id, id FROM (
             SELECT DISTINCT ON (person_id) person_id, id, present
             FROM profile_photo_revisions
             WHERE school_id = app.current_school_id() AND person_id = ANY($1)
             ORDER BY person_id, position DESC
          ) latest WHERE present",
-        &[(&people, Type::UUID_ARRAY)],
-    ).await?;
-    rows.iter().map(|row| Ok((row.try_get(0)?, row.try_get(1)?))).collect()
+            &[(&people, Type::UUID_ARRAY)],
+        )
+        .await?;
+    rows.iter()
+        .map(|row| Ok((row.try_get(0)?, row.try_get(1)?)))
+        .collect()
 }
 
 #[derive(Clone, Copy)]

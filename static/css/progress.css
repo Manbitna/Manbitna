@@ -2,20 +2,10 @@
    word; the tint only repeats them. */
 .progress-unit, .progress-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-3); }
 
-.progress-ring { max-inline-size: 30rem; inline-size: 100%; margin-inline: auto; }
-.progress-ring svg { display: block; inline-size: 100%; block-size: auto; }
-.progress-ring path { fill: var(--mb-surface); stroke: var(--mb-line-strong); stroke-width: 1; }
-.progress-ring text { fill: var(--mb-fg); font-size: 13px; text-anchor: middle; dominant-baseline: central; }
-.progress-ring .progress-figure { font-family: var(--mb-font-heading); font-size: 30px; font-weight: 700; }
-.progress-ring a[aria-current] path { stroke: var(--mb-fg); stroke-width: 3; }
-.progress-ring a:focus-visible path { stroke: var(--mb-focus); stroke-width: 4; }
-.progress-ring a:hover text { text-decoration: underline; }
-
 :is([data-state="learning"], [data-state="partial"]) { --t: var(--mb-late) 18%; }
 :is([data-state="revision"], [data-state="pending"]) { --t: var(--mb-absent) 18%; }
 :is([data-state="memorized"], [data-state="complete"]) { --t: var(--mb-present) 18%; }
 [data-state="mastered"] { --t: var(--mb-present) 34%; }
-.progress-ring a[data-state] path { fill: color-mix(in srgb, var(--t, transparent), var(--mb-surface)); }
 .progress-state { background-color: color-mix(in srgb, var(--t, transparent), var(--mb-surface)); }
 
 .progress-state { display: inline-grid; place-items: center; flex: none; inline-size: 1.75rem; block-size: 1.75rem; border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-control); }
@@ -28,3 +18,108 @@
 .progress-word { margin-inline-start: auto; }
 
 .progress-notice, .progress-credits a { overflow-wrap: anywhere; font-family: var(--mb-font-mono); font-size: var(--mb-caption-size); }
+
+/* The Qur'an maps: the medallion on its night sky beside the passages of one juz (design/mockups/029). */
+.progress-map { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mb-space-4); }
+.progress-controls { display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: var(--mb-space-3); }
+.progress-unit-button { display: inline-flex; align-items: center; gap: var(--mb-space-2); min-block-size: var(--mb-control); padding-inline: var(--mb-space-4); background-color: var(--mb-main-tint); border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-control); color: var(--mb-main-text); text-decoration: none; }
+.progress-unit-button svg { inline-size: var(--mb-icon-md); block-size: var(--mb-icon-md); flex: none; }
+.progress-map .tabs, .progress-halves { display: flex; gap: var(--mb-space-1); padding: var(--mb-space-1); background-color: var(--mb-sunken); border: 0; border-radius: var(--mb-radius-card); }
+.progress-controls .tabs { flex: 0 1 18rem; }
+.progress-map .tab, .progress-halves a { display: flex; flex: 1 1 0; justify-content: center; align-items: center; min-inline-size: 0; min-block-size: var(--mb-control); padding: var(--mb-space-1); border: 0; border-radius: var(--mb-radius-control); color: var(--mb-fg2); font-weight: 600; text-align: center; text-decoration: none; white-space: normal; }
+.progress-map .tab[aria-current="page"] { background-color: var(--mb-surface); color: var(--mb-fg); box-shadow: var(--mb-shadow-card); }
+.progress-halves a[aria-current] { background-color: var(--art-accent); color: var(--art-on-accent); }
+
+.progress-atlas { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--mb-space-4); align-items: start; }
+.progress-night { position: relative; isolation: isolate; overflow: hidden; padding-block-end: var(--mb-space-6); border-radius: var(--mb-radius-panel); background: radial-gradient(ellipse at 50% 37%, var(--art-glaze) 15%, var(--art-deep) 74%); box-shadow: var(--mb-shadow-raised); color: var(--art-cream); text-align: center; }
+.progress-night::after { content: ""; position: absolute; inset: 8px; pointer-events: none; border: 1px solid var(--art-gold-line); border-radius: var(--mb-radius-card); }
+.progress-scene { position: relative; display: grid; justify-items: center; padding-block-start: var(--mb-space-2); }
+.progress-scene > .sky { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; z-index: -1; }
+.progress-dial { inline-size: 91%; block-size: auto; max-block-size: 34rem; overflow: visible; }
+.art-stop-glaze { stop-color: var(--art-glaze); }
+.art-stop-deep { stop-color: var(--art-deep); }
+
+.progress-sector { color: var(--art-gold-soft); outline: none; }
+.progress-sector .tile { fill: var(--art-near); stroke: var(--art-gold-line); }
+.progress-sector .arch { fill: none; stroke: currentColor; opacity: 0.56; }
+.progress-sector circle { fill: currentColor; }
+.progress-sector text, .progress-seal { fill: var(--art-ivory); font: 600 19px var(--mb-font-heading); text-anchor: middle; }
+.progress-sector[data-active] .tile { fill: var(--art-glaze); stroke: var(--art-gold-bright); }
+.progress-sector:is(:hover, :focus-visible) .tile { fill: var(--art-glaze); stroke: var(--art-ivory); stroke-width: 3; }
+.progress-sector[aria-current] { color: var(--art-deep); }
+.progress-sector[aria-current] .tile { fill: url("#foil"); stroke: var(--art-gold-peak); stroke-width: 2; }
+.progress-sector[aria-current] text { fill: var(--art-deep); }
+.progress-arc circle { fill: none; stroke: var(--art-track); stroke-width: 5; }
+.progress-arc circle + circle { stroke: var(--art-gold-ring); stroke-linecap: round; }
+.progress-map[data-map="repetition"] .progress-arc circle + circle { stroke: var(--art-teal); }
+.progress-seal { font: 600 21px var(--mb-font); }
+.progress-seal .figure { fill: var(--art-gold-light); font: 700 46px var(--mb-font-heading); }
+
+.progress-map [data-state="untouched"] { --s: var(--art-untouched); }
+.progress-map [data-state="learning"] { --s: var(--art-learning); }
+.progress-map [data-state="revision"] { --s: var(--art-revision); }
+.progress-map [data-state="memorized"] { --s: var(--art-memorized); }
+.progress-map [data-state="mastered"] { --s: var(--art-mastered); }
+.progress-map [data-state="unassigned"] { --s: var(--art-unassigned); }
+.progress-map [data-state="pending"] { --s: var(--art-pending); }
+.progress-map [data-state="partial"] { --s: var(--art-partial); }
+.progress-map [data-state="complete"] { --s: var(--art-complete); }
+.progress-dial .tick { fill: none; stroke: var(--s); }
+
+.progress-key { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--mb-space-1) var(--mb-space-4); margin-inline: var(--mb-space-4); font-size: var(--mb-small-size); }
+.progress-key li { display: inline-flex; align-items: center; gap: var(--mb-space-2); }
+.progress-key i { inline-size: 9px; block-size: 9px; border-radius: 50%; background-color: var(--s); }
+.progress-night > p { margin-block-start: var(--mb-space-2); margin-inline: var(--mb-space-4); color: var(--art-help); font-size: var(--mb-caption-size); }
+
+.progress-leaves { overflow: hidden; padding-block-start: var(--mb-space-4); padding-inline: var(--mb-space-4); background-color: var(--mb-surface); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-panel); box-shadow: var(--mb-shadow-card); color: var(--art-accent); }
+.progress-turn { display: flex; justify-content: space-between; align-items: center; gap: var(--mb-space-2); }
+.progress-turn select { min-block-size: var(--mb-control); padding-inline: var(--mb-space-2); background-color: transparent; border: 0; color: var(--mb-fg); font: 700 var(--mb-title-size) var(--mb-font-heading); }
+.progress-step { display: grid; place-items: center; flex: none; inline-size: var(--mb-control); block-size: var(--mb-control); border: var(--mb-hair) solid var(--mb-line); border-radius: 50%; color: inherit; }
+.progress-step svg, .progress-rows svg, .progress-card svg { inline-size: var(--mb-icon-sm); block-size: var(--mb-icon-sm); flex: none; }
+/* The sprite's chevron is mirrored in RTL: it points to the next juz, and turned round to the previous. */
+.progress-step[data-to="previous"] svg { rotate: 180deg; }
+.progress-leaves .progress-halves { margin-block: var(--mb-space-3) var(--mb-space-2); }
+.progress-subtotal { padding-block: var(--mb-space-1) var(--mb-space-3); color: var(--mb-fg); font-size: var(--mb-small-size); font-weight: 600; }
+.progress-rows { max-block-size: 26rem; overflow: auto; scrollbar-width: thin; border-block: var(--mb-hair) solid var(--mb-line); }
+.progress-rows li + li { border-block-start: var(--mb-hair) solid var(--mb-line); }
+.progress-rows a { display: flex; align-items: center; gap: var(--mb-space-3); min-block-size: var(--mb-control); padding-block: var(--mb-space-1); padding-inline: var(--mb-space-1); color: inherit; text-decoration: none; }
+.progress-rows a:is(:hover, :focus-visible), .progress-rows a[aria-current] { background-color: var(--art-pale); outline-offset: -3px; }
+.progress-folio { position: relative; isolation: isolate; display: grid; place-items: center; flex: none; inline-size: 2.1rem; block-size: 2.1rem; font-size: var(--mb-caption-size); font-weight: 700; }
+.progress-folio::before, .progress-folio::after { content: ""; position: absolute; inset: 3px; border: 1px solid var(--art-folio); border-radius: 6px; z-index: -2; }
+.progress-folio::after { rotate: 45deg; background-color: var(--art-folio-fill); z-index: -1; }
+.progress-rows .progress-text { flex: 1; color: var(--mb-fg); line-height: 1.5; overflow-wrap: anywhere; }
+.progress-rows .progress-word { display: grid; justify-items: center; flex: none; max-inline-size: 40%; margin: 0; font-size: var(--mb-caption-size); text-align: center; }
+.progress-rows [data-state="revision"] { color: color-mix(in srgb, var(--mb-late), var(--mb-fg) 30%); }
+.progress-rows progress { appearance: none; inline-size: 3.75rem; block-size: 5px; border: 0; border-radius: var(--mb-radius-pill); background-color: var(--mb-sunken); overflow: hidden; }
+.progress-rows progress::-webkit-progress-bar { background-color: var(--mb-sunken); }
+.progress-rows progress::-webkit-progress-value { background-color: var(--mb-late); }
+.progress-rows progress::-moz-progress-bar { background-color: var(--mb-late); }
+.progress-rows [data-state="complete"] progress::-webkit-progress-value { background-color: var(--mb-present); }
+.progress-rows [data-state="complete"] progress::-moz-progress-bar { background-color: var(--mb-present); }
+.progress-strip { display: flex; gap: var(--mb-space-1); margin-block: var(--mb-space-3); }
+.progress-strip i { flex: 1; block-size: 1.5rem; border-radius: 4px; background-color: var(--s); }
+.progress-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--mb-space-3); margin-inline: calc(-1 * var(--mb-space-4)); padding-block: var(--mb-space-3); padding-inline: var(--mb-space-4); background-color: var(--art-pale); color: var(--mb-fg); font-weight: 600; }
+
+.progress-card { padding: var(--mb-space-4); background-color: var(--mb-surface); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-panel); }
+.progress-card .progress-units { gap: 0; }
+.progress-card .progress-units li > a { border: 0; border-block-start: var(--mb-hair) solid var(--mb-line); border-radius: 0; }
+
+.progress-card summary { min-block-size: var(--mb-control); padding-block: var(--mb-space-3); cursor: pointer; font-weight: 600; }
+.progress-fact { color: var(--mb-main-text); font-size: var(--mb-small-size); font-weight: 600; }
+.progress-tag { padding-inline: var(--mb-space-3); background-color: var(--mb-main-tint); border-radius: var(--mb-radius-control); font-size: var(--mb-small-size); }
+.progress-sums div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--mb-space-3); padding-block: var(--mb-space-3); border-block-start: var(--mb-hair) solid var(--mb-line); }
+
+@media (max-width: 860px) {
+  .progress-atlas { grid-template-columns: minmax(0, 1fr); }
+  .progress-rows { max-block-size: none; }
+}
+@media (max-width: 620px) {
+  .progress-controls .tabs { flex-basis: 100%; }
+  .progress-controls .progress-unit, .progress-unit-button { inline-size: 100%; justify-content: center; }
+  .progress-dial { inline-size: 96%; }
+  .progress-sector text { font-size: 22px; }
+  .progress-seal { font-size: 23px; }
+  .progress-leaves { padding-inline: var(--mb-space-3); }
+  .progress-footer { margin-inline: calc(-1 * var(--mb-space-3)); padding-inline: var(--mb-space-3); }
+}
+@media (prefers-reduced-motion: no-preference) { .progress-sector .tile { transition: fill var(--mb-dur-fast); } }

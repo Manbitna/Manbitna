@@ -26,20 +26,60 @@ impl MonthNames {
 }
 
 const MAGHREB: [&str; 12] = [
-    "جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان", "جويلية", "أوت", "سبتمبر", "أكتوبر",
-    "نوفمبر", "ديسمبر",
+    "جانفي",
+    "فيفري",
+    "مارس",
+    "أفريل",
+    "ماي",
+    "جوان",
+    "جويلية",
+    "أوت",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
 ];
 const MASHREQ: [&str; 12] = [
-    "كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول",
-    "تشرين الأول", "تشرين الثاني", "كانون الأول",
+    "كانون الثاني",
+    "شباط",
+    "آذار",
+    "نيسان",
+    "أيار",
+    "حزيران",
+    "تموز",
+    "آب",
+    "أيلول",
+    "تشرين الأول",
+    "تشرين الثاني",
+    "كانون الأول",
 ];
 const EGYPTIAN: [&str; 12] = [
-    "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر",
-    "نوفمبر", "ديسمبر",
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
 ];
 const HIJRI: [&str; 12] = [
-    "محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان",
-    "رمضان", "شوال", "ذو القعدة", "ذو الحجة",
+    "محرم",
+    "صفر",
+    "ربيع الأول",
+    "ربيع الآخر",
+    "جمادى الأولى",
+    "جمادى الآخرة",
+    "رجب",
+    "شعبان",
+    "رمضان",
+    "شوال",
+    "ذو القعدة",
+    "ذو الحجة",
 ];
 
 /// Gregorian month name, `month` in 1..=12.
@@ -55,7 +95,9 @@ pub fn month_name(style: MonthNames, month: u32) -> Option<&'static str> {
 
 /// Hijri month name, `month` in 1..=12.
 pub fn hijri_month_name(month: u32) -> Option<&'static str> {
-    HIJRI.get(usize::try_from(month.checked_sub(1)?).ok()?).copied()
+    HIJRI
+        .get(usize::try_from(month.checked_sub(1)?).ok()?)
+        .copied()
 }
 
 /// "30 نوفمبر 2026" (digits per setting). `None` for an invalid month.
@@ -67,7 +109,12 @@ pub fn format_gregorian(
     digits: DigitSystem,
 ) -> Option<String> {
     let name = month_name(style, month)?;
-    Some(format!("{} {} {}", format_int(day.into(), digits), name, format_int(year.into(), digits)))
+    Some(format!(
+        "{} {} {}",
+        format_int(day.into(), digits),
+        name,
+        format_int(year.into(), digits)
+    ))
 }
 
 /// "20 جمادى الآخرة 1448", without an era suffix; the caller adds "هـ" from the catalog.
@@ -86,7 +133,11 @@ mod tests {
 
     #[test]
     fn names() {
-        for s in [MonthNames::Maghreb, MonthNames::Mashreq, MonthNames::Egyptian] {
+        for s in [
+            MonthNames::Maghreb,
+            MonthNames::Mashreq,
+            MonthNames::Egyptian,
+        ] {
             let mut names: Vec<_> = (1..=12).map(|m| month_name(s, m).unwrap()).collect();
             names.sort();
             names.dedup();

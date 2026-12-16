@@ -19,14 +19,29 @@ struct Currency {
     minor: Forms,
 }
 
-const fn forms(one: &'static str, two: &'static str, few: &'static str, many: &'static str) -> Forms {
-    Forms { one, two, few, many }
+const fn forms(
+    one: &'static str,
+    two: &'static str,
+    few: &'static str,
+    many: &'static str,
+) -> Forms {
+    Forms {
+        one,
+        two,
+        few,
+        many,
+    }
 }
 
 const CURRENCIES: [Currency; 7] = [
     Currency {
         code: "DZD",
-        major: forms("دينار جزائري", "ديناران جزائريان", "دنانير جزائرية", "دينار جزائري"),
+        major: forms(
+            "دينار جزائري",
+            "ديناران جزائريان",
+            "دنانير جزائرية",
+            "دينار جزائري",
+        ),
         minor: forms("سنتيم", "سنتيمان", "سنتيمات", "سنتيم"),
     },
     Currency {
@@ -36,7 +51,12 @@ const CURRENCIES: [Currency; 7] = [
     },
     Currency {
         code: "TND",
-        major: forms("دينار تونسي", "ديناران تونسيان", "دنانير تونسية", "دينار تونسي"),
+        major: forms(
+            "دينار تونسي",
+            "ديناران تونسيان",
+            "دنانير تونسية",
+            "دينار تونسي",
+        ),
         minor: forms("مليم", "مليمان", "مليمات", "مليم"),
     },
     Currency {
@@ -46,7 +66,12 @@ const CURRENCIES: [Currency; 7] = [
     },
     Currency {
         code: "AED",
-        major: forms("درهم إماراتي", "درهمان إماراتيان", "دراهم إماراتية", "درهم إماراتي"),
+        major: forms(
+            "درهم إماراتي",
+            "درهمان إماراتيان",
+            "دراهم إماراتية",
+            "درهم إماراتي",
+        ),
         minor: forms("فلس", "فلسان", "فلوس", "فلس"),
     },
     Currency {
@@ -56,18 +81,61 @@ const CURRENCIES: [Currency; 7] = [
     },
     Currency {
         code: "USD",
-        major: forms("دولار أمريكي", "دولاران أمريكيان", "دولارات أمريكية", "دولار أمريكي"),
+        major: forms(
+            "دولار أمريكي",
+            "دولاران أمريكيان",
+            "دولارات أمريكية",
+            "دولار أمريكي",
+        ),
         minor: forms("سنت", "سنتان", "سنتات", "سنت"),
     },
 ];
 
 const ONES: [&str; 20] = [
-    "", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة", "أحد عشر",
-    "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر",
+    "",
+    "واحد",
+    "اثنان",
+    "ثلاثة",
+    "أربعة",
+    "خمسة",
+    "ستة",
+    "سبعة",
+    "ثمانية",
+    "تسعة",
+    "عشرة",
+    "أحد عشر",
+    "اثنا عشر",
+    "ثلاثة عشر",
+    "أربعة عشر",
+    "خمسة عشر",
+    "ستة عشر",
+    "سبعة عشر",
+    "ثمانية عشر",
+    "تسعة عشر",
 ];
-const TENS: [&str; 10] = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
+const TENS: [&str; 10] = [
+    "",
+    "",
+    "عشرون",
+    "ثلاثون",
+    "أربعون",
+    "خمسون",
+    "ستون",
+    "سبعون",
+    "ثمانون",
+    "تسعون",
+];
 const HUNDREDS: [&str; 10] = [
-    "", "مائة", "مائتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة",
+    "",
+    "مائة",
+    "مائتان",
+    "ثلاثمائة",
+    "أربعمائة",
+    "خمسمائة",
+    "ستمائة",
+    "سبعمائة",
+    "ثمانمائة",
+    "تسعمائة",
 ];
 
 /// 1 to 999 in words, joined with «و».
@@ -113,11 +181,19 @@ fn number(n: u64, before_noun: bool) -> String {
     let rest = (n % 1000) as u32;
     let mut parts: Vec<String> = Vec::new();
     if millions > 0 {
-        let two = if before_noun && thousands == 0 && rest == 0 { "مليونا" } else { "مليونان" };
+        let two = if before_noun && thousands == 0 && rest == 0 {
+            "مليونا"
+        } else {
+            "مليونان"
+        };
         parts.push(scaled(millions, "مليون", two, "ملايين", "مليون"));
     }
     if thousands > 0 {
-        let two = if before_noun && rest == 0 { "ألفا" } else { "ألفان" };
+        let two = if before_noun && rest == 0 {
+            "ألفا"
+        } else {
+            "ألفان"
+        };
         parts.push(scaled(thousands, "ألف", two, "آلاف", "ألف"));
     }
     if rest > 0 {
@@ -209,9 +285,15 @@ mod tests {
         assert_eq!(dzd(50), "خمسون سنتيم");
         assert_eq!(dzd(0), "صفر دينار جزائري");
         // Three minor units (TND): 1,250.500.
-        assert_eq!(amount_in_words(1_250_500, 3, "TND").unwrap(), "ألف ومائتان وخمسون دينار تونسي وخمسمائة مليم");
+        assert_eq!(
+            amount_in_words(1_250_500, 3, "TND").unwrap(),
+            "ألف ومائتان وخمسون دينار تونسي وخمسمائة مليم"
+        );
         // No minor unit at all.
-        assert_eq!(amount_in_words(8500, 0, "DZD").unwrap(), "ثمانية آلاف وخمسمائة دينار جزائري");
+        assert_eq!(
+            amount_in_words(8500, 0, "DZD").unwrap(),
+            "ثمانية آلاف وخمسمائة دينار جزائري"
+        );
     }
 
     #[test]

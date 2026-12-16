@@ -68,14 +68,21 @@ pub fn html(actor: &Actor, tr: Translator) -> String {
         dialog_cancel: tr.t("action-cancel"),
         options: PERSONAS
             .iter()
-            .map(|key| OptionView { key, label: tr.t(&format!("demo-persona-{key}")), selected: Some(*key) == persona })
+            .map(|key| OptionView {
+                key,
+                label: tr.t(&format!("demo-persona-{key}")),
+                selected: Some(*key) == persona,
+            })
             .collect(),
         try_label: tr.t("demo-try-bar"),
         tries: persona
             .map(|key| {
                 try_list::for_persona(key)
                     .iter()
-                    .map(|s| TryView { title: try_list::title(tr, s), href: try_list::href(&actor.school.slug, actor.role, s) })
+                    .map(|s| TryView {
+                        title: try_list::title(tr, s),
+                        href: try_list::href(&actor.school.slug, actor.role, s),
+                    })
                     .collect()
             })
             .unwrap_or_default(),

@@ -32,7 +32,6 @@ use i18n::{Args, Translator};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Target};
 use crate::calendar::Refused;
@@ -42,6 +41,7 @@ use crate::layout::Layout;
 use crate::page::{Shell, may};
 use crate::people::{InviteInput, dispatch, invite, invite_error_message};
 use crate::render::SchoolFormat;
+use crate::school_host::school_path;
 use crate::services::Services;
 use crate::staff::{self, Detail, EndForm, LoadError, StaffForm, UpdateForm, WindowInput};
 use crate::ui::{Cell, Column, Detail as Fact, HeaderAction, TableRow};
@@ -55,7 +55,10 @@ pub fn routes() -> Router<Config> {
         .route(staff, get(directory).post(create))
         .route(&format!("{staff}/new"), get(new_form))
         .route(&format!("{staff}/print"), post(print))
-        .route("/s/{slug}/{role}/admin/employees", get(directory).post(create))
+        .route(
+            "/s/{slug}/{role}/admin/employees",
+            get(directory).post(create),
+        )
         .route("/s/{slug}/{role}/admin/employees/new", get(new_form))
         .route("/s/{slug}/{role}/admin/employees/print", post(print))
         .route(&format!("{staff}/{{id}}"), get(detail).post(update))
@@ -82,14 +85,21 @@ impl FormView {
         FormView {
             prefix: prefix.to_string(),
             action,
-            values: defaults.iter().map(|(k, v)| ((*k).to_string(), v.clone())).collect(),
+            values: defaults
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), v.clone()))
+                .collect(),
             errors: BTreeMap::new(),
         }
     }
 
     /// The name (and id) of the field `field`.
     pub fn name(&self, field: &str) -> String {
-        if self.prefix.is_empty() { field.to_string() } else { format!("{}_{field}", self.prefix) }
+        if self.prefix.is_empty() {
+            field.to_string()
+        } else {
+            format!("{}_{field}", self.prefix)
+        }
     }
 
     pub fn v(&self, field: &str) -> String {
@@ -102,7 +112,9 @@ impl FormView {
 
     /// What the person typed over the saved values, when this is the form that was refused.
     pub(crate) fn overlay(mut self, typed: Option<&Typed>) -> FormView {
-        let Some(typed) = typed.filter(|t| t.key == self.prefix) else { return self };
+        let Some(typed) = typed.filter(|t| t.key == self.prefix) else {
+            return self;
+        };
         let keys: Vec<String> = self.values.keys().cloned().collect();
         for key in keys {
             self.values.insert(key.clone(), typed.form.text(&key));
@@ -120,7 +132,10 @@ pub(crate) struct Typed {
 }
 
 fn office(actor: &Actor) -> String {
-    school_path(&actor.school.slug, format_args!("/{}/office/staff", actor.role.as_str()))
+    school_path(
+        &actor.school.slug,
+        format_args!("/{}/office/staff", actor.role.as_str()),
+    )
 }
 
 pub(crate) fn profile_path(actor: &Actor, id: Uuid) -> String {
@@ -130,7 +145,10 @@ pub(crate) fn profile_path(actor: &Actor, id: Uuid) -> String {
 pub(crate) fn directory_path(actor: &Actor, directory: Directory) -> String {
     match directory {
         Directory::Teachers => office(actor),
-        Directory::Employees => school_path(&actor.school.slug, format_args!("/{}/admin/employees", actor.role.as_str())),
+        Directory::Employees => school_path(
+            &actor.school.slug,
+            format_args!("/{}/admin/employees", actor.role.as_str()),
+        ),
     }
 }
 
@@ -142,7 +160,13 @@ pub(crate) fn directory_title(directory: Directory) -> &'static str {
 }
 
 fn directory_of(auth: &Auth) -> Directory {
-    if ["/admin/employees", "/admin/employees/new", "/admin/employees/print"].iter().any(|suffix| auth.path.ends_with(suffix))
+    if [
+        "/admin/employees",
+        "/admin/employees/new",
+        "/admin/employees/print",
+    ]
+    .iter()
+    .any(|suffix| auth.path.ends_with(suffix))
     {
         Directory::Employees
     } else {
@@ -158,22 +182,35 @@ fn add_label(directory: Directory) -> &'static str {
 }
 
 fn kind_choices(tr: Translator) -> Vec<Choice> {
-    StaffKind::ALL.iter().map(|k| Choice::new(k.as_str(), tr.t(&format!("staff-kind-{}", k.as_str())))).collect()
+    StaffKind::ALL
+        .iter()
+        .map(|k| Choice::new(k.as_str(), tr.t(&format!("staff-kind-{}", k.as_str()))))
+        .collect()
 }
 
 /// `من 3 يناير` or `من … حتى …`: the last covered day is `ends_on − 1`.
 fn dates_text(tr: Translator, fmt: &SchoolFormat, row: &StaffRow) -> String {
     match row.ends_on {
-        None => tr.t_args("staff-dates-open", &Args::new().str("from", fmt.date(row.starts_on))),
+        None => tr.t_args(
+            "staff-dates-open",
+            &Args::new().str("from", fmt.date(row.starts_on)),
+        ),
         Some(end) => tr.t_args(
             "staff-dates-range",
-            &Args::new().str("from", fmt.date(row.starts_on)).str("to", fmt.date(inclusive_end(end))),
+            &Args::new()
+                .str("from", fmt.date(row.starts_on))
+                .str("to", fmt.date(inclusive_end(end))),
         ),
     }
 }
 
 fn roles_text(tr: Translator, roles: &[String]) -> String {
-    roles.iter().filter_map(|r| Role::parse(r)).map(|r| tr.t(r.message_key())).collect::<Vec<_>>().join("، ")
+    roles
+        .iter()
+        .filter_map(|r| Role::parse(r))
+        .map(|r| tr.t(r.message_key()))
+        .collect::<Vec<_>>()
+        .join("، ")
 }
 
 /// The days of the week from the school's first teaching day, every one of them.
@@ -185,17 +222,37 @@ fn week_days(actor: &Actor) -> Vec<i16> {
 pub fn facts(tr: Translator, fmt: &SchoolFormat, row: &StaffRow) -> Vec<Fact> {
     let none = tr.t("staff-detail-none");
     let mut facts = vec![
-        Fact { label: tr.t("staff-detail-kind"), value: tr.t(&format!("staff-kind-{}", row.kind)), ltr: false },
-        Fact { label: tr.t("staff-detail-title"), value: row.title.clone().unwrap_or_else(|| none.clone()), ltr: false },
-        Fact { label: tr.t("staff-detail-dates"), value: dates_text(tr, fmt, row), ltr: false },
+        Fact {
+            label: tr.t("staff-detail-kind"),
+            value: tr.t(&format!("staff-kind-{}", row.kind)),
+            ltr: false,
+        },
+        Fact {
+            label: tr.t("staff-detail-title"),
+            value: row.title.clone().unwrap_or_else(|| none.clone()),
+            ltr: false,
+        },
+        Fact {
+            label: tr.t("staff-detail-dates"),
+            value: dates_text(tr, fmt, row),
+            ltr: false,
+        },
         Fact {
             label: tr.t("staff-detail-roles"),
-            value: if row.roles.is_empty() { tr.t("staff-no-account") } else { roles_text(tr, &row.roles) },
+            value: if row.roles.is_empty() {
+                tr.t("staff-no-account")
+            } else {
+                roles_text(tr, &row.roles)
+            },
             ltr: false,
         },
     ];
     if let Some(reason) = row.ended_reason.as_ref().filter(|_| row.ends_on.is_some()) {
-        facts.push(Fact { label: tr.t("staff-detail-ended-reason"), value: reason.clone(), ltr: false });
+        facts.push(Fact {
+            label: tr.t("staff-detail-ended-reason"),
+            value: reason.clone(),
+            ltr: false,
+        });
     }
     facts
 }
@@ -205,15 +262,24 @@ pub struct AssignmentView {
     pub text: String,
 }
 
-pub fn assignment_views(tr: Translator, fmt: &SchoolFormat, detail: &Detail) -> Vec<AssignmentView> {
+pub fn assignment_views(
+    tr: Translator,
+    fmt: &SchoolFormat,
+    detail: &Detail,
+) -> Vec<AssignmentView> {
     detail
         .assignments
         .iter()
         .map(|a| {
-            let args = Args::new().str("name", a.group_label.clone()).str("from", fmt.date(a.starts_on));
+            let args = Args::new()
+                .str("name", a.group_label.clone())
+                .str("from", fmt.date(a.starts_on));
             let text = match a.ends_on {
                 None => tr.t_args("staff-assignment-open", &args),
-                Some(end) => tr.t_args("staff-assignment-range", &args.str("to", fmt.date(inclusive_end(end)))),
+                Some(end) => tr.t_args(
+                    "staff-assignment-range",
+                    &args.str("to", fmt.date(inclusive_end(end))),
+                ),
             };
             AssignmentView { text }
         })
@@ -221,12 +287,35 @@ pub fn assignment_views(tr: Translator, fmt: &SchoolFormat, detail: &Detail) -> 
 }
 
 /// A window of the weekly set, for people: `الأحد 08:00 – 12:00`, in the school's digits.
-pub fn window_lines(tr: Translator, fmt: &SchoolFormat, windows: &[Window], order: &[i16]) -> Vec<String> {
+pub fn window_lines(
+    tr: Translator,
+    fmt: &SchoolFormat,
+    windows: &[Window],
+    order: &[i16],
+) -> Vec<String> {
     let mut sorted: Vec<&Window> = windows.iter().collect();
-    sorted.sort_by_key(|w| (order.iter().position(|d| *d == w.weekday).unwrap_or(usize::MAX), w.start));
+    sorted.sort_by_key(|w| {
+        (
+            order
+                .iter()
+                .position(|d| *d == w.weekday)
+                .unwrap_or(usize::MAX),
+            w.start,
+        )
+    });
     sorted
         .iter()
-        .map(|w| format!("{} {}", tr.t(&format!("weekday-{}", w.weekday)), fmt.digits(&format!("{}–{}", w.start.format("%H:%M"), w.end.format("%H:%M")))))
+        .map(|w| {
+            format!(
+                "{} {}",
+                tr.t(&format!("weekday-{}", w.weekday)),
+                fmt.digits(&format!(
+                    "{}–{}",
+                    w.start.format("%H:%M"),
+                    w.end.format("%H:%M")
+                ))
+            )
+        })
         .collect()
 }
 
@@ -250,7 +339,12 @@ pub fn contact_view(detail: &Detail, actor: &Actor) -> Option<ContactView> {
             verified: c.verified,
             has_number: true,
         },
-        None => ContactView { display: String::new(), e164: String::new(), verified: false, has_number: false },
+        None => ContactView {
+            display: String::new(),
+            e164: String::new(),
+            verified: false,
+            has_number: false,
+        },
     })
 }
 
@@ -291,8 +385,16 @@ fn row_view(
         kind: tr.t(&format!("staff-kind-{}", row.kind)),
         title: row.title.clone().unwrap_or_default(),
         dates: dates_text(tr, fmt, row),
-        roles: if row.roles.is_empty() { tr.t("staff-no-account") } else { roles_text(tr, &row.roles) },
-        groups: groups.iter().map(|g| g.label.clone()).collect::<Vec<_>>().join("، "),
+        roles: if row.roles.is_empty() {
+            tr.t("staff-no-account")
+        } else {
+            roles_text(tr, &row.roles)
+        },
+        groups: groups
+            .iter()
+            .map(|g| g.label.clone())
+            .collect::<Vec<_>>()
+            .join("، "),
         state,
         chip_kind,
         chip_label,
@@ -301,17 +403,39 @@ fn row_view(
 
 /// The directory as the data table (009 #31, 012 FR-031); the phone list comes from the same rows.
 fn table(tr: Translator, rows: Vec<StaffRowView>) -> (Vec<Column>, Vec<TableRow>) {
-    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
-    let columns = ["ui-col-name", "ui-col-role", "ui-col-period", "ui-col-roles", "ui-col-group"].map(column).to_vec();
+    let column = |key: &str| Column {
+        label: tr.t(key),
+        ..Column::default()
+    };
+    let columns = [
+        "ui-col-name",
+        "ui-col-role",
+        "ui-col-period",
+        "ui-col-roles",
+        "ui-col-group",
+    ]
+    .map(column)
+    .to_vec();
     let rows = rows
         .into_iter()
         .map(|s| TableRow {
             cells: vec![
                 Cell::link(s.name, s.href),
-                Cell { sub: s.title, ..Cell::plain(s.kind) },
-                Cell { chip_kind: s.chip_kind.into(), chip_label: s.chip_label, ..Cell::plain(s.dates) },
+                Cell {
+                    sub: s.title,
+                    ..Cell::plain(s.kind)
+                },
+                Cell {
+                    chip_kind: s.chip_kind.into(),
+                    chip_label: s.chip_label,
+                    ..Cell::plain(s.dates)
+                },
                 Cell::plain(s.roles),
-                Cell::plain(if s.groups.is_empty() { tr.t("ui-empty-cell") } else { s.groups }),
+                Cell::plain(if s.groups.is_empty() {
+                    tr.t("ui-empty-cell")
+                } else {
+                    s.groups
+                }),
             ],
             testid: "staff-row".into(),
             state: s.state.into(),
@@ -374,12 +498,25 @@ async fn directory(
     let base = directory_path(actor, directory);
     let profile_base = office(actor);
 
-    let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
-    let kind = query.get("kind").filter(|k| StaffKind::parse(k).is_some()).cloned().unwrap_or_default();
-    let on = query.get("on").map(|d| d.trim().to_string()).unwrap_or_default();
+    let q = query
+        .get("q")
+        .map(|q| q.trim().to_string())
+        .unwrap_or_default();
+    let kind = query
+        .get("kind")
+        .filter(|k| StaffKind::parse(k).is_some())
+        .cloned()
+        .unwrap_or_default();
+    let on = query
+        .get("on")
+        .map(|d| d.trim().to_string())
+        .unwrap_or_default();
     let on_date = domain::calendar::parse_date(&on).ok();
     let today = actor.school.today;
-    let offset = directory_offset(query.get("cursor").map_or("", String::as_str), staff::PAGE_SIZE);
+    let offset = directory_offset(
+        query.get("cursor").map_or("", String::as_str),
+        staff::PAGE_SIZE,
+    );
     let listed = staff::list(
         &req,
         &db::staff::Query {
@@ -394,21 +531,48 @@ async fn directory(
     .await
     .map_err(|e| auth.internal(e))?;
     let next_href = (listed.len() as i64 > staff::PAGE_SIZE).then(|| {
-        format!("{base}?q={}&kind={}&on={}&cursor={}", crate::forms::url_encode(&q),
-            crate::forms::url_encode(&kind), crate::forms::url_encode(&on), offset + staff::PAGE_SIZE)
+        format!(
+            "{base}?q={}&kind={}&on={}&cursor={}",
+            crate::forms::url_encode(&q),
+            crate::forms::url_encode(&kind),
+            crate::forms::url_encode(&on),
+            offset + staff::PAGE_SIZE
+        )
     });
-    let rows: Vec<StaffRowView> = listed.iter().take(staff::PAGE_SIZE as usize)
-        .map(|(row, groups)| row_view(row, groups, &profile_base, tr, &fmt, today)).collect();
+    let rows: Vec<StaffRowView> = listed
+        .iter()
+        .take(staff::PAGE_SIZE as usize)
+        .map(|(row, groups)| row_view(row, groups, &profile_base, tr, &fmt, today))
+        .collect();
     let (columns, table) = table(tr, rows);
 
     if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
-        return Ok(no_store(render(StatusCode::OK, &DirectoryRows { tr, columns, table, next_href }, &HeaderMap::new())?));
+        return Ok(no_store(render(
+            StatusCode::OK,
+            &DirectoryRows {
+                tr,
+                columns,
+                table,
+                next_href,
+            },
+            &HeaderMap::new(),
+        )?));
     }
     let mut kinds = vec![Choice::new("", tr.t("staff-filter-all-kinds"))];
     kinds.extend(kind_choices(tr));
-    let c = db::summaries::staff(&req.tx, today, directory).await.map_err(|e| auth.internal(e))?;
+    let c = db::summaries::staff(&req.tx, today, directory)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let n = |v: i64| fmt.digits(&v.to_string());
-    let stats = crate::ui::stats(tr, &[("staff-stat-active", n(c[0]), ""), ("staff-stat-limited", n(c[1]), ""), ("staff-stat-ending", n(c[2]), "late"), ("staff-stat-starting", n(c[3]), "")]);
+    let stats = crate::ui::stats(
+        tr,
+        &[
+            ("staff-stat-active", n(c[0]), ""),
+            ("staff-stat-limited", n(c[1]), ""),
+            ("staff-stat-ending", n(c[2]), "late"),
+            ("staff-stat-starting", n(c[3]), ""),
+        ],
+    );
     let page = DirectoryPage {
         stats,
         layout,
@@ -416,12 +580,19 @@ async fn directory(
         shell,
         title: tr.t(title_key),
         actions: if may(actor, Action::ManageStaff) {
-            vec![HeaderAction { icon: "user-plus".into(), label: tr.t(add_label(directory)), href: format!("{base}/new") }]
+            vec![HeaderAction {
+                icon: "user-plus".into(),
+                label: tr.t(add_label(directory)),
+                href: format!("{base}/new"),
+            }]
         } else {
             Vec::new()
         },
         back_href: String::new(),
-        notice: query.get("notice").filter(|n| n.as_str() == "added").map(|_| tr.t("staff-notice-added")),
+        notice: query
+            .get("notice")
+            .filter(|n| n.as_str() == "added")
+            .map(|_| tr.t("staff-notice-added")),
         search_action: base,
         q,
         kind,
@@ -436,7 +607,11 @@ async fn directory(
 }
 
 fn directory_offset(cursor: &str, batch_size: i64) -> i64 {
-    cursor.parse().ok().filter(|n| (0..=i64::MAX - batch_size).contains(n)).unwrap_or_default()
+    cursor
+        .parse()
+        .ok()
+        .filter(|n| (0..=i64::MAX - batch_size).contains(n))
+        .unwrap_or_default()
 }
 
 async fn print(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
@@ -446,7 +621,12 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<
 
 /// The print batch of one staff directory; the web posts the form, the API (018) sends the same
 /// fields as a query string.
-pub(crate) async fn print_directory(auth: Auth, db: &Db, directory: Directory, body: &[u8]) -> Result<Response, Problem> {
+pub(crate) async fn print_directory(
+    auth: Auth,
+    db: &Db,
+    directory: Directory,
+    body: &[u8],
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewStaffDirectory)?;
@@ -465,23 +645,36 @@ pub(crate) async fn print_directory(auth: Auth, db: &Db, directory: Directory, b
         limit: directory_print::BATCH_SIZE + 1,
         offset,
     };
-    let listed = db::staff::directory::list(&req.tx, &query, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
+    let listed = db::staff::directory::list(&req.tx, &query, req.actor.school.today)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let more = listed.len() as i64 > directory_print::BATCH_SIZE;
-    let rows = listed.iter().take(directory_print::BATCH_SIZE as usize).map(|row| {
-        vec![
-            row.name(),
-            tr.t(&format!("staff-kind-{}", row.kind)),
-            row.title.clone().unwrap_or_default(),
-            dates_text(tr, &fmt, row),
-        ]
-    }).collect();
+    let rows = listed
+        .iter()
+        .take(directory_print::BATCH_SIZE as usize)
+        .map(|row| {
+            vec![
+                row.name(),
+                tr.t(&format!("staff-kind-{}", row.kind)),
+                row.title.clone().unwrap_or_default(),
+                dates_text(tr, &fmt, row),
+            ]
+        })
+        .collect();
     let batch = directory_print::Batch {
         kind: directory.as_str(),
         title_key: directory_title(directory),
         directory: directory_path(&req.actor, directory),
         filters: vec![("q", q), ("kind", kind), ("on", on)],
         next: more.then(|| (offset + directory_print::BATCH_SIZE).to_string()),
-        columns: ["ui-col-name", "staff-kind-label", "staff-title-label", "ui-col-period"].map(|key| tr.t(key)).to_vec(),
+        columns: [
+            "ui-col-name",
+            "staff-kind-label",
+            "staff-title-label",
+            "ui-col-period",
+        ]
+        .map(|key| tr.t(key))
+        .to_vec(),
         rows,
         cards: None,
     };
@@ -513,9 +706,20 @@ struct NewPage {
     access_roles: Vec<Choice>,
 }
 
-const STAFF_ACCESS_ROLES: [Role; 4] = [Role::Director, Role::Administrator, Role::Teacher, Role::FinanceOfficer];
+const STAFF_ACCESS_ROLES: [Role; 4] = [
+    Role::Director,
+    Role::Administrator,
+    Role::Teacher,
+    Role::FinanceOfficer,
+];
 
-async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Typed>, problem: Option<String>) -> Result<NewPage, Problem> {
+async fn build_new(
+    req: &Request<'_>,
+    auth: &Auth,
+    pq: &str,
+    typed: Option<&Typed>,
+    problem: Option<String>,
+) -> Result<NewPage, Problem> {
     let actor = &req.actor;
     let directory = directory_of(auth);
     let title_key = add_label(directory);
@@ -536,12 +740,12 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
     .map_err(|e| auth.internal(e))?;
     let more = found.len() > 30;
     let mut people = vec![Choice::new("", tr.t("staff-person-new"))];
-    people.extend(
-        found
-            .iter()
-            .take(30)
-            .map(|p| Choice::new(p.person_id.to_string(), crate::page::display_name(p.name_ar.as_deref(), p.name_latin.as_deref()))),
-    );
+    people.extend(found.iter().take(30).map(|p| {
+        Choice::new(
+            p.person_id.to_string(),
+            crate::page::display_name(p.name_ar.as_deref(), p.name_latin.as_deref()),
+        )
+    }));
     let form = FormView::new(
         "",
         base.clone(),
@@ -562,13 +766,23 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
     .overlay(typed);
     if let Ok(id) = Uuid::parse_str(&form.v("person_id"))
         && !found.iter().take(30).any(|p| p.person_id == id)
-        && let Some(person) = db::persons::get_person(&req.tx, id).await.map_err(|e| auth.internal(e))?
+        && let Some(person) = db::persons::get_person(&req.tx, id)
+            .await
+            .map_err(|e| auth.internal(e))?
     {
-        people.insert(1, Choice::new(id.to_string(), crate::page::display_name(person.name_ar.as_deref(), person.name_latin.as_deref())));
+        people.insert(
+            1,
+            Choice::new(
+                id.to_string(),
+                crate::page::display_name(person.name_ar.as_deref(), person.name_latin.as_deref()),
+            ),
+        );
     }
     let access_roles = if may(actor, Action::ManageInvitations) {
         std::iter::once(Choice::new("", tr.t("staff-add-without-login")))
-            .chain(STAFF_ACCESS_ROLES.map(|role| Choice::new(role.as_str(), tr.t(role.message_key()))))
+            .chain(
+                STAFF_ACCESS_ROLES.map(|role| Choice::new(role.as_str(), tr.t(role.message_key()))),
+            )
             .collect()
     } else {
         Vec::new()
@@ -588,12 +802,20 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
         picker_action: format!("{base}/new"),
         pq: pq.to_string(),
         people,
-        more_note: if more { tr.t("person-pick-more") } else { String::new() },
+        more_note: if more {
+            tr.t("person-pick-more")
+        } else {
+            String::new()
+        },
         access_roles,
     })
 }
 
-async fn new_form(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn new_form(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageStaff)?;
@@ -604,7 +826,10 @@ async fn new_form(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<
 
 /// The last day typed becomes the exclusive end the rules take; anything else goes through as typed.
 fn exclusive_text(last: &str) -> String {
-    domain::calendar::parse_date(last).map_or_else(|_| last.trim().to_string(), |d| exclusive_end(d).to_string())
+    domain::calendar::parse_date(last).map_or_else(
+        |_| last.trim().to_string(),
+        |d| exclusive_end(d).to_string(),
+    )
 }
 
 fn staff_form_of(form: &Form, teaching: bool) -> StaffForm {
@@ -617,7 +842,11 @@ fn staff_form_of(form: &Form, teaching: bool) -> StaffForm {
         kind: form.text("kind"),
         title: form.text("title"),
         starts_on: form.text("starts_on"),
-        ends_on: if form.text("ends_on").is_empty() { String::new() } else { exclusive_text(&form.text("ends_on")) },
+        ends_on: if form.text("ends_on").is_empty() {
+            String::new()
+        } else {
+            exclusive_text(&form.text("ends_on"))
+        },
         form_of_address: form.text("form_of_address"),
     }
 }
@@ -697,10 +926,16 @@ async fn create_staff(
     let submission = Uuid::parse_str(&form.text("submission_id"))
         .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
     let id = staff_submission_id(&req.actor, submission);
-    let known = db::staff::stints::lock_submission(&req, id).await.map_err(|e| auth.internal(e))?;
+    let known = db::staff::stints::lock_submission(&req, id)
+        .await
+        .map_err(|e| auth.internal(e))?;
     if known {
         mark("save");
-        let notice = if requested.is_empty() { "added" } else { "invite-replayed" };
+        let notice = if requested.is_empty() {
+            "added"
+        } else {
+            "invite-replayed"
+        };
         return Ok(see_other(&back_to(auth, id, notice)));
     }
     let now_ms = (config.now_ms)();
@@ -708,29 +943,50 @@ async fn create_staff(
         let role = if requested.is_empty() {
             None
         } else {
-            Some(Role::parse(&requested).filter(|role| STAFF_ACCESS_ROLES.contains(role))
-                .ok_or_else(|| Refused::Invalid(BTreeMap::from([("access_role", "validation-choice-invalid")])))?)
+            Some(
+                Role::parse(&requested)
+                    .filter(|role| STAFF_ACCESS_ROLES.contains(role))
+                    .ok_or_else(|| {
+                        Refused::Invalid(BTreeMap::from([(
+                            "access_role",
+                            "validation-choice-invalid",
+                        )]))
+                    })?,
+            )
         };
-        let staff_form = staff_form_of(&form, directory_of(auth).teaching() || role == Some(Role::Teacher));
+        let staff_form = staff_form_of(
+            &form,
+            directory_of(auth).teaching() || role == Some(Role::Teacher),
+        );
         let row = staff::create(&req, now_ms, id, &staff_form).await?;
         if let Some(role) = role {
-            let input = InviteInput { person_id: row.person_id, role, grants: Vec::new(), starts_on: None, ends_on: None };
-            invite(&req, &input, &services.settings.app_origin, now_ms).await.map(|sent| (row.person_id, Some(sent))).map_err(|error| {
-                let Some((field, key)) = invite_error_message(&error) else {
-                    return Refused::Internal(error.to_string());
-                };
-                let field = match field {
-                    "role" => "access_role",
-                    "person_id" if staff_form.person_id.is_empty() => "email",
-                    "person_id" => "person_id",
-                    _ => "access_role",
-                };
-                Refused::Invalid(BTreeMap::from([(field, key)]))
-            })
+            let input = InviteInput {
+                person_id: row.person_id,
+                role,
+                grants: Vec::new(),
+                starts_on: None,
+                ends_on: None,
+            };
+            invite(&req, &input, &services.settings.app_origin, now_ms)
+                .await
+                .map(|sent| (row.person_id, Some(sent)))
+                .map_err(|error| {
+                    let Some((field, key)) = invite_error_message(&error) else {
+                        return Refused::Internal(error.to_string());
+                    };
+                    let field = match field {
+                        "role" => "access_role",
+                        "person_id" if staff_form.person_id.is_empty() => "email",
+                        "person_id" => "person_id",
+                        _ => "access_role",
+                    };
+                    Refused::Invalid(BTreeMap::from([(field, key)]))
+                })
         } else {
             Ok((row.person_id, None))
         }
-    }.await;
+    }
+    .await;
     mark("save");
     let (person_id, sent) = match attempt {
         Ok(sent) => sent,
@@ -740,21 +996,42 @@ async fn create_staff(
             let rolled_back = req.rollback().await;
             mark("rollback");
             rolled_back.map_err(|e| auth.internal(e))?;
-            let response = refuse(auth, &mut conn, refused, Back::New, Typed { key: String::new(), form, errors: BTreeMap::new() }).await;
+            let response = refuse(
+                auth,
+                &mut conn,
+                refused,
+                Back::New,
+                Typed {
+                    key: String::new(),
+                    form,
+                    errors: BTreeMap::new(),
+                },
+            )
+            .await;
             mark("redisplay");
             return response;
         }
     };
     if let Some(photo) = photo {
-        crate::profile_photos::set(&req, auth, services, person_id, photo,
-            db::profile_photos::Change::StaffCreation, now_ms).await?;
+        crate::profile_photos::set(
+            &req,
+            auth,
+            services,
+            person_id,
+            photo,
+            db::profile_photos::Change::StaffCreation,
+            now_ms,
+        )
+        .await?;
     }
     let tr = crate::page::translator_for_actor(&req.actor);
     let committed = req.commit().await;
     mark("commit");
-    committed.map_err(|e| Problem::new(ProblemCode::Internal, auth.surface, tr)
-        .with_cause(e)
-        .with_page_body("staff-save-unconfirmed"))?;
+    committed.map_err(|e| {
+        Problem::new(ProblemCode::Internal, auth.surface, tr)
+            .with_cause(e)
+            .with_page_body("staff-save-unconfirmed")
+    })?;
     let Some(sent) = sent else {
         return Ok(see_other(&back_to(auth, id, "added")));
     };
@@ -762,12 +1039,18 @@ async fn create_staff(
     mark("dispatch");
     match dispatched {
         Ok(record) => {
-            let notice = if record.state == InvitationState::Queued { "invite-held" } else { "invite-submitted" };
+            let notice = if record.state == InvitationState::Queued {
+                "invite-held"
+            } else {
+                "invite-submitted"
+            };
             Ok(see_other(&back_to(auth, id, notice)))
         }
         Err(error) => {
             let mut response = see_other(&back_to(auth, id, "invite-unconfirmed"));
-            response.extensions_mut().insert(InternalCause(error.to_string()));
+            response
+                .extensions_mut()
+                .insert(InternalCause(error.to_string()));
             Ok(response)
         }
     }
@@ -776,7 +1059,9 @@ async fn create_staff(
 /// `/s/{slug}/{role}/office/staff` of the request's target.
 fn base_of(auth: &Auth) -> String {
     match &auth.target {
-        Target::Role { slug, role } => school_path(slug, format_args!("/{}/office/staff", role.as_str())),
+        Target::Role { slug, role } => {
+            school_path(slug, format_args!("/{}/office/staff", role.as_str()))
+        }
         Target::Membership(_) => String::new(),
     }
 }
@@ -844,7 +1129,12 @@ struct View {
 const SPARE_WINDOW_ROWS: usize = 3;
 const MAX_WINDOW_ROWS: usize = 40;
 
-async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> Result<DetailPage, Problem> {
+async fn build_detail(
+    req: &Request<'_>,
+    auth: &Auth,
+    id: Uuid,
+    view: &View,
+) -> Result<DetailPage, Problem> {
     let actor = &req.actor;
     let detail = staff::load_detail(req, id).await.map_err(|e| match e {
         LoadError::NotFound => auth.problem(ProblemCode::NotFound),
@@ -857,7 +1147,11 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     let today = db::staff::today(req).await.map_err(|e| auth.internal(e))?;
     let base = office(actor);
     let row = &detail.row;
-    let directory = if row.teaching { Directory::Teachers } else { Directory::Employees };
+    let directory = if row.teaching {
+        Directory::Teachers
+    } else {
+        Directory::Employees
+    };
     let directory_href = directory_path(actor, directory);
     let shell = shell.at(&directory_href);
     let manage = may(actor, Action::ManageStaff);
@@ -868,7 +1162,10 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     let change = FormView::new(
         "change",
         format!("{base}/{id}"),
-        &[("title", row.title.clone().unwrap_or_default()), ("kind", row.kind.clone())],
+        &[
+            ("title", row.title.clone().unwrap_or_default()),
+            ("kind", row.kind.clone()),
+        ],
     )
     .overlay(typed);
     let end = FormView::new(
@@ -880,16 +1177,45 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
 
     // The weekly grid: the saved windows, then spare rows; what was typed over it after a refusal.
     let mut windows: Vec<WindowRowView> = Vec::new();
-    let typed_rows = typed.filter(|t| t.key == "availability").map(|t| window_rows_of(&t.form));
+    let typed_rows = typed
+        .filter(|t| t.key == "availability")
+        .map(|t| window_rows_of(&t.form));
     let saved: Vec<(String, String, String)> = match &typed_rows {
-        Some(rows) => rows.iter().map(|r| (r.weekday.clone(), r.start.clone(), r.end.clone())).collect(),
+        Some(rows) => rows
+            .iter()
+            .map(|r| (r.weekday.clone(), r.start.clone(), r.end.clone()))
+            .collect(),
         None => {
             let mut sorted = detail.availability.clone();
-            sorted.sort_by_key(|w| (order.iter().position(|d| *d == w.weekday).unwrap_or(usize::MAX), w.start));
-            sorted.iter().map(|w| (w.weekday.to_string(), w.start.format("%H:%M").to_string(), w.end.format("%H:%M").to_string())).collect()
+            sorted.sort_by_key(|w| {
+                (
+                    order
+                        .iter()
+                        .position(|d| *d == w.weekday)
+                        .unwrap_or(usize::MAX),
+                    w.start,
+                )
+            });
+            sorted
+                .iter()
+                .map(|w| {
+                    (
+                        w.weekday.to_string(),
+                        w.start.format("%H:%M").to_string(),
+                        w.end.format("%H:%M").to_string(),
+                    )
+                })
+                .collect()
         }
     };
-    for (i, (day, from, to)) in saved.into_iter().chain(std::iter::repeat_n((String::new(), String::new(), String::new()), SPARE_WINDOW_ROWS)).enumerate() {
+    for (i, (day, from, to)) in saved
+        .into_iter()
+        .chain(std::iter::repeat_n(
+            (String::new(), String::new(), String::new()),
+            SPARE_WINDOW_ROWS,
+        ))
+        .enumerate()
+    {
         windows.push(WindowRowView {
             day_name: format!("win-{i}_day"),
             from_name: format!("win-{i}_from"),
@@ -900,33 +1226,64 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         });
     }
     let mut day_choices = vec![Choice::new("", tr.t("staff-detail-none"))];
-    day_choices.extend(order.iter().map(|d| Choice::new(d.to_string(), tr.t(&format!("weekday-{d}")))));
+    day_choices.extend(
+        order
+            .iter()
+            .map(|d| Choice::new(d.to_string(), tr.t(&format!("weekday-{d}")))),
+    );
 
     let contact = contact_view(&detail, actor);
-    let contact_form = contact.as_ref().filter(|_| manage && may(actor, Action::ChangeContactNumber)).map(|c| ContactForm {
-        form: FormView::new("contact", format!("{base}/{id}/contact"), &[("phone", String::new()), ("reason", String::new())]).overlay(typed),
-        asks_reason: c.has_number,
-    });
+    let contact_form = contact
+        .as_ref()
+        .filter(|_| manage && may(actor, Action::ChangeContactNumber))
+        .map(|c| ContactForm {
+            form: FormView::new(
+                "contact",
+                format!("{base}/{id}/contact"),
+                &[("phone", String::new()), ("reason", String::new())],
+            )
+            .overlay(typed),
+            asks_reason: c.has_number,
+        });
 
     Ok(DetailPage {
         layout,
         tr,
-        photo: crate::profile_photos::photo_url(req, crate::profile_photos::Subject::Staff(id), row.person_id)
-            .await.map_err(|e| auth.internal(e))?,
-        photo_action: crate::profile_photos::photo_path(actor, crate::profile_photos::Subject::Staff(id)),
+        photo: crate::profile_photos::photo_url(
+            req,
+            crate::profile_photos::Subject::Staff(id),
+            row.person_id,
+        )
+        .await
+        .map_err(|e| auth.internal(e))?,
+        photo_action: crate::profile_photos::photo_path(
+            actor,
+            crate::profile_photos::Subject::Staff(id),
+        ),
         shell,
         title: row.name(),
         // 019 FR-001: a teacher's week (teacher of record, cover marked), from their page.
         no_actions: if row.teaching && may(actor, Action::ViewSchedule) {
-            vec![HeaderAction { href: format!("{base}/{id}/timetable"), icon: "calendar".into(), label: tr.t("subject-timetable-action") }]
+            vec![HeaderAction {
+                href: format!("{base}/{id}/timetable"),
+                icon: "calendar".into(),
+                label: tr.t("subject-timetable-action"),
+            }]
         } else {
             Vec::new()
         },
         back_href: directory_href,
         notice: view.notice.clone(),
         invite_recovery: view.invite_recovery.clone(),
-        invite_recovery_href: if view.invite_recovery.is_some() && may(actor, Action::ManagePeople) && may(actor, Action::ManageInvitations) {
-            format!("{}/{}/edit", crate::web::admin::people::people_path(actor), row.person_id)
+        invite_recovery_href: if view.invite_recovery.is_some()
+            && may(actor, Action::ManagePeople)
+            && may(actor, Action::ManageInvitations)
+        {
+            format!(
+                "{}/{}/edit",
+                crate::web::admin::people::people_path(actor),
+                row.person_id
+            )
         } else {
             String::new()
         },
@@ -940,7 +1297,10 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         end,
         assignments: assignment_views(tr, &fmt, &detail),
         availability_action: format!("{base}/{id}/availability"),
-        availability_error: typed.filter(|t| t.key == "availability").map(|t| t.errors.get("windows").cloned().unwrap_or_default()).unwrap_or_default(),
+        availability_error: typed
+            .filter(|t| t.key == "availability")
+            .map(|t| t.errors.get("windows").cloned().unwrap_or_default())
+            .unwrap_or_default(),
         windows,
         window_lines: window_lines(tr, &fmt, &detail.availability, &order),
         day_choices,
@@ -964,7 +1324,10 @@ fn notice_text(tr: Translator, query: &HashMap<String, String>) -> Option<String
 }
 
 fn id_of(params: &HashMap<String, String>, auth: &Auth) -> Result<Uuid, Problem> {
-    params.get("id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params
+        .get("id")
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 async fn detail(
@@ -981,7 +1344,11 @@ async fn detail(
         Some("invite-replayed") => Some(tr.t("staff-invite-replayed")),
         _ => None,
     };
-    let view = View { notice: notice_text(tr, &query), invite_recovery, ..View::default() };
+    let view = View {
+        notice: notice_text(tr, &query),
+        invite_recovery,
+        ..View::default()
+    };
     let page = build_detail(&req, &auth, id, &view).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -996,8 +1363,18 @@ enum Back {
 }
 
 /// Shows the page again with what was refused and the message next to the field.
-async fn refuse(auth: &Auth, conn: &mut Lease, refused: Refused, back: Back, mut typed: Typed) -> Result<Response, Problem> {
-    let (status, errors, banner): (StatusCode, BTreeMap<&'static str, &'static str>, Option<&'static str>) = match refused {
+async fn refuse(
+    auth: &Auth,
+    conn: &mut Lease,
+    refused: Refused,
+    back: Back,
+    mut typed: Typed,
+) -> Result<Response, Problem> {
+    let (status, errors, banner): (
+        StatusCode,
+        BTreeMap<&'static str, &'static str>,
+        Option<&'static str>,
+    ) = match refused {
         Refused::NotFound => return Err(auth.problem(ProblemCode::NotFound)),
         Refused::Internal(cause) => return Err(auth.internal(cause)),
         Refused::Invalid(errors) => (StatusCode::UNPROCESSABLE_ENTITY, errors, None),
@@ -1006,12 +1383,19 @@ async fn refuse(auth: &Auth, conn: &mut Lease, refused: Refused, back: Back, mut
             if let Some(field) = field {
                 errors.insert(field, code.title_key());
             }
-            (code.status(), errors, field.is_none().then(|| code.title_key()))
+            (
+                code.status(),
+                errors,
+                field.is_none().then(|| code.title_key()),
+            )
         }
     };
     let req = auth.begin(conn).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    typed.errors = errors.iter().map(|(field, key)| ((*field).to_string(), tr.t(key))).collect();
+    typed.errors = errors
+        .iter()
+        .map(|(field, key)| ((*field).to_string(), tr.t(key)))
+        .collect();
     let problem = Some(tr.t(banner.unwrap_or("problem-validation-failed")));
     let response = match back {
         Back::New => {
@@ -1020,7 +1404,11 @@ async fn refuse(auth: &Auth, conn: &mut Lease, refused: Refused, back: Back, mut
             render(status, &page, &HeaderMap::new())?
         }
         Back::Detail(id) => {
-            let view = View { problem, typed: Some(typed), ..View::default() };
+            let view = View {
+                problem,
+                typed: Some(typed),
+                ..View::default()
+            };
             let page = build_detail(&req, auth, id, &view).await?;
             render(status, &page, &HeaderMap::new())?
         }
@@ -1042,7 +1430,11 @@ async fn update(
     begin!(auth, db, conn, req, Action::ManageStaff);
     let all = Form::parse(&body);
     let form = all.scoped("change_");
-    let input = UpdateForm { title: Some(form.text("title")), kind: Some(form.text("kind")), ..UpdateForm::default() };
+    let input = UpdateForm {
+        title: Some(form.text("title")),
+        kind: Some(form.text("kind")),
+        ..UpdateForm::default()
+    };
     match staff::update(&req, id, &input).await {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
@@ -1050,7 +1442,18 @@ async fn update(
         }
         Err(refused) => {
             drop(req);
-            refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "change".into(), form, errors: BTreeMap::new() }).await
+            refuse(
+                &auth,
+                &mut conn,
+                refused,
+                Back::Detail(id),
+                Typed {
+                    key: "change".into(),
+                    form,
+                    errors: BTreeMap::new(),
+                },
+            )
+            .await
         }
     }
 }
@@ -1064,15 +1467,33 @@ async fn end(
     let id = id_of(&params, &auth)?;
     begin!(auth, db, conn, req, Action::ManageStaff);
     let form = Form::parse(&body).scoped("end_");
-    let input = EndForm { ends_on: exclusive_text(&form.text("ends_on")), reason: form.text("reason") };
+    let input = EndForm {
+        ends_on: exclusive_text(&form.text("ends_on")),
+        reason: form.text("reason"),
+    };
     match staff::end(&req, id, &input).await {
         Ok(ended) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&format!("{}&n={}", back_to(&auth, id, "ended"), ended.future_sessions_needing_teacher)))
+            Ok(see_other(&format!(
+                "{}&n={}",
+                back_to(&auth, id, "ended"),
+                ended.future_sessions_needing_teacher
+            )))
         }
         Err(refused) => {
             drop(req);
-            refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "end".into(), form, errors: BTreeMap::new() }).await
+            refuse(
+                &auth,
+                &mut conn,
+                refused,
+                Back::Detail(id),
+                Typed {
+                    key: "end".into(),
+                    form,
+                    errors: BTreeMap::new(),
+                },
+            )
+            .await
         }
     }
 }
@@ -1080,7 +1501,11 @@ async fn end(
 /// The rows of the availability grid as typed (`win-{i}_day`, `win-{i}_from`, `win-{i}_to`).
 fn window_rows_of(form: &Form) -> Vec<WindowInput> {
     (0..MAX_WINDOW_ROWS)
-        .map(|i| WindowInput { weekday: form.text(&format!("win-{i}_day")), start: form.text(&format!("win-{i}_from")), end: form.text(&format!("win-{i}_to")) })
+        .map(|i| WindowInput {
+            weekday: form.text(&format!("win-{i}_day")),
+            start: form.text(&format!("win-{i}_from")),
+            end: form.text(&format!("win-{i}_to")),
+        })
         .collect()
 }
 
@@ -1100,7 +1525,18 @@ async fn availability(
         }
         Err(refused) => {
             drop(req);
-            refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "availability".into(), form, errors: BTreeMap::new() }).await
+            refuse(
+                &auth,
+                &mut conn,
+                refused,
+                Back::Detail(id),
+                Typed {
+                    key: "availability".into(),
+                    form,
+                    errors: BTreeMap::new(),
+                },
+            )
+            .await
         }
     }
 }
@@ -1118,8 +1554,19 @@ async fn contact(
     allow(&auth, &req.actor, Action::ChangeContactNumber)?;
     let form = Form::parse(&body).scoped("contact_");
     let outcome = match staff::phone_e164(&req.actor, &form.text("phone")) {
-        Some(e164) => staff::set_contact(&req, id, &e164, &form.text("reason"), uuid_v7((config.now_ms)())).await.map(|_| ()),
-        None => Err(Refused::Invalid(BTreeMap::from([("phone", "problem-phone-invalid")]))),
+        Some(e164) => staff::set_contact(
+            &req,
+            id,
+            &e164,
+            &form.text("reason"),
+            uuid_v7((config.now_ms)()),
+        )
+        .await
+        .map(|_| ()),
+        None => Err(Refused::Invalid(BTreeMap::from([(
+            "phone",
+            "problem-phone-invalid",
+        )]))),
     };
     match outcome {
         Ok(()) => {
@@ -1128,7 +1575,18 @@ async fn contact(
         }
         Err(refused) => {
             drop(req);
-            refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "contact".into(), form, errors: BTreeMap::new() }).await
+            refuse(
+                &auth,
+                &mut conn,
+                refused,
+                Back::Detail(id),
+                Typed {
+                    key: "contact".into(),
+                    form,
+                    errors: BTreeMap::new(),
+                },
+            )
+            .await
         }
     }
 }
@@ -1146,7 +1604,11 @@ mod tests {
 
     #[test]
     fn a_form_view_names_fields_by_prefix_and_shows_what_was_typed_after_a_refusal() {
-        let view = FormView::new("end", "/x".into(), &[("reason", String::new()), ("ends_on", "2027-01-01".into())]);
+        let view = FormView::new(
+            "end",
+            "/x".into(),
+            &[("reason", String::new()), ("ends_on", "2027-01-01".into())],
+        );
         assert_eq!(view.name("reason"), "end_reason");
         assert_eq!(FormView::new("", "/x".into(), &[]).name("kind"), "kind");
         let typed = Typed {
@@ -1155,10 +1617,17 @@ mod tests {
             errors: BTreeMap::from([("reason".to_string(), "too short".to_string())]),
         };
         let shown = view.clone().overlay(Some(&typed));
-        assert_eq!((shown.v("reason"), shown.v("ends_on"), shown.e("reason")), ("moved".into(), "2027-02-02".into(), "too short".into()));
+        assert_eq!(
+            (shown.v("reason"), shown.v("ends_on"), shown.e("reason")),
+            ("moved".into(), "2027-02-02".into(), "too short".into())
+        );
         // Another form of the page is untouched.
-        let other = FormView::new("change", "/y".into(), &[("title", "saved".into())]).overlay(Some(&typed));
-        assert_eq!((other.v("title"), other.e("reason")), ("saved".to_string(), String::new()));
+        let other = FormView::new("change", "/y".into(), &[("title", "saved".into())])
+            .overlay(Some(&typed));
+        assert_eq!(
+            (other.v("title"), other.e("reason")),
+            ("saved".to_string(), String::new())
+        );
     }
 
     #[test]
@@ -1167,7 +1636,10 @@ mod tests {
         let rows = window_rows_of(&form);
         assert_eq!(rows.len(), MAX_WINDOW_ROWS);
         assert_eq!(rows[0].weekday, "7");
-        assert!(rows[1].is_blank(), "a missing index is a blank row, skipped by the rules");
+        assert!(
+            rows[1].is_blank(),
+            "a missing index is a blank row, skipped by the rules"
+        );
         assert_eq!(rows[2].end, "17:00");
     }
 }

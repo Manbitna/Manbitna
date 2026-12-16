@@ -25,7 +25,9 @@ use uuid::Uuid;
 
 use crate::audit::{AuditEvent, actions, audit, audit_many, redact_number, validate_many};
 use crate::context::Actor;
-use crate::guardians::{DeskVerification, GuardianSource, LinkSettings, PhoneMatch, Resolved, like_pattern};
+use crate::guardians::{
+    DeskVerification, GuardianSource, LinkSettings, PhoneMatch, Resolved, like_pattern,
+};
 use crate::{Error, Result};
 
 /// The reason written on the first status row and on the links of an enrolment.
@@ -35,7 +37,12 @@ pub const REASON_CONFIRMED_DISTINCT_AT_ENROLMENT: &str = "confirmed_distinct_at_
 
 /// The school-local date of the request: the date every "today" of a rule is computed from.
 pub async fn school_today(tx: &impl GenericClient, timezone: &str) -> Result<NaiveDate> {
-    let rows = tx.query_typed("SELECT (now() AT TIME ZONE $1)::date", &[(&timezone, Type::TEXT)]).await?;
+    let rows = tx
+        .query_typed(
+            "SELECT (now() AT TIME ZONE $1)::date",
+            &[(&timezone, Type::TEXT)],
+        )
+        .await?;
     Ok(rows[0].try_get(0)?)
 }
 
@@ -60,7 +67,12 @@ pub struct StudentMatch {
 /// The students of the school with `date_of_birth` and a name equal or similar to `key`
 /// (`domain::students::duplicate_name_key`). The date of birth narrows the set to a handful, so no
 /// index on the name is needed. Pairs already reviewed with `except` are left out.
-pub async fn find_duplicates(tx: &impl GenericClient, key: &str, date_of_birth: NaiveDate, except: Option<Uuid>) -> Result<Vec<StudentMatch>> {
+pub async fn find_duplicates(
+    tx: &impl GenericClient,
+    key: &str,
+    date_of_birth: NaiveDate,
+    except: Option<Uuid>,
+) -> Result<Vec<StudentMatch>> {
     let rows = tx
         .query_typed(
             "SELECT s.id, s.school_number, p.name_ar, p.name_latin, s.status::text, s.date_of_birth, p.name_search = $1, s.person_id \
@@ -88,9 +100,14 @@ pub async fn find_duplicates(tx: &impl GenericClient, key: &str, date_of_birth: 
                 school_number: r.try_get(1)?,
                 name_ar: r.try_get(2)?,
                 name_latin: r.try_get(3)?,
-                status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+                status: StudentStatus::parse(&status)
+                    .ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
                 date_of_birth: r.try_get(5)?,
-                basis: if exact { "name_dob" } else { "similar_name_dob" },
+                basis: if exact {
+                    "name_dob"
+                } else {
+                    "similar_name_dob"
+                },
             })
         })
         .collect()
@@ -111,7 +128,11 @@ pub struct StudentBrief {
 
 /// Students (archived ones included, so a returning student is found) whose name contains `q`
 /// after normalising both with `crates/arabic`, or whose school ID is `q`. At most `limit`.
-pub async fn search_brief(tx: &impl GenericClient, q: &str, limit: i64) -> Result<Vec<StudentBrief>> {
+pub async fn search_brief(
+    tx: &impl GenericClient,
+    q: &str,
+    limit: i64,
+) -> Result<Vec<StudentBrief>> {
     let key = arabic::normalise(q);
     if key.is_empty() {
         return Ok(Vec::new());
@@ -138,7 +159,8 @@ pub async fn search_brief(tx: &impl GenericClient, q: &str, limit: i64) -> Resul
                 school_number: r.try_get(1)?,
                 name_ar: r.try_get(2)?,
                 name_latin: r.try_get(3)?,
-                status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+                status: StudentStatus::parse(&status)
+                    .ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
                 sex: Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))?,
                 date_of_birth: r.try_get(5)?,
             })
@@ -272,7 +294,8 @@ impl From<tokio_postgres::Error> for EnrolError {
 /// Whether a database error is the school-ID unique constraint (two enrolments racing).
 pub fn is_school_number_conflict(e: &tokio_postgres::Error) -> bool {
     e.as_db_error().is_some_and(|d| {
-        d.code() == &tokio_postgres::error::SqlState::UNIQUE_VIOLATION && d.constraint().is_some_and(|c| c.contains("school_number"))
+        d.code() == &tokio_postgres::error::SqlState::UNIQUE_VIOLATION
+            && d.constraint().is_some_and(|c| c.contains("school_number"))
     })
 }
 
@@ -312,13 +335,19 @@ pub async fn enrol(
     for slot in guardians {
         match &slot.source {
             GuardianSource::Existing { guardian_id } => existing_guardian_ids.push(*guardian_id),
-            GuardianSource::Person { person_id, phone_e164, .. } => {
+            GuardianSource::Person {
+                person_id,
+                phone_e164,
+                ..
+            } => {
                 existing_person_ids.push(*person_id);
                 if let Some(p) = phone_e164 {
                     candidate_phones.push((*p).to_string());
                 }
             }
-            GuardianSource::New { email, phone_e164, .. } => {
+            GuardianSource::New {
+                email, phone_e164, ..
+            } => {
                 if let Some(e) = email.map(str::trim).filter(|v| !v.is_empty()) {
                     new_emails.push(e.to_lowercase());
                 }
@@ -414,10 +443,10 @@ pub async fn enrol(
     for slot in guardians {
         match &slot.source {
             GuardianSource::Existing { guardian_id } => {
-                let Some(item) = existing_guardians_val
-                    .as_array()
-                    .and_then(|arr| arr.iter().find(|v| opt_uuid(v, "guardian_id") == Some(*guardian_id)))
-                else {
+                let Some(item) = existing_guardians_val.as_array().and_then(|arr| {
+                    arr.iter()
+                        .find(|v| opt_uuid(v, "guardian_id") == Some(*guardian_id))
+                }) else {
                     return Err(EnrolError::NoSuchGuardian);
                 };
                 if resolved.iter().any(|x| x.guardian_id == *guardian_id) {
@@ -428,7 +457,10 @@ pub async fn enrol(
                     person_id: req_uuid(item, "person_id")?,
                     new_guardian: false,
                     new_person: false,
-                    contact_language: opt_str(item, "lang").as_deref().and_then(ContactLanguage::parse).unwrap_or(ContactLanguage::Ar),
+                    contact_language: opt_str(item, "lang")
+                        .as_deref()
+                        .and_then(ContactLanguage::parse)
+                        .unwrap_or(ContactLanguage::Ar),
                     name_ar: opt_str(item, "name_ar"),
                     name_latin: opt_str(item, "name_latin"),
                     email: None,
@@ -437,11 +469,15 @@ pub async fn enrol(
                 });
                 person_has_number.push(false);
             }
-            GuardianSource::Person { person_id, contact_language, phone_e164 } => {
-                let Some(item) = existing_people_val
-                    .as_array()
-                    .and_then(|arr| arr.iter().find(|v| opt_uuid(v, "person_id") == Some(*person_id)))
-                else {
+            GuardianSource::Person {
+                person_id,
+                contact_language,
+                phone_e164,
+            } => {
+                let Some(item) = existing_people_val.as_array().and_then(|arr| {
+                    arr.iter()
+                        .find(|v| opt_uuid(v, "person_id") == Some(*person_id))
+                }) else {
                     return Err(EnrolError::NoSuchPerson);
                 };
                 let existing_g = opt_uuid(item, "guardian_id");
@@ -449,7 +485,10 @@ pub async fn enrol(
                 if resolved.iter().any(|x| x.guardian_id == guardian_id) {
                     return Err(EnrolError::GuardianTwice);
                 }
-                let language = opt_str(item, "lang").as_deref().and_then(ContactLanguage::parse).unwrap_or(*contact_language);
+                let language = opt_str(item, "lang")
+                    .as_deref()
+                    .and_then(ContactLanguage::parse)
+                    .unwrap_or(*contact_language);
                 resolved.push(Resolved {
                     guardian_id,
                     person_id: *person_id,
@@ -462,10 +501,23 @@ pub async fn enrol(
                     email_dropped: false,
                     phone_e164: phone_e164.map(str::to_string),
                 });
-                person_has_number.push(item.get("has_number").and_then(Value::as_bool).unwrap_or(false));
+                person_has_number.push(
+                    item.get("has_number")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                );
             }
-            GuardianSource::New { name_ar, name_latin, email, contact_language, phone_e164 } => {
-                let mut email_val = email.map(str::trim).filter(|v| !v.is_empty()).map(str::to_lowercase);
+            GuardianSource::New {
+                name_ar,
+                name_latin,
+                email,
+                contact_language,
+                phone_e164,
+            } => {
+                let mut email_val = email
+                    .map(str::trim)
+                    .filter(|v| !v.is_empty())
+                    .map(str::to_lowercase);
                 let mut dropped = false;
                 if let Some(addr) = &email_val {
                     if taken_emails.contains(addr) {
@@ -484,8 +536,14 @@ pub async fn enrol(
                     new_guardian: true,
                     new_person: true,
                     contact_language: *contact_language,
-                    name_ar: name_ar.map(str::trim).filter(|v| !v.is_empty()).map(str::to_string),
-                    name_latin: name_latin.map(str::trim).filter(|v| !v.is_empty()).map(str::to_string),
+                    name_ar: name_ar
+                        .map(str::trim)
+                        .filter(|v| !v.is_empty())
+                        .map(str::to_string),
+                    name_latin: name_latin
+                        .map(str::trim)
+                        .filter(|v| !v.is_empty())
+                        .map(str::to_string),
                     email: email_val,
                     email_dropped: dropped,
                     phone_e164: phone_e164.map(str::to_string),
@@ -505,17 +563,29 @@ pub async fn enrol(
             school_number: opt_str(item, "school_number").unwrap_or_default(),
             name_ar: opt_str(item, "name_ar"),
             name_latin: opt_str(item, "name_latin"),
-            status: StudentStatus::parse(&status_s).ok_or_else(|| Error::Data(format!("unknown status `{status_s}`")))?,
+            status: StudentStatus::parse(&status_s)
+                .ok_or_else(|| Error::Data(format!("unknown status `{status_s}`")))?,
             date_of_birth: req_date(item, "date_of_birth")?,
-            basis: if item.get("exact").and_then(Value::as_bool) == Some(true) { "name_dob" } else { "similar_name_dob" },
+            basis: if item.get("exact").and_then(Value::as_bool) == Some(true) {
+                "name_dob"
+            } else {
+                "similar_name_dob"
+            },
         });
     }
-    let mut findings = Findings { duplicates: matched_all.clone(), ..Findings::default() };
-    findings.duplicates.retain(|m| !confirmations.is_distinct(m.student_id));
+    let mut findings = Findings {
+        duplicates: matched_all.clone(),
+        ..Findings::default()
+    };
+    findings
+        .duplicates
+        .retain(|m| !confirmations.is_distinct(m.student_id));
 
     let mut numbers: Vec<(Uuid, Uuid, String, Option<String>)> = Vec::new(); // id, person, number, document
     for ((slot, r), has_current) in guardians.iter().zip(&resolved).zip(person_has_number) {
-        let Some(number) = r.phone_e164.as_deref() else { continue };
+        let Some(number) = r.phone_e164.as_deref() else {
+            continue;
+        };
         if !r.new_person && has_current {
             if !warnings.contains(&"phone_unchanged") {
                 warnings.push("phone_unchanged");
@@ -535,13 +605,21 @@ pub async fn enrol(
                 findings.phones.push(PhoneMatch {
                     guardian_id: gid,
                     person_id: pid,
-                    identity_verified: item.get("identity_verified").and_then(Value::as_bool).unwrap_or(false),
+                    identity_verified: item
+                        .get("identity_verified")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
                     name_ar: opt_str(item, "name_ar"),
                     name_latin: opt_str(item, "name_latin"),
                 });
             }
         }
-        numbers.push((new_id(), r.person_id, number.to_string(), opt_doc(&slot.verification)));
+        numbers.push((
+            new_id(),
+            r.person_id,
+            number.to_string(),
+            opt_doc(&slot.verification),
+        ));
     }
     if !findings.is_empty() {
         return Err(EnrolError::Conflict(findings));
@@ -593,7 +671,12 @@ pub async fn enrol(
         l_payer.push(true);
         l_starts.push(student.enrolled_on);
         l_doc.push(None);
-        links_out.push(EnrolledLink { link_id, guardian_id: own_guardian, person_id: student_person, new_guardian: true });
+        links_out.push(EnrolledLink {
+            link_id,
+            guardian_id: own_guardian,
+            person_id: student_person,
+            new_guardian: true,
+        });
     }
     for i in order {
         let slot = &guardians[i];
@@ -602,7 +685,10 @@ pub async fn enrol(
             p_ids.push(r.person_id);
             p_ar.push(r.name_ar.clone());
             p_latin.push(r.name_latin.clone());
-            p_search.push(crate::persons::name_search(r.name_ar.as_deref(), r.name_latin.as_deref()));
+            p_search.push(crate::persons::name_search(
+                r.name_ar.as_deref(),
+                r.name_latin.as_deref(),
+            ));
             p_email.push(r.email.clone());
         }
         if r.new_guardian {
@@ -621,14 +707,22 @@ pub async fn enrol(
         l_payer.push(slot.link.is_payer);
         l_starts.push(slot.starts_on);
         l_doc.push(opt_doc(&slot.verification));
-        links_out.push(EnrolledLink { link_id, guardian_id: r.guardian_id, person_id: r.person_id, new_guardian: r.new_guardian });
+        links_out.push(EnrolledLink {
+            link_id,
+            guardian_id: r.guardian_id,
+            person_id: r.person_id,
+            new_guardian: r.new_guardian,
+        });
     }
     // Guardians that already existed and are verified now: stamp their identity once, below.
     let stamp_existing: Vec<(Uuid, String)> = guardians
         .iter()
         .zip(&resolved)
         .filter(|(_, r)| !r.new_guardian)
-        .filter_map(|(slot, r)| slot.verification.map(|v| (r.guardian_id, v.document.as_str().to_string())))
+        .filter_map(|(slot, r)| {
+            slot.verification
+                .map(|v| (r.guardian_id, v.document.as_str().to_string()))
+        })
         .collect();
 
     // The reviewed pairs: one `distinct` row per confirmed match.
@@ -658,7 +752,11 @@ pub async fn enrol(
     let mut events: Vec<AuditEvent> = Vec::new();
     events.push(
         AuditEvent::new(actions::STUDENT_CREATED, "student", student_id)
-            .change("school_number", Value::Null, json!(student.school_number.unwrap_or("")))
+            .change(
+                "school_number",
+                Value::Null,
+                json!(student.school_number.unwrap_or("")),
+            )
             .change("status", Value::Null, json!(status))
             .change("adult_learner", Value::Null, json!(adult)),
     );
@@ -676,7 +774,11 @@ pub async fn enrol(
         events.push(e);
         if g_doc[i].is_some() {
             events.push(
-                AuditEvent::new(actions::GUARDIAN_VERIFIED, "guardian", *g).change("document", Value::Null, json!(g_doc[i])),
+                AuditEvent::new(actions::GUARDIAN_VERIFIED, "guardian", *g).change(
+                    "document",
+                    Value::Null,
+                    json!(g_doc[i]),
+                ),
             );
         }
     }
@@ -684,7 +786,11 @@ pub async fn enrol(
         events.push(
             AuditEvent::new(actions::GUARDIAN_LINK_CREATED, "guardian_link", *l)
                 .change("student_id", Value::Null, json!(student_id.to_string()))
-                .change("guardian_id", Value::Null, json!(l_guardians[i].to_string()))
+                .change(
+                    "guardian_id",
+                    Value::Null,
+                    json!(l_guardians[i].to_string()),
+                )
                 .change("relationship", Value::Null, json!(l_rel[i]))
                 .change("priority", Value::Null, json!(l_prio[i]))
                 .change("receives_attendance", Value::Null, json!(l_att[i]))
@@ -694,11 +800,13 @@ pub async fn enrol(
         );
     }
     for (i, n) in n_ids.iter().enumerate() {
-        events.push(AuditEvent::new(actions::CONTACT_NUMBER_ADDED, "contact_number", *n).change(
-            "number",
-            Value::Null,
-            json!(redact_number(&n_numbers[i])),
-        ));
+        events.push(
+            AuditEvent::new(actions::CONTACT_NUMBER_ADDED, "contact_number", *n).change(
+                "number",
+                Value::Null,
+                json!(redact_number(&n_numbers[i])),
+            ),
+        );
     }
     for (i, d) in d_ids.iter().enumerate() {
         events.push(
@@ -852,7 +960,13 @@ pub async fn enrol(
     let rows = inserted?;
     let school_number: String = rows[0].try_get(0)?;
 
-    Ok(Enrolled { student_id, person_id: student_person, school_number, links: links_out, warnings })
+    Ok(Enrolled {
+        student_id,
+        person_id: student_person,
+        school_number,
+        links: links_out,
+        warnings,
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -907,7 +1021,9 @@ fn req_uuid(v: &Value, key: &str) -> Result<Uuid> {
 }
 
 fn opt_uuid(v: &Value, key: &str) -> Option<Uuid> {
-    v.get(key).and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok())
+    v.get(key)
+        .and_then(Value::as_str)
+        .and_then(|s| Uuid::parse_str(s).ok())
 }
 
 fn req_date(v: &Value, key: &str) -> Result<NaiveDate> {
@@ -918,14 +1034,25 @@ fn req_date(v: &Value, key: &str) -> Result<NaiveDate> {
 }
 
 fn opt_date(v: &Value, key: &str) -> Option<NaiveDate> {
-    v.get(key).and_then(Value::as_str).and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+    v.get(key)
+        .and_then(Value::as_str)
+        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
 }
 
 fn opt_ts(v: &Value, key: &str) -> Option<DateTime<Utc>> {
-    v.get(key).and_then(Value::as_str).and_then(|s| DateTime::parse_from_rfc3339(s).ok()).map(|d| d.with_timezone(&Utc))
+    v.get(key)
+        .and_then(Value::as_str)
+        .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+        .map(|d| d.with_timezone(&Utc))
 }
 
-fn stamp_from_json(v: &Value, at: &str, doc: &str, ar: &str, lat: &str) -> Option<crate::relationships::DeskStamp> {
+fn stamp_from_json(
+    v: &Value,
+    at: &str,
+    doc: &str,
+    ar: &str,
+    lat: &str,
+) -> Option<crate::relationships::DeskStamp> {
     Some(crate::relationships::DeskStamp {
         verified_at: opt_ts(v, at)?,
         document: opt_str(v, doc)?,
@@ -1019,7 +1146,9 @@ pub async fn get_bundle(
             ],
         )
         .await?;
-    let Some(r) = rows.first() else { return Ok(None) };
+    let Some(r) = rows.first() else {
+        return Ok(None);
+    };
     let sex: String = r.try_get(5)?;
     let status: String = r.try_get(8)?;
     let membership: Option<Uuid> = r.try_get(11)?;
@@ -1032,11 +1161,15 @@ pub async fn get_bundle(
         sex: Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))?,
         date_of_birth: r.try_get(6)?,
         adult_learner: r.try_get(7)?,
-        status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+        status: StudentStatus::parse(&status)
+            .ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
         status_since: r.try_get(9)?,
         created_at: r.try_get(10)?,
         account: match membership {
-            Some(membership_id) => Some(AccountState { membership_id, status: r.try_get(12)? }),
+            Some(membership_id) => Some(AccountState {
+                membership_id,
+                status: r.try_get(12)?,
+            }),
             None => None,
         },
         photo: crate::profile_photos::media_columns(r, 16, 17)?,
@@ -1046,10 +1179,12 @@ pub async fn get_bundle(
     for item in guardians_val.as_array().into_iter().flatten() {
         let may_contact = item.get("may_contact").and_then(Value::as_bool) == Some(true);
         let contact = if may_contact {
-            let number = opt_uuid(item, "number_id").map(|contact_number_id| crate::numbers::RevealedNumber {
-                contact_number_id,
-                number_e164: opt_str(item, "number_e164").unwrap_or_default(),
-                verified_at: opt_ts(item, "number_verified_at"),
+            let number = opt_uuid(item, "number_id").map(|contact_number_id| {
+                crate::numbers::RevealedNumber {
+                    contact_number_id,
+                    number_e164: opt_str(item, "number_e164").unwrap_or_default(),
+                    verified_at: opt_ts(item, "number_verified_at"),
+                }
             });
             Some(crate::relationships::GuardianContact {
                 number,
@@ -1067,12 +1202,33 @@ pub async fn get_bundle(
             name_latin: opt_str(item, "name_latin"),
             relationship: opt_str(item, "relationship").unwrap_or_default(),
             priority: item.get("priority").and_then(Value::as_i64).unwrap_or(1) as i16,
-            receives_attendance: item.get("receives_attendance").and_then(Value::as_bool).unwrap_or(false),
-            can_see_charges: item.get("can_see_charges").and_then(Value::as_bool).unwrap_or(false),
-            is_payer: item.get("is_payer").and_then(Value::as_bool).unwrap_or(false),
+            receives_attendance: item
+                .get("receives_attendance")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            can_see_charges: item
+                .get("can_see_charges")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            is_payer: item
+                .get("is_payer")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             starts_on: req_date(item, "starts_on")?,
-            link_verification: stamp_from_json(item, "link_verified_at", "link_doc", "link_v_ar", "link_v_lat"),
-            identity_verification: stamp_from_json(item, "id_verified_at", "id_doc", "id_v_ar", "id_v_lat"),
+            link_verification: stamp_from_json(
+                item,
+                "link_verified_at",
+                "link_doc",
+                "link_v_ar",
+                "link_v_lat",
+            ),
+            identity_verification: stamp_from_json(
+                item,
+                "id_verified_at",
+                "id_doc",
+                "id_v_ar",
+                "id_v_lat",
+            ),
             contact,
         });
     }
@@ -1085,13 +1241,35 @@ pub async fn get_bundle(
             let cur_rel = opt_str(item, "cur_rel").unwrap_or_default();
             let pending_rel = opt_str(item, "pending_rel").filter(|v| *v != cur_rel);
             let cur_prio = item.get("cur_prio").and_then(Value::as_i64).unwrap_or(1) as i16;
-            let pending_prio = item.get("pending_prio").and_then(Value::as_i64).map(|v| v as i16).filter(|v| *v != cur_prio);
-            let cur_att = item.get("cur_att").and_then(Value::as_bool).unwrap_or(false);
-            let pending_att = item.get("pending_att").and_then(Value::as_bool).filter(|v| *v != cur_att);
-            let cur_charges = item.get("cur_charges").and_then(Value::as_bool).unwrap_or(false);
-            let pending_charges = item.get("pending_charges").and_then(Value::as_bool).filter(|v| *v != cur_charges);
-            let cur_payer = item.get("cur_payer").and_then(Value::as_bool).unwrap_or(false);
-            let pending_payer = item.get("pending_payer").and_then(Value::as_bool).filter(|v| *v != cur_payer);
+            let pending_prio = item
+                .get("pending_prio")
+                .and_then(Value::as_i64)
+                .map(|v| v as i16)
+                .filter(|v| *v != cur_prio);
+            let cur_att = item
+                .get("cur_att")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let pending_att = item
+                .get("pending_att")
+                .and_then(Value::as_bool)
+                .filter(|v| *v != cur_att);
+            let cur_charges = item
+                .get("cur_charges")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let pending_charges = item
+                .get("pending_charges")
+                .and_then(Value::as_bool)
+                .filter(|v| *v != cur_charges);
+            let cur_payer = item
+                .get("cur_payer")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let pending_payer = item
+                .get("pending_payer")
+                .and_then(Value::as_bool)
+                .filter(|v| *v != cur_payer);
             scheduled.push(crate::relationships::ScheduledLinkChange {
                 guardian_id,
                 student_id: sid,
@@ -1118,7 +1296,12 @@ pub async fn get_bundle(
         }
     }
     let teacher_in_reach: bool = r.try_get(15)?;
-    Ok(Some(RecordBundle { record, guardians, scheduled, teacher_in_reach }))
+    Ok(Some(RecordBundle {
+        record,
+        guardians,
+        scheduled,
+        teacher_in_reach,
+    }))
 }
 
 /// The student row with the person's names. `None` for an unknown id and for another school's
@@ -1140,7 +1323,9 @@ pub async fn get(tx: &impl GenericClient, student_id: Uuid) -> Result<Option<Rec
             &[(&student_id, Type::UUID)],
         )
         .await?;
-    let Some(r) = rows.first() else { return Ok(None) };
+    let Some(r) = rows.first() else {
+        return Ok(None);
+    };
     let sex: String = r.try_get(5)?;
     let status: String = r.try_get(8)?;
     let membership: Option<Uuid> = r.try_get(11)?;
@@ -1153,11 +1338,15 @@ pub async fn get(tx: &impl GenericClient, student_id: Uuid) -> Result<Option<Rec
         sex: Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))?,
         date_of_birth: r.try_get(6)?,
         adult_learner: r.try_get(7)?,
-        status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+        status: StudentStatus::parse(&status)
+            .ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
         status_since: r.try_get(9)?,
         created_at: r.try_get(10)?,
         account: match membership {
-            Some(membership_id) => Some(AccountState { membership_id, status: r.try_get(12)? }),
+            Some(membership_id) => Some(AccountState {
+                membership_id,
+                status: r.try_get(12)?,
+            }),
             None => None,
         },
         photo: crate::profile_photos::media_columns(r, 13, 14)?,
@@ -1234,14 +1423,23 @@ pub async fn update(
     if rows.is_empty() {
         return Err(UpdateError::NotFound);
     }
-    let Some(current) = get(tx, student_id).await? else { return Err(UpdateError::NotFound) };
+    let Some(current) = get(tx, student_id).await? else {
+        return Err(UpdateError::NotFound);
+    };
 
     let mut event = AuditEvent::new(actions::STUDENT_UPDATED, "student", student_id);
     let mut changed: Vec<&'static str> = Vec::new();
 
-    let new_ar = changes.name_ar.clone().unwrap_or_else(|| current.name_ar.clone());
-    let new_latin = changes.name_latin.clone().unwrap_or_else(|| current.name_latin.clone());
-    let (new_ar, new_latin) = students::check_name(new_ar.as_deref(), new_latin.as_deref()).map_err(|_| UpdateError::NameMissing)?;
+    let new_ar = changes
+        .name_ar
+        .clone()
+        .unwrap_or_else(|| current.name_ar.clone());
+    let new_latin = changes
+        .name_latin
+        .clone()
+        .unwrap_or_else(|| current.name_latin.clone());
+    let (new_ar, new_latin) = students::check_name(new_ar.as_deref(), new_latin.as_deref())
+        .map_err(|_| UpdateError::NameMissing)?;
     if new_ar != current.name_ar {
         changed.push("name_ar");
         event = event.change("name_ar", json!(current.name_ar), json!(new_ar));
@@ -1254,11 +1452,22 @@ pub async fn update(
         changed.push("sex");
         event = event.change("sex", json!(current.sex.as_str()), json!(sex.as_str()));
     }
-    if let Some(dob) = changes.date_of_birth.filter(|d| *d != current.date_of_birth) {
+    if let Some(dob) = changes
+        .date_of_birth
+        .filter(|d| *d != current.date_of_birth)
+    {
         changed.push("date_of_birth");
-        event = event.change("date_of_birth", json!(current.date_of_birth.to_string()), json!(dob.to_string()));
+        event = event.change(
+            "date_of_birth",
+            json!(current.date_of_birth.to_string()),
+            json!(dob.to_string()),
+        );
     }
-    if let Some(number) = changes.school_number.as_deref().filter(|n| *n != current.school_number) {
+    if let Some(number) = changes
+        .school_number
+        .as_deref()
+        .filter(|n| *n != current.school_number)
+    {
         let taken = tx
             .query_typed(
                 "SELECT 1 FROM public.students WHERE school_id = (SELECT app.current_school_id()) AND school_number = $1 AND id <> $2",
@@ -1271,7 +1480,9 @@ pub async fn update(
         changed.push("school_number");
         event = event.change("school_number", json!(current.school_number), json!(number));
     }
-    let adult_change = changes.adult_learner.filter(|a| *a != current.adult_learner);
+    let adult_change = changes
+        .adult_learner
+        .filter(|a| *a != current.adult_learner);
     if let Some(adult) = adult_change {
         changed.push("adult_learner");
         event = event.change("adult_learner", json!(current.adult_learner), json!(adult));
@@ -1280,7 +1491,9 @@ pub async fn update(
         return Ok(Updated { changed });
     }
 
-    let more_than_a_name = changed.iter().any(|f| *f != "name_ar" && *f != "name_latin");
+    let more_than_a_name = changed
+        .iter()
+        .any(|f| *f != "name_ar" && *f != "name_latin");
     let reason = reason.map(str::trim).filter(|r| !r.is_empty());
     if more_than_a_name && reason.is_none_or(|r| r.chars().count() < 3) {
         return Err(UpdateError::ReasonRequired);
@@ -1290,11 +1503,20 @@ pub async fn update(
     }
 
     if changed.contains(&"name_ar") || changed.contains(&"name_latin") {
-        crate::persons::update_person_names(tx, current.person_id, new_ar.as_deref(), new_latin.as_deref()).await?;
+        crate::persons::update_person_names(
+            tx,
+            current.person_id,
+            new_ar.as_deref(),
+            new_latin.as_deref(),
+        )
+        .await?;
     }
     let sex = changes.sex.unwrap_or(current.sex).as_str();
     let dob = changes.date_of_birth.unwrap_or(current.date_of_birth);
-    let number = changes.school_number.clone().unwrap_or_else(|| current.school_number.clone());
+    let number = changes
+        .school_number
+        .clone()
+        .unwrap_or_else(|| current.school_number.clone());
     let adult = changes.adult_learner.unwrap_or(current.adult_learner);
     let done = tx
         .execute_typed(
@@ -1349,7 +1571,13 @@ async fn ensure_self_link(
                 &[(&id, Type::UUID), (&actor.school_id, Type::UUID), (&person_id, Type::UUID), (&actor.membership_id, Type::UUID)],
             )
             .await?;
-            events.push(AuditEvent::new(actions::GUARDIAN_CREATED, "guardian", id).change("self", Value::Null, json!(true)));
+            events.push(
+                AuditEvent::new(actions::GUARDIAN_CREATED, "guardian", id).change(
+                    "self",
+                    Value::Null,
+                    json!(true),
+                ),
+            );
             id
         }
     };
@@ -1379,7 +1607,11 @@ async fn ensure_self_link(
 }
 
 /// How many current links a student has on `on` (the guardian-required rule's input).
-pub async fn current_guardian_count(tx: &impl GenericClient, student_id: Uuid, on: NaiveDate) -> Result<usize> {
+pub async fn current_guardian_count(
+    tx: &impl GenericClient,
+    student_id: Uuid,
+    on: NaiveDate,
+) -> Result<usize> {
     let rows = tx
         .query_typed(
             "SELECT count(*) FROM public.guardian_links l \
@@ -1406,7 +1638,10 @@ pub struct EnrolmentPeriod {
 }
 
 /// The enrolment periods of a student, newest first.
-pub async fn enrolment_periods(tx: &impl GenericClient, student_id: Uuid) -> Result<Vec<EnrolmentPeriod>> {
+pub async fn enrolment_periods(
+    tx: &impl GenericClient,
+    student_id: Uuid,
+) -> Result<Vec<EnrolmentPeriod>> {
     let rows = tx
         .query_typed(
             "SELECT started_on, ended_on, end_status::text FROM public.student_enrolment_periods \
@@ -1421,7 +1656,10 @@ pub async fn enrolment_periods(tx: &impl GenericClient, student_id: Uuid) -> Res
                 started_on: r.try_get(0)?,
                 ended_on: r.try_get(1)?,
                 end_status: match end {
-                    Some(text) => Some(StudentStatus::parse(&text).ok_or_else(|| Error::Data(format!("unknown status `{text}`")))?),
+                    Some(text) => Some(
+                        StudentStatus::parse(&text)
+                            .ok_or_else(|| Error::Data(format!("unknown status `{text}`")))?,
+                    ),
                     None => None,
                 },
             })
@@ -1465,13 +1703,19 @@ impl HistoryCursor {
     pub fn decode(text: &str) -> Option<HistoryCursor> {
         let (micros, id) = text.split_once('.')?;
         let at = DateTime::<Utc>::from_timestamp_micros(micros.parse().ok()?)?;
-        Some(HistoryCursor { at, id: Uuid::parse_str(id).ok()? })
+        Some(HistoryCursor {
+            at,
+            id: Uuid::parse_str(id).ok()?,
+        })
     }
 }
 
 impl HistoryEvent {
     pub fn cursor(&self) -> HistoryCursor {
-        HistoryCursor { at: self.occurred_at, id: self.id }
+        HistoryCursor {
+            at: self.occurred_at,
+            id: self.id,
+        }
     }
 }
 
@@ -1658,7 +1902,12 @@ pub struct DuplicatePage {
 /// Computes the pairs not yet reviewed (`distinct` or `duplicate_archived` pairs are left out), in
 /// the order of the ids, `limit` at a time after `after`. At least one of the two must be current
 /// (an applicant or enrolled): two archived records are not work. Nothing is stored.
-pub async fn duplicate_pairs(tx: &impl GenericClient, after: Option<(Uuid, Uuid)>, limit: i64, on: NaiveDate) -> Result<DuplicatePage> {
+pub async fn duplicate_pairs(
+    tx: &impl GenericClient,
+    after: Option<(Uuid, Uuid)>,
+    limit: i64,
+    on: NaiveDate,
+) -> Result<DuplicatePage> {
     let (after_a, after_b) = match after {
         Some((a, b)) => (Some(a), Some(b)),
         None => (None, None),
@@ -1680,7 +1929,10 @@ pub async fn duplicate_pairs(tx: &impl GenericClient, after: Option<(Uuid, Uuid)
             &[(&after_a, Type::UUID), (&after_b, Type::UUID), (&(limit + 1), Type::INT8)],
         )
         .await?;
-    let mut pairs: Vec<(Uuid, Uuid, bool)> = rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?))).collect::<Result<_>>()?;
+    let mut pairs: Vec<(Uuid, Uuid, bool)> = rows
+        .iter()
+        .map(|r| Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?)))
+        .collect::<Result<_>>()?;
     let next = if i64::try_from(pairs.len()).unwrap_or(i64::MAX) > limit {
         pairs.truncate(usize::try_from(limit).unwrap_or(0));
         pairs.last().map(|(a, b, _)| (*a, *b))
@@ -1689,15 +1941,35 @@ pub async fn duplicate_pairs(tx: &impl GenericClient, after: Option<(Uuid, Uuid)
     };
     let ids: Vec<Uuid> = pairs.iter().flat_map(|(a, b, _)| [*a, *b]).collect();
     let sides = sides_of(tx, &ids, on).await?;
-    let take = |id: Uuid| sides.iter().find(|s| s.student_id == id).cloned().ok_or_else(|| Error::Data("a student of a pair vanished".into()));
+    let take = |id: Uuid| {
+        sides
+            .iter()
+            .find(|s| s.student_id == id)
+            .cloned()
+            .ok_or_else(|| Error::Data("a student of a pair vanished".into()))
+    };
     let items = pairs
         .iter()
-        .map(|(a, b, exact)| Ok(DuplicatePair { a: take(*a)?, b: take(*b)?, basis: if *exact { "name_dob" } else { "similar_name_dob" } }))
+        .map(|(a, b, exact)| {
+            Ok(DuplicatePair {
+                a: take(*a)?,
+                b: take(*b)?,
+                basis: if *exact {
+                    "name_dob"
+                } else {
+                    "similar_name_dob"
+                },
+            })
+        })
         .collect::<Result<_>>()?;
     Ok(DuplicatePage { items, next })
 }
 
-async fn sides_of(tx: &impl GenericClient, ids: &[Uuid], on: NaiveDate) -> Result<Vec<DuplicateSide>> {
+async fn sides_of(
+    tx: &impl GenericClient,
+    ids: &[Uuid],
+    on: NaiveDate,
+) -> Result<Vec<DuplicateSide>> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -1719,7 +1991,8 @@ async fn sides_of(tx: &impl GenericClient, ids: &[Uuid], on: NaiveDate) -> Resul
                 school_number: r.try_get(1)?,
                 name_ar: r.try_get(2)?,
                 name_latin: r.try_get(3)?,
-                status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+                status: StudentStatus::parse(&status)
+                    .ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
                 sex: Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))?,
                 date_of_birth: r.try_get(6)?,
                 guardians: Vec::new(),
@@ -1741,7 +2014,8 @@ async fn sides_of(tx: &impl GenericClient, ids: &[Uuid], on: NaiveDate) -> Resul
     for r in &guardians {
         let student: Uuid = r.try_get(0)?;
         if let Some(side) = sides.iter_mut().find(|s| s.student_id == student) {
-            side.guardians.push((r.try_get(1)?, r.try_get(2)?, r.try_get(3)?));
+            side.guardians
+                .push((r.try_get(1)?, r.try_get(2)?, r.try_get(3)?));
         }
     }
     Ok(sides)
@@ -1837,7 +2111,11 @@ pub async fn resolve_pair(
         return Err(DuplicateError::AlreadyReviewed);
     }
     let exact: bool = rows[0].try_get(2)?;
-    let basis = if exact { "name_dob" } else { "similar_name_dob" };
+    let basis = if exact {
+        "name_dob"
+    } else {
+        "similar_name_dob"
+    };
 
     let (status_text, archived_id) = match resolution {
         Resolution::Distinct => ("distinct", None),
@@ -1847,7 +2125,8 @@ pub async fn resolve_pair(
                 .find(|r| r.try_get::<_, Uuid>(0).is_ok_and(|id| id == archive))
                 .ok_or(DuplicateError::NotFound)?
                 .try_get(1)?;
-            let current = StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?;
+            let current = StudentStatus::parse(&status)
+                .ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?;
             if !current.is_archived() {
                 crate::status::change_status(
                     tx,
@@ -1889,7 +2168,11 @@ pub async fn resolve_pair(
         .change("student_b_id", Value::Null, json!(b.to_string()))
         .change("resolution", Value::Null, json!(status_text));
     if let Some(archived) = archived_id {
-        event = event.change("archived_student_id", Value::Null, json!(archived.to_string()));
+        event = event.change(
+            "archived_student_id",
+            Value::Null,
+            json!(archived.to_string()),
+        );
     }
     audit(tx, actor, request_id, &event).await?;
     Ok(id)
@@ -1904,7 +2187,13 @@ mod tests {
         let mut f = Findings::default();
         assert!(f.is_empty());
         assert!(f.needs().is_empty());
-        f.phones.push(PhoneMatch { guardian_id: Uuid::nil(), person_id: Uuid::nil(), identity_verified: false, name_ar: None, name_latin: None });
+        f.phones.push(PhoneMatch {
+            guardian_id: Uuid::nil(),
+            person_id: Uuid::nil(),
+            identity_verified: false,
+            name_ar: None,
+            name_latin: None,
+        });
         assert_eq!(f.needs(), ["shared_phone"]);
         f.duplicates.push(StudentMatch {
             student_id: Uuid::nil(),
@@ -1923,7 +2212,9 @@ mod tests {
     fn an_unused_document_stays_none() {
         assert_eq!(opt_doc(&None), None);
         assert_eq!(
-            opt_doc(&Some(DeskVerification { document: domain::students::VerificationDocument::FamilyBooklet })),
+            opt_doc(&Some(DeskVerification {
+                document: domain::students::VerificationDocument::FamilyBooklet
+            })),
             Some("family_booklet".to_string())
         );
     }

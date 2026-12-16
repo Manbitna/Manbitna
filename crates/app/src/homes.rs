@@ -18,26 +18,72 @@ pub struct SectionDef {
 }
 
 const fn section(id: &'static str, title_key: &'static str, empty_key: &'static str) -> SectionDef {
-    SectionDef { id, title_key, empty_key }
+    SectionDef {
+        id,
+        title_key,
+        empty_key,
+    }
 }
 
-const TODAYS_GROUPS: SectionDef = section("todays_groups", "section-todays-groups", "empty-todays-groups");
-const UNCOVERED: SectionDef = section("uncovered_sessions", "section-uncovered-sessions", "empty-uncovered-sessions");
-const MISSING_REGISTERS: SectionDef = section("missing_registers", "section-missing-registers", "empty-missing-registers");
+const TODAYS_GROUPS: SectionDef = section(
+    "todays_groups",
+    "section-todays-groups",
+    "empty-todays-groups",
+);
+const UNCOVERED: SectionDef = section(
+    "uncovered_sessions",
+    "section-uncovered-sessions",
+    "empty-uncovered-sessions",
+);
+const MISSING_REGISTERS: SectionDef = section(
+    "missing_registers",
+    "section-missing-registers",
+    "empty-missing-registers",
+);
 const NOTICES: SectionDef = section("notices", "section-notices", "empty-notices");
-const BALANCES: SectionDef = section("balances", "section-authorised-balances", "empty-authorised-balances");
-const ENROLMENT: SectionDef = section("enrolment_queue", "section-enrolment-queue", "empty-enrolment-queue");
+const BALANCES: SectionDef = section(
+    "balances",
+    "section-authorised-balances",
+    "empty-authorised-balances",
+);
+const ENROLMENT: SectionDef = section(
+    "enrolment_queue",
+    "section-enrolment-queue",
+    "empty-enrolment-queue",
+);
 const TIMETABLE: SectionDef = section("timetable", "section-timetable", "empty-timetable");
 const COVER_DESK: SectionDef = section("cover_desk", "section-cover-desk", "empty-cover-desk");
-const REGISTERS_DUE: SectionDef = section("registers_due", "section-registers-due", "empty-registers-due");
-const OFFICE_INBOX: SectionDef = section("office_inbox", "section-office-inbox", "empty-office-inbox");
-const NEXT_SESSION: SectionDef = section("next_session", "section-next-session", "empty-next-session");
-const TODAYS_CLASSES: SectionDef = section("todays_classes", "section-todays-classes", "empty-todays-classes");
-const MY_ATTENDANCE: SectionDef = section("my_attendance", "section-my-attendance", "empty-my-attendance");
+const REGISTERS_DUE: SectionDef = section(
+    "registers_due",
+    "section-registers-due",
+    "empty-registers-due",
+);
+const OFFICE_INBOX: SectionDef =
+    section("office_inbox", "section-office-inbox", "empty-office-inbox");
+const NEXT_SESSION: SectionDef =
+    section("next_session", "section-next-session", "empty-next-session");
+const TODAYS_CLASSES: SectionDef = section(
+    "todays_classes",
+    "section-todays-classes",
+    "empty-todays-classes",
+);
+const MY_ATTENDANCE: SectionDef = section(
+    "my_attendance",
+    "section-my-attendance",
+    "empty-my-attendance",
+);
 const CHILDREN: SectionDef = section("children", "section-child-chooser", "empty-child-chooser");
-const DUE_INSTALMENTS: SectionDef = section("due_instalments", "section-due-instalments", "empty-due-instalments");
+const DUE_INSTALMENTS: SectionDef = section(
+    "due_instalments",
+    "section-due-instalments",
+    "empty-due-instalments",
+);
 const RECEIPTS: SectionDef = section("receipts", "section-receipts", "empty-receipts");
-const OPEN_PAY_RECORDS: SectionDef = section("open_pay_records", "section-open-pay-records", "empty-open-pay-records");
+const OPEN_PAY_RECORDS: SectionDef = section(
+    "open_pay_records",
+    "section-open-pay-records",
+    "empty-open-pay-records",
+);
 
 /// The sections of `role`'s home for a membership holding `permissions`, in order.
 ///
@@ -56,7 +102,13 @@ pub fn sections(role: Role, permissions: &[Permission]) -> Vec<SectionDef> {
             }
             list
         }
-        Role::Administrator => vec![ENROLMENT, TIMETABLE, COVER_DESK, REGISTERS_DUE, OFFICE_INBOX],
+        Role::Administrator => vec![
+            ENROLMENT,
+            TIMETABLE,
+            COVER_DESK,
+            REGISTERS_DUE,
+            OFFICE_INBOX,
+        ],
         Role::Teacher => vec![NEXT_SESSION, REGISTERS_DUE, NOTICES],
         Role::Student => vec![TODAYS_CLASSES, NOTICES, MY_ATTENDANCE],
         Role::Guardian => vec![CHILDREN],
@@ -87,10 +139,18 @@ pub struct AreaDef {
     pub path: &'static str,
 }
 
-pub const TUITION_AREA: AreaDef =
-    AreaDef { id: "tuition", title_key: "area-tuition-title", empty_key: "area-tuition-empty", path: "finance/tuition" };
-pub const PAY_AREA: AreaDef =
-    AreaDef { id: "pay", title_key: "area-pay-title", empty_key: "area-pay-empty", path: "finance/pay" };
+pub const TUITION_AREA: AreaDef = AreaDef {
+    id: "tuition",
+    title_key: "area-tuition-title",
+    empty_key: "area-tuition-empty",
+    path: "finance/tuition",
+};
+pub const PAY_AREA: AreaDef = AreaDef {
+    id: "pay",
+    title_key: "area-pay-title",
+    empty_key: "area-pay-empty",
+    path: "finance/pay",
+};
 
 /// The sensitive areas of `role`'s home for a membership holding `permissions`: tuition needs
 /// `tuition`, teacher pay needs `salary_visibility`, and only a role that can ever reach finance has
@@ -122,43 +182,92 @@ mod tests {
     fn each_role_has_its_sections_in_order() {
         assert_eq!(
             ids(Role::Director, &[]),
-            ["todays_groups", "uncovered_sessions", "missing_registers", "notices"]
+            [
+                "todays_groups",
+                "uncovered_sessions",
+                "missing_registers",
+                "notices"
+            ]
         );
         assert_eq!(
             ids(Role::Director, &[Permission::Tuition]),
-            ["todays_groups", "uncovered_sessions", "missing_registers", "notices", "balances"]
+            [
+                "todays_groups",
+                "uncovered_sessions",
+                "missing_registers",
+                "notices",
+                "balances"
+            ]
         );
         assert_eq!(
             ids(Role::Administrator, &[]),
-            ["enrolment_queue", "timetable", "cover_desk", "registers_due", "office_inbox"]
+            [
+                "enrolment_queue",
+                "timetable",
+                "cover_desk",
+                "registers_due",
+                "office_inbox"
+            ]
         );
         assert_eq!(
             ids(Role::Teacher, &[Permission::CoverAnnouncements]),
             ["next_session", "registers_due", "notices"]
         );
-        assert_eq!(ids(Role::Student, &[]), ["todays_classes", "notices", "my_attendance"]);
+        assert_eq!(
+            ids(Role::Student, &[]),
+            ["todays_classes", "notices", "my_attendance"]
+        );
         assert_eq!(ids(Role::Guardian, &[]), ["children"]);
     }
 
     #[test]
     fn the_finance_officer_sees_only_what_a_grant_allows() {
         assert!(ids(Role::FinanceOfficer, &[]).is_empty());
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["due_instalments", "receipts"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["open_pay_records"]);
         assert_eq!(
-            ids(Role::FinanceOfficer, &[Permission::Tuition, Permission::SalaryVisibility]),
+            ids(Role::FinanceOfficer, &[Permission::Tuition]),
+            ["due_instalments", "receipts"]
+        );
+        assert_eq!(
+            ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]),
+            ["open_pay_records"]
+        );
+        assert_eq!(
+            ids(
+                Role::FinanceOfficer,
+                &[Permission::Tuition, Permission::SalaryVisibility]
+            ),
             ["due_instalments", "receipts", "open_pay_records"]
         );
     }
 
     #[test]
     fn the_areas_follow_the_grants_and_never_open_with_another() {
-        let ids = |role, grants: &[Permission]| areas(role, grants).iter().map(|a| a.id).collect::<Vec<_>>();
-        assert!(ids(Role::Director, &[Permission::ManageRoles, Permission::ContactVisibility]).is_empty());
+        let ids = |role, grants: &[Permission]| {
+            areas(role, grants).iter().map(|a| a.id).collect::<Vec<_>>()
+        };
+        assert!(
+            ids(
+                Role::Director,
+                &[Permission::ManageRoles, Permission::ContactVisibility]
+            )
+            .is_empty()
+        );
         assert_eq!(ids(Role::Director, &[Permission::Tuition]), ["tuition"]);
-        assert_eq!(ids(Role::Administrator, &[Permission::Tuition]), ["tuition"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["pay"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition, Permission::SalaryVisibility]), ["tuition", "pay"]);
+        assert_eq!(
+            ids(Role::Administrator, &[Permission::Tuition]),
+            ["tuition"]
+        );
+        assert_eq!(
+            ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]),
+            ["pay"]
+        );
+        assert_eq!(
+            ids(
+                Role::FinanceOfficer,
+                &[Permission::Tuition, Permission::SalaryVisibility]
+            ),
+            ["tuition", "pay"]
+        );
         for role in [Role::Teacher, Role::Student, Role::Guardian] {
             assert!(ids(role, &Permission::ALL).is_empty(), "{role:?}");
         }
@@ -446,7 +555,14 @@ pub struct DecisionRow {
 /// registers, then what waits (FR-045). A row with a zero count is not built.
 pub fn decision_rows(home: &OfficeHome, access: OfficeAccess) -> Vec<DecisionRow> {
     let mut rows = Vec::new();
-    let mut push = |id, count, late| rows.push(DecisionRow { id, count, late, primary: false });
+    let mut push = |id, count, late| {
+        rows.push(DecisionRow {
+            id,
+            count,
+            late,
+            primary: false,
+        })
+    };
     if access.cover && home.uncovered > 0 {
         push("uncovered", home.uncovered, true);
     }
@@ -466,7 +582,11 @@ pub fn decision_rows(home: &OfficeHome, access: OfficeAccess) -> Vec<DecisionRow
 /// not opened the latest live notice, `contracts` while one ends inside the window.
 pub fn info_ids(home: &OfficeHome, access: OfficeAccess) -> Vec<&'static str> {
     let mut ids = Vec::new();
-    if home.reach.as_ref().is_some_and(|r| access.inbox && !r.archived && r.families > r.opened) {
+    if home
+        .reach
+        .as_ref()
+        .is_some_and(|r| access.inbox && !r.archived && r.families > r.opened)
+    {
         ids.push("notice");
     }
     if access.staff && !home.contracts.is_empty() {
@@ -477,7 +597,11 @@ pub fn info_ids(home: &OfficeHome, access: OfficeAccess) -> Vec<&'static str> {
 
 /// The short word of a mark (حاضر، غائب، متأخر، بعذر).
 pub fn mark_word(tr: Translator, kind: &str) -> String {
-    if kind == "excused" { tr.t("mark-excused-short") } else { tr.t(&format!("mark-{kind}")) }
+    if kind == "excused" {
+        tr.t("mark-excused-short")
+    } else {
+        tr.t(&format!("mark-{kind}"))
+    }
 }
 
 fn hhmm(fmt: &SchoolFormat, t: &str) -> String {
@@ -530,11 +654,20 @@ pub fn office_view(
     let n = |v: i64| fmt.digits(&v.to_string());
     let local = fmt.local(now);
     // "Good morning" holds through the school's midday (012 T080).
-    let greeting_key = if local.hour() < 14 { "home-greeting-morning" } else { "home-greeting-evening" };
+    let greeting_key = if local.hour() < 14 {
+        "home-greeting-morning"
+    } else {
+        "home-greeting-evening"
+    };
     let weekday = tr.t(&format!("weekday-{}", today.weekday().number_from_monday()));
     let mut actions = Vec::new();
     if access.inbox {
-        actions.push(BandAction { label: tr.t("home-action-new-notice"), icon: "pencil", href: format!("{root}/inbox/drafts"), variant: "secondary" });
+        actions.push(BandAction {
+            label: tr.t("home-action-new-notice"),
+            icon: "pencil",
+            href: format!("{root}/inbox/drafts"),
+            variant: "secondary",
+        });
     }
 
     // Only rows with something to do (FR-045), in `decision_rows` order. Notice reach and contracts
@@ -549,8 +682,15 @@ pub fn office_view(
                 detail: home.first_uncovered.as_ref().map_or_else(
                     || tr.t("home-decision-uncovered-some"),
                     |s| {
-                        let time = format!("\u{2066}{}–{}\u{2069}", hhmm(fmt, &s.start), hhmm(fmt, &s.end));
-                        tr.t_args("home-decision-uncovered-first", &Args::new().str("group", s.group.clone()).str("time", time))
+                        let time = format!(
+                            "\u{2066}{}–{}\u{2069}",
+                            hhmm(fmt, &s.start),
+                            hhmm(fmt, &s.end)
+                        );
+                        tr.t_args(
+                            "home-decision-uncovered-first",
+                            &Args::new().str("group", s.group.clone()).str("time", time),
+                        )
                     },
                 ),
                 action_label: tr.t("home-decision-uncovered-action"),
@@ -561,10 +701,22 @@ pub fn office_view(
                 let detail = home.oldest_outstanding.as_ref().map(|o| {
                     tr.t_args(
                         "home-decision-registers-oldest",
-                        &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
+                        &Args::new()
+                            .str("group", o.group.clone())
+                            .str("date", fmt.date(o.date))
+                            .str(
+                                "time",
+                                format!(
+                                    "\u{2066}{}\u{2069}",
+                                    fmt.digits(&format!("{}–{}", o.start, o.end))
+                                ),
+                            ),
                     )
                 });
-                let remind = home.oldest_outstanding.as_ref().map(|o| format!("{root}/sessions/{}/register/remind", o.session_id));
+                let remind = home
+                    .oldest_outstanding
+                    .as_ref()
+                    .map(|o| format!("{root}/sessions/{}/register/remind", o.session_id));
                 Decision {
                     id: "registers",
                     remind_href: remind.unwrap_or_default(),
@@ -584,9 +736,18 @@ pub fn office_view(
                 id: "enrolment",
                 tone: "school",
                 title: tr.t("home-decision-enrolment"),
-                detail: names_and_more(&home.applicant_names, home.applicants, " · ", "home-and-more-people", tr),
+                detail: names_and_more(
+                    &home.applicant_names,
+                    home.applicants,
+                    " · ",
+                    "home-and-more-people",
+                    tr,
+                ),
                 flag: if home.applicants_unverified > 0 {
-                    tr.t_args("home-decision-enrolment-unverified", &Args::new().num("count", home.applicants_unverified))
+                    tr.t_args(
+                        "home-decision-enrolment-unverified",
+                        &Args::new().num("count", home.applicants_unverified),
+                    )
                 } else {
                     String::new()
                 },
@@ -600,30 +761,54 @@ pub fn office_view(
         decisions.push(d);
     }
     let decisions_shown = access.decisions_shown();
-    let calm = if decisions_shown && decisions.is_empty() { tr.t("home-decisions-calm") } else { String::new() };
+    let calm = if decisions_shown && decisions.is_empty() {
+        tr.t("home-decisions-calm")
+    } else {
+        String::new()
+    };
 
     let mut info = Vec::new();
-    if let Some(r) = home.reach.as_ref().filter(|r| access.inbox && !r.archived && r.families > r.opened) {
+    if let Some(r) = home
+        .reach
+        .as_ref()
+        .filter(|r| access.inbox && !r.archived && r.families > r.opened)
+    {
         info.push(InfoLine {
             id: "notice",
             text: format!(
                 "{}: {} · {}",
                 tr.t("home-decision-notice"),
                 n(r.families - r.opened),
-                tr.t_args("home-notice-read", &Args::new().num("opened", r.opened).num("families", r.families))
+                tr.t_args(
+                    "home-notice-read",
+                    &Args::new()
+                        .num("opened", r.opened)
+                        .num("families", r.families)
+                )
             ),
             action_label: tr.t("home-decision-notice-action"),
             action_href: format!("{root}/inbox/notices/{}/recipients", r.notice_id),
         });
     }
     if let Some(c) = home.contracts.first().filter(|_| access.staff) {
-        let first = tr.t_args("home-info-contract", &Args::new().str("name", c.name.clone()).str("date", fmt.date(c.ends_on)));
+        let first = tr.t_args(
+            "home-info-contract",
+            &Args::new()
+                .str("name", c.name.clone())
+                .str("date", fmt.date(c.ends_on)),
+        );
         info.push(InfoLine {
             id: "contracts",
             text: format!(
                 "{}: {}",
                 tr.t("home-decision-contracts"),
-                names_and_more(&[first], home.contracts_total, " · ", "home-and-more-people", tr)
+                names_and_more(
+                    &[first],
+                    home.contracts_total,
+                    " · ",
+                    "home-and-more-people",
+                    tr
+                )
             ),
             action_label: tr.t("home-decision-contracts-action"),
             action_href: format!("{root}/office/staff"),
@@ -633,28 +818,72 @@ pub fn office_view(
     let m = &home.marks;
     let marks = access.registers.then(|| MarksBlock {
         present: n(m.present),
-        of_expected: tr.t_args("home-marks-of", &Args::new().num("expected", m.expected.max(m.marked()))),
+        of_expected: tr.t_args(
+            "home-marks-of",
+            &Args::new().num("expected", m.expected.max(m.marked())),
+        ),
         total: m.expected.max(m.marked()).max(1),
-        bar: segments(&[("present", m.present), ("late", m.late), ("absent", m.absent), ("excused", m.excused)]),
-        chips: [("present", m.present), ("late", m.late), ("absent", m.absent), ("excused", m.excused)]
-            .into_iter()
-            .map(|(k, v)| Stat { kind: k.into(), label: mark_word(tr, k), value: n(v) })
-            .collect(),
+        bar: segments(&[
+            ("present", m.present),
+            ("late", m.late),
+            ("absent", m.absent),
+            ("excused", m.excused),
+        ]),
+        chips: [
+            ("present", m.present),
+            ("late", m.late),
+            ("absent", m.absent),
+            ("excused", m.excused),
+        ]
+        .into_iter()
+        .map(|(k, v)| Stat {
+            kind: k.into(),
+            label: mark_word(tr, k),
+            value: n(v),
+        })
+        .collect(),
         foot: tr.t_args("home-marks-unexcused", &Args::new().num("count", m.absent)),
         details_href: format!("{root}/office/today"),
         absent_label: tr.t("home-marks-absent-list"),
         absent_href: format!("{root}/attendance/absent"),
-        empty: if m.marked() == 0 { tr.t("home-marks-empty") } else { String::new() },
-        expected: if m.expected > 0 { n(m.expected) } else { String::new() },
+        empty: if m.marked() == 0 {
+            tr.t("home-marks-empty")
+        } else {
+            String::new()
+        },
+        expected: if m.expected > 0 {
+            n(m.expected)
+        } else {
+            String::new()
+        },
         expected_label: tr.t("home-marks-expected"),
-        hint: if m.expected > 0 { tr.t("home-marks-hint") } else { String::new() },
+        hint: if m.expected > 0 {
+            tr.t("home-marks-hint")
+        } else {
+            String::new()
+        },
     });
 
     let timeline = access.groups.then(|| Timeline {
-        done: if home.done > 0 { tr.t_args("home-timeline-done", &Args::new().num("count", home.done)) } else { String::new() },
+        done: if home.done > 0 {
+            tr.t_args("home-timeline-done", &Args::new().num("count", home.done))
+        } else {
+            String::new()
+        },
         done_detail: {
-            let shown: Vec<String> = home.done_groups.iter().take(DONE_GROUPS_SHOWN).cloned().collect();
-            names_and_more(&shown, home.done_groups.len() as i64, "، ", "home-and-more-groups", tr)
+            let shown: Vec<String> = home
+                .done_groups
+                .iter()
+                .take(DONE_GROUPS_SHOWN)
+                .cloned()
+                .collect();
+            names_and_more(
+                &shown,
+                home.done_groups.len() as i64,
+                "، ",
+                "home-and-more-groups",
+                tr,
+            )
         },
         now: tr.t_args("home-now", &Args::new().str("time", fmt.time(now))),
         rows: home
@@ -662,12 +891,23 @@ pub fn office_view(
             .iter()
             .map(|s| TimelineRow {
                 time: format!("{}–{}", hhmm(fmt, &s.start), hhmm(fmt, &s.end)),
-                href: crate::page::with_return(&format!("{root}/sessions/{}/register", s.id), &format!("{root}/")),
+                href: crate::page::with_return(
+                    &format!("{root}/sessions/{}/register", s.id),
+                    &format!("{root}/"),
+                ),
                 title: s.group.clone(),
-                detail: [s.room.clone(), s.teacher.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · "),
+                detail: [s.room.clone(), s.teacher.clone()]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" · "),
             })
             .collect(),
-        empty: if home.upcoming.is_empty() { tr.t("home-timeline-empty") } else { String::new() },
+        empty: if home.upcoming.is_empty() {
+            tr.t("home-timeline-empty")
+        } else {
+            String::new()
+        },
         // One pattern for "see all" links (FR-051): "all …", with the count when rows are left out.
         more: if home.upcoming_total > home.upcoming.len() as i64 {
             format!("{} ({})", tr.t("home-open-today"), n(home.upcoming_total))
@@ -680,7 +920,10 @@ pub fn office_view(
     let groups = (access.groups && home.groups_total > 0).then(|| Tiles {
         // The count and "view all (N)" only say something when tiles are left out (F8).
         count: if home.groups_total > home.groups.len() as i64 {
-            tr.t_args("home-groups-count", &Args::new().num("count", home.groups_total))
+            tr.t_args(
+                "home-groups-count",
+                &Args::new().num("count", home.groups_total),
+            )
         } else {
             String::new()
         },
@@ -692,7 +935,11 @@ pub fn office_view(
                 Tile {
                     label: g.label.clone(),
                     teacher: g.teacher.clone().unwrap_or_default(),
-                    ratio: if cap > 0 { fmt.digits(&format!("{}/{}", g.enrolled, cap)) } else { n(g.enrolled) },
+                    ratio: if cap > 0 {
+                        fmt.digits(&format!("{}/{}", g.enrolled, cap))
+                    } else {
+                        n(g.enrolled)
+                    },
                     enrolled: g.enrolled.min(cap.max(g.enrolled)),
                     capacity: cap.max(g.enrolled).max(1),
                     full: cap > 0 && g.enrolled >= cap,
@@ -703,7 +950,12 @@ pub fn office_view(
             .collect(),
         foot: tr.t_args(
             "home-groups-seats",
-            &Args::new().str("seats", fmt.digits(&format!("{}/{}", home.seats_taken, home.seats_total))).num("full", home.groups_full),
+            &Args::new()
+                .str(
+                    "seats",
+                    fmt.digits(&format!("{}/{}", home.seats_taken, home.seats_total)),
+                )
+                .num("full", home.groups_full),
         ),
         more: tr.t("home-open-groups"),
         href: format!("{root}/office/groups"),
@@ -719,18 +971,34 @@ pub fn office_view(
 
     let alert = (SHOW_OVERDUE_STRIP && access.registers).then(|| {
         if home.outstanding == 0 {
-            return HomeAlert { clear: true, text: tr.t("home-alert-clear"), ..HomeAlert::default() };
+            return HomeAlert {
+                clear: true,
+                text: tr.t("home-alert-clear"),
+                ..HomeAlert::default()
+            };
         }
         let (from, to) = crate::schedule::overdue_window(today);
         HomeAlert {
             clear: false,
-            title: tr.t_args("home-alert-registers", &Args::new().str("count", n(home.outstanding))),
+            title: tr.t_args(
+                "home-alert-registers",
+                &Args::new().str("count", n(home.outstanding)),
+            ),
             text: home.oldest_outstanding.as_ref().map_or_else(
                 || tr.t("home-alert-registers-text"),
                 |o| {
                     tr.t_args(
                         "home-decision-registers-oldest",
-                        &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
+                        &Args::new()
+                            .str("group", o.group.clone())
+                            .str("date", fmt.date(o.date))
+                            .str(
+                                "time",
+                                format!(
+                                    "\u{2066}{}\u{2069}",
+                                    fmt.digits(&format!("{}–{}", o.start, o.end))
+                                ),
+                            ),
                     )
                 },
             ),
@@ -745,21 +1013,32 @@ pub fn office_view(
             .map(|s| DayRow {
                 time: format!("{}–{}", hhmm(fmt, &s.start), hhmm(fmt, &s.end)),
                 group: s.group.clone(),
-                href: crate::page::with_return(&format!("{root}/sessions/{}/register", s.id), &format!("{root}/")),
+                href: crate::page::with_return(
+                    &format!("{root}/sessions/{}/register", s.id),
+                    &format!("{root}/"),
+                ),
                 teacher: s.teacher.clone().unwrap_or_default(),
             })
             .collect(),
         more_label: tr.t("home-open-details"),
         href: format!("{root}/office/today"),
         hint: tr.t("home-day-hint"),
-        empty: if home.day.is_empty() { tr.t("home-timeline-empty") } else { String::new() },
+        empty: if home.day.is_empty() {
+            tr.t("home-timeline-empty")
+        } else {
+            String::new()
+        },
     });
 
     OfficeHomeView {
         refresh_href: format!("{root}/"),
         date: format!("{weekday} {}", fmt.date(today)),
         greeting: tr.t_args(greeting_key, &Args::new().str("name", person.to_string())),
-        sub: format!("{weekday} {}\u{3000}\u{2022}\u{3000}{}", fmt.date(today), fmt.time(now)),
+        sub: format!(
+            "{weekday} {}\u{3000}\u{2022}\u{3000}{}",
+            fmt.date(today),
+            fmt.time(now)
+        ),
         now: tr.t_args("home-now", &Args::new().str("time", fmt.time(now))),
         actions,
         decisions_shown,
@@ -782,13 +1061,28 @@ pub fn office_view(
         quick: {
             let mut quick = Vec::new();
             if access.enrolment {
-                quick.push(QuickTask { label: tr.t("home-action-enrol"), hint: tr.t("home-quick-enrol-hint"), icon: "user-plus", href: format!("{root}/students/new") });
+                quick.push(QuickTask {
+                    label: tr.t("home-action-enrol"),
+                    hint: tr.t("home-quick-enrol-hint"),
+                    icon: "user-plus",
+                    href: format!("{root}/students/new"),
+                });
             }
             if access.groups {
-                quick.push(QuickTask { label: tr.t("home-quick-group"), hint: tr.t("home-quick-group-hint"), icon: "users", href: format!("{root}/office/groups") });
+                quick.push(QuickTask {
+                    label: tr.t("home-quick-group"),
+                    hint: tr.t("home-quick-group-hint"),
+                    icon: "users",
+                    href: format!("{root}/office/groups"),
+                });
             }
             if access.timetable {
-                quick.push(QuickTask { label: tr.t("home-quick-week"), hint: tr.t("home-quick-week-hint"), icon: "calendar-days", href: format!("{root}/office/timetables") });
+                quick.push(QuickTask {
+                    label: tr.t("home-quick-week"),
+                    hint: tr.t("home-quick-week-hint"),
+                    icon: "calendar-days",
+                    href: format!("{root}/office/timetables"),
+                });
             }
             quick
         },
@@ -805,10 +1099,20 @@ mod office_tests {
     fn a_capped_name_list_says_how_many_more() {
         let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
         let names = ["بلال".to_string(), "رياض".to_string()];
-        assert_eq!(names_and_more(&names, 2, " · ", "home-and-more-people", tr), "بلال · رياض");
+        assert_eq!(
+            names_and_more(&names, 2, " · ", "home-and-more-people", tr),
+            "بلال · رياض"
+        );
         let line = names_and_more(&names, 5, " · ", "home-and-more-people", tr);
-        assert!(line.starts_with("بلال · رياض · ") && line.contains('3'), "{line}");
-        assert_eq!(names_and_more(&[], 4, " · ", "home-and-more-people", tr), "", "no names, no tail");
+        assert!(
+            line.starts_with("بلال · رياض · ") && line.contains('3'),
+            "{line}"
+        );
+        assert_eq!(
+            names_and_more(&[], 4, " · ", "home-and-more-people", tr),
+            "",
+            "no names, no tail"
+        );
     }
 
     fn view(home: &OfficeHome) -> OfficeHomeView {
@@ -837,10 +1141,27 @@ mod office_tests {
             contact_email: None,
             contact_address: None,
         };
-        let access = OfficeAccess { registers: true, enrolment: true, cover: true, groups: true, staff: true, inbox: true, timetable: true };
+        let access = OfficeAccess {
+            registers: true,
+            enrolment: true,
+            cover: true,
+            groups: true,
+            staff: true,
+            inbox: true,
+            timetable: true,
+        };
         let today = school.today;
         let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
-        office_view(home, access, "نبيلة", "/s/x/director", today, now, &crate::render::SchoolFormat::new(&school, tr), tr)
+        office_view(
+            home,
+            access,
+            "نبيلة",
+            "/s/x/director",
+            today,
+            now,
+            &crate::render::SchoolFormat::new(&school, tr),
+            tr,
+        )
     }
 
     #[test]
@@ -849,12 +1170,19 @@ mod office_tests {
         let calm = view(&OfficeHome::default());
         assert!(calm.decisions_shown && calm.decisions.is_empty() && !calm.calm.is_empty());
         // Overdue first; the filled action only on the overdue row.
-        let busy = view(&OfficeHome { outstanding: 2, applicants: 3, ..OfficeHome::default() });
+        let busy = view(&OfficeHome {
+            outstanding: 2,
+            applicants: 3,
+            ..OfficeHome::default()
+        });
         let ids: Vec<_> = busy.decisions.iter().map(|d| (d.id, d.primary)).collect();
         assert_eq!(ids, [("registers", true), ("enrolment", false)]);
         assert!(busy.calm.is_empty());
         // Only applicants waiting: no row is overdue, so no action is filled.
-        let waiting = view(&OfficeHome { applicants: 1, ..OfficeHome::default() });
+        let waiting = view(&OfficeHome {
+            applicants: 1,
+            ..OfficeHome::default()
+        });
         assert!(waiting.decisions.iter().all(|d| !d.primary));
     }
 }

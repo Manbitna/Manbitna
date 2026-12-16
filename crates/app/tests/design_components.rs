@@ -26,7 +26,14 @@ fn on() -> Config {
     }
 }
 
-const GROUPS: [&str; 6] = ["attendance", "navigation", "content", "messages", "feedback", "document"];
+const GROUPS: [&str; 6] = [
+    "attendance",
+    "navigation",
+    "content",
+    "messages",
+    "feedback",
+    "document",
+];
 
 async fn page(group: &str) -> String {
     let (status, html) = get(on(), &format!("/design/components/{group}")).await;
@@ -80,8 +87,16 @@ async fn attendance_is_a_radio_group_with_shape_and_word_per_mark() {
         ("late", "#i-clock", "متأخر"),
         ("excused", "#i-circle-minus", "بعذر"),
     ] {
-        assert!(html.contains(&format!(r#"data-status="{status}""#)), "{status}");
-        assert!(html.contains(&format!(r##"<use href="{shape}"/></svg><span class="att-word">{word}</span>"##)), "{status}: shape then word");
+        assert!(
+            html.contains(&format!(r#"data-status="{status}""#)),
+            "{status}"
+        );
+        assert!(
+            html.contains(&format!(
+                r##"<use href="{shape}"/></svg><span class="att-word">{word}</span>"##
+            )),
+            "{status}: shape then word"
+        );
     }
     // Accessible name of the group, the disabled register and the bulk action.
     assert!(html.contains("<legend class=\"visually-hidden\">يوسف حداد، الحضور: غائب</legend>"));
@@ -107,7 +122,6 @@ async fn status_chips_always_carry_a_word_and_a_shape() {
         );
         assert!(html.contains(&want), "{kind}");
     }
-
 }
 
 #[test]
@@ -158,7 +172,10 @@ async fn banners_toast_region_and_sync_states() {
     assert!(html.contains(r#"role="alert""#));
     assert!(html.contains(r#"aria-live="polite""#));
     for state in ["saved_local", "sending", "sent", "failed"] {
-        assert!(html.contains(&format!(r#"data-state="{state}""#)), "{state}");
+        assert!(
+            html.contains(&format!(r#"data-state="{state}""#)),
+            "{state}"
+        );
     }
     assert!(html.contains("<dialog class=\"sheet\" id=\"sheet-demo\""));
 }
@@ -200,7 +217,11 @@ fn action_components_keep_legacy_calls_and_render_labelled_sheets() {
     .unwrap();
     assert!(html.contains(r##"href="#action" data-sheet-open aria-haspopup="dialog""##));
     assert!(html.contains("</svg><span>Add</span>"));
-    assert!(html.contains(r#"class="sheet action-sheet" id="action" aria-labelledby="action-title" open"#));
+    assert!(
+        html.contains(
+            r#"class="sheet action-sheet" id="action" aria-labelledby="action-title" open"#
+        )
+    );
     assert!(html.contains(r#"class="sheet" id="legacy" aria-labelledby="legacy-title">"#));
 }
 
@@ -230,7 +251,11 @@ async fn the_document_marks_the_reprint_and_isolates_numbers_in_their_digit_syst
     let html = page("document").await;
     // Two receipts: the Sidr original (A4, Western digits) and the Nour reprint (A5, Arabic-Indic).
     assert_eq!(html.matches(r#"<article class="doc""#).count(), 2);
-    assert_eq!(html.matches(r#"class="doc-reprint""#).count(), 1, "only the reprint is marked");
+    assert_eq!(
+        html.matches(r#"class="doc-reprint""#).count(),
+        1,
+        "only the reprint is marked"
+    );
     assert!(html.contains(r#"data-size="a4""#) && html.contains(r#"data-size="a5""#));
     assert!(html.contains(r#"<bdi class="ltr">R-2026-000142</bdi>"#));
     // Arabic-Indic digit groups carry the LRM of crates/arabic: "+٢١٣‎ ٥٥٥‎ ٠٤‎ ٠٥‎ ٠٦".

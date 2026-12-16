@@ -12,7 +12,9 @@ pub use report::*;
 
 use chrono::NaiveDate;
 use domain::attendance::Mark;
-use domain::progress::{Interval, Kind, Lesson, MAX_GROUP, MAX_REPETITIONS, Preference, Unit, ends, missed_day};
+use domain::progress::{
+    Interval, Kind, Lesson, MAX_GROUP, MAX_REPETITIONS, Preference, Unit, ends, missed_day,
+};
 use serde_json::{Value, json};
 use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
@@ -87,12 +89,24 @@ fn number(n: i32) -> u32 {
     u32::try_from(n).unwrap_or(0)
 }
 
-async fn current(tx: &impl GenericClient, students: &[Uuid], root: Option<Uuid>) -> Result<Vec<(Uuid, Entry)>> {
-    let rows = tx.query_typed(CURRENT, &[(&students, Type::UUID_ARRAY), (&root, Type::UUID)]).await?;
+async fn current(
+    tx: &impl GenericClient,
+    students: &[Uuid],
+    root: Option<Uuid>,
+) -> Result<Vec<(Uuid, Entry)>> {
+    let rows = tx
+        .query_typed(
+            CURRENT,
+            &[(&students, Type::UUID_ARRAY), (&root, Type::UUID)],
+        )
+        .await?;
     rows.iter()
         .map(|r| {
             let lesson = Lesson {
-                passage: Interval { from: number(r.try_get(1)?), to: number(r.try_get(2)?) },
+                passage: Interval {
+                    from: number(r.try_get(1)?),
+                    to: number(r.try_get(2)?),
+                },
                 taught_on: r.try_get(3)?,
                 kind: Kind::parse(r.try_get(4)?).unwrap_or(Kind::New),
                 mark: r.try_get::<_, Option<i32>>(5)?.map(number),
@@ -100,7 +114,12 @@ async fn current(tx: &impl GenericClient, students: &[Uuid], root: Option<Uuid>)
                 prompts: number(r.try_get(7)?),
                 target: number(r.try_get(8)?),
             };
-            let entry = Entry { root_id: r.try_get(0)?, lesson, corrected: r.try_get(9)?, done: number(r.try_get(10)?) };
+            let entry = Entry {
+                root_id: r.try_get(0)?,
+                lesson,
+                corrected: r.try_get(9)?,
+                done: number(r.try_get(10)?),
+            };
             Ok((r.try_get(11)?, entry))
         })
         .collect()
@@ -109,7 +128,11 @@ async fn current(tx: &impl GenericClient, students: &[Uuid], root: Option<Uuid>)
 /// Every current lesson of the pupil, newest first. One query: the list and the results both come from
 /// it.
 pub async fn lessons(tx: &impl GenericClient, student: Uuid) -> Result<Vec<Entry>> {
-    Ok(current(tx, &[student], None).await?.into_iter().map(|(_, e)| e).collect())
+    Ok(current(tx, &[student], None)
+        .await?
+        .into_iter()
+        .map(|(_, e)| e)
+        .collect())
 }
 
 /// The same for several pupils at once (the roster, one query), each with its pupil.
@@ -121,7 +144,12 @@ pub async fn lessons_of(tx: &impl GenericClient, students: &[Uuid]) -> Result<Ve
 /// `domain::progress::missed_day`). The rule is asked of every submitted mark of a day, and the day counts
 /// only once families can see all of them (004 FR-022). Cancelled sessions and unsubmitted registers are
 /// not in the view.
-pub async fn absences_of(tx: &impl GenericClient, students: &[Uuid], from: NaiveDate, to: NaiveDate) -> Result<Vec<(Uuid, NaiveDate, bool)>> {
+pub async fn absences_of(
+    tx: &impl GenericClient,
+    students: &[Uuid],
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<(Uuid, NaiveDate, bool)>> {
     let rows = tx
         .query_typed(
             // Only days with an absence at all can count; the rule itself is applied below.
@@ -136,7 +164,10 @@ pub async fn absences_of(tx: &impl GenericClient, students: &[Uuid], from: Naive
     let mut days = Vec::new();
     for r in &rows {
         let marks: Vec<String> = r.try_get(2)?;
-        let marks: Vec<Mark> = marks.iter().filter_map(|m| Mark::ALL.into_iter().find(|k| k.as_str() == m)).collect();
+        let marks: Vec<Mark> = marks
+            .iter()
+            .filter_map(|m| Mark::ALL.into_iter().find(|k| k.as_str() == m))
+            .collect();
         if let Some(excused) = missed_day(&marks) {
             days.push((r.try_get(0)?, r.try_get(1)?, excused));
         }
@@ -145,12 +176,26 @@ pub async fn absences_of(tx: &impl GenericClient, students: &[Uuid], from: Naive
 }
 
 /// One pupil's missed days.
-pub async fn absences(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<Vec<(NaiveDate, bool)>> {
-    Ok(absences_of(tx, &[student], from, to).await?.into_iter().map(|(_, day, excused)| (day, excused)).collect())
+pub async fn absences(
+    tx: &impl GenericClient,
+    student: Uuid,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<(NaiveDate, bool)>> {
+    Ok(absences_of(tx, &[student], from, to)
+        .await?
+        .into_iter()
+        .map(|(_, day, excused)| (day, excused))
+        .collect())
 }
 
 /// The same days counted, as `(excused, unexcused)`.
-pub async fn absence_days(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<(u32, u32)> {
+pub async fn absence_days(
+    tx: &impl GenericClient,
+    student: Uuid,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<(u32, u32)> {
     let days = absences(tx, student, from, to).await?;
     let excused = days.iter().filter(|(_, e)| *e).count();
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
@@ -158,11 +203,22 @@ pub async fn absence_days(tx: &impl GenericClient, student: Uuid, from: NaiveDat
 }
 
 /// Serialises the writes on one lesson, so two corrections or two additions cannot both pass the checks.
-async fn locked(req: &Request<'_>, student: Uuid, root: Uuid) -> std::result::Result<Entry, Refusal> {
+async fn locked(
+    req: &Request<'_>,
+    student: Uuid,
+    root: Uuid,
+) -> std::result::Result<Entry, Refusal> {
     req.tx
-        .query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6290))", &[(&root, Type::UUID)])
+        .query_typed(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6290))",
+            &[(&root, Type::UUID)],
+        )
         .await?;
-    current(&req.tx, &[student], Some(root)).await?.pop().map(|(_, e)| e).ok_or(Refusal::NotFound)
+    current(&req.tx, &[student], Some(root))
+        .await?
+        .pop()
+        .map(|(_, e)| e)
+        .ok_or(Refusal::NotFound)
 }
 
 /// Inserts one version of a lesson, unless the pupil missed `taught_on`: every mark recorded that day is
@@ -206,11 +262,20 @@ async fn insert(
             ],
         )
         .await?;
-    if done == 0 { Err(Refusal::Absent) } else { Ok(()) }
+    if done == 0 {
+        Err(Refusal::Absent)
+    } else {
+        Ok(())
+    }
 }
 
 /// A new recitation or assignment. `lesson` is already validated. Its id is its root.
-pub async fn record(req: &Request<'_>, id: Uuid, student: Uuid, lesson: &Lesson) -> std::result::Result<(), Refusal> {
+pub async fn record(
+    req: &Request<'_>,
+    id: Uuid,
+    student: Uuid,
+    lesson: &Lesson,
+) -> std::result::Result<(), Refusal> {
     insert(req, id, id, student, lesson, None, false).await
 }
 
@@ -222,8 +287,16 @@ fn changes(mut event: AuditEvent, old: &Lesson, new: &Lesson) -> AuditEvent {
     };
     let fields: [(&str, Value, Value); 7] = [
         ("lesson_passage", passage(old.passage), passage(new.passage)),
-        ("lesson_date", json!(old.taught_on.to_string()), json!(new.taught_on.to_string())),
-        ("lesson_kind", json!(old.kind.as_str()), json!(new.kind.as_str())),
+        (
+            "lesson_date",
+            json!(old.taught_on.to_string()),
+            json!(new.taught_on.to_string()),
+        ),
+        (
+            "lesson_kind",
+            json!(old.kind.as_str()),
+            json!(new.kind.as_str()),
+        ),
         ("memorization_mark", json!(old.mark), json!(new.mark)),
         ("lesson_errors", json!(old.errors), json!(new.errors)),
         ("lesson_prompts", json!(old.prompts), json!(new.prompts)),
@@ -238,19 +311,43 @@ fn changes(mut event: AuditEvent, old: &Lesson, new: &Lesson) -> AuditEvent {
 }
 
 /// Replaces what the lesson says, with a reason. The earlier row stays.
-pub async fn correct(req: &Request<'_>, id: Uuid, student: Uuid, root: Uuid, lesson: &Lesson, reason: &str) -> std::result::Result<(), Refusal> {
+pub async fn correct(
+    req: &Request<'_>,
+    id: Uuid,
+    student: Uuid,
+    root: Uuid,
+    lesson: &Lesson,
+    reason: &str,
+) -> std::result::Result<(), Refusal> {
     let old = locked(req, student, root).await?;
     insert(req, id, root, student, lesson, Some(reason), false).await?;
-    let event = changes(AuditEvent::new(actions::CORRECTED, ENTITY, root), &old.lesson, lesson).reason(reason);
+    let event = changes(
+        AuditEvent::new(actions::CORRECTED, ENTITY, root),
+        &old.lesson,
+        lesson,
+    )
+    .reason(reason);
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(())
 }
 
 /// Takes a lesson out of every result, with a reason. The earlier rows stay.
-pub async fn void(req: &Request<'_>, id: Uuid, student: Uuid, root: Uuid, reason: &str) -> std::result::Result<(), Refusal> {
+pub async fn void(
+    req: &Request<'_>,
+    id: Uuid,
+    student: Uuid,
+    root: Uuid,
+    reason: &str,
+) -> std::result::Result<(), Refusal> {
     let old = locked(req, student, root).await?;
     insert(req, id, root, student, &old.lesson, Some(reason), true).await?;
-    audit(&req.tx, req, req.request_id, &AuditEvent::new(actions::VOIDED, ENTITY, root).reason(reason)).await?;
+    audit(
+        &req.tx,
+        req,
+        req.request_id,
+        &AuditEvent::new(actions::VOIDED, ENTITY, root).reason(reason),
+    )
+    .await?;
     Ok(())
 }
 
@@ -304,13 +401,23 @@ pub async fn preference(tx: &impl GenericClient, student: Uuid) -> Result<Prefer
             &[(&student, Type::UUID)],
         )
         .await?;
-    let Some(row) = rows.first() else { return Ok(Preference::default()) };
+    let Some(row) = rows.first() else {
+        return Ok(Preference::default());
+    };
     let unit = Unit::from_number(number(row.try_get(0)?)).unwrap_or_default();
-    Ok(Preference { unit, size: number(row.try_get(1)?) })
+    Ok(Preference {
+        unit,
+        size: number(row.try_get(1)?),
+    })
 }
 
 /// Sets the pupil's learning unit and audits the change (FR-025). Nothing recorded moves (FR-019).
-pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Preference) -> Result<()> {
+pub async fn set_preference(
+    req: &Request<'_>,
+    id: Uuid,
+    student: Uuid,
+    new: Preference,
+) -> Result<()> {
     let old = preference(&req.tx, student).await?;
     if old == new {
         return Ok(());
@@ -332,7 +439,11 @@ pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Pre
         .await?;
     let mut event = AuditEvent::new(actions::UNIT_CHANGED, "progress_preference", student);
     if old.unit != new.unit {
-        event = event.change("learning_unit", json!(old.unit.as_str()), json!(new.unit.as_str()));
+        event = event.change(
+            "learning_unit",
+            json!(old.unit.as_str()),
+            json!(new.unit.as_str()),
+        );
     }
     if old.size != new.size {
         event = event.change("verse_group_size", json!(old.size), json!(new.size));

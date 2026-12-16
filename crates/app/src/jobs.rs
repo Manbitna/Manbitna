@@ -15,8 +15,8 @@
 //! (`usage_daily`) runs inside the `begin_job` transaction of any active school, which is how the
 //! database tells a system job from a member's request (migration 0008).
 
-pub use chrono::NaiveDate;
 use chrono::Days;
+pub use chrono::NaiveDate;
 use db::context::{active_school_ids, begin_invitation_job, begin_job};
 use db::usage::{self, MailKind, record_usage};
 use serde::{Deserialize, Serialize};
@@ -24,8 +24,8 @@ pub use uuid::Uuid;
 
 use crate::http::{BoxFuture, Db, uuid_v7};
 use crate::mail::{
-    Decision, InvitationSender, Mailer, MailError, QueueError, QueuedInvitation, Quota, Submitted, decide, quota_day,
-    render_invitation,
+    Decision, InvitationSender, MailError, Mailer, QueueError, QueuedInvitation, Quota, Submitted,
+    decide, quota_day, render_invitation,
 };
 
 /// A failure of a job. Carries a message safe to log: never a token or an address.
@@ -81,7 +81,13 @@ pub async fn deliver_invitation(
     now_ms: u64,
 ) -> Result<Delivery, JobError> {
     let mut conn = db.lease().await?;
-    let job = begin_invitation_job(&mut conn, message.school_id, message.invitation_id, uuid_v7(now_ms)).await?;
+    let job = begin_invitation_job(
+        &mut conn,
+        message.school_id,
+        message.invitation_id,
+        uuid_v7(now_ms),
+    )
+    .await?;
 
     if !db::invitations::is_deliverable(&job.tx, message.invitation_id).await? {
         job.commit().await?;
@@ -90,8 +96,19 @@ pub async fn deliver_invitation(
     let day = quota_date(now_ms);
     let capacity = quota.daily_limit.saturating_sub(quota.reserved_for_codes);
     let admitted = now_ms >= message.not_before_ms
-        && usage::reserve_mail(&job.tx, day, MailKind::Invitation, message.invitation_id, capacity).await?;
-    let decision = if admitted { Decision::Send } else { decide(now_ms, message.not_before_ms, capacity, quota) };
+        && usage::reserve_mail(
+            &job.tx,
+            day,
+            MailKind::Invitation,
+            message.invitation_id,
+            capacity,
+        )
+        .await?;
+    let decision = if admitted {
+        Decision::Send
+    } else {
+        decide(now_ms, message.not_before_ms, capacity, quota)
+    };
     match decision {
         Decision::Wait { retry_in_secs } => {
             job.commit().await?;
@@ -109,7 +126,13 @@ pub async fn deliver_invitation(
     }
 
     job.commit().await?;
-    let job = begin_invitation_job(&mut conn, message.school_id, message.invitation_id, uuid_v7(now_ms)).await?;
+    let job = begin_invitation_job(
+        &mut conn,
+        message.school_id,
+        message.invitation_id,
+        uuid_v7(now_ms),
+    )
+    .await?;
     if !db::invitations::is_deliverable(&job.tx, message.invitation_id).await? {
         job.commit().await?;
         return Ok(Delivery::NoLongerNeeded);
@@ -123,7 +146,9 @@ pub async fn deliver_invitation(
     match mailer.send(&email).await {
         Ok(()) => {}
         // The committed reservation remains available for a retry of the same invitation.
-        Err(MailError::Transient { retry_after_secs, .. }) => {
+        Err(MailError::Transient {
+            retry_after_secs, ..
+        }) => {
             return Ok(Delivery::Retry {
                 retry_in_secs: retry_after_secs,
             });
@@ -293,25 +318,46 @@ pub struct TimetableMessage {
 
 impl TimetableMessage {
     /// The window of a publication.
-    pub fn window(school_id: Uuid, publication_id: Option<Uuid>, from: NaiveDate, to: NaiveDate) -> TimetableMessage {
-        TimetableMessage { school_id, publication_id, from: Some(from.to_string()), to: Some(to.to_string()) }
+    pub fn window(
+        school_id: Uuid,
+        publication_id: Option<Uuid>,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> TimetableMessage {
+        TimetableMessage {
+            school_id,
+            publication_id,
+            from: Some(from.to_string()),
+            to: Some(to.to_string()),
+        }
     }
 
     /// The daily catch-up of a school: no dates, no publication.
     pub fn catch_up(school_id: Uuid) -> TimetableMessage {
-        TimetableMessage { school_id, publication_id: None, from: None, to: None }
+        TimetableMessage {
+            school_id,
+            publication_id: None,
+            from: None,
+            to: None,
+        }
     }
 
     fn date(text: &Option<String>) -> Result<Option<NaiveDate>, JobError> {
         text.as_deref()
-            .map(|t| NaiveDate::parse_from_str(t, "%Y-%m-%d").map_err(|e| JobError(format!("timetable message date `{t}`: {e}"))))
+            .map(|t| {
+                NaiveDate::parse_from_str(t, "%Y-%m-%d")
+                    .map_err(|e| JobError(format!("timetable message date `{t}`: {e}")))
+            })
             .transpose()
     }
 }
 
 /// The producer side of `TIMETABLE_QUEUE`: sends messages in **one batch**.
 pub trait TimetableJobs: Send + Sync {
-    fn send<'a>(&'a self, messages: &'a [TimetableMessage]) -> BoxFuture<'a, Result<(), QueueError>>;
+    fn send<'a>(
+        &'a self,
+        messages: &'a [TimetableMessage],
+    ) -> BoxFuture<'a, Result<(), QueueError>>;
 }
 
 /// The handle handlers receive as `Extension<TimetableQueue>`: the Worker's binding, the devserver's
@@ -335,14 +381,23 @@ impl MemoryTimetableQueue {
 
     /// Takes the messages sent so far.
     pub fn drain(&self) -> Vec<TimetableMessage> {
-        self.0.lock().map(|mut b| std::mem::take(&mut *b).into_iter().flatten().collect()).unwrap_or_default()
+        self.0
+            .lock()
+            .map(|mut b| std::mem::take(&mut *b).into_iter().flatten().collect())
+            .unwrap_or_default()
     }
 }
 
 impl TimetableJobs for MemoryTimetableQueue {
-    fn send<'a>(&'a self, messages: &'a [TimetableMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn send<'a>(
+        &'a self,
+        messages: &'a [TimetableMessage],
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async move {
-            self.0.lock().map_err(|_| QueueError("poisoned".into()))?.push(messages.to_vec());
+            self.0
+                .lock()
+                .map_err(|_| QueueError("poisoned".into()))?
+                .push(messages.to_vec());
             Ok(())
         })
     }
@@ -359,8 +414,10 @@ pub async fn send_windows(
     if windows.is_empty() {
         return Ok(());
     }
-    let messages: Vec<TimetableMessage> =
-        windows.iter().map(|(from, to)| TimetableMessage::window(school_id, Some(publication_id), *from, *to)).collect();
+    let messages: Vec<TimetableMessage> = windows
+        .iter()
+        .map(|(from, to)| TimetableMessage::window(school_id, Some(publication_id), *from, *to))
+        .collect();
     queue.send(&messages).await
 }
 
@@ -381,7 +438,11 @@ pub struct Materialised {
 ///
 /// Dates before today are never reconciled (the past is not rewritten): the range starts at the later
 /// of its start and today.
-pub async fn materialise(db: &Db, message: &TimetableMessage, now_ms: u64) -> Result<Materialised, JobError> {
+pub async fn materialise(
+    db: &Db,
+    message: &TimetableMessage,
+    now_ms: u64,
+) -> Result<Materialised, JobError> {
     use db::audit::{AuditEvent, audit};
     use db::timetable::{local_today, publish::record_progress, reconcile};
     use domain::timetable::first_window;
@@ -401,7 +462,11 @@ pub async fn materialise(db: &Db, message: &TimetableMessage, now_ms: u64) -> Re
             record_progress(&job.tx, publication, to).await?;
         }
         job.commit().await?;
-        return Ok(Materialised { counts: Default::default(), follow_up: None, ran: false });
+        return Ok(Materialised {
+            counts: Default::default(),
+            follow_up: None,
+            ran: false,
+        });
     };
     let counts = reconcile::reconcile_window(&job.tx, first.0, first.1).await?;
     if let Some(publication) = message.publication_id {
@@ -409,18 +474,27 @@ pub async fn materialise(db: &Db, message: &TimetableMessage, now_ms: u64) -> Re
     }
     if counts != Default::default() || message.publication_id.is_some() {
         let entity = message.publication_id.unwrap_or(message.school_id);
-        let event = AuditEvent::new(db::timetable::actions::MATERIALISED, "timetable_publication", entity)
-            .change("from", json!(null), json!(first.0.to_string()))
-            .change("to", json!(null), json!(first.1.to_string()))
-            .change("sessions_created", json!(null), json!(counts.created))
-            .change("sessions_updated", json!(null), json!(counts.updated))
-            .change("sessions_withdrawn", json!(null), json!(counts.withdrawn))
-            .change("sessions_cancelled", json!(null), json!(counts.cancelled));
+        let event = AuditEvent::new(
+            db::timetable::actions::MATERIALISED,
+            "timetable_publication",
+            entity,
+        )
+        .change("from", json!(null), json!(first.0.to_string()))
+        .change("to", json!(null), json!(first.1.to_string()))
+        .change("sessions_created", json!(null), json!(counts.created))
+        .change("sessions_updated", json!(null), json!(counts.updated))
+        .change("sessions_withdrawn", json!(null), json!(counts.withdrawn))
+        .change("sessions_cancelled", json!(null), json!(counts.cancelled));
         audit(&job.tx, &job, job.request_id, &event).await?;
     }
     job.commit().await?;
-    let follow_up = rest.map(|(f, t)| TimetableMessage::window(message.school_id, message.publication_id, f, t));
-    Ok(Materialised { counts, follow_up, ran: true })
+    let follow_up = rest
+        .map(|(f, t)| TimetableMessage::window(message.school_id, message.publication_id, f, t));
+    Ok(Materialised {
+        counts,
+        follow_up,
+        ran: true,
+    })
 }
 
 /// Daily (the 02:00 UTC tick): lists the schools with `app.active_school_ids()` and sends one catch-up
@@ -434,14 +508,24 @@ pub async fn timetable_catch_up(db: &Db, queue: &dyn TimetableJobs) -> Result<us
     if schools.is_empty() {
         return Ok(0);
     }
-    let messages: Vec<TimetableMessage> = schools.into_iter().map(TimetableMessage::catch_up).collect();
-    queue.send(&messages).await.map_err(|e| JobError(e.to_string()))?;
+    let messages: Vec<TimetableMessage> = schools
+        .into_iter()
+        .map(TimetableMessage::catch_up)
+        .collect();
+    queue
+        .send(&messages)
+        .await
+        .map_err(|e| JobError(e.to_string()))?;
     Ok(messages.len())
 }
 
 /// Runs a message and its follow-ups to the end, one window at a time (the devserver's in-process
 /// consumer, and tests that want the whole range generated). Returns the windows run.
-pub async fn materialise_all(db: &Db, message: TimetableMessage, now_ms: u64) -> Result<usize, JobError> {
+pub async fn materialise_all(
+    db: &Db,
+    message: TimetableMessage,
+    now_ms: u64,
+) -> Result<usize, JobError> {
     let mut current = Some(message);
     let mut windows = 0;
     while let Some(message) = current.take() {
@@ -468,7 +552,12 @@ impl EventsMessage {
     /// The messages that announce `ids` of one school: chunks of at most
     /// [`domain::events::MESSAGE_MAX_IDS`].
     pub fn for_ids(school_id: Uuid, ids: &[Uuid]) -> Vec<EventsMessage> {
-        domain::events::chunks(ids).map(|chunk| EventsMessage { school_id, outbox_ids: chunk.to_vec() }).collect()
+        domain::events::chunks(ids)
+            .map(|chunk| EventsMessage {
+                school_id,
+                outbox_ids: chunk.to_vec(),
+            })
+            .collect()
     }
 }
 
@@ -476,7 +565,10 @@ impl EventsMessage {
 /// consumer.
 pub trait EventsJobs: Send + Sync {
     fn send<'a>(&'a self, messages: &'a [EventsMessage]) -> BoxFuture<'a, Result<(), QueueError>>;
-    fn send_inbox<'a>(&'a self, _messages: &'a [crate::inbox::delivery::Work]) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn send_inbox<'a>(
+        &'a self,
+        _messages: &'a [crate::inbox::delivery::Work],
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async { Err(QueueError("inbox queue unavailable".into())) })
     }
 }
@@ -504,7 +596,10 @@ impl MemoryEventsQueue {
 impl EventsJobs for MemoryEventsQueue {
     fn send<'a>(&'a self, messages: &'a [EventsMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async move {
-            self.0.lock().map_err(|_| QueueError("poisoned".into()))?.push(messages.to_vec());
+            self.0
+                .lock()
+                .map_err(|_| QueueError("poisoned".into()))?
+                .push(messages.to_vec());
             Ok(())
         })
     }
@@ -534,7 +629,10 @@ pub async fn enqueue_events(
     if messages.is_empty() {
         return Ok(0);
     }
-    queue.send(&messages).await.map_err(|e| JobError(e.to_string()))?;
+    queue
+        .send(&messages)
+        .await
+        .map_err(|e| JobError(e.to_string()))?;
     let mut conn = db.lease().await?;
     let job = begin_job(&mut conn, school_id, uuid_v7(now_ms)).await?;
     db::outbox::mark_enqueued(&job.tx, ids, instant(now_ms)).await?;
@@ -546,7 +644,11 @@ pub async fn enqueue_events(
 /// names processed, in a `begin_job(school_id)` transaction of that school, and delivers nothing. Feature 005
 /// replaces it with the real consumer, which resolves the recipients (inbox, push) at delivery. Returns how
 /// many rows changed.
-pub async fn acknowledge_events(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<u64, JobError> {
+pub async fn acknowledge_events(
+    db: &Db,
+    message: &EventsMessage,
+    now_ms: u64,
+) -> Result<u64, JobError> {
     let mut conn = db.lease().await?;
     let job = begin_job(&mut conn, message.school_id, uuid_v7(now_ms)).await?;
     let changed = db::outbox::mark_processed(&job.tx, &message.outbox_ids, instant(now_ms)).await?;
@@ -584,7 +686,9 @@ pub fn sweep_schools(schools: &[Uuid], now_ms: u64) -> Vec<Uuid> {
     }
     let tick = usize::try_from(now_ms / (10 * 60_000)).unwrap_or(0);
     let start = (tick * SWEEP_SCHOOLS_PER_TICK) % schools.len();
-    (0..SWEEP_SCHOOLS_PER_TICK).map(|i| schools[(start + i) % schools.len()]).collect()
+    (0..SWEEP_SCHOOLS_PER_TICK)
+        .map(|i| schools[(start + i) % schools.len()])
+        .collect()
 }
 
 /// Every tick (`outbox_sweep`, research R19): in each of the tick's schools, entered through
@@ -592,7 +696,11 @@ pub fn sweep_schools(schools: &[Uuid], now_ms: u64) -> Vec<Uuid> {
 /// times 2 to the power of their attempts, at most 6 times each (`db::outbox::scan`), counts the attempt on
 /// each, and reports the rows left beyond help. Sends before it records, so a crash in between repeats a
 /// message (the consumer is idempotent) and never loses one. An idle school costs one query.
-pub async fn outbox_sweep(db: &Db, queue: &dyn EventsJobs, now_ms: u64) -> Result<SweepSummary, JobError> {
+pub async fn outbox_sweep(
+    db: &Db,
+    queue: &dyn EventsJobs,
+    now_ms: u64,
+) -> Result<SweepSummary, JobError> {
     let now = instant(now_ms);
     let mut conn = db.lease().await?;
     let schools = active_school_ids(&*conn).await?;
@@ -608,7 +716,10 @@ pub async fn outbox_sweep(db: &Db, queue: &dyn EventsJobs, now_ms: u64) -> Resul
         }
         let ids: Vec<Uuid> = scan.due.iter().map(|r| r.id).collect();
         let messages = EventsMessage::for_ids(school, &ids);
-        queue.send(&messages).await.map_err(|e| JobError(e.to_string()))?;
+        queue
+            .send(&messages)
+            .await
+            .map_err(|e| JobError(e.to_string()))?;
         let job = begin_job(&mut conn, school, uuid_v7(now_ms)).await?;
         db::outbox::mark_resent(&job.tx, &ids, now).await?;
         job.commit().await?;

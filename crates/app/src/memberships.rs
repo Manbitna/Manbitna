@@ -37,7 +37,9 @@ pub fn end_refusal(error: &EndError) -> Option<EndRefusal> {
 /// What to tell the person about refused end-of-sessions, or `None` for a database failure.
 pub fn end_sessions_refusal(error: &EndSessionsError) -> Option<EndRefusal> {
     match error {
-        EndSessionsError::ReasonRequired => Some(EndRefusal::Field("reason", "validation-reason-required")),
+        EndSessionsError::ReasonRequired => {
+            Some(EndRefusal::Field("reason", "validation-reason-required"))
+        }
         EndSessionsError::NotFound => Some(EndRefusal::NotFound),
         EndSessionsError::Db(_) => None,
     }
@@ -53,7 +55,9 @@ pub fn parse_day(text: &str) -> Result<Option<NaiveDate>, InvalidDay> {
     if text.is_empty() {
         return Ok(None);
     }
-    NaiveDate::parse_from_str(&arabic::digits::fold_digits(text), "%Y-%m-%d").map(Some).map_err(|_| InvalidDay)
+    NaiveDate::parse_from_str(&arabic::digits::fold_digits(text), "%Y-%m-%d")
+        .map(Some)
+        .map_err(|_| InvalidDay)
 }
 
 #[cfg(test)]
@@ -62,21 +66,36 @@ mod tests {
 
     #[test]
     fn every_refusal_has_its_explanation() {
-        assert_eq!(end_refusal(&EndError::LastManager), Some(EndRefusal::LastManager));
+        assert_eq!(
+            end_refusal(&EndError::LastManager),
+            Some(EndRefusal::LastManager)
+        );
         assert_eq!(
             end_refusal(&EndError::ReasonRequired),
             Some(EndRefusal::Field("reason", "validation-reason-required"))
         );
-        assert_eq!(end_refusal(&EndError::NotActive), Some(EndRefusal::State("membership-end-not-active")));
-        assert_eq!(end_sessions_refusal(&EndSessionsError::NotFound), Some(EndRefusal::NotFound));
+        assert_eq!(
+            end_refusal(&EndError::NotActive),
+            Some(EndRefusal::State("membership-end-not-active"))
+        );
+        assert_eq!(
+            end_sessions_refusal(&EndSessionsError::NotFound),
+            Some(EndRefusal::NotFound)
+        );
         assert!(end_refusal(&EndError::Db(db::Error::Data("x".into()))).is_none());
     }
 
     #[test]
     fn days_accept_arabic_indic_digits_and_blank() {
         assert_eq!(parse_day(""), Ok(None));
-        assert_eq!(parse_day("2026-11-30"), Ok(NaiveDate::from_ymd_opt(2026, 11, 30)));
-        assert_eq!(parse_day("٢٠٢٦-١١-٣٠"), Ok(NaiveDate::from_ymd_opt(2026, 11, 30)));
+        assert_eq!(
+            parse_day("2026-11-30"),
+            Ok(NaiveDate::from_ymd_opt(2026, 11, 30))
+        );
+        assert_eq!(
+            parse_day("٢٠٢٦-١١-٣٠"),
+            Ok(NaiveDate::from_ymd_opt(2026, 11, 30))
+        );
         assert!(parse_day("30/11/2026").is_err());
     }
 }

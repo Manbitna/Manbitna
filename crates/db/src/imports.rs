@@ -37,7 +37,10 @@ pub enum ImportError {
     /// The batch is not at the stage this operation needs (`import_invalid_state`).
     InvalidState,
     /// Rows still need a decision, or errors are present without `skip_errors` (`import_unresolved`).
-    Unresolved { undecided: i64, errors: i64 },
+    Unresolved {
+        undecided: i64,
+        errors: i64,
+    },
     /// The batch holds numbers and the caller may not enter them (no `contact_visibility`).
     ContactNotAllowed,
     Db(Error),
@@ -157,7 +160,9 @@ fn batch_of(r: &tokio_postgres::Row) -> Result<Batch> {
 
 /// One batch of the caller's school.
 pub async fn get(tx: &impl GenericClient, batch_id: Uuid) -> Result<Option<Batch>> {
-    let sql = format!("SELECT {BATCH_COLUMNS} {BATCH_FROM} WHERE b.school_id = (SELECT app.current_school_id()) AND b.id = $1");
+    let sql = format!(
+        "SELECT {BATCH_COLUMNS} {BATCH_FROM} WHERE b.school_id = (SELECT app.current_school_id()) AND b.id = $1"
+    );
     let rows = tx.query_typed(&sql, &[(&batch_id, Type::UUID)]).await?;
     rows.first().map(batch_of).transpose()
 }
@@ -183,7 +188,13 @@ pub async fn open_batch(tx: &impl GenericClient) -> Result<Option<Batch>> {
 }
 
 /// Starts a batch (one open per school) and writes `import.started`.
-pub async fn create(tx: &impl GenericClient, actor: &Actor, request_id: Uuid, batch_id: Uuid, new: &NewBatch<'_>) -> std::result::Result<Batch, ImportError> {
+pub async fn create(
+    tx: &impl GenericClient,
+    actor: &Actor,
+    request_id: Uuid,
+    batch_id: Uuid,
+    new: &NewBatch<'_>,
+) -> std::result::Result<Batch, ImportError> {
     if new.rows_expected < 1 || new.rows_expected as usize > domain::import::MAX_ROWS {
         return Err(ImportError::TooLarge);
     }
@@ -203,7 +214,10 @@ pub async fn create(tx: &impl GenericClient, actor: &Actor, request_id: Uuid, ba
         )
         .await;
     if let Err(e) = inserted {
-        if e.as_db_error().is_some_and(|d| d.code() == &tokio_postgres::error::SqlState::UNIQUE_VIOLATION && d.constraint() == Some("import_batches_one_open")) {
+        if e.as_db_error().is_some_and(|d| {
+            d.code() == &tokio_postgres::error::SqlState::UNIQUE_VIOLATION
+                && d.constraint() == Some("import_batches_one_open")
+        }) {
             return Err(ImportError::OpenExists);
         }
         return Err(e.into());
@@ -279,7 +293,8 @@ pub fn stage_row(s: &domain::import::Staged) -> StagedRow {
             s.issues
                 .iter()
                 .map(|i| {
-                    let mut issue = json!({ "code": i.code.as_str(), "severity": i.code.severity().as_str() });
+                    let mut issue =
+                        json!({ "code": i.code.as_str(), "severity": i.code.severity().as_str() });
                     if let Some(field) = &i.field {
                         issue["field"] = json!(field);
                     }
@@ -290,7 +305,10 @@ pub fn stage_row(s: &domain::import::Staged) -> StagedRow {
     }
 }
 
-async fn lock_batch(tx: &impl GenericClient, batch_id: Uuid) -> std::result::Result<(String, i32), ImportError> {
+async fn lock_batch(
+    tx: &impl GenericClient,
+    batch_id: Uuid,
+) -> std::result::Result<(String, i32), ImportError> {
     let rows = tx
         .query_typed(
             "SELECT status::text, rows_expected FROM public.import_batches \
@@ -299,7 +317,10 @@ async fn lock_batch(tx: &impl GenericClient, batch_id: Uuid) -> std::result::Res
         )
         .await?;
     let row = rows.first().ok_or(ImportError::NotFound)?;
-    Ok((row.try_get(0).map_err(Error::from)?, row.try_get(1).map_err(Error::from)?))
+    Ok((
+        row.try_get(0).map_err(Error::from)?,
+        row.try_get(1).map_err(Error::from)?,
+    ))
 }
 
 /// What a chunk upload needs to know before it checks the rows: the batch (locked, so two uploads of
@@ -311,7 +332,10 @@ pub struct ChunkContext {
 }
 
 /// Locks the batch and reads it with the school's date, in one statement.
-pub async fn chunk_context(tx: &impl GenericClient, batch_id: Uuid) -> std::result::Result<ChunkContext, ImportError> {
+pub async fn chunk_context(
+    tx: &impl GenericClient,
+    batch_id: Uuid,
+) -> std::result::Result<ChunkContext, ImportError> {
     let sql = format!(
         "SELECT {BATCH_COLUMNS}, (now() AT TIME ZONE sc.timezone)::date {BATCH_FROM} \
            JOIN public.schools sc ON sc.id = b.school_id \
@@ -319,13 +343,21 @@ pub async fn chunk_context(tx: &impl GenericClient, batch_id: Uuid) -> std::resu
     );
     let rows = tx.query_typed(&sql, &[(&batch_id, Type::UUID)]).await?;
     let row = rows.first().ok_or(ImportError::NotFound)?;
-    Ok(ChunkContext { batch: batch_of(row)?, today: row.try_get(27).map_err(Error::from)? })
+    Ok(ChunkContext {
+        batch: batch_of(row)?,
+        today: row.try_get(27).map_err(Error::from)?,
+    })
 }
 
 /// Stages one chunk, replacing the rows with the same row numbers, in one statement. Idempotent. A
 /// chunk sent to an analysed batch sends it back to `uploading`: it must be analysed again before it is
 /// confirmed. Returns the batch as it is now.
-pub async fn put_chunk(tx: &impl GenericClient, ctx: &ChunkContext, chunk_index: i32, rows: &[StagedRow]) -> std::result::Result<Batch, ImportError> {
+pub async fn put_chunk(
+    tx: &impl GenericClient,
+    ctx: &ChunkContext,
+    chunk_index: i32,
+    rows: &[StagedRow],
+) -> std::result::Result<Batch, ImportError> {
     let mut batch = ctx.batch.clone();
     if !matches!(batch.status.as_str(), "uploading" | "analysed") {
         return Err(ImportError::InvalidState);
@@ -382,7 +414,10 @@ pub async fn put_chunk(tx: &impl GenericClient, ctx: &ChunkContext, chunk_index:
             ],
         )
         .await?;
-    let (others, inserted): (i64, i64) = (result[0].try_get(0).map_err(Error::from)?, result[0].try_get(1).map_err(Error::from)?);
+    let (others, inserted): (i64, i64) = (
+        result[0].try_get(0).map_err(Error::from)?,
+        result[0].try_get(1).map_err(Error::from)?,
+    );
     if inserted == 0 {
         return Err(ImportError::TooLarge);
     }
@@ -401,8 +436,15 @@ pub async fn put_chunk(tx: &impl GenericClient, ctx: &ChunkContext, chunk_index:
 
 /// Matches the staged rows against the school's records and against each other
 /// (`app.analyse_import`). Needs every row received. Nothing is created.
-pub async fn analyse(tx: &impl GenericClient, batch_id: Uuid) -> std::result::Result<Batch, ImportError> {
-    tx.query_typed("SELECT * FROM app.analyse_import($1)", &[(&batch_id, Type::UUID)]).await?;
+pub async fn analyse(
+    tx: &impl GenericClient,
+    batch_id: Uuid,
+) -> std::result::Result<Batch, ImportError> {
+    tx.query_typed(
+        "SELECT * FROM app.analyse_import($1)",
+        &[(&batch_id, Type::UUID)],
+    )
+    .await?;
     get(tx, batch_id).await?.ok_or(ImportError::NotFound)
 }
 
@@ -469,7 +511,13 @@ const ROW_COLUMNS: &str = "r.row_no, r.status::text, NULLIF(r.input->'student'->
      r.issues, r.proposal, r.decision::text, r.outcome::text, r.student_id";
 
 /// A page of rows after `after` (a row number), at most `limit`; `next` is the cursor of the next page.
-pub async fn rows(tx: &impl GenericClient, batch_id: Uuid, filter: RowFilter, after: i32, limit: i64) -> Result<(Vec<RowView>, Option<i32>)> {
+pub async fn rows(
+    tx: &impl GenericClient,
+    batch_id: Uuid,
+    filter: RowFilter,
+    after: i32,
+    limit: i64,
+) -> Result<(Vec<RowView>, Option<i32>)> {
     let found = tx
         .query_typed(
             &format!(
@@ -492,7 +540,11 @@ pub async fn rows(tx: &impl GenericClient, batch_id: Uuid, filter: RowFilter, af
 }
 
 /// The given rows, for a fragment that redraws what a decision changed.
-pub async fn rows_by_number(tx: &impl GenericClient, batch_id: Uuid, numbers: &[i32]) -> Result<Vec<RowView>> {
+pub async fn rows_by_number(
+    tx: &impl GenericClient,
+    batch_id: Uuid,
+    numbers: &[i32],
+) -> Result<Vec<RowView>> {
     let found = tx
         .query_typed(
             &format!(
@@ -515,7 +567,11 @@ pub struct Named {
 
 /// The names of existing guardians (`kind = guardian`) or students, by id, for the proposals and the
 /// duplicate matches of a page of rows. Ids of another school are never found (RLS).
-pub async fn names(tx: &impl GenericClient, guardians: &[Uuid], students: &[Uuid]) -> Result<Vec<Named>> {
+pub async fn names(
+    tx: &impl GenericClient,
+    guardians: &[Uuid],
+    students: &[Uuid],
+) -> Result<Vec<Named>> {
     if guardians.is_empty() && students.is_empty() {
         return Ok(Vec::new());
     }
@@ -528,19 +584,32 @@ pub async fn names(tx: &impl GenericClient, guardians: &[Uuid], students: &[Uuid
              SELECT s.id, p.name_ar, p.name_latin FROM public.students s \
                JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
               WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = ANY ($2)",
-            &[(&guardians, Type::UUID_ARRAY), (&students, Type::UUID_ARRAY)],
+            &[
+                (&guardians, Type::UUID_ARRAY),
+                (&students, Type::UUID_ARRAY),
+            ],
         )
         .await?;
     found
         .iter()
-        .map(|r| Ok(Named { id: r.try_get(0)?, name_ar: r.try_get(1)?, name_latin: r.try_get(2)? }))
+        .map(|r| {
+            Ok(Named {
+                id: r.try_get(0)?,
+                name_ar: r.try_get(1)?,
+                name_latin: r.try_get(2)?,
+            })
+        })
         .collect()
 }
 
 /// Saves decisions (`create` or `skip`) for rows of an analysed batch. `create` is refused for a row
 /// with an error (it could not be created); `skip` is always allowed on a row that is not an error.
 /// Returns how many rows were changed.
-pub async fn decide(tx: &impl GenericClient, batch_id: Uuid, decisions: &[(i32, &str)]) -> std::result::Result<u64, ImportError> {
+pub async fn decide(
+    tx: &impl GenericClient,
+    batch_id: Uuid,
+    decisions: &[(i32, &str)],
+) -> std::result::Result<u64, ImportError> {
     let (status, _) = lock_batch(tx, batch_id).await?;
     if status != "analysed" {
         return Err(ImportError::InvalidState);
@@ -562,14 +631,23 @@ pub async fn decide(tx: &impl GenericClient, batch_id: Uuid, decisions: &[(i32, 
 
 /// Confirms the preview: the batch moves to `applying`. Refused while a flagged row has no decision
 /// or an error is present without `skip_errors`. Writes `import.confirmed` with the counts.
-pub async fn confirm(tx: &impl GenericClient, actor: &Actor, request_id: Uuid, batch_id: Uuid, skip_errors: bool) -> std::result::Result<Batch, ImportError> {
+pub async fn confirm(
+    tx: &impl GenericClient,
+    actor: &Actor,
+    request_id: Uuid,
+    batch_id: Uuid,
+    skip_errors: bool,
+) -> std::result::Result<Batch, ImportError> {
     lock_batch(tx, batch_id).await?;
     let batch = get(tx, batch_id).await?.ok_or(ImportError::NotFound)?;
     if batch.status != "analysed" {
         return Err(ImportError::InvalidState);
     }
     if batch.rows_undecided > 0 || (batch.rows_error > 0 && !skip_errors) {
-        return Err(ImportError::Unresolved { undecided: batch.rows_undecided, errors: i64::from(batch.rows_error) });
+        return Err(ImportError::Unresolved {
+            undecided: batch.rows_undecided,
+            errors: i64::from(batch.rows_error),
+        });
     }
     tx.execute_typed(
         "UPDATE public.import_batches SET status = 'applying', skip_errors = $2, confirmed_by = $3, confirmed_at = now() \
@@ -594,14 +672,26 @@ pub async fn confirm(tx: &impl GenericClient, actor: &Actor, request_id: Uuid, b
 
 /// Applies the next chunk (`app.apply_import_chunk`) and returns the batch with its progress. A batch
 /// that is already completed is returned as it is (the client may repeat the last call).
-pub async fn apply(tx: &impl GenericClient, batch_id: Uuid) -> std::result::Result<Batch, ImportError> {
-    tx.query_typed("SELECT * FROM app.apply_import_chunk($1, $2)", &[(&batch_id, Type::UUID), (&APPLY_ROWS, Type::INT4)]).await?;
+pub async fn apply(
+    tx: &impl GenericClient,
+    batch_id: Uuid,
+) -> std::result::Result<Batch, ImportError> {
+    tx.query_typed(
+        "SELECT * FROM app.apply_import_chunk($1, $2)",
+        &[(&batch_id, Type::UUID), (&APPLY_ROWS, Type::INT4)],
+    )
+    .await?;
     get(tx, batch_id).await?.ok_or(ImportError::NotFound)
 }
 
 /// Cancels a batch before confirmation: nothing was created, and the payload and every derived key
 /// are erased in the same transaction. Writes `import.cancelled`.
-pub async fn cancel(tx: &impl GenericClient, actor: &Actor, request_id: Uuid, batch_id: Uuid) -> std::result::Result<Batch, ImportError> {
+pub async fn cancel(
+    tx: &impl GenericClient,
+    actor: &Actor,
+    request_id: Uuid,
+    batch_id: Uuid,
+) -> std::result::Result<Batch, ImportError> {
     let (status, expected) = lock_batch(tx, batch_id).await?;
     if !matches!(status.as_str(), "uploading" | "analysed") {
         return Err(ImportError::InvalidState);
@@ -634,6 +724,8 @@ pub async fn cancel(tx: &impl GenericClient, actor: &Actor, request_id: Uuid, ba
 /// The daily purge for the school entered through `app.begin_job` (`app.purge_stale_imports`): how many
 /// batches it cancelled or erased. At most 50 per call.
 pub async fn purge_stale(tx: &impl GenericClient) -> Result<i32> {
-    let rows = tx.query_typed("SELECT app.purge_stale_imports()", &[]).await?;
+    let rows = tx
+        .query_typed("SELECT app.purge_stale_imports()", &[])
+        .await?;
     Ok(rows[0].try_get(0)?)
 }

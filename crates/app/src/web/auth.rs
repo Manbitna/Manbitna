@@ -22,7 +22,10 @@ use axum::{Extension, Router};
 use db::auth::{ClientKind, sign_in_code_status, verify_sign_in_code};
 use db::context::MembershipChoice;
 use domain::Role;
-use domain::auth::{CODE_MAX_ATTEMPTS, CODE_RESEND_AFTER_SECONDS, CODE_VALIDITY_MINUTES, SESSION_COOKIE_MAX_AGE_SECONDS};
+use domain::auth::{
+    CODE_MAX_ATTEMPTS, CODE_RESEND_AFTER_SECONDS, CODE_VALIDITY_MINUTES,
+    SESSION_COOKIE_MAX_AGE_SECONDS,
+};
 use i18n::{Args, Translator};
 
 use crate::Config;
@@ -35,7 +38,9 @@ use crate::mail::render_sign_in_code;
 use crate::page::{home_path, layout_public};
 use crate::school_host::SchoolHost;
 use crate::services::Services;
-use crate::web::{client_key, device_label, no_store, problem, render, see_other, see_other_with_cookie};
+use crate::web::{
+    client_key, device_label, no_store, problem, render, see_other, see_other_with_cookie,
+};
 
 pub fn routes() -> Router<Config> {
     let router = Router::new();
@@ -51,8 +56,13 @@ pub fn routes() -> Router<Config> {
 /// A school bookmark with a session resumes at the local role chooser.
 #[cfg(not(feature = "demo"))]
 async fn root(parts: Parts) -> Response {
-    let local_session = parts.extensions.get::<SchoolHost>().is_some() && session_token(&parts, Surface::Web).is_some();
-    no_store(see_other(if local_session { "/choose" } else { "/sign-in" }))
+    let local_session = parts.extensions.get::<SchoolHost>().is_some()
+        && session_token(&parts, Surface::Web).is_some();
+    no_store(see_other(if local_session {
+        "/choose"
+    } else {
+        "/sign-in"
+    }))
 }
 
 #[derive(Template)]
@@ -88,7 +98,12 @@ struct SignOutPage {
     back_href: String,
 }
 
-fn sign_in_form(headers: &HeaderMap, email: &str, error: &str, status: StatusCode) -> Result<Response, Problem> {
+fn sign_in_form(
+    headers: &HeaderMap,
+    email: &str,
+    error: &str,
+    status: StatusCode,
+) -> Result<Response, Problem> {
     let tr = translator_for(headers);
     let page = SignInPage {
         layout: layout_public(tr, tr.t("sign-in-title")),
@@ -99,7 +114,10 @@ fn sign_in_form(headers: &HeaderMap, email: &str, error: &str, status: StatusCod
     Ok(no_store(render(status, &page, headers)?))
 }
 
-async fn sign_in_page(headers: HeaderMap, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn sign_in_page(
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let email = query.get("email").map(String::as_str).unwrap_or_default();
     sign_in_form(&headers, email, "", StatusCode::OK)
 }
@@ -116,13 +134,32 @@ async fn sign_in_submit(
     let form = Form::parse(&body);
     let raw = form.text("email");
     let Some(email) = normalise_email(&raw) else {
-        return sign_in_form(&headers, &raw, &tr.t("validation-email-invalid"), StatusCode::UNPROCESSABLE_ENTITY);
+        return sign_in_form(
+            &headers,
+            &raw,
+            &tr.t("validation-email-invalid"),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        );
     };
     // The per-IP limit depends on the client, not on the address: it reveals nothing about accounts.
-    if !services.code_limiter.allow(&format!("code:{}", client_key(&headers))).await {
+    if !services
+        .code_limiter
+        .allow(&format!("code:{}", client_key(&headers)))
+        .await
+    {
         if form.get("resend") == Some("1") {
-            let mut response = code_form(&headers, &email, String::new(), false, StatusCode::TOO_MANY_REQUESTS, CODE_RESEND_AFTER_SECONDS)?;
-            response.headers_mut().insert(axum::http::header::RETRY_AFTER, CODE_RESEND_AFTER_SECONDS.into());
+            let mut response = code_form(
+                &headers,
+                &email,
+                String::new(),
+                false,
+                StatusCode::TOO_MANY_REQUESTS,
+                CODE_RESEND_AFTER_SECONDS,
+            )?;
+            response.headers_mut().insert(
+                axum::http::header::RETRY_AFTER,
+                CODE_RESEND_AFTER_SECONDS.into(),
+            );
             return Ok(response);
         }
         let mut p = problem(ProblemCode::RateLimited, &headers);
@@ -133,15 +170,26 @@ async fn sign_in_submit(
     let code = generate_code();
     let hmac = code_hmac(&services.settings.otp_pepper, &email, &code);
     let send = {
-        let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &headers))?;
+        let conn = db
+            .lease()
+            .await
+            .map_err(|_| problem(ProblemCode::Internal, &headers))?;
         db::auth::request_sign_in_code(&*conn, &email, &hmac)
             .await
             .map_err(|_| problem(ProblemCode::Internal, &headers))?
     };
-    let school = school_host.as_ref().and_then(|host| host.email_identity(&services.settings.app_origin));
+    let school = school_host
+        .as_ref()
+        .and_then(|host| host.email_identity(&services.settings.app_origin));
     let message = render_sign_in_code(
-        &email, &code, CODE_VALIDITY_MINUTES, tr, school.as_ref(), services.settings.app_origin.base(),
-    ).map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
+        &email,
+        &code,
+        CODE_VALIDITY_MINUTES,
+        tr,
+        school.as_ref(),
+        services.settings.app_origin.base(),
+    )
+    .map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
     if send {
         // A failed send is not reported: the answer must not depend on whether the address exists.
         // A person who got no email asks again.
@@ -156,8 +204,13 @@ async fn sign_in_submit(
     }
     let resent = if form.get("resend") == Some("1") {
         format!("&resent={}", (config.now_ms)() / 1000)
-    } else { String::new() };
-    Ok(see_other(&format!("/sign-in/code?email={}{resent}", url_encode(&email))))
+    } else {
+        String::new()
+    };
+    Ok(see_other(&format!(
+        "/sign-in/code?email={}{resent}",
+        url_encode(&email)
+    )))
 }
 
 fn code_form(
@@ -176,27 +229,58 @@ fn code_form(
         intro: if status == StatusCode::TOO_MANY_REQUESTS {
             tr.t("problem-rate-limited")
         } else {
-            tr.t_args("sign-in-code-intro", &Args::new().num("count", CODE_VALIDITY_MINUTES))
+            tr.t_args(
+                "sign-in-code-intro",
+                &Args::new().num("count", CODE_VALIDITY_MINUTES),
+            )
         },
         error,
         locked,
-        locked_message: if locked { tr.t("problem-code-locked") } else { String::new() },
+        locked_message: if locked {
+            tr.t("problem-code-locked")
+        } else {
+            String::new()
+        },
         change_href: format!("/sign-in?email={}", url_encode(email)),
-        resend_notice: if cooldown > 0 && status.is_success() { tr.t("sign-in-code-requested") } else { String::new() },
+        resend_notice: if cooldown > 0 && status.is_success() {
+            tr.t("sign-in-code-requested")
+        } else {
+            String::new()
+        },
         wait: if cooldown > 0 {
-            tr.t_args("sign-in-code-resend-wait", &Args::new().num("count", i64::from(cooldown)))
-        } else { String::new() },
+            tr.t_args(
+                "sign-in-code-resend-wait",
+                &Args::new().num("count", i64::from(cooldown)),
+            )
+        } else {
+            String::new()
+        },
         cooldown,
     };
     Ok(no_store(render(status, &page, headers)?))
 }
 
-async fn code_page(headers: HeaderMap, State(config): State<Config>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
-    let cooldown = query.get("resent").and_then(|v| v.parse::<u64>().ok())
-        .and_then(|sent| ((config.now_ms)() / 1000).checked_sub(sent)).map_or(0, |age|
-            u64::from(CODE_RESEND_AFTER_SECONDS).saturating_sub(age) as u32);
+async fn code_page(
+    headers: HeaderMap,
+    State(config): State<Config>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let cooldown = query
+        .get("resent")
+        .and_then(|v| v.parse::<u64>().ok())
+        .and_then(|sent| ((config.now_ms)() / 1000).checked_sub(sent))
+        .map_or(0, |age| {
+            u64::from(CODE_RESEND_AFTER_SECONDS).saturating_sub(age) as u32
+        });
     match query.get("email").and_then(|e| normalise_email(e)) {
-        Some(email) => code_form(&headers, &email, String::new(), false, StatusCode::OK, cooldown),
+        Some(email) => code_form(
+            &headers,
+            &email,
+            String::new(),
+            false,
+            StatusCode::OK,
+            cooldown,
+        ),
         None => Ok(see_other("/sign-in")),
     }
 }
@@ -206,7 +290,12 @@ pub fn landing(memberships: &[MembershipChoice]) -> String {
     let usable: Vec<(&str, Role)> = memberships
         .iter()
         .filter(|m| m.membership_id.is_some())
-        .filter_map(|m| Some((m.school_slug.as_deref()?, m.role.as_deref().and_then(Role::parse)?)))
+        .filter_map(|m| {
+            Some((
+                m.school_slug.as_deref()?,
+                m.role.as_deref().and_then(Role::parse)?,
+            ))
+        })
         .collect();
     match usable.as_slice() {
         [(slug, role)] => home_path(slug, *role),
@@ -241,14 +330,23 @@ async fn code_submit(
     let token = Token::generate();
     let internal = |e: db::Error| problem(ProblemCode::Internal, &headers).with_cause(e);
     let conn = db.lease().await.map_err(internal)?;
-    let mut rows = verify_sign_in_code(&*conn, &email, &hmac, &token.hash(), ClientKind::Web, Some(&device_label(&headers)))
-        .await
-        .map_err(internal)?;
+    let mut rows = verify_sign_in_code(
+        &*conn,
+        &email,
+        &hmac,
+        &token.hash(),
+        ClientKind::Web,
+        Some(&device_label(&headers)),
+    )
+    .await
+    .map_err(internal)?;
     if !rows.is_empty() {
         if let Some(Extension(host)) = host {
             rows.retain(|m| host.includes(m));
             if rows.is_empty() {
-                db::auth::sign_out(&*conn, &token.hash()).await.map_err(internal)?;
+                db::auth::sign_out(&*conn, &token.hash())
+                    .await
+                    .map_err(internal)?;
                 return Err(problem(ProblemCode::Forbidden, &headers));
             }
         }
@@ -258,43 +356,59 @@ async fn code_submit(
     }
 
     // The code did not work: say why, as far as the database knows.
-    let status = sign_in_code_status(&*conn, &email).await.map_err(internal)?;
+    let status = sign_in_code_status(&*conn, &email)
+        .await
+        .map_err(internal)?;
     let (message, locked, http) = match status {
         Some(s) if s.attempts >= i16::from(CODE_MAX_ATTEMPTS) => {
             (tr.t("problem-code-locked"), true, StatusCode::GONE)
         }
-        Some(s) if s.expired && !s.consumed => (tr.t("problem-code-expired"), false, StatusCode::GONE),
+        Some(s) if s.expired && !s.consumed => {
+            (tr.t("problem-code-expired"), false, StatusCode::GONE)
+        }
         Some(s) if !s.consumed => {
             let left = i64::from(CODE_MAX_ATTEMPTS) - i64::from(s.attempts);
             let text = format!(
                 "{} {}",
                 tr.t("problem-code-invalid"),
-                tr.t_args("problem-code-attempts-left", &Args::new().num("count", left))
+                tr.t_args(
+                    "problem-code-attempts-left",
+                    &Args::new().num("count", left)
+                )
             );
             (text, false, StatusCode::BAD_REQUEST)
         }
         _ => (tr.t("problem-code-invalid"), false, StatusCode::BAD_REQUEST),
     };
-    code_form(&headers, &email, if locked { String::new() } else { message }, locked, http, 0)
+    code_form(
+        &headers,
+        &email,
+        if locked { String::new() } else { message },
+        locked,
+        http,
+        0,
+    )
 }
 
-async fn sign_out_page(
-    parts: Parts,
-    Extension(db): Extension<Db>,
-) -> Result<Response, Problem> {
+async fn sign_out_page(parts: Parts, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let tr = translator_for(&parts.headers);
     let Some(token) = session_token(&parts, Surface::Web) else {
         return Ok(see_other("/sign-in"));
     };
     let back_href = {
-        let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
+        let conn = db
+            .lease()
+            .await
+            .map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
         let mut memberships = db::context::my_memberships(&*conn, &token.hash())
             .await
             .map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
         if memberships.is_empty() {
             return Ok(see_other("/sign-in"));
         }
-        if let Some(host) = parts.extensions.get::<SchoolHost>() { memberships.retain(|m| host.includes(m)); }
+        if let Some(host) = parts.extensions.get::<SchoolHost>() {
+            memberships.retain(|m| host.includes(m));
+        }
         landing(&memberships)
     };
     let page = SignOutPage {
@@ -309,10 +423,16 @@ async fn sign_out_page(
 /// cleared whether or not the session was still live.
 async fn sign_out(parts: Parts, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     if let Some(token) = session_token(&parts, Surface::Web) {
-        let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
+        let conn = db
+            .lease()
+            .await
+            .map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
         db::auth::sign_out(&*conn, &token.hash())
             .await
             .map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
     }
-    Ok(no_store(see_other_with_cookie("/sign-in", &clear_session_cookie())))
+    Ok(no_store(see_other_with_cookie(
+        "/sign-in",
+        &clear_session_cookie(),
+    )))
 }

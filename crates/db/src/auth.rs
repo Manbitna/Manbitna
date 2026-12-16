@@ -33,7 +33,11 @@ impl ClientKind {
 /// `app.request_sign_in_code`: stores a code (by its HMAC) for a known, enabled address within the
 /// rate limit. Returns whether the caller should email the code; false for an unknown address and
 /// for a rate-limited one, and the caller answers identically in every case.
-pub async fn request_sign_in_code(client: &impl GenericClient, email: &str, code_hmac: &[u8]) -> Result<bool> {
+pub async fn request_sign_in_code(
+    client: &impl GenericClient,
+    email: &str,
+    code_hmac: &[u8],
+) -> Result<bool> {
     let rows = client
         .query_typed(
             "SELECT app.request_sign_in_code($1::text::citext, $2, NULL)",
@@ -79,7 +83,10 @@ pub struct CodeStatus {
 }
 
 /// `app.sign_in_code_status`: `None` when the address has no code at all.
-pub async fn sign_in_code_status(client: &impl GenericClient, email: &str) -> Result<Option<CodeStatus>> {
+pub async fn sign_in_code_status(
+    client: &impl GenericClient,
+    email: &str,
+) -> Result<Option<CodeStatus>> {
     let rows = client
         .query_typed(
             "SELECT attempts, expired, consumed FROM app.sign_in_code_status($1::text::citext)",
@@ -176,7 +183,10 @@ pub async fn invitation_preview(
 /// `app.sign_out_all`: ends every live session of the token's account. Returns how many ended.
 pub async fn sign_out_all(client: &impl GenericClient, session_token_hash: &[u8]) -> Result<u32> {
     let rows = client
-        .query_typed("SELECT app.sign_out_all($1)", &[(&session_token_hash, Type::BYTEA)])
+        .query_typed(
+            "SELECT app.sign_out_all($1)",
+            &[(&session_token_hash, Type::BYTEA)],
+        )
         .await?;
     let n: i32 = rows[0].try_get(0)?;
     Ok(u32::try_from(n).unwrap_or(0))
@@ -185,7 +195,11 @@ pub async fn sign_out_all(client: &impl GenericClient, session_token_hash: &[u8]
 /// `app.revoke_sessions`: ends every session of `account_id`, as the request's actor (the caller
 /// ends its own sessions, or an administrator those of a person in the school). Needs the request
 /// context; audited by the function. Returns how many ended.
-pub async fn revoke_sessions(client: &impl GenericClient, account_id: uuid::Uuid, reason: &str) -> Result<u32> {
+pub async fn revoke_sessions(
+    client: &impl GenericClient,
+    account_id: uuid::Uuid,
+    reason: &str,
+) -> Result<u32> {
     let rows = client
         .query_typed(
             "SELECT app.revoke_sessions($1, $2)",

@@ -50,7 +50,11 @@ impl RegisterAccess {
 }
 
 /// Whether the membership is the cover coordinator on `on`. A failure is a denial.
-pub async fn is_cover_coordinator(tx: &impl GenericClient, membership_id: Uuid, on: NaiveDate) -> bool {
+pub async fn is_cover_coordinator(
+    tx: &impl GenericClient,
+    membership_id: Uuid,
+    on: NaiveDate,
+) -> bool {
     let rows = tx
         .query_typed(
             "SELECT EXISTS ( \
@@ -64,7 +68,9 @@ pub async fn is_cover_coordinator(tx: &impl GenericClient, membership_id: Uuid, 
             &[(&membership_id, Type::UUID), (&on, Type::DATE)],
         )
         .await;
-    rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
+    rows.ok()
+        .and_then(|r| r.first().map(|row| row.get::<_, bool>(0)))
+        .unwrap_or(false)
 }
 
 /// The access of a membership to the register of a session, in one query. `now` is the instant the window
@@ -127,13 +133,20 @@ pub async fn excuse_role_listed(tx: &impl GenericClient, role: &str) -> bool {
             &[(&role, Type::TEXT)],
         )
         .await;
-    rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
+    rows.ok()
+        .and_then(|r| r.first().map(|row| row.get::<_, bool>(0)))
+        .unwrap_or(false)
 }
 
 /// Whether a substitute's cover reaches the student on `on`: the student is on the roster of a session
 /// of that date the person covers (the assignment is active, or the person submitted the register and
 /// the window is open), through `app.student_ids_in_reach`. Any failure is a denial.
-pub async fn covers_student(tx: &impl GenericClient, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+pub async fn covers_student(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    student_id: Uuid,
+    on: NaiveDate,
+) -> bool {
     let rows = tx
         .query_typed(
             "SELECT EXISTS ( \
@@ -141,15 +154,26 @@ pub async fn covers_student(tx: &impl GenericClient, person_id: Uuid, student_id
                  CROSS JOIN LATERAL app.student_ids_in_reach(m.id, $3) AS r (student_id) \
                 WHERE m.school_id = (SELECT app.current_school_id()) AND m.person_id = $1 \
                   AND m.role = 'teacher' AND r.student_id = $2)",
-            &[(&person_id, Type::UUID), (&student_id, Type::UUID), (&on, Type::DATE)],
+            &[
+                (&person_id, Type::UUID),
+                (&student_id, Type::UUID),
+                (&on, Type::DATE),
+            ],
         )
         .await;
-    rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
+    rows.ok()
+        .and_then(|r| r.first().map(|row| row.get::<_, bool>(0)))
+        .unwrap_or(false)
 }
 
 /// Whether the person covers a session of the group on `on`: an active cover assignment of that date
 /// (only the covered session's roster is theirs, never the substitute's other groups).
-pub async fn covers_group(tx: &impl GenericClient, person_id: Uuid, group_id: Uuid, on: NaiveDate) -> bool {
+pub async fn covers_group(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    group_id: Uuid,
+    on: NaiveDate,
+) -> bool {
     let rows = tx
         .query_typed(
             "SELECT EXISTS ( \
@@ -163,5 +187,7 @@ pub async fn covers_group(tx: &impl GenericClient, person_id: Uuid, group_id: Uu
             &[(&person_id, Type::UUID), (&group_id, Type::UUID), (&on, Type::DATE)],
         )
         .await;
-    rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
+    rows.ok()
+        .and_then(|r| r.first().map(|row| row.get::<_, bool>(0)))
+        .unwrap_or(false)
 }

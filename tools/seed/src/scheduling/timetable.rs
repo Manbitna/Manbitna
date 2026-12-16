@@ -71,7 +71,12 @@ fn time(text: &str) -> NaiveTime {
 
 /// The last Sunday of a month (the day Europe/Paris changes its clocks in March and October).
 fn last_sunday(year: i32, month: u32) -> NaiveDate {
-    let first_of_next = if month == 12 { NaiveDate::from_ymd_opt(year + 1, 1, 1) } else { NaiveDate::from_ymd_opt(year, month + 1, 1) }.expect("a date");
+    let first_of_next = if month == 12 {
+        NaiveDate::from_ymd_opt(year + 1, 1, 1)
+    } else {
+        NaiveDate::from_ymd_opt(year, month + 1, 1)
+    }
+    .expect("a date");
     let mut day = first_of_next - Duration::days(1);
     while day.weekday() != Weekday::Sun {
         day -= Duration::days(1);
@@ -82,7 +87,14 @@ fn last_sunday(year: i32, month: u32) -> NaiveDate {
 /// The next daylight-saving change of Europe/Paris after `today`: the last Sunday of March or of October.
 pub fn next_dst_change(today: NaiveDate) -> NaiveDate {
     let year = today.year();
-    [last_sunday(year, 3), last_sunday(year, 10), last_sunday(year + 1, 3)].into_iter().find(|d| *d > today).expect("a change within a year")
+    [
+        last_sunday(year, 3),
+        last_sunday(year, 10),
+        last_sunday(year + 1, 3),
+    ]
+    .into_iter()
+    .find(|d| *d > today)
+    .expect("a change within a year")
 }
 
 pub async fn load(client: &mut Client, app_url: Option<&str>) -> Result<()> {
@@ -90,35 +102,126 @@ pub async fn load(client: &mut Client, app_url: Option<&str>) -> Result<()> {
         Some(u) => u.to_string(),
         None => std::env::var("DATABASE_URL_APP").map_err(|_| "the timetable step needs the manbitna_app URL (Options::app_url or DATABASE_URL_APP)")?,
     };
-    let mut app = migrate::connect(&url).await.map_err(|e| format!("connecting as manbitna_app for the timetable fixtures: {e}"))?;
+    let mut app = migrate::connect(&url)
+        .await
+        .map_err(|e| format!("connecting as manbitna_app for the timetable fixtures: {e}"))?;
     // Sidr: Sunday to Thursday for the full-time groups, the programmes' own days for the others.
     let mut sidr = Vec::new();
     for weekday in [7, 1, 2, 3, 4] {
-        sidr.push(Slot { group: gid::SIDR_FIRST_A, weekday, start: "08:00", end: "09:00", teacher: staff::STAFF_SIDR_AMINA, room: cal::SIDR_ROOM_1 });
-        sidr.push(Slot { group: gid::SIDR_SECOND_B, weekday, start: "08:00", end: "09:00", teacher: gid::STAFF_SIDR_HALA, room: cal::SIDR_ROOM_2 });
-        sidr.push(Slot { group: gid::SIDR_THIRD_A, weekday, start: "10:00", end: "11:00", teacher: staff::STAFF_SIDR_AMINA, room: cal::SIDR_ROOM_1 });
+        sidr.push(Slot {
+            group: gid::SIDR_FIRST_A,
+            weekday,
+            start: "08:00",
+            end: "09:00",
+            teacher: staff::STAFF_SIDR_AMINA,
+            room: cal::SIDR_ROOM_1,
+        });
+        sidr.push(Slot {
+            group: gid::SIDR_SECOND_B,
+            weekday,
+            start: "08:00",
+            end: "09:00",
+            teacher: gid::STAFF_SIDR_HALA,
+            room: cal::SIDR_ROOM_2,
+        });
+        sidr.push(Slot {
+            group: gid::SIDR_THIRD_A,
+            weekday,
+            start: "10:00",
+            end: "11:00",
+            teacher: staff::STAFF_SIDR_AMINA,
+            room: cal::SIDR_ROOM_1,
+        });
     }
-    sidr.push(Slot { group: gid::SIDR_ARABIC_BEGINNERS, weekday: 6, start: "10:00", end: "11:00", teacher: staff::STAFF_SIDR_KHALED, room: cal::SIDR_ROOM_3 });
-    sidr.push(Slot { group: gid::SIDR_ARABIC_BEGINNERS, weekday: 1, start: "16:00", end: "17:00", teacher: staff::STAFF_SIDR_KHALED, room: cal::SIDR_ROOM_3 });
-    sidr.push(Slot { group: gid::SIDR_QURAN_CIRCLE, weekday: 3, start: "14:00", end: "15:00", teacher: staff::STAFF_SIDR_SAID, room: cal::SIDR_ROOM_QURAN });
-    sidr.push(Slot { group: gid::SIDR_QURAN_CIRCLE, weekday: 6, start: "14:00", end: "15:00", teacher: staff::STAFF_SIDR_SAID, room: cal::SIDR_ROOM_QURAN });
-    publish_school(client, &mut app, base::SIDR, base::MEMBERSHIP_SIDR_DIRECTOR, "Africa/Algiers", &[(ids::SIDR_REGULAR, Kind::Regular, "الأسبوع العادي", None, &sidr, 0)]).await?;
+    sidr.push(Slot {
+        group: gid::SIDR_ARABIC_BEGINNERS,
+        weekday: 6,
+        start: "10:00",
+        end: "11:00",
+        teacher: staff::STAFF_SIDR_KHALED,
+        room: cal::SIDR_ROOM_3,
+    });
+    sidr.push(Slot {
+        group: gid::SIDR_ARABIC_BEGINNERS,
+        weekday: 1,
+        start: "16:00",
+        end: "17:00",
+        teacher: staff::STAFF_SIDR_KHALED,
+        room: cal::SIDR_ROOM_3,
+    });
+    sidr.push(Slot {
+        group: gid::SIDR_QURAN_CIRCLE,
+        weekday: 3,
+        start: "14:00",
+        end: "15:00",
+        teacher: staff::STAFF_SIDR_SAID,
+        room: cal::SIDR_ROOM_QURAN,
+    });
+    sidr.push(Slot {
+        group: gid::SIDR_QURAN_CIRCLE,
+        weekday: 6,
+        start: "14:00",
+        end: "15:00",
+        teacher: staff::STAFF_SIDR_SAID,
+        room: cal::SIDR_ROOM_QURAN,
+    });
+    publish_school(
+        client,
+        &mut app,
+        base::SIDR,
+        base::MEMBERSHIP_SIDR_DIRECTOR,
+        "Africa/Algiers",
+        &[(
+            ids::SIDR_REGULAR,
+            Kind::Regular,
+            "الأسبوع العادي",
+            None,
+            &sidr,
+            0,
+        )],
+    )
+    .await?;
 
     // Nour: the first group four times a day, Monday to Friday; the special timetable has two a day.
     let mut regular = Vec::new();
     let mut special = Vec::new();
     for weekday in 1..=5 {
-        for (start, end) in [("08:00", "09:00"), ("09:30", "10:30"), ("11:00", "12:00"), ("13:00", "14:00")] {
-            regular.push(Slot { group: gid::NOUR_FIRST, weekday, start, end, teacher: staff::STAFF_NOUR_YUSUF, room: cal::NOUR_ROOM });
+        for (start, end) in [
+            ("08:00", "09:00"),
+            ("09:30", "10:30"),
+            ("11:00", "12:00"),
+            ("13:00", "14:00"),
+        ] {
+            regular.push(Slot {
+                group: gid::NOUR_FIRST,
+                weekday,
+                start,
+                end,
+                teacher: staff::STAFF_NOUR_YUSUF,
+                room: cal::NOUR_ROOM,
+            });
         }
         for (start, end) in [("08:00", "09:00"), ("10:00", "11:00")] {
-            special.push(Slot { group: gid::NOUR_FIRST, weekday, start, end, teacher: staff::STAFF_NOUR_YUSUF, room: cal::NOUR_ROOM });
+            special.push(Slot {
+                group: gid::NOUR_FIRST,
+                weekday,
+                start,
+                end,
+                teacher: staff::STAFF_NOUR_YUSUF,
+                room: cal::NOUR_ROOM,
+            });
         }
     }
-    let today: NaiveDate = client.query_one("SELECT (now() AT TIME ZONE 'Europe/Paris')::date", &[]).await?.get(0);
+    let today: NaiveDate = client
+        .query_one("SELECT (now() AT TIME ZONE 'Europe/Paris')::date", &[])
+        .await?
+        .get(0);
     let change = next_dst_change(today);
     // The week around the change, never starting before the seed day.
-    let special_range = ((change - Duration::days(3)).max(today), change + Duration::days(4));
+    let special_range = (
+        (change - Duration::days(3)).max(today),
+        change + Duration::days(4),
+    );
     publish_school(
         client,
         &mut app,
@@ -126,21 +229,54 @@ pub async fn load(client: &mut Client, app_url: Option<&str>) -> Result<()> {
         base::MEMBERSHIP_NOUR_DIRECTOR,
         "Europe/Paris",
         &[
-            (ids::NOUR_REGULAR, Kind::Regular, "الأسبوع العادي", None, &regular, 1),
-            (ids::NOUR_SPECIAL, Kind::Special, "جدول التوقيت الصيفي", Some(special_range), &special, 2),
+            (
+                ids::NOUR_REGULAR,
+                Kind::Regular,
+                "الأسبوع العادي",
+                None,
+                &regular,
+                1,
+            ),
+            (
+                ids::NOUR_SPECIAL,
+                Kind::Special,
+                "جدول التوقيت الصيفي",
+                Some(special_range),
+                &special,
+                2,
+            ),
         ],
     )
     .await
 }
 
-type Version<'a> = (Uuid, Kind, &'a str, Option<(NaiveDate, NaiveDate)>, &'a [Slot], u128);
+type Version<'a> = (
+    Uuid,
+    Kind,
+    &'a str,
+    Option<(NaiveDate, NaiveDate)>,
+    &'a [Slot],
+    u128,
+);
 
 /// Publishes the versions of one school in order, as its director, then generates the sessions of every term
 /// window by window (the queue consumer's own work).
-async fn publish_school(client: &mut Client, app: &mut Client, school: Uuid, director: Uuid, timezone: &str, versions: &[Version<'_>]) -> Result<()> {
-    let today: NaiveDate = client.query_one("SELECT (now() AT TIME ZONE $1)::date", &[&timezone]).await?.get(0);
+async fn publish_school(
+    client: &mut Client,
+    app: &mut Client,
+    school: Uuid,
+    director: Uuid,
+    timezone: &str,
+    versions: &[Version<'_>],
+) -> Result<()> {
+    let today: NaiveDate = client
+        .query_one("SELECT (now() AT TIME ZONE $1)::date", &[&timezone])
+        .await?
+        .get(0);
     // A session of the director's account, for `app.begin_request`; removed again at the end.
-    let token_hash: Vec<u8> = (0..32u8).map(|i| i.wrapping_mul(7).wrapping_add(school.as_bytes()[15])).collect();
+    let token_hash: Vec<u8> = (0..32u8)
+        .map(|i| i.wrapping_mul(7).wrapping_add(school.as_bytes()[15]))
+        .collect();
     client
         .execute(
             "INSERT INTO public.auth_sessions (id, account_id, token_hash, client, expires_at) \
@@ -149,11 +285,23 @@ async fn publish_school(client: &mut Client, app: &mut Client, school: Uuid, dir
         )
         .await?;
     let outcome = write(app, school, director, &token_hash, today, versions).await;
-    client.execute("DELETE FROM public.auth_sessions WHERE token_hash = $1", &[&token_hash]).await?;
+    client
+        .execute(
+            "DELETE FROM public.auth_sessions WHERE token_hash = $1",
+            &[&token_hash],
+        )
+        .await?;
     outcome
 }
 
-async fn write(client: &mut Client, school: Uuid, director: Uuid, token_hash: &[u8], today: NaiveDate, versions: &[Version<'_>]) -> Result<()> {
+async fn write(
+    client: &mut Client,
+    school: Uuid,
+    director: Uuid,
+    token_hash: &[u8],
+    today: NaiveDate,
+    versions: &[Version<'_>],
+) -> Result<()> {
     // Slot ids are fixed and unique across the schools: Nour counts from 0x80.
     let mut slot_n: u128 = if school == base::NOUR { 0x80 } else { 0 };
     let mut first_day = today;
@@ -165,8 +313,17 @@ async fn write(client: &mut Client, school: Uuid, director: Uuid, token_hash: &[
             .ok_or("the fixture director's session was refused by app.begin_request")?;
         // `client` is the application role's connection, so row-level security scopes every read to the school
         // like a real request.
-        let new = NewTimetable { id: *id, kind: *kind, label: (*label).to_string(), effective_from: from, effective_to: range.map(|r| r.1), clone_from: None };
-        db::timetable::versions::create(&req, today, &new).await.map_err(|e| format!("timetable fixture: {e:?}"))?;
+        let new = NewTimetable {
+            id: *id,
+            kind: *kind,
+            label: (*label).to_string(),
+            effective_from: from,
+            effective_to: range.map(|r| r.1),
+            clone_from: None,
+        };
+        db::timetable::versions::create(&req, today, &new)
+            .await
+            .map_err(|e| format!("timetable fixture: {e:?}"))?;
         for slot in slots.iter() {
             let new = NewSlot {
                 id: ids::slot(slot_n),
@@ -180,11 +337,19 @@ async fn write(client: &mut Client, school: Uuid, director: Uuid, token_hash: &[
                 room_id: Some(slot.room),
             };
             slot_n += 1;
-            db::timetable::slots::create(&req, today, &new).await.map_err(|e| format!("slot fixture: {e:?}"))?;
+            db::timetable::slots::create(&req, today, &new)
+                .await
+                .map_err(|e| format!("slot fixture: {e:?}"))?;
         }
-        db::timetable::publish::publish(&req, *id, ids::publication(*publication), today, &PublishInput::default())
-            .await
-            .map_err(|e| format!("publishing the timetable fixture: {e:?}"))?;
+        db::timetable::publish::publish(
+            &req,
+            *id,
+            ids::publication(*publication),
+            today,
+            &PublishInput::default(),
+        )
+        .await
+        .map_err(|e| format!("publishing the timetable fixture: {e:?}"))?;
         req.commit().await?;
     }
     // The rest of every term, in the 14-day windows of the queue consumer.
@@ -197,7 +362,7 @@ async fn write(client: &mut Client, school: Uuid, director: Uuid, token_hash: &[
     if let Some(end) = end {
         for (a, b) in domain::timetable::windows(first_day, end) {
             let job = begin_job(client, school, request_id(0xffe)).await?;
-                db::timetable::reconcile::reconcile_window(&job.tx, a, b).await?;
+            db::timetable::reconcile::reconcile_window(&job.tx, a, b).await?;
             job.commit().await?;
         }
     }

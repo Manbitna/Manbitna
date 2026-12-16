@@ -39,7 +39,14 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 6] = [Kind::Room, Kind::Time, Kind::Teacher, Kind::Cancel, Kind::Restore, Kind::Add];
+    pub const ALL: [Kind; 6] = [
+        Kind::Room,
+        Kind::Time,
+        Kind::Teacher,
+        Kind::Cancel,
+        Kind::Restore,
+        Kind::Add,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -73,7 +80,11 @@ pub(crate) type Window = (NaiveDate, NaiveDate);
 /// The 14-day windows a range needs: the first (reconciled at once) and the rest (for the queue).
 pub(crate) fn split_windows(from: NaiveDate, to: NaiveDate) -> Option<(Window, Vec<Window>)> {
     let ((first_from, first_to), _) = domain::timetable::first_window(from, to)?;
-    let rest = if first_to < to { domain::timetable::windows(first_to, to) } else { Vec::new() };
+    let rest = if first_to < to {
+        domain::timetable::windows(first_to, to)
+    } else {
+        Vec::new()
+    };
     Some(((first_from, first_to), rest))
 }
 

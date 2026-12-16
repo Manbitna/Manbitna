@@ -23,8 +23,8 @@ use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use super::common::{
-    ConflictView, FormErrors, GuardianBlock, allow, block_of, chosen_note, chrome, code_text, conflict_view, date_cfg, empty_block, read_guardian,
-    record_path, relationship_choices,
+    ConflictView, FormErrors, GuardianBlock, allow, block_of, chosen_note, chrome, code_text,
+    conflict_view, date_cfg, empty_block, read_guardian, record_path, relationship_choices,
 };
 use super::enrol::{HitPerson, SearchHits};
 use crate::Config;
@@ -32,8 +32,8 @@ use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
-use crate::page::{Shell, display_name};
 use crate::links::{ChangeInput, ChangeOutcome, EndOutcome, ReorderOutcome};
+use crate::page::{Shell, display_name};
 use crate::students::{AddOutcome, Code, GuardianInput, student_name};
 use crate::ui::HeaderAction;
 use crate::ui_forms::{Choice, DateCfg};
@@ -44,9 +44,18 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{base}/add"), get(add_form))
         .route(base, axum::routing::post(add_save))
-        .route(&format!("{base}/reorder"), axum::routing::post(reorder_save))
-        .route(&format!("{base}/{{guardian_id}}/change"), get(change_form_page).post(change_save))
-        .route(&format!("{base}/{{guardian_id}}/end"), get(end_form_page).post(end_save))
+        .route(
+            &format!("{base}/reorder"),
+            axum::routing::post(reorder_save),
+        )
+        .route(
+            &format!("{base}/{{guardian_id}}/change"),
+            get(change_form_page).post(change_save),
+        )
+        .route(
+            &format!("{base}/{{guardian_id}}/end"),
+            get(end_form_page).post(end_save),
+        )
 }
 
 #[derive(Template)]
@@ -77,11 +86,19 @@ struct Results {
 }
 
 fn student_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
-    params.get("student_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params
+        .get("student_id")
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 /// The people the office may pick from, as candidate rows that reload this page with the choice.
-async fn candidates(req: &Request<'_>, tr: Translator, student_id: Uuid, q: &str) -> db::Result<Option<SearchHits>> {
+async fn candidates(
+    req: &Request<'_>,
+    tr: Translator,
+    student_id: Uuid,
+    q: &str,
+) -> db::Result<Option<SearchHits>> {
     if q.trim().is_empty() {
         return Ok(None);
     }
@@ -93,9 +110,18 @@ async fn candidates(req: &Request<'_>, tr: Translator, student_id: Uuid, q: &str
         people: people
             .iter()
             .map(|p| {
-                let roles = p.roles.iter().filter_map(|r| domain::Role::parse(r)).map(|r| tr.t(r.message_key())).collect::<Vec<_>>().join("، ");
+                let roles = p
+                    .roles
+                    .iter()
+                    .filter_map(|r| domain::Role::parse(r))
+                    .map(|r| tr.t(r.message_key()))
+                    .collect::<Vec<_>>()
+                    .join("، ");
                 let mut secondary = vec![if p.guardian_id.is_some() {
-                    tr.t_args("guardians-children-count", &i18n::Args::new().num("count", p.children))
+                    tr.t_args(
+                        "guardians-children-count",
+                        &i18n::Args::new().num("count", p.children),
+                    )
                 } else {
                     tr.t("guardians-same-person")
                 }];
@@ -128,8 +154,12 @@ async fn build(
 ) -> Result<AddPage, Problem> {
     let tr = crate::page::translator_for_actor(&req.actor);
     let (tr, layout, shell) = chrome(req, auth, &tr.t("guardians-add-title")).await?;
-    let record = db::students::get(&req.tx, student_id).await.map_err(|e| auth.internal(e))?;
-    let name = record.map(|r| student_name(r.name_ar.as_deref(), r.name_latin.as_deref())).unwrap_or_default();
+    let record = db::students::get(&req.tx, student_id)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let name = record
+        .map(|r| student_name(r.name_ar.as_deref(), r.name_latin.as_deref()))
+        .unwrap_or_default();
     let record_href = record_path(&req.actor, student_id);
     Ok(AddPage {
         layout,
@@ -160,23 +190,40 @@ async fn add_form(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::WriteStudents)?;
-    if db::students::get(&req.tx, student_id).await.map_err(|e| auth.internal(e))?.is_none() {
+    if db::students::get(&req.tx, student_id)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .is_none()
+    {
         return Err(auth.problem(ProblemCode::NotFound));
     }
     let tr = crate::page::translator_for_actor(&req.actor);
     let q = query.get("q").cloned().unwrap_or_default();
-    let hits = candidates(&req, tr, student_id, &q).await.map_err(|e| auth.internal(e))?;
+    let hits = candidates(&req, tr, student_id, &q)
+        .await
+        .map_err(|e| auth.internal(e))?;
     if headers.contains_key("hx-request") {
-        return Ok(no_store(render(StatusCode::OK, &Results { tr, hits }, &headers)?));
+        return Ok(no_store(render(
+            StatusCode::OK,
+            &Results { tr, hits },
+            &headers,
+        )?));
     }
     let with_phone = crate::page::may(&req.actor, Action::ChangeContactNumber);
-    let mut chosen = GuardianInput { receives_attendance: true, ..GuardianInput::default() };
-    chosen.guardian_id = query.get("guardian_id").and_then(|v| Uuid::parse_str(v).ok());
+    let mut chosen = GuardianInput {
+        receives_attendance: true,
+        ..GuardianInput::default()
+    };
+    chosen.guardian_id = query
+        .get("guardian_id")
+        .and_then(|v| Uuid::parse_str(v).ok());
     if chosen.guardian_id.is_none() {
         chosen.person_id = query.get("person_id").and_then(|v| Uuid::parse_str(v).ok());
     }
     let block = if chosen.guardian_id.is_some() || chosen.person_id.is_some() {
-        let note = chosen_note(&req, &chosen, tr).await.map_err(|e| auth.internal(e))?;
+        let note = chosen_note(&req, &chosen, tr)
+            .await
+            .map_err(|e| auth.internal(e))?;
         block_of(0, &chosen, note, tr, with_phone)
     } else {
         empty_block(0, tr, with_phone, false)
@@ -200,9 +247,14 @@ async fn add_save(
     let form = Form::parse(&body);
     let input = read_guardian(&form, 0);
     let with_phone = crate::page::may(&req.actor, Action::ChangeContactNumber);
-    let note = chosen_note(&req, &input, tr).await.map_err(|e| auth.internal(e))?;
+    let note = chosen_note(&req, &input, tr)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let shared_phone = form.get("confirm_phone").is_some();
-    let outcome = crate::students::add_guardian(&req, student_id, &input, shared_phone, (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
+    let outcome =
+        crate::students::add_guardian(&req, student_id, &input, shared_phone, (config.now_ms)())
+            .await
+            .map_err(|e| auth.internal(e))?;
     let block = || {
         let mut b = block_of(0, &input, note.clone(), tr, with_phone);
         b.errors = FormErrors::default();
@@ -212,9 +264,15 @@ async fn add_save(
         AddOutcome::Added(added) => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            let mut to = format!("{}?tab=guardians&notice=guardians-added", record_path(&actor, student_id));
+            let mut to = format!(
+                "{}?tab=guardians&notice=guardians-added",
+                record_path(&actor, student_id)
+            );
             if !added.warnings.is_empty() {
-                to.push_str(&format!("&warn={}", super::common::warn_param(&added.warnings)));
+                to.push_str(&format!(
+                    "&warn={}",
+                    super::common::warn_param(&added.warnings)
+                ));
             }
             Ok(see_other(&to))
         }
@@ -224,16 +282,34 @@ async fn add_save(
             let mut b = block();
             b.errors = FormErrors::from_errors(&errors, tr);
             let page = build(&req, &auth, student_id, "", None, b, None, None).await?;
-            Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &HeaderMap::new())?))
+            Ok(no_store(render(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &page,
+                &HeaderMap::new(),
+            )?))
         }
         AddOutcome::Problem(code) => {
-            let page = build(&req, &auth, student_id, "", None, block(), None, Some(code_text(code, tr))).await?;
+            let page = build(
+                &req,
+                &auth,
+                student_id,
+                "",
+                None,
+                block(),
+                None,
+                Some(code_text(code, tr)),
+            )
+            .await?;
             Ok(no_store(render(code.status(), &page, &HeaderMap::new())?))
         }
         AddOutcome::Conflict(findings) => {
             let view = conflict_view(&findings, &req.actor, tr);
             let page = build(&req, &auth, student_id, "", None, block(), Some(view), None).await?;
-            Ok(no_store(render(Code::PhoneInUse.status(), &page, &HeaderMap::new())?))
+            Ok(no_store(render(
+                Code::PhoneInUse.status(),
+                &page,
+                &HeaderMap::new(),
+            )?))
         }
     }
 }
@@ -277,15 +353,28 @@ pub struct EndFormView {
 }
 
 /// The change form of a current link, pre-filled with what is in force and today's date.
-pub fn change_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid, g: &db::relationships::GuardianLinkView, today: chrono::NaiveDate) -> ChangeFormView {
+pub fn change_form(
+    tr: Translator,
+    actor: &db::context::Actor,
+    student_id: Uuid,
+    g: &db::relationships::GuardianLinkView,
+    today: chrono::NaiveDate,
+) -> ChangeFormView {
     let name = display_name(g.name_ar.as_deref(), g.name_latin.as_deref());
     let id = g.guardian_id.simple().to_string();
     ChangeFormView {
         uid: format!("lc-{id}-"),
         dialog_id: format!("link-change-{id}"),
-        action: format!("{}/guardians/{}/change", record_path(actor, student_id), g.guardian_id),
+        action: format!(
+            "{}/guardians/{}/change",
+            record_path(actor, student_id),
+            g.guardian_id
+        ),
         title: tr.t_args("links-change-title", &Args::new().str("name", name)),
-        relationships: relationship_choices(tr).into_iter().filter(|c| !c.value.is_empty()).collect(),
+        relationships: relationship_choices(tr)
+            .into_iter()
+            .filter(|c| !c.value.is_empty())
+            .collect(),
         relationship: g.relationship.clone(),
         attendance: g.receives_attendance,
         charges: g.can_see_charges,
@@ -298,13 +387,23 @@ pub fn change_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid,
 }
 
 /// The end form of a current link.
-pub fn end_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid, g: &db::relationships::GuardianLinkView, today: chrono::NaiveDate) -> EndFormView {
+pub fn end_form(
+    tr: Translator,
+    actor: &db::context::Actor,
+    student_id: Uuid,
+    g: &db::relationships::GuardianLinkView,
+    today: chrono::NaiveDate,
+) -> EndFormView {
     let name = display_name(g.name_ar.as_deref(), g.name_latin.as_deref());
     let id = g.guardian_id.simple().to_string();
     EndFormView {
         uid: format!("le-{id}-"),
         dialog_id: format!("link-end-{id}"),
-        action: format!("{}/guardians/{}/end", record_path(actor, student_id), g.guardian_id),
+        action: format!(
+            "{}/guardians/{}/end",
+            record_path(actor, student_id),
+            g.guardian_id
+        ),
         title: tr.t_args("links-end-title", &Args::new().str("name", name)),
         ends_on: today.to_string(),
         reason: String::new(),
@@ -333,21 +432,47 @@ struct LinkOpPage {
 }
 
 fn guardian_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
-    params.get("guardian_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params
+        .get("guardian_id")
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 /// The current link of a guardian to a student, for the form of a change or an end: 404 when the
 /// student, or a current link, is not there.
-async fn current_link(req: &Request<'_>, auth: &Auth, student_id: Uuid, guardian_id: Uuid) -> Result<(String, db::relationships::GuardianLinkView, chrono::NaiveDate), Problem> {
-    let today = crate::students::today(req).await.map_err(|e| auth.internal(e))?;
-    let Some(record) = db::students::get(&req.tx, student_id).await.map_err(|e| auth.internal(e))? else {
+async fn current_link(
+    req: &Request<'_>,
+    auth: &Auth,
+    student_id: Uuid,
+    guardian_id: Uuid,
+) -> Result<
+    (
+        String,
+        db::relationships::GuardianLinkView,
+        chrono::NaiveDate,
+    ),
+    Problem,
+> {
+    let today = crate::students::today(req)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let Some(record) = db::students::get(&req.tx, student_id)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    let links = db::relationships::guardians_of(&req.tx, student_id, today).await.map_err(|e| auth.internal(e))?;
+    let links = db::relationships::guardians_of(&req.tx, student_id, today)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let Some(link) = links.into_iter().find(|l| l.guardian_id == guardian_id) else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    Ok((student_name(record.name_ar.as_deref(), record.name_latin.as_deref()), link, today))
+    Ok((
+        student_name(record.name_ar.as_deref(), record.name_latin.as_deref()),
+        link,
+        today,
+    ))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -381,7 +506,12 @@ async fn op_page(
     })
 }
 
-async fn change_form_page(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn change_form_page(
+    auth: Auth,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let student_id = student_id_of(&auth, &params)?;
     let guardian_id = guardian_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -390,7 +520,19 @@ async fn change_form_page(auth: Auth, headers: HeaderMap, Extension(db): Extensi
     let (student, link, today) = current_link(&req, &auth, student_id, guardian_id).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let form = change_form(tr, &req.actor, student_id, &link, today);
-    let page = op_page(&req, &auth, student_id, "links-change-page-title", &student, "change", Some(form), None, None, None).await?;
+    let page = op_page(
+        &req,
+        &auth,
+        student_id,
+        "links-change-page-title",
+        &student,
+        "change",
+        Some(form),
+        None,
+        None,
+        None,
+    )
+    .await?;
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
@@ -417,38 +559,85 @@ async fn change_save(
         effective_on: f.text("effective_on"),
         reason: f.text("reason"),
     };
-    let outcome = crate::links::change_link(&req, student_id, guardian_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
+    let outcome =
+        crate::links::change_link(&req, student_id, guardian_id, &input, (config.now_ms)())
+            .await
+            .map_err(|e| auth.internal(e))?;
     let refuse = |errors: FormErrors, problem: Option<String>, status: StatusCode| {
         let (req, auth, input, f) = (&req, &auth, &input, &f);
         async move {
             let (student, link, today) = current_link(req, auth, student_id, guardian_id).await?;
             let mut form = change_form(tr, &req.actor, student_id, &link, today);
-            form.relationship = if input.relationship.is_empty() { form.relationship } else { input.relationship.clone() };
+            form.relationship = if input.relationship.is_empty() {
+                form.relationship
+            } else {
+                input.relationship.clone()
+            };
             form.attendance = f.get("attendance").is_some();
             form.charges = f.get("charges").is_some();
             form.payer = f.get("payer").is_some();
             form.effective_on = input.effective_on.clone();
             form.reason = input.reason.clone();
             form.errors = errors;
-            let page = op_page(req, auth, student_id, "links-change-page-title", &student, "change", Some(form), None, problem, None).await?;
+            let page = op_page(
+                req,
+                auth,
+                student_id,
+                "links-change-page-title",
+                &student,
+                "change",
+                Some(form),
+                None,
+                problem,
+                None,
+            )
+            .await?;
             Ok::<Response, Problem>(no_store(render(status, &page, &HeaderMap::new())?))
         }
     };
     match outcome {
         ChangeOutcome::Changed { change } => {
             let actor = req.actor.clone();
-            let today = crate::students::today(&req).await.map_err(|e| auth.internal(e))?;
+            let today = crate::students::today(&req)
+                .await
+                .map_err(|e| auth.internal(e))?;
             req.commit().await.map_err(|e| auth.internal(e))?;
-            let notice = if change.starts_on > today { "links-changed-scheduled" } else { "links-changed" };
-            Ok(see_other(&format!("{}?tab=guardians&notice={notice}", record_path(&actor, student_id))))
+            let notice = if change.starts_on > today {
+                "links-changed-scheduled"
+            } else {
+                "links-changed"
+            };
+            Ok(see_other(&format!(
+                "{}?tab=guardians&notice={notice}",
+                record_path(&actor, student_id)
+            )))
         }
         ChangeOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
-        ChangeOutcome::Invalid(errors) => refuse(FormErrors::from_errors(&errors, tr), None, StatusCode::UNPROCESSABLE_ENTITY).await,
-        ChangeOutcome::Problem(code) => refuse(FormErrors::default(), Some(code_text(code, tr)), code.status()).await,
+        ChangeOutcome::Invalid(errors) => {
+            refuse(
+                FormErrors::from_errors(&errors, tr),
+                None,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            )
+            .await
+        }
+        ChangeOutcome::Problem(code) => {
+            refuse(
+                FormErrors::default(),
+                Some(code_text(code, tr)),
+                code.status(),
+            )
+            .await
+        }
     }
 }
 
-async fn end_form_page(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn end_form_page(
+    auth: Auth,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let student_id = student_id_of(&auth, &params)?;
     let guardian_id = guardian_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -457,7 +646,19 @@ async fn end_form_page(auth: Auth, headers: HeaderMap, Extension(db): Extension<
     let (student, link, today) = current_link(&req, &auth, student_id, guardian_id).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let form = end_form(tr, &req.actor, student_id, &link, today);
-    let page = op_page(&req, &auth, student_id, "links-end-page-title", &student, "end", None, Some(form), None, None).await?;
+    let page = op_page(
+        &req,
+        &auth,
+        student_id,
+        "links-end-page-title",
+        &student,
+        "end",
+        None,
+        Some(form),
+        None,
+        None,
+    )
+    .await?;
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
@@ -477,7 +678,10 @@ async fn end_save(
     let ends_on = f.text("ends_on");
     let reason = f.text("reason");
     let confirmed = f.get("leave_without_guardian").is_some();
-    let outcome = crate::links::end_link(&req, student_id, guardian_id, &ends_on, &reason, confirmed).await.map_err(|e| auth.internal(e))?;
+    let outcome =
+        crate::links::end_link(&req, student_id, guardian_id, &ends_on, &reason, confirmed)
+            .await
+            .map_err(|e| auth.internal(e))?;
     let refuse = |errors: FormErrors, problem: Option<String>, last: bool, status: StatusCode| {
         let (req, auth, ends_on, reason) = (&req, &auth, &ends_on, &reason);
         async move {
@@ -489,7 +693,19 @@ async fn end_save(
             form.last_guardian = last;
             form.confirmed = confirmed;
             let warning = last.then(|| tr.t("links-last-guardian-banner"));
-            let page = op_page(req, auth, student_id, "links-end-page-title", &student, "end", None, Some(form), problem, warning).await?;
+            let page = op_page(
+                req,
+                auth,
+                student_id,
+                "links-end-page-title",
+                &student,
+                "end",
+                None,
+                Some(form),
+                problem,
+                warning,
+            )
+            .await?;
             Ok::<Response, Problem>(no_store(render(status, &page, &HeaderMap::new())?))
         }
     };
@@ -497,12 +713,33 @@ async fn end_save(
         EndOutcome::Ended(_) => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&format!("{}?tab=guardians&notice=links-ended", record_path(&actor, student_id))))
+            Ok(see_other(&format!(
+                "{}?tab=guardians&notice=links-ended",
+                record_path(&actor, student_id)
+            )))
         }
         EndOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
-        EndOutcome::Invalid(errors) => refuse(FormErrors::from_errors(&errors, tr), None, false, StatusCode::UNPROCESSABLE_ENTITY).await,
-        EndOutcome::Problem(code) => refuse(FormErrors::default(), Some(code_text(code, tr)), false, code.status()).await,
-        EndOutcome::LastGuardian => refuse(FormErrors::default(), None, true, StatusCode::CONFLICT).await,
+        EndOutcome::Invalid(errors) => {
+            refuse(
+                FormErrors::from_errors(&errors, tr),
+                None,
+                false,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            )
+            .await
+        }
+        EndOutcome::Problem(code) => {
+            refuse(
+                FormErrors::default(),
+                Some(code_text(code, tr)),
+                false,
+                code.status(),
+            )
+            .await
+        }
+        EndOutcome::LastGuardian => {
+            refuse(FormErrors::default(), None, true, StatusCode::CONFLICT).await
+        }
     }
 }
 
@@ -520,12 +757,22 @@ async fn reorder_save(
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::WriteStudents)?;
     let f = Form::parse(&body);
-    let ids: Vec<Uuid> = f.all("guardian_id").iter().filter_map(|v| Uuid::parse_str(v).ok()).collect();
-    match crate::links::reorder_links(&req, student_id, &ids, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
+    let ids: Vec<Uuid> = f
+        .all("guardian_id")
+        .iter()
+        .filter_map(|v| Uuid::parse_str(v).ok())
+        .collect();
+    match crate::links::reorder_links(&req, student_id, &ids, (config.now_ms)())
+        .await
+        .map_err(|e| auth.internal(e))?
+    {
         ReorderOutcome::Reordered { .. } => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&format!("{}?tab=guardians&notice=links-reordered", record_path(&actor, student_id))))
+            Ok(see_other(&format!(
+                "{}?tab=guardians&notice=links-reordered",
+                record_path(&actor, student_id)
+            )))
         }
         ReorderOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         ReorderOutcome::Invalid(_) => Err(auth.problem(ProblemCode::ValidationFailed)),

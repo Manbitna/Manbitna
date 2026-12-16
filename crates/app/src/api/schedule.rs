@@ -38,8 +38,14 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/sessions"), get(sessions))
         .route(&format!("{m}/sessions/{{sessionId}}"), get(session))
         .route(&format!("{m}/my/sessions"), get(my_sessions))
-        .route(&format!("{m}/students/{{studentId}}/sessions"), get(student_sessions))
-        .route(&format!("{m}/groups/{{groupId}}/sessions"), get(group_sessions))
+        .route(
+            &format!("{m}/students/{{studentId}}/sessions"),
+            get(student_sessions),
+        )
+        .route(
+            &format!("{m}/groups/{{groupId}}/sessions"),
+            get(group_sessions),
+        )
         .route(&format!("{m}/calendar/week"), get(calendar_week))
         .route(&format!("{m}/today"), get(today))
 }
@@ -52,13 +58,24 @@ macro_rules! begin {
 }
 
 /// `from` and `to` of a request: both required, ISO dates, `to` after `from`, at most 31 days.
-pub(crate) fn window(query: &HashMap<String, String>, auth: &Auth, tr: i18n::Translator) -> Result<(NaiveDate, NaiveDate), Problem> {
+pub(crate) fn window(
+    query: &HashMap<String, String>,
+    auth: &Auth,
+    tr: i18n::Translator,
+) -> Result<(NaiveDate, NaiveDate), Problem> {
     let mut errors: Vec<(&str, String)> = Vec::new();
     let mut date = |name: &'static str| -> Option<NaiveDate> {
-        domain::calendar::parse_date(query.get(name).map_or("", String::as_str)).map_err(|key| errors.push((name, tr.t(key)))).ok()
+        domain::calendar::parse_date(query.get(name).map_or("", String::as_str))
+            .map_err(|key| errors.push((name, tr.t(key))))
+            .ok()
     };
     let (from, to) = (date("from"), date("to"));
-    let (Some(from), Some(to)) = (from, to) else { return Err(crate::api::validation(&axum::http::HeaderMap::new(), &errors)) };
+    let (Some(from), Some(to)) = (from, to) else {
+        return Err(crate::api::validation(
+            &axum::http::HeaderMap::new(),
+            &errors,
+        ));
+    };
     if to <= from || (to - from).num_days() > 31 {
         let mut p = auth.problem(ProblemCode::ValidationFailed);
         p.errors.insert("to".into(), tr.t("schedule-error-window"));
@@ -67,10 +84,16 @@ pub(crate) fn window(query: &HashMap<String, String>, auth: &Auth, tr: i18n::Tra
     Ok((from, to))
 }
 
-fn uuid_query(query: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Option<Uuid>, Problem> {
+fn uuid_query(
+    query: &HashMap<String, String>,
+    key: &str,
+    auth: &Auth,
+) -> Result<Option<Uuid>, Problem> {
     match query.get(key).filter(|v| !v.is_empty()) {
         None => Ok(None),
-        Some(v) => Uuid::parse_str(v).map(Some).map_err(|_| auth.problem(ProblemCode::ValidationFailed)),
+        Some(v) => Uuid::parse_str(v)
+            .map(Some)
+            .map_err(|_| auth.problem(ProblemCode::ValidationFailed)),
     }
 }
 
@@ -78,13 +101,20 @@ fn list_json(views: &[SessionView]) -> Value {
     Value::Array(views.iter().map(session_json).collect())
 }
 
-async fn sessions(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn sessions(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
     allow(&auth, &req, Action::ViewSchedule)?;
     let tr = translator_for_actor(&req.actor);
     let (from, to) = window(&query, &auth, tr)?;
     let status = query.get("status").filter(|s| !s.is_empty()).cloned();
-    if status.as_deref().is_some_and(|s| !["scheduled", "changed", "cancelled", "taught"].contains(&s)) {
+    if status
+        .as_deref()
+        .is_some_and(|s| !["scheduled", "changed", "cancelled", "taught"].contains(&s))
+    {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
     let filter = Filter {
@@ -93,16 +123,24 @@ async fn sessions(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<
         room_id: uuid_query(&query, "room_id", &auth)?,
         status,
     };
-    let views = db::timetable::reads::office_sessions(&req.tx, from, to, &filter).await.map_err(|e| auth.internal(e))?;
+    let views = db::timetable::reads::office_sessions(&req.tx, from, to, &filter)
+        .await
+        .map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &list_json(&views)))
 }
 
-async fn my_sessions(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn my_sessions(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
     allow(&auth, &req, Action::ViewOwnSchedule)?;
     let tr = translator_for_actor(&req.actor);
     let (from, to) = window(&query, &auth, tr)?;
-    let views = db::timetable::reads::teacher_sessions(&req.tx, req.actor.person_id, from, to).await.map_err(|e| auth.internal(e))?;
+    let views = db::timetable::reads::teacher_sessions(&req.tx, req.actor.person_id, from, to)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let shown: Vec<SessionView> = views.into_iter().filter(|v| !v.is_holiday()).collect();
     Ok(reply(StatusCode::OK, &list_json(&shown)))
 }
@@ -123,9 +161,17 @@ fn reach_of(role: Role) -> Option<Reach> {
 
 /// Exactly one subject among the query's `group_id`, `teacher_id`, `room_id` and `student_id` (019 contracts
 /// "JSON API"); none or several is a validation error.
-pub(crate) fn subject_query(query: &HashMap<String, String>, auth: &Auth) -> Result<Subject, Problem> {
+pub(crate) fn subject_query(
+    query: &HashMap<String, String>,
+    auth: &Auth,
+) -> Result<Subject, Problem> {
     let mut found = Vec::new();
-    for (key, make) in [("group_id", Subject::Group as fn(Uuid) -> Subject), ("teacher_id", Subject::Teacher), ("room_id", Subject::Room), ("student_id", Subject::Student)] {
+    for (key, make) in [
+        ("group_id", Subject::Group as fn(Uuid) -> Subject),
+        ("teacher_id", Subject::Teacher),
+        ("room_id", Subject::Room),
+        ("student_id", Subject::Student),
+    ] {
         if let Some(id) = uuid_query(query, key, auth)? {
             found.push(make(id));
         }
@@ -139,16 +185,28 @@ pub(crate) fn subject_query(query: &HashMap<String, String>, auth: &Auth) -> Res
 /// Whether the actor may read `subject`'s week today (019 FR-009 to FR-012): the subject must exist in this
 /// school and the policy must allow it, a pupil's reach being checked by its read. A refusal and an unknown
 /// subject both answer `403 forbidden`, like the rest of 003's API. Returns today in the school.
-async fn reach_subject(req: &db::context::Request<'_>, auth: &Auth, subject: Subject, from: NaiveDate, to: NaiveDate) -> Result<NaiveDate, Problem> {
+async fn reach_subject(
+    req: &db::context::Request<'_>,
+    auth: &Auth,
+    subject: Subject,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<NaiveDate, Problem> {
     let internal = |e: db::Error| auth.internal(e);
-    let (today, heading) = reads::subject_heading(&req.tx, subject, &req.actor.school.timezone).await.map_err(internal)?;
+    let (today, heading) = reads::subject_heading(&req.tx, subject, &req.actor.school.timezone)
+        .await
+        .map_err(internal)?;
     let links = LinkSet::load(req, today).await.map_err(internal)?;
     if heading.is_none() || !may_view(&req.actor, subject, &links) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     if let Subject::Student(id) = subject {
         let reach = reach_of(req.actor.role).ok_or_else(|| auth.problem(ProblemCode::Forbidden))?;
-        if reads::family_week(&req.tx, req.actor.person_id, reach, id, today, from, to).await.map_err(internal)?.is_none() {
+        if reads::family_week(&req.tx, req.actor.person_id, reach, id, today, from, to)
+            .await
+            .map_err(internal)?
+            .is_none()
+        {
             return Err(auth.problem(ProblemCode::Forbidden));
         }
     }
@@ -168,27 +226,47 @@ async fn group_sessions(
     let tr = translator_for_actor(&req.actor);
     let (from, to) = window(&query, &auth, tr)?;
     reach_subject(&req, &auth, Subject::Group(group), from, to).await?;
-    let filter = Filter { group_id: Some(group), ..Filter::default() };
-    let views = reads::office_sessions(&req.tx, from, to, &filter).await.map_err(|e| auth.internal(e))?;
+    let filter = Filter {
+        group_id: Some(group),
+        ..Filter::default()
+    };
+    let views = reads::office_sessions(&req.tx, from, to, &filter)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let shown: Vec<SessionView> = views.into_iter().filter(|v| !v.is_holiday()).collect();
     Ok(reply(StatusCode::OK, &list_json(&shown)))
 }
 
 /// `GET /calendar/week?from&to&{subject}` (019 research R3): the days of a subject's week, shaded by the
 /// programmes the subject meets in. The subject's access is decided first, then the calendar is read.
-async fn calendar_week(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn calendar_week(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
     let tr = translator_for_actor(&req.actor);
     let (from, to) = window(&query, &auth, tr)?;
     let subject = subject_query(&query, &auth)?;
     reach_subject(&req, &auth, subject, from, to).await?;
     let viewer = match (subject, req.actor.role) {
-        (Subject::Student(student), Role::Guardian) => CalendarViewer::Family { reach: Reach::Guardian, student },
-        (Subject::Student(student), Role::Student) => CalendarViewer::Family { reach: Reach::Student, student },
+        (Subject::Student(student), Role::Guardian) => CalendarViewer::Family {
+            reach: Reach::Guardian,
+            student,
+        },
+        (Subject::Student(student), Role::Student) => CalendarViewer::Family {
+            reach: Reach::Student,
+            student,
+        },
         _ => CalendarViewer::Subject(subject),
     };
-    let days = reads::week_calendar(&req, viewer, from, to, None).await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &Value::Array(days.iter().map(calendar_day_json).collect())))
+    let days = reads::week_calendar(&req, viewer, from, to, None)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &Value::Array(days.iter().map(calendar_day_json).collect()),
+    ))
 }
 
 pub(crate) fn calendar_day_json(d: &reads::CalendarDay) -> Value {
@@ -208,44 +286,92 @@ async fn student_sessions(
 ) -> Result<Response, Problem> {
     let student = path_id(&params, "studentId", &auth)?;
     begin!(auth, db, conn, req);
-    let Some(reach) = reach_of(req.actor.role) else { return Err(auth.problem(ProblemCode::Forbidden)) };
+    let Some(reach) = reach_of(req.actor.role) else {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    };
     let tr = translator_for_actor(&req.actor);
     let (from, to) = window(&query, &auth, tr)?;
-    let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
-    let week = db::timetable::reads::family_week(&req.tx, req.actor.person_id, reach, student, today, from, to).await.map_err(|e| auth.internal(e))?;
+    let today = db::timetable::today(&req)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let week = db::timetable::reads::family_week(
+        &req.tx,
+        req.actor.person_id,
+        reach,
+        student,
+        today,
+        from,
+        to,
+    )
+    .await
+    .map_err(|e| auth.internal(e))?;
     match week {
         Some(w) => Ok(reply(StatusCode::OK, &list_json(&w.sessions))),
         None => Err(auth.problem(ProblemCode::Forbidden)),
     }
 }
 
-async fn session(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn session(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
     let id = path_id(&params, "sessionId", &auth)?;
     begin!(auth, db, conn, req);
     let internal = |e: db::Error| auth.internal(e);
-    let view = db::timetable::reads::office_session(&req.tx, id).await.map_err(internal)?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let view = db::timetable::reads::office_session(&req.tx, id)
+        .await
+        .map_err(internal)?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let person = req.actor.person_id;
     let next = view.date.succ_opt().unwrap_or(view.date);
     let allowed = match req.actor.role {
         Role::Director | Role::Administrator => true,
         // A teacher reads the sessions they teach: the teacher of record, so cover too once 004 exists.
-        Role::Teacher => db::timetable::reads::teacher_sessions(&req.tx, person, view.date, next).await.map_err(internal)?.iter().any(|v| v.id == id),
-        Role::Student => match db::relationships::student_of_person(&req.tx, person).await.map_err(internal)? {
+        Role::Teacher => db::timetable::reads::teacher_sessions(&req.tx, person, view.date, next)
+            .await
+            .map_err(internal)?
+            .iter()
+            .any(|v| v.id == id),
+        Role::Student => match db::relationships::student_of_person(&req.tx, person)
+            .await
+            .map_err(internal)?
+        {
             Some(student) => {
                 let today = db::timetable::today(&req).await.map_err(internal)?;
-                db::timetable::reads::family_week(&req.tx, person, Reach::Student, student, today, view.date, next)
-                    .await
-                    .map_err(internal)?
-                    .is_some_and(|w| w.sessions.iter().any(|v| v.id == id))
+                db::timetable::reads::family_week(
+                    &req.tx,
+                    person,
+                    Reach::Student,
+                    student,
+                    today,
+                    view.date,
+                    next,
+                )
+                .await
+                .map_err(internal)?
+                .is_some_and(|w| w.sessions.iter().any(|v| v.id == id))
             }
             None => false,
         },
         Role::Guardian => {
             let today = db::timetable::today(&req).await.map_err(internal)?;
-            let children = crate::family::children(&req, today).await.map_err(internal)?;
+            let children = crate::family::children(&req, today)
+                .await
+                .map_err(internal)?;
             let mut found = false;
             for child in children {
-                let week = db::timetable::reads::family_week(&req.tx, person, Reach::Guardian, child.student_id, today, view.date, next).await.map_err(internal)?;
+                let week = db::timetable::reads::family_week(
+                    &req.tx,
+                    person,
+                    Reach::Guardian,
+                    child.student_id,
+                    today,
+                    view.date,
+                    next,
+                )
+                .await
+                .map_err(internal)?;
                 if week.is_some_and(|w| w.sessions.iter().any(|v| v.id == id)) {
                     found = true;
                     break;
@@ -255,30 +381,51 @@ async fn session(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
         }
         Role::FinanceOfficer => false,
     };
-    if !allowed || (req.actor.role != Role::Director && req.actor.role != Role::Administrator && view.is_holiday()) {
+    if !allowed
+        || (req.actor.role != Role::Director
+            && req.actor.role != Role::Administrator
+            && view.is_holiday())
+    {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     Ok(reply(StatusCode::OK, &session_json(&view)))
 }
 
-async fn today(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn today(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
     allow(&auth, &req, Action::ViewSchedule)?;
     let internal = |e: db::Error| auth.internal(e);
     let local = db::timetable::today(&req).await.map_err(internal)?;
     let date = match query.get("date").filter(|d| !d.is_empty()) {
         None => local,
-        Some(d) => domain::calendar::parse_date(d).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
+        Some(d) => domain::calendar::parse_date(d)
+            .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
     };
-    let views = db::timetable::reads::office_today(&req.tx, date).await.map_err(internal)?;
-    let data = crate::schedule::today_of(&views);
-    let closure = db::calendar::exceptions::list(&req.tx, Some("published"), Some(date), Some(date.succ_opt().unwrap_or(date)))
+    let views = db::timetable::reads::office_today(&req.tx, date)
         .await
-        .map_err(internal)?
-        .into_iter()
-        .next();
+        .map_err(internal)?;
+    let data = crate::schedule::today_of(&views);
+    let closure = db::calendar::exceptions::list(
+        &req.tx,
+        Some("published"),
+        Some(date),
+        Some(date.succ_opt().unwrap_or(date)),
+    )
+    .await
+    .map_err(internal)?
+    .into_iter()
+    .next();
     use chrono::Datelike;
-    let is_teaching_day = !req.actor.school.weekend_days.contains(&(date.weekday().number_from_monday() as i16)) && closure.is_none();
+    let is_teaching_day = !req
+        .actor
+        .school
+        .weekend_days
+        .contains(&(date.weekday().number_from_monday() as i16))
+        && closure.is_none();
     let body = json!({
         "date": date.to_string(),
         "is_teaching_day": is_teaching_day,

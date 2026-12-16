@@ -18,13 +18,13 @@ use axum::routing::get;
 use axum::{Extension, Router};
 use i18n::Translator;
 
-use crate::school_host::school_path;
-use crate::search::{Detail, Kind};
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name, layout_for_actor, translator_for_actor};
+use crate::school_host::school_path;
+use crate::search::{Detail, Kind};
 use crate::web::{no_store, render};
 
 pub use crate::search::{MIN_CHARS, PER_KIND, offered};
@@ -80,7 +80,10 @@ async fn search(
     Query(query): Query<std::collections::HashMap<String, String>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    let q = query.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
+    let q = query
+        .get("q")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = req.actor.clone();
@@ -93,11 +96,20 @@ async fn search(
         .into_iter()
         .map(|g| {
             let (title, all_href) = match g.kind {
-                Kind::Students => (tr.t("students-directory-title"), format!("{root}/students?q={enc}")),
-                Kind::Guardians => (tr.t("search-guardians"), format!("{root}/guardians?q={enc}")),
+                Kind::Students => (
+                    tr.t("students-directory-title"),
+                    format!("{root}/students?q={enc}"),
+                ),
+                Kind::Guardians => (
+                    tr.t("search-guardians"),
+                    format!("{root}/guardians?q={enc}"),
+                ),
                 Kind::Staff(d) => (
                     tr.t(crate::web::office::staff::directory_title(d)),
-                    format!("{}?q={enc}", crate::web::office::staff::directory_path(&actor, d)),
+                    format!(
+                        "{}?q={enc}",
+                        crate::web::office::staff::directory_path(&actor, d)
+                    ),
                 ),
             };
             let hits = g
@@ -106,9 +118,16 @@ async fn search(
                 .map(|h| Hit {
                     name: display_name(h.name_ar.as_deref(), h.name_latin.as_deref()),
                     detail: match &h.detail {
-                        Detail::SchoolNumber(n) => ltr(&arabic::digits::localise_digits(n, tr.digits)),
-                        Detail::Phone(n) => n.as_ref().map(|n| ltr(&arabic::digits::localise_digits(n, tr.digits))).unwrap_or_default(),
-                        Detail::Title(title, kind) => title.clone().unwrap_or_else(|| tr.t(&format!("staff-kind-{kind}"))),
+                        Detail::SchoolNumber(n) => {
+                            ltr(&arabic::digits::localise_digits(n, tr.digits))
+                        }
+                        Detail::Phone(n) => n
+                            .as_ref()
+                            .map(|n| ltr(&arabic::digits::localise_digits(n, tr.digits)))
+                            .unwrap_or_default(),
+                        Detail::Title(title, kind) => title
+                            .clone()
+                            .unwrap_or_else(|| tr.t(&format!("staff-kind-{kind}"))),
                     },
                     href: match g.kind {
                         Kind::Students => format!("{root}/students/{}", h.id),
@@ -117,10 +136,18 @@ async fn search(
                     },
                 })
                 .collect();
-            Group { kind: g.kind.as_str(), title, hits, all_label: tr.t("search-all"), all_href }
+            Group {
+                kind: g.kind.as_str(),
+                title,
+                hits,
+                all_label: tr.t("search-all"),
+                all_href,
+            }
         })
         .collect();
-    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
+        .await
+        .map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let hint = if q.chars().count() < MIN_CHARS {
         tr.t("search-hint")
@@ -131,13 +158,31 @@ async fn search(
     };
     let tr_none = tr.t("search-none-kind");
     let response = if headers.get("hx-request").is_some() {
-        render(StatusCode::OK, &SearchResults { groups, hint, tr_none }, &HeaderMap::new())?
+        render(
+            StatusCode::OK,
+            &SearchResults {
+                groups,
+                hint,
+                tr_none,
+            },
+            &HeaderMap::new(),
+        )?
     } else {
-        let mut shell = Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
+        let mut shell =
+            Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
         shell.search_q = q.clone();
         render(
             StatusCode::OK,
-            &SearchPage { layout: layout_for_actor(&actor, tr, tr.t("search-title")), tr, shell, q, groups, hint, tr_none, no_actions: Vec::new() },
+            &SearchPage {
+                layout: layout_for_actor(&actor, tr, tr.t("search-title")),
+                tr,
+                shell,
+                q,
+                groups,
+                hint,
+                tr_none,
+                no_actions: Vec::new(),
+            },
             &HeaderMap::new(),
         )?
     };

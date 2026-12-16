@@ -63,7 +63,11 @@ pub fn check_capacity(capacity: Option<i32>, count: i64) -> Result<(), CapacityE
 /// The reason that goes with an over-capacity add: required once the add exceeds the capacity, kept
 /// only then. `Ok(None)` when no reason is needed, whatever was typed.
 pub fn override_reason(exceeds: bool, typed: &str) -> Result<Option<String>, &'static str> {
-    if exceeds { reason(typed).map(Some) } else { Ok(None) }
+    if exceeds {
+        reason(typed).map(Some)
+    } else {
+        Ok(None)
+    }
 }
 
 /// Why a transfer is refused before the database is asked.
@@ -76,7 +80,12 @@ pub enum TransferError {
 }
 
 /// The rules of a transfer: two different groups, from today or later (research R6).
-pub fn check_transfer<G: PartialEq>(from: &G, to: &G, effective_on: NaiveDate, today: NaiveDate) -> Result<(), TransferError> {
+pub fn check_transfer<G: PartialEq>(
+    from: &G,
+    to: &G,
+    effective_on: NaiveDate,
+    today: NaiveDate,
+) -> Result<(), TransferError> {
     if from == to {
         return Err(TransferError::SameGroup);
     }
@@ -102,7 +111,10 @@ pub fn covers(starts_on: NaiveDate, ends_on: Option<NaiveDate>, on: NaiveDate) -
 
 /// How many of `memberships` (start and exclusive end) are on the roster on `on`.
 pub fn roster_size(memberships: &[(NaiveDate, Option<NaiveDate>)], on: NaiveDate) -> usize {
-    memberships.iter().filter(|(from, to)| covers(*from, *to, on)).count()
+    memberships
+        .iter()
+        .filter(|(from, to)| covers(*from, *to, on))
+        .count()
 }
 
 /// Whether two memberships of one student in one group overlap. An empty period (`ends_on` equal to
@@ -125,11 +137,17 @@ mod tests {
 
     #[test]
     fn a_reason_is_three_to_five_hundred_characters() {
-        assert_eq!(reason("  انتقل إلى فوج آخر  ").as_deref(), Ok("انتقل إلى فوج آخر"));
+        assert_eq!(
+            reason("  انتقل إلى فوج آخر  ").as_deref(),
+            Ok("انتقل إلى فوج آخر")
+        );
         assert_eq!(reason("ab"), Err("validation-reason-required"));
         assert_eq!(reason("   "), Err("validation-reason-required"));
         assert!(reason(&"ا".repeat(REASON_MAX)).is_ok());
-        assert_eq!(reason(&"ا".repeat(REASON_MAX + 1)), Err("validation-too-long"));
+        assert_eq!(
+            reason(&"ا".repeat(REASON_MAX + 1)),
+            Err("validation-too-long")
+        );
     }
 
     #[test]
@@ -144,17 +162,40 @@ mod tests {
     #[test]
     fn the_eleventh_add_to_a_group_of_ten_needs_a_reason() {
         assert_eq!(check_capacity(Some(10), 9), Ok(()));
-        assert_eq!(check_capacity(Some(10), 10), Err(CapacityExceeded { capacity: 10, count: 10 }));
-        assert_eq!(check_capacity(Some(10), 25), Err(CapacityExceeded { capacity: 10, count: 25 }));
-        assert_eq!(check_capacity(None, 10_000), Ok(()), "no capacity, no limit");
+        assert_eq!(
+            check_capacity(Some(10), 10),
+            Err(CapacityExceeded {
+                capacity: 10,
+                count: 10
+            })
+        );
+        assert_eq!(
+            check_capacity(Some(10), 25),
+            Err(CapacityExceeded {
+                capacity: 10,
+                count: 25
+            })
+        );
+        assert_eq!(
+            check_capacity(None, 10_000),
+            Ok(()),
+            "no capacity, no limit"
+        );
     }
 
     #[test]
     fn the_override_reason_is_needed_and_kept_only_when_the_add_exceeds() {
         assert_eq!(override_reason(false, ""), Ok(None));
-        assert_eq!(override_reason(false, "any text"), Ok(None), "not stored when the group has room");
+        assert_eq!(
+            override_reason(false, "any text"),
+            Ok(None),
+            "not stored when the group has room"
+        );
         assert_eq!(override_reason(true, ""), Err("validation-reason-required"));
-        assert_eq!(override_reason(true, " طلب الأهل "), Ok(Some("طلب الأهل".into())));
+        assert_eq!(
+            override_reason(true, " طلب الأهل "),
+            Ok(Some("طلب الأهل".into()))
+        );
     }
 
     #[test]
@@ -162,8 +203,14 @@ mod tests {
         let today = d(2026, 12, 1);
         assert_eq!(check_transfer(&1, &2, today, today), Ok(()));
         assert_eq!(check_transfer(&1, &2, d(2027, 1, 5), today), Ok(()));
-        assert_eq!(check_transfer(&1, &1, today, today), Err(TransferError::SameGroup));
-        assert_eq!(check_transfer(&1, &2, d(2026, 11, 30), today), Err(TransferError::InPast));
+        assert_eq!(
+            check_transfer(&1, &1, today, today),
+            Err(TransferError::SameGroup)
+        );
+        assert_eq!(
+            check_transfer(&1, &2, d(2026, 11, 30), today),
+            Err(TransferError::InPast)
+        );
     }
 
     #[test]
@@ -186,7 +233,11 @@ mod tests {
             (d(2027, 1, 1), None),                    // not started yet
         ];
         assert_eq!(roster_size(&rows, d(2026, 12, 1)), 2);
-        assert_eq!(roster_size(&rows, d(2026, 12, 15)), 1, "ends_on is the first day not covered");
+        assert_eq!(
+            roster_size(&rows, d(2026, 12, 15)),
+            1,
+            "ends_on is the first day not covered"
+        );
         assert_eq!(roster_size(&rows, d(2027, 1, 1)), 2);
         assert_eq!(roster_size(&rows, d(2026, 8, 31)), 0);
     }
@@ -197,10 +248,17 @@ mod tests {
         let (start, e) = (d(2026, 9, 1), d(2027, 1, 10));
         let old = (start, Some(e));
         let new = (e, None);
-        assert!(!overlaps(old, new), "the day E belongs to the new group only");
+        assert!(
+            !overlaps(old, new),
+            "the day E belongs to the new group only"
+        );
         let both = [old, new];
         assert_eq!(roster_size(&[old], d(2026, 12, 1)), 1);
-        assert_eq!(roster_size(&[new], d(2026, 12, 1)), 0, "the old roster is unchanged");
+        assert_eq!(
+            roster_size(&[new], d(2026, 12, 1)),
+            0,
+            "the old roster is unchanged"
+        );
         assert_eq!(roster_size(&both, d(2027, 1, 9)), 1);
         assert_eq!(roster_size(&both, e), 1);
     }
@@ -210,7 +268,10 @@ mod tests {
         let a = (d(2026, 9, 1), Some(d(2026, 10, 1)));
         assert!(overlaps(a, (d(2026, 9, 30), None)));
         assert!(!overlaps(a, (d(2026, 10, 1), None)));
-        assert!(!overlaps(a, (d(2026, 9, 15), Some(d(2026, 9, 15)))), "an empty period overlaps nothing");
+        assert!(
+            !overlaps(a, (d(2026, 9, 15), Some(d(2026, 9, 15)))),
+            "an empty period overlaps nothing"
+        );
         assert!(overlaps((d(2026, 9, 1), None), (d(2030, 1, 1), None)));
     }
 }

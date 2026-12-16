@@ -17,7 +17,8 @@ use db::guardians::{DeskVerification, GuardianSource, LinkSettings};
 use db::relationships::GuardianLinkView;
 use db::students::{Confirmations, Findings, Record, StudentBrief};
 use domain::students::{
-    self, ContactLanguage, DateOfBirthError, Relationship, Sex, StatusError, StudentStatus, VerificationDocument,
+    self, ContactLanguage, DateOfBirthError, Relationship, Sex, StatusError, StudentStatus,
+    VerificationDocument,
 };
 use domain::{Action, Decision, Resource, Role};
 use uuid::Uuid;
@@ -25,7 +26,7 @@ use uuid::Uuid;
 use crate::Relationships;
 use crate::code::normalise_email;
 use crate::http::uuid_v7;
-use crate::page::{member, may};
+use crate::page::{may, member};
 
 /// How many guardian sections the enrolment form has. The API takes any number.
 pub const GUARDIAN_SLOTS: usize = 3;
@@ -142,7 +143,11 @@ impl Code {
 
     /// The code that answers an advisory finding: duplicates first, else the shared number.
     pub fn of_findings(findings: &Findings) -> Code {
-        if findings.duplicates.is_empty() { Code::PhoneInUse } else { Code::PossibleDuplicate }
+        if findings.duplicates.is_empty() {
+            Code::PhoneInUse
+        } else {
+            Code::PossibleDuplicate
+        }
     }
 }
 
@@ -177,7 +182,9 @@ impl GuardianInput {
     pub fn is_blank(&self) -> bool {
         self.guardian_id.is_none()
             && self.person_id.is_none()
-            && [&self.name_ar, &self.name_latin, &self.email, &self.phone].iter().all(|v| v.trim().is_empty())
+            && [&self.name_ar, &self.name_latin, &self.email, &self.phone]
+                .iter()
+                .all(|v| v.trim().is_empty())
     }
 
     fn has_number(&self) -> bool {
@@ -206,7 +213,11 @@ pub struct EnrolInput {
 
 impl EnrolInput {
     fn confirmations(&self) -> Confirmations {
-        Confirmations { distinct_from: self.distinct_from.clone(), all_distinct: self.all_distinct, shared_phone: self.shared_phone }
+        Confirmations {
+            distinct_from: self.distinct_from.clone(),
+            all_distinct: self.all_distinct,
+            shared_phone: self.shared_phone,
+        }
     }
 }
 
@@ -235,18 +246,40 @@ struct ValidGuardian {
 /// [`GuardianSource`] that owns its strings (the checked input lives in this module's stack frame).
 enum OwnedSource {
     Existing(Uuid),
-    Person { person_id: Uuid, language: ContactLanguage, phone: Option<String> },
-    New { name_ar: Option<String>, name_latin: Option<String>, email: Option<String>, language: ContactLanguage, phone: Option<String> },
+    Person {
+        person_id: Uuid,
+        language: ContactLanguage,
+        phone: Option<String>,
+    },
+    New {
+        name_ar: Option<String>,
+        name_latin: Option<String>,
+        email: Option<String>,
+        language: ContactLanguage,
+        phone: Option<String>,
+    },
 }
 
 impl OwnedSource {
     fn borrow(&self) -> GuardianSource<'_> {
         match self {
             OwnedSource::Existing(id) => GuardianSource::Existing { guardian_id: *id },
-            OwnedSource::Person { person_id, language, phone } => {
-                GuardianSource::Person { person_id: *person_id, contact_language: *language, phone_e164: phone.as_deref() }
-            }
-            OwnedSource::New { name_ar, name_latin, email, language, phone } => GuardianSource::New {
+            OwnedSource::Person {
+                person_id,
+                language,
+                phone,
+            } => GuardianSource::Person {
+                person_id: *person_id,
+                contact_language: *language,
+                phone_e164: phone.as_deref(),
+            },
+            OwnedSource::New {
+                name_ar,
+                name_latin,
+                email,
+                language,
+                phone,
+            } => GuardianSource::New {
                 name_ar: name_ar.as_deref(),
                 name_latin: name_latin.as_deref(),
                 email: email.as_deref(),
@@ -257,7 +290,13 @@ impl OwnedSource {
     }
 }
 
-fn check_guardian(input: &GuardianInput, i: usize, region: &str, today: NaiveDate, errors: &mut Errors) -> Option<ValidGuardian> {
+fn check_guardian(
+    input: &GuardianInput,
+    i: usize,
+    region: &str,
+    today: NaiveDate,
+    errors: &mut Errors,
+) -> Option<ValidGuardian> {
     let before = errors.len();
     let relationship = match Relationship::parse(input.relationship.trim()) {
         Some(r) if r.is_for_a_guardian() => Some(r),
@@ -306,7 +345,11 @@ fn check_guardian(input: &GuardianInput, i: usize, region: &str, today: NaiveDat
     let source = if let Some(id) = input.guardian_id {
         OwnedSource::Existing(id)
     } else if let Some(person_id) = input.person_id {
-        OwnedSource::Person { person_id, language, phone }
+        OwnedSource::Person {
+            person_id,
+            language,
+            phone,
+        }
     } else {
         if students::check_name(Some(&input.name_ar), Some(&input.name_latin)).is_err() {
             errors.push((guardian_path(i, "name_ar"), "validation-name-required"));
@@ -352,7 +395,10 @@ fn check_guardian(input: &GuardianInput, i: usize, region: &str, today: NaiveDat
 /// How [`enrol`] ended. Nothing was written unless `Created`.
 #[derive(Debug)]
 pub enum EnrolOutcome {
-    Created { enrolled: db::students::Enrolled, warnings: Vec<&'static str> },
+    Created {
+        enrolled: db::students::Enrolled,
+        warnings: Vec<&'static str>,
+    },
     /// Field messages (422).
     Invalid(Errors),
     /// A number typed by someone who may not see numbers (403).
@@ -382,7 +428,14 @@ pub async fn enrol(req: &Request<'_>, input: &EnrolInput, now_ms: u64) -> db::Re
     let adult = input.adult_learner;
     let dob = match parse_date(&input.date_of_birth) {
         None => {
-            errors.push(("date_of_birth".into(), if input.date_of_birth.trim().is_empty() { "validation-required" } else { "validation-date-invalid" }));
+            errors.push((
+                "date_of_birth".into(),
+                if input.date_of_birth.trim().is_empty() {
+                    "validation-required"
+                } else {
+                    "validation-date-invalid"
+                },
+            ));
             None
         }
         Some(d) => match students::check_date_of_birth(d, today, adult) {
@@ -420,7 +473,12 @@ pub async fn enrol(req: &Request<'_>, input: &EnrolInput, now_ms: u64) -> db::Re
     };
     let mut slots: Vec<ValidGuardian> = Vec::new();
     let mut wants_a_number = false;
-    for (i, g) in input.guardians.iter().enumerate().filter(|(_, g)| !g.is_blank()) {
+    for (i, g) in input
+        .guardians
+        .iter()
+        .enumerate()
+        .filter(|(_, g)| !g.is_blank())
+    {
         wants_a_number |= g.has_number();
         if let Some(valid) = check_guardian(g, i, region, today, &mut errors) {
             slots.push(valid);
@@ -433,7 +491,14 @@ pub async fn enrol(req: &Request<'_>, input: &EnrolInput, now_ms: u64) -> db::Re
     if !errors.is_empty() {
         return Ok(EnrolOutcome::Invalid(errors));
     }
-    let (Ok((name_ar, name_latin)), Some(sex), Some(date_of_birth), Some(status), Some(enrolled_on)) = (names, sex, dob, status, enrolled_on) else {
+    let (
+        Ok((name_ar, name_latin)),
+        Some(sex),
+        Some(date_of_birth),
+        Some(status),
+        Some(enrolled_on),
+    ) = (names, sex, dob, status, enrolled_on)
+    else {
         return Ok(EnrolOutcome::Invalid(errors));
     };
 
@@ -457,20 +522,41 @@ pub async fn enrol(req: &Request<'_>, input: &EnrolInput, now_ms: u64) -> db::Re
         })
         .collect();
     let mut new_id = || uuid_v7(now_ms);
-    match db::students::enrol(&req.tx, actor, req.request_id, &new_student, &guardians, &input.confirmations(), &mut new_id).await {
+    match db::students::enrol(
+        &req.tx,
+        actor,
+        req.request_id,
+        &new_student,
+        &guardians,
+        &input.confirmations(),
+        &mut new_id,
+    )
+    .await
+    {
         Ok(enrolled) => {
             let mut warnings: Vec<&'static str> = enrolled.warnings.clone();
-            if students::check_date_of_birth(date_of_birth, today, adult) == Ok(Some(students::DateOfBirthWarning::Implausible)) {
+            if students::check_date_of_birth(date_of_birth, today, adult)
+                == Ok(Some(students::DateOfBirthWarning::Implausible))
+            {
                 warnings.push("dob_implausible");
             }
             Ok(EnrolOutcome::Created { enrolled, warnings })
         }
         Err(db::students::EnrolError::Conflict(findings)) => Ok(EnrolOutcome::Conflict(findings)),
-        Err(db::students::EnrolError::SchoolNumberTaken) => Ok(EnrolOutcome::Problem(Code::SchoolNumberTaken)),
-        Err(db::students::EnrolError::GuardianRequired) => Ok(EnrolOutcome::Problem(Code::GuardianRequired)),
-        Err(db::students::EnrolError::NoSuchGuardian | db::students::EnrolError::NoSuchPerson | db::students::EnrolError::GuardianTwice) => {
-            Ok(EnrolOutcome::Invalid(vec![(guardian_path(0, "name_ar"), "validation-required")]))
+        Err(db::students::EnrolError::SchoolNumberTaken) => {
+            Ok(EnrolOutcome::Problem(Code::SchoolNumberTaken))
         }
+        Err(db::students::EnrolError::GuardianRequired) => {
+            Ok(EnrolOutcome::Problem(Code::GuardianRequired))
+        }
+        Err(
+            db::students::EnrolError::NoSuchGuardian
+            | db::students::EnrolError::NoSuchPerson
+            | db::students::EnrolError::GuardianTwice,
+        ) => Ok(EnrolOutcome::Invalid(vec![(
+            guardian_path(0, "name_ar"),
+            "validation-required",
+        )])),
         Err(db::students::EnrolError::Db(e)) => Err(e),
     }
 }
@@ -503,7 +589,13 @@ pub async fn add_guardian(
     if input.has_number() && !may(actor, Action::ChangeContactNumber) {
         return Ok(AddOutcome::Forbidden);
     }
-    let Some(valid) = check_guardian(input, 0, actor.school.phone_region.as_str(), today, &mut errors) else {
+    let Some(valid) = check_guardian(
+        input,
+        0,
+        actor.school.phone_region.as_str(),
+        today,
+        &mut errors,
+    ) else {
         return Ok(AddOutcome::Invalid(errors));
     };
     let add = db::links::AddLink {
@@ -514,16 +606,31 @@ pub async fn add_guardian(
         verification: valid.verification,
         today,
     };
-    let confirmations = Confirmations { shared_phone, ..Confirmations::default() };
+    let confirmations = Confirmations {
+        shared_phone,
+        ..Confirmations::default()
+    };
     let mut new_id = || uuid_v7(now_ms);
-    match db::links::add(&req.tx, actor, req.request_id, &add, &confirmations, &mut new_id).await {
+    match db::links::add(
+        &req.tx,
+        actor,
+        req.request_id,
+        &add,
+        &confirmations,
+        &mut new_id,
+    )
+    .await
+    {
         Ok(added) => Ok(AddOutcome::Added(added)),
         Err(db::links::AddError::StudentNotFound) => Ok(AddOutcome::NotFound),
-        Err(db::links::AddError::NoSuchGuardian | db::links::AddError::NoSuchPerson) => {
-            Ok(AddOutcome::Invalid(vec![(guardian_path(0, "name_ar"), "validation-required")]))
-        }
+        Err(db::links::AddError::NoSuchGuardian | db::links::AddError::NoSuchPerson) => Ok(
+            AddOutcome::Invalid(vec![(guardian_path(0, "name_ar"), "validation-required")]),
+        ),
         Err(db::links::AddError::Overlap) => Ok(AddOutcome::Problem(Code::LinkOverlap)),
-        Err(db::links::AddError::Date(_)) => Ok(AddOutcome::Invalid(vec![(guardian_path(0, "starts_on"), "validation-date-invalid")])),
+        Err(db::links::AddError::Date(_)) => Ok(AddOutcome::Invalid(vec![(
+            guardian_path(0, "starts_on"),
+            "validation-date-invalid",
+        )])),
         Err(db::links::AddError::SelfLinkInvalid) => Ok(AddOutcome::Problem(Code::SelfLinkInvalid)),
         Err(db::links::AddError::Conflict(findings)) => Ok(AddOutcome::Conflict(findings)),
         Err(db::links::AddError::Db(e)) => Err(e),
@@ -549,7 +656,10 @@ pub struct CorrectionInput {
 /// How [`correct`] ended.
 #[derive(Debug)]
 pub enum CorrectOutcome {
-    Saved { changed: Vec<&'static str>, warnings: Vec<&'static str> },
+    Saved {
+        changed: Vec<&'static str>,
+        warnings: Vec<&'static str>,
+    },
     Invalid(Errors),
     NotFound,
     Problem(Code),
@@ -557,7 +667,12 @@ pub enum CorrectOutcome {
 
 /// Corrects the identity fields of a student (audited; a reason is required when a field other
 /// than a name changes).
-pub async fn correct(req: &Request<'_>, student_id: Uuid, input: &CorrectionInput, now_ms: u64) -> db::Result<CorrectOutcome> {
+pub async fn correct(
+    req: &Request<'_>,
+    student_id: Uuid,
+    input: &CorrectionInput,
+    now_ms: u64,
+) -> db::Result<CorrectOutcome> {
     let today = today(req).await?;
     let mut errors = Errors::new();
     let mut changes = db::students::Changes::default();
@@ -580,7 +695,9 @@ pub async fn correct(req: &Request<'_>, student_id: Uuid, input: &CorrectionInpu
             Some(d) => {
                 let adult = match input.adult_learner {
                     Some(a) => a,
-                    None => db::students::get(&req.tx, student_id).await?.is_some_and(|r| r.adult_learner),
+                    None => db::students::get(&req.tx, student_id)
+                        .await?
+                        .is_some_and(|r| r.adult_learner),
                 };
                 match students::check_date_of_birth(d, today, adult) {
                     Ok(w) => {
@@ -589,7 +706,9 @@ pub async fn correct(req: &Request<'_>, student_id: Uuid, input: &CorrectionInpu
                             warnings.push("dob_implausible");
                         }
                     }
-                    Err(DateOfBirthError::OutOfRange) => errors.push(("date_of_birth".into(), "students-validation-dob")),
+                    Err(DateOfBirthError::OutOfRange) => {
+                        errors.push(("date_of_birth".into(), "students-validation-dob"))
+                    }
                 }
             }
         }
@@ -606,12 +725,33 @@ pub async fn correct(req: &Request<'_>, student_id: Uuid, input: &CorrectionInpu
         return Ok(CorrectOutcome::Invalid(errors));
     }
     let mut new_id = || uuid_v7(now_ms);
-    match db::students::update(&req.tx, &req.actor, req.request_id, student_id, &changes, Some(&input.reason), &mut new_id).await {
-        Ok(updated) => Ok(CorrectOutcome::Saved { changed: updated.changed, warnings }),
+    match db::students::update(
+        &req.tx,
+        &req.actor,
+        req.request_id,
+        student_id,
+        &changes,
+        Some(&input.reason),
+        &mut new_id,
+    )
+    .await
+    {
+        Ok(updated) => Ok(CorrectOutcome::Saved {
+            changed: updated.changed,
+            warnings,
+        }),
         Err(db::students::UpdateError::NotFound) => Ok(CorrectOutcome::NotFound),
-        Err(db::students::UpdateError::NameMissing) => Ok(CorrectOutcome::Invalid(vec![("name_ar".into(), "validation-name-required")])),
-        Err(db::students::UpdateError::SchoolNumberTaken) => Ok(CorrectOutcome::Problem(Code::SchoolNumberTaken)),
-        Err(db::students::UpdateError::ReasonRequired) => Ok(CorrectOutcome::Invalid(vec![("reason".into(), "validation-reason-required")])),
+        Err(db::students::UpdateError::NameMissing) => Ok(CorrectOutcome::Invalid(vec![(
+            "name_ar".into(),
+            "validation-name-required",
+        )])),
+        Err(db::students::UpdateError::SchoolNumberTaken) => {
+            Ok(CorrectOutcome::Problem(Code::SchoolNumberTaken))
+        }
+        Err(db::students::UpdateError::ReasonRequired) => Ok(CorrectOutcome::Invalid(vec![(
+            "reason".into(),
+            "validation-reason-required",
+        )])),
         Err(db::students::UpdateError::Db(e)) => Err(e),
     }
 }
@@ -672,7 +812,12 @@ struct ReachSnapshot {
 }
 
 impl domain::RelationshipProvider for ReachSnapshot {
-    async fn teacher_reaches_student(&self, person_id: Uuid, student_id: Uuid, _on: NaiveDate) -> bool {
+    async fn teacher_reaches_student(
+        &self,
+        person_id: Uuid,
+        student_id: Uuid,
+        _on: NaiveDate,
+    ) -> bool {
         self.in_reach && person_id == self.person_id && student_id == self.student_id
     }
 }
@@ -700,14 +845,23 @@ pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Load
     else {
         return Ok(Err(LoadError::NotFound));
     };
-    let provider = ReachSnapshot { person_id: actor.person_id, student_id, in_reach: bundle.teacher_in_reach };
+    let provider = ReachSnapshot {
+        person_id: actor.person_id,
+        student_id,
+        in_reach: bundle.teacher_in_reach,
+    };
     let subject = domain::Actor::Member(member(actor));
-    let resource = Resource::Student { school_id: actor.school_id, student_id };
+    let resource = Resource::Student {
+        school_id: actor.school_id,
+        student_id,
+    };
     let can = |action: Action| {
         let provider = &provider;
         let subject = &subject;
         let resource = &resource;
-        async move { domain::can_with(subject, action, resource, provider, today).await == Decision::Allow }
+        async move {
+            domain::can_with(subject, action, resource, provider, today).await == Decision::Allow
+        }
     };
     if !can(Action::ViewStudentIdentity).await {
         return Ok(Err(LoadError::Forbidden));
@@ -721,7 +875,11 @@ pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Load
         change_number: may(actor, Action::ChangeContactNumber),
         role: actor.role,
     };
-    let mut guardians = if perms.guardian_names { bundle.guardians } else { Vec::new() };
+    let mut guardians = if perms.guardian_names {
+        bundle.guardians
+    } else {
+        Vec::new()
+    };
     // A finance officer sees the payers only; nobody sees contact data without the policy's yes.
     if actor.role == Role::FinanceOfficer {
         guardians.retain(|g| g.is_payer);
@@ -731,8 +889,18 @@ pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Load
             g.contact = None;
         }
     }
-    let scheduled = if perms.flags && perms.write { bundle.scheduled } else { Vec::new() };
-    Ok(Ok(Loaded { record: bundle.record, guardians, scheduled, perms, today }))
+    let scheduled = if perms.flags && perms.write {
+        bundle.scheduled
+    } else {
+        Vec::new()
+    };
+    Ok(Ok(Loaded {
+        record: bundle.record,
+        guardians,
+        scheduled,
+        perms,
+        today,
+    }))
 }
 
 /// The relationships of a staff request: the family side of 002 and a teacher's reach through
@@ -746,24 +914,53 @@ pub struct ReachProvider<'a, C: db::tokio_postgres::GenericClient> {
 
 impl<'a, C: db::tokio_postgres::GenericClient> ReachProvider<'a, C> {
     pub fn new(tx: &'a C) -> Self {
-        ReachProvider { family: Relationships::new(tx), tx }
+        ReachProvider {
+            family: Relationships::new(tx),
+            tx,
+        }
     }
 }
 
 impl<C: db::tokio_postgres::GenericClient> domain::RelationshipProvider for ReachProvider<'_, C> {
-    async fn guardian_can_view_child(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
-        self.family.guardian_can_view_child(person_id, student_id, on).await
+    async fn guardian_can_view_child(
+        &self,
+        person_id: Uuid,
+        student_id: Uuid,
+        on: NaiveDate,
+    ) -> bool {
+        self.family
+            .guardian_can_view_child(person_id, student_id, on)
+            .await
     }
-    async fn guardian_can_see_charges(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
-        self.family.guardian_can_see_charges(person_id, student_id, on).await
+    async fn guardian_can_see_charges(
+        &self,
+        person_id: Uuid,
+        student_id: Uuid,
+        on: NaiveDate,
+    ) -> bool {
+        self.family
+            .guardian_can_see_charges(person_id, student_id, on)
+            .await
     }
-    async fn guardian_receives_attendance(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
-        self.family.guardian_receives_attendance(person_id, student_id, on).await
+    async fn guardian_receives_attendance(
+        &self,
+        person_id: Uuid,
+        student_id: Uuid,
+        on: NaiveDate,
+    ) -> bool {
+        self.family
+            .guardian_receives_attendance(person_id, student_id, on)
+            .await
     }
     async fn student_owns_record(&self, person_id: Uuid, student_id: Uuid) -> bool {
         self.family.student_owns_record(person_id, student_id).await
     }
-    async fn teacher_reaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+    async fn teacher_reaches_student(
+        &self,
+        person_id: Uuid,
+        student_id: Uuid,
+        on: NaiveDate,
+    ) -> bool {
         // The person must be the request's own: a membership never reaches for someone else.
         let rows = self
             .tx
@@ -773,7 +970,9 @@ impl<C: db::tokio_postgres::GenericClient> domain::RelationshipProvider for Reac
                 &[(&person_id, db::tokio_postgres::types::Type::UUID), (&student_id, db::tokio_postgres::types::Type::UUID), (&on, db::tokio_postgres::types::Type::DATE)],
             )
             .await;
-        rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
+        rows.ok()
+            .and_then(|r| r.first().map(|row| row.get::<_, bool>(0)))
+            .unwrap_or(false)
     }
 }
 
@@ -816,14 +1015,23 @@ pub struct DirectoryPage {
 /// directory (a guardian or a student, or a finance officer without `tuition`): the caller answers
 /// 403. A teacher is restricted to `app.student_ids_in_reach` inside the statement; a hit never
 /// carries a number.
-pub async fn directory(req: &Request<'_>, query: &DirectoryQuery) -> db::Result<Option<DirectoryPage>> {
+pub async fn directory(
+    req: &Request<'_>,
+    query: &DirectoryQuery,
+) -> db::Result<Option<DirectoryPage>> {
     let actor = &req.actor;
     if !may(actor, Action::ListStudents) {
         return Ok(None);
     }
     let office = matches!(actor.role, Role::Director | Role::Administrator);
     let finance = actor.role == Role::FinanceOfficer;
-    let scope = if actor.role == Role::Teacher { db::search::Scope::Reach { membership_id: actor.membership_id } } else { db::search::Scope::School };
+    let scope = if actor.role == Role::Teacher {
+        db::search::Scope::Reach {
+            membership_id: actor.membership_id,
+        }
+    } else {
+        db::search::Scope::School
+    };
     let on = today(req).await?;
     let page = db::search::students(
         &req.tx,
@@ -856,7 +1064,11 @@ pub async fn directory(req: &Request<'_>, query: &DirectoryQuery) -> db::Result<
         guardians: !finance,
         contact: actor.has_permission(domain::Permission::ContactVisibility),
     };
-    Ok(Some(DirectoryPage { hits, next: page.next, view }))
+    Ok(Some(DirectoryPage {
+        hits,
+        next: page.next,
+        view,
+    }))
 }
 
 /// One page of the guardian-first search.
@@ -867,13 +1079,33 @@ pub struct GuardianPage {
 }
 
 /// Searches guardians (director and administrator). Numbers come with `contact_visibility` only.
-pub async fn guardian_directory(req: &Request<'_>, q: &str, cursor: Option<&db::search::Cursor>, limit: Option<i64>) -> db::Result<Option<GuardianPage>> {
+pub async fn guardian_directory(
+    req: &Request<'_>,
+    q: &str,
+    cursor: Option<&db::search::Cursor>,
+    limit: Option<i64>,
+) -> db::Result<Option<GuardianPage>> {
     if !may(&req.actor, Action::SearchGuardians) {
         return Ok(None);
     }
     let on = today(req).await?;
-    let page = db::search::guardians(&req.tx, &db::search::GuardianSearch { q, cursor, limit: db::search::page_size(limit), today: on }).await?;
-    Ok(Some(GuardianPage { hits: page.items, next: page.next, contact: req.actor.has_permission(domain::Permission::ContactVisibility) }))
+    let page = db::search::guardians(
+        &req.tx,
+        &db::search::GuardianSearch {
+            q,
+            cursor,
+            limit: db::search::page_size(limit),
+            today: on,
+        },
+    )
+    .await?;
+    Ok(Some(GuardianPage {
+        hits: page.items,
+        next: page.next,
+        contact: req
+            .actor
+            .has_permission(domain::Permission::ContactVisibility),
+    }))
 }
 
 /// The students on the enrolment queue of an office home (applicants and students needing
@@ -888,8 +1120,15 @@ pub async fn enrolment_queue(req: &Request<'_>) -> db::Result<Vec<db::search::St
 
 /// The word of a student's status, in the gender of the student (FR-002).
 pub fn status_word(tr: i18n::Translator, status: StudentStatus, sex: Sex) -> String {
-    let gender = if sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
-    tr.t_args(&format!("student-status-{}", status.as_str()), &i18n::Args::new().gender(gender))
+    let gender = if sex.is_female() {
+        i18n::Gender::Female
+    } else {
+        i18n::Gender::Male
+    };
+    tr.t_args(
+        &format!("student-status-{}", status.as_str()),
+        &i18n::Args::new().gender(gender),
+    )
 }
 
 /// A student's name as the pages show it.
@@ -907,7 +1146,12 @@ mod tests {
     use super::*;
 
     fn guardian(name: &str) -> GuardianInput {
-        GuardianInput { name_ar: name.into(), relationship: "mother".into(), receives_attendance: true, ..GuardianInput::default() }
+        GuardianInput {
+            name_ar: name.into(),
+            relationship: "mother".into(),
+            receives_attendance: true,
+            ..GuardianInput::default()
+        }
     }
 
     fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -917,9 +1161,22 @@ mod tests {
     #[test]
     fn a_blank_section_is_skipped_and_a_named_one_is_not() {
         assert!(GuardianInput::default().is_blank());
-        assert!(GuardianInput { relationship: "mother".into(), is_payer: true, ..GuardianInput::default() }.is_blank());
+        assert!(
+            GuardianInput {
+                relationship: "mother".into(),
+                is_payer: true,
+                ..GuardianInput::default()
+            }
+            .is_blank()
+        );
         assert!(!guardian("فاطمة").is_blank());
-        assert!(!GuardianInput { guardian_id: Some(Uuid::nil()), ..GuardianInput::default() }.is_blank());
+        assert!(
+            !GuardianInput {
+                guardian_id: Some(Uuid::nil()),
+                ..GuardianInput::default()
+            }
+            .is_blank()
+        );
     }
 
     #[test]
@@ -936,7 +1193,12 @@ mod tests {
         let ok = check_guardian(&guardian("فاطمة"), 0, "DZ", today, &mut errors);
         assert!(ok.is_some() && errors.is_empty());
 
-        let bad = GuardianInput { relationship: "self".into(), phone: "12".into(), email: "x".into(), ..guardian("") };
+        let bad = GuardianInput {
+            relationship: "self".into(),
+            phone: "12".into(),
+            email: "x".into(),
+            ..guardian("")
+        };
         let mut errors = Errors::new();
         assert!(check_guardian(&bad, 1, "DZ", today, &mut errors).is_none());
         let paths: Vec<&str> = errors.iter().map(|(p, _)| p.as_str()).collect();
@@ -946,7 +1208,10 @@ mod tests {
         assert!(paths.contains(&"guardians.1.name_ar"));
 
         // A phone is normalised to E.164 with the school's region, Arabic-Indic digits included.
-        let typed = GuardianInput { phone: "٠٥٥٥ ١١ ٢٢ ٣٣".into(), ..guardian("فاطمة") };
+        let typed = GuardianInput {
+            phone: "٠٥٥٥ ١١ ٢٢ ٣٣".into(),
+            ..guardian("فاطمة")
+        };
         let mut errors = Errors::new();
         let valid = check_guardian(&typed, 0, "DZ", today, &mut errors).unwrap();
         match valid.source {
@@ -979,8 +1244,14 @@ mod tests {
         }
         assert_eq!(Code::PossibleDuplicate.status(), StatusCode::CONFLICT);
         assert_eq!(Code::PhoneInUse.status(), StatusCode::CONFLICT);
-        assert_eq!(Code::GuardianRequired.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            Code::GuardianRequired.status(),
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
         assert_eq!(Code::SchoolNumberTaken.as_str(), "school_number_taken");
-        assert_eq!(status_code(StatusError::GuardianRequired), Code::GuardianRequired);
+        assert_eq!(
+            status_code(StatusError::GuardianRequired),
+            Code::GuardianRequired
+        );
     }
 }

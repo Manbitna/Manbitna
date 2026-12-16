@@ -8,9 +8,9 @@
 
 use axum::Router;
 
-use crate::school_host::school_path;
 use crate::Config;
 use crate::page::may;
+use crate::school_host::school_path;
 use domain::{Action, Role};
 
 pub mod attendance;
@@ -33,21 +33,54 @@ pub mod today;
 /// `/teacher/cover…`. `may` cannot decide the designation (a relationship, checked by the cover
 /// pages before they render), so the variant is chosen by role: no other page that shows these tabs
 /// opens for a teacher.
-pub fn daily_ops_tabs(actor: &db::context::Actor, tr: i18n::Translator, active: &str) -> Vec<crate::ui::Tab> {
+pub fn daily_ops_tabs(
+    actor: &db::context::Actor,
+    tr: i18n::Translator,
+    active: &str,
+) -> Vec<crate::ui::Tab> {
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let office = actor.role.is_office();
     let coordinator = actor.role == Role::Teacher;
     let cover_desk = coordinator || may(actor, Action::CoverDesk);
     [
-        ("today", "office/today", "ops-tab-today", may(actor, Action::ViewSchedule)),
-        ("sessions", "office/sessions", "ops-tab-sessions", may(actor, Action::ViewSchedule)),
+        (
+            "today",
+            "office/today",
+            "ops-tab-today",
+            may(actor, Action::ViewSchedule),
+        ),
+        (
+            "sessions",
+            "office/sessions",
+            "ops-tab-sessions",
+            may(actor, Action::ViewSchedule),
+        ),
         ("cover", "cover", "ops-tab-cover", cover_desk),
-        ("outstanding", "registers/outstanding", "ops-tab-outstanding", office),
+        (
+            "outstanding",
+            "registers/outstanding",
+            "ops-tab-outstanding",
+            office,
+        ),
         ("absent", "attendance/absent", "ops-tab-absent", office),
         // The coordinator's own reports stay at `/teacher/absences`; the desk's list is under the desk.
-        ("absences", if coordinator { "cover/absences" } else { "absences" }, "ops-tab-absences", cover_desk),
+        (
+            "absences",
+            if coordinator {
+                "cover/absences"
+            } else {
+                "absences"
+            },
+            "ops-tab-absences",
+            cover_desk,
+        ),
         ("release", "registers/release", "ops-tab-release", office),
-        ("settings", "admin/attendance-settings", "ops-tab-settings", may(actor, Action::ManageAttendanceSettings)),
+        (
+            "settings",
+            "admin/attendance-settings",
+            "ops-tab-settings",
+            may(actor, Action::ManageAttendanceSettings),
+        ),
     ]
     .into_iter()
     .filter(|(_, _, _, allowed)| *allowed)

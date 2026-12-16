@@ -23,7 +23,6 @@ use domain::{Action, Resource, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
-use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Token};
 use crate::forms::Form;
@@ -31,18 +30,23 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
+use crate::school_host::school_path;
 use crate::ui::{HeaderAction, Tab};
-use crate::web::attendance_ui::{
-    allow_action, now_utc, private_no_store, school_today,
-};
+use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
 use crate::web::students::common::{chrome, home_path};
 use crate::web::{render, see_other};
 
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/cover", get(desk))
-        .route("/s/{slug}/{role}/cover/sessions/{sessionId}", get(options).post(decide))
-        .route("/s/{slug}/{role}/cover/sessions/{sessionId}/history", get(history))
+        .route(
+            "/s/{slug}/{role}/cover/sessions/{sessionId}",
+            get(options).post(decide),
+        )
+        .route(
+            "/s/{slug}/{role}/cover/sessions/{sessionId}/history",
+            get(history),
+        )
 }
 
 struct DeskRow {
@@ -155,14 +159,20 @@ struct HistoryPage {
 }
 
 fn cover_root(actor: &db::context::Actor) -> String {
-    school_path(&actor.school.slug, format_args!("/{}/cover", actor.role.as_str()))
+    school_path(
+        &actor.school.slug,
+        format_args!("/{}/cover", actor.role.as_str()),
+    )
 }
 
 fn absences_root(actor: &db::context::Actor) -> String {
     if actor.role == Role::Teacher {
         school_path(&actor.school.slug, "/teacher/cover/absences")
     } else {
-        school_path(&actor.school.slug, format_args!("/{}/absences", actor.role.as_str()))
+        school_path(
+            &actor.school.slug,
+            format_args!("/{}/absences", actor.role.as_str()),
+        )
     }
 }
 
@@ -205,7 +215,14 @@ async fn desk(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
+    if !allow_action(
+        &req,
+        Action::CoverDesk,
+        &Resource::School(req.actor.school_id),
+        today,
+    )
+    .await
+    {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let date = query
@@ -217,16 +234,26 @@ async fn desk(
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let root = cover_root(&req.actor);
-    let raw = cover::desk(&req.tx, date).await.map_err(|e| auth.internal(e))?;
+    let raw = cover::desk(&req.tx, date)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let items = raw
         .iter()
         .map(|s| DeskRow {
             session_id: s.session_id.to_string(),
             group_label: s.group_label.clone(),
             absent_teacher: s.absent_staff_name.clone(),
-            time_label: format!("{}-{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M")),
+            time_label: format!(
+                "{}-{}",
+                s.start_time.format("%H:%M"),
+                s.end_time.format("%H:%M")
+            ),
             room_label: s.room_name.clone().unwrap_or_default(),
-            substitute_label: s.decision.as_ref().and_then(|d| d.substitute_name.clone()).unwrap_or_default(),
+            substitute_label: s
+                .decision
+                .as_ref()
+                .and_then(|d| d.substitute_name.clone())
+                .unwrap_or_default(),
             state: s.state.as_str().to_string(),
             state_label: tr.t(&format!("desk-state-{}", s.state.as_str())),
             can_decide: s.absence_status == AbsenceStatus::Confirmed,
@@ -264,14 +291,24 @@ fn desk_href(root: &str, s: &db::cover::SessionInfo) -> String {
 }
 
 fn time_label(fmt: &SchoolFormat, s: &db::cover::SessionInfo) -> String {
-    fmt.digits(&format!("{}-{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M")))
+    fmt.digits(&format!(
+        "{}-{}",
+        s.start_time.format("%H:%M"),
+        s.end_time.format("%H:%M")
+    ))
 }
 
 /// What is decided now, in the desk's own words ("Covered · Name"); empty when nothing is.
 fn current_line(opts: &CoverOptions, tr: Translator) -> String {
-    let Some(d) = &opts.current_decision else { return String::new() };
+    let Some(d) = &opts.current_decision else {
+        return String::new();
+    };
     let state = tr.t(&format!("desk-state-{}", d.kind.as_str()));
-    let line = match d.substitute_name.as_deref().filter(|n| !n.trim().is_empty()) {
+    let line = match d
+        .substitute_name
+        .as_deref()
+        .filter(|n| !n.trim().is_empty())
+    {
         Some(name) => format!("{state} · {name}"),
         None => state,
     };
@@ -306,11 +343,19 @@ async fn render_options(
         problem,
         decide_action: format!("{root}/sessions/{}", s.id),
         absence_id: s.absence_id.map(|id| id.to_string()).unwrap_or_default(),
-        expected_decision_id: opts.current_decision.as_ref().map(|d| d.id.to_string()).unwrap_or_default(),
+        expected_decision_id: opts
+            .current_decision
+            .as_ref()
+            .map(|d| d.id.to_string())
+            .unwrap_or_default(),
         date_input: s.session_date.to_string(),
         has_current: opts.current_decision.is_some(),
         free: opts.free.iter().map(|c| cand_view(c, tr)).collect(),
-        override_list: opts.override_list.iter().map(|c| cand_view(c, tr)).collect(),
+        override_list: opts
+            .override_list
+            .iter()
+            .map(|c| cand_view(c, tr))
+            .collect(),
         blocked: opts.blocked.iter().map(|c| cand_view(c, tr)).collect(),
     };
     Ok(private_no_store(render(status, &page, headers)?))
@@ -336,7 +381,10 @@ async fn render_cancel_confirmation(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let what = tr.t_args(
         "cover-cancel-confirm-what",
-        &Args::new().str("group", &s.group_label).str("date", fmt.date(s.session_date)).str("time", time_label(&fmt, s)),
+        &Args::new()
+            .str("group", &s.group_label)
+            .str("date", fmt.date(s.session_date))
+            .str("time", time_label(&fmt, s)),
     );
     let page = CancelConfirmPage {
         layout,
@@ -349,7 +397,11 @@ async fn render_cancel_confirmation(
         problem,
         decide_action: format!("{root}/sessions/{}", s.id),
         absence_id: s.absence_id.map(|id| id.to_string()).unwrap_or_default(),
-        expected_decision_id: opts.current_decision.as_ref().map(|d| d.id.to_string()).unwrap_or_default(),
+        expected_decision_id: opts
+            .current_decision
+            .as_ref()
+            .map(|d| d.id.to_string())
+            .unwrap_or_default(),
         date_input: s.session_date.to_string(),
         has_current: opts.current_decision.is_some(),
         change_reason: change_reason.to_string(),
@@ -369,10 +421,20 @@ async fn options(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
+    if !allow_action(
+        &req,
+        Action::CoverDesk,
+        &Resource::School(req.actor.school_id),
+        today,
+    )
+    .await
+    {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let Some(opts) = cover::options(&req.tx, session_id).await.map_err(|e| auth.internal(e))? else {
+    let Some(opts) = cover::options(&req.tx, session_id)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
     render_options(&req, &auth, &opts, None, StatusCode::OK, &headers).await
@@ -391,7 +453,14 @@ async fn decide(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
-    if !allow_action(&req, Action::DecideCover, &Resource::School(req.actor.school_id), today).await {
+    if !allow_action(
+        &req,
+        Action::DecideCover,
+        &Resource::School(req.actor.school_id),
+        today,
+    )
+    .await
+    {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let form = Form::parse(&body);
@@ -399,7 +468,9 @@ async fn decide(
     let root = cover_root(&req.actor);
     let date_q = form.get("date").unwrap_or("").to_string();
 
-    let absence_id = form.get("absence_id").and_then(|s| Uuid::parse_str(s.trim()).ok());
+    let absence_id = form
+        .get("absence_id")
+        .and_then(|s| Uuid::parse_str(s.trim()).ok());
     let expected = form
         .get("expected_decision_id")
         .filter(|s| !s.trim().is_empty())
@@ -413,13 +484,18 @@ async fn decide(
     let note = form.get("note").filter(|s| !s.trim().is_empty());
     let change_reason = form.get("change_reason").filter(|s| !s.trim().is_empty());
     let invite_email = form.get("invite_email").filter(|s| !s.trim().is_empty());
-    let allow_announcements = form.get("allow_announcements").is_some_and(|v| !v.is_empty());
+    let allow_announcements = form
+        .get("allow_announcements")
+        .is_some_and(|v| !v.is_empty());
 
     // A cancellation is deliberate (015 FR-027): the button that asks for it only asks. It is done by
     // the second step, which names the class and the time and carries these fields forward.
     let cancelling = kind == Some(DecisionKind::Cancelled) && absence_id.is_some();
     if cancelling && form.get("confirm_cancel") != Some("1") {
-        let Some(opts) = cover::options(&req.tx, session_id).await.map_err(|e| auth.internal(e))? else {
+        let Some(opts) = cover::options(&req.tx, session_id)
+            .await
+            .map_err(|e| auth.internal(e))?
+        else {
             return Err(auth.problem(ProblemCode::NotFound));
         };
         return render_cancel_confirmation(
@@ -464,15 +540,34 @@ async fn decide(
             .await
             .map_err(|r| match r {
                 Refusal::CoverConflict(_) => (StatusCode::CONFLICT, tr.t("problem-cover-conflict")),
-                Refusal::SessionHasMarks => (StatusCode::CONFLICT, tr.t("problem-session-has-marks")),
-                Refusal::AbsenceStatusInvalid => (StatusCode::CONFLICT, tr.t("problem-absence-status-invalid")),
-                Refusal::Invalid(CoverError::OverrideReasonRequired) => (StatusCode::UNPROCESSABLE_ENTITY, tr.t("problem-override-reason-required")),
-                Refusal::Invalid(CoverError::ReasonRequired | CoverError::NoteRequired) => (StatusCode::UNPROCESSABLE_ENTITY, tr.t("problem-reason-required")),
-                Refusal::Invalid(CoverError::SubstituteUnavailable) => (StatusCode::UNPROCESSABLE_ENTITY, tr.t("problem-substitute-unavailable")),
-                _ => (StatusCode::UNPROCESSABLE_ENTITY, tr.t("problem-validation-failed")),
+                Refusal::SessionHasMarks => {
+                    (StatusCode::CONFLICT, tr.t("problem-session-has-marks"))
+                }
+                Refusal::AbsenceStatusInvalid => {
+                    (StatusCode::CONFLICT, tr.t("problem-absence-status-invalid"))
+                }
+                Refusal::Invalid(CoverError::OverrideReasonRequired) => (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    tr.t("problem-override-reason-required"),
+                ),
+                Refusal::Invalid(CoverError::ReasonRequired | CoverError::NoteRequired) => (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    tr.t("problem-reason-required"),
+                ),
+                Refusal::Invalid(CoverError::SubstituteUnavailable) => (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    tr.t("problem-substitute-unavailable"),
+                ),
+                _ => (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    tr.t("problem-validation-failed"),
+                ),
             })
         }
-        _ => Err((StatusCode::UNPROCESSABLE_ENTITY, tr.t("problem-validation-failed"))),
+        _ => Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            tr.t("problem-validation-failed"),
+        )),
     };
 
     match res {
@@ -484,10 +579,15 @@ async fn decide(
                 format!("?date={date_q}&notice=cover-decided-toast")
             };
             // Back at the row that was decided, not at the top of a long list.
-            Ok(private_no_store(see_other(&format!("{root}{q}#desk-{session_id}"))))
+            Ok(private_no_store(see_other(&format!(
+                "{root}{q}#desk-{session_id}"
+            ))))
         }
         Err((status, msg)) => {
-            let Some(opts) = cover::options(&req.tx, session_id).await.map_err(|e| auth.internal(e))? else {
+            let Some(opts) = cover::options(&req.tx, session_id)
+                .await
+                .map_err(|e| auth.internal(e))?
+            else {
                 return Err(auth.problem(ProblemCode::NotFound));
             };
             // A refused cancellation stays on its confirmation so the missing reason can be added;
@@ -521,14 +621,23 @@ async fn history(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
+    if !allow_action(
+        &req,
+        Action::CoverDesk,
+        &Resource::School(req.actor.school_id),
+        today,
+    )
+    .await
+    {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("cover-history-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let items = cover::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
+    let items = cover::history(&req.tx, session_id)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let rows = items
         .iter()
         .map(|d| HistoryRow {
@@ -538,7 +647,10 @@ async fn history(
             decided_at: fmt.datetime(d.decided_at),
             change_reason: d.change_reason.clone().unwrap_or_default(),
             note: d.note.clone().unwrap_or_default(),
-            end_cause: d.end_cause.map(|c| tr.t(&format!("records-cover-end-{}", c.as_str()))).unwrap_or_default(),
+            end_cause: d
+                .end_cause
+                .map(|c| tr.t(&format!("records-cover-end-{}", c.as_str())))
+                .unwrap_or_default(),
         })
         .collect();
     let page = HistoryPage {

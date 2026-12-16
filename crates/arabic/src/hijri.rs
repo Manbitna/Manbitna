@@ -68,7 +68,11 @@ pub fn from_gregorian(year: i32, month: u32, day: u32) -> Option<Hijri> {
         for m in 1..=12 {
             let len = i64::from(month_length(y, m)?);
             if offset < len {
-                let h = Hijri { year: y, month: m, day: u32::try_from(offset + 1).ok()? };
+                let h = Hijri {
+                    year: y,
+                    month: m,
+                    day: u32::try_from(offset + 1).ok()?,
+                };
                 // Reject Gregorian dates that do not exist (e.g. 31 June): round trip check.
                 return valid_gregorian(year, month, day).then_some(h);
             }
@@ -95,7 +99,11 @@ mod tests {
     use super::*;
 
     fn h(y: i32, m: u32, d: u32) -> Option<Hijri> {
-        Some(Hijri { year: y, month: m, day: d })
+        Some(Hijri {
+            year: y,
+            month: m,
+            day: d,
+        })
     }
 
     #[test]
@@ -145,8 +153,10 @@ mod tests {
         for n in 1..400 {
             let (y, m, d) = civil_from_days(start + n);
             let cur = from_gregorian(y, m, d).unwrap();
-            let next_in_month = cur.year == prev.year && cur.month == prev.month && cur.day == prev.day + 1;
-            let new_month = cur.day == 1 && prev.day == month_length(prev.year, prev.month).unwrap();
+            let next_in_month =
+                cur.year == prev.year && cur.month == prev.month && cur.day == prev.day + 1;
+            let new_month =
+                cur.day == 1 && prev.day == month_length(prev.year, prev.month).unwrap();
             assert!(next_in_month || new_month, "{prev:?} -> {cur:?}");
             prev = cur;
         }

@@ -113,10 +113,16 @@ pub fn affected_sessions(
     candidates
         .iter()
         .filter(|s| {
-            session_overlaps_absence(tz, s.session_date, s.start_time, s.end_time, starts_at, ends_at)
-                && ((s.teacher_of_record_id == Some(absent_staff_id)
-                    && matches!(s.status, SessionStatus::Scheduled | SessionStatus::Changed))
-                    || s.has_decision_for_absence)
+            session_overlaps_absence(
+                tz,
+                s.session_date,
+                s.start_time,
+                s.end_time,
+                starts_at,
+                ends_at,
+            ) && ((s.teacher_of_record_id == Some(absent_staff_id)
+                && matches!(s.status, SessionStatus::Scheduled | SessionStatus::Changed))
+                || s.has_decision_for_absence)
         })
         .map(|s| s.session_id)
         .collect()

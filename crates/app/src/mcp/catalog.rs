@@ -90,7 +90,6 @@ pub const TOOLS: &[ToolDef] = &[
         ["q", "limit"],
         "Arabic-tolerant global search across students, guardians, staff, groups, rooms, and inventory items in the active school. Matches with or without diacritics and letter variants."
     ),
-
     // -------------------------------------------------------------------------
     // Domain 2: Students, Guardians, Family Links, Duplicates, Imports & QR (FR-007)
     // -------------------------------------------------------------------------
@@ -323,7 +322,6 @@ pub const TOOLS: &[ToolDef] = &[
         false,
         "Record a student QR attendance card check-in against an active register."
     ),
-
     // -------------------------------------------------------------------------
     // Domain 3: Staff, Groups, Rooms & Academic Calendar (FR-008)
     // -------------------------------------------------------------------------
@@ -611,7 +609,6 @@ pub const TOOLS: &[ToolDef] = &[
         true,
         "Withdraw a calendar exception."
     ),
-
     // -------------------------------------------------------------------------
     // Domain 4: Timetables & Daily Schedule (FR-009)
     // -------------------------------------------------------------------------
@@ -747,7 +744,14 @@ pub const TOOLS: &[ToolDef] = &[
         "schedule_week",
         "/calendar/week",
         [],
-        ["week", "group_id", "staff_id", "student_id", "room_id", "draft_id"],
+        [
+            "week",
+            "group_id",
+            "staff_id",
+            "student_id",
+            "room_id",
+            "draft_id"
+        ],
         "Get the seven-day weekly timetable for the school or filtered by `group_id`, `staff_id`, `student_id`, or `room_id`."
     ),
     read_tool!(
@@ -817,7 +821,6 @@ pub const TOOLS: &[ToolDef] = &[
         true,
         "Publish pending schedule changes and calendar exceptions."
     ),
-
     // -------------------------------------------------------------------------
     // Domain 5: Absences, Cover & Student Attendance (FR-010)
     // -------------------------------------------------------------------------
@@ -1023,7 +1026,6 @@ pub const TOOLS: &[ToolDef] = &[
         false,
         "Update the school's attendance settings."
     ),
-
     // -------------------------------------------------------------------------
     // Domain 6: School Inbox & Notices (FR-011)
     // -------------------------------------------------------------------------
@@ -1193,7 +1195,6 @@ pub const TOOLS: &[ToolDef] = &[
         false,
         "Update school inbox settings."
     ),
-
     // -------------------------------------------------------------------------
     // Domain 7: Family Tuition & Reconciliation (FR-012, requires `tuition` grant)
     // -------------------------------------------------------------------------
@@ -1208,7 +1209,15 @@ pub const TOOLS: &[ToolDef] = &[
         "tuition_charges_list",
         "/tuition/charges",
         [],
-        ["status", "payer_id", "student_id", "month", "q", "cursor", "limit"],
+        [
+            "status",
+            "payer_id",
+            "student_id",
+            "month",
+            "q",
+            "cursor",
+            "limit"
+        ],
         "List tuition charges with optional status, payer, student, month, and search filters. Requires `tuition` permission."
     ),
     read_tool!(
@@ -1333,7 +1342,6 @@ pub const TOOLS: &[ToolDef] = &[
         false,
         "Update tuition settings."
     ),
-
     // -------------------------------------------------------------------------
     // Domain 8: School Inventory (FR-013)
     // -------------------------------------------------------------------------
@@ -1390,7 +1398,6 @@ pub const TOOLS: &[ToolDef] = &[
         false,
         "Restore a retired equipment item to active inventory."
     ),
-
     // -------------------------------------------------------------------------
     // Domain 9: Administration, Settings, Support Grants & Audit (FR-014)
     // -------------------------------------------------------------------------
@@ -1545,7 +1552,15 @@ pub const TOOLS: &[ToolDef] = &[
         "admin_audit_list",
         "/admin/audit",
         [],
-        ["action", "entity_type", "actor_membership_id", "from", "to", "cursor", "limit"],
+        [
+            "action",
+            "entity_type",
+            "actor_membership_id",
+            "from",
+            "to",
+            "cursor",
+            "limit"
+        ],
         "Query the school's append-only audit trail (who, what, when, why)."
     ),
 ];
@@ -1566,12 +1581,28 @@ mod tests {
 
     #[test]
     fn catalog_tools_are_unique_well_formed_and_valid_schemas() {
-        assert!(TOOLS.len() >= 150, "expected full director parity catalog, got {}", TOOLS.len());
+        assert!(
+            TOOLS.len() >= 150,
+            "expected full director parity catalog, got {}",
+            TOOLS.len()
+        );
         let mut names = HashSet::new();
         for tool in TOOLS {
-            assert!(names.insert(tool.name), "duplicate tool name `{}`", tool.name);
-            assert!(!tool.description.trim().is_empty(), "empty description for `{}`", tool.name);
-            assert!(tool.path.starts_with('/'), "path must start with `/` for `{}`", tool.name);
+            assert!(
+                names.insert(tool.name),
+                "duplicate tool name `{}`",
+                tool.name
+            );
+            assert!(
+                !tool.description.trim().is_empty(),
+                "empty description for `{}`",
+                tool.name
+            );
+            assert!(
+                tool.path.starts_with('/'),
+                "path must start with `/` for `{}`",
+                tool.name
+            );
             for &pp in tool.path_params {
                 let needle = format!("{{{pp}}}");
                 assert!(

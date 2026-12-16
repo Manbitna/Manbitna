@@ -57,7 +57,9 @@ pub enum MailError {
 impl std::fmt::Display for MailError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            MailError::Transient { detail, .. } => write!(f, "mail send failed, retryable: {detail}"),
+            MailError::Transient { detail, .. } => {
+                write!(f, "mail send failed, retryable: {detail}")
+            }
             MailError::Permanent(detail) => write!(f, "mail send refused: {detail}"),
         }
     }
@@ -117,7 +119,12 @@ impl Mailer for DevMailer {
                 "dev mailer: to {}\n  subject: {}\n{}",
                 email.to,
                 email.subject,
-                email.text.lines().map(|l| format!("  | {l}")).collect::<Vec<_>>().join("\n")
+                email
+                    .text
+                    .lines()
+                    .map(|l| format!("  | {l}"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
             ));
             if let Ok(mut outbox) = self.outbox.lock() {
                 if outbox.len() == DEV_OUTBOX_LIMIT {
@@ -168,7 +175,11 @@ pub struct ResendMailer {
 pub const DEFAULT_FROM: &str = "منبتنا <no-reply@manbitna.com>";
 
 impl ResendMailer {
-    pub fn new(http: Arc<dyn HttpClient>, api_key: impl Into<String>, from: impl Into<String>) -> Self {
+    pub fn new(
+        http: Arc<dyn HttpClient>,
+        api_key: impl Into<String>,
+        from: impl Into<String>,
+    ) -> Self {
         ResendMailer {
             http,
             api_key: api_key.into(),
@@ -190,7 +201,9 @@ impl ResendMailer {
 
 impl std::fmt::Debug for ResendMailer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ResendMailer").field("from", &self.from).finish_non_exhaustive()
+        f.debug_struct("ResendMailer")
+            .field("from", &self.from)
+            .finish_non_exhaustive()
     }
 }
 
@@ -247,7 +260,10 @@ pub struct SchoolIdentity {
 
 impl SchoolIdentity {
     fn palette(&self) -> &'static Palette {
-        PALETTES.iter().find(|p| p.id == self.palette_id).unwrap_or(&INK)
+        PALETTES
+            .iter()
+            .find(|p| p.id == self.palette_id)
+            .unwrap_or(&INK)
     }
 }
 
@@ -274,12 +290,25 @@ struct EmailFrame {
 }
 
 impl EmailFrame {
-    fn new(tr: Translator, subject: &str, school: Option<&SchoolIdentity>, url: &str) -> askama::Result<Self> {
-        let uri: axum::http::Uri = url.parse().map_err(|e| askama::Error::Custom(Box::new(e)))?;
-        let invalid_origin = || askama::Error::Custom(Box::new(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput, "email branding requires an absolute HTTP origin",
-        )));
-        let scheme = uri.scheme_str().filter(|s| matches!(*s, "http" | "https")).ok_or_else(invalid_origin)?;
+    fn new(
+        tr: Translator,
+        subject: &str,
+        school: Option<&SchoolIdentity>,
+        url: &str,
+    ) -> askama::Result<Self> {
+        let uri: axum::http::Uri = url
+            .parse()
+            .map_err(|e| askama::Error::Custom(Box::new(e)))?;
+        let invalid_origin = || {
+            askama::Error::Custom(Box::new(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "email branding requires an absolute HTTP origin",
+            )))
+        };
+        let scheme = uri
+            .scheme_str()
+            .filter(|s| matches!(*s, "http" | "https"))
+            .ok_or_else(invalid_origin)?;
         let host = uri.authority().ok_or_else(invalid_origin)?;
         let palette = school.map_or(&INK, SchoolIdentity::palette);
         let c = &palette.light;
@@ -287,8 +316,16 @@ impl EmailFrame {
         Ok(Self {
             lang: tr.lang.code(),
             dir: tr.lang.dir(),
-            align: if tr.lang.dir() == "rtl" { "right" } else { "left" },
-            image_padding: if tr.lang.dir() == "rtl" { "0 0 0 24px" } else { "0 24px 0 0" },
+            align: if tr.lang.dir() == "rtl" {
+                "right"
+            } else {
+                "left"
+            },
+            image_padding: if tr.lang.dir() == "rtl" {
+                "0 0 0 24px"
+            } else {
+                "0 24px 0 0"
+            },
             subject: subject.to_owned(),
             bg: n.bg,
             paper: n.surface,
@@ -378,15 +415,19 @@ pub fn render_invitation(
     let school = &content.school;
     let role_name = Role::parse(&content.role).map_or_else(String::new, |r| tr.t(r.message_key()));
 
-
-    let subject = tr.t_args("email-invitation-subject", &Args::new().str("school", school.name_ar.clone()));
+    let subject = tr.t_args(
+        "email-invitation-subject",
+        &Args::new().str("school", school.name_ar.clone()),
+    );
     let greeting = tr.t_args(
         "email-invitation-greeting",
         &Args::new().str("name", content.recipient_name.clone()),
     );
     let body = tr.t_args(
         "email-invitation-body",
-        &Args::new().str("school", school.name_ar.clone()).str("role", role_name),
+        &Args::new()
+            .str("school", school.name_ar.clone())
+            .str("role", role_name),
     );
     let expiry = tr.t_args(
         "email-invitation-expiry",
@@ -470,7 +511,10 @@ pub fn render_sign_in_code(
         .t_args("email-code-body", &Args::new().str("code", ""))
         .trim()
         .to_string();
-    let expiry = tr.t_args("email-code-expiry", &Args::new().num("count", valid_minutes));
+    let expiry = tr.t_args(
+        "email-code-expiry",
+        &Args::new().num("count", valid_minutes),
+    );
     let ignore = tr.t("email-code-ignore");
     let html = SignInCodeHtml {
         frame: EmailFrame::new(tr, &subject, school, origin)?,
@@ -518,12 +562,16 @@ pub(crate) fn render_inbox_alert(
         prompt,
         url,
         open: tr.t("inbox-alert-open"),
-    }.render()?;
+    }
+    .render()?;
     Ok(Email {
         to: to.to_owned(),
         subject: subject.to_owned(),
         html,
-        text: format!("{subject}\n{prompt}\n{}\n{url}", tr.t("provider-endorsement")),
+        text: format!(
+            "{subject}\n{prompt}\n{}\n{url}",
+            tr.t("provider-endorsement")
+        ),
         idempotency_key: Some(idempotency_key),
     })
 }
@@ -681,7 +729,8 @@ pub enum Decision {
 
 /// The consumer's decision for a message, from the clock and the day's count.
 pub fn decide(now_ms: u64, not_before_ms: u64, sent_today: u32, quota: &Quota) -> Decision {
-    let secs_until = |t: u64| u32::try_from(t.saturating_sub(now_ms).div_ceil(1000)).unwrap_or(u32::MAX);
+    let secs_until =
+        |t: u64| u32::try_from(t.saturating_sub(now_ms).div_ceil(1000)).unwrap_or(u32::MAX);
     if now_ms < not_before_ms {
         return Decision::Wait {
             retry_in_secs: secs_until(not_before_ms).clamp(1, MAX_QUEUE_DELAY_SECS),
@@ -738,13 +787,33 @@ mod tests {
         assert!(email.html.contains(r#"<html lang="ar" dir="rtl">"#));
         assert!(email.html.contains("مدرسة السدر"));
         assert!(email.html.contains("Sidr School"));
-        assert!(email.html.contains(design::palette("sidr").unwrap().light.main), "the school's main colour");
-        assert!(email.html.contains("/brand/mark-sidr.png"), "existing school-coloured mark without a logo");
+        assert!(
+            email
+                .html
+                .contains(design::palette("sidr").unwrap().light.main),
+            "the school's main colour"
+        );
+        assert!(
+            email.html.contains("/brand/mark-sidr.png"),
+            "existing school-coloured mark without a logo"
+        );
         assert!(email.html.contains("المعلّم"), "role from Fluent");
         assert!(email.html.contains("قبول الدعوة"));
-        assert!(email.html.contains(r#"href="https://manbitna.com/i/AbCdEf""#));
-        assert!(email.html.contains(r#"<bdi dir="ltr">office@sidr.example</bdi>"#), "isolated email");
-        assert!(email.html.contains("بدعم من منبتنا"), "the small endorsement");
+        assert!(
+            email
+                .html
+                .contains(r#"href="https://manbitna.com/i/AbCdEf""#)
+        );
+        assert!(
+            email
+                .html
+                .contains(r#"<bdi dir="ltr">office@sidr.example</bdi>"#),
+            "isolated email"
+        );
+        assert!(
+            email.html.contains("بدعم من منبتنا"),
+            "the small endorsement"
+        );
         assert!(email.html.contains("تنتهي صلاحية الدعوة بعد 7 أيام"));
         assert!(email.text.contains("https://manbitna.com/i/AbCdEf"));
         assert!(email.text.contains("office@sidr.example"));
@@ -762,8 +831,14 @@ mod tests {
                     apple_id: std::num::NonZeroU64::new(u64::from(iphone)),
                 };
                 for lang in ["ar", "fr", "en"] {
-                    let c = InvitationContent { lang: lang.into(), ..content() };
-                    let hint = stores.invitation_message().map(|key| c.translator().t(key)).unwrap_or_default();
+                    let c = InvitationContent {
+                        lang: lang.into(),
+                        ..content()
+                    };
+                    let hint = stores
+                        .invitation_message()
+                        .map(|key| c.translator().t(key))
+                        .unwrap_or_default();
                     assert_eq!(hint.contains("Google Play"), google_play);
                     assert_eq!(hint.contains("App Store"), iphone);
                 }
@@ -805,10 +880,21 @@ mod tests {
         c.school.contact_address = None;
         c.digits = "arab".into();
         let email = render_invitation("a@example.test", &c, None).unwrap();
-        assert!(email.html.contains(r#"<img src="https://manbitna.com/logos/sidr.png""#));
+        assert!(
+            email
+                .html
+                .contains(r#"<img src="https://manbitna.com/logos/sidr.png""#)
+        );
         assert!(!email.html.contains(">م</div>"));
-        assert!(email.html.contains("٧"), "Arabic-Indic digits: {}", email.text);
-        assert!(!email.html.contains("هاتف المدرسة"), "no contact block without contacts");
+        assert!(
+            email.html.contains("٧"),
+            "Arabic-Indic digits: {}",
+            email.text
+        );
+        assert!(
+            !email.html.contains("هاتف المدرسة"),
+            "no contact block without contacts"
+        );
     }
 
     #[test]
@@ -818,7 +904,11 @@ mod tests {
         let email = render_invitation("a@example.test", &c, None).unwrap();
         assert!(email.html.contains(r#"<html lang="fr" dir="ltr">"#));
         assert!(email.subject.contains("مدرسة السدر"));
-        assert!(!email.subject.contains("دعوة"), "French catalog: {}", email.subject);
+        assert!(
+            !email.subject.contains("دعوة"),
+            "French catalog: {}",
+            email.subject
+        );
     }
 
     #[test]
@@ -830,10 +920,19 @@ mod tests {
             c.school.name_latin = None;
             c.link = format!("https://{palette}.example.test/i/token");
             let email = render_invitation("a@example.test", &c, None).unwrap();
-            assert!(email.html.contains(&format!("https://{palette}.example.test/brand/mark-{palette}.png")));
-            assert!(email.html.contains(design::palette(palette).unwrap().light.main));
+            assert!(email.html.contains(&format!(
+                "https://{palette}.example.test/brand/mark-{palette}.png"
+            )));
+            assert!(
+                email
+                    .html
+                    .contains(design::palette(palette).unwrap().light.main)
+            );
             assert!(email.html.contains("Noto Kufi Arabic"));
-            assert!(!email.html.contains(">م</div>"), "the fallback is the existing mark, not an initial logo");
+            assert!(
+                !email.html.contains(">م</div>"),
+                "the fallback is the existing mark, not an initial logo"
+            );
             assert!(email.text.contains(&c.school.name_ar));
         }
     }
@@ -851,7 +950,15 @@ mod tests {
     #[test]
     fn sign_in_code_email_is_manbitnas_own_in_ink() {
         let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
-        let email = render_sign_in_code("a@example.test", "482913", 10, tr, None, "https://example.test").unwrap();
+        let email = render_sign_in_code(
+            "a@example.test",
+            "482913",
+            10,
+            tr,
+            None,
+            "https://example.test",
+        )
+        .unwrap();
         assert_eq!(email.subject, "رمز الدخول إلى منبتنا");
         assert!(email.html.contains(r#"<html lang="ar" dir="rtl">"#));
         assert!(email.html.contains(r#"<bdi dir="ltr""#) && email.html.contains("482913"));
@@ -859,7 +966,10 @@ mod tests {
         assert!(!email.html.contains("#1D5C4A"), "no school colour");
         assert!(email.text.contains("رمز الدخول الخاص بك هو 482913"));
         assert!(email.text.contains("10 دقائق"));
-        assert!(email.idempotency_key.is_none(), "a code email is never retried blindly");
+        assert!(
+            email.idempotency_key.is_none(),
+            "a code email is never retried blindly"
+        );
     }
 
     #[test]
@@ -870,13 +980,24 @@ mod tests {
             school.palette_id = palette.into();
             school.logo_url = Some(format!("https://{palette}.example.test/logos/school.png"));
             let tr = Translator::new(Lang::Ar, DigitSystem::Arab);
-            let email = render_sign_in_code("a@example.test", "482913", 10, tr, Some(&school), "https://example.test").unwrap();
+            let email = render_sign_in_code(
+                "a@example.test",
+                "482913",
+                10,
+                tr,
+                Some(&school),
+                "https://example.test",
+            )
+            .unwrap();
             assert!(email.html.contains(&school.name_ar) && email.text.contains(&school.name_ar));
             assert!(email.html.contains(school.logo_url.as_ref().unwrap()));
             assert!(email.html.contains(&format!("/brand/mark-{palette}.png")));
             assert!(email.html.contains("482913") && email.text.contains("482913"));
             assert!(email.html.contains(r#"<bdi dir="ltr""#));
-            assert!(!email.html.contains("office@sidr.example") && !email.text.contains("office@sidr.example"));
+            assert!(
+                !email.html.contains("office@sidr.example")
+                    && !email.text.contains("office@sidr.example")
+            );
             assert!(email.html.contains("بدعم من منبتنا"));
         }
     }
@@ -890,16 +1011,35 @@ mod tests {
         school.palette_id = "nour".into();
         let prompt = tr.t("inbox-alert-prompt");
         let url = "https://nour.example.test/inbox/open/locator";
-        let email = render_inbox_alert("a@example.test", &school, "École Nour", &prompt, tr, url, "inbox/fictional".into()).unwrap();
+        let email = render_inbox_alert(
+            "a@example.test",
+            &school,
+            "École Nour",
+            &prompt,
+            tr,
+            url,
+            "inbox/fictional".into(),
+        )
+        .unwrap();
         assert!(email.html.contains(r#"<html lang="fr" dir="ltr">"#));
         assert!(email.html.contains("/brand/mark-nour.png"));
-        assert!(email.html.contains(design::palette("nour").unwrap().light.main));
+        assert!(
+            email
+                .html
+                .contains(design::palette("nour").unwrap().light.main)
+        );
         assert!(email.html.contains(&prompt) && email.text.contains(&prompt));
         assert!(email.html.contains(&format!(r#"href="{url}""#)) && email.text.contains(url));
-        assert!(!email.html.contains("office@sidr.example") && !email.text.contains("office@sidr.example"));
+        assert!(
+            !email.html.contains("office@sidr.example")
+                && !email.text.contains("office@sidr.example")
+        );
         assert!(email.html.contains(&school.name_ar));
         assert_eq!(email.subject, "École Nour");
-        assert!(email.text.ends_with(url), "the existing notice locator stays at the end of the plain-text message");
+        assert!(
+            email.text.ends_with(url),
+            "the existing notice locator stays at the end of the plain-text message"
+        );
         assert_eq!(email.idempotency_key.as_deref(), Some("inbox/fictional"));
     }
 
@@ -909,16 +1049,29 @@ mod tests {
         for palette in PALETTES.iter().chain([&INK]) {
             let mut school = school();
             school.palette_id = palette.id.into();
-            let frame = EmailFrame::new(tr, "subject", Some(&school), "https://example.test").unwrap();
+            let frame =
+                EmailFrame::new(tr, "subject", Some(&school), "https://example.test").unwrap();
             for (text, background) in [
-                (frame.fg, frame.paper), (frame.fg2, frame.paper),
-                (frame.main, frame.paper), (frame.on_main, frame.main),
+                (frame.fg, frame.paper),
+                (frame.fg2, frame.paper),
+                (frame.main, frame.paper),
+                (frame.on_main, frame.main),
             ] {
-                assert!(design::contrast_ratio(text, background).unwrap() >= 4.5, "{}", palette.id);
+                assert!(
+                    design::contrast_ratio(text, background).unwrap() >= 4.5,
+                    "{}",
+                    palette.id
+                );
             }
-            assert!(design::contrast_ratio(frame.main, frame.tint).unwrap() >= 3.0, "large code: {}", palette.id);
+            assert!(
+                design::contrast_ratio(frame.main, frame.tint).unwrap() >= 3.0,
+                "large code: {}",
+                palette.id
+            );
         }
-        assert!(render_sign_in_code("a@example.test", "482913", 10, tr, None, "/relative").is_err());
+        assert!(
+            render_sign_in_code("a@example.test", "482913", 10, tr, None, "/relative").is_err()
+        );
     }
 
     // --- adapters ---
@@ -943,7 +1096,10 @@ mod tests {
             Box::pin(async move {
                 self.seen.lock().unwrap().push((
                     url.to_string(),
-                    headers.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
+                    headers
+                        .iter()
+                        .map(|(k, v)| (k.to_string(), v.clone()))
+                        .collect(),
                     body,
                 ));
                 if self.fail {
@@ -991,15 +1147,30 @@ mod tests {
         assert_eq!(json["from"], DEFAULT_FROM);
         assert_eq!(json["to"][0], "a@example.test");
         assert_eq!(json["html"], "<p>h</p>");
-        assert!(!format!("{mailer:?}").contains("re_test_key"), "the key is never printed");
+        assert!(
+            !format!("{mailer:?}").contains("re_test_key"),
+            "the key is never printed"
+        );
     }
 
     #[tokio::test]
     async fn resend_errors_are_classified() {
-        for (status, transient) in [(429, true), (500, true), (503, true), (409, true), (400, false), (401, false), (422, false)] {
+        for (status, transient) in [
+            (429, true),
+            (500, true),
+            (503, true),
+            (409, true),
+            (400, false),
+            (401, false),
+            (422, false),
+        ] {
             let mailer = ResendMailer::new(fake(status), "k", DEFAULT_FROM);
             let err = mailer.send(&email()).await.unwrap_err();
-            assert_eq!(matches!(err, MailError::Transient { .. }), transient, "{status}");
+            assert_eq!(
+                matches!(err, MailError::Transient { .. }),
+                transient,
+                "{status}"
+            );
         }
         let http = Arc::new(FakeHttp {
             status: 429,
@@ -1007,11 +1178,31 @@ mod tests {
             seen: Mutex::default(),
             fail: false,
         });
-        let err = ResendMailer::new(http, "k", DEFAULT_FROM).send(&email()).await.unwrap_err();
-        assert!(matches!(err, MailError::Transient { retry_after_secs: Some(30), .. }));
-        let down = Arc::new(FakeHttp { status: 0, retry_after: None, seen: Mutex::default(), fail: true });
-        let err = ResendMailer::new(down, "k", DEFAULT_FROM).send(&email()).await.unwrap_err();
-        assert!(matches!(err, MailError::Transient { .. }), "network failure is retryable");
+        let err = ResendMailer::new(http, "k", DEFAULT_FROM)
+            .send(&email())
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            MailError::Transient {
+                retry_after_secs: Some(30),
+                ..
+            }
+        ));
+        let down = Arc::new(FakeHttp {
+            status: 0,
+            retry_after: None,
+            seen: Mutex::default(),
+            fail: true,
+        });
+        let err = ResendMailer::new(down, "k", DEFAULT_FROM)
+            .send(&email())
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, MailError::Transient { .. }),
+            "network failure is retryable"
+        );
     }
 
     static PRINTED: AtomicU32 = AtomicU32::new(0);
@@ -1036,8 +1227,14 @@ mod tests {
         assert!(q.admits_invitation(79));
         assert!(!q.admits_invitation(80));
         assert!(!q.admits_invitation(200));
-        let tiny = Quota { daily_limit: 10, reserved_for_codes: 20 };
-        assert!(!tiny.admits_invitation(0), "a reserve larger than the limit admits nothing");
+        let tiny = Quota {
+            daily_limit: 10,
+            reserved_for_codes: 20,
+        };
+        assert!(
+            !tiny.admits_invitation(0),
+            "a reserve larger than the limit admits nothing"
+        );
     }
 
     #[test]
@@ -1056,26 +1253,44 @@ mod tests {
         assert_eq!(decide(now, now - 5, 79, &q), Decision::Send);
         // Quota used: hold until the next UTC midnight, in 12-hour steps at most.
         match decide(now, now, 80, &q) {
-            Decision::Hold { retry_in_secs, until_ms } => {
+            Decision::Hold {
+                retry_in_secs,
+                until_ms,
+            } => {
                 assert_eq!(until_ms, 20_001 * DAY_MS);
-                assert_eq!(retry_in_secs, MAX_QUEUE_DELAY_SECS, "23 hours to midnight, capped at 12");
+                assert_eq!(
+                    retry_in_secs, MAX_QUEUE_DELAY_SECS,
+                    "23 hours to midnight, capped at 12"
+                );
             }
             other => panic!("{other:?}"),
         }
         // Not yet due: wait, never more than 12 hours at a time.
-        assert_eq!(decide(now, now + 30_000, 0, &q), Decision::Wait { retry_in_secs: 30 });
+        assert_eq!(
+            decide(now, now + 30_000, 0, &q),
+            Decision::Wait { retry_in_secs: 30 }
+        );
         assert_eq!(
             decide(now, now + 20 * 3_600_000, 0, &q),
-            Decision::Wait { retry_in_secs: MAX_QUEUE_DELAY_SECS }
+            Decision::Wait {
+                retry_in_secs: MAX_QUEUE_DELAY_SECS
+            }
         );
         // A due message is checked against the quota again, even if it was held for it.
-        assert_eq!(decide(20_001 * DAY_MS, 20_001 * DAY_MS, 0, &q), Decision::Send);
+        assert_eq!(
+            decide(20_001 * DAY_MS, 20_001 * DAY_MS, 0, &q),
+            Decision::Send
+        );
     }
 
     struct FakeQueue(Mutex<Vec<(QueuedInvitation, u32)>>);
 
     impl EmailQueue for FakeQueue {
-        fn enqueue<'a>(&'a self, m: &'a QueuedInvitation, delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        fn enqueue<'a>(
+            &'a self,
+            m: &'a QueuedInvitation,
+            delay: u32,
+        ) -> BoxFuture<'a, Result<(), QueueError>> {
             Box::pin(async move {
                 self.0.lock().unwrap().push((m.clone(), delay));
                 Ok(())
@@ -1099,8 +1314,16 @@ mod tests {
         let sender = InvitationSender::new(queue.clone(), Quota::default());
         let now = 20_000 * DAY_MS + 22 * 3_600_000;
 
-        assert_eq!(sender.submit(queued(), 3, now).await.unwrap(), Submitted::Sending);
-        assert_eq!(sender.submit(queued(), 80, now).await.unwrap(), Submitted::Held { until_ms: 20_001 * DAY_MS });
+        assert_eq!(
+            sender.submit(queued(), 3, now).await.unwrap(),
+            Submitted::Sending
+        );
+        assert_eq!(
+            sender.submit(queued(), 80, now).await.unwrap(),
+            Submitted::Held {
+                until_ms: 20_001 * DAY_MS
+            }
+        );
 
         let sent = queue.0.lock().unwrap();
         assert_eq!(sent[0].1, 0);

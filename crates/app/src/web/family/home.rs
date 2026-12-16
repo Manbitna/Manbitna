@@ -101,9 +101,15 @@ pub fn school_week(today: NaiveDate, weekend: &[i16]) -> Vec<NaiveDate> {
         }
         start = prev;
     }
-    let days: Vec<NaiveDate> = (0..7).map(|i| start + Duration::days(i)).filter(|d| !is_weekend(*d)).collect();
+    let days: Vec<NaiveDate> = (0..7)
+        .map(|i| start + Duration::days(i))
+        .filter(|d| !is_weekend(*d))
+        .collect();
     // Six teaching days (a one-day weekend): keep the five that end on today once today is the sixth.
-    let from = days.iter().position(|d| *d == today).map_or(0, |i| i.saturating_sub(4));
+    let from = days
+        .iter()
+        .position(|d| *d == today)
+        .map_or(0, |i| i.saturating_sub(4));
     days.into_iter().skip(from).take(5).collect()
 }
 
@@ -125,35 +131,75 @@ pub fn view(
 ) -> FamilyView {
     let weekday = |d: NaiveDate| tr.t(&format!("weekday-{}", d.weekday().number_from_monday()));
     let word = |m: Mark| crate::homes::mark_word(tr, kind(m));
-    let mut todays: Vec<&db::registers::FamilyEntry> = entries.iter().filter(|e| e.register_date == today).collect();
+    let mut todays: Vec<&db::registers::FamilyEntry> = entries
+        .iter()
+        .filter(|e| e.register_date == today)
+        .collect();
     todays.sort_by_key(|e| e.start_time);
     let (today_kind, today_word, today_text) = match todays.first() {
         Some(e) => {
-            let time = e.start_time.map(|t| fmt.digits(&t.format("%H:%M").to_string())).unwrap_or_default();
+            let time = e
+                .start_time
+                .map(|t| fmt.digits(&t.format("%H:%M").to_string()))
+                .unwrap_or_default();
             let key = format!("family-today-{}", kind(e.mark));
             // The sentence agrees with the child (FR-019): the recorded sex of the student.
-            let gender = if female { i18n::Gender::Female } else { i18n::Gender::Male };
-            let text = tr.t_args(&key, &Args::new().str("group", e.group_label.clone()).gender(gender));
+            let gender = if female {
+                i18n::Gender::Female
+            } else {
+                i18n::Gender::Male
+            };
+            let text = tr.t_args(
+                &key,
+                &Args::new()
+                    .str("group", e.group_label.clone())
+                    .gender(gender),
+            );
             // A daily register has no session time; a session register shows when it started.
-            (kind(e.mark), word(e.mark), if time.is_empty() { text } else { format!("{text} · {time}") })
+            (
+                kind(e.mark),
+                word(e.mark),
+                if time.is_empty() {
+                    text
+                } else {
+                    format!("{text} · {time}")
+                },
+            )
         }
-        None => ("neutral", String::new(), tr.t(if sessions.iter().any(|s| s.date == today && s.status != "cancelled") {
-            "family-today-not-published"
-        } else {
-            "family-today-no-class"
-        })),
+        None => (
+            "neutral",
+            String::new(),
+            tr.t(
+                if sessions
+                    .iter()
+                    .any(|s| s.date == today && s.status != "cancelled")
+                {
+                    "family-today-not-published"
+                } else {
+                    "family-today-no-class"
+                },
+            ),
+        ),
     };
     let mut counts = [0usize; 4];
     let week: Vec<Day> = school_week(today, weekend)
         .into_iter()
         .filter(|d| *d <= today)
         .map(|d| {
-            let mark = entries.iter().filter(|e| e.register_date == d).map(|e| e.mark).min_by_key(|m| rank(*m));
+            let mark = entries
+                .iter()
+                .filter(|e| e.register_date == d)
+                .map(|e| e.mark)
+                .min_by_key(|m| rank(*m));
             if let Some(m) = mark {
                 counts[rank(m) as usize] += 1;
             }
             Day {
-                label: if d == today { tr.t("family-today-word") } else { weekday(d) },
+                label: if d == today {
+                    tr.t("family-today-word")
+                } else {
+                    weekday(d)
+                },
                 kind: mark.map_or("unmarked", kind),
                 word: mark.map_or_else(|| tr.t("mark-unmarked"), word),
                 today: d == today,
@@ -163,19 +209,37 @@ pub fn view(
     let week_summary = [Mark::Present, Mark::Late, Mark::Absent, Mark::Excused]
         .into_iter()
         .filter(|m| counts[rank(*m) as usize] > 0)
-        .map(|m| format!("{} {}", word(m), fmt.digits(&counts[rank(m) as usize].to_string())))
+        .map(|m| {
+            format!(
+                "{} {}",
+                word(m),
+                fmt.digits(&counts[rank(m) as usize].to_string())
+            )
+        })
         .collect::<Vec<_>>()
         .join(" · ");
-    let next_day = sessions.iter().filter(|s| s.date > today && s.status != "cancelled").map(|s| s.date).min();
+    let next_day = sessions
+        .iter()
+        .filter(|s| s.date > today && s.status != "cancelled")
+        .map(|s| s.date)
+        .min();
     let next: Vec<NextSession> = next_day
         .map(|d| {
             sessions
                 .iter()
                 .filter(|s| s.date == d && s.status != "cancelled")
                 .map(|s| NextSession {
-                    time: fmt.digits(&format!("{}–{}", s.start.format("%H:%M"), s.end.format("%H:%M"))),
+                    time: fmt.digits(&format!(
+                        "{}–{}",
+                        s.start.format("%H:%M"),
+                        s.end.format("%H:%M")
+                    )),
                     group: s.group_label.clone(),
-                    detail: [s.room_name.clone(), s.teacher_name.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · "),
+                    detail: [s.room_name.clone(), s.teacher_name.clone()]
+                        .into_iter()
+                        .flatten()
+                        .collect::<Vec<_>>()
+                        .join(" · "),
                 })
                 .collect()
         })
@@ -187,14 +251,19 @@ pub fn view(
         meta: fmt.digits(school_number),
         profile_href,
         progress_href: String::new(),
-        today_title: tr.t_args("family-today-title", &Args::new().str("date", format!("{} {}", weekday(today), fmt.date(today)))),
+        today_title: tr.t_args(
+            "family-today-title",
+            &Args::new().str("date", format!("{} {}", weekday(today), fmt.date(today))),
+        ),
         today_kind,
         today_word,
         today_text,
         week_title: tr.t("family-week-title"),
         week_summary,
         week,
-        next_title: next_day.map(|d| format!("{} {}", weekday(d), fmt.date(d))).unwrap_or_else(|| tr.t("family-next-title")),
+        next_title: next_day
+            .map(|d| format!("{} {}", weekday(d), fmt.date(d)))
+            .unwrap_or_else(|| tr.t("family-next-title")),
         next,
         next_empty: tr.t("family-next-none"),
     }
@@ -203,17 +272,34 @@ pub fn view(
 /// The child chosen by `?child=`: only one of the linked children, else the first (T061).
 pub fn selected(linked: &[db::relationships::LinkedChild], asked: Option<&str>) -> Option<Uuid> {
     let asked = asked.and_then(|a| Uuid::parse_str(a).ok());
-    linked.iter().find(|c| Some(c.student_id) == asked).or_else(|| linked.first()).map(|c| c.student_id)
+    linked
+        .iter()
+        .find(|c| Some(c.student_id) == asked)
+        .or_else(|| linked.first())
+        .map(|c| c.student_id)
 }
 
 /// Quick actions (FR-023): call the school when it has a phone, message it (a new private enquiry).
-pub fn actions(contact_phone: Option<&str>, root: &str, enquiry_child: Option<Uuid>, tr: Translator) -> Vec<Stat> {
+pub fn actions(
+    contact_phone: Option<&str>,
+    root: &str,
+    enquiry_child: Option<Uuid>,
+    tr: Translator,
+) -> Vec<Stat> {
     let mut list = Vec::new();
     if let Some(phone) = contact_phone.filter(|p| !p.trim().is_empty()) {
-        list.push(Stat { kind: "phone".into(), label: tr.t("family-call"), value: format!("tel:{}", phone.replace(' ', "")) });
+        list.push(Stat {
+            kind: "phone".into(),
+            label: tr.t("family-call"),
+            value: format!("tel:{}", phone.replace(' ', "")),
+        });
     }
     if let Some(child) = enquiry_child {
-        list.push(Stat { kind: "message-circle".into(), label: tr.t("family-message"), value: format!("{root}/inbox/threads?child={child}#office-enquiry") });
+        list.push(Stat {
+            kind: "message-circle".into(),
+            label: tr.t("family-message"),
+            value: format!("{root}/inbox/threads?child={child}#office-enquiry"),
+        });
     }
     list
 }
@@ -230,7 +316,16 @@ mod tests {
     fn the_week_runs_from_the_first_teaching_day() {
         // A Friday-Saturday weekend: Thursday 3 December 2026 belongs to the week from Sunday 29 November.
         let week = school_week(d(2026, 12, 3), &[5, 6]);
-        assert_eq!(week, [d(2026, 11, 29), d(2026, 11, 30), d(2026, 12, 1), d(2026, 12, 2), d(2026, 12, 3)]);
+        assert_eq!(
+            week,
+            [
+                d(2026, 11, 29),
+                d(2026, 11, 30),
+                d(2026, 12, 1),
+                d(2026, 12, 2),
+                d(2026, 12, 3)
+            ]
+        );
         assert_eq!(school_week(d(2026, 11, 29), &[5, 6])[0], d(2026, 11, 29));
         // Saturday and Sunday off: Monday to Friday.
         assert_eq!(school_week(d(2026, 12, 3), &[6, 7])[0], d(2026, 11, 30));
@@ -251,8 +346,15 @@ mod tests {
             is_payer: true,
         };
         let linked = [child(1), child(2)];
-        assert_eq!(selected(&linked, Some(&Uuid::from_u128(2).to_string())), Some(Uuid::from_u128(2)));
-        assert_eq!(selected(&linked, Some(&Uuid::from_u128(9).to_string())), Some(Uuid::from_u128(1)), "not linked: the first");
+        assert_eq!(
+            selected(&linked, Some(&Uuid::from_u128(2).to_string())),
+            Some(Uuid::from_u128(2))
+        );
+        assert_eq!(
+            selected(&linked, Some(&Uuid::from_u128(9).to_string())),
+            Some(Uuid::from_u128(1)),
+            "not linked: the first"
+        );
         assert_eq!(selected(&linked, Some("x")), Some(Uuid::from_u128(1)));
         assert_eq!(selected(&[], Some(&Uuid::from_u128(2).to_string())), None);
     }

@@ -18,7 +18,11 @@ pub enum StaffKind {
 }
 
 impl StaffKind {
-    pub const ALL: [StaffKind; 3] = [StaffKind::Regular, StaffKind::Occasional, StaffKind::External];
+    pub const ALL: [StaffKind; 3] = [
+        StaffKind::Regular,
+        StaffKind::Occasional,
+        StaffKind::External,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -63,7 +67,11 @@ impl StintError {
 
 /// The rules of a stint as typed: occasional and external need an end date, and an end date covers
 /// at least one day. (Effective dates not in the past are `calendar::check_effective_date`.)
-pub fn check_stint(kind: StaffKind, starts_on: NaiveDate, ends_on: Option<NaiveDate>) -> Result<(), StintError> {
+pub fn check_stint(
+    kind: StaffKind,
+    starts_on: NaiveDate,
+    ends_on: Option<NaiveDate>,
+) -> Result<(), StintError> {
     match ends_on {
         None if kind.requires_end() => Err(StintError::EndRequired),
         Some(end) if end <= starts_on => Err(StintError::EndNotAfterStart),
@@ -82,8 +90,16 @@ pub struct Window {
 
 /// Whether a slot on `weekday` from `start` to `end` lies inside the declared windows. No windows
 /// means "not declared": always inside, so nothing is warned (data-model.md `Staff availability`).
-pub fn within_availability(windows: &[Window], weekday: i16, start: NaiveTime, end: NaiveTime) -> bool {
-    windows.is_empty() || windows.iter().any(|w| w.weekday == weekday && w.start <= start && end <= w.end)
+pub fn within_availability(
+    windows: &[Window],
+    weekday: i16,
+    start: NaiveTime,
+    end: NaiveTime,
+) -> bool {
+    windows.is_empty()
+        || windows
+            .iter()
+            .any(|w| w.weekday == weekday && w.start <= start && end <= w.end)
 }
 
 /// Why a weekly set of windows is refused. The text is a Fluent message id.
@@ -171,7 +187,11 @@ mod tests {
     }
 
     fn w(weekday: i16, from: (u32, u32), to: (u32, u32)) -> Window {
-        Window { weekday, start: t(from.0, from.1), end: t(to.0, to.1) }
+        Window {
+            weekday,
+            start: t(from.0, from.1),
+            end: t(to.0, to.1),
+        }
     }
 
     #[test]
@@ -180,19 +200,40 @@ mod tests {
         assert!(!active_on(from, Some(end), d(2027, 1, 9)));
         assert!(active_on(from, Some(end), from));
         assert!(active_on(from, Some(end), d(2027, 1, 31)));
-        assert!(!active_on(from, Some(end), end), "ends_on is the first day not covered");
-        assert!(active_on(from, None, d(2099, 1, 1)), "no end date means open");
+        assert!(
+            !active_on(from, Some(end), end),
+            "ends_on is the first day not covered"
+        );
+        assert!(
+            active_on(from, None, d(2099, 1, 1)),
+            "no end date means open"
+        );
     }
 
     #[test]
     fn occasional_and_external_staff_need_an_end_date() {
         let from = d(2027, 1, 10);
         assert_eq!(check_stint(StaffKind::Regular, from, None), Ok(()));
-        assert_eq!(check_stint(StaffKind::Occasional, from, None), Err(StintError::EndRequired));
-        assert_eq!(check_stint(StaffKind::External, from, None), Err(StintError::EndRequired));
-        assert_eq!(check_stint(StaffKind::External, from, Some(d(2027, 1, 11))), Ok(()));
-        assert_eq!(check_stint(StaffKind::Regular, from, Some(from)), Err(StintError::EndNotAfterStart));
-        assert_eq!(check_stint(StaffKind::Regular, from, Some(d(2027, 1, 1))), Err(StintError::EndNotAfterStart));
+        assert_eq!(
+            check_stint(StaffKind::Occasional, from, None),
+            Err(StintError::EndRequired)
+        );
+        assert_eq!(
+            check_stint(StaffKind::External, from, None),
+            Err(StintError::EndRequired)
+        );
+        assert_eq!(
+            check_stint(StaffKind::External, from, Some(d(2027, 1, 11))),
+            Ok(())
+        );
+        assert_eq!(
+            check_stint(StaffKind::Regular, from, Some(from)),
+            Err(StintError::EndNotAfterStart)
+        );
+        assert_eq!(
+            check_stint(StaffKind::Regular, from, Some(d(2027, 1, 1))),
+            Err(StintError::EndNotAfterStart)
+        );
     }
 
     #[test]
@@ -206,11 +247,24 @@ mod tests {
 
     #[test]
     fn a_slot_is_inside_availability_when_one_window_contains_it_whole() {
-        let windows = [w(7, (8, 0), (12, 0)), w(1, (8, 0), (12, 0)), w(2, (13, 0), (17, 0))];
+        let windows = [
+            w(7, (8, 0), (12, 0)),
+            w(1, (8, 0), (12, 0)),
+            w(2, (13, 0), (17, 0)),
+        ];
         assert!(within_availability(&windows, 7, t(8, 0), t(9, 0)));
-        assert!(within_availability(&windows, 7, t(8, 0), t(12, 0)), "the end may touch the window's end");
-        assert!(!within_availability(&windows, 7, t(11, 30), t(12, 30)), "a slot sticking out is outside");
-        assert!(!within_availability(&windows, 3, t(8, 0), t(9, 0)), "Wednesday is not declared");
+        assert!(
+            within_availability(&windows, 7, t(8, 0), t(12, 0)),
+            "the end may touch the window's end"
+        );
+        assert!(
+            !within_availability(&windows, 7, t(11, 30), t(12, 30)),
+            "a slot sticking out is outside"
+        );
+        assert!(
+            !within_availability(&windows, 3, t(8, 0), t(9, 0)),
+            "Wednesday is not declared"
+        );
         assert!(!within_availability(&windows, 2, t(12, 0), t(13, 30)));
         // Two touching windows do not make one: a slot across the join is outside.
         let split = [w(1, (8, 0), (10, 0)), w(1, (10, 0), (12, 0))];
@@ -224,13 +278,35 @@ mod tests {
 
     #[test]
     fn windows_of_a_weekday_cannot_overlap_but_may_touch() {
-        assert_eq!(check_windows(&[w(1, (8, 0), (10, 0)), w(1, (10, 0), (12, 0))]), Ok(()));
-        assert_eq!(check_windows(&[w(1, (8, 0), (10, 0)), w(1, (9, 30), (12, 0))]), Err(WindowError::Overlap));
-        assert_eq!(check_windows(&[w(1, (8, 0), (10, 0)), w(2, (9, 0), (12, 0))]), Ok(()), "another weekday");
-        assert_eq!(check_windows(&[w(1, (9, 0), (9, 0))]), Err(WindowError::Order));
-        assert_eq!(check_windows(&[w(1, (10, 0), (9, 0))]), Err(WindowError::Order));
-        assert_eq!(check_windows(&[w(0, (9, 0), (10, 0))]), Err(WindowError::Weekday));
-        assert_eq!(check_windows(&[w(8, (9, 0), (10, 0))]), Err(WindowError::Weekday));
+        assert_eq!(
+            check_windows(&[w(1, (8, 0), (10, 0)), w(1, (10, 0), (12, 0))]),
+            Ok(())
+        );
+        assert_eq!(
+            check_windows(&[w(1, (8, 0), (10, 0)), w(1, (9, 30), (12, 0))]),
+            Err(WindowError::Overlap)
+        );
+        assert_eq!(
+            check_windows(&[w(1, (8, 0), (10, 0)), w(2, (9, 0), (12, 0))]),
+            Ok(()),
+            "another weekday"
+        );
+        assert_eq!(
+            check_windows(&[w(1, (9, 0), (9, 0))]),
+            Err(WindowError::Order)
+        );
+        assert_eq!(
+            check_windows(&[w(1, (10, 0), (9, 0))]),
+            Err(WindowError::Order)
+        );
+        assert_eq!(
+            check_windows(&[w(0, (9, 0), (10, 0))]),
+            Err(WindowError::Weekday)
+        );
+        assert_eq!(
+            check_windows(&[w(8, (9, 0), (10, 0))]),
+            Err(WindowError::Weekday)
+        );
         assert_eq!(check_windows(&[]), Ok(()));
     }
 
@@ -247,7 +323,13 @@ mod tests {
     #[test]
     fn a_title_is_optional_and_tidied() {
         assert_eq!(title("  "), Ok(None));
-        assert_eq!(title(" معلّمة   القرآن "), Ok(Some("معلّمة القرآن".to_string())));
-        assert_eq!(title(&"س".repeat(TITLE_MAX + 1)), Err("validation-too-long"));
+        assert_eq!(
+            title(" معلّمة   القرآن "),
+            Ok(Some("معلّمة القرآن".to_string()))
+        );
+        assert_eq!(
+            title(&"س".repeat(TITLE_MAX + 1)),
+            Err("validation-too-long")
+        );
     }
 }

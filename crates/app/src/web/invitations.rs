@@ -62,7 +62,10 @@ async fn landing(
         return Err(gone(&headers));
     };
     let preview = {
-        let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &headers))?;
+        let conn = db
+            .lease()
+            .await
+            .map_err(|_| problem(ProblemCode::Internal, &headers))?;
         invitation_preview(&*conn, &token.hash(), host.as_ref().map(|h| h.slug()))
             .await
             .map_err(|_| problem(ProblemCode::Internal, &headers))?
@@ -77,21 +80,37 @@ async fn landing(
         DigitSystem::from_code(&preview.digit_system).unwrap_or(DigitSystem::Latn),
     );
     let role_name = Role::parse(&preview.role).map_or_else(String::new, |r| tr.t(r.message_key()));
-    let person = display_name(preview.person_name_ar.as_deref(), preview.person_name_latin.as_deref());
+    let person = display_name(
+        preview.person_name_ar.as_deref(),
+        preview.person_name_latin.as_deref(),
+    );
     let page = InvitationPage {
         layout: layout_for_school(&preview.palette_id, tr, tr.t("invitation-title")),
         tr,
         intro: tr.t_args(
             "invitation-intro",
-            &Args::new().str("school", preview.school_name_ar.clone()).str("role", role_name),
+            &Args::new()
+                .str("school", preview.school_name_ar.clone())
+                .str("role", role_name),
         ),
         name_line: tr.t_args("invitation-name", &Args::new().str("name", person)),
         school_name: preview.school_name_ar,
         school_latin: preview.school_name_latin,
-        logo_url: preview.logo_object_key.as_deref().map(|k| crate::page::logo_path(Some(k))),
+        logo_url: preview
+            .logo_object_key
+            .as_deref()
+            .map(|k| crate::page::logo_path(Some(k))),
         accept_action: format!("/i/{}", token.encode()),
-        unavailable: if cfg!(feature = "demo") { tr.t("demo-invitation-notice") } else { String::new() },
-        home_label: if cfg!(feature = "demo") { tr.t("demo-invitation-home") } else { String::new() },
+        unavailable: if cfg!(feature = "demo") {
+            tr.t("demo-invitation-notice")
+        } else {
+            String::new()
+        },
+        home_label: if cfg!(feature = "demo") {
+            tr.t("demo-invitation-home")
+        } else {
+            String::new()
+        },
     };
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
@@ -109,18 +128,29 @@ async fn accept(
     let conn = db.lease().await.map_err(internal)?;
     // The home to go to is the invitation's own role in its own school, even if the person already
     // holds other roles.
-    let Some(preview) = invitation_preview(&*conn, &token.hash(), host.as_ref().map(|h| h.slug())).await.map_err(internal)? else {
+    let Some(preview) = invitation_preview(&*conn, &token.hash(), host.as_ref().map(|h| h.slug()))
+        .await
+        .map_err(internal)?
+    else {
         return Err(gone(&headers));
     };
     let session = Token::generate();
-    let rows = accept_invitation(&*conn, &token.hash(), &session.hash(), ClientKind::Web, Some(&device_label(&headers)))
-        .await
-        .map_err(internal)?;
+    let rows = accept_invitation(
+        &*conn,
+        &token.hash(),
+        &session.hash(),
+        ClientKind::Web,
+        Some(&device_label(&headers)),
+    )
+    .await
+    .map_err(internal)?;
     if rows.is_empty() {
         return Err(gone(&headers));
     }
-    let to = Role::parse(&preview.role)
-        .map_or_else(|| "/choose".to_string(), |role| home_path(&preview.school_slug, role));
+    let to = Role::parse(&preview.role).map_or_else(
+        || "/choose".to_string(),
+        |role| home_path(&preview.school_slug, role),
+    );
     let cookie = session_cookie(&session, SESSION_COOKIE_MAX_AGE_SECONDS);
     Ok(no_store(see_other_with_cookie(&to, &cookie)))
 }

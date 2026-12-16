@@ -1,11 +1,13 @@
 //! Variables of the base layout `templates/layouts/base.html` (feature 009 T025).
 
-
 use crate::assets::SPRITE;
 
 /// Enable each listing by review once it is publicly available (022 FR-012).
 /// Only store identifiers belong here, never a school URL or an invitation.
-pub const PUBLISHED_STORES: StoreListings = StoreListings { google_play: false, apple_id: None };
+pub const PUBLISHED_STORES: StoreListings = StoreListings {
+    google_play: false,
+    apple_id: None,
+};
 
 #[derive(Clone, Copy, Default)]
 pub struct StoreListings {
@@ -99,6 +101,8 @@ impl Layout {
     /// URL of the one font file the page preloads: the style's UI face at its regular weight
     /// (012 research R2). The heading face and other weights load on use (`font-display: swap`).
     pub fn preload_font(&self) -> &'static str {
-        design::Style::from_id(self.style).unwrap_or(design::DEFAULT_STYLE).preload()
+        design::Style::from_id(self.style)
+            .unwrap_or(design::DEFAULT_STYLE)
+            .preload()
     }
 }

@@ -26,19 +26,36 @@ pub async fn list(tx: &impl GenericClient, staff_id: Uuid) -> Result<Vec<Window>
             &[(&staff_id, Type::UUID)],
         )
         .await?;
-    rows.iter().map(|r| Ok(Window { weekday: r.try_get(0)?, start: r.try_get(1)?, end: r.try_get(2)? })).collect()
+    rows.iter()
+        .map(|r| {
+            Ok(Window {
+                weekday: r.try_get(0)?,
+                start: r.try_get(1)?,
+                end: r.try_get(2)?,
+            })
+        })
+        .collect()
 }
 
 /// `7 08:00-12:00`, for the audit trail.
 fn text(w: &Window) -> String {
-    format!("{} {}-{}", w.weekday, w.start.format("%H:%M"), w.end.format("%H:%M"))
+    format!(
+        "{} {}-{}",
+        w.weekday,
+        w.start.format("%H:%M"),
+        w.end.format("%H:%M")
+    )
 }
 
 fn sorted(windows: &[Window]) -> Vec<Window> {
     let mut v: Vec<Window> = windows
         .iter()
         // The form's times have no seconds; compare like the database stores them.
-        .map(|w| Window { weekday: w.weekday, start: w.start.with_second(0).unwrap_or(w.start), end: w.end.with_second(0).unwrap_or(w.end) })
+        .map(|w| Window {
+            weekday: w.weekday,
+            start: w.start.with_second(0).unwrap_or(w.start),
+            end: w.end.with_second(0).unwrap_or(w.end),
+        })
         .collect();
     v.sort_by_key(|w| (w.weekday, w.start, w.end));
     v
@@ -47,9 +64,15 @@ fn sorted(windows: &[Window]) -> Vec<Window> {
 /// Replaces the weekly set (`staff.availability_replaced`). The old windows are marked removed in
 /// the same statement that inserts the new ones. A set equal to the current one writes nothing. An
 /// empty set means "not declared".
-pub async fn replace(req: &Request<'_>, staff_id: Uuid, windows: &[Window]) -> Outcome<Vec<Window>> {
+pub async fn replace(
+    req: &Request<'_>,
+    staff_id: Uuid,
+    windows: &[Window],
+) -> Outcome<Vec<Window>> {
     check_windows(windows).map_err(Refusal::Window)?;
-    directory::get(&req.tx, staff_id).await?.ok_or(Refusal::NotFound)?;
+    directory::get(&req.tx, staff_id)
+        .await?
+        .ok_or(Refusal::NotFound)?;
     let new = sorted(windows);
     let old = list(&req.tx, staff_id).await?;
     if old == new {
@@ -82,7 +105,11 @@ pub async fn replace(req: &Request<'_>, staff_id: Uuid, windows: &[Window]) -> O
         .map_err(classify)?;
     let old_text: Vec<String> = old.iter().map(text).collect();
     let new_text: Vec<String> = new.iter().map(text).collect();
-    let event = AuditEvent::new(actions::STAFF_AVAILABILITY_REPLACED, "staff", staff_id).change("windows", json!(old_text), json!(new_text));
+    let event = AuditEvent::new(actions::STAFF_AVAILABILITY_REPLACED, "staff", staff_id).change(
+        "windows",
+        json!(old_text),
+        json!(new_text),
+    );
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(new)
 }

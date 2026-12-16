@@ -32,7 +32,12 @@ pub struct RoomInput {
 const COLUMNS: &str = "id, campus_id, name, archived_at IS NOT NULL";
 
 fn from_row(r: &tokio_postgres::Row) -> Result<Room> {
-    Ok(Room { id: r.try_get(0)?, campus_id: r.try_get(1)?, name: r.try_get(2)?, archived: r.try_get(3)? })
+    Ok(Room {
+        id: r.try_get(0)?,
+        campus_id: r.try_get(1)?,
+        name: r.try_get(2)?,
+        archived: r.try_get(3)?,
+    })
 }
 
 fn campus_json(c: &Option<Uuid>) -> Value {
@@ -40,7 +45,11 @@ fn campus_json(c: &Option<Uuid>) -> Value {
 }
 
 /// The rooms, active ones first, by name; one campus when `campus_id` is given.
-pub async fn list(tx: &impl GenericClient, campus_id: Option<Uuid>, include_archived: bool) -> Result<Vec<Room>> {
+pub async fn list(
+    tx: &impl GenericClient,
+    campus_id: Option<Uuid>,
+    include_archived: bool,
+) -> Result<Vec<Room>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -55,7 +64,12 @@ pub async fn list(tx: &impl GenericClient, campus_id: Option<Uuid>, include_arch
 
 /// One room.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<Room>> {
-    let rows = tx.query_typed(&format!("SELECT {COLUMNS} FROM rooms WHERE id = $1"), &[(&id, Type::UUID)]).await?;
+    let rows = tx
+        .query_typed(
+            &format!("SELECT {COLUMNS} FROM rooms WHERE id = $1"),
+            &[(&id, Type::UUID)],
+        )
+        .await?;
     rows.first().map(from_row).transpose()
 }
 
@@ -84,7 +98,10 @@ pub async fn create(req: &Request<'_>, id: Uuid, input: &RoomInput) -> Outcome<R
 
 /// Renames a room or moves it to another campus (`room.updated`). An archived room cannot change.
 pub async fn update(req: &Request<'_>, id: Uuid, input: &RoomInput) -> Outcome<Room> {
-    let old = get(&req.tx, id).await?.filter(|r| !r.archived).ok_or(Refusal::NotFound)?;
+    let old = get(&req.tx, id)
+        .await?
+        .filter(|r| !r.archived)
+        .ok_or(Refusal::NotFound)?;
     if old.name == input.name && old.campus_id == input.campus_id {
         return Ok(old);
     }
@@ -102,7 +119,11 @@ pub async fn update(req: &Request<'_>, id: Uuid, input: &RoomInput) -> Outcome<R
         event = event.change("name", json!(old.name), json!(room.name));
     }
     if old.campus_id != room.campus_id {
-        event = event.change("campus_id", campus_json(&old.campus_id), campus_json(&room.campus_id));
+        event = event.change(
+            "campus_id",
+            campus_json(&old.campus_id),
+            campus_json(&room.campus_id),
+        );
     }
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(room)
@@ -118,7 +139,11 @@ pub async fn archive(req: &Request<'_>, id: Uuid) -> Outcome<Room> {
         )
         .await?;
     let room = from_row(rows.first().ok_or(Refusal::NotFound)?)?;
-    let event = AuditEvent::new(actions::ROOM_ARCHIVED, "room", id).change("name", json!(room.name), Value::Null);
+    let event = AuditEvent::new(actions::ROOM_ARCHIVED, "room", id).change(
+        "name",
+        json!(room.name),
+        Value::Null,
+    );
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(room)
 }

@@ -55,7 +55,9 @@ impl RegisterStatus {
     }
 
     pub fn parse(text: &str) -> Option<RegisterStatus> {
-        [RegisterStatus::InProgress, RegisterStatus::Submitted].into_iter().find(|s| s.as_str() == text)
+        [RegisterStatus::InProgress, RegisterStatus::Submitted]
+            .into_iter()
+            .find(|s| s.as_str() == text)
     }
 }
 
@@ -147,7 +149,9 @@ impl MarkLabels {
     }
 
     /// Builds the wording from `(mark key, text)` pairs, trimming each text.
-    pub fn from_pairs<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> Result<MarkLabels, LabelError> {
+    pub fn from_pairs<'a>(
+        pairs: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<MarkLabels, LabelError> {
         let mut labels = MarkLabels::default();
         for (key, text) in pairs {
             let mark = Mark::parse(key).ok_or_else(|| LabelError::UnknownKey(key.to_string()))?;

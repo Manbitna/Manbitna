@@ -20,9 +20,9 @@ use worker::{Env, Hyperdrive};
 #[cfg(not(feature = "demo"))]
 use crate::adapters::QueueProducer;
 use crate::adapters::{FetchClient, R2Logos};
+use crate::db_trace::{DbTrace, TracedSocket};
 use crate::limits::BindingLimiter;
 use crate::usage::{AnalyticsConfig, CloudflareUsage};
-use crate::db_trace::{DbTrace, TracedSocket};
 
 /// Unix milliseconds from the platform clock (`Date.now()`).
 pub fn now_ms() -> u64 {
@@ -44,8 +44,12 @@ async fn connect(hyperdrive: Hyperdrive) -> db::Result<Client> {
     let socket = hyperdrive
         .connect()
         .map_err(|e| db::Error::Data(format!("hyperdrive socket: {e}")))?;
-    let (client, connection) = postgres_config(&hyperdrive).connect_raw(socket, NoTls).await?;
-    worker::wasm_bindgen_futures::spawn_local(async move { let _ = connection.await; });
+    let (client, connection) = postgres_config(&hyperdrive)
+        .connect_raw(socket, NoTls)
+        .await?;
+    worker::wasm_bindgen_futures::spawn_local(async move {
+        let _ = connection.await;
+    });
     Ok(client)
 }
 
@@ -62,32 +66,43 @@ fn postgres_config(hyperdrive: &Hyperdrive) -> tokio_postgres::Config {
 
 /// One traced socket for the HTTP invocation. Dropping its sender also drops the connection
 /// future and closes the socket, including when a query or commit is still in flight.
-pub fn http_db(env: &Env, context: Arc<worker::Context>, trace: DbTrace, abort: oneshot::Receiver<()>) -> worker::Result<Db> {
+pub fn http_db(
+    env: &Env,
+    context: Arc<worker::Context>,
+    trace: DbTrace,
+    abort: oneshot::Receiver<()>,
+) -> worker::Result<Db> {
     let hyperdrive = env.hyperdrive("DB")?;
-    Ok(Db::single(move || Box::pin(SendFuture::new(async move {
-        trace.connecting();
-        let result = async {
-            let socket = hyperdrive.connect()
-                .map_err(|error| db::Error::Data(format!("hyperdrive socket: {error}")))?;
-            let socket = TracedSocket::new(socket, context.clone(), trace.clone());
-            let (client, connection) = postgres_config(&hyperdrive).connect_raw(socket, NoTls).await?;
-            let connection_trace = trace.clone();
-            context.wait_until(async move {
-                tokio::select! {
-                    biased;
-                    _ = abort => {}
-                    result = connection => {
-                        if result.is_err() { connection_trace.connection_failed(); }
+    Ok(Db::single(move || {
+        Box::pin(SendFuture::new(async move {
+            trace.connecting();
+            let result = async {
+                let socket = hyperdrive
+                    .connect()
+                    .map_err(|error| db::Error::Data(format!("hyperdrive socket: {error}")))?;
+                let socket = TracedSocket::new(socket, context.clone(), trace.clone());
+                let (client, connection) = postgres_config(&hyperdrive)
+                    .connect_raw(socket, NoTls)
+                    .await?;
+                let connection_trace = trace.clone();
+                context.wait_until(async move {
+                    tokio::select! {
+                        biased;
+                        _ = abort => {}
+                        result = connection => {
+                            if result.is_err() { connection_trace.connection_failed(); }
+                        }
                     }
-                }
-            });
-            Ok(client)
-        }.await;
-        if result.is_err() {
-            trace.connection_failed();
-        }
-        result
-    }))))
+                });
+                Ok(client)
+            }
+            .await;
+            if result.is_err() {
+                trace.connection_failed();
+            }
+            result
+        }))
+    }))
 }
 
 /// The request's database handle. The Hyperdrive connection opens when a handler first asks for
@@ -209,12 +224,19 @@ pub fn apple_app_ids(env: &Env) -> AppleAppIds {
 /// Daily usage source (`CLOUDFLARE_ANALYTICS_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`). Returns a no-op
 /// source when those credentials are not provisioned yet (feature 001 T084).
 pub fn usage_source(env: &Env) -> Arc<dyn UsageSource> {
-    let config = match (setting(env, "CLOUDFLARE_ANALYTICS_TOKEN"), setting(env, "CLOUDFLARE_ACCOUNT_ID")) {
-        (Ok(api_token), Ok(account_id)) if !api_token.trim().is_empty() && !account_id.trim().is_empty() => {
+    let config = match (
+        setting(env, "CLOUDFLARE_ANALYTICS_TOKEN"),
+        setting(env, "CLOUDFLARE_ACCOUNT_ID"),
+    ) {
+        (Ok(api_token), Ok(account_id))
+            if !api_token.trim().is_empty() && !account_id.trim().is_empty() =>
+        {
             Some(AnalyticsConfig {
                 api_token,
                 account_id,
-                worker_name: setting(env, "WORKER_NAME").ok().filter(|v| !v.trim().is_empty()),
+                worker_name: setting(env, "WORKER_NAME")
+                    .ok()
+                    .filter(|v| !v.trim().is_empty()),
             })
         }
         _ => None,
@@ -259,7 +281,9 @@ pub fn router(env: &Env) -> worker::Result<Router> {
             return Ok(router.clone());
         }
         let origin = web_origin(env)?;
-        Ok(cell.get_or_init(|| app::router_for_origin(config(env), &origin)).clone())
+        Ok(cell
+            .get_or_init(|| app::router_for_origin(config(env), &origin))
+            .clone())
     })
 }
 
@@ -267,12 +291,22 @@ fn web_origin(env: &Env) -> worker::Result<app::school_host::WebOrigin> {
     let origin = setting(env, "APP_ORIGIN")?;
     if setting(env, "ENVIRONMENT")? == "production" {
         // Older deploy outputs have no wildcard. Do not send links to an uninstalled route.
-        let enabled = match env.var("SCHOOL_HOSTS_ENABLED").ok().map(|v| v.to_string()).as_deref() {
+        let enabled = match env
+            .var("SCHOOL_HOSTS_ENABLED")
+            .ok()
+            .map(|v| v.to_string())
+            .as_deref()
+        {
             None | Some("false") => false,
             Some("true") => true,
-            Some(_) => return Err(worker::Error::RustError("invalid SCHOOL_HOSTS_ENABLED".into())),
+            Some(_) => {
+                return Err(worker::Error::RustError(
+                    "invalid SCHOOL_HOSTS_ENABLED".into(),
+                ));
+            }
         };
-        app::school_host::WebOrigin::production(&origin, enabled).map_err(|e| worker::Error::RustError(e.into()))
+        app::school_host::WebOrigin::production(&origin, enabled)
+            .map_err(|e| worker::Error::RustError(e.into()))
     } else {
         Ok(origin.into())
     }

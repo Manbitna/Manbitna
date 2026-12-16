@@ -216,7 +216,11 @@ fn absence_of(r: &tokio_postgres::Row) -> Result<AbsenceRow> {
 }
 
 /// Finds the active staff record for a person in the caller's school (preferring current on `on`).
-pub async fn staff_id_for_person(tx: &impl GenericClient, person_id: Uuid, on: NaiveDate) -> Result<Option<Uuid>> {
+pub async fn staff_id_for_person(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    on: NaiveDate,
+) -> Result<Option<Uuid>> {
     let rows = tx
         .query_typed(
             "SELECT id FROM staff \
@@ -268,8 +272,9 @@ pub async fn affected_sessions(
                 let kind = DecisionKind::parse(&kind_s)
                     .ok_or_else(|| Error::Data(format!("unknown decision kind `{kind_s}`")))?;
                 let sub_id: Option<Uuid> = r.try_get(18)?;
-                let sub_name = sub_id
-                    .map(|_| display_name(r.try_get(19).ok().flatten(), r.try_get(20).ok().flatten()));
+                let sub_name = sub_id.map(|_| {
+                    display_name(r.try_get(19).ok().flatten(), r.try_get(20).ok().flatten())
+                });
                 let end_cause_s: Option<String> = r.try_get(25)?;
                 Some(DecisionSummary {
                     id: did,
@@ -316,7 +321,10 @@ pub async fn affected_sessions(
 /// Fetches one absence with its affected sessions.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<AbsenceRow>> {
     let rows = tx
-        .query_typed(&format!("{SELECT_ABSENCE} AND a.id = $1"), &[(&id, Type::UUID)])
+        .query_typed(
+            &format!("{SELECT_ABSENCE} AND a.id = $1"),
+            &[(&id, Type::UUID)],
+        )
         .await?;
     let Some(r) = rows.first() else {
         return Ok(None);
@@ -390,7 +398,10 @@ async fn find_overlap(
 }
 
 /// Reports a teacher absence (teacher for herself or office on her behalf).
-pub async fn report(req: &Request<'_>, new: &NewAbsence<'_>) -> std::result::Result<AbsenceRow, Refusal> {
+pub async fn report(
+    req: &Request<'_>,
+    new: &NewAbsence<'_>,
+) -> std::result::Result<AbsenceRow, Refusal> {
     let v = validate_report(
         new.starts_at,
         new.ends_at,
@@ -412,7 +423,9 @@ pub async fn report(req: &Request<'_>, new: &NewAbsence<'_>) -> std::result::Res
         return Err(Refusal::NotFound);
     }
 
-    if let Some(existing) = find_overlap(&req.tx, new.staff_id, new.starts_at, new.ends_at, None).await? {
+    if let Some(existing) =
+        find_overlap(&req.tx, new.staff_id, new.starts_at, new.ends_at, None).await?
+    {
         return Err(Refusal::Overlaps(existing));
     }
 
@@ -443,13 +456,24 @@ pub async fn report(req: &Request<'_>, new: &NewAbsence<'_>) -> std::result::Res
         .change("starts_at", Value::Null, json!(new.starts_at.to_rfc3339()))
         .change("ends_at", Value::Null, json!(new.ends_at.to_rfc3339()))
         .change("on_behalf", Value::Null, json!(v.on_behalf))
-        .change("entered_after_start", Value::Null, json!(v.entered_after_start));
+        .change(
+            "entered_after_start",
+            Value::Null,
+            json!(v.entered_after_start),
+        );
     if let Some(ref lr) = v.late_reason {
         ev = ev.reason(lr);
     }
     audit(&req.tx, req, req.request_id, &ev).await?;
 
-    outbox::write(&req.tx, &[OutboxNewRow::new(new.outbox_id, Event::absence_reported(new.id))]).await?;
+    outbox::write(
+        &req.tx,
+        &[OutboxNewRow::new(
+            new.outbox_id,
+            Event::absence_reported(new.id),
+        )],
+    )
+    .await?;
 
     get(&req.tx, new.id).await?.ok_or(Refusal::NotFound)
 }
@@ -490,9 +514,12 @@ pub async fn update(
         Some(r) => r,
         None => old_reason.as_deref(),
     };
-    let next_reason = validate_edit(next_starts, next_ends, raw_reason).map_err(Refusal::Invalid)?;
+    let next_reason =
+        validate_edit(next_starts, next_ends, raw_reason).map_err(Refusal::Invalid)?;
 
-    if let Some(existing) = find_overlap(&req.tx, staff_id, next_starts, next_ends, Some(id)).await? {
+    if let Some(existing) =
+        find_overlap(&req.tx, staff_id, next_starts, next_ends, Some(id)).await?
+    {
         return Err(Refusal::Overlaps(existing));
     }
 
@@ -512,11 +539,19 @@ pub async fn update(
     let mut ev = AuditEvent::new(actions::UPDATED, "teacher_absence", id);
     let mut changed = false;
     if next_starts != old_starts {
-        ev = ev.change("starts_at", json!(old_starts.to_rfc3339()), json!(next_starts.to_rfc3339()));
+        ev = ev.change(
+            "starts_at",
+            json!(old_starts.to_rfc3339()),
+            json!(next_starts.to_rfc3339()),
+        );
         changed = true;
     }
     if next_ends != old_ends {
-        ev = ev.change("ends_at", json!(old_ends.to_rfc3339()), json!(next_ends.to_rfc3339()));
+        ev = ev.change(
+            "ends_at",
+            json!(old_ends.to_rfc3339()),
+            json!(next_ends.to_rfc3339()),
+        );
         changed = true;
     }
     if next_reason != old_reason {
@@ -531,7 +566,11 @@ pub async fn update(
 }
 
 /// Confirms a `reported` absence and writes `absence.confirmed` to the outbox.
-pub async fn confirm(req: &Request<'_>, id: Uuid, outbox_id: Uuid) -> std::result::Result<AbsenceRow, Refusal> {
+pub async fn confirm(
+    req: &Request<'_>,
+    id: Uuid,
+    outbox_id: Uuid,
+) -> std::result::Result<AbsenceRow, Refusal> {
     let rows = req
         .tx
         .query_typed(
@@ -556,10 +595,17 @@ pub async fn confirm(req: &Request<'_>, id: Uuid, outbox_id: Uuid) -> std::resul
         )
         .await?;
 
-    let ev = AuditEvent::new(actions::CONFIRMED, "teacher_absence", id)
-        .change("status", json!("reported"), json!("confirmed"));
+    let ev = AuditEvent::new(actions::CONFIRMED, "teacher_absence", id).change(
+        "status",
+        json!("reported"),
+        json!("confirmed"),
+    );
     audit(&req.tx, req, req.request_id, &ev).await?;
-    outbox::write(&req.tx, &[OutboxNewRow::new(outbox_id, Event::absence_confirmed(id))]).await?;
+    outbox::write(
+        &req.tx,
+        &[OutboxNewRow::new(outbox_id, Event::absence_confirmed(id))],
+    )
+    .await?;
 
     get(&req.tx, id).await?.ok_or(Refusal::NotFound)
 }
@@ -583,7 +629,11 @@ pub async fn supersede_open_decisions(
                 AND d.school_id = ca.school_id AND d.id = ca.decision_id \
                 AND d.absence_id = $1 AND ca.ended_at IS NULL \
               RETURNING ca.announcements_grant_id",
-            &[(&absence_id, Type::UUID), (&req.actor.membership_id, Type::UUID), (&cause_s, Type::TEXT)],
+            &[
+                (&absence_id, Type::UUID),
+                (&req.actor.membership_id, Type::UUID),
+                (&cause_s, Type::TEXT),
+            ],
         )
         .await?;
     for row in ended_grants {
@@ -607,7 +657,12 @@ pub async fn supersede_open_decisions(
         let kind: String = row.try_get(1)?;
         if kind == "cancelled" {
             let session_id: Uuid = row.try_get(0)?;
-            let _ = crate::sessions::reinstate(req, session_id, crate::sessions::CancelReason::TeacherAbsence).await;
+            let _ = crate::sessions::reinstate(
+                req,
+                session_id,
+                crate::sessions::CancelReason::TeacherAbsence,
+            )
+            .await;
         }
     }
     Ok(())
@@ -652,7 +707,11 @@ pub async fn withdraw(
         .change("status", json!(status_s), json!("withdrawn"))
         .reason(&reason);
     audit(&req.tx, req, req.request_id, &ev).await?;
-    outbox::write(&req.tx, &[OutboxNewRow::new(outbox_id, Event::absence_withdrawn(id))]).await?;
+    outbox::write(
+        &req.tx,
+        &[OutboxNewRow::new(outbox_id, Event::absence_withdrawn(id))],
+    )
+    .await?;
 
     get(&req.tx, id).await?.ok_or(Refusal::NotFound)
 }
@@ -671,10 +730,14 @@ pub struct AmendAbsence<'a> {
 }
 
 /// Amends a confirmed absence: withdraws the original and inserts a linked confirmed replacement.
-pub async fn amend(req: &Request<'_>, a: &AmendAbsence<'_>) -> std::result::Result<AbsenceRow, Refusal> {
+pub async fn amend(
+    req: &Request<'_>,
+    a: &AmendAbsence<'_>,
+) -> std::result::Result<AbsenceRow, Refusal> {
     validate_range(a.starts_at, a.ends_at).map_err(Refusal::Invalid)?;
     let next_reason = clean_optional_reason(a.reason).map_err(Refusal::Invalid)?;
-    let change_reason = validate_required_reason(Some(a.change_reason)).map_err(Refusal::Invalid)?;
+    let change_reason =
+        validate_required_reason(Some(a.change_reason)).map_err(Refusal::Invalid)?;
 
     let rows = req
         .tx
@@ -704,7 +767,15 @@ pub async fn amend(req: &Request<'_>, a: &AmendAbsence<'_>) -> std::result::Resu
         return Err(Refusal::StatusInvalid);
     }
 
-    if let Some(existing) = find_overlap(&req.tx, staff_id, a.starts_at, a.ends_at, Some(a.original_id)).await? {
+    if let Some(existing) = find_overlap(
+        &req.tx,
+        staff_id,
+        a.starts_at,
+        a.ends_at,
+        Some(a.original_id),
+    )
+    .await?
+    {
         return Err(Refusal::Overlaps(existing));
     }
 
@@ -748,9 +819,21 @@ pub async fn amend(req: &Request<'_>, a: &AmendAbsence<'_>) -> std::result::Resu
         .change("status", json!("confirmed"), json!("withdrawn"))
         .reason(&change_reason);
     let ev_new = AuditEvent::new(actions::AMENDED, "teacher_absence", a.replacement_id)
-        .change("replaces_absence_id", Value::Null, json!(a.original_id.to_string()))
-        .change("starts_at", json!(old_starts.to_rfc3339()), json!(a.starts_at.to_rfc3339()))
-        .change("ends_at", json!(old_ends.to_rfc3339()), json!(a.ends_at.to_rfc3339()))
+        .change(
+            "replaces_absence_id",
+            Value::Null,
+            json!(a.original_id.to_string()),
+        )
+        .change(
+            "starts_at",
+            json!(old_starts.to_rfc3339()),
+            json!(a.starts_at.to_rfc3339()),
+        )
+        .change(
+            "ends_at",
+            json!(old_ends.to_rfc3339()),
+            json!(a.ends_at.to_rfc3339()),
+        )
         .change("reason", json!(old_reason), json!(next_reason))
         .reason(&change_reason);
     audit(&req.tx, req, req.request_id, &ev_old).await?;
@@ -759,13 +842,21 @@ pub async fn amend(req: &Request<'_>, a: &AmendAbsence<'_>) -> std::result::Resu
     outbox::write(
         &req.tx,
         &[
-            OutboxNewRow::new(a.withdrawn_outbox_id, Event::absence_withdrawn(a.original_id)),
-            OutboxNewRow::new(a.confirmed_outbox_id, Event::absence_confirmed(a.replacement_id)),
+            OutboxNewRow::new(
+                a.withdrawn_outbox_id,
+                Event::absence_withdrawn(a.original_id),
+            ),
+            OutboxNewRow::new(
+                a.confirmed_outbox_id,
+                Event::absence_confirmed(a.replacement_id),
+            ),
         ],
     )
     .await?;
 
-    get(&req.tx, a.replacement_id).await?.ok_or(Refusal::NotFound)
+    get(&req.tx, a.replacement_id)
+        .await?
+        .ok_or(Refusal::NotFound)
 }
 
 /// Resolves the intended membership audience for `absence.reported` (research R10, FR-004):
@@ -826,7 +917,11 @@ pub struct TodaySummary {
 }
 
 /// Computes today's summary counts, today's non-withdrawn absences, and a short desk preview.
-pub async fn today_summary(tx: &impl GenericClient, date: NaiveDate, now: DateTime<Utc>) -> Result<TodaySummary> {
+pub async fn today_summary(
+    tx: &impl GenericClient,
+    date: NaiveDate,
+    now: DateTime<Utc>,
+) -> Result<TodaySummary> {
     let next_day = date.succ_opt().unwrap_or(date);
     let counts_rows = tx
         .query_typed(
@@ -898,10 +993,14 @@ pub async fn today_summary(tx: &impl GenericClient, date: NaiveDate, now: DateTi
         if desk_preview.len() >= 5 {
             break;
         }
-        let sessions = affected_sessions(tx, abs.id, abs.status, abs.staff_id, &abs.staff_name).await?;
+        let sessions =
+            affected_sessions(tx, abs.id, abs.status, abs.staff_id, &abs.staff_name).await?;
         for s in sessions {
             if s.session_date == date
-                && matches!(s.state, DeskState::Pending | DeskState::PendingConfirmation | DeskState::Uncovered)
+                && matches!(
+                    s.state,
+                    DeskState::Pending | DeskState::PendingConfirmation | DeskState::Uncovered
+                )
             {
                 desk_preview.push(s);
                 if desk_preview.len() >= 5 {

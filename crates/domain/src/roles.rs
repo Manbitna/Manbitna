@@ -57,7 +57,10 @@ impl Role {
 
     /// Roles whose holders can ever see finance data (each still needs its grant).
     pub fn is_finance_capable(self) -> bool {
-        matches!(self, Role::Director | Role::Administrator | Role::FinanceOfficer)
+        matches!(
+            self,
+            Role::Director | Role::Administrator | Role::FinanceOfficer
+        )
     }
 }
 
@@ -131,7 +134,11 @@ impl Permission {
 /// director receives any. Salary visibility is never a default, for any role.
 pub fn default_permissions(role: Role) -> &'static [Permission] {
     match role {
-        Role::Director => &[Permission::ManageRoles, Permission::Tuition, Permission::ContactVisibility],
+        Role::Director => &[
+            Permission::ManageRoles,
+            Permission::Tuition,
+            Permission::ContactVisibility,
+        ],
         Role::Administrator
         | Role::Teacher
         | Role::Student
@@ -159,16 +166,36 @@ mod tests {
     #[test]
     fn a_permission_applies_only_to_the_roles_the_policy_can_ever_allow_it_for() {
         for role in Role::ALL {
-            assert_eq!(Permission::ManageRoles.applies_to(role), role.is_office(), "{role:?}");
-            assert_eq!(Permission::Tuition.applies_to(role), role.is_finance_capable(), "{role:?}");
-            assert_eq!(Permission::SalaryVisibility.applies_to(role), role.is_finance_capable(), "{role:?}");
-            assert_eq!(Permission::CoverAnnouncements.applies_to(role), role == Role::Teacher, "{role:?}");
+            assert_eq!(
+                Permission::ManageRoles.applies_to(role),
+                role.is_office(),
+                "{role:?}"
+            );
+            assert_eq!(
+                Permission::Tuition.applies_to(role),
+                role.is_finance_capable(),
+                "{role:?}"
+            );
+            assert_eq!(
+                Permission::SalaryVisibility.applies_to(role),
+                role.is_finance_capable(),
+                "{role:?}"
+            );
+            assert_eq!(
+                Permission::CoverAnnouncements.applies_to(role),
+                role == Role::Teacher,
+                "{role:?}"
+            );
         }
         assert!(Permission::ContactVisibility.applies_to(Role::Teacher));
         assert!(!Permission::ContactVisibility.applies_to(Role::Guardian));
         assert!(!Permission::ContactVisibility.applies_to(Role::Student));
         for role in Role::ALL {
-            assert_eq!(Permission::CardScanning.applies_to(role), !matches!(role, Role::Student | Role::Guardian), "{role:?}");
+            assert_eq!(
+                Permission::CardScanning.applies_to(role),
+                !matches!(role, Role::Student | Role::Guardian),
+                "{role:?}"
+            );
         }
     }
 
@@ -176,21 +203,32 @@ mod tests {
     fn director_defaults() {
         assert_eq!(
             default_permissions(Role::Director),
-            &[Permission::ManageRoles, Permission::Tuition, Permission::ContactVisibility]
+            &[
+                Permission::ManageRoles,
+                Permission::Tuition,
+                Permission::ContactVisibility
+            ]
         );
     }
 
     #[test]
     fn salary_is_never_a_default() {
         for r in Role::ALL {
-            assert!(!default_permissions(r).contains(&Permission::SalaryVisibility), "{r:?}");
+            assert!(
+                !default_permissions(r).contains(&Permission::SalaryVisibility),
+                "{r:?}"
+            );
         }
     }
 
     #[test]
     fn only_director_has_defaults() {
         for r in Role::ALL {
-            assert_eq!(default_permissions(r).is_empty(), r != Role::Director, "{r:?}");
+            assert_eq!(
+                default_permissions(r).is_empty(),
+                r != Role::Director,
+                "{r:?}"
+            );
         }
     }
 }

@@ -101,7 +101,10 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { max_copies: db::demo::DEFAULT_MAX_COPIES, copies_per_hour: db::demo::DEFAULT_COPIES_PER_HOUR }
+        Settings {
+            max_copies: db::demo::DEFAULT_MAX_COPIES,
+            copies_per_hour: db::demo::DEFAULT_COPIES_PER_HOUR,
+        }
     }
 }
 
@@ -114,7 +117,11 @@ pub struct PeerAddress(pub String);
 /// for 24 hours and nothing else about the visitor (FR-016): Cloudflare's header, else the peer address
 /// of the connection, else a shared bucket.
 pub(crate) fn address(headers: &HeaderMap, peer: Option<&PeerAddress>) -> Vec<u8> {
-    let cloudflare = headers.get("cf-connecting-ip").and_then(|v| v.to_str().ok()).map(str::trim).filter(|v| !v.is_empty());
+    let cloudflare = headers
+        .get("cf-connecting-ip")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|v| !v.is_empty());
     match (cloudflare, peer) {
         (Some(ip), _) => ip.to_string(),
         (None, Some(peer)) => peer.0.clone(),
@@ -141,7 +148,10 @@ pub fn routes() -> Router<Config> {
         .route("/demo/start-over", post(entrance::start_over))
         .route("/demo/mailbox", get(mailbox::page))
         .route("/demo/mailbox/{id}", get(mailbox::message))
-        .route("/s/{slug}/{role}/students/import/sample", post(samples::import_sample))
+        .route(
+            "/s/{slug}/{role}/students/import/sample",
+            post(samples::import_sample),
+        )
         .merge(api::routes())
 }
 
@@ -158,7 +168,8 @@ pub async fn intercept(request: Request, next: Next) -> Response {
         return crate::web::see_other(path);
     }
     if path.starts_with("/api/v1/auth/code/") || path == "/api/v1/auth/invitations/accept" {
-        return Problem::for_request(ProblemCode::NotFound, path, request.headers()).into_response();
+        return Problem::for_request(ProblemCode::NotFound, path, request.headers())
+            .into_response();
     }
     next.run(request).await
 }
@@ -167,7 +178,10 @@ pub async fn intercept(request: Request, next: Next) -> Response {
 /// neither the demo template nor a demo copy, or that was not migrated with `--demo`. A demo build
 /// pointed at a real database would otherwise open a no-password entrance into real schools.
 pub async fn check_database(db: &Db) -> Result<(), String> {
-    let conn = db.lease().await.map_err(|e| format!("demo startup check: {e}"))?;
+    let conn = db
+        .lease()
+        .await
+        .map_err(|e| format!("demo startup check: {e}"))?;
     match db::demo::check_database(&*conn).await {
         Ok(true) => Ok(()),
         Ok(false) => Err(
@@ -197,11 +211,26 @@ mod tests {
 
     #[test]
     fn a_persona_account_names_its_persona() {
-        assert_eq!(persona_of_email("persona.1.0123abcd@demo.manbitna.invalid"), Some("director"));
-        assert_eq!(persona_of_email("persona.7.0123abcd@demo.manbitna.invalid"), Some("adult_learner"));
-        assert_eq!(persona_of_email("persona.8.0123abcd@demo.manbitna.invalid"), None);
-        assert_eq!(persona_of_email("persona.0.0123abcd@demo.manbitna.invalid"), None);
-        assert_eq!(persona_of_email("persona.x1.0123abcd@demo.manbitna.invalid"), None);
+        assert_eq!(
+            persona_of_email("persona.1.0123abcd@demo.manbitna.invalid"),
+            Some("director")
+        );
+        assert_eq!(
+            persona_of_email("persona.7.0123abcd@demo.manbitna.invalid"),
+            Some("adult_learner")
+        );
+        assert_eq!(
+            persona_of_email("persona.8.0123abcd@demo.manbitna.invalid"),
+            None
+        );
+        assert_eq!(
+            persona_of_email("persona.0.0123abcd@demo.manbitna.invalid"),
+            None
+        );
+        assert_eq!(
+            persona_of_email("persona.x1.0123abcd@demo.manbitna.invalid"),
+            None
+        );
         assert_eq!(persona_of_email("persona.1.0123abcd@example.test"), None);
         assert_eq!(persona_of_email("someone@example.test"), None);
     }
@@ -210,7 +239,13 @@ mod tests {
     fn the_visit_cookie_has_the_attributes_of_the_research() {
         let t = Token::generate();
         let c = visit_cookie(&t);
-        for attr in ["HttpOnly", "Secure", "SameSite=Lax", "Path=/", "Max-Age=2592000"] {
+        for attr in [
+            "HttpOnly",
+            "Secure",
+            "SameSite=Lax",
+            "Path=/",
+            "Max-Age=2592000",
+        ] {
             assert!(c.contains(attr), "{attr}");
         }
         assert!(c.starts_with(&format!("mb_demo={}", t.encode())));
@@ -221,7 +256,10 @@ mod tests {
     fn the_visit_comes_from_the_cookie_on_the_web_and_the_header_in_the_api() {
         let t = Token::generate();
         let mut h = HeaderMap::new();
-        h.insert(header::COOKIE, HeaderValue::from_str(&format!("a=b; mb_demo={}; c=d", t.encode())).unwrap());
+        h.insert(
+            header::COOKIE,
+            HeaderValue::from_str(&format!("a=b; mb_demo={}; c=d", t.encode())).unwrap(),
+        );
         assert_eq!(visit_token(&h, false), Some(t.clone()));
         assert_eq!(visit_token(&h, true), None);
         let mut h = HeaderMap::new();
@@ -234,15 +272,26 @@ mod tests {
     fn the_address_prefers_cloudflare_then_the_peer() {
         let mut h = HeaderMap::new();
         assert_eq!(address(&h, None), b"unknown");
-        assert_eq!(address(&h, Some(&PeerAddress("127.0.0.1".into()))), b"127.0.0.1");
+        assert_eq!(
+            address(&h, Some(&PeerAddress("127.0.0.1".into()))),
+            b"127.0.0.1"
+        );
         h.insert("cf-connecting-ip", HeaderValue::from_static("198.51.100.7"));
-        assert_eq!(address(&h, Some(&PeerAddress("127.0.0.1".into()))), b"198.51.100.7");
+        assert_eq!(
+            address(&h, Some(&PeerAddress("127.0.0.1".into()))),
+            b"198.51.100.7"
+        );
     }
 
     #[test]
     fn the_school_day_is_algiers_time() {
         // 2026-12-01T23:30:00Z is already the 2nd in Algiers (UTC+1).
-        let ms = DateTime::parse_from_rfc3339("2026-12-01T23:30:00Z").unwrap().timestamp_millis() as u64;
-        assert_eq!(school_today(ms), NaiveDate::from_ymd_opt(2026, 12, 2).unwrap());
+        let ms = DateTime::parse_from_rfc3339("2026-12-01T23:30:00Z")
+            .unwrap()
+            .timestamp_millis() as u64;
+        assert_eq!(
+            school_today(ms),
+            NaiveDate::from_ymd_opt(2026, 12, 2).unwrap()
+        );
     }
 }

@@ -39,10 +39,17 @@ impl TimetableProducer {
 }
 
 impl TimetableJobs for TimetableProducer {
-    fn send<'a>(&'a self, messages: &'a [TimetableMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn send<'a>(
+        &'a self,
+        messages: &'a [TimetableMessage],
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(SendFuture::new(async move {
             for chunk in messages.chunks(BATCH_MAX) {
-                self.0.0.send_batch(chunk.to_vec()).await.map_err(|e| QueueError(e.to_string()))?;
+                self.0
+                    .0
+                    .send_batch(chunk.to_vec())
+                    .await
+                    .map_err(|e| QueueError(e.to_string()))?;
             }
             Ok(())
         }))
@@ -79,7 +86,10 @@ pub async fn handle<T>(batch: MessageBatch<T>, env: Env) -> worker::Result<()> {
                     Some(next) => match producer.send(std::slice::from_ref(&next)).await {
                         Ok(()) => message.ack(),
                         Err(e) => {
-                            worker::console_error!("timetable queue: follow-up for school {}: {e}", body.school_id);
+                            worker::console_error!(
+                                "timetable queue: follow-up for school {}: {e}",
+                                body.school_id
+                            );
                             message.retry();
                         }
                     },

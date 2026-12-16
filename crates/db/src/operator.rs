@@ -40,13 +40,24 @@ pub struct NewSchool<'a> {
 }
 
 /// One atomic call, outside the console's read-only transaction (008 FR-002).
-pub async fn create_school(client: &impl GenericClient, token_hash: &[u8], school: &NewSchool<'_>) -> Result<()> {
-    let director_name =
-        school.director.name_ar.ok_or_else(|| crate::Error::Data("director Arabic name required".into()))?;
-    let director_email = school.director.email.ok_or_else(|| crate::Error::Data("director email required".into()))?;
+pub async fn create_school(
+    client: &impl GenericClient,
+    token_hash: &[u8],
+    school: &NewSchool<'_>,
+) -> Result<()> {
+    let director_name = school
+        .director
+        .name_ar
+        .ok_or_else(|| crate::Error::Data("director Arabic name required".into()))?;
+    let director_email = school
+        .director
+        .email
+        .ok_or_else(|| crate::Error::Data("director email required".into()))?;
     let search = crate::persons::name_search(school.director.name_ar, school.director.name_latin);
-    let permissions: Vec<&str> =
-        domain::default_permissions(domain::Role::Director).iter().map(|p| p.as_str()).collect();
+    let permissions: Vec<&str> = domain::default_permissions(domain::Role::Director)
+        .iter()
+        .map(|p| p.as_str())
+        .collect();
     let minor_units = domain::settings::minor_units(school.currency);
     client
         .query_typed(
@@ -165,7 +176,10 @@ pub async fn begin_console<'a>(
 ) -> Result<Option<Console<'a>>> {
     let tx = client.transaction().await?;
     let rows = tx
-        .query_typed("SELECT account_id, email FROM app.begin_operator_console($1)", &[(&token_hash, Type::BYTEA)])
+        .query_typed(
+            "SELECT account_id, email FROM app.begin_operator_console($1)",
+            &[(&token_hash, Type::BYTEA)],
+        )
         .await?;
     let Some(row) = rows.first() else {
         tx.rollback().await?;
@@ -174,15 +188,24 @@ pub async fn begin_console<'a>(
     let account_id: Uuid = row.try_get(0)?;
     let email: String = row.try_get(1)?;
     tx.query_typed("SET TRANSACTION READ ONLY", &[]).await?;
-    Ok(Some(Console { tx, account_id, email, request_id }))
+    Ok(Some(Console {
+        tx,
+        account_id,
+        email,
+        request_id,
+    }))
 }
 
 /// Whether the session is an active platform operator's. Opens and rolls back a console transaction;
 /// used where a signed-in person with no school should be sent to the console.
 pub async fn is_operator(client: &mut Client, token_hash: &[u8]) -> Result<bool> {
     let tx = client.transaction().await?;
-    let rows =
-        tx.query_typed("SELECT account_id FROM app.begin_operator_console($1)", &[(&token_hash, Type::BYTEA)]).await?;
+    let rows = tx
+        .query_typed(
+            "SELECT account_id FROM app.begin_operator_console($1)",
+            &[(&token_hash, Type::BYTEA)],
+        )
+        .await?;
     tx.rollback().await?;
     Ok(!rows.is_empty())
 }

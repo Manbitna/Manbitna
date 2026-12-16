@@ -6,20 +6,20 @@
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css"><link rel="stylesheet" href="/css/progress-art.css">{% endblock %}
 {% block page %}
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+<div class="progress-map" data-map="{% if repetition %}repetition{% else %}memorization{% endif %}">
+<div class="progress-controls">
+  {% if repetition %}{% include "progress/_period.html" %}{% endif %}
+  <div class="progress-unit">
+    <a class="progress-unit-button" href="{{ picker.open_href }}"><svg aria-hidden="true"><use href="/icons.svg#i-book-open"/></svg> <span><span class="visually-hidden">{{ change_label }} · </span><b>{{ unit_label }}</b></span></a>
+    {% if !picker.short_href.is_empty() %}<a class="link" href="{{ picker.short_href }}">{{ short_label }}</a>{% endif %}
+  </div>
+</div>
 {{ nav::tabs(tr.t("progress-destinations"), tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
-{% if repetition %}
-{% include "progress/_period.html" %}
-<h2 class="t-heading">{% if period.label.is_empty() %}{{ tr.t("progress-no-period") }}{% else %}{{ period.label }}{% endif %}</h2>
-{% endif %}
-<div class="progress-unit">
-  <p>{{ unit_label }}</p>
-  <a class="btn" data-variant="secondary" href="{{ picker.open_href }}">{{ change_label }}</a>
-  {% if !picker.short_href.is_empty() %}<a class="link" href="{{ picker.short_href }}">{{ short_label }}</a>{% endif %}
-</div>
+{% if repetition %}<h2 class="t-heading">{% if period.label.is_empty() %}{{ tr.t("progress-no-period") }}{% else %}{{ period.label }}{% endif %}</h2>{% endif %}
 {% if let Some(p) = preview %}
 <section class="card stack" aria-labelledby="preview-h">
   <h2 class="t-heading" id="preview-h">{{ tr.t("progress-preview") }}: {{ p.title }}</h2>
@@ -41,61 +41,128 @@
 </section>
 {% endif %}
 
-<div class="progress-ring">
-  <svg viewBox="-158 -158 316 316" role="group" aria-label="{{ tr.t("progress-juz-label") }}">
-    {% for s in sectors %}
-    <a href="{{ s.href }}" aria-label="{{ s.name }}"{% if s.selected %} aria-current="true"{% endif %} data-state="{{ s.mark.state }}">
-      <title>{{ s.name }}</title>
-      <path d="{{ s.path }}"/>
-      <text x="{{ s.number_at.0 }}" y="{{ s.number_at.1 }}">{{ s.number }}</text>
-      <text x="{{ s.glyph_at.0 }}" y="{{ s.glyph_at.1 }}">{{ s.mark.glyph }}</text>
-    </a>
-    {% endfor %}
-    <g class="progress-center" aria-hidden="true">
-      <text y="-24">{{ center_title }}</text>
-      <text y="6" class="progress-figure">{{ center_value }}</text>
-      <text y="36">{{ center_detail }}</text>
-    </g>
-  </svg>
-  <p class="visually-hidden">{{ center_title }}: {{ center_value }} · {{ center_detail }}</p>
-</div>
-<ul class="progress-legend">
-  {% for m in legend %}<li><span class="progress-state" data-state="{{ m.state }}" aria-hidden="true">{{ m.glyph }}</span> {{ m.label }}</li>{% endfor %}
-</ul>
+<div class="progress-atlas">
+<section class="progress-night">
+  <div class="progress-scene">
+    {% include "progress/_sky.html" %}
+    <svg class="progress-dial" viewBox="-283 -283 566 566" role="group" aria-label="{{ tr.t("progress-juz-label") }}">
+      {% include "progress/_rosette.html" %}
+      {% for s in sectors %}
+      <a class="progress-sector" href="{{ s.href }}" aria-label="{{ s.name }}"{% if s.selected %} aria-current="true"{% endif %}{% if s.active %} data-active{% endif %}>
+        <title>{{ s.name }}</title>
+        <g transform="rotate({{ s.angle }})">
+          <path class="tile" d="M-25 -248L-20 -202Q-10 -202 0 -192Q10 -202 20 -202L25 -248Q0 -252 -25 -248Z"/>
+          <path class="arch" d="M-15 -210Q0 -209 0 -201Q0 -209 15 -210"/>
+          <circle cy="-212" r="1.8"/>
+        </g>
+        {% for k in s.ticks %}<path class="tick" transform="rotate({{ k.rotation }})" d="M0 -263v{{ k.length }}" stroke-width="{{ k.width }}" data-state="{{ k.state }}"/>{% endfor %}
+        <text x="{{ s.number_at.0 }}" y="{{ s.number_at.1 }}" dy="7">{{ s.number }}</text>
+      </a>
+      {% endfor %}
+      <g class="progress-arc" transform="rotate(-90)">
+        <circle r="105"/>
+        <circle r="105" pathLength="100" stroke-dasharray="{{ ring }} 100"/>
+      </g>
+      <g class="progress-seal" aria-hidden="true">
+        <text y="-43">{{ center_title }}</text>
+        <text y="15" class="figure">{{ center_value }}</text>
+        <text y="55">{{ center_detail }}</text>
+      </g>
+    </svg>
+    <p class="visually-hidden">{{ center_title }}: {{ center_value }} · {{ center_detail }}</p>
+  </div>
+  <ul class="progress-key">
+    {% for m in legend %}<li><i data-state="{{ m.state }}" aria-hidden="true"></i>{{ m.label }}</li>{% endfor %}
+  </ul>
+  <p>{{ tr.t("progress-map-help") }}</p>
+</section>
 
-{{ nav::tabs(tr.t("progress-hizb-label"), halves) }}
-<section class="stack" aria-labelledby="passages-h">
-  <h2 class="t-heading" id="passages-h">{{ subtotal }}</h2>
-  {% if !total.is_empty() %}<p>{{ total }}</p>{% endif %}
-  {% if let Some(n) = next %}<p><a class="btn" data-variant="primary" href="{{ n.href }}">{{ n.label }}: {{ n.title }}</a></p>{% endif %}
-  <ul class="progress-units">
+<section class="progress-leaves" aria-labelledby="passages-h">
+  <div class="progress-turn">
+    <a class="progress-step" data-to="previous" href="{{ previous_juz }}" aria-label="{{ tr.t("progress-juz-previous") }}"><svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></a>
+    <form method="get" action="{{ page_url }}">
+      <input type="hidden" name="period" value="{{ period_kind }}">
+      <input type="hidden" name="on" value="{{ period_on }}">
+      <select name="hizb" aria-label="{{ tr.t("progress-juz-choose") }}" hx-get="{{ page_url }}" hx-include="closest form" hx-target="body" hx-push-url="true">
+        {% for c in juz_choices %}<option value="{{ c.value }}"{% if c.value == juz_value %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
+      </select>
+      <noscript><button class="btn" data-variant="secondary">{{ tr.t("progress-juz-choose") }}</button></noscript>
+    </form>
+    <a class="progress-step" data-to="next" href="{{ next_juz }}" aria-label="{{ tr.t("progress-juz-next") }}"><svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></a>
+  </div>
+  <nav class="progress-halves" aria-label="{{ tr.t("progress-hizb-label") }}">
+    {% for t in halves %}<a href="{{ t.href }}"{% if t.selected %} aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
+  </nav>
+  <h2 class="progress-subtotal" id="passages-h">{{ subtotal }}</h2>
+  <ul class="progress-rows">
     {% for u in units %}
     <li><a href="{{ u.href }}"{% if u.selected %} aria-current="true"{% endif %}>
-      <span class="progress-state" data-state="{{ u.mark.state }}" aria-hidden="true">{{ u.mark.glyph }}</span>
-      <span class="progress-text"><b>{{ u.title }}</b>{% if !u.range.is_empty() %}<span class="t-small">{{ u.range }}</span>{% endif %}</span>
-      <span class="progress-word">{{ u.mark.label }}{% if !u.detail.is_empty() %} <bdi>{{ u.detail }}</bdi>{% endif %}</span>
+      <span class="progress-folio" dir="ltr" aria-hidden="true">{{ u.badge }}</span>
+      <span class="progress-text">{% if u.range.is_empty() %}<b>{{ u.title }}</b>{% else %}<span class="visually-hidden">{{ u.title }}</span><b>{{ u.range }}</b>{% endif %}</span>
+      <span class="progress-word" data-state="{{ u.mark.state }}">{% if let Some(m) = u.meter %}<span class="visually-hidden">{{ u.mark.label }}</span><bdi>{{ u.detail }}</bdi><progress max="{{ m.1 }}" value="{{ m.0 }}"></progress>{% else %}{{ u.mark.label }}{% endif %}</span>
+      <svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg>
     </a></li>
     {% endfor %}
   </ul>
+  {% if !strip.is_empty() %}
+  <div class="progress-strip" aria-hidden="true">{% for p in strip %}<i title="{{ p.0 }}" data-state="{{ p.1 }}"></i>{% endfor %}</div>
+  {% endif %}
+  <div class="progress-footer">
+    {% if repetition %}
+    <span>{{ total }}</span>
+    {% if let Some(n) = next %}<a class="btn" data-variant="primary" href="{{ n.href }}" title="{{ n.title }}">{{ n.label }}</a>{% endif %}
+    {% else %}
+    <span>{{ tr.t("progress-revise") }} · {{ due }}</span>
+    {% if !plan.is_empty() %}<a class="btn" data-variant="primary" href="#plan-h">{{ tr.t("progress-plan") }}</a>{% endif %}
+    {% endif %}
+  </div>
 </section>
+</div>
 
 {% if !plan.is_empty() %}
-<section class="stack" aria-labelledby="plan-h">
+<section class="progress-card" aria-labelledby="plan-h">
   <h2 class="t-heading" id="plan-h">{{ tr.t("progress-plan") }}</h2>
   <ul class="progress-units">
-    {% for p in plan %}<li><a href="{{ p.href }}"><span class="progress-text"><b>{{ p.label }}</b><span class="t-small">{{ p.title }}</span></span></a></li>{% endfor %}
+    {% for p in plan %}<li><a href="{{ p.href }}"><span class="progress-text"><b>{{ p.label }}</b><span class="t-small">{{ p.title }}</span></span><svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></a></li>{% endfor %}
   </ul>
 </section>
 {% endif %}
 {% if !revise.is_empty() %}
-<section class="stack" aria-labelledby="revise-h">
+<section class="progress-card" aria-labelledby="revise-h">
   <h2 class="t-heading" id="revise-h">{{ tr.t("progress-revise") }}</h2>
   <ul class="progress-units">
-    {% for p in revise %}<li><a href="{{ p.href }}"><span class="progress-text"><b>{{ p.title }}</b><span class="t-small">{{ p.label }}</span></span></a></li>{% endfor %}
+    {% for p in revise %}<li><a href="{{ p.href }}"><span class="progress-text"><b>{{ p.title }}</b><span class="t-small">{{ p.label }}</span></span><svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></a></li>{% endfor %}
   </ul>
 </section>
 {% endif %}
+{% if !log.is_empty() %}
+<section class="progress-card" aria-labelledby="log-h">
+  <h2 class="t-heading" id="log-h">{{ tr.t("progress-log") }}</h2>
+  <ul class="progress-units">
+    {% for p in log %}{% if loop.index0 < 5 %}{% include "progress/_logged.html" %}{% endif %}{% endfor %}
+  </ul>
+  {% if log.len() > 5 %}
+  <details>
+    <summary>{{ log_label }}</summary>
+    <ul class="progress-units">
+      {% for p in log %}{% if loop.index0 >= 5 %}{% include "progress/_logged.html" %}{% endif %}{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+{% if let Some(s) = summary %}
+<section class="progress-card" aria-labelledby="summary-h">
+  <h2 class="t-heading" id="summary-h">{{ tr.t("progress-map-repetition") }} <bdi class="progress-tag">{{ s.0 }}</bdi></h2>
+  <dl class="progress-sums">
+    <div><dt>{{ tr.t("progress-done-actual") }}</dt><dd><bdi>{{ s.1 }}</bdi></dd></div>
+    <div><dt>{{ tr.t("progress-done-counted") }}</dt><dd><bdi>{{ s.2 }}</bdi></dd></div>
+  </dl>
+  <p class="t-small">{{ tr.t("progress-counting-rule") }}</p>
+</section>
+{% endif %}
 <p><a class="link" href="{{ sources_href }}">{{ tr.t("progress-sources") }}</a></p>
+</div>
 
 {% if picker.open %}
 {% call fb::sheet("unit-picker", change_label.as_str(), tr.t("action-close"), "action", true, picker.close_href) %}

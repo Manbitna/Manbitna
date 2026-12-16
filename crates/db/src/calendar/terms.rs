@@ -47,20 +47,38 @@ fn from_row(r: &tokio_postgres::Row) -> Result<Term> {
 
 /// The school's terms, oldest first.
 pub async fn list(tx: &impl GenericClient) -> Result<Vec<Term>> {
-    let rows = tx.query_typed(&format!("SELECT {COLUMNS} FROM terms ORDER BY starts_on, label"), &[]).await?;
+    let rows = tx
+        .query_typed(
+            &format!("SELECT {COLUMNS} FROM terms ORDER BY starts_on, label"),
+            &[],
+        )
+        .await?;
     rows.iter().map(from_row).collect()
 }
 
 /// One term.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<Term>> {
-    let rows = tx.query_typed(&format!("SELECT {COLUMNS} FROM terms WHERE id = $1"), &[(&id, Type::UUID)]).await?;
+    let rows = tx
+        .query_typed(
+            &format!("SELECT {COLUMNS} FROM terms WHERE id = $1"),
+            &[(&id, Type::UUID)],
+        )
+        .await?;
     rows.first().map(from_row).transpose()
 }
 
 /// Adds a term to a year (`term.created`).
-pub async fn create(req: &Request<'_>, id: Uuid, year_id: Uuid, input: &TermInput) -> Outcome<Term> {
-    let year = years::get(&req.tx, year_id).await?.ok_or(Refusal::NotFound)?;
-    if !domain::calendar::range_inside(input.starts_on, input.ends_on, year.starts_on, year.ends_on) {
+pub async fn create(
+    req: &Request<'_>,
+    id: Uuid,
+    year_id: Uuid,
+    input: &TermInput,
+) -> Outcome<Term> {
+    let year = years::get(&req.tx, year_id)
+        .await?
+        .ok_or(Refusal::NotFound)?;
+    if !domain::calendar::range_inside(input.starts_on, input.ends_on, year.starts_on, year.ends_on)
+    {
         return Err(Refusal::TermOutsideYear);
     }
     let rows = req
@@ -83,10 +101,22 @@ pub async fn create(req: &Request<'_>, id: Uuid, year_id: Uuid, input: &TermInpu
         .map_err(|e| classify(e, "label", "label"))?;
     let term = from_row(&rows[0])?;
     let event = AuditEvent::new(actions::TERM_CREATED, "term", id)
-        .change("academic_year_id", serde_json::Value::Null, json!(year_id.to_string()))
+        .change(
+            "academic_year_id",
+            serde_json::Value::Null,
+            json!(year_id.to_string()),
+        )
         .change("label", serde_json::Value::Null, json!(term.label))
-        .change("starts_on", serde_json::Value::Null, json!(term.starts_on.to_string()))
-        .change("ends_on", serde_json::Value::Null, json!(term.ends_on.to_string()));
+        .change(
+            "starts_on",
+            serde_json::Value::Null,
+            json!(term.starts_on.to_string()),
+        )
+        .change(
+            "ends_on",
+            serde_json::Value::Null,
+            json!(term.ends_on.to_string()),
+        );
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(term)
 }
@@ -95,11 +125,15 @@ pub async fn create(req: &Request<'_>, id: Uuid, year_id: Uuid, input: &TermInpu
 /// group of the term may fall outside them (research R12). Nothing is written when nothing changed.
 pub async fn update(req: &Request<'_>, id: Uuid, input: &TermInput) -> Outcome<Term> {
     let old = get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
-    if old.label == input.label && old.starts_on == input.starts_on && old.ends_on == input.ends_on {
+    if old.label == input.label && old.starts_on == input.starts_on && old.ends_on == input.ends_on
+    {
         return Ok(old);
     }
-    let year = years::get(&req.tx, old.academic_year_id).await?.ok_or(Refusal::NotFound)?;
-    if !domain::calendar::range_inside(input.starts_on, input.ends_on, year.starts_on, year.ends_on) {
+    let year = years::get(&req.tx, old.academic_year_id)
+        .await?
+        .ok_or(Refusal::NotFound)?;
+    if !domain::calendar::range_inside(input.starts_on, input.ends_on, year.starts_on, year.ends_on)
+    {
         return Err(Refusal::TermOutsideYear);
     }
     let taught = req
@@ -133,10 +167,18 @@ pub async fn update(req: &Request<'_>, id: Uuid, input: &TermInput) -> Outcome<T
         event = event.change("label", json!(old.label), json!(term.label));
     }
     if old.starts_on != term.starts_on {
-        event = event.change("starts_on", json!(old.starts_on.to_string()), json!(term.starts_on.to_string()));
+        event = event.change(
+            "starts_on",
+            json!(old.starts_on.to_string()),
+            json!(term.starts_on.to_string()),
+        );
     }
     if old.ends_on != term.ends_on {
-        event = event.change("ends_on", json!(old.ends_on.to_string()), json!(term.ends_on.to_string()));
+        event = event.change(
+            "ends_on",
+            json!(old.ends_on.to_string()),
+            json!(term.ends_on.to_string()),
+        );
     }
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(term)

@@ -98,7 +98,10 @@ pub async fn set_form_of_address(
     value: Option<&str>,
 ) -> Result<Option<Option<String>>> {
     if value.is_some_and(|v| v != "f" && v != "m") {
-        return Err(Error::Data(format!("unknown form of address `{}`", value.unwrap_or_default())));
+        return Err(Error::Data(format!(
+            "unknown form of address `{}`",
+            value.unwrap_or_default()
+        )));
     }
     let rows = tx
         .query_typed(
@@ -107,7 +110,10 @@ pub async fn set_form_of_address(
             &[(&person_id, Type::UUID), (&value, Type::TEXT)],
         )
         .await?;
-    rows.first().map(|r| r.try_get(0)).transpose().map_err(Into::into)
+    rows.first()
+        .map(|r| r.try_get(0))
+        .transpose()
+        .map_err(Into::into)
 }
 
 #[cfg(test)]
@@ -297,7 +303,12 @@ impl Audience {
         }
     }
 
-    pub const ALL: [Audience; 4] = [Audience::Staff, Audience::Guardians, Audience::Students, Audience::All];
+    pub const ALL: [Audience; 4] = [
+        Audience::Staff,
+        Audience::Guardians,
+        Audience::Students,
+        Audience::All,
+    ];
 }
 
 /// What to list.
@@ -315,7 +326,11 @@ pub struct PeopleQuery {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PeopleFilter { WithoutEmail, AddressUnset, Invited }
+pub enum PeopleFilter {
+    WithoutEmail,
+    AddressUnset,
+    Invited,
+}
 
 impl PeopleFilter {
     pub fn parse(value: &str) -> Option<Self> {
@@ -327,7 +342,11 @@ impl PeopleFilter {
         }
     }
     pub fn as_str(self) -> &'static str {
-        match self { Self::WithoutEmail => "without-email", Self::AddressUnset => "address-unset", Self::Invited => "invited" }
+        match self {
+            Self::WithoutEmail => "without-email",
+            Self::AddressUnset => "address-unset",
+            Self::Invited => "invited",
+        }
     }
 }
 
@@ -376,7 +395,10 @@ pub async fn list_people(tx: &impl GenericClient, query: &PeopleQuery) -> Result
     Ok(list_people_with_facets(tx, query).await?.0)
 }
 
-pub async fn list_people_with_facets(tx: &impl GenericClient, query: &PeopleQuery) -> Result<(Vec<PersonEntry>, PeopleFacets)> {
+pub async fn list_people_with_facets(
+    tx: &impl GenericClient,
+    query: &PeopleQuery,
+) -> Result<(Vec<PersonEntry>, PeopleFacets)> {
     let pattern = query.q.as_deref().and_then(search_pattern);
     let role = query.role.map(Role::as_str);
     let status = query.status.as_deref();
@@ -437,15 +459,40 @@ pub async fn list_people_with_facets(tx: &impl GenericClient, query: &PeopleQuer
             ],
         )
         .await?;
-    let facets = rows.first().map(|r| Ok::<_, Error>(PeopleFacets { all: r.try_get(8)?, without_email: r.try_get(9)?, address_unset: r.try_get(10)?, invited: r.try_get(11)?, linked: r.try_get(12)? })).transpose()?.unwrap_or_default();
-    let rows = rows.into_iter().filter(|r| r.get::<_, Option<Uuid>>(0).is_some()).collect();
+    let facets = rows
+        .first()
+        .map(|r| {
+            Ok::<_, Error>(PeopleFacets {
+                all: r.try_get(8)?,
+                without_email: r.try_get(9)?,
+                address_unset: r.try_get(10)?,
+                invited: r.try_get(11)?,
+                linked: r.try_get(12)?,
+            })
+        })
+        .transpose()?
+        .unwrap_or_default();
+    let rows = rows
+        .into_iter()
+        .filter(|r| r.get::<_, Option<Uuid>>(0).is_some())
+        .collect();
     Ok((with_memberships(tx, rows).await?, facets))
 }
 
 /// FR-036: name the saved person even when they no longer match the directory filter.
-pub async fn person_names(tx: &impl GenericClient, person_id: Uuid) -> Result<Option<(Option<String>, Option<String>)>> {
-    let rows = tx.query_typed("SELECT name_ar, name_latin FROM persons WHERE id=$1 AND archived_at IS NULL", &[(&person_id, Type::UUID)]).await?;
-    rows.first().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).transpose()
+pub async fn person_names(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+) -> Result<Option<(Option<String>, Option<String>)>> {
+    let rows = tx
+        .query_typed(
+            "SELECT name_ar, name_latin FROM persons WHERE id=$1 AND archived_at IS NULL",
+            &[(&person_id, Type::UUID)],
+        )
+        .await?;
+    rows.first()
+        .map(|r| Ok((r.try_get(0)?, r.try_get(1)?)))
+        .transpose()
 }
 
 /// One person of the school, with memberships.
@@ -459,7 +506,10 @@ pub async fn get_person(tx: &impl GenericClient, person_id: Uuid) -> Result<Opti
     Ok(with_memberships(tx, rows).await?.into_iter().next())
 }
 
-async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::Row>) -> Result<Vec<PersonEntry>> {
+async fn with_memberships(
+    tx: &impl GenericClient,
+    people: Vec<tokio_postgres::Row>,
+) -> Result<Vec<PersonEntry>> {
     let mut entries: Vec<PersonEntry> = people
         .iter()
         .map(|r| {
@@ -493,7 +543,10 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
             &[(&ids, Type::UUID_ARRAY)],
         )
         .await?;
-    let membership_ids: Vec<Uuid> = rows.iter().map(|r| r.try_get(1)).collect::<std::result::Result<_, _>>()?;
+    let membership_ids: Vec<Uuid> = rows
+        .iter()
+        .map(|r| r.try_get(1))
+        .collect::<std::result::Result<_, _>>()?;
     let grant_rows = tx
         .query_typed(
             "SELECT g.membership_id, g.id, g.permission::text, g.granted_at, g.ends_at FROM permission_grants g \
@@ -508,7 +561,12 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
         if let Some(permission) = Permission::parse(&text) {
             grants.push((
                 g.try_get(0)?,
-                PersonGrant { grant_id: g.try_get(1)?, permission, granted_at: g.try_get(3)?, ends_at: g.try_get(4)? },
+                PersonGrant {
+                    grant_id: g.try_get(1)?,
+                    permission,
+                    granted_at: g.try_get(3)?,
+                    ends_at: g.try_get(4)?,
+                },
             ));
         }
     }
@@ -524,8 +582,9 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
                 let queued_until: Option<DateTime<Utc>> = row.try_get(10)?;
                 let sent_at: Option<DateTime<Utc>> = row.try_get(11)?;
                 let now: DateTime<Utc> = row.try_get(12)?;
-                let status = InvitationStatus::parse(&status_text)
-                    .ok_or_else(|| Error::Data(format!("unknown invitation status `{status_text}`")))?;
+                let status = InvitationStatus::parse(&status_text).ok_or_else(|| {
+                    Error::Data(format!("unknown invitation status `{status_text}`"))
+                })?;
                 Some(PersonInvitation {
                     invitation_id,
                     state: InvitationState::of(status, expires_at, queued_until, sent_at, now),
@@ -537,11 +596,16 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
         let membership_id: Uuid = row.try_get(1)?;
         let membership = PersonMembership {
             membership_id,
-            role: Role::parse(&role_text).ok_or_else(|| Error::Data(format!("unknown role `{role_text}`")))?,
+            role: Role::parse(&role_text)
+                .ok_or_else(|| Error::Data(format!("unknown role `{role_text}`")))?,
             status: row.try_get(3)?,
             starts_on: row.try_get(4)?,
             ends_on: row.try_get(5)?,
-            grants: grants.iter().filter(|(m, _)| *m == membership_id).map(|(_, g)| g.clone()).collect(),
+            grants: grants
+                .iter()
+                .filter(|(m, _)| *m == membership_id)
+                .map(|(_, g)| g.clone())
+                .collect(),
             invitation,
             has_account: row.try_get(13)?,
         };

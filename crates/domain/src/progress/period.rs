@@ -64,7 +64,10 @@ pub fn month(on: NaiveDate, hijri_calendar: bool) -> Range {
         return Range { from, to };
     }
     let from = on.with_day(1).unwrap_or(on);
-    Range { from, to: from.checked_add_months(Months::new(1)).unwrap_or(from) }
+    Range {
+        from,
+        to: from.checked_add_months(Months::new(1)).unwrap_or(from),
+    }
 }
 
 /// The term or year that holds `on`, or else the last one that started before it, as an index into
@@ -76,7 +79,10 @@ pub fn pick(ranges: &[Range], on: NaiveDate) -> Option<usize> {
 /// Whether a day counts as missed, given the mark of every recorded session of that day, and if so
 /// whether it is excused (FR-011). A daily register gives one mark. Late is attendance.
 pub fn missed_day(marks: &[Mark]) -> Option<bool> {
-    let missed = !marks.is_empty() && marks.iter().all(|m| matches!(m, Mark::Absent | Mark::Excused));
+    let missed = !marks.is_empty()
+        && marks
+            .iter()
+            .all(|m| matches!(m, Mark::Absent | Mark::Excused));
     missed.then(|| marks.contains(&Mark::Excused))
 }
 
@@ -96,20 +102,56 @@ mod tests {
     #[test]
     fn gregorian_and_hijri_months_and_their_previous_one() {
         let december = month(d(2026, 12, 16), false);
-        assert_eq!(december, Range { from: d(2026, 12, 1), to: d(2027, 1, 1) });
-        assert_eq!(month(december.from.pred_opt().unwrap(), false), Range { from: d(2026, 11, 1), to: december.from });
+        assert_eq!(
+            december,
+            Range {
+                from: d(2026, 12, 1),
+                to: d(2027, 1, 1)
+            }
+        );
+        assert_eq!(
+            month(december.from.pred_opt().unwrap(), false),
+            Range {
+                from: d(2026, 11, 1),
+                to: december.from
+            }
+        );
         let hijri_month = month(d(2026, 12, 16), true);
         assert!(hijri_month.contains(d(2026, 12, 16)));
-        assert!(matches!((hijri_month.to - hijri_month.from).num_days(), 29 | 30));
-        assert_eq!(hijri::from_gregorian(hijri_month.from.year(), hijri_month.from.month(), hijri_month.from.day()).unwrap().day, 1);
-        assert_eq!(month(hijri_month.from.pred_opt().unwrap(), true).to, hijri_month.from);
+        assert!(matches!(
+            (hijri_month.to - hijri_month.from).num_days(),
+            29 | 30
+        ));
+        assert_eq!(
+            hijri::from_gregorian(
+                hijri_month.from.year(),
+                hijri_month.from.month(),
+                hijri_month.from.day()
+            )
+            .unwrap()
+            .day,
+            1
+        );
+        assert_eq!(
+            month(hijri_month.from.pred_opt().unwrap(), true).to,
+            hijri_month.from
+        );
         // Outside the Hijri table.
         assert_eq!(month(d(1990, 3, 9), true), month(d(1990, 3, 9), false));
     }
 
     #[test]
     fn a_holiday_belongs_to_the_last_term_that_started() {
-        let terms = [Range { from: d(2026, 9, 1), to: d(2026, 12, 1) }, Range { from: d(2027, 1, 5), to: d(2027, 4, 1) }];
+        let terms = [
+            Range {
+                from: d(2026, 9, 1),
+                to: d(2026, 12, 1),
+            },
+            Range {
+                from: d(2027, 1, 5),
+                to: d(2027, 4, 1),
+            },
+        ];
         assert_eq!(pick(&terms, d(2026, 8, 31)), None);
         assert_eq!(pick(&terms, d(2026, 9, 1)), Some(0));
         assert_eq!(pick(&terms, d(2026, 12, 20)), Some(0));
@@ -129,7 +171,10 @@ mod tests {
     #[test]
     fn per_session_registers_count_only_a_day_missed_in_every_session() {
         assert_eq!(missed_day(&[Mark::Absent, Mark::Absent]), Some(false));
-        assert_eq!(missed_day(&[Mark::Absent, Mark::Excused, Mark::Absent]), Some(true));
+        assert_eq!(
+            missed_day(&[Mark::Absent, Mark::Excused, Mark::Absent]),
+            Some(true)
+        );
         assert_eq!(missed_day(&[Mark::Absent, Mark::Present]), None);
         assert_eq!(missed_day(&[Mark::Excused, Mark::Late]), None);
     }

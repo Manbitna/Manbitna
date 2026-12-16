@@ -109,7 +109,14 @@ impl<'a> Args<'a> {
 
     /// Sets `$gender` to `male` or `female`.
     pub fn gender(self, g: Gender) -> Self {
-        self.str("gender", if g == Gender::Female { "female" } else { "male" })
+        self.str(
+            "gender",
+            if g == Gender::Female {
+                "female"
+            } else {
+                "male"
+            },
+        )
     }
 }
 
@@ -135,7 +142,8 @@ fn build_bundle(lang: Lang) -> Bundle {
     // No FSI/PDI marks around placeables: callers isolate emails and IDs with `arabic::bidi`.
     bundle.set_use_isolating(false);
     bundle.set_formatter(Some(format_number));
-    let resource = FluentResource::try_new(lang.source().to_string()).unwrap_or_else(|(res, _)| res);
+    let resource =
+        FluentResource::try_new(lang.source().to_string()).unwrap_or_else(|(res, _)| res);
     let _ = bundle.add_resource(resource);
     bundle
 }
@@ -148,13 +156,25 @@ pub struct Catalog {
 /// The process-wide catalog, built on first use.
 pub fn catalog() -> &'static Catalog {
     static CATALOG: OnceLock<Catalog> = OnceLock::new();
-    CATALOG.get_or_init(|| Catalog { bundles: [build_bundle(Lang::Ar), build_bundle(Lang::Fr), build_bundle(Lang::En)] })
+    CATALOG.get_or_init(|| Catalog {
+        bundles: [
+            build_bundle(Lang::Ar),
+            build_bundle(Lang::Fr),
+            build_bundle(Lang::En),
+        ],
+    })
 }
 
 impl Catalog {
     /// Format a message in exactly this language. `None` when it has no such message or the
     /// message cannot be formatted with the given arguments.
-    pub fn format_exact(&self, lang: Lang, key: &str, args: Option<&Args<'_>>, digits: DigitSystem) -> Option<String> {
+    pub fn format_exact(
+        &self,
+        lang: Lang,
+        key: &str,
+        args: Option<&Args<'_>>,
+        digits: DigitSystem,
+    ) -> Option<String> {
         let bundle = &self.bundles[lang.index()];
         let pattern = bundle.get_message(key)?.value()?;
         let mut errors = Vec::new();
@@ -165,9 +185,19 @@ impl Catalog {
     }
 
     /// Look up `key` in `lang`, falling back to Arabic, then to the key itself.
-    pub fn lookup(&self, lang: Lang, key: &str, args: Option<&Args<'_>>, digits: DigitSystem) -> String {
+    pub fn lookup(
+        &self,
+        lang: Lang,
+        key: &str,
+        args: Option<&Args<'_>>,
+        digits: DigitSystem,
+    ) -> String {
         self.format_exact(lang, key, args, digits)
-            .or_else(|| (lang != Lang::DEFAULT).then(|| self.format_exact(Lang::DEFAULT, key, args, digits)).flatten())
+            .or_else(|| {
+                (lang != Lang::DEFAULT)
+                    .then(|| self.format_exact(Lang::DEFAULT, key, args, digits))
+                    .flatten()
+            })
             .unwrap_or_else(|| key.to_string())
     }
 

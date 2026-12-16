@@ -20,8 +20,13 @@ pub const OFFLINE_GRACE_DAYS: i64 = 3;
 const LOOKAHEAD_DAYS: u64 = 400;
 
 /// The first teaching day after `after`, or `None` when the next 400 days hold none (a closed school).
-pub fn next_teaching_day(after: NaiveDate, is_teaching_day: impl Fn(NaiveDate) -> bool) -> Option<NaiveDate> {
-    (1..=LOOKAHEAD_DAYS).filter_map(|i| after.checked_add_days(Days::new(i))).find(|d| is_teaching_day(*d))
+pub fn next_teaching_day(
+    after: NaiveDate,
+    is_teaching_day: impl Fn(NaiveDate) -> bool,
+) -> Option<NaiveDate> {
+    (1..=LOOKAHEAD_DAYS)
+        .filter_map(|i| after.checked_add_days(Days::new(i)))
+        .find(|d| is_teaching_day(*d))
 }
 
 /// The instant the window of a session date closes: the end, in the school's time, of the
@@ -51,8 +56,14 @@ pub enum WindowCheck {
 
 /// Judges a teacher's correction against the window: made inside it (at the earlier of the device time
 /// and the server time, so a fast clock cannot stretch it) and received within the offline grace.
-pub fn check_correction_time(window_end: Option<DateTime<Utc>>, marked_at: DateTime<Utc>, received_at: DateTime<Utc>) -> WindowCheck {
-    let Some(end) = window_end else { return WindowCheck::Closed };
+pub fn check_correction_time(
+    window_end: Option<DateTime<Utc>>,
+    marked_at: DateTime<Utc>,
+    received_at: DateTime<Utc>,
+) -> WindowCheck {
+    let Some(end) = window_end else {
+        return WindowCheck::Closed;
+    };
     let effective = marked_at.min(received_at);
     if effective <= end && received_at <= end + Duration::days(OFFLINE_GRACE_DAYS) {
         WindowCheck::Open

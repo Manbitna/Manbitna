@@ -21,25 +21,34 @@ pub fn boundary(content_type: &str) -> Option<String> {
     if !kind.trim().eq_ignore_ascii_case("multipart/form-data") {
         return None;
     }
-    params.split(';').find_map(|p| {
-        let (k, v) = p.split_once('=')?;
-        k.trim().eq_ignore_ascii_case("boundary").then(|| v.trim().trim_matches('"').to_string())
-    })
-    .filter(|b| !b.is_empty() && b.len() <= 200)
+    params
+        .split(';')
+        .find_map(|p| {
+            let (k, v) = p.split_once('=')?;
+            k.trim()
+                .eq_ignore_ascii_case("boundary")
+                .then(|| v.trim().trim_matches('"').to_string())
+        })
+        .filter(|b| !b.is_empty() && b.len() <= 200)
 }
 
 fn find(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     if needle.is_empty() || from > haystack.len() {
         return None;
     }
-    haystack[from..].windows(needle.len()).position(|w| w == needle).map(|i| i + from)
+    haystack[from..]
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .map(|i| i + from)
 }
 
 /// The value of parameter `name` in a header value such as `form-data; name="logo"; filename="a.png"`.
 fn param(header: &str, name: &str) -> Option<String> {
     header.split(';').skip(1).find_map(|p| {
         let (k, v) = p.split_once('=')?;
-        k.trim().eq_ignore_ascii_case(name).then(|| v.trim().trim_matches('"').to_string())
+        k.trim()
+            .eq_ignore_ascii_case(name)
+            .then(|| v.trim().trim_matches('"').to_string())
     })
 }
 
@@ -60,7 +69,8 @@ pub fn parse(boundary: &str, body: &[u8]) -> Option<Vec<Part>> {
         }
         // The headers end at the first blank line; a part with no headers has it right here.
         let headers_end = find(body, b"\r\n\r\n", line_end)?;
-        let headers = std::str::from_utf8(body.get(line_end + 2..headers_end).unwrap_or_default()).ok()?;
+        let headers =
+            std::str::from_utf8(body.get(line_end + 2..headers_end).unwrap_or_default()).ok()?;
         let data_start = headers_end + 4;
         let data_end = find(body, &separator, data_start)?;
         let (mut name, mut filename, mut content_type) = (None, None, None);
@@ -95,7 +105,10 @@ mod tests {
     fn body(boundary: &str, parts: &[Spec<'_>]) -> Vec<u8> {
         let mut out = b"preamble\r\n".to_vec();
         for (name, file, ctype, data) in parts {
-            out.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"").as_bytes());
+            out.extend_from_slice(
+                format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"")
+                    .as_bytes(),
+            );
             if let Some(f) = file {
                 out.extend_from_slice(format!("; filename=\"{f}\"").as_bytes());
             }
@@ -113,8 +126,14 @@ mod tests {
 
     #[test]
     fn the_boundary_is_read_from_the_content_type() {
-        assert_eq!(boundary("multipart/form-data; boundary=----WebKitFormBoundaryAbC").as_deref(), Some("----WebKitFormBoundaryAbC"));
-        assert_eq!(boundary("multipart/form-data; charset=utf-8; boundary=\"a b\"").as_deref(), Some("a b"));
+        assert_eq!(
+            boundary("multipart/form-data; boundary=----WebKitFormBoundaryAbC").as_deref(),
+            Some("----WebKitFormBoundaryAbC")
+        );
+        assert_eq!(
+            boundary("multipart/form-data; charset=utf-8; boundary=\"a b\"").as_deref(),
+            Some("a b")
+        );
         assert_eq!(boundary("application/x-www-form-urlencoded"), None);
         assert_eq!(boundary("multipart/form-data"), None);
         assert_eq!(boundary("multipart/form-data; boundary="), None);
@@ -122,11 +141,22 @@ mod tests {
 
     #[test]
     fn a_file_and_a_field_are_read_with_binary_data_intact() {
-        let png: Vec<u8> = vec![0x89, b'P', b'N', b'G', 0, 13, 10, 26, 10, b'-', b'-', 0xff, b'\r', b'\n', 0];
-        let b = body("XyZ", &[("note", None, None, "مرحبا".as_bytes()), ("logo", Some("شعار.png"), Some("image/png"), &png)]);
+        let png: Vec<u8> = vec![
+            0x89, b'P', b'N', b'G', 0, 13, 10, 26, 10, b'-', b'-', 0xff, b'\r', b'\n', 0,
+        ];
+        let b = body(
+            "XyZ",
+            &[
+                ("note", None, None, "مرحبا".as_bytes()),
+                ("logo", Some("شعار.png"), Some("image/png"), &png),
+            ],
+        );
         let parts = parse("XyZ", &b).unwrap();
         assert_eq!(parts.len(), 2);
-        assert_eq!((parts[0].name.as_str(), parts[0].data.as_slice()), ("note", "مرحبا".as_bytes()));
+        assert_eq!(
+            (parts[0].name.as_str(), parts[0].data.as_slice()),
+            ("note", "مرحبا".as_bytes())
+        );
         assert_eq!(parts[0].filename, None);
         assert_eq!(parts[1].name, "logo");
         assert_eq!(parts[1].filename.as_deref(), Some("شعار.png"));
@@ -136,13 +166,26 @@ mod tests {
 
     #[test]
     fn an_empty_file_input_is_an_empty_part_and_malformed_bodies_are_refused() {
-        let b = body("B", &[("logo", Some(""), Some("application/octet-stream"), b"")]);
+        let b = body(
+            "B",
+            &[("logo", Some(""), Some("application/octet-stream"), b"")],
+        );
         let parts = parse("B", &b).unwrap();
         assert_eq!(parts[0].data, Vec::<u8>::new());
         assert_eq!(parts[0].filename.as_deref(), Some(""));
         assert_eq!(parse("B", b"no boundary here"), None);
-        assert_eq!(parse("B", b"--B\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\nunterminated"), None);
-        assert_eq!(parse("B", b"--B\r\nContent-Type: text/plain\r\n\r\nx\r\n--B--"), None, "a part needs a name");
+        assert_eq!(
+            parse(
+                "B",
+                b"--B\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\nunterminated"
+            ),
+            None
+        );
+        assert_eq!(
+            parse("B", b"--B\r\nContent-Type: text/plain\r\n\r\nx\r\n--B--"),
+            None,
+            "a part needs a name"
+        );
         assert_eq!(parse("B", b"--B--").unwrap().len(), 0);
     }
 }

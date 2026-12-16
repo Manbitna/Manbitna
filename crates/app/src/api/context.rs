@@ -102,7 +102,9 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
     // A guardian's `children` section lists the linked children (feature 001 T061).
-    let body = crate::api::family::home_json(&request).await.map_err(|e| auth.internal(e))?;
+    let body = crate::api::family::home_json(&request)
+        .await
+        .map_err(|e| auth.internal(e))?;
     request.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }
@@ -121,10 +123,15 @@ pub fn me_json(account: &Account, memberships: &[MembershipChoice]) -> Value {
 async fn me(session: Session, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let conn = db.lease().await.map_err(|e| session.internal(e))?;
     let hash = session.token.hash();
-    let Some(account) = db::account::my_account(&*conn, &hash).await.map_err(|e| session.internal(e))? else {
+    let Some(account) = db::account::my_account(&*conn, &hash)
+        .await
+        .map_err(|e| session.internal(e))?
+    else {
         return Err(session.problem(ProblemCode::Unauthenticated));
     };
-    let memberships = db::context::my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    let memberships = db::context::my_memberships(&*conn, &hash)
+        .await
+        .map_err(|e| session.internal(e))?;
     Ok(reply(StatusCode::OK, &me_json(&account, &memberships)))
 }
 
@@ -150,11 +157,16 @@ async fn update_me(
     body: Bytes,
 ) -> Result<Response, Problem> {
     let request: PreferencesBody = read_json(&headers, &body)?;
-    let preferences = Preferences { language: request.preferred_language, appearance: request.appearance };
+    let preferences = Preferences {
+        language: request.preferred_language,
+        appearance: request.appearance,
+    };
     let refuse = |fields: &[(&str, &str)]| {
         let mut problem = session.problem(ProblemCode::ValidationFailed);
         for (field, key) in fields {
-            problem.errors.insert((*field).to_string(), session.translator.t(key));
+            problem
+                .errors
+                .insert((*field).to_string(), session.translator.t(key));
         }
         problem
     };
@@ -163,17 +175,23 @@ async fn update_me(
     }
     let conn = db.lease().await.map_err(|e| session.internal(e))?;
     let hash = session.token.hash();
-    let updated = match db::account::update_preferences(&*conn, &hash, &preferences.to_update()).await {
-        Ok(Some(account)) => account,
-        Ok(None) => return Err(session.problem(ProblemCode::Unauthenticated)),
-        Err(PreferencesError::Language) => {
-            return Err(refuse(&[("preferred_language", "validation-language-unavailable")]));
-        }
-        Err(PreferencesError::Appearance) => {
-            return Err(refuse(&[("appearance", "validation-appearance-invalid")]));
-        }
-        Err(PreferencesError::Db(e)) => return Err(session.internal(e)),
-    };
-    let memberships = db::context::my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    let updated =
+        match db::account::update_preferences(&*conn, &hash, &preferences.to_update()).await {
+            Ok(Some(account)) => account,
+            Ok(None) => return Err(session.problem(ProblemCode::Unauthenticated)),
+            Err(PreferencesError::Language) => {
+                return Err(refuse(&[(
+                    "preferred_language",
+                    "validation-language-unavailable",
+                )]));
+            }
+            Err(PreferencesError::Appearance) => {
+                return Err(refuse(&[("appearance", "validation-appearance-invalid")]));
+            }
+            Err(PreferencesError::Db(e)) => return Err(session.internal(e)),
+        };
+    let memberships = db::context::my_memberships(&*conn, &hash)
+        .await
+        .map_err(|e| session.internal(e))?;
     Ok(reply(StatusCode::OK, &me_json(&updated, &memberships)))
 }

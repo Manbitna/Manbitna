@@ -31,13 +31,21 @@ pub struct YearInput {
 const COLUMNS: &str = "id, label, starts_on, ends_on";
 
 fn from_row(r: &tokio_postgres::Row) -> Result<AcademicYear> {
-    Ok(AcademicYear { id: r.try_get(0)?, label: r.try_get(1)?, starts_on: r.try_get(2)?, ends_on: r.try_get(3)? })
+    Ok(AcademicYear {
+        id: r.try_get(0)?,
+        label: r.try_get(1)?,
+        starts_on: r.try_get(2)?,
+        ends_on: r.try_get(3)?,
+    })
 }
 
 /// The school's years, the latest first.
 pub async fn list(tx: &impl GenericClient) -> Result<Vec<AcademicYear>> {
     let rows = tx
-        .query_typed(&format!("SELECT {COLUMNS} FROM academic_years ORDER BY starts_on DESC, label"), &[])
+        .query_typed(
+            &format!("SELECT {COLUMNS} FROM academic_years ORDER BY starts_on DESC, label"),
+            &[],
+        )
         .await?;
     rows.iter().map(from_row).collect()
 }
@@ -45,7 +53,10 @@ pub async fn list(tx: &impl GenericClient) -> Result<Vec<AcademicYear>> {
 /// One year.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<AcademicYear>> {
     let rows = tx
-        .query_typed(&format!("SELECT {COLUMNS} FROM academic_years WHERE id = $1"), &[(&id, Type::UUID)])
+        .query_typed(
+            &format!("SELECT {COLUMNS} FROM academic_years WHERE id = $1"),
+            &[(&id, Type::UUID)],
+        )
         .await?;
     rows.first().map(from_row).transpose()
 }
@@ -74,8 +85,16 @@ pub async fn create(req: &Request<'_>, id: Uuid, input: &YearInput) -> Outcome<A
     let year = from_row(&rows[0])?;
     let event = AuditEvent::new(actions::YEAR_CREATED, "academic_year", id)
         .change("label", serde_json::Value::Null, json!(year.label))
-        .change("starts_on", serde_json::Value::Null, json!(year.starts_on.to_string()))
-        .change("ends_on", serde_json::Value::Null, json!(year.ends_on.to_string()));
+        .change(
+            "starts_on",
+            serde_json::Value::Null,
+            json!(year.starts_on.to_string()),
+        )
+        .change(
+            "ends_on",
+            serde_json::Value::Null,
+            json!(year.ends_on.to_string()),
+        );
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(year)
 }
@@ -85,10 +104,14 @@ pub async fn create(req: &Request<'_>, id: Uuid, input: &YearInput) -> Outcome<A
 pub async fn update(req: &Request<'_>, id: Uuid, input: &YearInput) -> Outcome<AcademicYear> {
     let rows = req
         .tx
-        .query_typed(&format!("SELECT {COLUMNS} FROM academic_years WHERE id = $1 FOR UPDATE"), &[(&id, Type::UUID)])
+        .query_typed(
+            &format!("SELECT {COLUMNS} FROM academic_years WHERE id = $1 FOR UPDATE"),
+            &[(&id, Type::UUID)],
+        )
         .await?;
     let old = from_row(rows.first().ok_or(Refusal::NotFound)?)?;
-    if old.label == input.label && old.starts_on == input.starts_on && old.ends_on == input.ends_on {
+    if old.label == input.label && old.starts_on == input.starts_on && old.ends_on == input.ends_on
+    {
         return Ok(old);
     }
     let outside = req
@@ -130,10 +153,18 @@ pub async fn update(req: &Request<'_>, id: Uuid, input: &YearInput) -> Outcome<A
         event = event.change("label", json!(old.label), json!(year.label));
     }
     if old.starts_on != year.starts_on {
-        event = event.change("starts_on", json!(old.starts_on.to_string()), json!(year.starts_on.to_string()));
+        event = event.change(
+            "starts_on",
+            json!(old.starts_on.to_string()),
+            json!(year.starts_on.to_string()),
+        );
     }
     if old.ends_on != year.ends_on {
-        event = event.change("ends_on", json!(old.ends_on.to_string()), json!(year.ends_on.to_string()));
+        event = event.change(
+            "ends_on",
+            json!(old.ends_on.to_string()),
+            json!(year.ends_on.to_string()),
+        );
     }
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(year)

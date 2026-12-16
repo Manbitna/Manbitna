@@ -27,7 +27,9 @@ use uuid::Uuid;
 use crate::Config;
 use crate::api::{read_json, reply};
 use crate::auth::Auth;
-use crate::grants::{GrantFailure, GrantInput, GrantRefusal, create_grant, is_last_manager, revoke_grant};
+use crate::grants::{
+    GrantFailure, GrantInput, GrantRefusal, create_grant, is_last_manager, revoke_grant,
+};
 use crate::http::{Db, Problem, ProblemCode};
 use crate::page::{display_name, may, translator_for_actor};
 
@@ -40,7 +42,10 @@ pub fn routes() -> Router<Config> {
 
 /// openapi `Grant`.
 pub fn grant_json(g: &GrantRow) -> Value {
-    let by = display_name(g.granted_by_name_ar.as_deref(), g.granted_by_name_latin.as_deref());
+    let by = display_name(
+        g.granted_by_name_ar.as_deref(),
+        g.granted_by_name_latin.as_deref(),
+    );
     json!({
         "grant_id": g.grant_id,
         "membership_id": g.membership_id,
@@ -86,7 +91,9 @@ fn problem_of(auth: &Auth, tr: i18n::Translator, refusal: GrantRefusal) -> Probl
         GrantRefusal::Forbidden => auth.problem(ProblemCode::Forbidden),
         GrantRefusal::LastManager => auth.problem(ProblemCode::LastManager),
         GrantRefusal::NotFound => auth.problem(ProblemCode::NotFound),
-        GrantRefusal::Field(..) | GrantRefusal::State(_) => auth.problem(ProblemCode::ValidationFailed),
+        GrantRefusal::Field(..) | GrantRefusal::State(_) => {
+            auth.problem(ProblemCode::ValidationFailed)
+        }
     };
     problem.translator = tr;
     match refusal {
@@ -107,9 +114,14 @@ async fn list(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     if !may(&req.actor, Action::ManageGrants) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let rows = db::grants::list(&req.tx, &req.actor.school.timezone, 200).await.map_err(|e| auth.internal(e))?;
+    let rows = db::grants::list(&req.tx, &req.actor.school.timezone, 200)
+        .await
+        .map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &json!({ "items": rows.iter().map(grant_json).collect::<Vec<_>>() })))
+    Ok(reply(
+        StatusCode::OK,
+        &json!({ "items": rows.iter().map(grant_json).collect::<Vec<_>>() }),
+    ))
 }
 
 async fn add(
@@ -124,13 +136,28 @@ async fn add(
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
     let Some(permission) = Permission::parse(&request.permission) else {
-        return Err(problem_of(&auth, tr, GrantRefusal::Field("permission", "validation-required")));
+        return Err(problem_of(
+            &auth,
+            tr,
+            GrantRefusal::Field("permission", "validation-required"),
+        ));
     };
-    let ends_at = match request.ends_at.as_deref().map(str::trim).filter(|e| !e.is_empty()) {
+    let ends_at = match request
+        .ends_at
+        .as_deref()
+        .map(str::trim)
+        .filter(|e| !e.is_empty())
+    {
         None => None,
         Some(text) => match DateTime::parse_from_rfc3339(text) {
             Ok(at) => Some(at.with_timezone(&Utc)),
-            Err(_) => return Err(problem_of(&auth, tr, GrantRefusal::Field("ends_at", "validation-date-invalid"))),
+            Err(_) => {
+                return Err(problem_of(
+                    &auth,
+                    tr,
+                    GrantRefusal::Field("ends_at", "validation-date-invalid"),
+                ));
+            }
         },
     };
     let input = GrantInput {

@@ -163,7 +163,10 @@ pub async fn revoke(req: &Request<'_>, id: Uuid, key: Uuid) -> std::result::Resu
             "UPDATE inbox_devices SET revoked_at = coalesce(revoked_at, now())
          WHERE school_id = app.current_school_id() AND membership_id = app.current_membership_id()
            AND id = $1 AND (kind = 'demo' OR session_id = $2) RETURNING id",
-            &[(&command.id, Type::UUID), (&req.actor.session_id, Type::UUID)],
+            &[
+                (&command.id, Type::UUID),
+                (&req.actor.session_id, Type::UUID),
+            ],
         )
         .await?;
     rows.first().map(|_| ()).ok_or(Refusal::Missing)

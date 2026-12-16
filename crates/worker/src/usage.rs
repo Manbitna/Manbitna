@@ -125,7 +125,10 @@ pub fn parse_response(body: &str) -> Result<Vec<(&'static str, i64)>, JobError> 
 }
 
 impl UsageSource for CloudflareUsage {
-    fn figures<'a>(&'a self, day: NaiveDate) -> BoxFuture<'a, Result<Vec<(&'static str, i64)>, JobError>> {
+    fn figures<'a>(
+        &'a self,
+        day: NaiveDate,
+    ) -> BoxFuture<'a, Result<Vec<(&'static str, i64)>, JobError>> {
         Box::pin(async move {
             let Some(config) = &self.config else {
                 return Ok(Vec::new());
@@ -141,7 +144,10 @@ impl UsageSource for CloudflareUsage {
                 .await
                 .map_err(|e| JobError(format!("cloudflare analytics http: {e}")))?;
             if !(200..300).contains(&reply.status) {
-                return Err(JobError(format!("cloudflare analytics status {}", reply.status)));
+                return Err(JobError(format!(
+                    "cloudflare analytics status {}",
+                    reply.status
+                )));
             }
             parse_response(&reply.body)
         })
@@ -162,7 +168,11 @@ mod tests {
     impl FakeHttp {
         fn ok(body: &str) -> Arc<Self> {
             Arc::new(FakeHttp {
-                reply: Ok(HttpReply { status: 200, body: body.to_string(), retry_after_secs: None }),
+                reply: Ok(HttpReply {
+                    status: 200,
+                    body: body.to_string(),
+                    retry_after_secs: None,
+                }),
                 calls: Mutex::new(Vec::new()),
             })
         }
@@ -226,7 +236,11 @@ mod tests {
         let figures = source.figures(day()).await.unwrap();
         assert_eq!(
             figures,
-            vec![("worker_requests", 1500), ("hyperdrive_queries", 4500), ("queue_ops", 55)]
+            vec![
+                ("worker_requests", 1500),
+                ("hyperdrive_queries", 4500),
+                ("queue_ops", 55)
+            ]
         );
         let call = &http.calls.lock().unwrap()[0];
         assert!(call.contains("2026-12-01T00:00:00Z"));
@@ -236,7 +250,8 @@ mod tests {
 
     #[test]
     fn parse_handles_graphql_error_and_partial_datasets() {
-        let err = parse_response(r#"{"data":null,"errors":[{"message":"unauthorized"}]}"#).unwrap_err();
+        let err =
+            parse_response(r#"{"data":null,"errors":[{"message":"unauthorized"}]}"#).unwrap_err();
         assert!(err.0.contains("unauthorized"));
         let partial = parse_response(r#"{"data":{"viewer":{"accounts":[{"workersInvocationsAdaptive":[{"sum":{"requests":7}}]}]}}}"#).unwrap();
         assert_eq!(partial, vec![("worker_requests", 7)]);

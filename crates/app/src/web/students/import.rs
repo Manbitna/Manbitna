@@ -73,7 +73,10 @@ fn batch_path(req: &Request<'_>, id: Uuid) -> String {
 }
 
 fn batch_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
-    params.get("batch_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params
+        .get("batch_id")
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 /// One field of the mapping step: the target the island fills (`s.name_ar`, `g2.phone`, ...).
@@ -105,7 +108,16 @@ pub struct IslandText {
 }
 
 fn island_text(tr: Translator) -> IslandText {
-    let ph = |n: &str, d: &str, t: &str| Args::new().str("n", n.to_string()).str("done", d.to_string()).str("total", t.to_string()).str("max", arabic::digits::localise_digits(&domain::import::MAX_ROWS.to_string(), tr.digits));
+    let ph = |n: &str, d: &str, t: &str| {
+        Args::new()
+            .str("n", n.to_string())
+            .str("done", d.to_string())
+            .str("total", t.to_string())
+            .str(
+                "max",
+                arabic::digits::localise_digits(&domain::import::MAX_ROWS.to_string(), tr.digits),
+            )
+    };
     IslandText {
         read: tr.t_args("import-mapping-read", &ph("{n}", "", "")),
         upload: tr.t_args("import-progress-upload", &ph("", "{done}", "{total}")),
@@ -120,26 +132,50 @@ fn island_text(tr: Translator) -> IslandText {
 }
 
 fn mapping_groups(tr: Translator, with_phone: bool) -> Vec<MapGroup> {
-    let student = ["name_ar", "name_latin", "date_of_birth", "sex", "school_number", "enrolled_on", "adult_learner"];
+    let student = [
+        "name_ar",
+        "name_latin",
+        "date_of_birth",
+        "sex",
+        "school_number",
+        "enrolled_on",
+        "adult_learner",
+    ];
     let mut groups = vec![MapGroup {
         title: tr.t("students-section-student"),
         fields: student
             .iter()
-            .map(|f| MapField { target: format!("s.{f}"), label: tr.t(&format!("import-field-student-{}", f.replace('_', "-"))) })
+            .map(|f| MapField {
+                target: format!("s.{f}"),
+                label: tr.t(&format!("import-field-student-{}", f.replace('_', "-"))),
+            })
             .collect(),
         folded: false,
     }];
-    let guardian: Vec<&str> = [("name_ar", true), ("name_latin", true), ("relationship", true), ("phone", with_phone), ("email", true), ("is_payer", true)]
-        .into_iter()
-        .filter(|(_, on)| *on)
-        .map(|(f, _)| f)
-        .collect();
+    let guardian: Vec<&str> = [
+        ("name_ar", true),
+        ("name_latin", true),
+        ("relationship", true),
+        ("phone", with_phone),
+        ("email", true),
+        ("is_payer", true),
+    ]
+    .into_iter()
+    .filter(|(_, on)| *on)
+    .map(|(f, _)| f)
+    .collect();
     for slot in 1..=domain::import::MAX_GUARDIANS {
         groups.push(MapGroup {
-            title: tr.t_args("import-guardian-section", &Args::new().num("slot", slot as i64)),
+            title: tr.t_args(
+                "import-guardian-section",
+                &Args::new().num("slot", slot as i64),
+            ),
             fields: guardian
                 .iter()
-                .map(|f| MapField { target: format!("g{slot}.{f}"), label: tr.t(&format!("import-field-guardian-{}", f.replace('_', "-"))) })
+                .map(|f| MapField {
+                    target: format!("g{slot}.{f}"),
+                    label: tr.t(&format!("import-field-guardian-{}", f.replace('_', "-"))),
+                })
                 .collect(),
             folded: slot > 1,
         });
@@ -148,7 +184,15 @@ fn mapping_groups(tr: Translator, with_phone: bool) -> Vec<MapGroup> {
 }
 
 fn date_formats(tr: Translator) -> Vec<Choice> {
-    domain::import::DateFormat::ALL.iter().map(|f| Choice::new(f.as_str(), tr.t(&format!("import-date-format-{}", f.as_str())))).collect()
+    domain::import::DateFormat::ALL
+        .iter()
+        .map(|f| {
+            Choice::new(
+                f.as_str(),
+                tr.t(&format!("import-date-format-{}", f.as_str())),
+            )
+        })
+        .collect()
 }
 
 /// A row of the history.
@@ -163,17 +207,31 @@ pub struct HistoryRow {
 }
 
 fn history_row(req: &Request<'_>, tr: Translator, b: &Batch) -> HistoryRow {
-    let by = display_name(b.created_by_name_ar.as_deref(), b.created_by_name_latin.as_deref());
+    let by = display_name(
+        b.created_by_name_ar.as_deref(),
+        b.created_by_name_latin.as_deref(),
+    );
     let date = day(b.created_at.date_naive(), tr);
     HistoryRow {
         file: b.file_name.clone(),
-        secondary: tr.t_args("import-history-by", &Args::new().str("name", by).str("date", date)),
+        secondary: tr.t_args(
+            "import-history-by",
+            &Args::new().str("name", by).str("date", date),
+        ),
         href: batch_path(req, b.batch_id),
         status: b.status.clone(),
         status_word: tr.t(&format!("import-status-{}", b.status)),
-        banner: tr.t_args("import-open-banner", &Args::new().str("file", b.file_name.clone())),
+        banner: tr.t_args(
+            "import-open-banner",
+            &Args::new().str("file", b.file_name.clone()),
+        ),
         counts: if b.status == "completed" {
-            tr.t_args("import-history-counts", &Args::new().num("students", i64::from(b.students_created)).num("guardians", i64::from(b.guardians_created)))
+            tr.t_args(
+                "import-history-counts",
+                &Args::new()
+                    .num("students", i64::from(b.students_created))
+                    .num("guardians", i64::from(b.guardians_created)),
+            )
         } else {
             String::new()
         },
@@ -192,15 +250,32 @@ pub struct Summary {
 
 fn summary_of(req: &Request<'_>, tr: Translator, b: &Batch) -> Summary {
     let base = batch_path(req, b.batch_id);
-    let skip_errors = if b.rows_error > 0 { "?skip_errors=1" } else { "" };
+    let skip_errors = if b.rows_error > 0 {
+        "?skip_errors=1"
+    } else {
+        ""
+    };
     Summary {
         text: tr.t_args(
             "import-summary",
-            &Args::new().num("ready", i64::from(b.rows_ready)).num("review", i64::from(b.rows_needs_review)).num("error", i64::from(b.rows_error)),
+            &Args::new()
+                .num("ready", i64::from(b.rows_ready))
+                .num("review", i64::from(b.rows_needs_review))
+                .num("error", i64::from(b.rows_error)),
         ),
-        undecided: (b.rows_undecided > 0).then(|| tr.t_args("import-undecided", &Args::new().num("count", b.rows_undecided))),
+        undecided: (b.rows_undecided > 0).then(|| {
+            tr.t_args(
+                "import-undecided",
+                &Args::new().num("count", b.rows_undecided),
+            )
+        }),
         can_confirm: b.rows_undecided == 0 && b.will_create > 0,
-        confirm_body: tr.t_args("import-confirm-body", &Args::new().num("create", b.will_create).num("skip", b.will_skip)),
+        confirm_body: tr.t_args(
+            "import-confirm-body",
+            &Args::new()
+                .num("create", b.will_create)
+                .num("skip", b.will_skip),
+        ),
         confirm_action: format!("{base}/confirm{skip_errors}"),
         cancel_action: format!("{base}/cancel"),
     }
@@ -244,20 +319,39 @@ fn row_view(tr: Translator, r: &RowItem) -> RowView {
     RowView {
         row_no: r.row_no,
         row_text: arabic::digits::localise_digits(&r.row_no.to_string(), tr.digits),
-        name: r.student_name.clone().unwrap_or_else(|| tr.t("ui-empty-cell")),
+        name: r
+            .student_name
+            .clone()
+            .unwrap_or_else(|| tr.t("ui-empty-cell")),
         status: r.status.clone(),
         status_word: r.status_word.clone(),
-        issues: r.issues.iter().map(|i| IssueLine { text: i.message.clone(), error: i.severity == "error" }).collect(),
+        issues: r
+            .issues
+            .iter()
+            .map(|i| IssueLine {
+                text: i.message.clone(),
+                error: i.severity == "error",
+            })
+            .collect(),
         proposals: r.proposal_lines.clone(),
         decision: r.decision.clone().unwrap_or_default(),
         decidable: r.decidable,
         can_create: r.can_create,
-        decision_label: tr.t_args("import-decision-label", &Args::new().num("row", i64::from(r.row_no))),
+        decision_label: tr.t_args(
+            "import-decision-label",
+            &Args::new().num("row", i64::from(r.row_no)),
+        ),
         outcome_word: r.outcome_word.clone(),
     }
 }
 
-async fn rows_view(req: &Request<'_>, tr: Translator, b: &Batch, filter: RowFilter, after: i32) -> Result<RowsView, Failure> {
+async fn rows_view(
+    req: &Request<'_>,
+    tr: Translator,
+    b: &Batch,
+    filter: RowFilter,
+    after: i32,
+) -> Result<RowsView, Failure> {
     let (items, next) = imports::row_page(req, tr, b.batch_id, filter, after, PAGE_ROWS).await?;
     let base = batch_path(req, b.batch_id);
     let showing_preview = b.status == "analysed";
@@ -318,7 +412,14 @@ fn sample_offer(tr: Translator, base: &str) -> SampleOffer {
     #[cfg(feature = "demo")]
     {
         let o = crate::demo::samples::offer(tr);
-        SampleOffer { title: o.title, intro: o.intro, choices: o.choices, only_files: o.only_files, err_only_files: o.err_only_files, action: format!("{base}/sample") }
+        SampleOffer {
+            title: o.title,
+            intro: o.intro,
+            choices: o.choices,
+            only_files: o.only_files,
+            err_only_files: o.err_only_files,
+            action: format!("{base}/sample"),
+        }
     }
     #[cfg(not(feature = "demo"))]
     {
@@ -375,7 +476,11 @@ fn failure_page(auth: &Auth, tr: Translator, f: Failure) -> Result<Response, Pro
     refusal(auth, tr, f)
 }
 
-async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn index(
+    auth: Auth,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ImportStudents)?;
@@ -386,8 +491,15 @@ async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>) -> 
     };
     let (title, ..) = (tr.t("import-title"),);
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let open = batches.iter().find(|b| matches!(b.status.as_str(), "uploading" | "analysed" | "applying")).map(|b| history_row(&req, tr, b));
-    let history = batches.iter().filter(|b| !matches!(b.status.as_str(), "uploading" | "analysed" | "applying")).map(|b| history_row(&req, tr, b)).collect();
+    let open = batches
+        .iter()
+        .find(|b| matches!(b.status.as_str(), "uploading" | "analysed" | "applying"))
+        .map(|b| history_row(&req, tr, b));
+    let history = batches
+        .iter()
+        .filter(|b| !matches!(b.status.as_str(), "uploading" | "analysed" | "applying"))
+        .map(|b| history_row(&req, tr, b))
+        .collect();
     let with_phone = may(&req.actor, Action::ChangeContactNumber);
     let page = IndexPage {
         layout,
@@ -403,7 +515,10 @@ async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>) -> 
         date_formats: date_formats(tr),
         with_phone,
         text: island_text(tr),
-        max_rows_help: tr.t_args("import-file-help", &Args::new().num("max", domain::import::MAX_ROWS as i64)),
+        max_rows_help: tr.t_args(
+            "import-file-help",
+            &Args::new().num("max", domain::import::MAX_ROWS as i64),
+        ),
         type_error: tr.t("import-file-type-error"),
         size_error: tr.t("import-file-size-error"),
         samples: sample_offer(tr, &import_path(&req)),
@@ -412,32 +527,56 @@ async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>) -> 
 }
 
 fn query_filter(query: &HashMap<String, String>) -> (RowFilter, i32) {
-    let filter = RowFilter::parse(query.get("filter").map(String::as_str).unwrap_or("all")).unwrap_or(RowFilter::All);
-    let after = query.get("cursor").and_then(|c| c.parse().ok()).filter(|n: &i32| *n >= 0).unwrap_or(0);
+    let filter = RowFilter::parse(query.get("filter").map(String::as_str).unwrap_or("all"))
+        .unwrap_or(RowFilter::All);
+    let after = query
+        .get("cursor")
+        .and_then(|c| c.parse().ok())
+        .filter(|n: &i32| *n >= 0)
+        .unwrap_or(0);
     (filter, after)
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn page_of(req: &Request<'_>, auth: &Auth, batch: &Batch, filter: RowFilter, after: i32, problem: Option<String>) -> Result<BatchPage, Problem> {
+async fn page_of(
+    req: &Request<'_>,
+    auth: &Auth,
+    batch: &Batch,
+    filter: RowFilter,
+    after: i32,
+    problem: Option<String>,
+) -> Result<BatchPage, Problem> {
     let tr = crate::page::translator_for_actor(&req.actor);
-    let title = tr.t_args("import-batch-title", &Args::new().str("file", batch.file_name.clone()));
+    let title = tr.t_args(
+        "import-batch-title",
+        &Args::new().str("file", batch.file_name.clone()),
+    );
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
     let (summary, rows) = match batch.status.as_str() {
         "analysed" | "applying" | "completed" | "cancelled" => {
             let rows = if batch.status == "cancelled" && batch.rows_received == 0 {
                 None
             } else {
-                Some(rows_view(req, tr, batch, filter, after).await.map_err(|f| match f {
-                    Failure::NotFound => auth.problem(ProblemCode::NotFound),
-                    Failure::Forbidden => auth.problem(ProblemCode::Forbidden),
-                    _ => auth.problem(ProblemCode::Internal),
-                })?)
+                Some(
+                    rows_view(req, tr, batch, filter, after)
+                        .await
+                        .map_err(|f| match f {
+                            Failure::NotFound => auth.problem(ProblemCode::NotFound),
+                            Failure::Forbidden => auth.problem(ProblemCode::Forbidden),
+                            _ => auth.problem(ProblemCode::Internal),
+                        })?,
+                )
             };
             (Some(summary_of(req, tr, batch)), rows)
         }
         _ => (None, None),
     };
-    let count = |label: &str, n: i32| (tr.t(label), arabic::digits::localise_digits(&n.to_string(), tr.digits));
+    let count = |label: &str, n: i32| {
+        (
+            tr.t(label),
+            arabic::digits::localise_digits(&n.to_string(), tr.digits),
+        )
+    };
     let counts = if batch.status == "completed" {
         vec![
             count("import-count-students", batch.students_created),
@@ -518,7 +657,11 @@ async fn rows_fragment(
     let tr = crate::page::translator_for_actor(&req.actor);
     let (filter, after) = query_filter(&query);
     if !headers.contains_key("hx-request") {
-        return Ok(see_other(&format!("{}?filter={}&cursor={after}", batch_path(&req, id), filter.as_str())));
+        return Ok(see_other(&format!(
+            "{}?filter={}&cursor={after}",
+            batch_path(&req, id),
+            filter.as_str()
+        )));
     }
     let batch = match imports::get(&req, id).await {
         Ok(b) => b,
@@ -528,7 +671,11 @@ async fn rows_fragment(
         Ok(r) => r,
         Err(f) => return failure_page(&auth, tr, f),
     };
-    Ok(no_store(render(StatusCode::OK, &RowsFragment { tr, rows }, &headers)?))
+    Ok(no_store(render(
+        StatusCode::OK,
+        &RowsFragment { tr, rows },
+        &headers,
+    )?))
 }
 
 /// One decision of the preview (a form per row). With htmx the answer is the redrawn rows and, out of
@@ -547,10 +694,16 @@ async fn decisions(
     let tr = crate::page::translator_for_actor(&req.actor);
     let form = Form::parse(&body);
     let input = DecisionsIn {
-        decisions: Some(vec![DecisionIn { row_no: form.text("row_no").parse().ok(), decision: Some(form.text("decision")) }]),
+        decisions: Some(vec![DecisionIn {
+            row_no: form.text("row_no").parse().ok(),
+            decision: Some(form.text("decision")),
+        }]),
     };
     // An empty choice is "no decision yet": nothing to save.
-    let (filter, after) = query_filter(&HashMap::from([("filter".to_string(), form.text("filter")), ("cursor".to_string(), form.text("cursor"))]));
+    let (filter, after) = query_filter(&HashMap::from([
+        ("filter".to_string(), form.text("filter")),
+        ("cursor".to_string(), form.text("cursor")),
+    ]));
     let batch = if form.text("decision").is_empty() {
         match imports::get(&req, id).await {
             Ok(b) => b,
@@ -567,14 +720,31 @@ async fn decisions(
         Err(f) => return failure_page(&auth, tr, f),
     };
     let summary = summary_of(&req, tr, &batch);
-    let back = format!("{}?filter={}&cursor={after}", batch_path(&req, id), filter.as_str());
+    let back = format!(
+        "{}?filter={}&cursor={after}",
+        batch_path(&req, id),
+        filter.as_str()
+    );
     req.commit().await.map_err(|e| auth.internal(e))?;
     if !headers.contains_key("hx-request") {
         return Ok(see_other(&back));
     }
-    let mut html = RowsFragment { tr, rows }.render().map_err(|_| auth.problem(ProblemCode::Internal))?;
-    html.push_str(&SummaryFragment { tr, summary, oob: true }.render().map_err(|_| auth.problem(ProblemCode::Internal))?);
-    Ok(no_store(axum::response::IntoResponse::into_response((StatusCode::OK, axum::response::Html(html)))))
+    let mut html = RowsFragment { tr, rows }
+        .render()
+        .map_err(|_| auth.problem(ProblemCode::Internal))?;
+    html.push_str(
+        &SummaryFragment {
+            tr,
+            summary,
+            oob: true,
+        }
+        .render()
+        .map_err(|_| auth.problem(ProblemCode::Internal))?,
+    );
+    Ok(no_store(axum::response::IntoResponse::into_response((
+        StatusCode::OK,
+        axum::response::Html(html),
+    ))))
 }
 
 async fn confirm(
@@ -597,19 +767,34 @@ async fn confirm(
             Ok(see_other(&to))
         }
         // Refused: the preview again, with what is missing. Nothing was written.
-        Err(Failure::Coded(code @ (crate::students::Code::ImportUnresolved | crate::students::Code::ImportInvalidState))) => {
+        Err(Failure::Coded(
+            code @ (crate::students::Code::ImportUnresolved
+            | crate::students::Code::ImportInvalidState),
+        )) => {
             let batch = match imports::get(&req, id).await {
                 Ok(b) => b,
                 Err(f) => return failure_page(&auth, tr, f),
             };
-            let page = page_of(&req, &auth, &batch, RowFilter::NeedsReview, 0, Some(super::common::code_text(code, tr))).await?;
+            let page = page_of(
+                &req,
+                &auth,
+                &batch,
+                RowFilter::NeedsReview,
+                0,
+                Some(super::common::code_text(code, tr)),
+            )
+            .await?;
             Ok(no_store(render(code.status(), &page, &headers)?))
         }
         Err(f) => failure_page(&auth, tr, f),
     }
 }
 
-async fn cancel(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn cancel(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let id = batch_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -628,7 +813,13 @@ async fn cancel(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<Has
 // ---------------------------------------------------------------------------------------------
 // The island's JSON endpoints: the same functions as the API, the same bodies.
 
-async fn island_create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn island_create(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
@@ -636,7 +827,10 @@ async fn island_create(auth: Auth, State(config): State<Config>, Extension(db): 
     match imports::start(&req, &input, (config.now_ms)()).await {
         Ok(batch) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(crate::api::reply(StatusCode::CREATED, &imports::batch_json(&batch)))
+            Ok(crate::api::reply(
+                StatusCode::CREATED,
+                &imports::batch_json(&batch),
+            ))
         }
         Err(f) => refusal(&auth, tr, f),
     }
@@ -650,7 +844,10 @@ async fn island_chunk(
     body: Bytes,
 ) -> Result<Response, Problem> {
     let id = batch_id_of(&auth, &params)?;
-    let index: i64 = params.get("chunk").and_then(|p| p.parse().ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let index: i64 = params
+        .get("chunk")
+        .and_then(|p| p.parse().ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
@@ -658,13 +855,20 @@ async fn island_chunk(
     match imports::stage(&req, id, index, &input).await {
         Ok(batch) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(crate::api::reply(StatusCode::OK, &imports::batch_json(&batch)))
+            Ok(crate::api::reply(
+                StatusCode::OK,
+                &imports::batch_json(&batch),
+            ))
         }
         Err(f) => refusal(&auth, tr, f),
     }
 }
 
-async fn island_analyse(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn island_analyse(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let id = batch_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -672,13 +876,20 @@ async fn island_analyse(auth: Auth, Extension(db): Extension<Db>, Path(params): 
     match imports::analyse(&req, id).await {
         Ok(batch) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(crate::api::reply(StatusCode::OK, &imports::batch_json(&batch)))
+            Ok(crate::api::reply(
+                StatusCode::OK,
+                &imports::batch_json(&batch),
+            ))
         }
         Err(f) => refusal(&auth, tr, f),
     }
 }
 
-async fn island_apply(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn island_apply(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let id = batch_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -686,7 +897,10 @@ async fn island_apply(auth: Auth, Extension(db): Extension<Db>, Path(params): Pa
     match imports::apply(&req, id).await {
         Ok(batch) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(crate::api::reply(StatusCode::OK, &imports::batch_json(&batch)))
+            Ok(crate::api::reply(
+                StatusCode::OK,
+                &imports::batch_json(&batch),
+            ))
         }
         Err(f) => refusal(&auth, tr, f),
     }

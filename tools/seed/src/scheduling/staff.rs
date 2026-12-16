@@ -87,11 +87,31 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
         created_by: base::MEMBERSHIP_SIDR_DIRECTOR,
         timezone: "Africa/Algiers",
         people: vec![
-            NewPerson { id: ids::PERSON_SIDR_HIND, name_ar: "هند الراشدي", name_latin: "Hind Rachidi" },
-            NewPerson { id: ids::PERSON_SIDR_KHALED, name_ar: "خالد بن صالح", name_latin: "Khaled Bensalah" },
-            NewPerson { id: ids::PERSON_SIDR_NADIA, name_ar: "نادية حمدي", name_latin: "Nadia Hamdi" },
-            NewPerson { id: ids::PERSON_SIDR_SAID, name_ar: "سعيد قدّور", name_latin: "Said Guedour" },
-            NewPerson { id: ids::PERSON_SIDR_RACHIDA, name_ar: "رشيدة العمراني", name_latin: "Rachida Amrani" },
+            NewPerson {
+                id: ids::PERSON_SIDR_HIND,
+                name_ar: "هند الراشدي",
+                name_latin: "Hind Rachidi",
+            },
+            NewPerson {
+                id: ids::PERSON_SIDR_KHALED,
+                name_ar: "خالد بن صالح",
+                name_latin: "Khaled Bensalah",
+            },
+            NewPerson {
+                id: ids::PERSON_SIDR_NADIA,
+                name_ar: "نادية حمدي",
+                name_latin: "Nadia Hamdi",
+            },
+            NewPerson {
+                id: ids::PERSON_SIDR_SAID,
+                name_ar: "سعيد قدّور",
+                name_latin: "Said Guedour",
+            },
+            NewPerson {
+                id: ids::PERSON_SIDR_RACHIDA,
+                name_ar: "رشيدة العمراني",
+                name_latin: "Rachida Amrani",
+            },
         ],
         staff: vec![
             Member {
@@ -219,14 +239,22 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
 }
 
 async fn write(tx: &Transaction<'_>, s: &School) -> Result<()> {
-    let today: NaiveDate = tx.query_one("SELECT (now() AT TIME ZONE $1)::date", &[&s.timezone]).await?.get(0);
+    let today: NaiveDate = tx
+        .query_one("SELECT (now() AT TIME ZONE $1)::date", &[&s.timezone])
+        .await?
+        .get(0);
     let day = |offset: i64| today + chrono::Duration::days(offset);
 
     for p in &s.people {
         db::persons::insert_person(
             tx,
             s.id,
-            &db::persons::NewPerson { id: p.id, name_ar: Some(p.name_ar), name_latin: Some(p.name_latin), email: None },
+            &db::persons::NewPerson {
+                id: p.id,
+                name_ar: Some(p.name_ar),
+                name_latin: Some(p.name_latin),
+                email: None,
+            },
         )
         .await?;
     }

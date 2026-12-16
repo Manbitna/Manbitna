@@ -34,16 +34,34 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/academic-years"), get(years).post(create_year))
-        .route(&format!("{m}/academic-years/{{yearId}}"), patch(update_year))
-        .route(&format!("{m}/academic-years/{{yearId}}/terms"), post(create_term))
+        .route(
+            &format!("{m}/academic-years/{{yearId}}"),
+            patch(update_year),
+        )
+        .route(
+            &format!("{m}/academic-years/{{yearId}}/terms"),
+            post(create_term),
+        )
         .route(&format!("{m}/terms/{{termId}}"), patch(update_term))
-        .route(&format!("{m}/programmes"), get(programmes).post(create_programme))
-        .route(&format!("{m}/programmes/{{programmeId}}"), patch(update_programme))
+        .route(
+            &format!("{m}/programmes"),
+            get(programmes).post(create_programme),
+        )
+        .route(
+            &format!("{m}/programmes/{{programmeId}}"),
+            patch(update_programme),
+        )
         .route(&format!("{m}/rooms"), get(rooms).post(create_room))
         .route(&format!("{m}/rooms/{{roomId}}"), patch(update_room))
         .route(&format!("{m}/rooms/{{roomId}}/archive"), post(archive_room))
-        .route(&format!("{m}/calendar-exceptions"), get(exceptions).post(draft_exception))
-        .route(&format!("{m}/calendar-exceptions/{{exceptionId}}"), patch(update_exception))
+        .route(
+            &format!("{m}/calendar-exceptions"),
+            get(exceptions).post(draft_exception),
+        )
+        .route(
+            &format!("{m}/calendar-exceptions/{{exceptionId}}"),
+            patch(update_exception),
+        )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -150,11 +168,18 @@ fn problem_of(refused: Refused, tr: Translator, auth: &Auth) -> Problem {
 }
 
 fn allow(auth: &Auth, req: &Request<'_>, action: Action) -> Result<(), Problem> {
-    if may(&req.actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
+    if may(&req.actor, action) {
+        Ok(())
+    } else {
+        Err(auth.problem(ProblemCode::Forbidden))
+    }
 }
 
 fn id(params: &HashMap<String, String>, name: &str, auth: &Auth) -> Result<Uuid, Problem> {
-    params.get(name).and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params
+        .get(name)
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 fn flag(query: &HashMap<String, String>, name: &str) -> bool {
@@ -190,17 +215,33 @@ macro_rules! done {
 
 async fn years(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewCalendar);
-    let years = db::calendar::years::list(&req.tx).await.map_err(|e| auth.internal(e))?;
-    let terms = db::calendar::terms::list(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let years = db::calendar::years::list(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let terms = db::calendar::terms::list(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let body: Vec<Value> = years.iter().map(|y| year_json(y, &terms)).collect();
     Ok(reply(StatusCode::OK, &Value::Array(body)))
 }
 
-async fn create_year(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn create_year(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let input: RangeBody = read_json(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageCalendar);
     let result = calendar::create_year(&req, uuid_v7((config.now_ms)()), &input.input()).await;
-    done!(auth, req, StatusCode::CREATED, result, |_: &Request<'_>, y: &AcademicYear| year_json(y, &[]))
+    done!(
+        auth,
+        req,
+        StatusCode::CREATED,
+        result,
+        |_: &Request<'_>, y: &AcademicYear| year_json(y, &[])
+    )
 }
 
 async fn update_year(
@@ -214,8 +255,20 @@ async fn update_year(
     let input: RangeBody = read_json(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageCalendar);
     let result = calendar::update_year(&req, year_id, &input.input()).await;
-    let terms = if result.is_ok() { db::calendar::terms::list(&req.tx).await.map_err(|e| auth.internal(e))? } else { Vec::new() };
-    done!(auth, req, StatusCode::OK, result, |_: &Request<'_>, y: &AcademicYear| year_json(y, &terms))
+    let terms = if result.is_ok() {
+        db::calendar::terms::list(&req.tx)
+            .await
+            .map_err(|e| auth.internal(e))?
+    } else {
+        Vec::new()
+    };
+    done!(
+        auth,
+        req,
+        StatusCode::OK,
+        result,
+        |_: &Request<'_>, y: &AcademicYear| year_json(y, &terms)
+    )
 }
 
 async fn create_term(
@@ -229,8 +282,15 @@ async fn create_term(
     let year_id = id(&params, "yearId", &auth)?;
     let input: RangeBody = read_json(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageCalendar);
-    let result = calendar::create_term(&req, uuid_v7((config.now_ms)()), year_id, &input.input()).await;
-    done!(auth, req, StatusCode::CREATED, result, |_: &Request<'_>, t: &Term| term_json(t))
+    let result =
+        calendar::create_term(&req, uuid_v7((config.now_ms)()), year_id, &input.input()).await;
+    done!(
+        auth,
+        req,
+        StatusCode::CREATED,
+        result,
+        |_: &Request<'_>, t: &Term| term_json(t)
+    )
 }
 
 async fn update_term(
@@ -244,28 +304,60 @@ async fn update_term(
     let input: RangeBody = read_json(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageCalendar);
     let result = calendar::update_term(&req, term_id, &input.input()).await;
-    done!(auth, req, StatusCode::OK, result, |_: &Request<'_>, t: &Term| term_json(t))
+    done!(
+        auth,
+        req,
+        StatusCode::OK,
+        result,
+        |_: &Request<'_>, t: &Term| term_json(t)
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
 // Programmes
 
-async fn programmes(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn programmes(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewCalendar);
-    let list = db::calendar::programmes::list(&req.tx, flag(&query, "include_disabled")).await.map_err(|e| auth.internal(e))?;
+    let list = db::calendar::programmes::list(&req.tx, flag(&query, "include_disabled"))
+        .await
+        .map_err(|e| auth.internal(e))?;
     let weekend = &req.actor.school.weekend_days;
-    Ok(reply(StatusCode::OK, &Value::Array(list.iter().map(|p| programme_json(p, weekend)).collect())))
+    Ok(reply(
+        StatusCode::OK,
+        &Value::Array(list.iter().map(|p| programme_json(p, weekend)).collect()),
+    ))
 }
 
 fn programme_form(body: &ProgrammeBody) -> ProgrammeForm {
-    ProgrammeForm { name: body.name.clone().unwrap_or_default(), teaching_days: body.teaching_days.clone(), enabled: body.enabled }
+    ProgrammeForm {
+        name: body.name.clone().unwrap_or_default(),
+        teaching_days: body.teaching_days.clone(),
+        enabled: body.enabled,
+    }
 }
 
-async fn create_programme(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn create_programme(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let input: ProgrammeBody = read_json(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageProgrammes);
-    let result = calendar::create_programme(&req, uuid_v7((config.now_ms)()), &programme_form(&input)).await;
-    done!(auth, req, StatusCode::CREATED, result, |r: &Request<'_>, p: &Programme| programme_json(p, &r.actor.school.weekend_days))
+    let result =
+        calendar::create_programme(&req, uuid_v7((config.now_ms)()), &programme_form(&input)).await;
+    done!(
+        auth,
+        req,
+        StatusCode::CREATED,
+        result,
+        |r: &Request<'_>, p: &Programme| programme_json(p, &r.actor.school.weekend_days)
+    )
 }
 
 async fn update_programme(
@@ -279,31 +371,63 @@ async fn update_programme(
     let input: ProgrammeBody = read_json(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageProgrammes);
     let result = calendar::update_programme(&req, programme_id, &programme_form(&input)).await;
-    done!(auth, req, StatusCode::OK, result, |r: &Request<'_>, p: &Programme| programme_json(p, &r.actor.school.weekend_days))
+    done!(
+        auth,
+        req,
+        StatusCode::OK,
+        result,
+        |r: &Request<'_>, p: &Programme| programme_json(p, &r.actor.school.weekend_days)
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
 // Rooms
 
-async fn rooms(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn rooms(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewCalendar);
     let campus = match query.get("campus_id") {
-        Some(c) => Some(Uuid::parse_str(c).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?),
+        Some(c) => {
+            Some(Uuid::parse_str(c).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?)
+        }
         None => None,
     };
-    let list = db::calendar::rooms::list(&req.tx, campus, flag(&query, "include_archived")).await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &Value::Array(list.iter().map(room_json).collect())))
+    let list = db::calendar::rooms::list(&req.tx, campus, flag(&query, "include_archived"))
+        .await
+        .map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &Value::Array(list.iter().map(room_json).collect()),
+    ))
 }
 
 fn room_form(body: &RoomBody) -> RoomForm {
-    RoomForm { name: body.name.clone().unwrap_or_default(), campus_id: body.campus_id.map(|c| c.to_string()).unwrap_or_default() }
+    RoomForm {
+        name: body.name.clone().unwrap_or_default(),
+        campus_id: body.campus_id.map(|c| c.to_string()).unwrap_or_default(),
+    }
 }
 
-async fn create_room(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn create_room(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let input: RoomBody = read_json(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageRooms);
     let result = calendar::create_room(&req, uuid_v7((config.now_ms)()), &room_form(&input)).await;
-    done!(auth, req, StatusCode::CREATED, result, |_: &Request<'_>, r: &Room| room_json(r))
+    done!(
+        auth,
+        req,
+        StatusCode::CREATED,
+        result,
+        |_: &Request<'_>, r: &Room| room_json(r)
+    )
 }
 
 async fn update_room(
@@ -317,25 +441,47 @@ async fn update_room(
     let input: RoomBody = read_json(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageRooms);
     let result = calendar::update_room(&req, room_id, &room_form(&input)).await;
-    done!(auth, req, StatusCode::OK, result, |_: &Request<'_>, r: &Room| room_json(r))
+    done!(
+        auth,
+        req,
+        StatusCode::OK,
+        result,
+        |_: &Request<'_>, r: &Room| room_json(r)
+    )
 }
 
-async fn archive_room(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn archive_room(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
     let room_id = id(&params, "roomId", &auth)?;
     begin!(auth, db, conn, req, Action::ManageRooms);
     let result = calendar::archive_room(&req, room_id).await;
-    done!(auth, req, StatusCode::OK, result, |_: &Request<'_>, r: &Room| room_json(r))
+    done!(
+        auth,
+        req,
+        StatusCode::OK,
+        result,
+        |_: &Request<'_>, r: &Room| room_json(r)
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
 // Calendar exceptions (drafts)
 
-async fn exceptions(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn exceptions(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewCalendar);
     let date = |name: &str| -> Result<Option<chrono::NaiveDate>, Problem> {
         match query.get(name) {
             None => Ok(None),
-            Some(v) => domain::calendar::parse_date(v).map(Some).map_err(|_| auth.problem(ProblemCode::ValidationFailed)),
+            Some(v) => domain::calendar::parse_date(v)
+                .map(Some)
+                .map_err(|_| auth.problem(ProblemCode::ValidationFailed)),
         }
     };
     let status = query.get("status").map(String::as_str);
@@ -349,8 +495,13 @@ async fn exceptions(auth: Auth, Extension(db): Extension<Db>, Query(query): Quer
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let status = if office { status } else { Some("published") };
-    let list = db::calendar::exceptions::list(&req.tx, status, date("from")?, date("to")?).await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &Value::Array(list.iter().map(exception_json).collect())))
+    let list = db::calendar::exceptions::list(&req.tx, status, date("from")?, date("to")?)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &Value::Array(list.iter().map(exception_json).collect()),
+    ))
 }
 
 fn exception_form(body: &ExceptionBody) -> ExceptionForm {
@@ -365,11 +516,24 @@ fn exception_form(body: &ExceptionBody) -> ExceptionForm {
     }
 }
 
-async fn draft_exception(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn draft_exception(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let input: ExceptionBody = read_json(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageCalendarExceptions);
-    let result = calendar::draft_exception(&req, uuid_v7((config.now_ms)()), &exception_form(&input)).await;
-    done!(auth, req, StatusCode::CREATED, result, |_: &Request<'_>, e: &CalendarException| exception_json(e))
+    let result =
+        calendar::draft_exception(&req, uuid_v7((config.now_ms)()), &exception_form(&input)).await;
+    done!(
+        auth,
+        req,
+        StatusCode::CREATED,
+        result,
+        |_: &Request<'_>, e: &CalendarException| exception_json(e)
+    )
 }
 
 async fn update_exception(
@@ -383,7 +547,13 @@ async fn update_exception(
     let input: ExceptionBody = read_json(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageCalendarExceptions);
     let result = calendar::update_exception(&req, exception_id, &exception_form(&input)).await;
-    done!(auth, req, StatusCode::OK, result, |_: &Request<'_>, e: &CalendarException| exception_json(e))
+    done!(
+        auth,
+        req,
+        StatusCode::OK,
+        result,
+        |_: &Request<'_>, e: &CalendarException| exception_json(e)
+    )
 }
 
 #[cfg(test)]
@@ -392,10 +562,21 @@ mod tests {
 
     #[test]
     fn a_programme_is_shown_with_its_effective_days_from_the_first_teaching_day() {
-        let default = Programme { id: Uuid::nil(), name: "x".into(), teaching_days: None, enabled: true };
+        let default = Programme {
+            id: Uuid::nil(),
+            name: "x".into(),
+            teaching_days: None,
+            enabled: true,
+        };
         // Sidr: Friday and Saturday off, the week starts on Sunday.
-        assert_eq!(programme_json(&default, &[5, 6])["effective_teaching_days"], json!([7, 1, 2, 3, 4]));
-        let arabic = Programme { teaching_days: Some(vec![1, 6]), ..default };
+        assert_eq!(
+            programme_json(&default, &[5, 6])["effective_teaching_days"],
+            json!([7, 1, 2, 3, 4])
+        );
+        let arabic = Programme {
+            teaching_days: Some(vec![1, 6]),
+            ..default
+        };
         let body = programme_json(&arabic, &[5, 6]);
         assert_eq!(body["effective_teaching_days"], json!([1, 6]));
         assert_eq!(body["teaching_days"], json!([1, 6]));

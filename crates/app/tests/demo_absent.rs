@@ -22,7 +22,11 @@ async fn call(method: Method, uri: &str) -> (StatusCode, axum::http::HeaderMap, 
         .unwrap();
     let response = router(Config::default()).oneshot(request).await.unwrap();
     let (parts, body) = response.into_parts();
-    (parts.status, parts.headers, String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned())
+    (
+        parts.status,
+        parts.headers,
+        String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned(),
+    )
 }
 
 #[tokio::test]
@@ -31,7 +35,10 @@ async fn every_demo_address_answers_404_in_a_build_without_the_feature() {
         (Method::POST, "/demo/enter"),
         (Method::POST, "/demo/role"),
         (Method::GET, "/demo/mailbox"),
-        (Method::GET, "/demo/mailbox/01a230ae-f4fc-7a8d-8ddf-9c8d77c72532"),
+        (
+            Method::GET,
+            "/demo/mailbox/01a230ae-f4fc-7a8d-8ddf-9c8d77c72532",
+        ),
         (Method::POST, "/demo/start-over"),
         (Method::GET, "/api/v1/demo/personas"),
         (Method::POST, "/api/v1/demo/enter"),
@@ -41,7 +48,10 @@ async fn every_demo_address_answers_404_in_a_build_without_the_feature() {
     ] {
         let (status, headers, _) = call(method.clone(), uri).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{method} {uri}");
-        assert!(headers.get("x-robots-tag").is_none(), "{uri}: the product is indexed like any site, only the demo is not");
+        assert!(
+            headers.get("x-robots-tag").is_none(),
+            "{uri}: the product is indexed like any site, only the demo is not"
+        );
     }
 }
 
@@ -58,6 +68,12 @@ async fn the_sign_in_page_is_the_products_and_the_invitation_can_be_accepted() {
     let (status, headers, body) = call(Method::GET, "/sign-in").await;
     assert_eq!(status, StatusCode::OK);
     assert!(headers.get("x-robots-tag").is_none());
-    assert!(!body.contains("noindex"), "a product page is not marked noindex");
-    assert!(!body.to_lowercase().contains("demo"), "the product's sign-in page mentions the demo");
+    assert!(
+        !body.contains("noindex"),
+        "a product page is not marked noindex"
+    );
+    assert!(
+        !body.to_lowercase().contains("demo"),
+        "the product's sign-in page mentions the demo"
+    );
 }

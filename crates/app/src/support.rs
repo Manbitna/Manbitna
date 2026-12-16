@@ -29,7 +29,10 @@ pub const DURATIONS: [(&str, i64, &str); 6] = [
 
 /// The length of a duration of the form, in minutes.
 pub fn duration_minutes(value: &str) -> Option<i64> {
-    DURATIONS.iter().find(|(v, _, _)| *v == value).map(|(_, minutes, _)| *minutes)
+    DURATIONS
+        .iter()
+        .find(|(v, _, _)| *v == value)
+        .map(|(_, minutes, _)| *minutes)
 }
 
 /// A support grant as submitted.
@@ -43,9 +46,20 @@ pub struct SupportInput {
 
 impl SupportInput {
     /// A grant that starts now and lasts `minutes`.
-    pub fn from_now(operator_account_id: Uuid, purpose: String, now_ms: u64, minutes: i64) -> SupportInput {
-        let starts_at = DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default();
-        SupportInput { operator_account_id, purpose, starts_at, ends_at: starts_at + Duration::minutes(minutes) }
+    pub fn from_now(
+        operator_account_id: Uuid,
+        purpose: String,
+        now_ms: u64,
+        minutes: i64,
+    ) -> SupportInput {
+        let starts_at =
+            DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default();
+        SupportInput {
+            operator_account_id,
+            purpose,
+            starts_at,
+            ends_at: starts_at + Duration::minutes(minutes),
+        }
     }
 }
 
@@ -71,8 +85,12 @@ pub enum SupportFailure {
 
 fn refusal(error: SupportError, purpose_field: &'static str) -> SupportFailure {
     SupportFailure::Refused(match error {
-        SupportError::PurposeRequired => SupportRefusal::Field(purpose_field, "validation-reason-required"),
-        SupportError::OperatorUnknown => SupportRefusal::Field("operator", "support-error-operator"),
+        SupportError::PurposeRequired => {
+            SupportRefusal::Field(purpose_field, "validation-reason-required")
+        }
+        SupportError::OperatorUnknown => {
+            SupportRefusal::Field("operator", "support-error-operator")
+        }
         SupportError::WindowInvalid => SupportRefusal::Field("ends_at", "support-error-window"),
         SupportError::TooLong => SupportRefusal::Field("ends_at", "validation-support-max-days"),
         SupportError::EndsInPast => SupportRefusal::Field("ends_at", "grant-error-ends-past"),
@@ -125,7 +143,9 @@ pub async fn revoke_support_grant(
     if !may(&req.actor, Action::ManageSupportGrants) {
         return Err(SupportFailure::Refused(SupportRefusal::Forbidden));
     }
-    db::support::revoke(req, id, reason).await.map_err(|e| refusal(e, "reason"))
+    db::support::revoke(req, id, reason)
+        .await
+        .map_err(|e| refusal(e, "reason"))
 }
 
 #[cfg(test)]
@@ -135,7 +155,10 @@ mod tests {
     #[test]
     fn the_form_durations_are_all_within_the_limit() {
         for (value, minutes, _) in DURATIONS {
-            assert!(minutes > 0 && minutes <= db::support::MAX_DAYS * 24 * 60, "{value}");
+            assert!(
+                minutes > 0 && minutes <= db::support::MAX_DAYS * 24 * 60,
+                "{value}"
+            );
             assert_eq!(duration_minutes(value), Some(minutes));
         }
         assert_eq!(duration_minutes("8d"), None);

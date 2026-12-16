@@ -165,7 +165,8 @@ fn decision_of(r: &tokio_postgres::Row) -> Result<DecisionSummary> {
     let kind = DecisionKind::parse(&kind_s)
         .ok_or_else(|| Error::Data(format!("unknown decision kind `{kind_s}`")))?;
     let sub_id: Option<Uuid> = r.try_get(10)?;
-    let sub_name = sub_id.map(|_| display_name(r.try_get(11).ok().flatten(), r.try_get(12).ok().flatten()));
+    let sub_name =
+        sub_id.map(|_| display_name(r.try_get(11).ok().flatten(), r.try_get(12).ok().flatten()));
     let end_cause_s: Option<String> = r.try_get(17)?;
     Ok(DecisionSummary {
         id: r.try_get(0)?,
@@ -187,7 +188,10 @@ fn decision_of(r: &tokio_postgres::Row) -> Result<DecisionSummary> {
     })
 }
 
-async fn current_decision_summary(tx: &impl GenericClient, session_id: Uuid) -> Result<Option<DecisionSummary>> {
+async fn current_decision_summary(
+    tx: &impl GenericClient,
+    session_id: Uuid,
+) -> Result<Option<DecisionSummary>> {
     let rows = tx
         .query_typed(
             &format!("{SELECT_DECISION} AND d.session_id = $1 AND d.superseded_at IS NULL LIMIT 1"),
@@ -201,7 +205,9 @@ async fn current_decision_summary(tx: &impl GenericClient, session_id: Uuid) -> 
 pub async fn history(tx: &impl GenericClient, session_id: Uuid) -> Result<Vec<DecisionSummary>> {
     let rows = tx
         .query_typed(
-            &format!("{SELECT_DECISION} AND d.session_id = $1 ORDER BY d.decided_at DESC, d.id DESC"),
+            &format!(
+                "{SELECT_DECISION} AND d.session_id = $1 ORDER BY d.decided_at DESC, d.id DESC"
+            ),
             &[(&session_id, Type::UUID)],
         )
         .await?;
@@ -269,7 +275,9 @@ pub async fn desk(tx: &impl GenericClient, date: NaiveDate) -> Result<Vec<Affect
                 let kind = DecisionKind::parse(&kind_s)
                     .ok_or_else(|| Error::Data(format!("unknown decision kind `{kind_s}`")))?;
                 let sub_id: Option<Uuid> = r.try_get(23)?;
-                let sub_name = sub_id.map(|_| display_name(r.try_get(24).ok().flatten(), r.try_get(25).ok().flatten()));
+                let sub_name = sub_id.map(|_| {
+                    display_name(r.try_get(24).ok().flatten(), r.try_get(25).ok().flatten())
+                });
                 let end_cause_s: Option<String> = r.try_get(30)?;
                 Some(DecisionSummary {
                     id: did,
@@ -463,7 +471,10 @@ pub async fn options(tx: &impl GenericClient, session_id: Uuid) -> Result<Option
 }
 
 /// Takes or replaces a cover decision on a session (research R7–R11; FR-005–FR-011).
-pub async fn decide(req: &Request<'_>, inp: &DecideInput<'_>) -> std::result::Result<DecisionSummary, Refusal> {
+pub async fn decide(
+    req: &Request<'_>,
+    inp: &DecideInput<'_>,
+) -> std::result::Result<DecisionSummary, Refusal> {
     // 1. Load session, absence and school timing; lock session row to serialize concurrent decisions.
     let ctx_rows = req
         .tx
@@ -497,7 +508,11 @@ pub async fn decide(req: &Request<'_>, inp: &DecideInput<'_>) -> std::result::Re
     let tz_name: String = cr.try_get(10)?;
 
     if abs_status.as_deref() != Some("confirmed") {
-        return Err(if abs_status.is_none() { Refusal::NotFound } else { Refusal::AbsenceStatusInvalid });
+        return Err(if abs_status.is_none() {
+            Refusal::NotFound
+        } else {
+            Refusal::AbsenceStatusInvalid
+        });
     }
     let absent_staff_id = absent_staff_id.ok_or(Refusal::NotFound)?;
 
@@ -581,10 +596,20 @@ pub async fn decide(req: &Request<'_>, inp: &DecideInput<'_>) -> std::result::Re
     .map_err(Refusal::Invalid)?;
 
     // 4. Session cancel / reinstate transitions through 003's sessions module + real RegisterMarks.
-    let was_cancelled = current.as_ref().is_some_and(|d| d.kind == DecisionKind::Cancelled);
+    let was_cancelled = current
+        .as_ref()
+        .is_some_and(|d| d.kind == DecisionKind::Cancelled);
     if inp.kind == DecisionKind::Cancelled && !was_cancelled {
         let marks = RegisterMarks::new(&req.tx);
-        if let Err(e) = cancel_session(req, &marks, inp.session_id, CancelReason::TeacherAbsence, validated.note.as_deref()).await {
+        if let Err(e) = cancel_session(
+            req,
+            &marks,
+            inp.session_id,
+            CancelReason::TeacherAbsence,
+            validated.note.as_deref(),
+        )
+        .await
+        {
             return Err(match e {
                 TimetableRefusal::SessionHasMarks => Refusal::SessionHasMarks,
                 TimetableRefusal::SessionNotEditable => Refusal::SessionNotEditable,
@@ -593,7 +618,8 @@ pub async fn decide(req: &Request<'_>, inp: &DecideInput<'_>) -> std::result::Re
                 _ => Refusal::SessionNotEditable,
             });
         }
-    } else if inp.kind != DecisionKind::Cancelled && was_cancelled && session_status == "cancelled" {
+    } else if inp.kind != DecisionKind::Cancelled && was_cancelled && session_status == "cancelled"
+    {
         if let Err(e) = reinstate_session(req, inp.session_id, CancelReason::TeacherAbsence).await {
             return Err(match e {
                 TimetableRefusal::SessionNotEditable => Refusal::SessionNotEditable,
@@ -606,7 +632,10 @@ pub async fn decide(req: &Request<'_>, inp: &DecideInput<'_>) -> std::result::Re
 
     // 5. Supersede previous decision & end any previous assignment (revoking its cover grant).
     if let Some(prev_id) = current_id {
-        let revoke_reason = validated.change_reason.as_deref().unwrap_or("تغيير قرار التعويض");
+        let revoke_reason = validated
+            .change_reason
+            .as_deref()
+            .unwrap_or("تغيير قرار التعويض");
         let ended = req
             .tx
             .query_typed(
@@ -615,7 +644,10 @@ pub async fn decide(req: &Request<'_>, inp: &DecideInput<'_>) -> std::result::Re
                   WHERE school_id = (SELECT app.current_school_id()) \
                     AND session_id = $1 AND ended_at IS NULL \
                   RETURNING announcements_grant_id",
-                &[(&inp.session_id, Type::UUID), (&req.actor.membership_id, Type::UUID)],
+                &[
+                    (&inp.session_id, Type::UUID),
+                    (&req.actor.membership_id, Type::UUID),
+                ],
             )
             .await?;
         for row in ended {
@@ -658,7 +690,8 @@ pub async fn decide(req: &Request<'_>, inp: &DecideInput<'_>) -> std::result::Re
     if inp.kind == DecisionKind::Assigned {
         let sub_id = inp.substitute_staff_id.unwrap();
         let person_id = sub_person_id.unwrap();
-        let effective_window_end = window_end.unwrap_or_else(|| inp.now + chrono::Duration::days(2));
+        let effective_window_end =
+            window_end.unwrap_or_else(|| inp.now + chrono::Duration::days(2));
         // Half-open exclusive membership end date: `app.correction_window_end` is `(closing_day + 1) 00:00`
         // in school time, so its school-local date is the first day NOT covered.
         let membership_ends_on = match window_end_local_date {
@@ -727,7 +760,11 @@ pub async fn decide(req: &Request<'_>, inp: &DecideInput<'_>) -> std::result::Re
             announcements_grant_id = Some(grant.grant_id);
         }
 
-        let flags_text: Vec<&str> = validated.override_flags.iter().map(|f| f.as_str()).collect();
+        let flags_text: Vec<&str> = validated
+            .override_flags
+            .iter()
+            .map(|f| f.as_str())
+            .collect();
         req.tx
             .execute_typed(
                 "INSERT INTO cover_assignments \
@@ -751,7 +788,11 @@ pub async fn decide(req: &Request<'_>, inp: &DecideInput<'_>) -> std::result::Re
     }
 
     // 8. Audit + outbox.
-    let action = if is_change { actions::CHANGED } else { actions::DECIDED };
+    let action = if is_change {
+        actions::CHANGED
+    } else {
+        actions::DECIDED
+    };
     let mut ev = AuditEvent::new(action, "cover_decision", inp.decision_id)
         .change("session_id", Value::Null, json!(inp.session_id.to_string()))
         .change("kind", Value::Null, json!(kind_s));

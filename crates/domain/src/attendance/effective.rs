@@ -12,7 +12,10 @@ pub struct Correction {
 
 /// The mark in force: the correction with the highest sequence, else the submitted mark.
 pub fn effective_mark(submitted: Mark, corrections: &[Correction]) -> Mark {
-    corrections.iter().max_by_key(|c| c.seq).map_or(submitted, |c| c.to_mark)
+    corrections
+        .iter()
+        .max_by_key(|c| c.seq)
+        .map_or(submitted, |c| c.to_mark)
 }
 
 /// Whether a pupil counts as absent (SC-005): the register is submitted, the session is not cancelled or

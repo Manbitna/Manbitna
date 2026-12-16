@@ -31,8 +31,14 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(base, get(list))
         .route(&format!("{base}/{{guardianId}}"), get(read).patch(patch))
-        .route(&format!("{base}/{{guardianId}}/number"), axum::routing::post(number))
-        .route(&format!("{base}/{{guardianId}}/verify"), axum::routing::post(verify))
+        .route(
+            &format!("{base}/{{guardianId}}/number"),
+            axum::routing::post(number),
+        )
+        .route(
+            &format!("{base}/{{guardianId}}/verify"),
+            axum::routing::post(verify),
+        )
 }
 
 /// openapi `GuardianSummary`.
@@ -52,14 +58,19 @@ pub fn hit_json(hit: &db::search::GuardianHit, contact: bool, region: &str) -> V
     out
 }
 
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn list(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
     let bad = |field: &str| {
         let mut p = auth.problem(ProblemCode::ValidationFailed);
         p.translator = tr;
-        p.errors.insert(field.to_string(), tr.t("validation-choice-invalid"));
+        p.errors
+            .insert(field.to_string(), tr.t("validation-choice-invalid"));
         p
     };
     let cursor = match query.get("cursor").filter(|c| !c.is_empty()) {
@@ -67,8 +78,18 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         None => None,
     };
     let limit = limit_of(&query).ok_or_else(|| bad("limit"))?;
-    let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
-    let Some(GuardianPage { hits, next, contact }) = guardian_directory(&req, &q, cursor.as_ref(), limit).await.map_err(|e| auth.internal(e))? else {
+    let q = query
+        .get("q")
+        .map(|q| q.trim().to_string())
+        .unwrap_or_default();
+    let Some(GuardianPage {
+        hits,
+        next,
+        contact,
+    }) = guardian_directory(&req, &q, cursor.as_ref(), limit)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
         return Err(auth.problem(ProblemCode::Forbidden));
     };
     let region = req.actor.school.phone_region.as_str();
@@ -110,7 +131,10 @@ struct ApiVerify {
 }
 
 fn guardian_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<uuid::Uuid, Problem> {
-    params.get("guardianId").and_then(|p| uuid::Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params
+        .get("guardianId")
+        .and_then(|p| uuid::Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 fn stamp_json(s: &db::relationships::DeskStamp) -> Value {
@@ -171,15 +195,24 @@ pub fn guardian_detail_json(g: &crate::links::GuardianLoaded, region: &str) -> V
         let mut contact = serde_json::Map::new();
         if let Some(n) = &g.number {
             contact.insert("phone_e164".into(), json!(n.number_e164));
-            contact.insert("phone_display".into(), json!(domain::phone::display(&n.number_e164, region)));
-            contact.insert("phone_verified_at".into(), json!(n.verified_at.map(|t| t.to_rfc3339())));
+            contact.insert(
+                "phone_display".into(),
+                json!(domain::phone::display(&n.number_e164, region)),
+            );
+            contact.insert(
+                "phone_verified_at".into(),
+                json!(n.verified_at.map(|t| t.to_rfc3339())),
+            );
             out["phone_display"] = json!(domain::phone::display(&n.number_e164, region));
         }
         let verified = g.number.as_ref().is_some_and(|n| n.verified_at.is_some());
         contact.insert("phone_verified".into(), json!(verified));
         out["phone_verified"] = json!(verified);
         contact.insert("email".into(), json!(g.row.email));
-        contact.insert("contact_language".into(), json!(g.row.contact_language.as_str()));
+        contact.insert(
+            "contact_language".into(),
+            json!(g.row.contact_language.as_str()),
+        );
         out["contact"] = Value::Object(contact);
         out["other_guardians_on_number"] = json!(g
             .shared_with
@@ -189,30 +222,45 @@ pub fn guardian_detail_json(g: &crate::links::GuardianLoaded, region: &str) -> V
                 "name": crate::page::display_name(m.name_ar.as_deref(), m.name_latin.as_deref()),
             }))
             .collect::<Vec<_>>());
-        out["number_history"] = json!(g
-            .number_history
-            .iter()
-            .map(|n| json!({
-                "phone_masked": n.masked,
-                "starts_on": n.starts_on.to_string(),
-                "ends_on": n.ends_on.map(|d| d.to_string()),
-                "ended_reason": n.ended_reason,
-                "verified": n.verified,
-            }))
-            .collect::<Vec<_>>());
+        out["number_history"] = json!(
+            g.number_history
+                .iter()
+                .map(|n| json!({
+                    "phone_masked": n.masked,
+                    "starts_on": n.starts_on.to_string(),
+                    "ends_on": n.ends_on.map(|d| d.to_string()),
+                    "ended_reason": n.ended_reason,
+                    "verified": n.verified,
+                }))
+                .collect::<Vec<_>>()
+        );
     }
     out
 }
 
-async fn detail_of(auth: &Auth, req: &db::context::Request<'_>, guardian_id: uuid::Uuid) -> Result<Value, Problem> {
-    let Some(loaded) = crate::links::load_guardian(req, guardian_id).await.map_err(|e| auth.internal(e))? else {
+async fn detail_of(
+    auth: &Auth,
+    req: &db::context::Request<'_>,
+    guardian_id: uuid::Uuid,
+) -> Result<Value, Problem> {
+    let Some(loaded) = crate::links::load_guardian(req, guardian_id)
+        .await
+        .map_err(|e| auth.internal(e))?
+    else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    Ok(guardian_detail_json(&loaded, req.actor.school.phone_region.as_str()))
+    Ok(guardian_detail_json(
+        &loaded,
+        req.actor.school.phone_region.as_str(),
+    ))
 }
 
 /// `GET /guardians/{guardianId}`: director and administrator.
-async fn read(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn read(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let guardian_id = guardian_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -241,14 +289,20 @@ async fn patch(
     let tr = translator_for_actor(&req.actor);
     let b: ApiGuardianUpdate = read_json(&headers, &body)?;
     // `null` clears a Latin name or an email: any present key counts, whatever its value.
-    let text = |v: &Option<Value>| v.as_ref().map(|v| v.as_str().unwrap_or_default().to_string());
+    let text = |v: &Option<Value>| {
+        v.as_ref()
+            .map(|v| v.as_str().unwrap_or_default().to_string())
+    };
     let input = crate::links::GuardianInput {
         name_ar: b.name_ar,
         name_latin: text(&b.name_latin),
         email: text(&b.email),
         contact_language: b.contact_language,
     };
-    match crate::links::update_guardian(&req, guardian_id, &input).await.map_err(|e| auth.internal(e))? {
+    match crate::links::update_guardian(&req, guardian_id, &input)
+        .await
+        .map_err(|e| auth.internal(e))?
+    {
         crate::links::GuardianUpdateOutcome::Saved(_) => {
             let detail = detail_of(&auth, &req, guardian_id).await?;
             req.commit().await.map_err(|e| auth.internal(e))?;
@@ -280,10 +334,20 @@ async fn number(
     }
     let tr = translator_for_actor(&req.actor);
     let b: ApiNumberChange = read_json(&headers, &body)?;
-    let shared = b.confirmations.and_then(|c| c.shared_phone).unwrap_or(false);
-    let outcome = crate::links::change_number(&req, guardian_id, &b.phone.unwrap_or_default(), &b.reason.unwrap_or_default(), shared, (config.now_ms)())
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let shared = b
+        .confirmations
+        .and_then(|c| c.shared_phone)
+        .unwrap_or(false);
+    let outcome = crate::links::change_number(
+        &req,
+        guardian_id,
+        &b.phone.unwrap_or_default(),
+        &b.reason.unwrap_or_default(),
+        shared,
+        (config.now_ms)(),
+    )
+    .await
+    .map_err(|e| auth.internal(e))?;
     use crate::links::NumberOutcome as N;
     match outcome {
         N::Changed | N::Unchanged => {
@@ -301,7 +365,10 @@ async fn number(
             Err(invalid(&auth, tr, &errors))
         }
         N::Conflict(matches) => {
-            let findings = db::students::Findings { duplicates: Vec::new(), phones: matches };
+            let findings = db::students::Findings {
+                duplicates: Vec::new(),
+                phones: matches,
+            };
             Ok(conflict_response(tr, &findings, &req.actor))
         }
     }
@@ -325,8 +392,15 @@ async fn verify(
     }
     let tr = translator_for_actor(&req.actor);
     let b: ApiVerify = read_json(&headers, &body)?;
-    let input = crate::links::VerifyInput { document: b.document.unwrap_or_default(), verify_number: b.verify_number, student_ids: b.student_ids };
-    match crate::links::verify(&req, guardian_id, &input).await.map_err(|e| auth.internal(e))? {
+    let input = crate::links::VerifyInput {
+        document: b.document.unwrap_or_default(),
+        verify_number: b.verify_number,
+        student_ids: b.student_ids,
+    };
+    match crate::links::verify(&req, guardian_id, &input)
+        .await
+        .map_err(|e| auth.internal(e))?
+    {
         crate::links::VerifyOutcome::Verified(_) => {
             let detail = detail_of(&auth, &req, guardian_id).await?;
             req.commit().await.map_err(|e| auth.internal(e))?;
