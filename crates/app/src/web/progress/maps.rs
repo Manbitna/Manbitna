@@ -290,6 +290,7 @@ struct Passage {
 struct Assignment {
     line: String,
     done: String,
+    meter: (u32, u32),
     id: Uuid,
     remaining: bool,
     prefix: String,
@@ -629,6 +630,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
                 .map(|(i, e)| Assignment {
                     line: format!("{} · {} · {}", fmt.date(e.lesson.taught_on), tr.t(&format!("progress-kind-{}", e.lesson.kind.as_str())), passage_text(tr, &fmt, e.lesson.passage)),
                     done: tr.t_args("progress-repeat-value", &Args::new().str("done", digits(e.done)).str("target", digits(e.lesson.target))),
+                    meter: (e.done, e.lesson.target),
                     id: e.root_id,
                     remaining: can_record && e.done < e.lesson.target,
                     prefix: format!("a{i}-"),

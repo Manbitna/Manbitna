@@ -87,10 +87,10 @@
 .progress-rows .progress-text { flex: 1; color: var(--mb-fg); line-height: 1.5; overflow-wrap: anywhere; }
 .progress-rows .progress-word { display: grid; justify-items: center; flex: none; max-inline-size: 40%; margin: 0; font-size: var(--mb-caption-size); text-align: center; }
 .progress-rows [data-state="revision"] { color: color-mix(in srgb, var(--mb-late), var(--mb-fg) 30%); }
-.progress-rows progress { appearance: none; inline-size: 3.75rem; block-size: 5px; border: 0; border-radius: var(--mb-radius-pill); background-color: var(--mb-sunken); overflow: hidden; }
-.progress-rows progress::-webkit-progress-bar { background-color: var(--mb-sunken); }
-.progress-rows progress::-webkit-progress-value { background-color: var(--mb-late); }
-.progress-rows progress::-moz-progress-bar { background-color: var(--mb-late); }
+.progress-rows progress, .progress-assignment progress { appearance: none; inline-size: 3.75rem; block-size: 5px; border: 0; border-radius: var(--mb-radius-pill); background-color: var(--mb-sunken); overflow: hidden; }
+.progress-rows progress::-webkit-progress-bar, .progress-assignment progress::-webkit-progress-bar { background-color: var(--mb-sunken); }
+.progress-rows progress::-webkit-progress-value, .progress-assignment progress::-webkit-progress-value { background-color: var(--mb-late); }
+.progress-rows progress::-moz-progress-bar, .progress-assignment progress::-moz-progress-bar { background-color: var(--mb-late); }
 .progress-rows [data-state="complete"] progress::-webkit-progress-value { background-color: var(--mb-present); }
 .progress-rows [data-state="complete"] progress::-moz-progress-bar { background-color: var(--mb-present); }
 .progress-division { margin-block: var(--mb-space-4); }
@@ -124,14 +124,14 @@
 @media (prefers-reduced-motion: no-preference) { .progress-sector .tile { transition: fill var(--mb-dur-fast); } }
 
 /* The unit chooser is a centred dialog of cards, not a side sheet (design/mockups/029). */
-dialog.sheet#unit-picker { position: fixed; inset: 0; margin: auto; inline-size: calc(100% - 2 * var(--mb-space-4)); max-inline-size: 32rem; block-size: max-content; max-block-size: calc(100dvh - 2 * var(--mb-space-4)); border-radius: var(--mb-radius-panel); }
-#unit-picker .sheet-handle { display: none; }
-#unit-picker .sheet-body { flex: 0 1 auto; }
+dialog.sheet:is(#unit-picker, #passage) { position: fixed; inset: 0; margin: auto; inline-size: calc(100% - 2 * var(--mb-space-4)); max-inline-size: 32rem; block-size: max-content; max-block-size: calc(100dvh - 2 * var(--mb-space-4)); border-radius: var(--mb-radius-panel); }
+#passage .sheet-handle, #unit-picker .sheet-handle { display: none; }
+#passage .sheet-body, #unit-picker .sheet-body { flex: 0 1 auto; }
 #unit-picker .sheet-body > .progress-picker { display: flex; flex: none; min-block-size: 0; gap: var(--mb-space-3); }
 .progress-picker > * { flex: none; }
 /* Flush with the foot of the scrolling body, so nothing shows under the button. */
 #unit-picker .sheet-actions { inset-block-end: calc(-1 * var(--mb-space-4)); }
-#unit-picker .sheet-head { padding-block-start: var(--mb-space-3); }
+#passage .sheet-head, #unit-picker .sheet-head { padding-block-start: var(--mb-space-3); }
 .progress-picker fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .progress-picker legend { margin-block-end: var(--mb-space-2); font-weight: 700; }
 .progress-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mb-space-2); }
@@ -148,3 +148,15 @@ dialog.sheet#unit-picker { position: fixed; inset: 0; margin: auto; inline-size:
 @media (max-width: 420px) {
   .progress-choices[data-divisions] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* One passage, in the same centred dialog (design/mockups/029). */
+#passage .sheet-body > .progress-passage { flex: none; min-block-size: 0; gap: var(--mb-space-3); }
+.progress-passage > * { flex: none; }
+.progress-facts li, .progress-assignment { padding-block: var(--mb-space-2); border-block-start: var(--mb-hair) solid var(--mb-line); }
+.progress-assignment progress { inline-size: 100%; }
+.progress-other { text-align: center; }
+
+/* The period between the arrows that move it. */
+.progress-period { display: flex; justify-content: center; align-items: center; gap: var(--mb-space-4); }
+.progress-period h2 { min-inline-size: 10rem; text-align: center; }
+span.progress-step { opacity: 0.35; }

@@ -11,14 +11,20 @@
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
 <div class="progress-map" data-map="{% if repetition %}repetition{% else %}memorization{% endif %}">
 <div class="progress-controls">
-  {% if repetition %}{% include "progress/_period.html" %}{% endif %}
+  {% if repetition %}{{ nav::tabs(tr.t("progress-period-label"), period.tabs) }}{% endif %}
   <div class="progress-unit">
     <a class="progress-unit-button" href="{{ picker.open_href }}">{% call actions::sym("book-open") %}{% endcall %} <span><span class="visually-hidden">{{ change_label }} · </span><b>{{ unit_label }}</b></span></a>
   </div>
 </div>
 {{ nav::tabs(tr.t("progress-destinations"), tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
-{% if repetition %}<h2 class="t-heading">{% if period.label.is_empty() %}{{ tr.t("progress-no-period") }}{% else %}{{ period.label }}{% endif %}</h2>{% endif %}
+{% if repetition %}
+<div class="progress-period">
+  {% if period.earlier.is_empty() %}<span class="progress-step" aria-hidden="true"></span>{% else %}<a class="progress-step" href="{{ period.earlier }}" aria-label="{{ tr.t("progress-period-earlier") }}">{% call actions::sym("chevron-left", "sm") %}{% endcall %}</a>{% endif %}
+  <h2 class="t-heading">{% if period.label.is_empty() %}{{ tr.t("progress-no-period") }}{% else %}{{ period.label }}{% endif %}</h2>
+  {% if period.later.is_empty() %}<span class="progress-step" aria-hidden="true"></span>{% else %}<a class="progress-step" href="{{ period.later }}" aria-label="{{ tr.t("progress-period-later") }}">{% call actions::sym("chevron-right", "sm") %}{% endcall %}</a>{% endif %}
+</div>
+{% endif %}
 {% if let Some(p) = preview %}
 <section class="card stack" aria-labelledby="preview-h">
   <h2 class="t-heading" id="preview-h">{{ tr.t("progress-preview") }}: {{ p.title }}</h2>
@@ -203,13 +209,14 @@
 {% endcall %}
 {% else if let Some(s) = sheet %}
 {% call fb::sheet("passage", s.title, tr.t("action-close"), "action", true, s.close_href) %}
-  <div class="stack">
-    <p>{{ s.range }}</p>
+  <div class="stack progress-passage">
+    <p class="t-small">{{ s.range }}</p>
     <p><span class="progress-state" data-state="{{ s.mark.state }}" aria-hidden="true">{{ s.mark.glyph }}</span> {{ s.mark.label }}</p>
-    {% for f in s.facts %}<p>{{ f }}</p>{% endfor %}
+    {% if !s.facts.is_empty() %}<ul class="progress-facts">{% for f in s.facts %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
     {% for a in s.assignments %}
-    <div class="stack">
+    <div class="stack progress-assignment">
       <p>{{ a.line }}</p>
+      <progress max="{{ a.meter.1 }}" value="{{ a.meter.0 }}" aria-hidden="true"></progress>
       <p><bdi>{{ a.done }}</bdi></p>
       {% if a.remaining %}
       <form method="post" action="{{ practice_action }}" class="stack" novalidate>
@@ -220,13 +227,13 @@
         <input type="hidden" name="period" value="{{ period_kind }}">
         <input type="hidden" name="on" value="{{ period_on }}">
         {% call inputs::field("count", tr.t("progress-count"), "number", "", "", "", true, false, false, "", "", "off", false, a.prefix) %}{% endcall %}
-        <div>{% call actions::button(tr.t("progress-add-practice"), "primary", "submit") %}{% endcall %}</div>
+        {% call actions::button(tr.t("progress-add-practice"), "primary", "submit") %}{% endcall %}
       </form>
       {% endif %}
     </div>
     {% endfor %}
-    {% if !s.record_href.is_empty() %}<p><a class="btn" data-variant="primary" href="{{ s.record_href }}">{{ tr.t("progress-add") }}</a></p>{% endif %}
-    <p><a class="link" href="{{ s.other_href }}">{{ s.other_label }}</a></p>
+    {% if !s.record_href.is_empty() %}<a class="btn" data-variant="primary" href="{{ s.record_href }}">{{ tr.t("progress-add") }}</a>{% endif %}
+    <p class="progress-other"><a class="link" href="{{ s.other_href }}">{{ s.other_label }}</a></p>
   </div>
 {% endcall %}
 {% endif %}
