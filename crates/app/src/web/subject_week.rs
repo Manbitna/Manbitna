@@ -110,6 +110,7 @@ pub struct GroupWeekRow {
 
 pub struct GroupLesson {
     pub time: String,
+    pub group: String,
     pub room: String,
     pub room_href: Option<String>,
     pub teacher: String,
@@ -315,7 +316,7 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, query
             _ => String::new(),
         };
         let subtitle = if !subtitle.is_empty() { subtitle } else if year.is_empty() { teacher } else if teacher.is_empty() { year } else { format!("{teacher} · {year}") };
-        (subtitle, vec![HeaderAction { href: back_href, icon: "arrow-right".into(), label: tr.t("groups-back-to-group") }], String::new())
+        (subtitle, vec![HeaderAction { href: back_href, icon: "arrow-left".into(), label: tr.t("groups-back-to-group") }], String::new())
     } else {
         (subtitle, Vec::new(), back_href)
     };
@@ -327,7 +328,7 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, query
         let days = order.iter().zip(&dates).enumerate().map(|(i, (d, date))| OverviewDay {
             weekday: *d,
             name: day_name(tr, *d),
-            date: fmt.date(*date),
+            date: fmt.day_month(*date),
             reason: calendar.get(i).map(|c| c.exceptions.iter().map(|e| e.name.clone()).collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
             is_today: *date == w.today,
         }).collect();
@@ -339,6 +340,7 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, query
                 let link_of = |n: Option<&Name>| match n { Some(Name::Link(h)) => Some(h.clone()), _ => None };
                 GroupLesson {
                     time: span(&fmt, v.start, v.end),
+                    group: v.group_label.clone(),
                     room: v.room_name.clone().unwrap_or_default(),
                     room_href: link_of(cell.subjects.as_ref().map(|l| &l.room)),
                     teacher: v.teacher_name.clone().unwrap_or_default(),

@@ -2,6 +2,7 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% block page %}
+<div class="of-page">
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
 {{ nav::tabs(tr.t("inbox-title"), tabs) }}
 {% if office %}
@@ -75,4 +76,5 @@
 {% endif %}
 {% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
 {% include "inbox/_settings.html" %}
+</div>
 {% endblock %}

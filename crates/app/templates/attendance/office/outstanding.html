@@ -38,7 +38,7 @@
     <tbody>
     {% for item in items %}
     <tr id="row-{{ item.session_id }}" data-testid="outstanding-row" data-overdue="true">
-      <td data-label="{{ tr.t("ui-col-group") }}"><span class="of-launch"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg><a class="of-link" data-testid="outstanding-open" href="{{ item.register_href }}"><bdi>{{ item.group_label }}</bdi></a></span></td>
+      <td data-label="{{ tr.t("ui-col-group") }}"><span class="of-launch"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg><a class="of-link" data-testid="outstanding-open" href="{{ item.register_href }}"><bdi>{{ item.group_label }}</bdi></a></span></td>
       <td data-label="{{ tr.t("ui-col-teacher") }}">{% if let Some(href) = item.teacher_href %}<a class="link" href="{{ href }}"><bdi>{{ item.teacher_name }}</bdi></a>{% else %}<bdi>{{ item.teacher_name }}</bdi>{% endif %}{% if item.cover %} {{ content::status("neutral", tr.t("cover-badge"), "users") }}{% endif %}</td>
       <td data-label="{{ tr.t("ui-col-date") }}">{{ item.date_label }}</td>
       <td data-label="{{ tr.t("ui-col-time") }}"><bdi dir="ltr">{{ item.time_label }}</bdi></td>

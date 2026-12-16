@@ -15,7 +15,7 @@
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, no_actions, "", "") }}
-<a class="of-back" data-testid="return-link" href="{{ back_href }}"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-right"/></svg><span>{{ tr.t("action-back") }}</span></a>
+<a class="of-back" data-testid="return-link" href="{{ back_href }}"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg><span>{{ tr.t("action-back") }}</span></a>
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
 {% if let Some(r) = session %}

@@ -111,7 +111,7 @@
 {% macro quick_tasks(title, items) %}
 <section class="of-panel" data-block="quick-tasks" aria-labelledby="home-quick">
   <div class="of-panel-head"><h2 class="of-title" id="home-quick">{{ title }}</h2></div>
-  {% for q in items %}<a class="of-short" data-testid="quick-task" href="{{ q.href }}"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ q.icon }}"/></svg></span><span class="of-short-text"><b>{{ q.label }}</b><small>{{ q.hint }}</small></span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg></a>{% endfor %}
+  {% for q in items %}<a class="of-short" data-testid="quick-task" href="{{ q.href }}"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ q.icon }}"/></svg></span><span class="of-short-text"><b>{{ q.label }}</b><small>{{ q.hint }}</small></span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></a>{% endfor %}
 </section>
 {% endmacro %}
 
@@ -127,10 +127,10 @@
 {# Today's sessions on the office home (027 view 1): time, the group as a link, the teacher, and a hint. #}
 {% macro day_panel(title, p, col_time, col_group, col_teacher) %}
 <section class="of-panel" data-block="timeline" aria-labelledby="home-timeline">
-  <div class="of-panel-head"><h2 class="of-title" id="home-timeline">{{ title }}</h2><a class="of-more" id="home-timeline-more" aria-labelledby="home-timeline-more home-timeline" href="{{ p.href }}">{{ p.more_label }}<svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg></a></div>
+  <div class="of-panel-head"><h2 class="of-title" id="home-timeline">{{ title }}</h2><a class="of-more" id="home-timeline-more" aria-labelledby="home-timeline-more home-timeline" href="{{ p.href }}">{{ p.more_label }}<svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></a></div>
   {% if p.rows.is_empty() %}<p class="of-pad">{{ p.empty }}</p>{% else %}
   <div class="of-scroll"><table class="of-table"><thead><tr><th scope="col">{{ col_time }}</th><th scope="col">{{ col_group }}</th><th scope="col">{{ col_teacher }}</th></tr></thead><tbody>
-    {% for r in p.rows %}<tr data-testid="home-session"><td data-label="{{ col_time }}"><bdi>{{ r.time }}</bdi></td><td data-label="{{ col_group }}"><span class="of-launch"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg><a class="of-link" data-testid="timeline-session" href="{{ r.href }}">{{ r.group }}</a></span></td><td data-label="{{ col_teacher }}">{{ r.teacher }}</td></tr>{% endfor %}
+    {% for r in p.rows %}<tr data-testid="home-session"><td data-label="{{ col_time }}"><bdi>{{ r.time }}</bdi></td><td data-label="{{ col_group }}"><span class="of-launch"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg><a class="of-link" data-testid="timeline-session" href="{{ r.href }}">{{ r.group }}</a></span></td><td data-label="{{ col_teacher }}">{{ r.teacher }}</td></tr>{% endfor %}
   </tbody></table></div>
   <p class="of-foot"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg>{{ p.hint }}</p>
   {% endif %}

@@ -7,7 +7,7 @@
   {% if years.is_empty() %}{{ fb::empty(tr.t("sched-empty-years"), "", "", "", "calendar-days") }}{% endif %}
   {% for y in years %}
   <article class="of-panel stack" data-testid="year">
-    <header class="of-year-head">
+    <header class="of-year-head of-pad">
       <div>
         <h3 class="t-title">{{ y.label }} <span class="t-small">{{ y.state_label }}</span></h3>
         <p class="t-small sched-range">{{ y.range }}</p>

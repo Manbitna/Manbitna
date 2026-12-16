@@ -13,9 +13,9 @@
   <div class="of-panel-head">
     <p class="t-heading" data-testid="week-label"><bdi>{{ gw.range }}</bdi></p>
     <nav class="of-actions" aria-label="{{ tr.t("schedule-week-nav") }}" data-testid="week-nav">
-      <a class="btn" data-variant="secondary" href="{{ gw.nav.previous }}" data-testid="week-prev"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-right"/></svg><span class="btn-label">{{ tr.t("schedule-week-prev-label") }}</span></a>
+      <a class="btn" data-variant="secondary" href="{{ gw.nav.previous }}" data-testid="week-prev"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg><span class="btn-label">{{ tr.t("schedule-week-prev-label") }}</span></a>
       <a class="btn" data-variant="secondary" href="{{ gw.nav.current }}" data-testid="week-current">{{ tr.t("schedule-week-this-label") }}</a>
-      <a class="btn" data-variant="secondary" href="{{ gw.nav.next }}" data-testid="week-next"><span class="btn-label">{{ tr.t("schedule-week-next-label") }}</span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>
+      <a class="btn" data-variant="secondary" href="{{ gw.nav.next }}" data-testid="week-next"><span class="btn-label">{{ tr.t("schedule-week-next-label") }}</span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-right"/></svg></a>
     </nav>
   </div>
   {% if inactive %}<p class="t-small of-pad" data-testid="subject-week-inactive">{{ tr.t("subject-week-inactive") }}</p>{% endif %}
@@ -24,7 +24,7 @@
     <tbody>
     {% for r in gw.rows %}
     <tr><th scope="row"><bdi>{{ r.time }}</bdi></th>
-      {% for cell in r.cells %}<td data-weekday="{{ gw.days[loop.index0].weekday }}">{% for l in cell %}<div class="of-lesson" data-testid="session-row"{% if l.cancelled %} data-cancelled{% endif %}>{% if l.href.is_empty() %}<strong><bdi>{{ l.time }}</bdi></strong>{% else %}<a href="{{ l.href }}"><strong><bdi>{{ l.time }}</bdi></strong></a>{% endif %}{% if !l.teacher.is_empty() %}<small>{% if let Some(h) = l.teacher_href %}<a data-testid="subject-link" href="{{ h }}">{{ l.teacher }}</a>{% else %}{{ l.teacher }}{% endif %}</small>{% endif %}{% if !l.room.is_empty() %}<small>{% if let Some(h) = l.room_href %}<a data-testid="subject-link" href="{{ h }}">{{ l.room }}</a>{% else %}{{ l.room }}{% endif %}</small>{% endif %}</div>{% endfor %}</td>{% endfor %}
+      {% for cell in r.cells %}<td data-weekday="{{ gw.days[loop.index0].weekday }}">{% if cell.is_empty() %}{{ tr.t("ui-empty-cell") }}{% endif %}{% for l in cell %}<div class="of-lesson" data-testid="session-row"{% if l.cancelled %} data-cancelled{% endif %}>{% if l.href.is_empty() %}<strong>{{ l.group }}</strong>{% else %}<a href="{{ l.href }}"><strong>{{ l.group }}</strong></a>{% endif %}<bdi>{{ l.time }}</bdi>{% if !l.teacher.is_empty() %}<small>{% if let Some(h) = l.teacher_href %}<a data-testid="subject-link" href="{{ h }}">{{ l.teacher }}</a>{% else %}{{ l.teacher }}{% endif %}</small>{% endif %}{% if !l.room.is_empty() %}<small>{% if let Some(h) = l.room_href %}<a data-testid="subject-link" href="{{ h }}">{{ l.room }}</a>{% else %}{{ l.room }}{% endif %}</small>{% endif %}</div>{% endfor %}</td>{% endfor %}
     </tr>
     {% endfor %}
     </tbody>
