@@ -443,7 +443,7 @@ optional.
   - Sticky header.
   - Horizontal scroll inside its container on narrow screens.
   - Below 600 px, the same data renders as list rows (#22) instead (FR-028).
-- **States**: row `hover`, `selected` (`main_tint`); `loading` (skeleton rows); `empty` (#37).
+- **States**: row `hover` only when the row itself is actionable (a cell's link keeps its own hover), `selected` (`main_tint`); `loading` (skeleton rows); `empty` (#37).
 - **Web**: `ui::table(columns, rows, sort?)`. **Android**: phones use `MbListRow`; tablets use `MbTable` (read-only in the pilot).
 
 ### 32. Printable document · مستند للطباعة

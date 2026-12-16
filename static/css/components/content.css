@@ -603,12 +603,6 @@ th[aria-sort="descending"] .th-sort {
   accent-color: var(--mb-main);
 }
 
-@media (hover: hover) {
-  .table tbody tr:hover td {
-    background-color: var(--mb-sunken);
-  }
-}
-
 .table tbody tr[data-selected="true"] td {
   background-color: var(--mb-main-tint);
 }

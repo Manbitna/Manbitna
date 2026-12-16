@@ -436,3 +436,4 @@ block-size:10px}
 .of-group-side{display:grid;gap:var(--office-gap);align-content:start}
 #roster>p{padding-inline:var(--mb-space-4)}
 .of-lesson a{color:inherit;text-decoration:none}
+a.of-lesson:hover,.of-lesson:has(a:hover){border-color:var(--mb-main)}
