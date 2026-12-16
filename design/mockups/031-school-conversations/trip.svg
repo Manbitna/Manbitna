@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 170">
+<defs>
+<g id="tree"><path fill="#397562" d="M0 0Q-19 0-13-34Q0-101 13-34Q19 0 0 0"/><path stroke="#204c45" stroke-width="3" d="M0 10v-51m0 29-8-10m8-3 6-7"/></g>
+<g id="wheel"><circle r="12" fill="#163f3c"/><circle r="5" fill="#faf2d7"/></g>
+</defs>
+<circle fill="#ffd47a" cx="153" cy="64" r="42"/>
+<path fill="none" stroke="#35695a" stroke-linecap="round" stroke-width="2" d="M216 39q6-2 10 4 2-7 9-7m8 18q5-2 8 3 2-6 7-6M75 26q6-1 10 4 2-6 9-7"/>
+<path fill="#bad5b0" d="M0 79Q41 44 112 90T246 84Q285 63 333 125L0 160Z"/>
+<path fill="#7fae80" d="M0 101Q75 53 187 107T360 170H0"/>
+<use href="#tree" transform="translate(42 116) scale(1.46)"/><use href="#tree" x="75" y="106"/><use href="#tree" x="245" y="122"/><use href="#tree" transform="translate(272 128) scale(.7)"/>
+<path fill="#225d50" d="M0 107Q59 118 139 115T330 170H0"/>
+<path fill="#afcd89" d="M0 147Q151 110 341 170H0"/>
+<g transform="translate(83 69)">
+<path fill="#f3ab38" d="M0 53V12Q0 0 12 0H120Q130 0 133 12L140 33V52Q140 58 134 58H5Q0 58 0 53"/>
+<path fill="#ffe397" d="M2 6Q4 0 12 0H120Q128 0 130 6Z"/>
+<path fill="#164b47" d="M0 38h140v4H0m7-31h19v20H7zm24 0h19v20H31zm24 0h19v20H55zm24 0h19v20H79zm24 0h12v40h-12zm17 0h12l7 20h-19z"/>
+<path stroke="#659390" stroke-width="4" d="M11 26l9-10m15 10 9-10m15 10 9-10m15 10 9-10"/>
+<rect x="131" y="44" width="10" height="6" rx="3" fill="#fff9cd"/>
+<use href="#wheel" x="24" y="57"/><use href="#wheel" x="116" y="57"/>
+</g>
+<path fill="#38785a" d="M0 138Q12 113 32 141Q50 112 73 148Q112 148 124 170H0"/>
+<path fill="#f7c758" d="M17 161q-10-19 6-5 8-20 7 0 17-11 5 5M59 149q-9-15 5-6 9-12 5 3 12-4 3 5"/>
+</svg>

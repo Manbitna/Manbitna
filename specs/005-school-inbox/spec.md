@@ -256,8 +256,9 @@ group B; verify only the first sees it.
   administrator MAY open one only when needed, after recording a reason; the reason, who opened it
   and when MUST be shown to the participants in the thread and written to the audit trail.
 - **FR-015**: Office threads MUST be assignable to a named staff member and marked open or resolved.
-- **FR-016**: Other families MUST never see replies, participants' contact details or recipient
-  lists.
+- **FR-016**: Other families MUST never see private replies, participants' contact details or
+  recipient lists. Only a separate, deliberately published discussion post may be shared under
+  [031 FR-001–003](../031-school-conversations/spec.md). Existing replies always stay private.
 - **FR-017**: Students MAY ask staff questions only if enabled by the school for their age group;
   student-to-student messaging MUST NOT be offered.
 
@@ -365,8 +366,8 @@ error and inbox copy before release.
 - Notices are text; attachments (images, PDFs) are out of scope for the first release.
 - SMS is a later option. The pilot uses the in-app inbox, push, opt-in email fallback and office
   phone calls.
-- Moderated class discussions are deferred until teachers identify a need; personal matters stay in
-  private threads.
+- The [031 proposal](../031-school-conversations/spec.md) covers opt-in moderated adult
+  discussions. Personal matters stay in private threads.
 - One downloadable Manbitna parent app serves all schools; the invitation opens the right branded
   workspace (feature 001).
 - Default policy: students cannot start questions; schools can enable it per age group.
