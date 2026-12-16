@@ -46,6 +46,42 @@ pub fn settings(r: &Rows, ids: &mut Ids) -> Vec<Setting> {
         .collect()
 }
 
+/// What a teacher tells a family for the current term (029 FR-028).
+pub struct Note {
+    pub id: Uuid,
+    pub student: Uuid,
+    pub term: Uuid,
+    pub feedback: &'static str,
+    pub home_activity: &'static str,
+    pub actor: Uuid,
+}
+
+/// The school's absence deduction and the notes of the pupils the guardian and student personas see.
+#[derive(Default)]
+pub struct Report {
+    /// The id of the settings row, and the points.
+    pub deduction: Option<(Uuid, i16)>,
+    pub notes: Vec<Note>,
+}
+
+pub fn report(r: &Rows, ids: &mut Ids) -> Report {
+    let texts = [
+        ("تحسّن في ربط الآيات، وتبقى مراجعة الأحكام عند الوقف.", "استمعوا معه إلى الصفحة المحفوظة مرّة قبل النوم."),
+        ("مواظبة طيّبة وحفظ ثابت.", "اطلبوا منها تسميع السورة على أحد أفراد الأسرة."),
+    ];
+    let term = r.terms.iter().find(|t| t.range.0 <= ANCHOR && ANCHOR < t.range.1).map(|t| t.id);
+    let mut seen = std::collections::HashSet::new();
+    let notes = term.map_or_else(Vec::new, |term| {
+        r.progress
+            .iter()
+            .filter(|l| seen.insert(l.student))
+            .zip(texts)
+            .map(|(l, (feedback, home_activity))| Note { id: ids.id(), student: l.student, term, feedback, home_activity, actor: l.actor })
+            .collect()
+    });
+    Report { deduction: Some((ids.id(), 2)), notes }
+}
+
 /// Whether every mark recorded for the pupil that day is an absence (spec: no recitation then).
 fn missed(r: &Rows, student: Uuid, days_before: i64) -> bool {
     let date = ANCHOR - chrono::Duration::days(days_before);
@@ -142,6 +178,22 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             "INSERT INTO public.progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id, recorded_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7::text::timestamptz)",
             &[&SCHOOL, &s.id, &s.student, &unit, &size, &s.actor, &ts(ANCHOR - chrono::Duration::days(30), "10:00:00")],
+        )
+        .await?;
+    }
+    if let Some((id, points)) = r.progress_report.deduction {
+        tx.execute(
+            "INSERT INTO public.progress_settings (school_id, id, deduction, actor_membership_id, recorded_at) \
+             VALUES ($1, $2, $3, $4, $5::text::timestamptz)",
+            &[&SCHOOL, &id, &points, &r.director, &ts(ANCHOR - chrono::Duration::days(60), "10:00:00")],
+        )
+        .await?;
+    }
+    for n in &r.progress_report.notes {
+        tx.execute(
+            "INSERT INTO public.progress_notes (school_id, id, student_id, term_id, feedback, home_activity, actor_membership_id, recorded_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8::text::timestamptz)",
+            &[&SCHOOL, &n.id, &n.student, &n.term, &n.feedback, &n.home_activity, &n.actor, &ts(ANCHOR - chrono::Duration::days(2), "10:00:00")],
         )
         .await?;
     }

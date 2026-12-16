@@ -258,3 +258,50 @@ async fn the_learning_unit_is_set_by_staff_audited_and_kept_in_its_school() {
         assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_deduction_and_the_notes_are_append_only_and_stay_in_their_school() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut app = db.app().await;
+    let director = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    assert_eq!(progress::deduction(&director.tx).await.unwrap(), 1, "a school with no row deducts one point");
+    progress::set_deduction(&director, new_id(), 3).await.unwrap();
+    // The same value again writes nothing.
+    progress::set_deduction(&director, new_id(), 3).await.unwrap();
+    assert_eq!(progress::deduction(&director.tx).await.unwrap(), 3);
+    director.commit().await.unwrap();
+
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let term = db::calendar::terms::list(&teacher.tx).await.unwrap().remove(0).id;
+    let note = |feedback: &str| progress::Note { feedback: feedback.into(), home_activity: String::new() };
+    progress::write_note(&teacher, new_id(), PUPIL, term, &note("أولى")).await.unwrap();
+    progress::write_note(&teacher, new_id(), PUPIL, term, &note("ثانية")).await.unwrap();
+    assert_eq!(progress::note(&teacher.tx, PUPIL, &[term]).await.unwrap(), Some(note("ثانية")));
+    teacher.commit().await.unwrap();
+
+    let rows: i64 = db.owner.query_one("SELECT count(*) FROM progress_notes", &[]).await.unwrap().get(0);
+    assert_eq!(rows, 2, "the earlier note stays");
+    let audited: i64 =
+        db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'progress_settings.changed'", &[]).await.unwrap().get(0);
+    assert_eq!(audited, 1);
+
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert_eq!(progress::deduction(&nour.tx).await.unwrap(), 1);
+    assert_eq!(progress::note(&nour.tx, PUPIL, &[term]).await.unwrap(), None);
+    assert!(progress::write_note(&nour, new_id(), PUPIL, term, &note("خطأ")).await.is_err(), "Sidr's pupil is not Nour's");
+    drop(nour);
+
+    for statement in [
+        "UPDATE progress_settings SET deduction = 0",
+        "DELETE FROM progress_settings",
+        "UPDATE progress_notes SET feedback = 'x'",
+        "DELETE FROM progress_notes",
+    ] {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let error = request.tx.batch_execute(statement).await.expect_err(statement);
+        assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
+    }
+}
