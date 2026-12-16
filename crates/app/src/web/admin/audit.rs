@@ -22,6 +22,7 @@ use i18n::{Args, Translator};
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::url_encode;
@@ -29,7 +30,6 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::memberships::parse_day;
 use crate::page::{Shell, display_name, layout_for_actor, may, translator_for_actor};
-use crate::school_host::school_path;
 use crate::ui::{Cell, Column, HeaderAction, TableRow};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::admin::people::date_cfg;
@@ -80,11 +80,7 @@ struct AuditPage {
 pub(crate) fn action_text(tr: Translator, action: &str) -> String {
     let key = format!("audit-action-{}", action.replace(['.', '_'], "-"));
     let text = tr.t(&key);
-    if text == key {
-        action.to_string()
-    } else {
-        text
-    }
+    if text == key { action.to_string() } else { text }
 }
 
 fn actor_text(tr: Translator, row: &AuditRow) -> String {
@@ -92,15 +88,8 @@ fn actor_text(tr: Translator, row: &AuditRow) -> String {
         "operator" => tr.t("audit-actor-operator"),
         "system" => tr.t("audit-actor-system"),
         _ => {
-            let name = display_name(
-                row.actor_name_ar.as_deref(),
-                row.actor_name_latin.as_deref(),
-            );
-            if name.is_empty() {
-                tr.t("audit-actor-unknown")
-            } else {
-                name
-            }
+            let name = display_name(row.actor_name_ar.as_deref(), row.actor_name_latin.as_deref());
+            if name.is_empty() { tr.t("audit-actor-unknown") } else { name }
         }
     }
 }
@@ -120,20 +109,14 @@ fn value_text(tr: Translator, field: &str, value: &Value) -> String {
             _ => localise_digits(s, tr.digits),
         },
         Value::Number(n) => localise_digits(&n.to_string(), tr.digits),
-        Value::Bool(b) => tr.t(if *b {
-            "audit-value-yes"
-        } else {
-            "audit-value-no"
-        }),
+        Value::Bool(b) => tr.t(if *b { "audit-value-yes" } else { "audit-value-no" }),
         other => other.to_string(),
     }
 }
 
 /// One line per changed field: "field: from X to Y", or "field: Y" when it appears or disappears.
 pub(crate) fn change_lines(tr: Translator, changes: &Value) -> Vec<String> {
-    let Some(map) = changes.as_object() else {
-        return Vec::new();
-    };
+    let Some(map) = changes.as_object() else { return Vec::new() };
     map.iter()
         .map(|(field, pair)| {
             let (old, new) = match pair.as_array().map(Vec::as_slice) {
@@ -146,46 +129,19 @@ pub(crate) fn change_lines(tr: Translator, changes: &Value) -> Vec<String> {
             // A value that appears or disappears is one fact ("role: teacher"), not a change from
             // something to nothing.
             let (key, from, to) = match (old.is_null(), new.is_null()) {
-                (true, _) => (
-                    "audit-change-set",
-                    String::new(),
-                    value_text(tr, field, new),
-                ),
-                (false, true) => (
-                    "audit-change-set",
-                    String::new(),
-                    value_text(tr, field, old),
-                ),
-                (false, false) => (
-                    "audit-change-from-to",
-                    value_text(tr, field, old),
-                    value_text(tr, field, new),
-                ),
+                (true, _) => ("audit-change-set", String::new(), value_text(tr, field, new)),
+                (false, true) => ("audit-change-set", String::new(), value_text(tr, field, old)),
+                (false, false) => ("audit-change-from-to", value_text(tr, field, old), value_text(tr, field, new)),
             };
-            tr.t_args(
-                key,
-                &Args::new()
-                    .str("name", label)
-                    .str("from", from)
-                    .str("to", to),
-            )
+            tr.t_args(key, &Args::new().str("name", label).str("from", from).str("to", to))
         })
         .collect()
 }
 
 fn row_view(tr: Translator, row: &AuditRow) -> TableRow {
     let empty = tr.t("ui-empty-cell");
-    let non_empty = |s: String| {
-        if s.trim().is_empty() {
-            empty.clone()
-        } else {
-            s
-        }
-    };
-    let subject = display_name(
-        row.subject_name_ar.as_deref(),
-        row.subject_name_latin.as_deref(),
-    );
+    let non_empty = |s: String| if s.trim().is_empty() { empty.clone() } else { s };
+    let subject = display_name(row.subject_name_ar.as_deref(), row.subject_name_latin.as_deref());
     let mut details = Vec::new();
     if !subject.is_empty() {
         details.push(subject);
@@ -194,10 +150,7 @@ fn row_view(tr: Translator, row: &AuditRow) -> TableRow {
     TableRow {
         cells: vec![
             Cell::plain(action_text(tr, &row.action)),
-            Cell::ltr_text(localise_digits(
-                &row.occurred_local.format("%Y-%m-%d %H:%M").to_string(),
-                tr.digits,
-            )),
+            Cell::ltr_text(localise_digits(&row.occurred_local.format("%Y-%m-%d %H:%M").to_string(), tr.digits)),
             Cell::plain(actor_text(tr, row)),
             Cell::plain(non_empty(details.join(" · "))),
             Cell::plain(non_empty(row.reason.clone().unwrap_or_default())),
@@ -220,18 +173,9 @@ async fn page(
     let tr = translator_for_actor(&actor);
 
     let person_id = query.get("person_id").and_then(|p| Uuid::parse_str(p).ok());
-    let action = query
-        .get("action")
-        .map(|a| a.trim().to_string())
-        .filter(|a| !a.is_empty());
-    let from_text = query
-        .get("from")
-        .map(|d| d.trim().to_string())
-        .unwrap_or_default();
-    let to_text = query
-        .get("to")
-        .map(|d| d.trim().to_string())
-        .unwrap_or_default();
+    let action = query.get("action").map(|a| a.trim().to_string()).filter(|a| !a.is_empty());
+    let from_text = query.get("from").map(|d| d.trim().to_string()).unwrap_or_default();
+    let to_text = query.get("to").map(|d| d.trim().to_string()).unwrap_or_default();
     let (from, from_error) = match parse_day(&from_text) {
         Ok(day) => (day, String::new()),
         Err(_) => (None, tr.t("validation-date-invalid")),
@@ -240,11 +184,7 @@ async fn page(
         Ok(day) => (day, String::new()),
         Err(_) => (None, tr.t("validation-date-invalid")),
     };
-    let offset = query
-        .get("cursor")
-        .and_then(|c| c.parse::<i64>().ok())
-        .unwrap_or(0)
-        .max(0);
+    let offset = query.get("cursor").and_then(|c| c.parse::<i64>().ok()).unwrap_or(0).max(0);
 
     let mut events = list(
         &req.tx,
@@ -262,24 +202,15 @@ async fn page(
     .map_err(|e| auth.internal(e))?;
     let has_more = events.len() as i64 > PAGE_SIZE;
     events.truncate(PAGE_SIZE as usize);
-    let people = list_people(
-        &req.tx,
-        &PeopleQuery {
-            limit: 500,
-            ..PeopleQuery::default()
-        },
-    )
-    .await
-    .map_err(|e| auth.internal(e))?;
+    let people = list_people(&req.tx, &PeopleQuery { limit: 500, ..PeopleQuery::default() })
+        .await
+        .map_err(|e| auth.internal(e))?;
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
         .await
         .map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
-    let base = school_path(
-        &actor.school.slug,
-        format_args!("/{}/admin/audit", actor.role.as_str()),
-    );
+    let base = school_path(&actor.school.slug, format_args!("/{}/admin/audit", actor.role.as_str()));
     let mut filters = Vec::new();
     if let Some(p) = person_id {
         filters.push(format!("person_id={p}"));
@@ -301,36 +232,20 @@ async fn page(
 
     let mut person_options = vec![Choice::new("", tr.t("audit-person-any"))];
     person_options.extend(people.iter().map(|p| {
-        Choice::new(
-            p.person_id.to_string(),
-            display_name(p.name_ar.as_deref(), p.name_latin.as_deref()),
-        )
+        Choice::new(p.person_id.to_string(), display_name(p.name_ar.as_deref(), p.name_latin.as_deref()))
     }));
     let mut action_options = vec![Choice::new("", tr.t("audit-action-any"))];
-    action_options.extend(
-        KNOWN_ACTIONS
-            .iter()
-            .map(|a| Choice::new(*a, action_text(tr, a))),
-    );
+    action_options.extend(KNOWN_ACTIONS.iter().map(|a| Choice::new(*a, action_text(tr, a))));
 
-    let column = |key: &str| Column {
-        label: tr.t(key),
-        ..Column::default()
-    };
+    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
     let page = AuditPage {
         layout: layout_for_actor(&actor, tr, tr.t("audit-title")),
-        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&school_path(
-            &actor.school.slug,
-            format_args!("/{}/admin/audit", actor.role.as_str()),
-        )),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&school_path(&actor.school.slug, format_args!("/{}/admin/audit", actor.role.as_str()))),
         title: tr.t("audit-title"),
         no_actions: vec![HeaderAction {
             icon: "users".into(),
             label: tr.t("admin-nav-people"),
-            href: school_path(
-                &actor.school.slug,
-                format_args!("/{}/admin/people", actor.role.as_str()),
-            ),
+            href: school_path(&actor.school.slug, format_args!("/{}/admin/people", actor.role.as_str())),
         }],
         action_path: base.clone(),
         clear_href: base,
@@ -363,11 +278,7 @@ async fn page(
         next_label: tr.t("action-continue"),
         tr,
     };
-    Ok(no_store(render(
-        StatusCode::OK,
-        &page,
-        &axum::http::HeaderMap::new(),
-    )?))
+    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }
 
 #[cfg(test)]
@@ -380,29 +291,11 @@ mod tests {
     #[test]
     fn actions_and_changes_read_in_words() {
         let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
-        assert_eq!(
-            action_text(tr, "membership.ended"),
-            tr.t("audit-action-membership-ended")
-        );
-        assert_eq!(
-            action_text(tr, "future.thing"),
-            "future.thing",
-            "an unknown action is shown as written"
-        );
-        let lines = change_lines(
-            tr,
-            &json!({"status": ["active", "ended"], "role": ["teacher", null]}),
-        );
+        assert_eq!(action_text(tr, "membership.ended"), tr.t("audit-action-membership-ended"));
+        assert_eq!(action_text(tr, "future.thing"), "future.thing", "an unknown action is shown as written");
+        let lines = change_lines(tr, &json!({"status": ["active", "ended"], "role": ["teacher", null]}));
         assert_eq!(lines.len(), 2);
-        assert!(
-            lines
-                .iter()
-                .any(|l| l.contains(&tr.t("status-ended")) && l.contains(&tr.t("status-active"))),
-            "{lines:?}"
-        );
-        assert!(
-            lines.iter().any(|l| l.contains(&tr.t("role-teacher"))),
-            "{lines:?}"
-        );
+        assert!(lines.iter().any(|l| l.contains(&tr.t("status-ended")) && l.contains(&tr.t("status-active"))), "{lines:?}");
+        assert!(lines.iter().any(|l| l.contains(&tr.t("role-teacher"))), "{lines:?}");
     }
 }

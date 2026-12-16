@@ -53,11 +53,7 @@ impl WebOrigin {
     pub(crate) fn school_home_url(&self, slug: &str, role: domain::Role) -> String {
         match self.zone() {
             Some((zone, true)) => format!("{}/{}/", school_origin(zone, slug), role.as_str()),
-            _ => format!(
-                "{}/s/{slug}/{}/",
-                self.base.trim_end_matches('/'),
-                role.as_str()
-            ),
+            _ => format!("{}/s/{slug}/{}/", self.base.trim_end_matches('/'), role.as_str()),
         }
     }
 }
@@ -100,27 +96,19 @@ impl SchoolHost {
     }
 
     pub(crate) fn email_identity(&self, origin: &WebOrigin) -> Option<crate::mail::SchoolIdentity> {
-        self.email_identity
-            .as_ref()
-            .map(|school| crate::mail::SchoolIdentity {
-                name_ar: school.name_ar.clone(),
-                name_latin: school.name_latin.clone(),
-                palette_id: school.palette_id.clone(),
-                logo_url: school.logo_object_key.as_ref().map(|key| {
-                    format!(
-                        "{}/logos/{key}",
-                        origin.for_school(&self.slug).trim_end_matches('/')
-                    )
-                }),
-                contact_phone: None,
-                contact_email: None,
-                contact_address: None,
-            })
+        self.email_identity.as_ref().map(|school| crate::mail::SchoolIdentity {
+            name_ar: school.name_ar.clone(),
+            name_latin: school.name_latin.clone(),
+            palette_id: school.palette_id.clone(),
+            logo_url: school.logo_object_key.as_ref().map(|key| format!("{}/logos/{key}", origin.for_school(&self.slug).trim_end_matches('/'))),
+            contact_phone: None,
+            contact_email: None,
+            contact_address: None,
+        })
     }
 
     pub(crate) fn includes(&self, membership: &db::context::MembershipChoice) -> bool {
-        membership.membership_id.is_some()
-            && membership.school_slug.as_deref() == Some(self.slug.as_ref())
+        membership.membership_id.is_some() && membership.school_slug.as_deref() == Some(self.slug.as_ref())
     }
 
     pub(crate) fn local_path<'a>(&self, path: &'a str) -> &'a str {
@@ -144,11 +132,7 @@ thread_local! {
 /// Format a role path like `/teacher/registers` for the current browser address.
 pub(crate) fn school_path(slug: &str, path: impl Display) -> String {
     let short = PATH_SCHOOL.with(|school| school.borrow().as_deref() == Some(slug));
-    if short {
-        path.to_string()
-    } else {
-        format!("/s/{slug}{path}")
-    }
+    if short { path.to_string() } else { format!("/s/{slug}{path}") }
 }
 
 /// Like the CSP nonce, the rendering context follows the request on every poll.
@@ -286,10 +270,7 @@ pub(crate) async fn route(
         // Open forms and queued writes can still reach the original same-school handler.
     } else if is_role_path(path) {
         let mut uri = req.uri().clone().into_parts();
-        let internal_path = format!(
-            "/s/{slug}{}",
-            req.uri().path_and_query().map_or(path, |p| p.as_str())
-        );
+        let internal_path = format!("/s/{slug}{}", req.uri().path_and_query().map_or(path, |p| p.as_str()));
         uri.path_and_query = Some(internal_path.parse().map_err(|_| missing())?);
         *req.uri_mut() = Uri::from_parts(uri).map_err(|_| missing())?;
     } else {
@@ -305,8 +286,7 @@ pub(crate) async fn route(
                 | "/account/mcp-tokens"
                 | "/mcp"
                 | "/.well-known/apple-app-site-association"
-        ) || (read
-            && matches!(path, "/school.webmanifest" | "/school-touch.png"))
+        ) || (read && matches!(path, "/school.webmanifest" | "/school-touch.png"))
             || ["/account/mcp-tokens/", "/i/", "/inbox/open/", "/logos/"]
                 .iter()
                 .any(|prefix| path.starts_with(prefix));

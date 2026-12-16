@@ -22,10 +22,7 @@ pub fn routes() -> Router<Config> {
         .route("/school-touch.png", get(touch))
 }
 
-fn branding<'a>(
-    host: &'a Option<Extension<SchoolHost>>,
-    headers: &HeaderMap,
-) -> Result<&'a SchoolEmailIdentity, Problem> {
+fn branding<'a>(host: &'a Option<Extension<SchoolHost>>, headers: &HeaderMap) -> Result<&'a SchoolEmailIdentity, Problem> {
     host.as_ref()
         .and_then(|h| h.branding())
         .filter(|_| !cfg!(feature = "demo"))
@@ -35,8 +32,7 @@ fn branding<'a>(
 // Check the actual IHDR instead of trusting an extension or resampling on the Worker.
 // The browser still has the catalog icons if decoding the rest of the image fails.
 fn square_png(bytes: &[u8]) -> bool {
-    if bytes.len() <= 33
-        || bytes.len() > MAX_LOGO_BYTES
+    if bytes.len() <= 33 || bytes.len() > MAX_LOGO_BYTES
         || !bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x02\0\0\0\x02\0")
     {
         return false;
@@ -69,11 +65,9 @@ fn tile(palette: &design::Palette, size: u32) -> String {
 
 fn document(school: &SchoolEmailIdentity, logo: Option<String>) -> Value {
     let palette = palette(school);
-    let png = |src: String, size: u32| {
-        json!({
-            "src": src, "sizes": format!("{size}x{size}"), "type": "image/png", "purpose": "any"
-        })
-    };
+    let png = |src: String, size: u32| json!({
+        "src": src, "sizes": format!("{size}x{size}"), "type": "image/png", "purpose": "any"
+    });
     let mut icons = vec![png(tile(palette, 192), 192), png(tile(palette, 512), 512)];
     if let Some(src) = logo {
         icons.push(png(src, 512));
@@ -94,13 +88,7 @@ async fn manifest(
 ) -> Result<Response, Problem> {
     let school = branding(&host, &headers)?;
     let body = document(school, icon(school, &*services.logos).await);
-    Ok(no_store(
-        (
-            [(header::CONTENT_TYPE, "application/manifest+json")],
-            body.to_string(),
-        )
-            .into_response(),
-    ))
+    Ok(no_store(([(header::CONTENT_TYPE, "application/manifest+json")], body.to_string()).into_response()))
 }
 
 async fn touch(
@@ -109,12 +97,8 @@ async fn touch(
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let school = branding(&host, &headers)?;
-    let path = icon(school, &*services.logos)
-        .await
-        .unwrap_or_else(|| tile(palette(school), 512));
-    Ok(no_store(
-        (StatusCode::FOUND, [(header::LOCATION, path)]).into_response(),
-    ))
+    let path = icon(school, &*services.logos).await.unwrap_or_else(|| tile(palette(school), 512));
+    Ok(no_store((StatusCode::FOUND, [(header::LOCATION, path)]).into_response()))
 }
 
 #[cfg(test)]
@@ -129,9 +113,7 @@ mod tests {
     fn only_a_square_launcher_png_qualifies() {
         assert!(square_png(PNG));
         assert!(!square_png(&PNG[..33]));
-        assert!(!square_png(include_bytes!(
-            "../../../../static/icon-192.png"
-        )));
+        assert!(!square_png(include_bytes!("../../../../static/icon-192.png")));
         for index in [0, 11, 12, 19, 23, 24, 25, 26, 27, 28] {
             let mut damaged = PNG.to_vec();
             damaged[index] = 255;
@@ -144,11 +126,8 @@ mod tests {
         let store = MemoryLogoStore::default();
         let key = format!("{}-0000000000000001.png", Uuid::nil());
         let mut school = SchoolEmailIdentity {
-            id: Uuid::nil(),
-            name_ar: "مدرسة \"A & B\"".into(),
-            name_latin: None,
-            palette_id: "../other".into(),
-            logo_object_key: Some(key.clone()),
+            id: Uuid::nil(), name_ar: "مدرسة \"A & B\"".into(), name_latin: None,
+            palette_id: "../other".into(), logo_object_key: Some(key.clone()),
         };
         assert_eq!(icon(&school, &store).await, None);
         store.put(&key, PNG.to_vec(), "image/png").await.unwrap();

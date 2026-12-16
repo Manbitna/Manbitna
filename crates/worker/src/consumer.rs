@@ -15,11 +15,7 @@ use worker::{Env, MessageBatch, MessageExt, QueueRetryOptionsBuilder, RawMessage
 use crate::runtime;
 
 fn retry_in(message: &RawMessage, secs: u32) {
-    message.retry_with_options(
-        &QueueRetryOptionsBuilder::new()
-            .with_delay_seconds(secs)
-            .build(),
-    );
+    message.retry_with_options(&QueueRetryOptionsBuilder::new().with_delay_seconds(secs).build());
 }
 
 pub async fn handle(batch: MessageBatch<QueuedInvitation>, env: Env) -> worker::Result<()> {

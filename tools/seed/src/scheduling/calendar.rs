@@ -95,14 +95,9 @@ pub async fn load(client: &mut Client, daylight_saving: bool) -> Result<()> {
         ],
     };
     let nour_split = if daylight_saving {
-        let today: NaiveDate = client
-            .query_one("SELECT (now() AT TIME ZONE 'Europe/Paris')::date", &[])
-            .await?
-            .get(0);
+        let today: NaiveDate = client.query_one("SELECT (now() AT TIME ZONE 'Europe/Paris')::date", &[]).await?.get(0);
         let change = super::timetable::next_dst_change(today);
-        (change - (today - chrono::Duration::days(YEAR_BEFORE)) + chrono::Duration::days(14))
-            .num_days()
-            .max(200)
+        (change - (today - chrono::Duration::days(YEAR_BEFORE)) + chrono::Duration::days(14)).num_days().max(200)
     } else {
         200
     };
@@ -112,10 +107,7 @@ pub async fn load(client: &mut Client, daylight_saving: bool) -> Result<()> {
         campus: base::CAMPUS_NOUR,
         timezone: "Europe/Paris",
         year: (ids::NOUR_YEAR, "2026/2027"),
-        terms: vec![
-            (ids::NOUR_TERM_1, "الفصل الأول", 0, nour_split),
-            (ids::NOUR_TERM_2, "الفصل الثاني", nour_split, YEAR_LENGTH),
-        ],
+        terms: vec![(ids::NOUR_TERM_1, "الفصل الأول", 0, nour_split), (ids::NOUR_TERM_2, "الفصل الثاني", nour_split, YEAR_LENGTH)],
         exception: (ids::NOUR_CLOSURE_DRAFT, "closure", "إغلاق للصيانة", 14, 2),
         programmes: vec![(ids::NOUR_PROGRAMME, "الأقسام الكاملة", None)],
         rooms: vec![(ids::NOUR_ROOM, "قاعة ١")],
@@ -129,10 +121,7 @@ pub async fn load(client: &mut Client, daylight_saving: bool) -> Result<()> {
 }
 
 async fn write(tx: &Transaction<'_>, c: &Calendar) -> Result<()> {
-    let today: NaiveDate = tx
-        .query_one("SELECT (now() AT TIME ZONE $1)::date", &[&c.timezone])
-        .await?
-        .get(0);
+    let today: NaiveDate = tx.query_one("SELECT (now() AT TIME ZONE $1)::date", &[&c.timezone]).await?.get(0);
     let day = |offset: i64| today + chrono::Duration::days(offset);
     let year_start = day(-YEAR_BEFORE);
 
@@ -163,10 +152,7 @@ async fn write(tx: &Transaction<'_>, c: &Calendar) -> Result<()> {
         .await?;
     }
     // Feature 021: numbers start at 1 in each school; the second item of a school has no room.
-    for (n, kind, room, needs_repair) in [
-        (1, "طاولة", c.rooms.first().map(|r| r.0), false),
-        (2, "حاسوب", None, true),
-    ] {
+    for (n, kind, room, needs_repair) in [(1, "طاولة", c.rooms.first().map(|r| r.0), false), (2, "حاسوب", None, true)] {
         let id = Uuid::from_u128(c.year.0.as_u128() + 0x1000 + n as u128);
         tx.execute(
             "INSERT INTO public.inventory_items (id, school_id, number, kind, room_id, needs_repair) VALUES ($1, $2, $3, $4, $5, $6)",

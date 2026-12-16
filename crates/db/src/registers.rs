@@ -81,12 +81,7 @@ impl<C: GenericClient + Sync> RegisterMarksPort for RegisterMarks<'_, C> {
 /// Daily purge wrapper for `register_syncs` older than 30 days (feature 004 T097; max 2,000/call) and
 /// for check-in attempts older than 120 days (020), in one round trip.
 pub async fn purge_register_syncs(tx: &impl GenericClient) -> Result<i32> {
-    let rows = tx
-        .query_typed(
-            "SELECT app.purge_register_syncs() + app.purge_check_in_attempts()",
-            &[],
-        )
-        .await?;
+    let rows = tx.query_typed("SELECT app.purge_register_syncs() + app.purge_check_in_attempts()", &[]).await?;
     Ok(rows[0].try_get(0)?)
 }
 
@@ -103,10 +98,7 @@ pub enum Refusal {
     NoRegisterForSession(Uuid),
     RegisterSubmitted(RegisterSummary),
     RegisterNotSubmitted,
-    RosterIncomplete {
-        missing: Vec<Uuid>,
-        roster: Vec<RosterEntry>,
-    },
+    RosterIncomplete { missing: Vec<Uuid>, roster: Vec<RosterEntry> },
     BatchIdReused,
     CorrectionWindowClosed,
     ReasonRequired,
@@ -323,13 +315,7 @@ impl SessionContext {
             && self.register_status != Some(RegisterStatus::Submitted)
             && matches!(self.session.status.as_str(), "scheduled" | "changed")
             && check_in::scan_open(
-                self.scope == Scope::Day,
-                self.starts_at,
-                self.ends_at,
-                self.due_at,
-                self.check_in_lead_minutes as u8,
-                now,
-            )
+                self.scope == Scope::Day, self.starts_at, self.ends_at, self.due_at, self.check_in_lead_minutes as u8, now)
     }
 }
 
@@ -404,10 +390,7 @@ pub(crate) async fn load_context(
     let labels = match labels_val {
         None => MarkLabels::standard(),
         Some(Value::Object(map)) => {
-            let pairs: Vec<(&str, &str)> = map
-                .iter()
-                .filter_map(|(k, v)| v.as_str().map(|s| (k.as_str(), s)))
-                .collect();
+            let pairs: Vec<(&str, &str)> = map.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.as_str(), s))).collect();
             MarkLabels::from_pairs(pairs).unwrap_or_else(|_| MarkLabels::standard())
         }
         _ => MarkLabels::standard(),
@@ -544,20 +527,10 @@ pub async fn get_register(
     let teacher_can_write = (ctx.is_teacher_of_record || ctx.is_submitter) && window_open;
     let can_read = is_office || teacher_can_write || ctx.teaches_group;
     if !can_read {
-        return Err(if ctx.had_ended_cover {
-            Refusal::CoverAccessEnded
-        } else {
-            Refusal::Forbidden
-        });
+        return Err(if ctx.had_ended_cover { Refusal::CoverAccessEnded } else { Refusal::Forbidden });
     }
 
-    let roster = load_roster(
-        tx,
-        ctx.session.group_id,
-        ctx.session.session_date,
-        ctx.register_id,
-    )
-    .await?;
+    let roster = load_roster(tx, ctx.session.group_id, ctx.session.session_date, ctx.register_id).await?;
     let has_any_mark = roster.iter().any(|e| e.mark.is_some());
     let state = register_state(ctx.register_status, usize::from(has_any_mark));
     let is_submitted = ctx.register_status == Some(RegisterStatus::Submitted);
@@ -568,8 +541,7 @@ pub async fn get_register(
     let can_submit_late = is_office && !is_submitted && !window_open;
     // Cover can be withdrawn before the correction window ends. In particular, a former
     // substitute who submitted can still read online while the source now says "regular".
-    let regular_access = ctx.teacher_of_record_source == "regular"
-        && (ctx.teaches_group || ctx.is_teacher_of_record);
+    let regular_access = ctx.teacher_of_record_source == "regular" && (ctx.teaches_group || ctx.is_teacher_of_record);
     let offline_until = if role == Role::Teacher && regular_access {
         ctx.window_end
             .map(|until| ctx.membership_ends_at.map_or(until, |end| end.min(until)))
@@ -673,17 +645,12 @@ fn summary_to_json(s: &RegisterSummary) -> Value {
 }
 
 fn parse_dt_opt(v: &Value) -> Option<DateTime<Utc>> {
-    v.as_str()
-        .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-        .map(|d| d.with_timezone(&Utc))
+    v.as_str().and_then(|s| DateTime::parse_from_rfc3339(s).ok()).map(|d| d.with_timezone(&Utc))
 }
 
 fn summary_from_json(v: &Value) -> Result<RegisterSummary> {
     Ok(RegisterSummary {
-        session_id: v["session_id"]
-            .as_str()
-            .and_then(|s| Uuid::parse_str(s).ok())
-            .ok_or_else(|| Error::Data("receipt session_id".into()))?,
+        session_id: v["session_id"].as_str().and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| Error::Data("receipt session_id".into()))?,
         status: v["status"].as_str().unwrap_or("in_progress").to_string(),
         revision: v["revision"].as_i64().unwrap_or(1) as i32,
         submitted_at: parse_dt_opt(&v["submitted_at"]),
@@ -725,10 +692,7 @@ fn sync_result_to_json(r: &SyncResult) -> Value {
         "replayed": r.replayed,
     });
     if let (Some(roster), Value::Object(map)) = (&r.roster, &mut obj) {
-        map.insert(
-            "roster".into(),
-            Value::Array(roster.iter().map(roster_entry_to_json).collect()),
-        );
+        map.insert("roster".into(), Value::Array(roster.iter().map(roster_entry_to_json).collect()));
     }
     obj
 }
@@ -736,11 +700,7 @@ fn sync_result_to_json(r: &SyncResult) -> Value {
 fn sync_result_from_json(v: &Value) -> Result<SyncResult> {
     let applied = v["applied"]
         .as_array()
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| x.as_str().and_then(|s| Uuid::parse_str(s).ok()))
-                .collect()
-        })
+        .map(|a| a.iter().filter_map(|x| x.as_str().and_then(|s| Uuid::parse_str(s).ok())).collect())
         .unwrap_or_default();
     let rejected = v["rejected"]
         .as_array()
@@ -787,30 +747,21 @@ fn sync_result_from_json(v: &Value) -> Result<SyncResult> {
 }
 
 /// Applies a sealed sync batch idempotently (with optional submit + auto-release + outbox + receipt).
-pub async fn sync_batch(
-    req: &Request<'_>,
-    inp: &SyncBatchInput,
-) -> std::result::Result<SyncResult, Refusal> {
+pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result::Result<SyncResult, Refusal> {
     if inp.ops.len() > 200 {
         return Err(Refusal::ValidationFailed);
     }
     let canon_ops: Vec<CanonicalMarkOp> = inp
         .ops
         .iter()
-        .map(|o| CanonicalMarkOp {
-            op_id: o.op_id,
-            student_id: o.student_id,
-            mark: o.mark,
-            marked_at: o.marked_at,
-        })
+        .map(|o| CanonicalMarkOp { op_id: o.op_id, student_id: o.student_id, mark: o.mark, marked_at: o.marked_at })
         .collect();
     let canon_sub = inp.submit.as_ref().map(|s| CanonicalSubmit {
         submitted_at: s.submitted_at,
         student_ids: &s.student_ids,
         late_reason: s.late_reason.as_deref(),
     });
-    let canon_bytes =
-        canonical_sync_bytes(inp.session_id, inp.batch_id, &canon_ops, canon_sub.as_ref());
+    let canon_bytes = canonical_sync_bytes(inp.session_id, inp.batch_id, &canon_ops, canon_sub.as_ref());
 
     // 1. Receipt lookup + SHA-256 computed in Postgres (no extra crate dependency in db).
     let receipt = req
@@ -833,24 +784,13 @@ pub async fn sync_batch(
     }
 
     // 2. Context + auth + status checks.
-    let ctx = load_context(
-        &req.tx,
-        req.actor.membership_id,
-        inp.session_id,
-        inp.now,
-        true,
-    )
-    .await?;
+    let ctx = load_context(&req.tx, req.actor.membership_id, inp.session_id, inp.now, true).await?;
     check_session_openable(&ctx)?;
     let is_office = req.actor.role.is_office();
     let window_open = ctx.window_end.is_some_and(|w| inp.now < w);
 
     if !is_office && !ctx.is_teacher_of_record {
-        return Err(if ctx.had_ended_cover {
-            Refusal::CoverAccessEnded
-        } else {
-            Refusal::Forbidden
-        });
+        return Err(if ctx.had_ended_cover { Refusal::CoverAccessEnded } else { Refusal::Forbidden });
     }
     if ctx.register_status == Some(RegisterStatus::Submitted) {
         return Err(Refusal::RegisterSubmitted(RegisterSummary {
@@ -918,14 +858,7 @@ pub async fn sync_batch(
         // shortcut: a refusal's roster says `check_in_phone` for a printed scan too; the client reloads
         // the register for the exact source.
         fn source(&self) -> Option<String> {
-            self.draft.map(|_| {
-                if self.scanned {
-                    "check_in_phone"
-                } else {
-                    "teacher"
-                }
-                .to_string()
-            })
+            self.draft.map(|_| if self.scanned { "check_in_phone" } else { "teacher" }.to_string())
         }
     }
 
@@ -949,21 +882,11 @@ pub async fn sync_batch(
         } else {
             None
         };
-        let set_by =
-            mark_id.map(|_| display_name(r.try_get(8).ok().flatten(), r.try_get(9).ok().flatten()));
+        let set_by = mark_id.map(|_| display_name(r.try_get(8).ok().flatten(), r.try_get(9).ok().flatten()));
         roster_ids.push(sid);
         post_marks.insert(sid, mark);
         let scanned = r.try_get::<_, Option<bool>>(10)?.unwrap_or(false);
-        state_map.insert(
-            sid,
-            ExistingDraft {
-                mark_id,
-                draft,
-                name,
-                set_by_name: set_by,
-                scanned,
-            },
-        );
+        state_map.insert(sid, ExistingDraft { mark_id, draft, name, set_by_name: set_by, scanned });
     }
 
     // 4. Merge ops in Rust via domain::attendance::decide_merge.
@@ -1023,11 +946,7 @@ pub async fn sync_batch(
             .iter()
             .map(|sid| {
                 let e = &state_map[sid];
-                let m = post_marks
-                    .get(sid)
-                    .copied()
-                    .flatten()
-                    .map(|x| x.as_str().to_string());
+                let m = post_marks.get(sid).copied().flatten().map(|x| x.as_str().to_string());
                 RosterEntry {
                     student_id: *sid,
                     name: e.name.clone(),
@@ -1039,10 +958,7 @@ pub async fn sync_batch(
                 }
             })
             .collect();
-        return Err(Refusal::RosterIncomplete {
-            missing,
-            roster: roster_view,
-        });
+        return Err(Refusal::RosterIncomplete { missing, roster: roster_view });
     }
 
     // 6. Ensure register row exists (calling app.lock_session(session_id, false) on first creation).
@@ -1081,8 +997,7 @@ pub async fn sync_batch(
         let mut u_marked_at = Vec::with_capacity(winners.len());
         for (idx, (sid, (m, mat))) in winners.iter().enumerate() {
             // Deterministic unique UUID derived from batch_id + index if new mark row.
-            let new_mid =
-                Uuid::from_u128(inp.batch_id.as_u128().wrapping_add((idx as u128 + 1) << 16));
+            let new_mid = Uuid::from_u128(inp.batch_id.as_u128().wrapping_add((idx as u128 + 1) << 16));
             u_ids.push(mark_ids_by_student.get(sid).copied().unwrap_or(new_mid));
             u_students.push(*sid);
             u_marks.push(m.map(|x| x.as_str().to_string()));
@@ -1147,11 +1062,7 @@ pub async fn sync_batch(
             .await?;
 
         let counts = count_marks(&roster_ids, &post_marks);
-        let action = if is_late_submit {
-            actions::SUBMITTED_LATE
-        } else {
-            actions::SUBMITTED
-        };
+        let action = if is_late_submit { actions::SUBMITTED_LATE } else { actions::SUBMITTED };
         let mut ev = AuditEvent::new(action, "register", register_id)
             .change("status", json!("in_progress"), json!("submitted"))
             .change("present", Value::Null, json!(counts.present))
@@ -1177,8 +1088,7 @@ pub async fn sync_batch(
                 .into_iter()
                 .enumerate()
                 .map(|(i, e)| {
-                    let oid =
-                        Uuid::from_u128(inp.batch_id.as_u128().wrapping_add((i as u128 + 1) << 24));
+                    let oid = Uuid::from_u128(inp.batch_id.as_u128().wrapping_add((i as u128 + 1) << 24));
                     OutboxNewRow::new(oid, e)
                 })
                 .collect();
@@ -1210,11 +1120,7 @@ pub async fn sync_batch(
                 .iter()
                 .map(|sid| {
                     let e = &state_map[sid];
-                    let m = post_marks
-                        .get(sid)
-                        .copied()
-                        .flatten()
-                        .map(|x| x.as_str().to_string());
+                    let m = post_marks.get(sid).copied().flatten().map(|x| x.as_str().to_string());
                     RosterEntry {
                         student_id: *sid,
                         name: e.name.clone(),
@@ -1348,10 +1254,7 @@ fn correction_result_from_json(v: &Value) -> Result<CorrectionResult> {
                     Some(CorrectionRejected {
                         op_id: Uuid::parse_str(x["op_id"].as_str()?).ok()?,
                         reason: x["reason"].as_str()?.to_string(),
-                        current_mark: x
-                            .get("current_mark")
-                            .and_then(Value::as_str)
-                            .map(str::to_string),
+                        current_mark: x.get("current_mark").and_then(Value::as_str).map(str::to_string),
                     })
                 })
                 .collect()
@@ -1413,14 +1316,7 @@ pub async fn correct_batch(
         return Ok(correction_result_from_json(&val)?);
     }
 
-    let ctx = load_context(
-        &req.tx,
-        req.actor.membership_id,
-        inp.session_id,
-        inp.now,
-        true,
-    )
-    .await?;
+    let ctx = load_context(&req.tx, req.actor.membership_id, inp.session_id, inp.now, true).await?;
     let Some(register_id) = ctx.register_id else {
         return Err(Refusal::RegisterNotSubmitted);
     };
@@ -1429,11 +1325,7 @@ pub async fn correct_batch(
     }
     let is_office = req.actor.role.is_office();
     if !is_office && !ctx.is_teacher_of_record && !ctx.is_submitter {
-        return Err(if ctx.had_ended_cover {
-            Refusal::CoverAccessEnded
-        } else {
-            Refusal::Forbidden
-        });
+        return Err(if ctx.had_ended_cover { Refusal::CoverAccessEnded } else { Refusal::Forbidden });
     }
 
     // Teacher window check (with 3-day offline grace on min(marked_at, received_at)).
@@ -1452,9 +1344,7 @@ pub async fn correct_batch(
     let mut outbox_rows = Vec::new();
 
     for (idx, op) in inp.corrections.iter().enumerate() {
-        if !is_office
-            && check_correction_time(ctx.window_end, op.marked_at, inp.now) == WindowCheck::Closed
-        {
+        if !is_office && check_correction_time(ctx.window_end, op.marked_at, inp.now) == WindowCheck::Closed {
             rejected.push(CorrectionRejected {
                 op_id: op.op_id,
                 reason: "correction_window_closed".into(),
@@ -1831,10 +1721,7 @@ async fn outstanding_scoped(
                     status: r.try_get(8)?,
                 },
                 scope: parse_scope(&r.try_get::<_, String>(9)?)?,
-                status: register_state(
-                    status_raw.as_deref().and_then(RegisterStatus::parse),
-                    usize::from(has_any_mark),
-                ),
+                status: register_state(status_raw.as_deref().and_then(RegisterStatus::parse), usize::from(has_any_mark)),
                 due_at,
                 overdue: due_at < now,
                 teacher_id: r.try_get(13)?,
@@ -1870,12 +1757,7 @@ pub struct DayRegisterState {
 
 /// The expected registers of `[from, to)` with their state (no teacher join, so a session without a
 /// teacher still shows its register).
-pub async fn day_states(
-    tx: &impl GenericClient,
-    from: NaiveDate,
-    to: NaiveDate,
-    now: DateTime<Utc>,
-) -> Result<Vec<DayRegisterState>> {
+pub async fn day_states(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate, now: DateTime<Utc>) -> Result<Vec<DayRegisterState>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -1898,10 +1780,7 @@ pub async fn day_states(
                 group_id: r.try_get(1)?,
                 date: r.try_get(2)?,
                 scope: parse_scope(&r.try_get::<_, String>(3)?)?,
-                state: register_state(
-                    status.as_deref().and_then(RegisterStatus::parse),
-                    usize::from(marked),
-                ),
+                state: register_state(status.as_deref().and_then(RegisterStatus::parse), usize::from(marked)),
                 overdue: r.try_get(6)?,
             })
         })
@@ -1967,10 +1846,7 @@ pub struct CorrectionHistoryItem {
     pub corrected_at: DateTime<Utc>,
 }
 
-pub async fn history(
-    tx: &impl GenericClient,
-    session_id: Uuid,
-) -> Result<Vec<CorrectionHistoryItem>> {
+pub async fn history(tx: &impl GenericClient, session_id: Uuid) -> Result<Vec<CorrectionHistoryItem>> {
     let rows = tx
         .query_typed(
             "SELECT c.id, c.student_id, sp.name_ar, sp.name_latin, \
@@ -2072,31 +1948,24 @@ pub async fn student_attendance(
               WHERE c.school_id = (SELECT app.current_school_id()) AND c.student_id = $1 \
                 AND r.register_date >= $2 AND r.register_date < $3 \
               ORDER BY c.seq ASC",
-            &[
-                (&student_id, Type::UUID),
-                (&from, Type::DATE),
-                (&to, Type::DATE),
-            ],
+            &[(&student_id, Type::UUID), (&from, Type::DATE), (&to, Type::DATE)],
         )
         .await?;
 
     let mut corrs_by_mark: HashMap<Uuid, Vec<CorrectionHistoryItem>> = HashMap::new();
     for cr in &corr_rows {
         let mid: Uuid = cr.try_get(0)?;
-        corrs_by_mark
-            .entry(mid)
-            .or_default()
-            .push(CorrectionHistoryItem {
-                correction_id: cr.try_get(1)?,
-                student_id,
-                student_name: student_name.clone(),
-                submitted_mark: cr.try_get(2)?,
-                from_mark: cr.try_get(3)?,
-                to_mark: cr.try_get(4)?,
-                reason: cr.try_get(5)?,
-                corrected_by: display_name(cr.try_get(6)?, cr.try_get(7)?),
-                corrected_at: cr.try_get(8)?,
-            });
+        corrs_by_mark.entry(mid).or_default().push(CorrectionHistoryItem {
+            correction_id: cr.try_get(1)?,
+            student_id,
+            student_name: student_name.clone(),
+            submitted_mark: cr.try_get(2)?,
+            from_mark: cr.try_get(3)?,
+            to_mark: cr.try_get(4)?,
+            reason: cr.try_get(5)?,
+            corrected_by: display_name(cr.try_get(6)?, cr.try_get(7)?),
+            corrected_at: cr.try_get(8)?,
+        });
     }
 
     let entries = rows
@@ -2126,11 +1995,7 @@ pub async fn student_attendance(
         })
         .collect::<Result<Vec<_>>>()?;
 
-    Ok(Some(StudentAttendanceView {
-        student_id,
-        student_name,
-        entries,
-    }))
+    Ok(Some(StudentAttendanceView { student_id, student_name, entries }))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2240,19 +2105,12 @@ pub async fn release(
         .execute_typed(
             "UPDATE registers SET released_at = $2, release_kind = 'manual', released_by = $3 \
               WHERE school_id = (SELECT app.current_school_id()) AND id = $1",
-            &[
-                (&register_id, Type::UUID),
-                (&now, Type::TIMESTAMPTZ),
-                (&req.actor.membership_id, Type::UUID),
-            ],
+            &[(&register_id, Type::UUID), (&now, Type::TIMESTAMPTZ), (&req.actor.membership_id, Type::UUID)],
         )
         .await?;
 
-    let ev = AuditEvent::new(actions::RELEASED, "register", register_id).change(
-        "release_kind",
-        Value::Null,
-        json!("manual"),
-    );
+    let ev = AuditEvent::new(actions::RELEASED, "register", register_id)
+        .change("release_kind", Value::Null, json!("manual"));
     audit(&req.tx, req, req.request_id, &ev).await?;
 
     let eff_rows = req
@@ -2342,11 +2200,7 @@ pub async fn family_attendance(
                 AND e.student_id = $1 AND e.released_at IS NOT NULL \
                 AND e.register_date >= $2 AND e.register_date < $3 \
               ORDER BY e.register_date DESC, s.start_time DESC, e.session_id",
-            &[
-                (&student_id, Type::UUID),
-                (&from, Type::DATE),
-                (&to, Type::DATE),
-            ],
+            &[(&student_id, Type::UUID), (&from, Type::DATE), (&to, Type::DATE)],
         )
         .await?;
 
@@ -2380,10 +2234,7 @@ pub async fn family_attendance(
 }
 
 /// Finds the student record belonging to `person_id` (for `getMyAttendance`).
-pub async fn student_id_for_person(
-    tx: &impl GenericClient,
-    person_id: Uuid,
-) -> Result<Option<Uuid>> {
+pub async fn student_id_for_person(tx: &impl GenericClient, person_id: Uuid) -> Result<Option<Uuid>> {
     let rows = tx
         .query_typed(
             "SELECT id FROM students WHERE school_id = (SELECT app.current_school_id()) AND person_id = $1 LIMIT 1",
@@ -2438,24 +2289,12 @@ impl TodayMarks {
 
 /// Today's marks of the request's school (`today` is the school's date). Office homes only: the
 /// caller checks the role, the database keeps it inside the school.
-pub async fn today_marks(
-    tx: &impl GenericClient,
-    today: NaiveDate,
-    now: DateTime<Utc>,
-) -> Result<TodayMarks> {
+pub async fn today_marks(tx: &impl GenericClient, today: NaiveDate, now: DateTime<Utc>) -> Result<TodayMarks> {
     let sql = format!(
         "WITH {TODAY_MARKS_CTE} \
          SELECT m.present, m.absent, m.late, m.excused, e.expected FROM today_marks m, today_expected e"
     );
-    let row = tx
-        .query_typed(&sql, &[(&today, Type::DATE), (&now, Type::TIMESTAMPTZ)])
-        .await?;
+    let row = tx.query_typed(&sql, &[(&today, Type::DATE), (&now, Type::TIMESTAMPTZ)]).await?;
     let r = &row[0];
-    Ok(TodayMarks {
-        present: r.try_get(0)?,
-        absent: r.try_get(1)?,
-        late: r.try_get(2)?,
-        excused: r.try_get(3)?,
-        expected: r.try_get(4)?,
-    })
+    Ok(TodayMarks { present: r.try_get(0)?, absent: r.try_get(1)?, late: r.try_get(2)?, excused: r.try_get(3)?, expected: r.try_get(4)? })
 }

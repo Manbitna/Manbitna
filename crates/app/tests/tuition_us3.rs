@@ -11,10 +11,7 @@ use access_tests::seed::{self, ids};
 use access_tests::{TestDb, new_id};
 use app::auth::Token;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
-use app::mail::{
-    DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota,
-    render_invitation,
-};
+use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
 use app::services::{Inline, MemoryLogoStore, Services, Settings, Unlimited};
 use app::{Config, router};
 use axum::Router;
@@ -47,18 +44,10 @@ impl Source for TestSource {
 struct InlineQueue(DevMailer);
 
 impl EmailQueue for InlineQueue {
-    fn enqueue<'a>(
-        &'a self,
-        m: &'a QueuedInvitation,
-        _delay: u32,
-    ) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn enqueue<'a>(&'a self, m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async move {
-            let email = render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string()))
-                .map_err(|e| QueueError(e.to_string()))?;
-            self.0
-                .send(&email)
-                .await
-                .map_err(|e| QueueError(e.to_string()))
+            let email = render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string())).map_err(|e| QueueError(e.to_string()))?;
+            self.0.send(&email).await.map_err(|e| QueueError(e.to_string()))
         })
     }
 }
@@ -72,11 +61,7 @@ async fn site() -> Option<Site> {
     let db = Arc::new(TestDb::start().await?);
     let mailer = DevMailer::new(|_| {});
     let services = Services {
-        settings: Settings {
-            app_origin: "http://localhost:8787".into(),
-            otp_pepper: "test-pepper".into(),
-            check_in_secret: "fictional-check-in-secret".into(),
-        },
+        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
@@ -85,9 +70,7 @@ async fn site() -> Option<Site> {
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
     };
-    let app = router(Config::default())
-        .layer(axum::Extension(Db::new(TestSource(db.clone()))))
-        .layer(axum::Extension(services));
+    let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services));
     Some(Site { app, db })
 }
 
@@ -99,11 +82,7 @@ struct Reply {
 
 impl Reply {
     fn header(&self, name: &str) -> String {
-        self.headers
-            .get(name)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default()
-            .to_string()
+        self.headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string()
     }
     fn json(&self) -> Value {
         serde_json::from_str(&self.body).unwrap_or_else(|_| panic!("not JSON: {}", self.body))
@@ -114,42 +93,19 @@ impl Site {
     async fn send(&self, req: Request<Body>) -> Reply {
         let res: Response<Body> = self.app.clone().oneshot(req).await.unwrap();
         let (parts, body) = res.into_parts();
-        Reply {
-            status: parts.status,
-            headers: parts.headers,
-            body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned(),
-        }
+        Reply { status: parts.status, headers: parts.headers, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned() }
     }
 
     async fn get(&self, uri: &str, cookie: &str) -> Reply {
-        self.send(
-            Request::builder()
-                .uri(uri)
-                .header("cookie", cookie)
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
+        self.send(Request::builder().uri(uri).header("cookie", cookie).body(Body::empty()).unwrap()).await
     }
 
     async fn get_fragment(&self, uri: &str, cookie: &str) -> Reply {
-        self.send(
-            Request::builder()
-                .uri(uri)
-                .header("cookie", cookie)
-                .header("hx-request", "true")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
+        self.send(Request::builder().uri(uri).header("cookie", cookie).header("hx-request", "true").body(Body::empty()).unwrap()).await
     }
 
     async fn form(&self, uri: &str, cookie: &str, fields: &[(&str, &str)]) -> Reply {
-        let body: String = fields
-            .iter()
-            .map(|(k, v)| format!("{}={}", enc(k), enc(v)))
-            .collect::<Vec<_>>()
-            .join("&");
+        let body: String = fields.iter().map(|(k, v)| format!("{}={}", enc(k), enc(v))).collect::<Vec<_>>().join("&");
         self.send(
             Request::builder()
                 .method(Method::POST)
@@ -165,16 +121,7 @@ impl Site {
 
     async fn api(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Reply {
         let body = body.map_or_else(Body::empty, |v| Body::from(v.to_string()));
-        self.send(
-            Request::builder()
-                .method(method)
-                .uri(uri)
-                .header("content-type", "application/json")
-                .header("authorization", format!("Bearer {token}"))
-                .body(body)
-                .unwrap(),
-        )
-        .await
+        self.send(Request::builder().method(method).uri(uri).header("content-type", "application/json").header("authorization", format!("Bearer {token}")).body(body).unwrap()).await
     }
 
     async fn token_for(&self, membership: Uuid) -> String {
@@ -200,24 +147,8 @@ impl Site {
     async fn member(&self, role: &str, email: &str) -> Uuid {
         let (account, person, membership) = (new_id(), new_id(), new_id());
         let o = &self.db.owner;
-        o.execute(
-            "INSERT INTO accounts (id, email) VALUES ($1, $2::text::citext)",
-            &[&account, &email],
-        )
-        .await
-        .unwrap();
-        db::persons::insert_person(
-            o,
-            ids::SIDR,
-            &db::persons::NewPerson {
-                id: person,
-                name_ar: Some("عضو"),
-                name_latin: None,
-                email: None,
-            },
-        )
-        .await
-        .unwrap();
+        o.execute("INSERT INTO accounts (id, email) VALUES ($1, $2::text::citext)", &[&account, &email]).await.unwrap();
+        db::persons::insert_person(o, ids::SIDR, &db::persons::NewPerson { id: person, name_ar: Some("عضو"), name_latin: None, email: None }).await.unwrap();
         o.execute(
             "INSERT INTO memberships (id, school_id, person_id, account_id, role, status, starts_on, created_by) \
              VALUES ($1, $2, $3, $4, $5::text::role, 'active', DATE '2025-09-01', $6)",
@@ -229,18 +160,15 @@ impl Site {
     }
 
     async fn count(&self, table: &str) -> i64 {
-        self.db
-            .owner
-            .query_one(&format!("SELECT count(*) FROM {table}"), &[])
-            .await
-            .unwrap()
-            .get(0)
+        self.db.owner.query_one(&format!("SELECT count(*) FROM {table}"), &[]).await.unwrap().get(0)
     }
 }
 
 fn enc(s: &str) -> String {
     app::forms::url_encode(s)
 }
+
+
 
 // ---------------------------------------------------------------------------------------------
 // Helpers of US2 and US3
@@ -263,14 +191,7 @@ fn pay_url(payer: Uuid) -> String {
 }
 
 async fn finance_officer(site: &Site) -> String {
-    let m = member(
-        &site.db.owner,
-        ids::SIDR,
-        ids::MEMBERSHIP_SIDR_DIRECTOR,
-        "finance_officer",
-        &["tuition"],
-    )
-    .await;
+    let m = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition"]).await;
     site.cookie_for(m).await
 }
 
@@ -293,41 +214,14 @@ async fn charge(site: &Site, cookie: &str, student: Uuid, payer: Uuid, amount: &
         .await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     let loc = r.header("location");
-    loc.split("/charges/")
-        .nth(1)
-        .unwrap()
-        .split('?')
-        .next()
-        .unwrap()
-        .parse()
-        .unwrap()
+    loc.split("/charges/").nth(1).unwrap().split('?').next().unwrap().parse().unwrap()
 }
 
 /// Records a payment through the desk form; `allocations` are (charge, amount typed).
-async fn pay(
-    site: &Site,
-    cookie: &str,
-    payer: Uuid,
-    method: &str,
-    amount: &str,
-    allocations: &[(Uuid, &str)],
-    extra: &[(&str, &str)],
-) -> Reply {
-    let names: Vec<String> = allocations
-        .iter()
-        .map(|(c, _)| format!("alloc_{c}"))
-        .collect();
-    let mut fields: Vec<(&str, &str)> = vec![
-        ("received_on", "2026-10-03"),
-        ("method", method),
-        ("amount", amount),
-    ];
-    fields.extend(
-        names
-            .iter()
-            .zip(allocations)
-            .map(|(n, (_, a))| (n.as_str(), *a)),
-    );
+async fn pay(site: &Site, cookie: &str, payer: Uuid, method: &str, amount: &str, allocations: &[(Uuid, &str)], extra: &[(&str, &str)]) -> Reply {
+    let names: Vec<String> = allocations.iter().map(|(c, _)| format!("alloc_{c}")).collect();
+    let mut fields: Vec<(&str, &str)> = vec![("received_on", "2026-10-03"), ("method", method), ("amount", amount)];
+    fields.extend(names.iter().zip(allocations).map(|(n, (_, a))| (n.as_str(), *a)));
     fields.extend_from_slice(extra);
     site.form(&pay_url(payer), cookie, &fields).await
 }
@@ -402,84 +296,30 @@ async fn audit(site: &Site) -> Vec<(String, Option<String>, Option<Uuid>)> {
 async fn a_wrong_amount_is_reversed_and_replaced_and_both_stay_visible() {
     let Some(site) = site().await else { return };
     let finance = finance_officer(&site).await;
-    let amine = charge(
-        &site,
-        &finance,
-        sids::STUDENT_AMINE,
-        sids::GUARDIAN_KARIM,
-        "10000",
-    )
-    .await;
-    pay(
-        &site,
-        &finance,
-        sids::GUARDIAN_KARIM,
-        "cash",
-        "4000",
-        &[(amine, "4000")],
-        &[],
-    )
-    .await;
+    let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "10000").await;
+    pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "4000", &[(amine, "4000")], &[]).await;
     let original = payments(&site, sids::GUARDIAN_KARIM).await[0].0;
 
     // Without a reason, nothing is reversed (scenario 2).
-    let r = site
-        .form(&reverse_url(original), &finance, &[("reason", "")])
-        .await;
+    let r = site.form(&reverse_url(original), &finance, &[("reason", "")]).await;
     assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.body);
     assert_eq!(payments(&site, sids::GUARDIAN_KARIM).await.len(), 1);
 
     // Reverse and go on to the payment form, filled from the original.
-    let r = site
-        .form(
-            &reverse_url(original),
-            &finance,
-            &[("reason", "خطأ في المبلغ"), ("then", "replace")],
-        )
-        .await;
+    let r = site.form(&reverse_url(original), &finance, &[("reason", "خطأ في المبلغ"), ("then", "replace")]).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     let next = r.header("location");
-    assert!(
-        next.ends_with(&format!("payments/new?replaces={original}")),
-        "only the id travels: {next}"
-    );
-    assert_eq!(
-        outstanding(&site, amine).await,
-        1_000_000,
-        "the reversal undoes the allocation"
-    );
+    assert!(next.ends_with(&format!("payments/new?replaces={original}")), "only the id travels: {next}");
+    assert_eq!(outstanding(&site, amine).await, 1_000_000, "the reversal undoes the allocation");
     let form = site.get(&next, &finance).await;
     assert_eq!(form.status, StatusCode::OK, "{}", form.body);
-    assert!(
-        form.body.contains(&format!("value=\"{original}\"")),
-        "the form carries what it replaces"
-    );
-    assert!(
-        form.body.contains("value=\"4000.00\""),
-        "the amount is filled from the original"
-    );
+    assert!(form.body.contains(&format!("value=\"{original}\"")), "the form carries what it replaces");
+    assert!(form.body.contains("value=\"4000.00\""), "the amount is filled from the original");
 
-    let r = pay(
-        &site,
-        &finance,
-        sids::GUARDIAN_KARIM,
-        "cash",
-        "3500",
-        &[(amine, "3500")],
-        &[("replaces", &original.to_string())],
-    )
-    .await;
+    let r = pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "3500", &[(amine, "3500")], &[("replaces", &original.to_string())]).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
-    assert_eq!(
-        outstanding(&site, amine).await,
-        650_000,
-        "10,000 − 3,500 = 6,500 DA (scenario 1)"
-    );
-    let kinds: Vec<String> = payments(&site, sids::GUARDIAN_KARIM)
-        .await
-        .into_iter()
-        .map(|p| p.1)
-        .collect();
+    assert_eq!(outstanding(&site, amine).await, 650_000, "10,000 − 3,500 = 6,500 DA (scenario 1)");
+    let kinds: Vec<String> = payments(&site, sids::GUARDIAN_KARIM).await.into_iter().map(|p| p.1).collect();
     assert_eq!(kinds, ["payment", "reversal", "payment"]);
     let replaced: Option<Uuid> = site
         .db
@@ -490,76 +330,28 @@ async fn a_wrong_amount_is_reversed_and_replaced_and_both_stay_visible() {
         .get(0);
     assert_eq!(replaced, Some(original));
     // A reversed payment is replaced once.
-    let r = pay(
-        &site,
-        &finance,
-        sids::GUARDIAN_KARIM,
-        "cash",
-        "100",
-        &[],
-        &[("replaces", &original.to_string())],
-    )
-    .await;
+    let r = pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "100", &[], &[("replaces", &original.to_string())]).await;
     assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.body);
     let page = site.get(&account_url(sids::GUARDIAN_KARIM), &finance).await;
-    assert!(
-        page.body.contains(&format!(
-            "data-testid=\"payment-{original}\" data-state=\"reversed\""
-        )),
-        "the original stays, marked"
-    );
+    assert!(page.body.contains(&format!("data-testid=\"payment-{original}\" data-state=\"reversed\"")), "the original stays, marked");
     assert!(page.body.contains("خطأ في المبلغ"), "the reason is shown");
     // A reversed payment cannot be reversed twice.
-    assert_eq!(
-        site.form(&reverse_url(original), &finance, &[("reason", "مرة ثانية")])
-            .await
-            .status,
-        StatusCode::CONFLICT
-    );
+    assert_eq!(site.form(&reverse_url(original), &finance, &[("reason", "مرة ثانية")]).await.status, StatusCode::CONFLICT);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_bounced_transfer_is_reversed() {
     let Some(site) = site().await else { return };
     let finance = finance_officer(&site).await;
-    let amine = charge(
-        &site,
-        &finance,
-        sids::STUDENT_AMINE,
-        sids::GUARDIAN_KARIM,
-        "10000",
-    )
-    .await;
-    pay(
-        &site,
-        &finance,
-        sids::GUARDIAN_KARIM,
-        "transfer",
-        "10000",
-        &[(amine, "10000")],
-        &[("reference", "VIR-77")],
-    )
-    .await;
+    let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "10000").await;
+    pay(&site, &finance, sids::GUARDIAN_KARIM, "transfer", "10000", &[(amine, "10000")], &[("reference", "VIR-77")]).await;
     assert_eq!(outstanding(&site, amine).await, 0);
     let transfer = payments(&site, sids::GUARDIAN_KARIM).await[0].0;
-    assert_eq!(
-        site.get(&reverse_url(transfer), &finance).await.status,
-        StatusCode::OK
-    );
-    let r = site
-        .form(
-            &reverse_url(transfer),
-            &finance,
-            &[("reason", "تحويل مرفوض من البنك")],
-        )
-        .await;
+    assert_eq!(site.get(&reverse_url(transfer), &finance).await.status, StatusCode::OK);
+    let r = site.form(&reverse_url(transfer), &finance, &[("reason", "تحويل مرفوض من البنك")]).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     assert!(r.header("location").ends_with("?notice=reversed"));
-    assert_eq!(
-        outstanding(&site, amine).await,
-        1_000_000,
-        "the charge is owed again"
-    );
+    assert_eq!(outstanding(&site, amine).await, 1_000_000, "the charge is owed again");
     assert_eq!(credit(&site, sids::GUARDIAN_KARIM).await, 0);
 }
 
@@ -567,61 +359,20 @@ async fn a_bounced_transfer_is_reversed() {
 async fn credit_is_refunded_with_a_reason_and_every_correction_is_audited() {
     let Some(site) = site().await else { return };
     let finance = finance_officer(&site).await;
-    let amine = charge(
-        &site,
-        &finance,
-        sids::STUDENT_AMINE,
-        sids::GUARDIAN_KARIM,
-        "10000",
-    )
-    .await;
-    pay(
-        &site,
-        &finance,
-        sids::GUARDIAN_KARIM,
-        "cash",
-        "10500",
-        &[(amine, "10000")],
-        &[],
-    )
-    .await;
+    let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "10000").await;
+    pay(&site, &finance, sids::GUARDIAN_KARIM, "cash", "10500", &[(amine, "10000")], &[]).await;
     assert_eq!(credit(&site, sids::GUARDIAN_KARIM).await, 50_000);
     let url = fin(&format!("/payers/{}/refunds/new", sids::GUARDIAN_KARIM));
     assert_eq!(site.get(&url, &finance).await.status, StatusCode::OK);
-    let refund = |amount: &'static str, reason: &'static str| {
-        [
-            ("received_on", "2026-10-04"),
-            ("method", "cash"),
-            ("amount", amount),
-            ("reason", reason),
-        ]
-    };
-    assert_eq!(
-        site.form(&url, &finance, &refund("600", "فائض"))
-            .await
-            .status,
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "more than the credit"
-    );
-    assert_eq!(
-        site.form(&url, &finance, &refund("500", "")).await.status,
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "no reason"
-    );
-    let r = site
-        .form(&url, &finance, &refund("500", "إرجاع الفائض للأب"))
-        .await;
+    let refund = |amount: &'static str, reason: &'static str| [("received_on", "2026-10-04"), ("method", "cash"), ("amount", amount), ("reason", reason)];
+    assert_eq!(site.form(&url, &finance, &refund("600", "فائض")).await.status, StatusCode::UNPROCESSABLE_ENTITY, "more than the credit");
+    assert_eq!(site.form(&url, &finance, &refund("500", "")).await.status, StatusCode::UNPROCESSABLE_ENTITY, "no reason");
+    let r = site.form(&url, &finance, &refund("500", "إرجاع الفائض للأب")).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
     assert_eq!(credit(&site, sids::GUARDIAN_KARIM).await, 0);
 
     let original = payments(&site, sids::GUARDIAN_KARIM).await[0].0;
-    let r = site
-        .form(
-            &reverse_url(original),
-            &finance,
-            &[("reason", "دفعة مكررة")],
-        )
-        .await;
+    let r = site.form(&reverse_url(original), &finance, &[("reason", "دفعة مكررة")]).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
 
     let events = audit(&site).await;
@@ -630,15 +381,6 @@ async fn credit_is_refunded_with_a_reason_and_every_correction_is_audited() {
         .filter(|e| e.0 == "tuition.refund.recorded" || e.0 == "tuition.payment.reversed")
         .map(|e| (e.0.as_str(), e.1.as_deref()))
         .collect();
-    assert_eq!(
-        reasons,
-        [
-            ("tuition.refund.recorded", Some("إرجاع الفائض للأب")),
-            ("tuition.payment.reversed", Some("دفعة مكررة"))
-        ]
-    );
-    assert!(
-        events.iter().all(|e| e.2.is_some()),
-        "every row names its actor"
-    );
+    assert_eq!(reasons, [("tuition.refund.recorded", Some("إرجاع الفائض للأب")), ("tuition.payment.reversed", Some("دفعة مكررة"))]);
+    assert!(events.iter().all(|e| e.2.is_some()), "every row names its actor");
 }

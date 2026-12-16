@@ -19,15 +19,7 @@ pub enum Unit {
 }
 
 impl Unit {
-    pub const ALL: [Unit; 7] = [
-        Unit::Surah,
-        Unit::Verses,
-        Unit::Page,
-        Unit::Eighth,
-        Unit::Quarter,
-        Unit::Half,
-        Unit::Hizb,
-    ];
+    pub const ALL: [Unit; 7] = [Unit::Surah, Unit::Verses, Unit::Page, Unit::Eighth, Unit::Quarter, Unit::Half, Unit::Hizb];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -74,10 +66,7 @@ pub struct Preference {
 impl Default for Preference {
     /// A pupil with no setting uses a page; age never decides (FR-017).
     fn default() -> Self {
-        Preference {
-            unit: Unit::Page,
-            size: 3,
-        }
+        Preference { unit: Unit::Page, size: 3 }
     }
 }
 
@@ -85,9 +74,7 @@ const END: u32 = (VERSES + 1) * SCALE;
 
 /// The index of the entry of `table` that covers `at`.
 fn cover<T: Copy + Into<u32>>(table: &[T], at: u32) -> usize {
-    table
-        .partition_point(|s| (*s).into() <= at)
-        .saturating_sub(1)
+    table.partition_point(|s| (*s).into() <= at).saturating_sub(1)
 }
 
 fn verses_of<const N: usize>(table: &[u16; N], i: usize) -> Interval {
@@ -101,10 +88,7 @@ impl Preference {
         let verse = position / SCALE;
         if let Some(step) = self.unit.eighths() {
             let first = cover(&warsh::EIGHTH_STARTS, position) / step * step;
-            return Interval {
-                from: warsh::EIGHTH_STARTS[first],
-                to: warsh::EIGHTH_STARTS[first + step],
-            };
+            return Interval { from: warsh::EIGHTH_STARTS[first], to: warsh::EIGHTH_STARTS[first + step] };
         }
         if self.unit == Unit::Page {
             return verses_of(&warsh::PAGE_STARTS, cover(&warsh::PAGE_STARTS, verse));
@@ -113,25 +97,17 @@ impl Preference {
         if self.unit == Unit::Surah {
             return verses_of(&warsh::SURAH_STARTS, surah);
         }
-        let (start, end) = (
-            u32::from(warsh::SURAH_STARTS[surah]),
-            u32::from(warsh::SURAH_STARTS[surah + 1]),
-        );
+        let (start, end) = (u32::from(warsh::SURAH_STARTS[surah]), u32::from(warsh::SURAH_STARTS[surah + 1]));
         let size = self.size.clamp(1, MAX_GROUP);
         let from = start + (verse - start) / size * size;
-        Interval {
-            from: from * SCALE,
-            to: (from + size).min(end) * SCALE,
-        }
+        Interval { from: from * SCALE, to: (from + size).min(end) * SCALE }
     }
 
     /// The units that touch `interval`, in order. The first may start before it: a unit that crosses a
     /// hizb is reachable from both.
     pub fn units(self, interval: Interval) -> impl Iterator<Item = Interval> {
         let first = (interval.from < interval.to).then(|| self.containing(interval.from));
-        std::iter::successors(first, move |u| {
-            (u.to < interval.to.min(END)).then(|| self.containing(u.to))
-        })
+        std::iter::successors(first, move |u| (u.to < interval.to.min(END)).then(|| self.containing(u.to)))
     }
 
     /// Whether `passage` is exactly one unit.
@@ -143,25 +119,17 @@ impl Preference {
 /// Hizb `n` (1 to 60).
 pub fn hizb(n: u32) -> Option<Interval> {
     let i = usize::try_from(n.checked_sub(1)?).ok()?;
-    Some(Interval::of_verses(
-        *warsh::HIZB_STARTS.get(i)?,
-        *warsh::HIZB_STARTS.get(i + 1)?,
-    ))
+    Some(Interval::of_verses(*warsh::HIZB_STARTS.get(i)?, *warsh::HIZB_STARTS.get(i + 1)?))
 }
 
 /// Juz `n` (1 to 30): two hizb.
 pub fn juz(n: u32) -> Option<Interval> {
-    Some(Interval {
-        from: hizb(n.checked_mul(2)?.checked_sub(1)?)?.from,
-        to: hizb(n * 2)?.to,
-    })
+    Some(Interval { from: hizb(n.checked_mul(2)?.checked_sub(1)?)?.from, to: hizb(n * 2)?.to })
 }
 
 /// The hizb (1 to 60) that holds `position`.
 pub fn hizb_of(position: u32) -> u32 {
-    u32::try_from(cover(&warsh::HIZB_STARTS, position / SCALE) + 1)
-        .unwrap_or(1)
-        .min(60)
+    u32::try_from(cover(&warsh::HIZB_STARTS, position / SCALE) + 1).unwrap_or(1).min(60)
 }
 
 /// The index (0 to 479) of the eighth that holds `position`.
@@ -184,17 +152,7 @@ pub fn is_passage(passage: Interval) -> bool {
         first.surah == last.surah && !first.partial && !last.partial
     };
     on_boundaries(passage)
-        && ([
-            Unit::Surah,
-            Unit::Page,
-            Unit::Eighth,
-            Unit::Quarter,
-            Unit::Half,
-            Unit::Hizb,
-        ]
-        .into_iter()
-        .any(unit)
-            || one_surah())
+        && ([Unit::Surah, Unit::Page, Unit::Eighth, Unit::Quarter, Unit::Half, Unit::Hizb].into_iter().any(unit) || one_surah())
 }
 
 /// What a map shows for a passage (FR-006), from worst to best after `Untouched`.
@@ -208,13 +166,7 @@ pub enum State {
 }
 
 impl State {
-    pub const ALL: [State; 5] = [
-        State::Untouched,
-        State::Learning,
-        State::NeedsRevision,
-        State::Memorized,
-        State::Mastered,
-    ];
+    pub const ALL: [State; 5] = [State::Untouched, State::Learning, State::NeedsRevision, State::Memorized, State::Mastered];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -247,13 +199,7 @@ impl Evidence {
             Some(_) => State::Memorized,
             None => State::Learning,
         };
-        Evidence {
-            state,
-            mark: l.mark,
-            errors: l.errors,
-            prompts: l.prompts,
-            taught_on: l.taught_on,
-        }
+        Evidence { state, mark: l.mark, errors: l.errors, prompts: l.prompts, taught_on: l.taught_on }
     }
 
     fn assessed(l: &Lesson) -> bool {
@@ -262,9 +208,7 @@ impl Evidence {
 
     /// Errors weigh most, then prompts, then days since the recitation (FR-006).
     pub fn revision_priority(&self, today: NaiveDate) -> i64 {
-        i64::from(self.errors) * 5
-            + i64::from(self.prompts) * 2
-            + (today - self.taught_on).num_days()
+        i64::from(self.errors) * 5 + i64::from(self.prompts) * 2 + (today - self.taught_on).num_days()
     }
 }
 
@@ -303,9 +247,7 @@ impl Coverage {
 
     fn touching(&self, passage: Interval) -> impl Iterator<Item = &(Interval, Evidence)> {
         let first = self.0.partition_point(|(s, _)| s.to <= passage.from);
-        self.0[first..]
-            .iter()
-            .take_while(move |(s, _)| s.from < passage.to)
+        self.0[first..].iter().take_while(move |(s, _)| s.from < passage.to)
     }
 
     /// The worst part wins, and a passage only partly covered is being learned.
@@ -325,18 +267,12 @@ impl Coverage {
 
     /// The latest entry inside the passage.
     pub fn latest(&self, passage: Interval) -> Option<Evidence> {
-        self.touching(passage)
-            .map(|(_, e)| *e)
-            .max_by_key(|e| e.taught_on)
+        self.touching(passage).map(|(_, e)| *e).max_by_key(|e| e.taught_on)
     }
 
     /// The units that hold at least one covered part, each once.
     pub fn units(&self, preference: Preference) -> Vec<Interval> {
-        let mut units: Vec<Interval> = self
-            .0
-            .iter()
-            .flat_map(|(s, _)| preference.units(*s))
-            .collect();
+        let mut units: Vec<Interval> = self.0.iter().flat_map(|(s, _)| preference.units(*s)).collect();
         units.dedup();
         units
     }
@@ -352,12 +288,7 @@ pub enum Repetition {
 }
 
 impl Repetition {
-    pub const ALL: [Repetition; 4] = [
-        Repetition::Unassigned,
-        Repetition::Pending,
-        Repetition::Partial,
-        Repetition::Complete,
-    ];
+    pub const ALL: [Repetition; 4] = [Repetition::Unassigned, Repetition::Pending, Repetition::Partial, Repetition::Complete];
 
     pub fn of(totals: super::Totals) -> Repetition {
         match (totals.assigned, totals.credited) {
@@ -389,30 +320,16 @@ mod tests {
 
     fn lesson(day: u32, passage: Interval, mark: Option<u32>, errors: u32) -> Lesson {
         let taught_on = NaiveDate::from_ymd_opt(2026, 12, day).unwrap();
-        Lesson {
-            passage,
-            taught_on,
-            kind: Kind::New,
-            mark,
-            errors,
-            prompts: 0,
-            target: 0,
-        }
+        Lesson { passage, taught_on, kind: Kind::New, mark, errors, prompts: 0, target: 0 }
     }
 
     /// SC-008: all seven choices cover verses 1 to 6214 without gaps, short final groups included.
     #[test]
     fn every_unit_tiles_the_whole_book() {
-        let sizes = [1, 3, 7, 286].map(|size| Preference {
-            unit: Unit::Verses,
-            size,
-        });
+        let sizes = [1, 3, 7, 286].map(|size| Preference { unit: Unit::Verses, size });
         for p in Unit::ALL.map(preference).into_iter().chain(sizes) {
             let mut at = SCALE;
-            for u in p.units(Interval {
-                from: SCALE,
-                to: END,
-            }) {
+            for u in p.units(Interval { from: SCALE, to: END }) {
                 assert_eq!(u.from, at, "{p:?}");
                 assert!(u.to > u.from && p.is_unit(u), "{p:?} {u:?}");
                 assert!(p.containing(u.to - 1) == u, "{p:?} {u:?}");
@@ -420,73 +337,29 @@ mod tests {
             }
             assert_eq!(at, END, "{p:?}");
         }
-        let count = |unit| {
-            preference(unit)
-                .units(Interval {
-                    from: SCALE,
-                    to: END,
-                })
-                .count()
-        };
-        assert_eq!(
-            [
-                Unit::Surah,
-                Unit::Page,
-                Unit::Eighth,
-                Unit::Quarter,
-                Unit::Half,
-                Unit::Hizb
-            ]
-            .map(count),
-            [114, 604, 480, 240, 120, 60]
-        );
+        let count = |unit| preference(unit).units(Interval { from: SCALE, to: END }).count();
+        assert_eq!([Unit::Surah, Unit::Page, Unit::Eighth, Unit::Quarter, Unit::Half, Unit::Hizb].map(count), [114, 604, 480, 240, 120, 60]);
     }
 
     #[test]
     fn verse_groups_and_surahs_never_cross_a_surah() {
-        for p in [
-            preference(Unit::Surah),
-            Preference {
-                unit: Unit::Verses,
-                size: 7,
-            },
-        ] {
-            for u in p.units(Interval {
-                from: SCALE,
-                to: END,
-            }) {
-                let surah =
-                    |verse: u32| warsh::SURAH_STARTS.partition_point(|s| u32::from(*s) <= verse);
-                assert_eq!(
-                    surah(u.from / SCALE),
-                    surah(u.to / SCALE - 1),
-                    "{p:?} {u:?}"
-                );
+        for p in [preference(Unit::Surah), Preference { unit: Unit::Verses, size: 7 }] {
+            for u in p.units(Interval { from: SCALE, to: END }) {
+                let surah = |verse: u32| warsh::SURAH_STARTS.partition_point(|s| u32::from(*s) <= verse);
+                assert_eq!(surah(u.from / SCALE), surah(u.to / SCALE - 1), "{p:?} {u:?}");
             }
         }
         // Al-Mulk has 31 verses in this reference's count or fewer: the last group stops at its end.
-        let groups: Vec<Interval> = Preference {
-            unit: Unit::Verses,
-            size: 7,
-        }
-        .units(verses(1, 1, 7).unwrap())
-        .collect();
+        let groups: Vec<Interval> = Preference { unit: Unit::Verses, size: 7 }.units(verses(1, 1, 7).unwrap()).collect();
         assert_eq!(groups, [verses(1, 1, 7).unwrap()]);
-        let last = Preference {
-            unit: Unit::Verses,
-            size: 5,
-        }
-        .containing(7 * SCALE);
+        let last = Preference { unit: Unit::Verses, size: 5 }.containing(7 * SCALE);
         assert_eq!(last, verses(1, 6, 7).unwrap());
     }
 
     #[test]
     fn juz_and_hizb_cover_the_book() {
         assert_eq!((juz(1).unwrap().from, juz(30).unwrap().to), (SCALE, END));
-        assert_eq!(
-            (juz(0), juz(31), hizb(0), hizb(61)),
-            (None, None, None, None)
-        );
+        assert_eq!((juz(0), juz(31), hizb(0), hizb(61)), (None, None, None, None));
         for n in 1..=60 {
             let h = hizb(n).unwrap();
             assert_eq!((hizb_of(h.from), hizb_of(h.to - 1)), (n, n));
@@ -499,14 +372,8 @@ mod tests {
     fn boundaries_are_verse_starts_or_eighths() {
         assert!(on_boundaries(page(5).unwrap()));
         assert!(on_boundaries(preference(Unit::Eighth).containing(91_151)));
-        assert!(!on_boundaries(Interval {
-            from: 1500,
-            to: 3000
-        }));
-        assert!(!on_boundaries(Interval {
-            from: 3000,
-            to: 3000
-        }));
+        assert!(!on_boundaries(Interval { from: 1500, to: 3000 }));
+        assert!(!on_boundaries(Interval { from: 3000, to: 3000 }));
     }
 
     #[test]
@@ -515,17 +382,8 @@ mod tests {
             assert!(is_passage(preference(unit).containing(91_151)), "{unit:?}");
         }
         assert!(is_passage(verses(67, 4, 7).unwrap()));
-        assert!(
-            !is_passage(Interval {
-                from: 2000,
-                to: 300_000
-            }),
-            "it crosses surahs"
-        );
-        assert!(!is_passage(Interval {
-            from: 1500,
-            to: 2500
-        }));
+        assert!(!is_passage(Interval { from: 2000, to: 300_000 }), "it crosses surahs");
+        assert!(!is_passage(Interval { from: 1500, to: 2500 }));
     }
 
     #[test]
@@ -540,30 +398,16 @@ mod tests {
             (Some(20), 2, State::NeedsRevision),
             (None, 0, State::Learning),
         ] {
-            assert_eq!(
-                state(&[lesson(1, p, mark, errors)], p),
-                expected,
-                "{mark:?} {errors}"
-            );
+            assert_eq!(state(&[lesson(1, p, mark, errors)], p), expected, "{mark:?} {errors}");
         }
         assert_eq!(state(&[], p), State::Untouched);
         // Newest first: the later mark wins, and a later repetition assignment hides nothing.
-        let history = [
-            lesson(3, p, None, 0),
-            lesson(2, p, Some(19), 0),
-            lesson(1, p, Some(10), 0),
-        ];
+        let history = [lesson(3, p, None, 0), lesson(2, p, Some(19), 0), lesson(1, p, Some(10), 0)];
         assert_eq!(state(&history, p), State::Mastered);
         // A larger unit needs its whole range; a partly assessed one is being learned.
-        let larger = Interval {
-            from: p.from,
-            to: page(563).unwrap().to,
-        };
+        let larger = Interval { from: p.from, to: page(563).unwrap().to };
         assert_eq!(state(&history, larger), State::Learning);
-        let both = [
-            lesson(2, page(563).unwrap(), Some(15), 0),
-            lesson(1, p, Some(19), 0),
-        ];
+        let both = [lesson(2, page(563).unwrap(), Some(15), 0), lesson(1, p, Some(19), 0)];
         assert_eq!(state(&both, larger), State::Memorized);
         // A newer part inside an older whole replaces only that part.
         let inner = verses(2, 1, 1).unwrap();
@@ -571,25 +415,13 @@ mod tests {
         let mixed = [lesson(2, inner, Some(8), 0), lesson(1, page2, Some(20), 0)];
         assert_eq!(state(&mixed, page2), State::NeedsRevision);
         assert_eq!(state(&mixed, inner), State::NeedsRevision);
-        assert_eq!(
-            Coverage::new(mixed.iter()).units(Preference::default()),
-            [page2]
-        );
+        assert_eq!(Coverage::new(mixed.iter()).units(Preference::default()), [page2]);
     }
 
     #[test]
     fn repetition_states() {
         let of = |pairs: &[(u32, u32)]| Repetition::of(totals(pairs.iter().copied()));
-        assert_eq!(
-            [of(&[]), of(&[(10, 0)]), of(&[(10, 5)]), of(&[(10, 12)])],
-            Repetition::ALL
-        );
-        assert_eq!(
-            Repetition::of(Totals {
-                assigned: 0,
-                credited: 0
-            }),
-            Repetition::Unassigned
-        );
+        assert_eq!([of(&[]), of(&[(10, 0)]), of(&[(10, 5)]), of(&[(10, 12)])], Repetition::ALL);
+        assert_eq!(Repetition::of(Totals { assigned: 0, credited: 0 }), Repetition::Unassigned);
     }
 }

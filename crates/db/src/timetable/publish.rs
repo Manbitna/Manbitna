@@ -69,11 +69,7 @@ impl PublicationRow {
 
     /// A counter of the summary's `sessions` object (`created`, `updated`, `withdrawn`, `cancelled`).
     pub fn sessions(&self, key: &str) -> i64 {
-        self.summary
-            .get("sessions")
-            .and_then(|s| s.get(key))
-            .and_then(Value::as_i64)
-            .unwrap_or(0)
+        self.summary.get("sessions").and_then(|s| s.get(key)).and_then(Value::as_i64).unwrap_or(0)
     }
 }
 
@@ -104,21 +100,12 @@ fn publication_of(r: &tokio_postgres::Row) -> Result<PublicationRow> {
 
 /// One publication.
 pub async fn get_publication(tx: &impl GenericClient, id: Uuid) -> Result<Option<PublicationRow>> {
-    let rows = tx
-        .query_typed(
-            &format!("{PUBLICATION_SELECT} WHERE p.id = $1"),
-            &[(&id, Type::UUID)],
-        )
-        .await?;
+    let rows = tx.query_typed(&format!("{PUBLICATION_SELECT} WHERE p.id = $1"), &[(&id, Type::UUID)]).await?;
     rows.first().map(publication_of).transpose()
 }
 
 /// The publications, newest first, `limit` of them from `offset`.
-pub async fn list_publications(
-    tx: &impl GenericClient,
-    limit: i64,
-    offset: i64,
-) -> Result<Vec<PublicationRow>> {
+pub async fn list_publications(tx: &impl GenericClient, limit: i64, offset: i64) -> Result<Vec<PublicationRow>> {
     let rows = tx
         .query_typed(
             &format!("{PUBLICATION_SELECT} ORDER BY p.published_at DESC, p.id LIMIT $1 OFFSET $2"),
@@ -140,11 +127,7 @@ pub async fn pending_count(tx: &impl GenericClient) -> Result<i64> {
 /// the end of its range. Windows may finish out of order after a retry, so the progress only moves
 /// forward and a retried earlier window never moves it back; the daily catch-up repairs a window whose
 /// message was lost. Returns whether the publication is done.
-pub async fn record_progress(
-    tx: &impl GenericClient,
-    publication_id: Uuid,
-    until: NaiveDate,
-) -> Result<bool> {
+pub async fn record_progress(tx: &impl GenericClient, publication_id: Uuid, until: NaiveDate) -> Result<bool> {
     let rows = tx
         .query_typed(
             "UPDATE timetable_publications \
@@ -191,11 +174,7 @@ async fn write_publication(
         return Err(Error::Data("an empty publication range".into()));
     };
     let first = reconcile::reconcile_window(&req.tx, first_from, first_to).await?;
-    let rest: Vec<(NaiveDate, NaiveDate)> = if first_to < to {
-        windows(first_to, to)
-    } else {
-        Vec::new()
-    };
+    let rest: Vec<(NaiveDate, NaiveDate)> = if first_to < to { windows(first_to, to) } else { Vec::new() };
     let summary = json!({
         "teachers": teachers.len(),
         "groups": groups.len(),
@@ -230,24 +209,15 @@ async fn write_publication(
 /// The deferred session constraints, checked now so that a booking the new sessions would break is
 /// refused here, with nothing half applied.
 async fn settle(req: &Request<'_>) -> Outcome<()> {
-    req.tx
-        .batch_execute("SET CONSTRAINTS ALL IMMEDIATE")
-        .await
-        .map_err(|e| match constraint_of(&e) {
-            Some(("23P01", c)) if c.starts_with("sessions_") => Refusal::SlotClash(Vec::new()),
-            _ => Refusal::Db(Error::Postgres(e)),
-        })?;
+    req.tx.batch_execute("SET CONSTRAINTS ALL IMMEDIATE").await.map_err(|e| match constraint_of(&e) {
+        Some(("23P01", c)) if c.starts_with("sessions_") => Refusal::SlotClash(Vec::new()),
+        _ => Refusal::Db(Error::Postgres(e)),
+    })?;
     Ok(())
 }
 
 /// Publishes a draft. `publication_id` is the id of the publication row (the caller's UUIDv7).
-pub async fn publish(
-    req: &Request<'_>,
-    id: Uuid,
-    publication_id: Uuid,
-    today: NaiveDate,
-    input: &PublishInput,
-) -> Outcome<Published> {
+pub async fn publish(req: &Request<'_>, id: Uuid, publication_id: Uuid, today: NaiveDate, input: &PublishInput) -> Outcome<Published> {
     let plan = plan(req, id, publication_id, today, input).await?;
     if !plan.check.blocking.is_empty() {
         return Err(Refusal::PublicationBlocked(plan.check.blocking.clone()));
@@ -270,76 +240,30 @@ pub async fn publish(
     .await?;
     settle(req).await?;
     let (added, removed, changed) = (
-        plan.changes
-            .iter()
-            .filter(|c| c.kind == domain::timetable::ChangeKind::Added)
-            .count(),
-        plan.changes
-            .iter()
-            .filter(|c| c.kind == domain::timetable::ChangeKind::Removed)
-            .count(),
-        plan.changes
-            .iter()
-            .filter(|c| c.kind == domain::timetable::ChangeKind::Changed)
-            .count(),
+        plan.changes.iter().filter(|c| c.kind == domain::timetable::ChangeKind::Added).count(),
+        plan.changes.iter().filter(|c| c.kind == domain::timetable::ChangeKind::Removed).count(),
+        plan.changes.iter().filter(|c| c.kind == domain::timetable::ChangeKind::Changed).count(),
     );
     let event = AuditEvent::new(actions::PUBLISHED, "timetable", id)
         .change("status", json!("draft"), json!("published"))
         .change("kind", json!(null), json!(plan.timetable.kind))
         .change("label", json!(null), json!(plan.timetable.label))
-        .change(
-            "effective_from",
-            json!(null),
-            json!(plan.timetable.effective_from.to_string()),
-        )
-        .change(
-            "effective_to",
-            json!(null),
-            json!(plan.timetable.effective_to.map(|d| d.to_string())),
-        )
-        .change(
-            "replaces_id",
-            json!(null),
-            json!(plan.replaces.as_ref().map(|p| p.id.to_string())),
-        )
-        .change(
-            "slots",
-            json!(null),
-            json!({ "added": added, "removed": removed, "changed": changed }),
-        )
-        .change(
-            "publication_id",
-            json!(null),
-            json!(publication_id.to_string()),
-        );
+        .change("effective_from", json!(null), json!(plan.timetable.effective_from.to_string()))
+        .change("effective_to", json!(null), json!(plan.timetable.effective_to.map(|d| d.to_string())))
+        .change("replaces_id", json!(null), json!(plan.replaces.as_ref().map(|p| p.id.to_string())))
+        .change("slots", json!(null), json!({ "added": added, "removed": removed, "changed": changed }))
+        .change("publication_id", json!(null), json!(publication_id.to_string()));
     audit(&req.tx, req, req.request_id, &event).await?;
-    let publication = get_publication(&req.tx, publication_id)
-        .await?
-        .ok_or(Refusal::NotFound)?;
+    let publication = get_publication(&req.tx, publication_id).await?.ok_or(Refusal::NotFound)?;
     let timetable = versions::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
-    Ok(Published {
-        publication,
-        timetable,
-        first_window: first,
-        windows: rest,
-        plan,
-    })
+    Ok(Published { publication, timetable, first_window: first, windows: rest, plan })
 }
 
 /// Withdraws a published version that has not started. A regular version's predecessor is reopened.
-pub async fn withdraw(
-    req: &Request<'_>,
-    id: Uuid,
-    publication_id: Uuid,
-    today: NaiveDate,
-    reason: &str,
-) -> Outcome<Published> {
+pub async fn withdraw(req: &Request<'_>, id: Uuid, publication_id: Uuid, today: NaiveDate, reason: &str) -> Outcome<Published> {
     let tx = &req.tx;
     let locked = tx
-        .query_typed(
-            &format!("{} WHERE t.id = $1 FOR UPDATE OF t", versions::SELECT),
-            &[(&id, Type::UUID)],
-        )
+        .query_typed(&format!("{} WHERE t.id = $1 FOR UPDATE OF t", versions::SELECT), &[(&id, Type::UUID)])
         .await?;
     let timetable = versions::row_of(locked.first().ok_or(Refusal::NotFound)?)?;
     if timetable.status != "published" {
@@ -352,15 +276,9 @@ pub async fn withdraw(
     let predecessor = match timetable.replaces_id {
         Some(p) if kind == Kind::Regular => {
             let rows = tx
-                .query_typed(
-                    &format!("{} WHERE t.id = $1 FOR UPDATE OF t", versions::SELECT),
-                    &[(&p, Type::UUID)],
-                )
+                .query_typed(&format!("{} WHERE t.id = $1 FOR UPDATE OF t", versions::SELECT), &[(&p, Type::UUID)])
                 .await?;
-            rows.first()
-                .map(versions::row_of)
-                .transpose()?
-                .filter(|p| p.status == "superseded")
+            rows.first().map(versions::row_of).transpose()?.filter(|p| p.status == "superseded")
         }
         _ => None,
     };
@@ -370,17 +288,10 @@ pub async fn withdraw(
         None => Vec::new(),
     };
 
-    tx.execute_typed(
-        "UPDATE timetables SET status = 'withdrawn', closed_reason = $2 WHERE id = $1",
-        &[(&id, Type::UUID), (&reason, Type::TEXT)],
-    )
-    .await?;
-    if let Some(p) = &predecessor {
-        tx.execute_typed(
-            "UPDATE timetables SET status = 'published', effective_to = NULL WHERE id = $1",
-            &[(&p.id, Type::UUID)],
-        )
+    tx.execute_typed("UPDATE timetables SET status = 'withdrawn', closed_reason = $2 WHERE id = $1", &[(&id, Type::UUID), (&reason, Type::TEXT)])
         .await?;
+    if let Some(p) = &predecessor {
+        tx.execute_typed("UPDATE timetables SET status = 'published', effective_to = NULL WHERE id = $1", &[(&p.id, Type::UUID)]).await?;
     }
 
     let mut ids = vec![id];
@@ -404,37 +315,15 @@ pub async fn withdraw(
     let (students, guardians) = audience_counts(tx, &group_ids, from, to).await?;
     let dry = reconcile::dry_run(tx, from, to).await?;
 
-    let (first, rest) = write_publication(
-        req,
-        publication_id,
-        id,
-        from,
-        to,
-        &teachers,
-        &groups,
-        students,
-        guardians,
-        dry.counts,
-    )
-    .await?;
+    let (first, rest) = write_publication(req, publication_id, id, from, to, &teachers, &groups, students, guardians, dry.counts).await?;
     settle(req).await?;
     let event = AuditEvent::new(actions::WITHDRAWN, "timetable", id)
         .reason(reason)
         .change("status", json!("published"), json!("withdrawn"))
-        .change(
-            "reopened_id",
-            json!(null),
-            json!(predecessor.as_ref().map(|p| p.id.to_string())),
-        )
-        .change(
-            "publication_id",
-            json!(null),
-            json!(publication_id.to_string()),
-        );
+        .change("reopened_id", json!(null), json!(predecessor.as_ref().map(|p| p.id.to_string())))
+        .change("publication_id", json!(null), json!(publication_id.to_string()));
     audit(&req.tx, req, req.request_id, &event).await?;
-    let publication = get_publication(&req.tx, publication_id)
-        .await?
-        .ok_or(Refusal::NotFound)?;
+    let publication = get_publication(&req.tx, publication_id).await?.ok_or(Refusal::NotFound)?;
     let after = versions::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
     let plan = Plan {
         timetable: timetable.clone(),
@@ -450,11 +339,5 @@ pub async fn withdraw(
         dry,
         check: Default::default(),
     };
-    Ok(Published {
-        publication,
-        timetable: after,
-        first_window: first,
-        windows: rest,
-        plan,
-    })
+    Ok(Published { publication, timetable: after, first_window: first, windows: rest, plan })
 }

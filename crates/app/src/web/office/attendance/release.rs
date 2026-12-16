@@ -13,6 +13,7 @@ use domain::{Action, Resource};
 use i18n::Translator;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::api::registers::map_register_refusal;
 use crate::auth::Auth;
@@ -20,7 +21,6 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::school_host::school_path;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
 use crate::web::students::common::{chrome, home_path};
@@ -29,10 +29,7 @@ use crate::web::{render, see_other};
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/registers/release", get(show))
-        .route(
-            "/s/{slug}/{role}/sessions/{sessionId}/register/release",
-            post(release_one),
-        )
+        .route("/s/{slug}/{role}/sessions/{sessionId}/register/release", post(release_one))
 }
 
 struct ReleaseRow {
@@ -72,10 +69,7 @@ async fn show(
     let title = tr.t("release-queue-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let root = school_path(
-        &req.actor.school.slug,
-        format_args!("/{}", req.actor.role.as_str()),
-    );
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let raw = registers::awaiting_release(&req.tx, None, None)
         .await
         .map_err(|e| auth.internal(e))?;
@@ -84,21 +78,13 @@ async fn show(
         .map(|i| ReleaseRow {
             group_label: i.session.group_label.clone(),
             date_label: fmt.date(i.session.session_date),
-            time_label: format!(
-                "{}-{}",
-                i.session.start_time.format("%H:%M"),
-                i.session.end_time.format("%H:%M")
-            ),
+            time_label: format!("{}-{}", i.session.start_time.format("%H:%M"), i.session.end_time.format("%H:%M")),
             counts_line: format!(
                 "{}: {} · {}: {} · {}: {} · {}: {}",
-                tr.t("mark-present"),
-                fmt.digits(&i.present.to_string()),
-                tr.t("mark-absent"),
-                fmt.digits(&i.absent.to_string()),
-                tr.t("mark-late"),
-                fmt.digits(&i.late.to_string()),
-                tr.t("mark-excused"),
-                fmt.digits(&i.excused.to_string()),
+                tr.t("mark-present"), fmt.digits(&i.present.to_string()),
+                tr.t("mark-absent"), fmt.digits(&i.absent.to_string()),
+                tr.t("mark-late"), fmt.digits(&i.late.to_string()),
+                tr.t("mark-excused"), fmt.digits(&i.excused.to_string()),
             ),
             release_href: format!("{root}/sessions/{}/register/release", i.session.id),
         })
@@ -131,28 +117,13 @@ async fn release_one(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
-    if !allow_action(
-        &req,
-        Action::ReleaseRegister,
-        &Resource::Session {
-            school_id: req.actor.school_id,
-            session_id,
-        },
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::ReleaseRegister, &Resource::Session { school_id: req.actor.school_id, session_id }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     registers::release(&req, session_id, uuid_v7((config.now_ms)()), now)
         .await
         .map_err(|r| map_register_refusal(r, &auth))?;
-    let root = school_path(
-        &req.actor.school.slug,
-        format_args!("/{}", req.actor.role.as_str()),
-    );
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(private_no_store(see_other(&format!(
-        "{root}/registers/release?notice=release-done-toast"
-    ))))
+    Ok(private_no_store(see_other(&format!("{root}/registers/release?notice=release-done-toast"))))
 }

@@ -85,13 +85,8 @@ pub enum Attention {
 }
 
 impl Attention {
-    pub const ALL: [Attention; 5] = [
-        Attention::NoGuardian,
-        Attention::NoPhone,
-        Attention::UnverifiedPhone,
-        Attention::UnverifiedLink,
-        Attention::NoPayer,
-    ];
+    pub const ALL: [Attention; 5] =
+        [Attention::NoGuardian, Attention::NoPhone, Attention::UnverifiedPhone, Attention::UnverifiedLink, Attention::NoPayer];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -149,15 +144,8 @@ impl Cursor {
         if hex.len() % 2 != 0 || !hex.is_ascii() {
             return None;
         }
-        let bytes: Option<Vec<u8>> = (0..hex.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok())
-            .collect();
-        Some(Cursor {
-            rank,
-            name: String::from_utf8(bytes?).ok()?,
-            id,
-        })
+        let bytes: Option<Vec<u8>> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok()).collect();
+        Some(Cursor { rank, name: String::from_utf8(bytes?).ok()?, id })
     }
 }
 
@@ -196,9 +184,7 @@ pub fn terms(q: &str) -> Terms {
         return Terms::default();
     }
     let words: Vec<&str> = key.split(' ').filter(|w| !w.is_empty()).collect();
-    let phone_like = key
-        .chars()
-        .all(|c| c.is_ascii_digit() || matches!(c, ' ' | '+' | '-' | '.' | '(' | ')' | '/'));
+    let phone_like = key.chars().all(|c| c.is_ascii_digit() || matches!(c, ' ' | '+' | '-' | '.' | '(' | ')' | '/'));
     let digits: String = key.chars().filter(char::is_ascii_digit).collect();
     let digits = digits.trim_start_matches('0').to_string();
     let phone = (phone_like && digits.len() >= 4).then_some(digits);
@@ -210,10 +196,7 @@ pub fn terms(q: &str) -> Terms {
     };
     Terms {
         any: words.iter().map(|w| like_pattern(w)).collect(),
-        has_digit: words
-            .iter()
-            .map(|w| w.chars().any(|c| c.is_ascii_digit()))
-            .collect(),
+        has_digit: words.iter().map(|w| w.chars().any(|c| c.is_ascii_digit())).collect(),
         prefix: escape(&key),
         phone,
     }
@@ -331,30 +314,14 @@ const COLUMNS: &str = "\
     pg.id, pg.name_ar, pg.name_latin, pg.relationship, \
     a.no_guardian, a.no_phone, a.unverified_phone, a.unverified_link, a.no_payer";
 
-fn brief(
-    id: Option<Uuid>,
-    name_ar: Option<String>,
-    name_latin: Option<String>,
-    relationship: Option<String>,
-) -> Option<GuardianBrief> {
-    Some(GuardianBrief {
-        guardian_id: id?,
-        name_ar,
-        name_latin,
-        relationship: relationship.as_deref().and_then(Relationship::parse),
-    })
+fn brief(id: Option<Uuid>, name_ar: Option<String>, name_latin: Option<String>, relationship: Option<String>) -> Option<GuardianBrief> {
+    Some(GuardianBrief { guardian_id: id?, name_ar, name_latin, relationship: relationship.as_deref().and_then(Relationship::parse) })
 }
 
 fn hit_of(r: &tokio_postgres::Row) -> Result<StudentHit> {
     let sex: String = r.try_get(5)?;
     let status: String = r.try_get(6)?;
-    let flags: [bool; 5] = [
-        r.try_get(13)?,
-        r.try_get(14)?,
-        r.try_get(15)?,
-        r.try_get(16)?,
-        r.try_get(17)?,
-    ];
+    let flags: [bool; 5] = [r.try_get(13)?, r.try_get(14)?, r.try_get(15)?, r.try_get(16)?, r.try_get(17)?];
     Ok(StudentHit {
         student_id: r.try_get(0)?,
         person_id: r.try_get(1)?,
@@ -362,44 +329,27 @@ fn hit_of(r: &tokio_postgres::Row) -> Result<StudentHit> {
         name_ar: r.try_get(3)?,
         name_latin: r.try_get(4)?,
         sex: Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))?,
-        status: StudentStatus::parse(&status)
-            .ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+        status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
         adult_learner: r.try_get(7)?,
         date_of_birth: r.try_get(8)?,
         matched_via: None,
         via: None,
-        primary: brief(
-            r.try_get(9)?,
-            r.try_get(10)?,
-            r.try_get(11)?,
-            r.try_get(12)?,
-        ),
-        attention: Attention::ALL
-            .iter()
-            .zip(flags)
-            .filter(|(_, on)| *on)
-            .map(|(a, _)| *a)
-            .collect(),
+        primary: brief(r.try_get(9)?, r.try_get(10)?, r.try_get(11)?, r.try_get(12)?),
+        attention: Attention::ALL.iter().zip(flags).filter(|(_, on)| *on).map(|(a, _)| *a).collect(),
     })
 }
 
 /// The statuses a search lists: the asked ones, or the current ones.
 fn status_texts(statuses: &[StudentStatus]) -> Vec<&'static str> {
     if statuses.is_empty() {
-        vec![
-            StudentStatus::Applicant.as_str(),
-            StudentStatus::Enrolled.as_str(),
-        ]
+        vec![StudentStatus::Applicant.as_str(), StudentStatus::Enrolled.as_str()]
     } else {
         statuses.iter().map(|s| s.as_str()).collect()
     }
 }
 
 /// Searches the students of the caller's school (see the module text). One statement.
-pub async fn students(
-    tx: &impl GenericClient,
-    search: &StudentSearch<'_>,
-) -> Result<Page<StudentHit>> {
+pub async fn students(tx: &impl GenericClient, search: &StudentSearch<'_>) -> Result<Page<StudentHit>> {
     let t = terms(search.q);
     let statuses = status_texts(search.statuses);
     let membership = match search.scope {
@@ -504,26 +454,13 @@ pub async fn students(
         let mut hit = hit_of(r)?;
         let via: Option<String> = r.try_get(18)?;
         hit.matched_via = via.as_deref().and_then(MatchedVia::parse);
-        hit.via = brief(
-            r.try_get(19)?,
-            r.try_get(20)?,
-            r.try_get(21)?,
-            r.try_get(22)?,
-        );
-        last.push(Cursor {
-            rank: r.try_get(keys)?,
-            name: r.try_get(keys + 1)?,
-            id: hit.student_id,
-        });
+        hit.via = brief(r.try_get(19)?, r.try_get(20)?, r.try_get(21)?, r.try_get(22)?);
+        last.push(Cursor { rank: r.try_get(keys)?, name: r.try_get(keys + 1)?, id: hit.student_id });
         items.push(hit);
     }
     let more = i64::try_from(items.len()).unwrap_or(i64::MAX) >= limit;
     let size = usize::try_from(limit - 1).unwrap_or(0);
-    let next = if more {
-        last.get(size.saturating_sub(1)).cloned()
-    } else {
-        None
-    };
+    let next = if more { last.get(size.saturating_sub(1)).cloned() } else { None };
     items.truncate(size);
     Ok(Page { items, next })
 }
@@ -546,9 +483,7 @@ pub async fn queue(tx: &impl GenericClient, today: NaiveDate) -> Result<Vec<Stud
           LIMIT $2"
     );
     let limit = QUEUE_SIZE;
-    let rows = tx
-        .query_typed(&sql, &[(&today, Type::DATE), (&limit, Type::INT8)])
-        .await?;
+    let rows = tx.query_typed(&sql, &[(&today, Type::DATE), (&limit, Type::INT8)]).await?;
     rows.iter().map(hit_of).collect()
 }
 
@@ -582,10 +517,7 @@ pub struct GuardianHit {
 /// Guardians matching `q` by name and, with `contact_visibility`, by the last digits of their
 /// number, first the names that start with the query. Whether the caller may search guardians at
 /// all (`SearchGuardians`) is decided before this is called.
-pub async fn guardians(
-    tx: &impl GenericClient,
-    search: &GuardianSearch<'_>,
-) -> Result<Page<GuardianHit>> {
+pub async fn guardians(tx: &impl GenericClient, search: &GuardianSearch<'_>) -> Result<Page<GuardianHit>> {
     let t = terms(search.q);
     let (c_rank, c_name, c_id): (Option<i16>, Option<&str>, Option<Uuid>) = match search.cursor {
         Some(c) => (Some(c.rank), Some(c.name.as_str()), Some(c.id)),
@@ -641,11 +573,7 @@ pub async fn guardians(
     for r in &rows {
         let number_id: Option<Uuid> = r.try_get(6)?;
         let number = match number_id {
-            Some(contact_number_id) => Some(RevealedNumber {
-                contact_number_id,
-                number_e164: r.try_get(7)?,
-                verified_at: r.try_get(8)?,
-            }),
+            Some(contact_number_id) => Some(RevealedNumber { contact_number_id, number_e164: r.try_get(7)?, verified_at: r.try_get(8)? }),
             None => None,
         };
         let guardian_id: Uuid = r.try_get(0)?;
@@ -658,19 +586,11 @@ pub async fn guardians(
             identity_verified: r.try_get(5)?,
             number,
         });
-        last.push(Cursor {
-            rank: r.try_get(9)?,
-            name: r.try_get(10)?,
-            id: guardian_id,
-        });
+        last.push(Cursor { rank: r.try_get(9)?, name: r.try_get(10)?, id: guardian_id });
     }
     let more = i64::try_from(items.len()).unwrap_or(i64::MAX) >= limit;
     let size = usize::try_from(limit - 1).unwrap_or(0);
-    let next = if more {
-        last.get(size.saturating_sub(1)).cloned()
-    } else {
-        None
-    };
+    let next = if more { last.get(size.saturating_sub(1)).cloned() } else { None };
     items.truncate(size);
     Ok(Page { items, next })
 }
@@ -706,15 +626,8 @@ mod tests {
     #[test]
     fn a_number_is_four_or_more_digits_without_the_domestic_zero() {
         assert_eq!(terms("0555 11 22 33").phone.as_deref(), Some("555112233"));
-        assert_eq!(
-            terms("+213 555 112 233").phone.as_deref(),
-            Some("213555112233")
-        );
-        assert_eq!(
-            terms("١١٢٢٣٣").phone.as_deref(),
-            Some("112233"),
-            "Arabic-Indic digits are folded"
-        );
+        assert_eq!(terms("+213 555 112 233").phone.as_deref(), Some("213555112233"));
+        assert_eq!(terms("١١٢٢٣٣").phone.as_deref(), Some("112233"), "Arabic-Indic digits are folded");
         assert_eq!(terms("2233").phone.as_deref(), Some("2233"));
         // Three digits are a name or a school ID, not a number; a name with digits is not a number.
         assert_eq!(terms("223").phone, None);
@@ -723,20 +636,9 @@ mod tests {
 
     #[test]
     fn the_cursor_round_trips_and_refuses_what_it_did_not_write() {
-        let c = Cursor {
-            rank: 1,
-            name: "محمد امين mohamed".into(),
-            id: Uuid::from_u128(0x1234),
-        };
+        let c = Cursor { rank: 1, name: "محمد امين mohamed".into(), id: Uuid::from_u128(0x1234) };
         assert_eq!(Cursor::decode(&c.encode()), Some(c));
-        for bad in [
-            "",
-            "x",
-            "2.00000000000000000000000000001234.",
-            "0.nothex.00",
-            "0.00000000000000000000000000001234.abc",
-            "0.00000000000000000000000000001234.zz",
-        ] {
+        for bad in ["", "x", "2.00000000000000000000000000001234.", "0.nothex.00", "0.00000000000000000000000000001234.abc", "0.00000000000000000000000000001234.zz"] {
             assert_eq!(Cursor::decode(bad), None, "{bad}");
         }
     }
@@ -752,25 +654,12 @@ mod tests {
     #[test]
     fn the_attention_values_are_the_contracts() {
         let names: Vec<&str> = Attention::ALL.iter().map(|a| a.as_str()).collect();
-        assert_eq!(
-            names,
-            [
-                "no_guardian",
-                "no_phone",
-                "unverified_phone",
-                "unverified_link",
-                "no_payer"
-            ]
-        );
+        assert_eq!(names, ["no_guardian", "no_phone", "unverified_phone", "unverified_link", "no_payer"]);
         for a in Attention::ALL {
             assert_eq!(Attention::parse(a.as_str()), Some(a));
         }
         assert_eq!(Attention::parse("other"), None);
-        for v in [
-            MatchedVia::Student,
-            MatchedVia::GuardianName,
-            MatchedVia::GuardianPhone,
-        ] {
+        for v in [MatchedVia::Student, MatchedVia::GuardianName, MatchedVia::GuardianPhone] {
             assert_eq!(MatchedVia::parse(v.as_str()), Some(v));
         }
     }

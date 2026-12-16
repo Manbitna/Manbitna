@@ -20,35 +20,19 @@ pub async fn project(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<Ve
     if message.outbox_ids.is_empty() || message.outbox_ids.len() > domain::events::MESSAGE_MAX_IDS {
         return Err(JobError("invalid events message size".into()));
     }
-    let mut conn = db
-        .lease()
-        .await
-        .map_err(|_| JobError("inbox database unavailable".into()))?;
+    let mut conn = db.lease().await.map_err(|_| JobError("inbox database unavailable".into()))?;
     let job = begin_job(&mut conn, message.school_id, job_id(now_ms)).await?;
     let facts = attendance::facts(&job, &message.outbox_ids).await?;
-    let school_label = facts
-        .first()
-        .map(|f| f.school_label.clone())
-        .unwrap_or_default();
+    let school_label = facts.first().map(|f| f.school_label.clone()).unwrap_or_default();
     let projections: Vec<Projection> = facts
         .iter()
-        .filter_map(|f| {
-            body(f).map(|body| Projection {
-                event_id: f.id,
-                notice_id: uuid_v7(now_ms),
-                body,
-            })
-        })
+        .filter_map(|f| body(f).map(|body| Projection { event_id: f.id, notice_id: uuid_v7(now_ms), body }))
         .collect();
-    let intents =
-        attendance::project(&job, &message.outbox_ids, &projections, &school_label).await?;
+    let intents = attendance::project(&job, &message.outbox_ids, &projections, &school_label).await?;
     job.commit().await?;
     Ok(intents
         .into_iter()
-        .map(|intent_id| Work::InboxFanout {
-            school_id: message.school_id,
-            intent_id,
-        })
+        .map(|intent_id| Work::InboxFanout { school_id: message.school_id, intent_id })
         .collect())
 }
 
@@ -59,52 +43,28 @@ pub fn body(f: &EventFacts) -> Option<String> {
         Lang::parse(&f.language).unwrap_or(Lang::DEFAULT),
         arabic::DigitSystem::from_code(&f.digit_system).unwrap_or(arabic::DigitSystem::Arab),
     );
-    let date = f
-        .on_date
-        .map(|d| d.format("%Y-%m-%d").to_string())
-        .unwrap_or_default();
-    let time = f
-        .start_time
-        .map(|t| t.format("%H:%M").to_string())
-        .unwrap_or_default();
+    let date = f.on_date.map(|d| d.format("%Y-%m-%d").to_string()).unwrap_or_default();
+    let time = f.start_time.map(|t| t.format("%H:%M").to_string()).unwrap_or_default();
     let group = f.group_label.clone().unwrap_or_default();
     let child = f.child_name.clone().unwrap_or_default();
-    let mark = f
-        .mark
-        .as_deref()
-        .map(|m| tr.t(&format!("mark-{m}")))
-        .unwrap_or_default();
+    let mark = f.mark.as_deref().map(|m| tr.t(&format!("mark-{m}"))).unwrap_or_default();
     let (key, args) = match f.kind.as_str() {
         "absence.reported" => ("inbox-att-absence-reported", Args::new().str("date", date)),
         "absence.confirmed" => ("inbox-att-absence-confirmed", Args::new().str("date", date)),
         "absence.withdrawn" => ("inbox-att-absence-withdrawn", Args::new().str("date", date)),
         "cover.decided" => (
             "inbox-att-cover-decided",
-            Args::new()
-                .str("group", group)
-                .str("date", date)
-                .str("time", time),
+            Args::new().str("group", group).str("date", date).str("time", time),
         ),
-        "register.reminder" => (
-            "inbox-att-register-reminder",
-            Args::new().str("group", group).str("date", date),
-        ),
+        "register.reminder" => ("inbox-att-register-reminder", Args::new().str("group", group).str("date", date)),
         "attendance.visible" => (
             "inbox-att-visible",
-            Args::new()
-                .str("child", child)
-                .str("mark", mark)
-                .str("group", group)
-                .str("date", date),
+            Args::new().str("child", child).str("mark", mark).str("group", group).str("date", date),
         ),
         // 020: the pupil scanned in; sent at once, without waiting for a release.
         "attendance.arrived" => (
             "inbox-att-arrived",
-            Args::new()
-                .str("child", child)
-                .str("group", group)
-                .str("date", date)
-                .str("time", time),
+            Args::new().str("child", child).str("group", group).str("date", date).str("time", time),
         ),
         _ => return None,
     };
@@ -134,28 +94,14 @@ mod tests {
 
     #[test]
     fn every_004_kind_has_a_text_that_names_its_facts() {
-        for kind in [
-            "absence.reported",
-            "absence.confirmed",
-            "absence.withdrawn",
-            "cover.decided",
-            "register.reminder",
-            "attendance.visible",
-            "attendance.arrived",
-        ] {
+        for kind in ["absence.reported", "absence.confirmed", "absence.withdrawn", "cover.decided", "register.reminder", "attendance.visible", "attendance.arrived"] {
             let text = body(&facts(kind)).expect(kind);
-            assert!(
-                !text.trim().is_empty() && text.chars().count() <= 4000,
-                "{kind}"
-            );
+            assert!(!text.trim().is_empty() && text.chars().count() <= 4000, "{kind}");
             assert!(text.contains("2026-12-10"), "{kind}: {text}");
             assert!(!text.contains("inbox-att"), "{kind} has no message: {text}");
         }
         let visible = body(&facts("attendance.visible")).unwrap();
-        assert!(
-            visible.contains("سارة") && visible.contains("غائب"),
-            "{visible}"
-        );
+        assert!(visible.contains("سارة") && visible.contains("غائب"), "{visible}");
     }
 
     #[test]

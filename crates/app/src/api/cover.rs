@@ -28,14 +28,8 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/cover/desk"), get(get_desk))
-        .route(
-            &format!("{m}/sessions/{{sessionId}}/cover-options"),
-            get(get_options),
-        )
-        .route(
-            &format!("{m}/sessions/{{sessionId}}/cover"),
-            get(get_history).put(decide),
-        )
+        .route(&format!("{m}/sessions/{{sessionId}}/cover-options"), get(get_options))
+        .route(&format!("{m}/sessions/{{sessionId}}/cover"), get(get_history).put(decide))
 }
 
 fn parse_uuid(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
@@ -58,9 +52,7 @@ fn candidate_json(c: &CandidateRow) -> Value {
 
 fn options_json(o: &CoverOptions) -> Value {
     let s = &o.session;
-    let room = s
-        .room_id
-        .map(|id| json!({ "id": id, "name": s.room_name.clone().unwrap_or_default() }));
+    let room = s.room_id.map(|id| json!({ "id": id, "name": s.room_name.clone().unwrap_or_default() }));
     json!({
         "session": {
             "id": s.id,
@@ -84,25 +76,16 @@ pub fn map_cover_refusal(r: Refusal, auth: &Auth) -> Problem {
         Refusal::CoverConflict(current) => {
             let mut p = auth.problem(ProblemCode::CoverConflict);
             if let Some(d) = current {
-                p.details
-                    .insert("current_decision".into(), decision_json(&d));
+                p.details.insert("current_decision".into(), decision_json(&d));
             }
             p
         }
         Refusal::SessionHasMarks => auth.problem(ProblemCode::SessionHasMarks),
         Refusal::SessionNotEditable => auth.problem(ProblemCode::SessionNotEditable),
-        Refusal::Invalid(CoverError::OverrideReasonRequired) => {
-            auth.problem(ProblemCode::OverrideReasonRequired)
-        }
-        Refusal::Invalid(CoverError::ReasonRequired | CoverError::NoteRequired) => {
-            auth.problem(ProblemCode::ReasonRequired)
-        }
-        Refusal::Invalid(CoverError::SubstituteUnavailable) => {
-            auth.problem(ProblemCode::SubstituteUnavailable)
-        }
-        Refusal::Invalid(_) | Refusal::InviteError(_) | Refusal::GrantError(_) => {
-            auth.problem(ProblemCode::ValidationFailed)
-        }
+        Refusal::Invalid(CoverError::OverrideReasonRequired) => auth.problem(ProblemCode::OverrideReasonRequired),
+        Refusal::Invalid(CoverError::ReasonRequired | CoverError::NoteRequired) => auth.problem(ProblemCode::ReasonRequired),
+        Refusal::Invalid(CoverError::SubstituteUnavailable) => auth.problem(ProblemCode::SubstituteUnavailable),
+        Refusal::Invalid(_) | Refusal::InviteError(_) | Refusal::GrantError(_) => auth.problem(ProblemCode::ValidationFailed),
         Refusal::Db(e) => auth.internal(e),
     }
 }
@@ -116,29 +99,16 @@ async fn get_desk(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(
-        &req,
-        Action::CoverDesk,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let date = match query.get("date").filter(|s| !s.is_empty()) {
-        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d")
-            .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
+        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
         None => today,
     };
-    let items = cover::desk(&req.tx, date)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let items = cover::desk(&req.tx, date).await.map_err(|e| auth.internal(e))?;
     let json_items: Vec<Value> = items.iter().map(desk_item_json).collect();
-    Ok(reply(
-        StatusCode::OK,
-        &json!({ "date": date.to_string(), "items": json_items }),
-    ))
+    Ok(reply(StatusCode::OK, &json!({ "date": date.to_string(), "items": json_items })))
 }
 
 async fn get_options(
@@ -151,20 +121,10 @@ async fn get_options(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(
-        &req,
-        Action::CoverDesk,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let Some(opts) = cover::options(&req.tx, session_id)
-        .await
-        .map_err(|e| auth.internal(e))?
-    else {
+    let Some(opts) = cover::options(&req.tx, session_id).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
     Ok(reply(StatusCode::OK, &options_json(&opts)))
@@ -184,14 +144,7 @@ async fn decide(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
-    if !allow_action(
-        &req,
-        Action::DecideCover,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::DecideCover, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
 
@@ -269,19 +222,10 @@ async fn get_history(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(
-        &req,
-        Action::CoverDesk,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let items = cover::history(&req.tx, session_id)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let items = cover::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
     let arr: Vec<Value> = items.iter().map(decision_json).collect();
     Ok(reply(StatusCode::OK, &Value::Array(arr)))
 }

@@ -115,12 +115,7 @@ async fn governing_regular(tx: &impl GenericClient, on: NaiveDate) -> Result<Opt
 
 /// Students on the rosters of `groups` over `[from, to)` (002 status `enrolled`) and the guardians with
 /// a link to them over the same dates (half-open). Counts only.
-pub(crate) async fn audience_counts(
-    tx: &impl GenericClient,
-    groups: &[Uuid],
-    from: NaiveDate,
-    to: NaiveDate,
-) -> Result<(i64, i64)> {
+pub(crate) async fn audience_counts(tx: &impl GenericClient, groups: &[Uuid], from: NaiveDate, to: NaiveDate) -> Result<(i64, i64)> {
     if groups.is_empty() {
         return Ok((0, 0));
     }
@@ -141,53 +136,26 @@ pub(crate) async fn audience_counts(
 }
 
 /// The slot diff of `new` against `base`, with the teachers and groups it concerns.
-pub(crate) fn changes_of(
-    base: &[SlotRow],
-    new: &[SlotRow],
-) -> (Vec<SlotChangeRow>, Vec<Named>, Vec<Named>) {
+pub(crate) fn changes_of(base: &[SlotRow], new: &[SlotRow]) -> (Vec<SlotChangeRow>, Vec<Named>, Vec<Named>) {
     let before: Vec<SlotData> = base.iter().map(SlotRow::data).collect();
     let after: Vec<SlotData> = new.iter().map(SlotRow::data).collect();
-    let by_id: BTreeMap<Uuid, &SlotRow> =
-        base.iter().chain(new.iter()).map(|s| (s.id, s)).collect();
+    let by_id: BTreeMap<Uuid, &SlotRow> = base.iter().chain(new.iter()).map(|s| (s.id, s)).collect();
     let mut changes = Vec::new();
     let mut teachers: BTreeMap<Uuid, String> = BTreeMap::new();
     let mut groups: BTreeMap<Uuid, String> = BTreeMap::new();
     for d in diff_slots(&before, &after) {
-        let b = d
-            .before
-            .as_ref()
-            .and_then(|s| by_id.get(&s.id))
-            .map(|s| (*s).clone());
-        let a = d
-            .after
-            .as_ref()
-            .and_then(|s| by_id.get(&s.id))
-            .map(|s| (*s).clone());
+        let b = d.before.as_ref().and_then(|s| by_id.get(&s.id)).map(|s| (*s).clone());
+        let a = d.after.as_ref().and_then(|s| by_id.get(&s.id)).map(|s| (*s).clone());
         for s in [&b, &a].into_iter().flatten() {
             groups.insert(s.group_id, s.group_label.clone());
             if let (Some(id), Some(name)) = (s.teacher_id, &s.teacher_name) {
                 teachers.insert(id, name.clone());
             }
         }
-        let label = a
-            .as_ref()
-            .or(b.as_ref())
-            .map(|s| s.group_label.clone())
-            .unwrap_or_default();
-        changes.push(SlotChangeRow {
-            kind: d.kind,
-            slot_key: d.slot_key,
-            group_id: d.group_id,
-            group_label: label,
-            before: b,
-            after: a,
-        });
+        let label = a.as_ref().or(b.as_ref()).map(|s| s.group_label.clone()).unwrap_or_default();
+        changes.push(SlotChangeRow { kind: d.kind, slot_key: d.slot_key, group_id: d.group_id, group_label: label, before: b, after: a });
     }
-    let named = |m: BTreeMap<Uuid, String>| {
-        m.into_iter()
-            .map(|(id, name)| Named { id, name })
-            .collect::<Vec<_>>()
-    };
+    let named = |m: BTreeMap<Uuid, String>| m.into_iter().map(|(id, name)| Named { id, name }).collect::<Vec<_>>();
     (changes, named(teachers), named(groups))
 }
 
@@ -197,19 +165,10 @@ pub(crate) fn changes_of(
 /// The refusals: `not_found`, `not_a_draft`, `effective_date_in_past`, `timetable_overlap` (the version
 /// that is current starts on or after this draft, or a published special version covers some of its
 /// dates), `timetable_stale` (the caller expected another replaced version).
-pub(crate) async fn plan(
-    req: &Request<'_>,
-    id: Uuid,
-    publication_id: Uuid,
-    today: NaiveDate,
-    input: &PublishInput,
-) -> Outcome<Plan> {
+pub(crate) async fn plan(req: &Request<'_>, id: Uuid, publication_id: Uuid, today: NaiveDate, input: &PublishInput) -> Outcome<Plan> {
     let tx = &req.tx;
     let locked = tx
-        .query_typed(
-            &format!("{} WHERE t.id = $1 FOR UPDATE OF t", versions::SELECT),
-            &[(&id, Type::UUID)],
-        )
+        .query_typed(&format!("{} WHERE t.id = $1 FOR UPDATE OF t", versions::SELECT), &[(&id, Type::UUID)])
         .await?;
     let timetable = versions::row_of(locked.first().ok_or(Refusal::NotFound)?)?;
     if timetable.status != "draft" {
@@ -310,19 +269,11 @@ pub(crate) async fn plan(
 
 /// The preview of publishing a draft: the plan, with every change undone. Nothing is written; the
 /// request's transaction is left as it was.
-pub async fn preview(
-    req: &Request<'_>,
-    id: Uuid,
-    today: NaiveDate,
-    input: &PublishInput,
-) -> Outcome<Plan> {
+pub async fn preview(req: &Request<'_>, id: Uuid, today: NaiveDate, input: &PublishInput) -> Outcome<Plan> {
     req.tx.batch_execute("SAVEPOINT timetable_preview").await?;
     // The publication id is never stored: it only satisfies the deferred foreign key, which the rollback never checks.
     let result = plan(req, id, id, today, input).await;
-    let undone = req
-        .tx
-        .batch_execute("ROLLBACK TO SAVEPOINT timetable_preview")
-        .await;
+    let undone = req.tx.batch_execute("ROLLBACK TO SAVEPOINT timetable_preview").await;
     let plan = result?;
     undone?;
     Ok(plan)

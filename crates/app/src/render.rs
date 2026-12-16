@@ -20,10 +20,10 @@
 //! `crates/arabic`, for display only. `chrono-tz` is compiled with only the zones a school can choose
 //! (`CHRONO_TZ_TIMEZONE_FILTER` in `.cargo/config.toml`), so the Worker stays small.
 
-use arabic::DigitSystem;
 use arabic::digits::{format_int, format_padded, localise_digits};
 use arabic::hijri;
 use arabic::months::{MonthNames, format_hijri, month_name};
+use arabic::DigitSystem;
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Offset, TimeZone, Timelike, Utc};
 use chrono_tz::Tz;
 use db::context::SchoolContext;
@@ -83,9 +83,7 @@ impl SchoolFormat {
     /// The name of a Gregorian month (1 to 12); empty for any other number.
     pub fn month_name(&self, month: u32) -> String {
         match self.lang {
-            Lang::Ar => month_name(self.months, month)
-                .unwrap_or_default()
-                .to_string(),
+            Lang::Ar => month_name(self.months, month).unwrap_or_default().to_string(),
             _ if (1..=12).contains(&month) => self.translator.t(&format!("month-{month}")),
             _ => String::new(),
         }
@@ -102,11 +100,7 @@ impl SchoolFormat {
 
     fn hijri(&self, d: NaiveDate) -> Option<String> {
         let h = hijri::from_gregorian(d.year(), d.month(), d.day())?;
-        Some(format!(
-            "{} {}",
-            format_hijri(h, self.digits),
-            self.translator.t("hijri-era-suffix")
-        ))
+        Some(format!("{} {}", format_hijri(h, self.digits), self.translator.t("hijri-era-suffix")))
     }
 
     /// A calendar day as the school writes it: Gregorian, Hijri, or both (Gregorian first). A day
@@ -126,11 +120,7 @@ impl SchoolFormat {
     pub fn day_month(&self, d: NaiveDate) -> String {
         match self.calendar {
             CalendarDisplay::Hijri => self.date(d),
-            _ => format!(
-                "{} {}",
-                format_int(d.day().into(), self.digits),
-                self.month_name(d.month())
-            ),
+            _ => format!("{} {}", format_int(d.day().into(), self.digits), self.month_name(d.month())),
         }
     }
 
@@ -162,11 +152,7 @@ impl SchoolFormat {
     /// The offset of the school's zone from UTC at `at`, as `+01:00`, for a sample line on the
     /// settings page.
     pub fn utc_offset(&self, at: DateTime<Utc>) -> String {
-        let seconds = self
-            .zone
-            .offset_from_utc_datetime(&at.naive_utc())
-            .fix()
-            .local_minus_utc();
+        let seconds = self.zone.offset_from_utc_datetime(&at.naive_utc()).fix().local_minus_utc();
         let sign = if seconds < 0 { '-' } else { '+' };
         let minutes = seconds.unsigned_abs() / 60;
         self.digits(&format!("{sign}{:02}:{:02}", minutes / 60, minutes % 60))
@@ -185,11 +171,7 @@ pub mod filters {
 
     /// `{{ value|digits(fmt) }}`: any displayed number or text with the school's digits.
     #[askama::filter_fn]
-    pub fn digits(
-        value: impl Display,
-        _: &dyn Values,
-        fmt: &SchoolFormat,
-    ) -> askama::Result<String> {
+    pub fn digits(value: impl Display, _: &dyn Values, fmt: &SchoolFormat) -> askama::Result<String> {
         Ok(fmt.digits(&value.to_string()))
     }
 
@@ -201,31 +183,19 @@ pub mod filters {
 
     /// `{{ day|school_date(fmt) }}` for a `NaiveDate`.
     #[askama::filter_fn]
-    pub fn school_date(
-        day: &NaiveDate,
-        _: &dyn Values,
-        fmt: &SchoolFormat,
-    ) -> askama::Result<String> {
+    pub fn school_date(day: &NaiveDate, _: &dyn Values, fmt: &SchoolFormat) -> askama::Result<String> {
         Ok(fmt.date(*day))
     }
 
     /// `{{ instant|school_time(fmt) }}` for a `DateTime<Utc>`.
     #[askama::filter_fn]
-    pub fn school_time(
-        at: &DateTime<Utc>,
-        _: &dyn Values,
-        fmt: &SchoolFormat,
-    ) -> askama::Result<String> {
+    pub fn school_time(at: &DateTime<Utc>, _: &dyn Values, fmt: &SchoolFormat) -> askama::Result<String> {
         Ok(fmt.time(*at))
     }
 
     /// `{{ instant|school_datetime(fmt) }}` for a `DateTime<Utc>`.
     #[askama::filter_fn]
-    pub fn school_datetime(
-        at: &DateTime<Utc>,
-        _: &dyn Values,
-        fmt: &SchoolFormat,
-    ) -> askama::Result<String> {
+    pub fn school_datetime(at: &DateTime<Utc>, _: &dyn Values, fmt: &SchoolFormat) -> askama::Result<String> {
         Ok(fmt.datetime(*at))
     }
 }
@@ -234,39 +204,20 @@ pub mod filters {
 /// digits, thousands grouped by a narrow no-break space, the decimal separator of the digits (`٫`
 /// with Arabic-Indic digits, `.` otherwise) and the localised symbol (`currency-DZD`, else the
 /// code). Wrapped in `<bdi>` so a number never reorders an RTL line; render it with `|safe`.
-pub fn format_amount(
-    minor: i64,
-    minor_units: u8,
-    digits: DigitSystem,
-    currency: &str,
-    tr: &Translator,
-) -> String {
-    format!(
-        "<bdi>{}</bdi>",
-        amount_text(minor, minor_units, digits, currency, tr)
-    )
+pub fn format_amount(minor: i64, minor_units: u8, digits: DigitSystem, currency: &str, tr: &Translator) -> String {
+    format!("<bdi>{}</bdi>", amount_text(minor, minor_units, digits, currency, tr))
 }
 
 /// [`format_amount`] without the `<bdi>`, for places that isolate the text themselves (a table cell
 /// flagged `ltr`, an escaped template value).
-pub fn amount_text(
-    minor: i64,
-    minor_units: u8,
-    digits: DigitSystem,
-    currency: &str,
-    tr: &Translator,
-) -> String {
+pub fn amount_text(minor: i64, minor_units: u8, digits: DigitSystem, currency: &str, tr: &Translator) -> String {
     let scale = 10_i64.pow(u32::from(minor_units));
     let whole = arabic::digits::format_grouped(minor.abs() / scale, digits);
     let sign = if minor < 0 { "-" } else { "" };
     let number = if minor_units == 0 {
         format!("{sign}{whole}")
     } else {
-        let sep = if digits == DigitSystem::Arab {
-            '٫'
-        } else {
-            '.'
-        };
+        let sep = if digits == DigitSystem::Arab { '٫' } else { '.' };
         let frac = format_padded((minor.abs() % scale) as u64, minor_units.into(), digits);
         format!("{sign}{whole}{sep}{frac}")
     };
@@ -314,10 +265,7 @@ mod tests {
 
     fn fmt(digits: &str, months: &str, calendar: &str, zone: &str, lang: Lang) -> SchoolFormat {
         let d = DigitSystem::from_code(digits).unwrap();
-        SchoolFormat::new(
-            &school(digits, months, calendar, zone),
-            Translator::new(lang, d),
-        )
+        SchoolFormat::new(&school(digits, months, calendar, zone), Translator::new(lang, d))
     }
 
     const DAY: (i32, u32, u32) = (2026, 1, 15);
@@ -334,10 +282,7 @@ mod tests {
         assert_eq!(nour.date(day()), "١٥ كانون الثاني ٢٠٢٦");
         assert_eq!(sidr.month_name(8), "أوت");
         assert_eq!(nour.month_name(8), "آب");
-        assert_eq!(
-            fmt("latn", "egyptian", "gregorian", "Africa/Cairo", Lang::Ar).month_name(1),
-            "يناير"
-        );
+        assert_eq!(fmt("latn", "egyptian", "gregorian", "Africa/Cairo", Lang::Ar).month_name(1), "يناير");
         assert_eq!(sidr.digits("12 / 2026"), "12 / 2026");
         assert_eq!(nour.digits("12 / 2026 abc"), "١٢ / ٢٠٢٦ abc");
     }
@@ -354,26 +299,16 @@ mod tests {
         assert!(hijri.starts_with("26 رجب 1447"), "{hijri}");
         // Outside the Hijri table the day is still shown.
         let far = NaiveDate::from_ymd_opt(1700, 1, 1).unwrap();
-        assert_eq!(
-            fmt("latn", "maghreb", "hijri", "Africa/Algiers", Lang::Ar).date(far),
-            "1 جانفي 1700"
-        );
+        assert_eq!(fmt("latn", "maghreb", "hijri", "Africa/Algiers", Lang::Ar).date(far), "1 جانفي 1700");
     }
 
     #[test]
     fn french_and_english_pages_use_their_own_month_names() {
-        assert_eq!(
-            fmt("latn", "maghreb", "gregorian", "Africa/Algiers", Lang::Fr).date(day()),
-            "15 janvier 2026"
-        );
-        assert_eq!(
-            fmt("latn", "maghreb", "gregorian", "Africa/Algiers", Lang::En).date(day()),
-            "15 January 2026"
-        );
+        assert_eq!(fmt("latn", "maghreb", "gregorian", "Africa/Algiers", Lang::Fr).date(day()), "15 janvier 2026");
+        assert_eq!(fmt("latn", "maghreb", "gregorian", "Africa/Algiers", Lang::En).date(day()), "15 January 2026");
         for lang in [Lang::Fr, Lang::En] {
             let f = fmt("latn", "maghreb", "gregorian", "Africa/Algiers", lang);
-            let names: std::collections::BTreeSet<String> =
-                (1..=12).map(|m| f.month_name(m)).collect();
+            let names: std::collections::BTreeSet<String> = (1..=12).map(|m| f.month_name(m)).collect();
             assert_eq!(names.len(), 12);
             assert!(f.month_name(0).is_empty() && f.month_name(13).is_empty());
         }
@@ -396,28 +331,15 @@ mod tests {
         assert_eq!(algiers.utc_offset(july), "+01:00");
         let riyadh = fmt("latn", "egyptian", "gregorian", "Asia/Riyadh", Lang::Ar);
         assert_eq!(riyadh.utc_offset(july), "+03:00");
-        assert_eq!(
-            fmt("latn", "maghreb", "gregorian", "America/New_York", Lang::En).utc_offset(july),
-            "-04:00"
-        );
+        assert_eq!(fmt("latn", "maghreb", "gregorian", "America/New_York", Lang::En).utc_offset(july), "-04:00");
     }
 
     #[test]
     fn an_unknown_setting_falls_back_to_the_algerian_defaults() {
         let f = fmt("latn", "maghreb", "gregorian", "Nowhere/Land", Lang::Ar);
         assert_eq!(f.zone, Tz::Africa__Algiers);
-        let s = SchoolFormat::new(
-            &school("??", "??", "??", "Africa/Algiers"),
-            Translator::new(Lang::Ar, DigitSystem::Latn),
-        );
-        assert_eq!(
-            (s.digits, s.months, s.calendar),
-            (
-                DigitSystem::Latn,
-                MonthNames::Maghreb,
-                CalendarDisplay::Gregorian
-            )
-        );
+        let s = SchoolFormat::new(&school("??", "??", "??", "Africa/Algiers"), Translator::new(Lang::Ar, DigitSystem::Latn));
+        assert_eq!((s.digits, s.months, s.calendar), (DigitSystem::Latn, MonthNames::Maghreb, CalendarDisplay::Gregorian));
     }
 
     /// Every supported zone is compiled into `chrono-tz` (the build's filter, `.cargo/config.toml`),
@@ -425,30 +347,16 @@ mod tests {
     #[test]
     fn every_supported_zone_is_compiled_in_and_nothing_else_is() {
         for zone in SUPPORTED_TIMEZONES {
-            assert!(
-                zone.parse::<Tz>().is_ok(),
-                "{zone} is supported but not compiled into chrono-tz: add it to CHRONO_TZ_TIMEZONE_FILTER"
-            );
+            assert!(zone.parse::<Tz>().is_ok(), "{zone} is supported but not compiled into chrono-tz: add it to CHRONO_TZ_TIMEZONE_FILTER");
         }
-        for zone in [
-            "Asia/Tokyo",
-            "America/Los_Angeles",
-            "Australia/Sydney",
-            "Pacific/Auckland",
-        ] {
-            assert!(
-                zone.parse::<Tz>().is_err(),
-                "{zone} is compiled in but is not supported: the filter is not applied"
-            );
+        for zone in ["Asia/Tokyo", "America/Los_Angeles", "Australia/Sydney", "Pacific/Auckland"] {
+            assert!(zone.parse::<Tz>().is_err(), "{zone} is compiled in but is not supported: the filter is not applied");
         }
         // chrono-tz also keeps the aliases of a zone and the zones its aliases point at (about a
         // hundred and thirty names, against some six hundred unfiltered): the point is that the
         // table stays small, so a build without the filter fails here.
         let compiled = chrono_tz::TZ_VARIANTS.len();
-        assert!(
-            compiled < 200,
-            "{compiled} zones are compiled in: CHRONO_TZ_TIMEZONE_FILTER is not applied"
-        );
+        assert!(compiled < 200, "{compiled} zones are compiled in: CHRONO_TZ_TIMEZONE_FILTER is not applied");
     }
 
     #[derive(Template)]
@@ -469,61 +377,24 @@ mod tests {
     fn the_askama_filters_apply_the_school_format() {
         let at = Utc.with_ymd_and_hms(2026, 1, 14, 23, 30, 0).unwrap();
         let nour = fmt("arab", "mashreq", "gregorian", "Europe/Paris", Lang::Ar);
-        let out = Probe {
-            fmt: &nour,
-            n: 2026,
-            d: day(),
-            t: at,
-        }
-        .render()
-        .unwrap();
-        assert_eq!(
-            out,
-            "٢٠٢٦|آب|١٥ كانون الثاني ٢٠٢٦|٠٠:٣٠|١٥ كانون الثاني ٢٠٢٦ ٠٠:٣٠"
-        );
+        let out = Probe { fmt: &nour, n: 2026, d: day(), t: at }.render().unwrap();
+        assert_eq!(out, "٢٠٢٦|آب|١٥ كانون الثاني ٢٠٢٦|٠٠:٣٠|١٥ كانون الثاني ٢٠٢٦ ٠٠:٣٠");
         let sidr = fmt("latn", "maghreb", "gregorian", "Africa/Algiers", Lang::Ar);
-        let out = Probe {
-            fmt: &sidr,
-            n: 2026,
-            d: day(),
-            t: at,
-        }
-        .render()
-        .unwrap();
+        let out = Probe { fmt: &sidr, n: 2026, d: day(), t: at }.render().unwrap();
         assert_eq!(out, "2026|أوت|15 جانفي 2026|00:30|15 جانفي 2026 00:30");
     }
     #[test]
     fn amounts_use_the_school_digits_grouping_and_minor_units() {
         let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
-        assert_eq!(
-            format_amount(1_200_050, 2, DigitSystem::Latn, "XYZ", &tr),
-            "<bdi>12\u{202F}000.50\u{a0}XYZ</bdi>"
-        );
-        assert_eq!(
-            format_amount(1_234_567, 3, DigitSystem::Latn, "XYZ", &tr),
-            "<bdi>1\u{202F}234.567\u{a0}XYZ</bdi>"
-        );
-        assert_eq!(
-            format_amount(-5, 2, DigitSystem::Latn, "XYZ", &tr),
-            "<bdi>-0.05\u{a0}XYZ</bdi>"
-        );
-        assert_eq!(
-            format_amount(700, 0, DigitSystem::Latn, "XYZ", &tr),
-            "<bdi>700\u{a0}XYZ</bdi>"
-        );
+        assert_eq!(format_amount(1_200_050, 2, DigitSystem::Latn, "XYZ", &tr), "<bdi>12\u{202F}000.50\u{a0}XYZ</bdi>");
+        assert_eq!(format_amount(1_234_567, 3, DigitSystem::Latn, "XYZ", &tr), "<bdi>1\u{202F}234.567\u{a0}XYZ</bdi>");
+        assert_eq!(format_amount(-5, 2, DigitSystem::Latn, "XYZ", &tr), "<bdi>-0.05\u{a0}XYZ</bdi>");
+        assert_eq!(format_amount(700, 0, DigitSystem::Latn, "XYZ", &tr), "<bdi>700\u{a0}XYZ</bdi>");
         let tr = Translator::new(Lang::Ar, DigitSystem::Arab);
-        assert_eq!(
-            format_amount(1_200_050, 2, DigitSystem::Arab, "XYZ", &tr),
-            "<bdi>١٢\u{202F}٠٠٠٫٥٠\u{a0}XYZ</bdi>"
-        );
+        assert_eq!(format_amount(1_200_050, 2, DigitSystem::Arab, "XYZ", &tr), "<bdi>١٢\u{202F}٠٠٠٫٥٠\u{a0}XYZ</bdi>");
         // DZD has its localised symbol.
-        let dzd = format_amount(
-            100,
-            2,
-            DigitSystem::Latn,
-            "DZD",
-            &Translator::new(Lang::Ar, DigitSystem::Latn),
-        );
+        let dzd = format_amount(100, 2, DigitSystem::Latn, "DZD", &Translator::new(Lang::Ar, DigitSystem::Latn));
         assert!(dzd.ends_with("\u{a0}د.ج</bdi>"), "{dzd}");
     }
+
 }

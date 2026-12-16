@@ -45,8 +45,7 @@ pub struct ExceptionInput {
 /// The kinds an exception can have.
 pub const KINDS: [&str; 2] = ["holiday", "closure"];
 
-const COLUMNS: &str =
-    "id, kind::text, label, starts_on, ends_on, programme_id, status::text, publication_id";
+const COLUMNS: &str = "id, kind::text, label, starts_on, ends_on, programme_id, status::text, publication_id";
 
 fn from_row(r: &tokio_postgres::Row) -> Result<CalendarException> {
     Ok(CalendarException {
@@ -90,20 +89,13 @@ pub async fn list(
 /// One exception.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<CalendarException>> {
     let rows = tx
-        .query_typed(
-            &format!("SELECT {COLUMNS} FROM calendar_exceptions WHERE id = $1"),
-            &[(&id, Type::UUID)],
-        )
+        .query_typed(&format!("SELECT {COLUMNS} FROM calendar_exceptions WHERE id = $1"), &[(&id, Type::UUID)])
         .await?;
     rows.first().map(from_row).transpose()
 }
 
 /// Drafts a holiday or closure (`calendar_exception.drafted`). The start date is today or later.
-pub async fn draft(
-    req: &Request<'_>,
-    id: Uuid,
-    input: &ExceptionInput,
-) -> Outcome<CalendarException> {
+pub async fn draft(req: &Request<'_>, id: Uuid, input: &ExceptionInput) -> Outcome<CalendarException> {
     let today = today(req).await?;
     if domain::calendar::check_effective_date(input.starts_on, today).is_err() {
         return Err(Refusal::EffectiveDateInPast);
@@ -141,11 +133,7 @@ pub async fn draft(
 
 /// Changes a draft (`calendar_exception.updated`, with the fields that changed). Only a draft
 /// changes: anything else is `NotADraft`. The start date is today or later.
-pub async fn update(
-    req: &Request<'_>,
-    id: Uuid,
-    input: &ExceptionInput,
-) -> Outcome<CalendarException> {
+pub async fn update(req: &Request<'_>, id: Uuid, input: &ExceptionInput) -> Outcome<CalendarException> {
     let old = get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
     if old.status != "draft" {
         return Err(Refusal::NotADraft);
@@ -190,25 +178,13 @@ pub async fn update(
         event = event.change("label", json!(old.label), json!(e.label));
     }
     if old.starts_on != e.starts_on {
-        event = event.change(
-            "starts_on",
-            json!(old.starts_on.to_string()),
-            json!(e.starts_on.to_string()),
-        );
+        event = event.change("starts_on", json!(old.starts_on.to_string()), json!(e.starts_on.to_string()));
     }
     if old.ends_on != e.ends_on {
-        event = event.change(
-            "ends_on",
-            json!(old.ends_on.to_string()),
-            json!(e.ends_on.to_string()),
-        );
+        event = event.change("ends_on", json!(old.ends_on.to_string()), json!(e.ends_on.to_string()));
     }
     if old.programme_id != e.programme_id {
-        event = event.change(
-            "programme_id",
-            programme_json(&old.programme_id),
-            programme_json(&e.programme_id),
-        );
+        event = event.change("programme_id", programme_json(&old.programme_id), programme_json(&e.programme_id));
     }
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(e)

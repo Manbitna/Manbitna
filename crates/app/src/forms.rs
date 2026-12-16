@@ -28,28 +28,19 @@ impl Form {
         Form(
             self.0
                 .iter()
-                .filter_map(|(k, v)| {
-                    k.strip_prefix(prefix)
-                        .map(|name| (name.to_string(), v.clone()))
-                })
+                .filter_map(|(k, v)| k.strip_prefix(prefix).map(|name| (name.to_string(), v.clone())))
                 .collect(),
         )
     }
 
     /// The first value of `name`.
     pub fn get(&self, name: &str) -> Option<&str> {
-        self.0
-            .iter()
-            .find(|(k, _)| k == name)
-            .map(|(_, v)| v.as_str())
+        self.0.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
     }
 
     /// The first value of `name`, trimmed; empty when absent.
     pub fn text(&self, name: &str) -> String {
-        self.get(name)
-            .map(str::trim)
-            .unwrap_or_default()
-            .to_string()
+        self.get(name).map(str::trim).unwrap_or_default().to_string()
     }
 
     /// The first value of `name`, trimmed, or `None` when absent or blank.
@@ -84,8 +75,7 @@ mod tests {
     #[test]
     fn repeated_fields_keep_every_value_and_text_is_decoded() {
         let form = Form::parse(
-            "name=%D9%87%D8%A7%D9%84%D8%A9&grants=tuition&grants=contact_visibility&blank=+++"
-                .as_bytes(),
+            "name=%D9%87%D8%A7%D9%84%D8%A9&grants=tuition&grants=contact_visibility&blank=+++".as_bytes(),
         );
         assert_eq!(form.text("name"), "هالة");
         assert_eq!(form.all("grants"), ["tuition", "contact_visibility"]);
@@ -96,9 +86,7 @@ mod tests {
 
     #[test]
     fn a_scoped_form_keeps_only_its_own_fields_under_their_plain_names() {
-        let form = Form::parse(
-            b"year-new_label=2026&year-new_starts_on=2026-09-01&year-7_label=other&label=bare",
-        );
+        let form = Form::parse(b"year-new_label=2026&year-new_starts_on=2026-09-01&year-7_label=other&label=bare");
         let new = form.scoped("year-new_");
         assert_eq!(new.get("label"), Some("2026"));
         assert_eq!(new.get("starts_on"), Some("2026-09-01"));

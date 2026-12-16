@@ -81,13 +81,7 @@ pub async fn run(req: &Request<'_>, q: &str) -> db::Result<Vec<Group>> {
     if actor.role != Role::Teacher
         && let Some(page) = crate::students::directory(
             req,
-            &crate::students::DirectoryQuery {
-                q: q.to_string(),
-                statuses: Vec::new(),
-                attention: None,
-                cursor: None,
-                limit: Some(PER_KIND),
-            },
+            &crate::students::DirectoryQuery { q: q.to_string(), statuses: Vec::new(), attention: None, cursor: None, limit: Some(PER_KIND) },
         )
         .await?
     {
@@ -98,12 +92,7 @@ pub async fn run(req: &Request<'_>, q: &str) -> db::Result<Vec<Group>> {
                 .hits
                 .into_iter()
                 .take(PER_KIND as usize)
-                .map(|h| Found {
-                    id: h.student_id,
-                    name_ar: h.name_ar,
-                    name_latin: h.name_latin,
-                    detail: Detail::SchoolNumber(h.school_number),
-                })
+                .map(|h| Found { id: h.student_id, name_ar: h.name_ar, name_latin: h.name_latin, detail: Detail::SchoolNumber(h.school_number) })
                 .collect(),
         });
     }
@@ -115,12 +104,7 @@ pub async fn run(req: &Request<'_>, q: &str) -> db::Result<Vec<Group>> {
                 .hits
                 .into_iter()
                 .take(PER_KIND as usize)
-                .map(|h| Found {
-                    id: h.guardian_id,
-                    name_ar: h.name_ar,
-                    name_latin: h.name_latin,
-                    detail: Detail::Phone(h.number.map(|n| n.number_e164)),
-                })
+                .map(|h| Found { id: h.guardian_id, name_ar: h.name_ar, name_latin: h.name_latin, detail: Detail::Phone(h.number.map(|n| n.number_e164)) })
                 .collect(),
         });
     }
@@ -129,14 +113,7 @@ pub async fn run(req: &Request<'_>, q: &str) -> db::Result<Vec<Group>> {
             // One more than shown, to know whether "view all" has more to open.
             let mut rows = db::staff::directory::list(
                 &req.tx,
-                &db::staff::Query {
-                    q: Some(q.to_string()),
-                    kind: None,
-                    active_on: None,
-                    directory: Some(directory),
-                    limit: PER_KIND + 1,
-                    offset: 0,
-                },
+                &db::staff::Query { q: Some(q.to_string()), kind: None, active_on: None, directory: Some(directory), limit: PER_KIND + 1, offset: 0 },
                 actor.school.today,
             )
             .await?;
@@ -147,12 +124,7 @@ pub async fn run(req: &Request<'_>, q: &str) -> db::Result<Vec<Group>> {
                 has_more,
                 hits: rows
                     .into_iter()
-                    .map(|r| Found {
-                        id: r.id,
-                        name_ar: r.name_ar,
-                        name_latin: r.name_latin,
-                        detail: Detail::Title(r.title, r.kind),
-                    })
+                    .map(|r| Found { id: r.id, name_ar: r.name_ar, name_latin: r.name_latin, detail: Detail::Title(r.title, r.kind) })
                     .collect(),
             });
         }

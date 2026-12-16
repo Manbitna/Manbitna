@@ -27,6 +27,7 @@ use db::context::Request;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::family::{Child, Own, Refusal};
@@ -34,7 +35,6 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name, home_path, layout_for_actor, may, translator_for_actor};
 use crate::render::SchoolFormat;
-use crate::school_host::school_path;
 use crate::students::status_word;
 use crate::ui::{Detail, HeaderAction};
 use crate::web::home::recent_notices;
@@ -57,31 +57,16 @@ pub fn routes() -> Router<Config> {
 /// Whether a student is in current enrolment: `applicant` and `enrolled`. The others are shown with
 /// the chip «غير مسجّل» and their history only.
 fn is_current(status: domain::students::StudentStatus) -> bool {
-    matches!(
-        status,
-        domain::students::StudentStatus::Applicant | domain::students::StudentStatus::Enrolled
-    )
+    matches!(status, domain::students::StudentStatus::Applicant | domain::students::StudentStatus::Enrolled)
 }
 
 /// The status chip of a family view: the status word while enrolled, «غير مسجّل» after.
-fn status_chip(
-    tr: Translator,
-    status: domain::students::StudentStatus,
-    sex: domain::students::Sex,
-) -> String {
-    if is_current(status) {
-        status_word(tr, status, sex)
-    } else {
-        tr.t("family-not-enrolled")
-    }
+fn status_chip(tr: Translator, status: domain::students::StudentStatus, sex: domain::students::Sex) -> String {
+    if is_current(status) { status_word(tr, status, sex) } else { tr.t("family-not-enrolled") }
 }
 
 fn gender_of(female: bool) -> i18n::Gender {
-    if female {
-        i18n::Gender::Female
-    } else {
-        i18n::Gender::Male
-    }
+    if female { i18n::Gender::Female } else { i18n::Gender::Male }
 }
 
 /// One row of the chooser.
@@ -149,56 +134,24 @@ struct ChildPage {
 /// The guardian's home (012 US3): the children as a switcher and the selected child's day. `child`
 /// is the `?child=` query, honoured only for a child linked to the guardian today (T061). The request
 /// is committed here.
-pub async fn guardian_home(
-    auth: &Auth,
-    req: Request<'_>,
-    child: Option<&str>,
-    now: chrono::DateTime<chrono::Utc>,
-) -> Result<Response, Problem> {
+pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
     let actor = req.actor.clone();
     let today = actor.school.today;
-    let linked = crate::family::children(&req, today)
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let linked = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
+    let memberships =
+        db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     let tr = translator_for_actor(&actor);
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let notice_rows = recent_notices(&req, tr)
-        .await
-        .map_err(|e| crate::inbox::problem(auth, e))?;
+    let notice_rows = recent_notices(&req, tr).await.map_err(|e| crate::inbox::problem(auth, e))?;
     let root = home_path(&actor.school.slug, actor.role);
     let chosen = home::selected(&linked, child);
     let mut family = None;
     if let Some(id) = chosen
-        && let Ok(c) = crate::family::load_child(&req, id)
-            .await
-            .map_err(|e| auth.internal(e))?
+        && let Ok(c) = crate::family::load_child(&req, id).await.map_err(|e| auth.internal(e))?
     {
-        let (entries, sessions) = child_day(
-            &req,
-            id,
-            db::timetable::reads::Reach::Guardian,
-            c.attendance,
-            today,
-        )
-        .await
-        .map_err(|e| auth.internal(e))?;
+        let (entries, sessions) = child_day(&req, id, db::timetable::reads::Reach::Guardian, c.attendance, today).await.map_err(|e| auth.internal(e))?;
         let name = display_name(c.record.name_ar.as_deref(), c.record.name_latin.as_deref());
-        let mut v = home::view(
-            name,
-            &c.record.school_number,
-            format!("{root}child/{id}"),
-            c.attendance,
-            &entries,
-            &sessions,
-            today,
-            &actor.school.weekend_days,
-            c.record.sex.is_female(),
-            &fmt,
-            tr,
-        );
+        let mut v = home::view(name, &c.record.school_number, format!("{root}child/{id}"), c.attendance, &entries, &sessions, today, &actor.school.weekend_days, c.record.sex.is_female(), &fmt, tr);
         if !is_current(c.record.status) {
             v.note = tr.t("family-not-enrolled");
         }
@@ -208,9 +161,7 @@ pub async fn guardian_home(
     let enquiry_child = enquiry_for(&req, auth, chosen).await?;
     // 006: the statement link, also for someone billed who is no longer anyone's payer today.
     let pays = linked.iter().any(|c| c.is_payer)
-        || db::tuition::reads::has_account(&req.tx, actor.person_id)
-            .await
-            .map_err(|e| auth.internal(e))?;
+        || db::tuition::reads::has_account(&req.tx, actor.person_id).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let children = linked
@@ -225,50 +176,18 @@ pub async fn guardian_home(
             selected: Some(c.student_id) == chosen,
         })
         .collect::<Vec<_>>();
-    let person = crate::page::display_name_for(
-        tr.lang,
-        actor.person_name_ar.as_deref(),
-        actor.person_name_latin.as_deref(),
-    );
+    let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
     let sub = format!(
         "{} · {}",
         crate::page::role_title(tr, actor.role, actor.form_of_address.as_deref()),
-        children
-            .iter()
-            .map(|c| c.name.as_str())
-            .collect::<Vec<_>>()
-            .join("، ")
+        children.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join("، ")
     );
-    page(
-        auth,
-        &actor,
-        tr,
-        &memberships,
-        person,
-        if children.is_empty() {
-            String::new()
-        } else {
-            sub
-        },
-        children,
-        family,
-        enquiry_child,
-        notice_rows,
-        tr.t("empty-child-chooser"),
-        now,
-        pays,
-    )
+    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now, pays)
 }
 
-async fn enquiry_for(
-    req: &Request<'_>,
-    auth: &Auth,
-    child: Option<Uuid>,
-) -> Result<Option<Uuid>, Problem> {
+async fn enquiry_for(req: &Request<'_>, auth: &Auth, child: Option<Uuid>) -> Result<Option<Uuid>, Problem> {
     let Some(child) = child else { return Ok(None) };
-    let allowed = db::inbox::question_children(req)
-        .await
-        .map_err(|e| crate::inbox::problem(auth, e))?;
+    let allowed = db::inbox::question_children(req).await.map_err(|e| crate::inbox::problem(auth, e))?;
     Ok(allowed.iter().any(|c| c.id == child).then_some(child))
 }
 
@@ -280,17 +199,11 @@ async fn child_day(
     reach: db::timetable::reads::Reach,
     receives_attendance: bool,
     today: chrono::NaiveDate,
-) -> db::Result<(
-    Vec<db::registers::FamilyEntry>,
-    Vec<db::timetable::reads::SessionView>,
-)> {
+) -> db::Result<(Vec<db::registers::FamilyEntry>, Vec<db::timetable::reads::SessionView>)> {
     let week = home::school_week(today, &req.actor.school.weekend_days);
     let from = week.first().copied().unwrap_or(today);
     let entries = if receives_attendance {
-        db::registers::family_attendance(&req.tx, student, from, today + chrono::Duration::days(1))
-            .await?
-            .map(|v| v.entries)
-            .unwrap_or_default()
+        db::registers::family_attendance(&req.tx, student, from, today + chrono::Duration::days(1)).await?.map(|v| v.entries).unwrap_or_default()
     } else {
         Vec::new()
     };
@@ -327,11 +240,7 @@ fn page(
 ) -> Result<Response, Problem> {
     let fmt = SchoolFormat::new(&actor.school, tr);
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
-    let greeting_key = if chrono::Timelike::hour(&fmt.local(now)) < 12 {
-        "home-greeting-morning"
-    } else {
-        "home-greeting-evening"
-    };
+    let greeting_key = if chrono::Timelike::hour(&fmt.local(now)) < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
     let page = FamilyHome {
         layout: layout_for_actor(actor, tr, tr.t("home-title")),
         shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&auth.path),
@@ -341,23 +250,10 @@ fn page(
         children,
         family,
         actions: {
-            let mut list = if may(actor, domain::Action::ViewInbox) {
-                home::actions(
-                    actor.school.contact_phone.as_deref(),
-                    &root,
-                    enquiry_child,
-                    tr,
-                )
-            } else {
-                Vec::new()
-            };
+            let mut list = if may(actor, domain::Action::ViewInbox) { home::actions(actor.school.contact_phone.as_deref(), &root, enquiry_child, tr) } else { Vec::new() };
             // 006: a payer reaches the statement from the home.
             if pays {
-                list.push(crate::ui::Stat {
-                    kind: "wallet".into(),
-                    label: tr.t("tuition-statement-title"),
-                    value: format!("{root}/statement"),
-                });
+                list.push(crate::ui::Stat { kind: "wallet".into(), label: tr.t("tuition-statement-title"), value: format!("{root}/statement") });
             }
             list
         },
@@ -371,103 +267,42 @@ fn page(
 
 /// The student's (and adult learner's) home: the guardian layout for their own record (FR-024). The
 /// request is committed here.
-pub async fn student_home(
-    auth: &Auth,
-    req: Request<'_>,
-    now: chrono::DateTime<chrono::Utc>,
-) -> Result<Response, Problem> {
+pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
     let actor = req.actor.clone();
     let today = actor.school.today;
-    let own = crate::family::load_own(&req)
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let own = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))?;
+    let memberships =
+        db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     let tr = translator_for_actor(&actor);
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let notices = recent_notices(&req, tr)
-        .await
-        .map_err(|e| crate::inbox::problem(auth, e))?;
+    let notices = recent_notices(&req, tr).await.map_err(|e| crate::inbox::problem(auth, e))?;
     let mut family = None;
     if let Some(Own { record, .. }) = &own {
-        let (entries, sessions) = child_day(
-            &req,
-            record.student_id,
-            db::timetable::reads::Reach::Student,
-            true,
-            today,
-        )
-        .await
-        .map_err(|e| auth.internal(e))?;
+        let (entries, sessions) = child_day(&req, record.student_id, db::timetable::reads::Reach::Student, true, today).await.map_err(|e| auth.internal(e))?;
         let name = display_name(record.name_ar.as_deref(), record.name_latin.as_deref());
         let profile = format!("{}profile", home_path(&actor.school.slug, actor.role));
-        let mut v = home::view(
-            name,
-            &record.school_number,
-            profile,
-            true,
-            &entries,
-            &sessions,
-            today,
-            &actor.school.weekend_days,
-            record.sex.is_female(),
-            &fmt,
-            tr,
-        );
-        v.progress_href =
-            crate::web::progress::href(&actor.school.slug, actor.role, record.student_id);
+        let mut v = home::view(name, &record.school_number, profile, true, &entries, &sessions, today, &actor.school.weekend_days, record.sex.is_female(), &fmt, tr);
+        v.progress_href = crate::web::progress::href(&actor.school.slug, actor.role, record.student_id);
         family = Some(v);
     }
     let enquiry_child = enquiry_for(&req, auth, own.as_ref().map(|o| o.record.student_id)).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    let person = crate::page::display_name_for(
-        tr.lang,
-        actor.person_name_ar.as_deref(),
-        actor.person_name_latin.as_deref(),
-    );
-    page(
-        auth,
-        &actor,
-        tr,
-        &memberships,
-        person,
-        String::new(),
-        Vec::new(),
-        family,
-        enquiry_child,
-        notices,
-        tr.t("home-no-access"),
-        now,
-        false,
-    )
+    let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
+    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false)
 }
 
 /// The details list of a student record, for the family pages.
-fn details(
-    tr: Translator,
-    _fmt: &SchoolFormat,
-    record: &db::students::Record,
-    birth_sex: bool,
-) -> Vec<Detail> {
+fn details(tr: Translator, _fmt: &SchoolFormat, record: &db::students::Record, birth_sex: bool) -> Vec<Detail> {
     let mut rows = vec![Detail {
         label: tr.t("students-detail-school-number"),
         value: arabic::digits::localise_digits(&record.school_number, tr.digits),
         ltr: true,
     }];
     if let Some(name) = record.name_ar.as_deref() {
-        rows.push(Detail {
-            label: tr.t("students-detail-name"),
-            value: name.to_string(),
-            ltr: false,
-        });
+        rows.push(Detail { label: tr.t("students-detail-name"), value: name.to_string(), ltr: false });
     }
     if let Some(latin) = record.name_latin.as_deref() {
-        rows.push(Detail {
-            label: tr.t("students-detail-latin"),
-            value: latin.to_string(),
-            ltr: true,
-        });
+        rows.push(Detail { label: tr.t("students-detail-latin"), value: latin.to_string(), ltr: true });
     }
     if birth_sex {
         rows.push(Detail {
@@ -481,10 +316,7 @@ fn details(
             ltr: true,
         });
     }
-    let since_iso = arabic::bidi::lrm_after_digit_groups(&crate::web::students::common::day(
-        record.status_since,
-        tr,
-    ));
+    let since_iso = arabic::bidi::lrm_after_digit_groups(&crate::web::students::common::day(record.status_since, tr));
     rows.push(Detail {
         label: tr.t("students-detail-status"),
         value: format!(
@@ -497,6 +329,7 @@ fn details(
     rows
 }
 
+
 async fn child(
     auth: Auth,
     Extension(db): Extension<Db>,
@@ -508,35 +341,17 @@ async fn child(
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let loaded = crate::family::load_child(&req, student_id)
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let Child {
-        record,
-        birth_sex,
-        statement,
-        attendance,
-        relationship,
-        ..
-    } = match loaded {
+    let loaded = crate::family::load_child(&req, student_id).await.map_err(|e| auth.internal(e))?;
+    let Child { record, birth_sex, statement, attendance, relationship, .. } = match loaded {
         Ok(child) => child,
         Err(Refusal::Forbidden) => return Err(auth.problem(ProblemCode::Forbidden)),
         Err(Refusal::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
     };
     let actor = req.actor.clone();
-    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let (statement_columns, statement_rows) = if statement {
-        statement::child_charges(&req, &auth, student_id).await?
-    } else {
-        Default::default()
-    };
-    let photo = crate::profile_photos::photo_url_of(
-        &actor,
-        crate::profile_photos::Subject::Student(student_id),
-        record.photo.map(|(revision, _)| revision),
-    );
+    let memberships =
+        db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let (statement_columns, statement_rows) = if statement { statement::child_charges(&req, &auth, student_id).await? } else { Default::default() };
+    let photo = crate::profile_photos::photo_url_of(&actor, crate::profile_photos::Subject::Student(student_id), record.photo.map(|(revision, _)| revision));
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
@@ -544,12 +359,7 @@ async fn child(
     let relationship_word = relationship
         .as_ref()
         .and_then(|c| domain::students::Relationship::parse(&c.relationship))
-        .map(|r| {
-            tr.t_args(
-                r.message_key(),
-                &Args::new().gender(gender_of(record.sex.is_female())),
-            )
-        })
+        .map(|r| tr.t_args(r.message_key(), &Args::new().gender(gender_of(record.sex.is_female()))))
         .unwrap_or_default();
     let history_only = !is_current(record.status);
     let page = ChildPage {
@@ -565,21 +375,12 @@ async fn child(
         status_label: status_chip(tr, record.status, record.sex),
         relationship: relationship_word,
         profile_title: tr.t("family-profile-title"),
-        details: details(
-            tr,
-            &SchoolFormat::new(&actor.school, tr),
-            &record,
-            birth_sex,
-        ),
+        details: details(tr, &SchoolFormat::new(&actor.school, tr), &record, birth_sex),
         history_only,
         history_note: tr.t("family-child-history-only"),
         schedule_title: tr.t("schedule-family-title"),
         schedule_open: tr.t("schedule-week-link"),
-        schedule_href: format!(
-            "{}child/{}/schedule",
-            home_path(&actor.school.slug, actor.role),
-            student_id
-        ),
+        schedule_href: format!("{}child/{}/schedule", home_path(&actor.school.slug, actor.role), student_id),
         show_attendance: attendance && !history_only,
         attendance_title: tr.t("section-child-attendance"),
         attendance_empty: tr.t("empty-child-attendance"),
@@ -620,23 +421,12 @@ struct StudentProfilePage {
 async fn student_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let Some(Own {
-        record, birth_sex, ..
-    }) = crate::family::load_own(&req)
-        .await
-        .map_err(|e| auth.internal(e))?
-    else {
+    let Some(Own { record, birth_sex, .. }) = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::Forbidden));
     };
     let actor = req.actor.clone();
-    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let photo = crate::profile_photos::photo_url_of(
-        &actor,
-        crate::profile_photos::Subject::Student(record.student_id),
-        record.photo.map(|(revision, _)| revision),
-    );
+    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let photo = crate::profile_photos::photo_url_of(&actor, crate::profile_photos::Subject::Student(record.student_id), record.photo.map(|(revision, _)| revision));
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
@@ -654,12 +444,7 @@ async fn student_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Res
         status_label: status_chip(tr, record.status, record.sex),
         relationship: String::new(),
         profile_title: tr.t("student-record-title"),
-        details: details(
-            tr,
-            &SchoolFormat::new(&actor.school, tr),
-            &record,
-            birth_sex,
-        ),
+        details: details(tr, &SchoolFormat::new(&actor.school, tr), &record, birth_sex),
         history_only: !is_current(record.status),
         history_note: tr.t("family-child-history-only"),
     };

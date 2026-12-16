@@ -21,22 +21,12 @@ pub mod settings;
 pub mod submit;
 pub mod window;
 
-pub use canonical::{
-    CanonicalCorrectionOp, CanonicalMarkOp, CanonicalSubmit, canonical_correction_bytes,
-    canonical_sync_bytes,
-};
+pub use canonical::{CanonicalCorrectionOp, CanonicalMarkOp, CanonicalSubmit, canonical_correction_bytes, canonical_sync_bytes};
 pub use effective::{Correction, counts_as_absence, effective_mark};
-pub use expected::{
-    Candidate, DueRules, ExistingRegister, Expected, Mode, Scope, SessionStatus, expected_registers,
-};
-pub use mark::{
-    Label, LabelError, Mark, MarkLabels, RegisterState, RegisterStatus, register_state,
-};
+pub use expected::{Candidate, DueRules, ExistingRegister, Expected, Mode, Scope, SessionStatus, expected_registers};
+pub use mark::{Label, LabelError, Mark, MarkLabels, RegisterState, RegisterStatus, register_state};
 pub use merge::{IncomingOp, MergeOutcome, StoredDraft, decide_merge, remaining_unmarked};
 pub use release::{releases_on_submission, visible_event_on_correction, visible_events_on_release};
 pub use settings::{AttendanceSettings, ReleasePolicy, SettingsError};
 pub use submit::{MarkCounts, count_marks, validate_submit};
-pub use window::{
-    OFFLINE_GRACE_DAYS, WindowCheck, check_correction_time, correction_window_end,
-    next_teaching_day,
-};
+pub use window::{OFFLINE_GRACE_DAYS, WindowCheck, check_correction_time, correction_window_end, next_teaching_day};

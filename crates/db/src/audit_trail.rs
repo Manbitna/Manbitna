@@ -153,11 +153,7 @@ pub struct AuditRow {
 }
 
 /// The events matching `query`, newest first. Request context only.
-pub async fn list(
-    tx: &impl GenericClient,
-    timezone: &str,
-    query: &AuditQuery,
-) -> Result<Vec<AuditRow>> {
+pub async fn list(tx: &impl GenericClient, timezone: &str, query: &AuditQuery) -> Result<Vec<AuditRow>> {
     let action = query.action.as_deref().filter(|a| !a.is_empty());
     let rows = tx
         .query_typed(

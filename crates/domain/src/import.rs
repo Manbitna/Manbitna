@@ -15,9 +15,7 @@ use arabic::digits::fold_digits;
 use chrono::NaiveDate;
 
 use crate::phone;
-use crate::students::{
-    self, DateOfBirthError, DateOfBirthWarning, Relationship, SchoolNumberError, Sex,
-};
+use crate::students::{self, DateOfBirthError, DateOfBirthWarning, Relationship, SchoolNumberError, Sex};
 
 /// The most rows in one batch.
 pub const MAX_ROWS: usize = 2000;
@@ -39,12 +37,7 @@ pub enum DateFormat {
 }
 
 impl DateFormat {
-    pub const ALL: [DateFormat; 4] = [
-        DateFormat::Auto,
-        DateFormat::Dmy,
-        DateFormat::Mdy,
-        DateFormat::Ymd,
-    ];
+    pub const ALL: [DateFormat; 4] = [DateFormat::Auto, DateFormat::Dmy, DateFormat::Mdy, DateFormat::Ymd];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -101,14 +94,8 @@ pub fn parse_date(text: &str, format: DateFormat) -> DateParse {
             _ => DateParse::Invalid,
         };
     }
-    let parts: Vec<&str> = t
-        .split(['/', '-', '.', ' ', '\\'])
-        .filter(|p| !p.is_empty())
-        .collect();
-    if parts.len() != 3
-        || !parts.iter().all(|p| digits_only(p))
-        || parts.iter().any(|p| p.len() > 4)
-    {
+    let parts: Vec<&str> = t.split(['/', '-', '.', ' ', '\\']).filter(|p| !p.is_empty()).collect();
+    if parts.len() != 3 || !parts.iter().all(|p| digits_only(p)) || parts.iter().any(|p| p.len() > 4) {
         return DateParse::Invalid;
     }
     let n: Vec<u32> = parts.iter().map(|p| p.parse().unwrap_or(0)).collect();
@@ -276,10 +263,7 @@ pub struct Issue {
 /// in-file duplicate or a shared number needs a decision.
 pub fn row_status<'a>(codes: impl IntoIterator<Item = &'a str>) -> &'static str {
     let codes: Vec<IssueCode> = codes.into_iter().filter_map(IssueCode::parse).collect();
-    if codes
-        .iter()
-        .any(|c| c.severity() == Severity::Error && *c != IssueCode::DobAmbiguous)
-    {
+    if codes.iter().any(|c| c.severity() == Severity::Error && *c != IssueCode::DobAmbiguous) {
         "error"
     } else if codes.iter().any(|c| {
         matches!(
@@ -311,21 +295,9 @@ fn in_list(text: &str, list: &[&str]) -> bool {
 
 /// Sex as a school writes it, in Arabic, French or English.
 pub fn parse_sex(text: &str) -> Option<Sex> {
-    if in_list(
-        text,
-        &[
-            "ذكر", "ذ", "ولد", "ذكور", "male", "m", "boy", "garçon", "garcon", "masculin", "homme",
-            "h",
-        ],
-    ) {
+    if in_list(text, &["ذكر", "ذ", "ولد", "ذكور", "male", "m", "boy", "garçon", "garcon", "masculin", "homme", "h"]) {
         Some(Sex::Male)
-    } else if in_list(
-        text,
-        &[
-            "أنثى", "ا", "بنت", "إناث", "اناث", "female", "f", "girl", "fille", "féminin",
-            "feminin", "femme",
-        ],
-    ) {
+    } else if in_list(text, &["أنثى", "ا", "بنت", "إناث", "اناث", "female", "f", "girl", "fille", "féminin", "feminin", "femme"]) {
         Some(Sex::Female)
     } else {
         None
@@ -336,118 +308,22 @@ pub fn parse_sex(text: &str) -> Option<Sex> {
 /// from a file: only an adult learner has it, and the importer creates it.
 pub fn parse_relationship(text: &str) -> Option<Relationship> {
     const TABLE: [(Relationship, &[&str]); 9] = [
-        (
-            Relationship::Mother,
-            &[
-                "أم",
-                "الأم",
-                "والدة",
-                "الوالدة",
-                "ماما",
-                "mère",
-                "mere",
-                "maman",
-                "mother",
-                "mom",
-                "mum",
-            ],
-        ),
-        (
-            Relationship::Father,
-            &[
-                "أب",
-                "الأب",
-                "والد",
-                "الوالد",
-                "بابا",
-                "père",
-                "pere",
-                "papa",
-                "father",
-                "dad",
-            ],
-        ),
-        (
-            Relationship::Grandmother,
-            &[
-                "جدة",
-                "الجدة",
-                "grand-mère",
-                "grand mère",
-                "grand-mere",
-                "mamie",
-                "grandmother",
-                "grandma",
-            ],
-        ),
-        (
-            Relationship::Grandfather,
-            &[
-                "جد",
-                "الجد",
-                "grand-père",
-                "grand père",
-                "grand-pere",
-                "papi",
-                "grandfather",
-                "grandpa",
-            ],
-        ),
-        (
-            Relationship::Aunt,
-            &["عمة", "خالة", "العمة", "الخالة", "tante", "aunt"],
-        ),
-        (
-            Relationship::Uncle,
-            &["عم", "خال", "العم", "الخال", "oncle", "uncle"],
-        ),
-        (
-            Relationship::Sibling,
-            &[
-                "أخ",
-                "أخت",
-                "الأخ",
-                "الأخت",
-                "frère",
-                "frere",
-                "sœur",
-                "soeur",
-                "brother",
-                "sister",
-                "sibling",
-            ],
-        ),
-        (
-            Relationship::LegalGuardian,
-            &[
-                "ولي",
-                "وصي",
-                "الولي",
-                "الوصي",
-                "ولي الأمر",
-                "tuteur",
-                "tutrice",
-                "guardian",
-                "legal guardian",
-            ],
-        ),
-        (
-            Relationship::Other,
-            &["آخر", "أخرى", "اخر", "autre", "other"],
-        ),
+        (Relationship::Mother, &["أم", "الأم", "والدة", "الوالدة", "ماما", "mère", "mere", "maman", "mother", "mom", "mum"]),
+        (Relationship::Father, &["أب", "الأب", "والد", "الوالد", "بابا", "père", "pere", "papa", "father", "dad"]),
+        (Relationship::Grandmother, &["جدة", "الجدة", "grand-mère", "grand mère", "grand-mere", "mamie", "grandmother", "grandma"]),
+        (Relationship::Grandfather, &["جد", "الجد", "grand-père", "grand père", "grand-pere", "papi", "grandfather", "grandpa"]),
+        (Relationship::Aunt, &["عمة", "خالة", "العمة", "الخالة", "tante", "aunt"]),
+        (Relationship::Uncle, &["عم", "خال", "العم", "الخال", "oncle", "uncle"]),
+        (Relationship::Sibling, &["أخ", "أخت", "الأخ", "الأخت", "frère", "frere", "sœur", "soeur", "brother", "sister", "sibling"]),
+        (Relationship::LegalGuardian, &["ولي", "وصي", "الولي", "الوصي", "ولي الأمر", "tuteur", "tutrice", "guardian", "legal guardian"]),
+        (Relationship::Other, &["آخر", "أخرى", "اخر", "autre", "other"]),
     ];
-    TABLE
-        .iter()
-        .find(|(_, words)| in_list(text, words))
-        .map(|(r, _)| *r)
+    TABLE.iter().find(|(_, words)| in_list(text, words)).map(|(r, _)| *r)
 }
 
 /// Yes or no as a school writes it. `None` for anything else (and for blank).
 pub fn parse_yes_no(text: &str) -> Option<bool> {
-    if in_list(
-        text,
-        &["نعم", "ن", "yes", "y", "oui", "o", "1", "true", "x", "✓"],
-    ) {
+    if in_list(text, &["نعم", "ن", "yes", "y", "oui", "o", "1", "true", "x", "✓"]) {
         Some(true)
     } else if in_list(text, &["لا", "no", "n", "non", "0", "false"]) {
         Some(false)
@@ -510,9 +386,7 @@ pub struct RawGuardian {
 impl RawGuardian {
     /// A slot with nothing in the columns that identify a person.
     pub fn is_blank(&self) -> bool {
-        [&self.name_ar, &self.name_latin, &self.phone, &self.email]
-            .iter()
-            .all(|v| v.trim().is_empty())
+        [&self.name_ar, &self.name_latin, &self.phone, &self.email].iter().all(|v| v.trim().is_empty())
     }
 }
 
@@ -581,15 +455,7 @@ pub struct Staged {
 impl Staged {
     /// `error` when the Worker already knows the row cannot be created, else `pending` until analysed.
     pub fn initial_status(&self) -> &'static str {
-        if self
-            .issues
-            .iter()
-            .any(|i| i.code.severity() == Severity::Error)
-        {
-            "error"
-        } else {
-            "pending"
-        }
+        if self.issues.iter().any(|i| i.code.severity() == Severity::Error) { "error" } else { "pending" }
     }
 }
 
@@ -604,15 +470,8 @@ fn clean(s: &str) -> String {
 pub fn spreadsheet_phone(text: &str, region: &str) -> Result<String, phone::PhoneError> {
     match phone::normalise(text, region) {
         Err(phone::PhoneError::NoPrefix) => {
-            let digits: String = text
-                .trim()
-                .chars()
-                .filter_map(arabic::digits::fold_digit)
-                .collect();
-            let bare = text
-                .trim()
-                .chars()
-                .all(|c| arabic::digits::fold_digit(c).is_some() || c == ' ');
+            let digits: String = text.trim().chars().filter_map(arabic::digits::fold_digit).collect();
+            let bare = text.trim().chars().all(|c| arabic::digits::fold_digit(c).is_some() || c == ' ');
             if bare && (8..=10).contains(&digits.len()) {
                 phone::normalise(&format!("0{digits}"), region)
             } else {
@@ -630,12 +489,7 @@ fn or_none(s: &str) -> Option<&str> {
 /// Checks and normalises one row. Never fails: what is wrong becomes an issue.
 pub fn check_row(raw: &RawRow, ctx: &Context<'_>) -> Staged {
     let mut issues: Vec<Issue> = Vec::new();
-    let mut push = |code: IssueCode, field: &str| {
-        issues.push(Issue {
-            code,
-            field: Some(field.to_string()),
-        })
-    };
+    let mut push = |code: IssueCode, field: &str| issues.push(Issue { code, field: Some(field.to_string()) });
 
     // The student.
     let s = &raw.student;
@@ -699,12 +553,7 @@ pub fn check_row(raw: &RawRow, ctx: &Context<'_>) -> Staged {
     let mut guardians: Vec<StagedGuardian> = Vec::new();
     let mut keys: Vec<String> = Vec::new();
     let mut phones: Vec<Option<String>> = Vec::new();
-    for g in raw
-        .guardians
-        .iter()
-        .filter(|g| !g.is_blank())
-        .take(MAX_GUARDIANS)
-    {
+    for g in raw.guardians.iter().filter(|g| !g.is_blank()).take(MAX_GUARDIANS) {
         let i = guardians.len();
         let (g_ar, g_latin) = (clean(&g.name_ar), clean(&g.name_latin));
         let key = students::duplicate_name_key(or_none(&g_ar), or_none(&g_latin));
@@ -716,10 +565,7 @@ pub fn check_row(raw: &RawRow, ctx: &Context<'_>) -> Staged {
             Some(text) => match parse_relationship(text) {
                 Some(r) => r.as_str().to_string(),
                 None => {
-                    push(
-                        IssueCode::RelationshipInvalid,
-                        &format!("guardians.{i}.relationship"),
-                    );
+                    push(IssueCode::RelationshipInvalid, &format!("guardians.{i}.relationship"));
                     String::new()
                 }
             },
@@ -736,10 +582,7 @@ pub fn check_row(raw: &RawRow, ctx: &Context<'_>) -> Staged {
         };
         // The same person twice in a row (same number, compatible names) is one guardian.
         let twice = !phone.is_empty()
-            && guardians
-                .iter()
-                .zip(&keys)
-                .any(|(prev, prev_key)| prev.phone == phone && names_compatible(prev_key, &key));
+            && guardians.iter().zip(&keys).any(|(prev, prev_key)| prev.phone == phone && names_compatible(prev_key, &key));
         if twice {
             continue;
         }
@@ -766,14 +609,7 @@ pub fn check_row(raw: &RawRow, ctx: &Context<'_>) -> Staged {
     let student_name_key = students::duplicate_name_key(or_none(&name_ar), or_none(&name_latin));
     Staged {
         row_no: raw.row_no,
-        student: StagedStudent {
-            name_ar,
-            name_latin,
-            sex,
-            school_number,
-            enrolled_on,
-            adult_learner,
-        },
+        student: StagedStudent { name_ar, name_latin, sex, school_number, enrolled_on, adult_learner },
         guardians,
         student_name_key,
         guardian_name_keys: keys,
@@ -785,12 +621,7 @@ pub fn check_row(raw: &RawRow, ctx: &Context<'_>) -> Staged {
 
 /// The codes of a list of issues, without repeats, in code order (for counts and tests).
 pub fn distinct_codes(issues: &[Issue]) -> Vec<IssueCode> {
-    issues
-        .iter()
-        .map(|i| i.code)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
+    issues.iter().map(|i| i.code).collect::<BTreeSet<_>>().into_iter().collect()
 }
 
 #[cfg(test)]
@@ -802,80 +633,36 @@ mod tests {
     }
 
     fn ctx(format: DateFormat, with_phone: bool) -> Context<'static> {
-        Context {
-            today: d(2026, 12, 1),
-            date_format: format,
-            phone_region: "DZ",
-            with_phone,
-        }
+        Context { today: d(2026, 12, 1), date_format: format, phone_region: "DZ", with_phone }
     }
 
     #[test]
     fn iso_dates_are_accepted_in_every_format_and_arabic_digits_are_folded() {
         for f in DateFormat::ALL {
             assert_eq!(parse_date("2014-05-12", f), DateParse::Date(d(2014, 5, 12)));
-            assert_eq!(
-                parse_date(" ٢٠١٤/٠٥/١٢ ", f),
-                DateParse::Date(d(2014, 5, 12))
-            );
+            assert_eq!(parse_date(" ٢٠١٤/٠٥/١٢ ", f), DateParse::Date(d(2014, 5, 12)));
         }
-        assert_eq!(
-            parse_date("20140512", DateFormat::Auto),
-            DateParse::Date(d(2014, 5, 12))
-        );
+        assert_eq!(parse_date("20140512", DateFormat::Auto), DateParse::Date(d(2014, 5, 12)));
         assert_eq!(parse_date("20140512", DateFormat::Dmy), DateParse::Invalid);
     }
 
     #[test]
     fn auto_decides_only_when_it_can() {
-        assert_eq!(
-            parse_date("25/12/2014", DateFormat::Auto),
-            DateParse::Date(d(2014, 12, 25))
-        );
-        assert_eq!(
-            parse_date("12/25/2014", DateFormat::Auto),
-            DateParse::Date(d(2014, 12, 25))
-        );
-        assert_eq!(
-            parse_date("05/05/2014", DateFormat::Auto),
-            DateParse::Date(d(2014, 5, 5))
-        );
-        assert_eq!(
-            parse_date("04/05/2015", DateFormat::Auto),
-            DateParse::Ambiguous
-        );
-        assert_eq!(
-            parse_date("31/02/2014", DateFormat::Auto),
-            DateParse::Invalid
-        );
-        assert_eq!(
-            parse_date("13/14/2014", DateFormat::Auto),
-            DateParse::Invalid
-        );
+        assert_eq!(parse_date("25/12/2014", DateFormat::Auto), DateParse::Date(d(2014, 12, 25)));
+        assert_eq!(parse_date("12/25/2014", DateFormat::Auto), DateParse::Date(d(2014, 12, 25)));
+        assert_eq!(parse_date("05/05/2014", DateFormat::Auto), DateParse::Date(d(2014, 5, 5)));
+        assert_eq!(parse_date("04/05/2015", DateFormat::Auto), DateParse::Ambiguous);
+        assert_eq!(parse_date("31/02/2014", DateFormat::Auto), DateParse::Invalid);
+        assert_eq!(parse_date("13/14/2014", DateFormat::Auto), DateParse::Invalid);
     }
 
     #[test]
     fn a_declared_format_resolves_the_ambiguity() {
-        assert_eq!(
-            parse_date("04/05/2015", DateFormat::Dmy),
-            DateParse::Date(d(2015, 5, 4))
-        );
-        assert_eq!(
-            parse_date("04/05/2015", DateFormat::Mdy),
-            DateParse::Date(d(2015, 4, 5))
-        );
-        assert_eq!(
-            parse_date("04/05/2015", DateFormat::Ymd),
-            DateParse::Invalid
-        );
-        assert_eq!(
-            parse_date("31/02/2014", DateFormat::Dmy),
-            DateParse::Invalid
-        );
-        assert_eq!(
-            parse_date("04.05.2015", DateFormat::Dmy),
-            DateParse::Date(d(2015, 5, 4))
-        );
+        assert_eq!(parse_date("04/05/2015", DateFormat::Dmy), DateParse::Date(d(2015, 5, 4)));
+        assert_eq!(parse_date("04/05/2015", DateFormat::Mdy), DateParse::Date(d(2015, 4, 5)));
+        assert_eq!(parse_date("04/05/2015", DateFormat::Ymd), DateParse::Invalid);
+        assert_eq!(parse_date("31/02/2014", DateFormat::Dmy), DateParse::Invalid);
+        assert_eq!(parse_date("04.05.2015", DateFormat::Dmy), DateParse::Date(d(2015, 5, 4)));
     }
 
     #[test]
@@ -886,11 +673,7 @@ mod tests {
         }
         assert_eq!(parse_date("", DateFormat::Auto), DateParse::Invalid);
         assert_eq!(parse_date("hello", DateFormat::Auto), DateParse::Invalid);
-        assert_eq!(
-            parse_date("12/05/14", DateFormat::Dmy),
-            DateParse::Invalid,
-            "two-digit years are refused"
-        );
+        assert_eq!(parse_date("12/05/14", DateFormat::Dmy), DateParse::Invalid, "two-digit years are refused");
     }
 
     #[test]
@@ -903,10 +686,7 @@ mod tests {
         }
         assert_eq!(IssueCode::DobAmbiguous.severity(), Severity::Error);
         assert_eq!(IssueCode::PossibleDuplicate.severity(), Severity::Warning);
-        assert_eq!(
-            IssueCode::EmailInUse.message_key(),
-            "import-issue-email-in-use"
-        );
+        assert_eq!(IssueCode::EmailInUse.message_key(), "import-issue-email-in-use");
     }
 
     #[test]
@@ -914,30 +694,16 @@ mod tests {
         assert_eq!(row_status([]), "ready");
         assert_eq!(row_status(["dob_implausible", "email_in_use"]), "ready");
         assert_eq!(row_status(["possible_duplicate"]), "needs_review");
-        assert_eq!(
-            row_status(["duplicate_in_file", "phone_shared"]),
-            "needs_review"
-        );
+        assert_eq!(row_status(["duplicate_in_file", "phone_shared"]), "needs_review");
         assert_eq!(row_status(["dob_ambiguous"]), "needs_review");
         assert_eq!(row_status(["dob_invalid"]), "error");
         assert_eq!(row_status(["dob_ambiguous", "name_missing"]), "error");
-        assert_eq!(
-            row_status(["school_number_taken", "possible_duplicate"]),
-            "error"
-        );
+        assert_eq!(row_status(["school_number_taken", "possible_duplicate"]), "error");
     }
 
     #[test]
     fn sex_relationship_and_yes_no_in_three_languages() {
-        for (text, sex) in [
-            ("ذكر", Sex::Male),
-            ("Garçon", Sex::Male),
-            ("M", Sex::Male),
-            ("أنثى", Sex::Female),
-            ("انثى", Sex::Female),
-            ("Fille", Sex::Female),
-            ("female", Sex::Female),
-        ] {
+        for (text, sex) in [("ذكر", Sex::Male), ("Garçon", Sex::Male), ("M", Sex::Male), ("أنثى", Sex::Female), ("انثى", Sex::Female), ("Fille", Sex::Female), ("female", Sex::Female)] {
             assert_eq!(parse_sex(text), Some(sex), "{text}");
         }
         assert_eq!(parse_sex(""), None);
@@ -953,11 +719,7 @@ mod tests {
         ] {
             assert_eq!(parse_relationship(text), Some(r), "{text}");
         }
-        assert_eq!(
-            parse_relationship("self"),
-            None,
-            "`self` is never read from a file"
-        );
+        assert_eq!(parse_relationship("self"), None, "`self` is never read from a file");
         assert_eq!(parse_yes_no("نعم"), Some(true));
         assert_eq!(parse_yes_no("Non"), Some(false));
         assert_eq!(parse_yes_no(""), None);
@@ -966,50 +728,29 @@ mod tests {
     fn raw(name: &str, dob: &str, sex: &str, guardians: Vec<RawGuardian>) -> RawRow {
         RawRow {
             row_no: 2,
-            student: RawStudent {
-                name_ar: name.into(),
-                date_of_birth: dob.into(),
-                sex: sex.into(),
-                ..RawStudent::default()
-            },
+            student: RawStudent { name_ar: name.into(), date_of_birth: dob.into(), sex: sex.into(), ..RawStudent::default() },
             guardians,
         }
     }
 
     fn guardian(name: &str, relationship: &str, phone: &str) -> RawGuardian {
-        RawGuardian {
-            name_ar: name.into(),
-            relationship: relationship.into(),
-            phone: phone.into(),
-            ..RawGuardian::default()
-        }
+        RawGuardian { name_ar: name.into(), relationship: relationship.into(), phone: phone.into(), ..RawGuardian::default() }
     }
 
     fn codes(s: &Staged) -> Vec<&'static str> {
-        distinct_codes(&s.issues)
-            .into_iter()
-            .map(IssueCode::as_str)
-            .collect()
+        distinct_codes(&s.issues).into_iter().map(IssueCode::as_str).collect()
     }
 
     #[test]
     fn a_clean_row_is_normalised_and_has_no_issue() {
-        let row = raw(
-            "ياسين العلوي",
-            "2014-05-12",
-            "ذكر",
-            vec![guardian("سعاد العلوي", "أم", "0555 80 00 01")],
-        );
+        let row = raw("ياسين العلوي", "2014-05-12", "ذكر", vec![guardian("سعاد العلوي", "أم", "0555 80 00 01")]);
         let staged = check_row(&row, &ctx(DateFormat::Auto, true));
         assert!(staged.issues.is_empty(), "{:?}", staged.issues);
         assert_eq!(staged.student.sex, "male");
         assert_eq!(staged.student_dob, Some(d(2014, 5, 12)));
         assert_eq!(staged.guardians[0].relationship, "mother");
         assert_eq!(staged.guardians[0].phone, "+213555800001");
-        assert_eq!(
-            staged.guardian_phones,
-            vec![Some("+213555800001".to_string())]
-        );
+        assert_eq!(staged.guardian_phones, vec![Some("+213555800001".to_string())]);
         assert_eq!(staged.student_name_key, "ياسين العلوي");
         assert_eq!(staged.initial_status(), "pending");
     }
@@ -1020,74 +761,41 @@ mod tests {
         let staged = check_row(&row, &ctx(DateFormat::Auto, true));
         assert_eq!(
             codes(&staged),
-            vec![
-                "name_missing",
-                "dob_invalid",
-                "sex_invalid",
-                "phone_invalid",
-                "relationship_invalid"
-            ]
+            vec!["name_missing", "dob_invalid", "sex_invalid", "phone_invalid", "relationship_invalid"]
         );
-        assert!(
-            staged
-                .issues
-                .iter()
-                .any(|i| i.field.as_deref() == Some("guardians.0.phone"))
-        );
+        assert!(staged.issues.iter().any(|i| i.field.as_deref() == Some("guardians.0.phone")));
         assert_eq!(staged.initial_status(), "error");
         assert_eq!(staged.student_dob, None);
     }
 
     #[test]
     fn ambiguous_and_serial_dates_are_their_own_codes() {
-        let a = check_row(
-            &raw("س", "04/05/2015", "ذكر", vec![guardian("ع", "", "")]),
-            &ctx(DateFormat::Auto, true),
-        );
+        let a = check_row(&raw("س", "04/05/2015", "ذكر", vec![guardian("ع", "", "")]), &ctx(DateFormat::Auto, true));
         assert_eq!(codes(&a), vec!["dob_ambiguous"]);
-        let b = check_row(
-            &raw("س", "04/05/2015", "ذكر", vec![guardian("ع", "", "")]),
-            &ctx(DateFormat::Dmy, true),
-        );
+        let b = check_row(&raw("س", "04/05/2015", "ذكر", vec![guardian("ع", "", "")]), &ctx(DateFormat::Dmy, true));
         assert!(b.issues.is_empty());
         assert_eq!(b.student_dob, Some(d(2015, 5, 4)));
-        let c = check_row(
-            &raw("س", "42005", "ذكر", vec![guardian("ع", "", "")]),
-            &ctx(DateFormat::Auto, true),
-        );
+        let c = check_row(&raw("س", "42005", "ذكر", vec![guardian("ع", "", "")]), &ctx(DateFormat::Auto, true));
         assert_eq!(codes(&c), vec!["dob_serial"]);
     }
 
     #[test]
     fn a_future_birth_date_is_invalid_and_an_odd_age_only_a_warning() {
-        let future = check_row(
-            &raw("س", "2027-01-01", "ذكر", vec![guardian("ع", "", "")]),
-            &ctx(DateFormat::Auto, true),
-        );
+        let future = check_row(&raw("س", "2027-01-01", "ذكر", vec![guardian("ع", "", "")]), &ctx(DateFormat::Auto, true));
         assert_eq!(codes(&future), vec!["dob_invalid"]);
-        let old = check_row(
-            &raw("س", "1980-01-01", "ذكر", vec![guardian("ع", "", "")]),
-            &ctx(DateFormat::Auto, true),
-        );
+        let old = check_row(&raw("س", "1980-01-01", "ذكر", vec![guardian("ع", "", "")]), &ctx(DateFormat::Auto, true));
         assert_eq!(codes(&old), vec!["dob_implausible"]);
         assert_eq!(old.initial_status(), "pending");
         let mut adult = raw("س", "1980-01-01", "ذكر", vec![]);
         adult.student.adult_learner = "نعم".into();
         let adult = check_row(&adult, &ctx(DateFormat::Auto, true));
-        assert!(
-            adult.issues.is_empty(),
-            "an adult learner needs no guardian and any adult age: {:?}",
-            adult.issues
-        );
+        assert!(adult.issues.is_empty(), "an adult learner needs no guardian and any adult age: {:?}", adult.issues);
         assert!(adult.student.adult_learner);
     }
 
     #[test]
     fn a_row_without_a_guardian_is_refused_unless_the_learner_is_an_adult() {
-        let none = check_row(
-            &raw("س", "2014-05-12", "ذكر", vec![RawGuardian::default()]),
-            &ctx(DateFormat::Auto, true),
-        );
+        let none = check_row(&raw("س", "2014-05-12", "ذكر", vec![RawGuardian::default()]), &ctx(DateFormat::Auto, true));
         assert_eq!(codes(&none), vec!["no_guardian"]);
         assert!(none.guardians.is_empty(), "a blank slot is dropped");
     }
@@ -1098,67 +806,31 @@ mod tests {
         let ok = check_row(&row, &ctx(DateFormat::Auto, true));
         assert_eq!(ok.student.enrolled_on, "");
         row.student.enrolled_on = "2026-09-01".into();
-        assert_eq!(
-            check_row(&row, &ctx(DateFormat::Auto, true))
-                .student
-                .enrolled_on,
-            "2026-09-01"
-        );
+        assert_eq!(check_row(&row, &ctx(DateFormat::Auto, true)).student.enrolled_on, "2026-09-01");
         row.student.enrolled_on = "2027-09-01".into();
-        assert_eq!(
-            codes(&check_row(&row, &ctx(DateFormat::Auto, true))),
-            vec!["enrolled_on_invalid"]
-        );
+        assert_eq!(codes(&check_row(&row, &ctx(DateFormat::Auto, true))), vec!["enrolled_on_invalid"]);
         row.student.enrolled_on = "soon".into();
-        assert_eq!(
-            codes(&check_row(&row, &ctx(DateFormat::Auto, true))),
-            vec!["enrolled_on_invalid"]
-        );
+        assert_eq!(codes(&check_row(&row, &ctx(DateFormat::Auto, true))), vec!["enrolled_on_invalid"]);
     }
 
     #[test]
     fn without_contact_visibility_the_phone_is_ignored_and_not_even_validated() {
-        let row = raw(
-            "س",
-            "2014-05-12",
-            "ذكر",
-            vec![guardian("ع", "أم", "not a number")],
-        );
+        let row = raw("س", "2014-05-12", "ذكر", vec![guardian("ع", "أم", "not a number")]);
         let staged = check_row(&row, &ctx(DateFormat::Auto, false));
         assert!(staged.issues.is_empty());
         assert_eq!(staged.guardians[0].phone, "");
-        assert!(
-            staged.guardian_phones.is_empty(),
-            "nothing of the number is kept"
-        );
+        assert!(staged.guardian_phones.is_empty(), "nothing of the number is kept");
     }
 
     #[test]
-    fn the_same_guardian_twice_in_a_row_is_kept_once_but_two_people_sharing_a_number_are_not_merged()
-     {
+    fn the_same_guardian_twice_in_a_row_is_kept_once_but_two_people_sharing_a_number_are_not_merged() {
         let same = check_row(
-            &raw(
-                "س",
-                "2014-05-12",
-                "ذكر",
-                vec![
-                    guardian("سعاد العلوي", "أم", "+213555800001"),
-                    guardian("سعاد", "أم", "0555800001"),
-                ],
-            ),
+            &raw("س", "2014-05-12", "ذكر", vec![guardian("سعاد العلوي", "أم", "+213555800001"), guardian("سعاد", "أم", "0555800001")]),
             &ctx(DateFormat::Auto, true),
         );
         assert_eq!(same.guardians.len(), 1);
         let two = check_row(
-            &raw(
-                "س",
-                "2014-05-12",
-                "ذكر",
-                vec![
-                    guardian("سعاد العلوي", "أم", "+213555800001"),
-                    guardian("عمر بن علي", "أب", "+213555800001"),
-                ],
-            ),
+            &raw("س", "2014-05-12", "ذكر", vec![guardian("سعاد العلوي", "أم", "+213555800001"), guardian("عمر بن علي", "أب", "+213555800001")]),
             &ctx(DateFormat::Auto, true),
         );
         assert_eq!(two.guardians.len(), 2);
@@ -1167,15 +839,7 @@ mod tests {
 
     #[test]
     fn school_numbers_are_folded_and_checked_and_emails_are_lower_cased_or_dropped() {
-        let mut row = raw(
-            "س",
-            "2014-05-12",
-            "ذكر",
-            vec![RawGuardian {
-                email: " Souad@Example.TEST ".into(),
-                ..guardian("ع", "", "")
-            }],
-        );
+        let mut row = raw("س", "2014-05-12", "ذكر", vec![RawGuardian { email: " Souad@Example.TEST ".into(), ..guardian("ع", "", "") }]);
         row.student.school_number = "٢٠٢٦/١٠".into();
         let staged = check_row(&row, &ctx(DateFormat::Auto, true));
         assert_eq!(staged.student.school_number, "2026/10");
@@ -1189,48 +853,16 @@ mod tests {
 
     #[test]
     fn a_phone_cell_whose_national_zero_the_spreadsheet_dropped_is_completed() {
-        assert_eq!(
-            spreadsheet_phone("555123456", "DZ").as_deref(),
-            Ok("+213555123456")
-        );
-        assert_eq!(
-            spreadsheet_phone("٥٥٥١٢٣٤٥٦", "DZ").as_deref(),
-            Ok("+213555123456")
-        );
-        assert_eq!(
-            spreadsheet_phone("21345678", "DZ").as_deref(),
-            Ok("+21321345678")
-        );
-        assert_eq!(
-            spreadsheet_phone("0555 12 34 56", "DZ").as_deref(),
-            Ok("+213555123456")
-        );
-        assert_eq!(
-            spreadsheet_phone("+33612345678", "DZ").as_deref(),
-            Ok("+33612345678")
-        );
+        assert_eq!(spreadsheet_phone("555123456", "DZ").as_deref(), Ok("+213555123456"));
+        assert_eq!(spreadsheet_phone("٥٥٥١٢٣٤٥٦", "DZ").as_deref(), Ok("+213555123456"));
+        assert_eq!(spreadsheet_phone("21345678", "DZ").as_deref(), Ok("+21321345678"));
+        assert_eq!(spreadsheet_phone("0555 12 34 56", "DZ").as_deref(), Ok("+213555123456"));
+        assert_eq!(spreadsheet_phone("+33612345678", "DZ").as_deref(), Ok("+33612345678"));
         // Too short or too long to be a national number without its 0, or not bare digits.
-        assert_eq!(
-            spreadsheet_phone("1234567", "DZ"),
-            Err(phone::PhoneError::NoPrefix)
-        );
-        assert_eq!(
-            spreadsheet_phone("213555123456", "DZ"),
-            Err(phone::PhoneError::NoPrefix)
-        );
-        assert_eq!(
-            spreadsheet_phone("555-123-456", "DZ"),
-            Err(phone::PhoneError::NoPrefix)
-        );
-        let staged = check_row(
-            &raw(
-                "س",
-                "2014-05-12",
-                "ذكر",
-                vec![guardian("ع", "أم", "555123456")],
-            ),
-            &ctx(DateFormat::Auto, true),
-        );
+        assert_eq!(spreadsheet_phone("1234567", "DZ"), Err(phone::PhoneError::NoPrefix));
+        assert_eq!(spreadsheet_phone("213555123456", "DZ"), Err(phone::PhoneError::NoPrefix));
+        assert_eq!(spreadsheet_phone("555-123-456", "DZ"), Err(phone::PhoneError::NoPrefix));
+        let staged = check_row(&raw("س", "2014-05-12", "ذكر", vec![guardian("ع", "أم", "555123456")]), &ctx(DateFormat::Auto, true));
         assert_eq!(codes(&staged), Vec::<&str>::new());
         assert_eq!(staged.guardians[0].phone, "+213555123456");
     }
@@ -1239,13 +871,7 @@ mod tests {
     fn name_keys_follow_the_search_normalisation() {
         let row = RawRow {
             row_no: 3,
-            student: RawStudent {
-                name_ar: "أَمِينَة".into(),
-                name_latin: "Amina".into(),
-                date_of_birth: "2014-05-12".into(),
-                sex: "أنثى".into(),
-                ..RawStudent::default()
-            },
+            student: RawStudent { name_ar: "أَمِينَة".into(), name_latin: "Amina".into(), date_of_birth: "2014-05-12".into(), sex: "أنثى".into(), ..RawStudent::default() },
             guardians: vec![guardian("زهرة", "أم", "")],
         };
         let staged = check_row(&row, &ctx(DateFormat::Auto, true));

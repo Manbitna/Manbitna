@@ -18,37 +18,22 @@ use domain::Action;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::students::{
-    ApiAttach, attach_input, coded, conflict_response, detail_json, invalid, link_json,
-    student_id_of,
-};
+use super::students::{ApiAttach, attach_input, coded, conflict_response, detail_json, invalid, link_json, student_id_of};
 use crate::Config;
 use crate::api::{read_json, reply};
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
-use crate::links::{ChangeInput, ChangeOutcome, EndOutcome, ReorderOutcome};
 use crate::page::{may, translator_for_actor};
+use crate::links::{ChangeInput, ChangeOutcome, EndOutcome, ReorderOutcome};
 use crate::students::{AddOutcome, Code, LoadError};
 
 pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}";
     Router::new()
-        .route(
-            &format!("{base}/students/{{studentId}}/guardians"),
-            get(list).post(add),
-        )
-        .route(
-            &format!("{base}/students/{{studentId}}/guardians/reorder"),
-            axum::routing::post(reorder),
-        )
-        .route(
-            &format!("{base}/students/{{studentId}}/guardians/{{guardianId}}/change"),
-            axum::routing::post(change),
-        )
-        .route(
-            &format!("{base}/students/{{studentId}}/guardians/{{guardianId}}/end"),
-            axum::routing::post(end),
-        )
+        .route(&format!("{base}/students/{{studentId}}/guardians"), get(list).post(add))
+        .route(&format!("{base}/students/{{studentId}}/guardians/reorder"), axum::routing::post(reorder))
+        .route(&format!("{base}/students/{{studentId}}/guardians/{{guardianId}}/change"), axum::routing::post(change))
+        .route(&format!("{base}/students/{{studentId}}/guardians/{{guardianId}}/end"), axum::routing::post(end))
         .route(&format!("{base}/guardian-candidates"), get(candidates))
 }
 
@@ -59,27 +44,16 @@ fn refusal(auth: &Auth, e: LoadError) -> Problem {
     })
 }
 
-async fn list(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    Path(params): Path<HashMap<String, String>>,
-) -> Result<Response, Problem> {
+async fn list(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
     let student_id = student_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let loaded = crate::students::load(&req, student_id)
-        .await
-        .map_err(|e| auth.internal(e))?
-        .map_err(|e| refusal(&auth, e))?;
+    let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
     if !loaded.perms.guardian_names {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let region = req.actor.school.phone_region.as_str();
-    let body: Vec<Value> = loaded
-        .guardians
-        .iter()
-        .map(|g| link_json(g, &loaded.perms, region, &loaded.scheduled))
-        .collect();
+    let body: Vec<Value> = loaded.guardians.iter().map(|g| link_json(g, &loaded.perms, region, &loaded.scheduled)).collect();
     Ok(reply(StatusCode::OK, &Value::Array(body)))
 }
 
@@ -103,23 +77,12 @@ async fn add(
     // The contract's `confirmations` is a field of the enrolment; a link carries the shared-phone one.
     let shared_phone = serde_json::from_slice::<Value>(&body)
         .ok()
-        .and_then(|v| {
-            v.pointer("/confirmations/shared_phone")
-                .and_then(Value::as_bool)
-        })
+        .and_then(|v| v.pointer("/confirmations/shared_phone").and_then(Value::as_bool))
         .unwrap_or(false);
-    match crate::students::add_guardian(&req, student_id, &input, shared_phone, (config.now_ms)())
-        .await
-        .map_err(|e| auth.internal(e))?
-    {
+    match crate::students::add_guardian(&req, student_id, &input, shared_phone, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
         AddOutcome::Added(added) => {
-            let loaded = crate::students::load(&req, student_id)
-                .await
-                .map_err(|e| auth.internal(e))?
-                .map_err(|e| refusal(&auth, e))?;
-            let detail = detail_json(&req, &loaded, &added.warnings)
-                .await
-                .map_err(|e| auth.internal(e))?;
+            let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+            let detail = detail_json(&req, &loaded, &added.warnings).await.map_err(|e| auth.internal(e))?;
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::CREATED, &detail))
         }
@@ -131,23 +94,15 @@ async fn add(
     }
 }
 
-async fn candidates(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    Query(query): Query<HashMap<String, String>>,
-) -> Result<Response, Problem> {
+async fn candidates(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if !may(&req.actor, Action::SearchGuardians) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let today = crate::students::today(&req)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let today = crate::students::today(&req).await.map_err(|e| auth.internal(e))?;
     let q = query.get("q").map_or("", String::as_str);
-    let people = db::guardians::candidates(&req.tx, q, today, 25)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let people = db::guardians::candidates(&req.tx, q, today, 25).await.map_err(|e| auth.internal(e))?;
     let body: Vec<Value> = people
         .iter()
         .map(|p| {
@@ -199,25 +154,13 @@ struct ApiReorder {
 }
 
 fn guardian_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<uuid::Uuid, Problem> {
-    params
-        .get("guardianId")
-        .and_then(|p| uuid::Uuid::parse_str(p).ok())
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params.get("guardianId").and_then(|p| uuid::Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 /// The student after a write, as `StudentDetail`, and the commit.
-async fn detail_and_commit(
-    auth: &Auth,
-    req: db::context::Request<'_>,
-    student_id: uuid::Uuid,
-) -> Result<Response, Problem> {
-    let loaded = crate::students::load(&req, student_id)
-        .await
-        .map_err(|e| auth.internal(e))?
-        .map_err(|e| refusal(auth, e))?;
-    let detail = detail_json(&req, &loaded, &[])
-        .await
-        .map_err(|e| auth.internal(e))?;
+async fn detail_and_commit(auth: &Auth, req: db::context::Request<'_>, student_id: uuid::Uuid) -> Result<Response, Problem> {
+    let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(auth, e))?;
+    let detail = detail_json(&req, &loaded, &[]).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &detail))
 }
@@ -250,10 +193,7 @@ async fn change(
         effective_on: b.effective_on.unwrap_or_default(),
         reason: b.reason.unwrap_or_default(),
     };
-    match crate::links::change_link(&req, student_id, guardian_id, &input, (config.now_ms)())
-        .await
-        .map_err(|e| auth.internal(e))?
-    {
+    match crate::links::change_link(&req, student_id, guardian_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
         ChangeOutcome::Changed { .. } => detail_and_commit(&auth, req, student_id).await,
         ChangeOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         ChangeOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
@@ -280,30 +220,16 @@ async fn end(
     }
     let tr = translator_for_actor(&req.actor);
     let b: ApiLinkEnd = read_json(&headers, &body)?;
-    let confirmed = b
-        .confirmations
-        .and_then(|c| c.leave_without_guardian)
-        .unwrap_or(false);
-    let outcome = crate::links::end_link(
-        &req,
-        student_id,
-        guardian_id,
-        &b.ends_on.unwrap_or_default(),
-        &b.reason.unwrap_or_default(),
-        confirmed,
-    )
-    .await
-    .map_err(|e| auth.internal(e))?;
+    let confirmed = b.confirmations.and_then(|c| c.leave_without_guardian).unwrap_or(false);
+    let outcome = crate::links::end_link(&req, student_id, guardian_id, &b.ends_on.unwrap_or_default(), &b.reason.unwrap_or_default(), confirmed)
+        .await
+        .map_err(|e| auth.internal(e))?;
     match outcome {
         EndOutcome::Ended(_) => detail_and_commit(&auth, req, student_id).await,
         EndOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         EndOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
         EndOutcome::Problem(code) => Ok(coded(tr, code)),
-        EndOutcome::LastGuardian => Ok(super::students::needs_response(
-            tr,
-            Code::LastGuardian,
-            &["leave_without_guardian"],
-        )),
+        EndOutcome::LastGuardian => Ok(super::students::needs_response(tr, Code::LastGuardian, &["leave_without_guardian"])),
     }
 }
 
@@ -326,16 +252,9 @@ async fn reorder(
     let tr = translator_for_actor(&req.actor);
     let b: ApiReorder = read_json(&headers, &body)?;
     let Some(ids) = b.guardian_ids else {
-        return Err(invalid(
-            &auth,
-            tr,
-            &vec![("guardian_ids".to_string(), "validation-required")],
-        ));
+        return Err(invalid(&auth, tr, &vec![("guardian_ids".to_string(), "validation-required")]));
     };
-    match crate::links::reorder_links(&req, student_id, &ids, (config.now_ms)())
-        .await
-        .map_err(|e| auth.internal(e))?
-    {
+    match crate::links::reorder_links(&req, student_id, &ids, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
         ReorderOutcome::Reordered { .. } => detail_and_commit(&auth, req, student_id).await,
         ReorderOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         ReorderOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),

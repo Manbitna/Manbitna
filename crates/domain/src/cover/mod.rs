@@ -17,11 +17,7 @@ pub enum DecisionKind {
 }
 
 impl DecisionKind {
-    pub const ALL: [DecisionKind; 3] = [
-        DecisionKind::Assigned,
-        DecisionKind::Cancelled,
-        DecisionKind::Uncovered,
-    ];
+    pub const ALL: [DecisionKind; 3] = [DecisionKind::Assigned, DecisionKind::Cancelled, DecisionKind::Uncovered];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -46,11 +42,7 @@ pub enum EndCause {
 }
 
 impl EndCause {
-    pub const ALL: [EndCause; 3] = [
-        EndCause::Replaced,
-        EndCause::AbsenceWithdrawn,
-        EndCause::AbsenceAmended,
-    ];
+    pub const ALL: [EndCause; 3] = [EndCause::Replaced, EndCause::AbsenceWithdrawn, EndCause::AbsenceAmended];
 
     pub fn as_str(self) -> &'static str {
         match self {

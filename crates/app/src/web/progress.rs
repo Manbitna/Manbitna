@@ -47,22 +47,13 @@ pub fn routes() -> Router<Config> {
     let staff = "/s/{slug}/{role}/students/{student_id}/progress";
     Router::new()
         .route(staff, get(staff_page))
-        .route(
-            "/s/{slug}/{role}/family/progress/{student_id}",
-            get(family_page),
-        )
+        .route("/s/{slug}/{role}/family/progress/{student_id}", get(family_page))
         .route(&format!("{staff}/lessons"), post(save_lesson))
-        .route(
-            &format!("{staff}/lessons/{{lesson_id}}/void"),
-            post(void_lesson),
-        )
+        .route(&format!("{staff}/lessons/{{lesson_id}}/void"), post(void_lesson))
         .route(&format!("{staff}/practice"), post(add_practice))
         .route(&format!("{staff}/note"), post(save_note))
         .route(&format!("{staff}/absences"), get(staff_absences))
-        .route(
-            "/s/{slug}/{role}/family/progress/{student_id}/absences",
-            get(family_absences),
-        )
+        .route("/s/{slug}/{role}/family/progress/{student_id}/absences", get(family_absences))
         .merge(maps::routes())
         .merge(office::routes())
         .merge(homework::routes())
@@ -71,47 +62,17 @@ pub fn routes() -> Router<Config> {
 
 /// The four destinations of a pupil's progress (FR-014). `map` builds the address of a map, so the maps
 /// keep their place when switching; `period` keeps the chosen one (FR-015).
-fn destinations(
-    tr: Translator,
-    base: &str,
-    attendance: bool,
-    current: &str,
-    period: &str,
-    map: impl Fn(maps::Map) -> String,
-) -> Vec<Tab> {
-    let kept = |path: String| {
-        if period.is_empty() {
-            path
-        } else {
-            format!("{path}?{period}")
-        }
-    };
+fn destinations(tr: Translator, base: &str, attendance: bool, current: &str, period: &str, map: impl Fn(maps::Map) -> String) -> Vec<Tab> {
+    let kept = |path: String| if period.is_empty() { path } else { format!("{path}?{period}") };
     [
         ("", "progress-report", kept(base.to_string())),
-        (
-            "absences",
-            "progress-absence",
-            kept(format!("{base}/absences")),
-        ),
-        (
-            "memorization",
-            "progress-map-memorization",
-            map(maps::Map::Memorization),
-        ),
-        (
-            "repetition",
-            "progress-map-repetition",
-            map(maps::Map::Repetition),
-        ),
+        ("absences", "progress-absence", kept(format!("{base}/absences"))),
+        ("memorization", "progress-map-memorization", map(maps::Map::Memorization)),
+        ("repetition", "progress-map-repetition", map(maps::Map::Repetition)),
     ]
     .into_iter()
     .filter(|(path, _, _)| attendance || *path != "absences")
-    .map(|(path, key, href)| Tab {
-        label: tr.t(key),
-        href,
-        selected: path == current,
-        badge: String::new(),
-    })
+    .map(|(path, key, href)| Tab { label: tr.t(key), href, selected: path == current, badge: String::new() })
     .collect()
 }
 
@@ -120,10 +81,7 @@ fn map_links(base: &str) -> impl Fn(maps::Map) -> String + '_ {
 }
 
 fn surah_name(surah: u32) -> &'static str {
-    warsh::SURAH_NAMES
-        .get(surah.saturating_sub(1) as usize)
-        .copied()
-        .unwrap_or_default()
+    warsh::SURAH_NAMES.get(surah.saturating_sub(1) as usize).copied().unwrap_or_default()
 }
 
 /// The page of a pupil's progress for this role.
@@ -136,17 +94,11 @@ pub(crate) fn href(actor_slug: &str, role: Role, student: Uuid) -> String {
 }
 
 fn student_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
-    params
-        .get("student_id")
-        .and_then(|p| Uuid::parse_str(p).ok())
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params.get("student_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 async fn may(req: &Request<'_>, action: Action, student: Uuid) -> bool {
-    let resource = Resource::Student {
-        school_id: req.actor.school_id,
-        student_id: student,
-    };
+    let resource = Resource::Student { school_id: req.actor.school_id, student_id: student };
     allow_action(req, action, &resource, req.actor.school.today).await
 }
 
@@ -162,10 +114,7 @@ async fn subject(req: &Request<'_>, auth: &Auth, student: Uuid) -> Result<Subjec
     let forbidden = || auth.problem(ProblemCode::Forbidden);
     let (record, attendance) = if req.actor.role == Role::Guardian {
         // The link and the record in one statement (002).
-        match crate::family::load_child(req, student)
-            .await
-            .map_err(|e| auth.internal(e))?
-        {
+        match crate::family::load_child(req, student).await.map_err(|e| auth.internal(e))? {
             Ok(child) => (child.record, child.attendance),
             Err(_) => return Err(forbidden()),
         }
@@ -173,20 +122,11 @@ async fn subject(req: &Request<'_>, auth: &Auth, student: Uuid) -> Result<Subjec
         if !may(req, Action::ViewProgress, student).await {
             return Err(forbidden());
         }
-        let record = db::students::get(&req.tx, student)
-            .await
-            .map_err(|e| auth.internal(e))?;
-        (
-            record.ok_or_else(|| auth.problem(ProblemCode::NotFound))?,
-            true,
-        )
+        let record = db::students::get(&req.tx, student).await.map_err(|e| auth.internal(e))?;
+        (record.ok_or_else(|| auth.problem(ProblemCode::NotFound))?, true)
     };
     let name = display_name(record.name_ar.as_deref(), record.name_latin.as_deref());
-    Ok(Subject {
-        id: student,
-        name,
-        attendance,
-    })
+    Ok(Subject { id: student, name, attendance })
 }
 
 /// What a lesson form holds, as typed.
@@ -228,26 +168,15 @@ impl Values {
     }
 
     fn blank(today: NaiveDate) -> Values {
-        Values {
-            date: today.to_string(),
-            kind: Kind::New.as_str().into(),
-            ..Values::default()
-        }
+        Values { date: today.to_string(), kind: Kind::New.as_str().into(), ..Values::default() }
     }
 
     fn saved(l: &Lesson) -> Values {
         let (first, last) = rules::ends(l.passage);
         let page = rules::as_page(l.passage);
         // A page, or whole verses of one surah, have fields; anything else keeps its positions.
-        let typed =
-            page.is_some() || (first.surah == last.surah && !first.partial && !last.partial);
-        let verse = |v: u32| {
-            if page.is_some() || !typed {
-                String::new()
-            } else {
-                v.to_string()
-            }
-        };
+        let typed = page.is_some() || (first.surah == last.surah && !first.partial && !last.partial);
+        let verse = |v: u32| if page.is_some() || !typed { String::new() } else { v.to_string() };
         Values {
             date: l.taught_on.to_string(),
             kind: l.kind.as_str().into(),
@@ -260,11 +189,7 @@ impl Values {
             prompts: l.prompts.to_string(),
             target: l.target.to_string(),
             reason: String::new(),
-            passage: if typed {
-                String::new()
-            } else {
-                format!("{}-{}", l.passage.from, l.passage.to)
-            },
+            passage: if typed { String::new() } else { format!("{}-{}", l.passage.from, l.passage.to) },
         }
     }
 
@@ -297,9 +222,7 @@ impl Values {
         // A page or a surah with its verses, never both.
         let by_verses = !(self.surah.is_empty() && self.from.is_empty() && self.to.is_empty());
         let passage = match (self.page.is_empty(), by_verses) {
-            _ if !self.passage.is_empty() => {
-                picked(&self.passage).filter(|_| self.page.is_empty() && !by_verses)
-            }
+            _ if !self.passage.is_empty() => picked(&self.passage).filter(|_| self.page.is_empty() && !by_verses),
             (false, false) => number(&self.page).and_then(rules::page),
             (true, true) => match (number(&self.surah), number(&self.from), number(&self.to)) {
                 (Some(s), Some(a), Some(b)) => rules::verses(s, a, b),
@@ -318,18 +241,8 @@ impl Values {
         if kind.is_none() {
             errors.insert("kind", "progress-error-kind");
         }
-        let (Some(passage), Some(taught_on), Some(kind)) = (passage, date, kind) else {
-            return Err(errors);
-        };
-        let lesson = Lesson {
-            passage,
-            taught_on,
-            kind,
-            mark,
-            errors: slips,
-            prompts,
-            target,
-        };
+        let (Some(passage), Some(taught_on), Some(kind)) = (passage, date, kind) else { return Err(errors) };
+        let lesson = Lesson { passage, taught_on, kind, mark, errors: slips, prompts, target };
         if let Err(e) = lesson.validate(today) {
             let (field, key) = match e {
                 LessonError::Passage => ("page", "progress-error-passage"),
@@ -341,21 +254,14 @@ impl Values {
             };
             errors.insert(field, key);
         }
-        if errors.is_empty() {
-            Ok(lesson)
-        } else {
-            Err(errors)
-        }
+        if errors.is_empty() { Ok(lesson) } else { Err(errors) }
     }
 }
 
 /// A passage sent as `from-to`: only one a teacher could pick.
 fn picked(raw: &str) -> Option<Interval> {
     let (from, to) = raw.split_once('-')?;
-    let passage = Interval {
-        from: from.parse().ok()?,
-        to: to.parse().ok()?,
-    };
+    let passage = Interval { from: from.parse().ok()?, to: to.parse().ok()? };
     rules::is_passage(passage).then_some(passage)
 }
 
@@ -373,22 +279,14 @@ fn limited(tr: Translator, key: &str) -> String {
         "progress-error-reason" => (3, u32::try_from(rules::MAX_REASON).unwrap_or(u32::MAX)),
         _ => return tr.t(key),
     };
-    tr.t_args(
-        key,
-        &Args::new().num("min", min.into()).num("max", max.into()),
-    )
+    tr.t_args(key, &Args::new().num("min", min.into()).num("max", max.into()))
 }
 
 /// The passage in words: «صفحة ٥٦٢ · الملك ١ – ١٢».
 fn passage_text(tr: Translator, fmt: &SchoolFormat, passage: Interval) -> String {
     let range = verses_text(tr, fmt, passage);
     match rules::as_page(passage) {
-        Some(page) => tr.t_args(
-            "progress-passage-page",
-            &Args::new()
-                .str("page", fmt.digits(&page.to_string()))
-                .str("range", range),
-        ),
+        Some(page) => tr.t_args("progress-passage-page", &Args::new().str("page", fmt.digits(&page.to_string())).str("range", range)),
         None => range,
     }
 }
@@ -403,18 +301,12 @@ fn verses_text(tr: Translator, fmt: &SchoolFormat, passage: Interval) -> String 
         true => tr.t_args(key, &Args::new().str("verse", verse(v.verse))),
         false => verse(v.verse),
     };
-    let args = Args::new()
-        .str("surah", name(first.surah))
-        .str("from", end(first, "progress-verse-rest"))
-        .str("to", end(last, "progress-verse-start"));
+    let args = Args::new().str("surah", name(first.surah)).str("from", end(first, "progress-verse-rest")).str("to", end(last, "progress-verse-start"));
     let one = first.verse == last.verse && !first.partial && !last.partial;
     match (first.surah == last.surah, one) {
         (true, true) => tr.t_args("progress-verse-one", &args),
         (true, false) => tr.t_args("progress-verse-range", &args),
-        (false, _) => tr.t_args(
-            "progress-verse-across",
-            &args.str("other", name(last.surah)),
-        ),
+        (false, _) => tr.t_args("progress-verse-across", &args.str("other", name(last.surah))),
     }
 }
 
@@ -513,61 +405,24 @@ async fn respond(
     let can_record = actor.role == Role::Teacher;
     let digits = |n: u32| fmt.digits(&n.to_string());
 
-    let periods = Periods::load(req, tr, &fmt, query)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let periods = Periods::load(req, tr, &fmt, query).await.map_err(|e| auth.internal(e))?;
     let both = periods.both();
-    let records = progress::results_of(&req.tx, &[subject.id], both.from, both.to)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let records = progress::results_of(&req.tx, &[subject.id], both.from, both.to).await.map_err(|e| auth.internal(e))?;
     let entries: Vec<Entry> = records.lessons.into_iter().map(|(_, e)| e).collect();
-    let results = |range| {
-        Results::of(
-            entries.iter(),
-            records.days.iter().map(|d| (d.1, d.2)),
-            records.deduction,
-            range,
-        )
-    };
+    let results = |range| Results::of(entries.iter(), records.days.iter().map(|d| (d.1, d.2)), records.deduction, range);
     let shown = periods.range();
     let stats = results(shown).stats(tr, &fmt, subject.attendance);
-    let (previous_label, previous_stats) =
-        periods
-            .previous
-            .as_ref()
-            .map_or_else(Default::default, |p| {
-                (
-                    tr.t_args(
-                        "progress-period-before",
-                        &Args::new().str("period", p.label.clone()),
-                    ),
-                    results(p.range).stats(tr, &fmt, subject.attendance),
-                )
-            });
-    let note = progress::note(&req.tx, subject.id, &periods.terms_within())
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let (previous_label, previous_stats) = periods.previous.as_ref().map_or_else(Default::default, |p| {
+        (tr.t_args("progress-period-before", &Args::new().str("period", p.label.clone())), results(p.range).stats(tr, &fmt, subject.attendance))
+    });
+    let note = progress::note(&req.tx, subject.id, &periods.terms_within()).await.map_err(|e| auth.internal(e))?;
     // A note is written for the term that is running.
     let can_write_note = can_record && periods.term_today().is_some();
 
-    let earned = goals::load(req, &subject, &periods, &entries, &records.days)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let earned = goals::load(req, &subject, &periods, &entries, &records.days).await.map_err(|e| auth.internal(e))?;
     let can_set_goals = may(req, Action::SetProgressGoals, subject.id).await;
-    let section = goals::section(
-        tr,
-        &fmt,
-        &earned,
-        &periods,
-        &href(&actor.school.slug, actor.role, subject.id),
-        can_set_goals,
-    );
-    let (subjects, owed) = homework_lines(
-        tr,
-        &fmt,
-        records.homework.iter().filter(|h| shown.contains(h.due_on)),
-        today,
-    );
+    let section = goals::section(tr, &fmt, &earned, &periods, &href(&actor.school.slug, actor.role, subject.id), can_set_goals);
+    let (subjects, owed) = homework_lines(tr, &fmt, records.homework.iter().filter(|h| shown.contains(h.due_on)), today);
     let page_href = href(&actor.school.slug, actor.role, subject.id);
     // shortcut: the newest 100 of the period are listed; page them when a school records more.
     let rows = entries
@@ -583,39 +438,19 @@ async fn respond(
             };
             let repetitions = match l.target {
                 0 => tr.t("progress-unassigned"),
-                _ => tr.t_args(
-                    "progress-repeat-value",
-                    &Args::new()
-                        .str("done", digits(e.done))
-                        .str("target", digits(l.target)),
-                ),
+                _ => tr.t_args("progress-repeat-value", &Args::new().str("done", digits(e.done)).str("target", digits(l.target))),
             };
             TableRow {
                 cells: vec![
                     Cell {
-                        chip_kind: if e.corrected {
-                            "neutral".into()
-                        } else {
-                            String::new()
-                        },
-                        chip_label: if e.corrected {
-                            tr.t("progress-corrected")
-                        } else {
-                            String::new()
-                        },
+                        chip_kind: if e.corrected { "neutral".into() } else { String::new() },
+                        chip_label: if e.corrected { tr.t("progress-corrected") } else { String::new() },
                         ..passage
                     },
                     Cell::plain(fmt.date(l.taught_on)),
                     Cell::plain(tr.t(&format!("progress-kind-{}", l.kind.as_str()))),
                     Cell::plain(l.mark.map_or_else(|| tr.t("progress-no-mark"), digits)),
-                    Cell::plain(
-                        tr.t_args(
-                            "progress-slips-value",
-                            &Args::new()
-                                .str("errors", digits(l.errors))
-                                .str("prompts", digits(l.prompts)),
-                        ),
-                    ),
+                    Cell::plain(tr.t_args("progress-slips-value", &Args::new().str("errors", digits(l.errors)).str("prompts", digits(l.prompts)))),
                     Cell::plain(repetitions),
                 ],
                 ..TableRow::default()
@@ -623,12 +458,8 @@ async fn respond(
         })
         .collect();
 
-    let selected_entry = lesson
-        .filter(|_| can_record)
-        .and_then(|id| entries.iter().find(|e| e.root_id == id));
-    let (practice_count, practice_date, practice_reason) = typed
-        .practice
-        .unwrap_or_else(|| (String::new(), today.to_string(), String::new()));
+    let selected_entry = lesson.filter(|_| can_record).and_then(|id| entries.iter().find(|e| e.root_id == id));
+    let (practice_count, practice_date, practice_reason) = typed.practice.unwrap_or_else(|| (String::new(), today.to_string(), String::new()));
     let selected = selected_entry.map(|e| Selected {
         id: e.root_id,
         passage: passage_text(tr, &fmt, e.lesson.passage),
@@ -637,35 +468,16 @@ async fn respond(
         practice_reason,
         void_action: format!("{page_href}/lessons/{}/void", e.root_id),
         assigned: e.lesson.target > 0,
-        done: tr.t_args(
-            "progress-repeat-value",
-            &Args::new()
-                .str("done", digits(e.done))
-                .str("target", digits(e.lesson.target)),
-        ),
+        done: tr.t_args("progress-repeat-value", &Args::new().str("done", digits(e.done)).str("target", digits(e.lesson.target))),
     });
-    let preference = progress::preference(&req.tx, subject.id)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let preference = progress::preference(&req.tx, subject.id).await.map_err(|e| auth.internal(e))?;
     let open = typed.form.is_some() && selected.is_none();
-    let status = if typed.errors.is_empty() {
-        StatusCode::OK
-    } else {
-        StatusCode::UNPROCESSABLE_ENTITY
-    };
-    let form = typed.form.unwrap_or_else(|| {
-        selected_entry.map_or_else(|| Values::blank(today), |e| Values::saved(&e.lesson))
-    });
-    let picked_passage = picked(&form.passage)
-        .map(|p| passage_text(tr, &fmt, p))
-        .unwrap_or_default();
+    let status = if typed.errors.is_empty() { StatusCode::OK } else { StatusCode::UNPROCESSABLE_ENTITY };
+    let form = typed.form.unwrap_or_else(|| selected_entry.map_or_else(|| Values::blank(today), |e| Values::saved(&e.lesson)));
+    let picked_passage = picked(&form.passage).map(|p| passage_text(tr, &fmt, p)).unwrap_or_default();
     let mut surahs = vec![Choice::new("", tr.t("progress-surah-none"))];
     if can_record {
-        surahs.extend(
-            (1..=rules::SURAHS)
-                .zip(warsh::SURAH_NAMES)
-                .map(|(n, name)| Choice::new(n.to_string(), format!("{} · {name}", digits(n)))),
-        );
+        surahs.extend((1..=rules::SURAHS).zip(warsh::SURAH_NAMES).map(|(n, name)| Choice::new(n.to_string(), format!("{} · {name}", digits(n)))));
     }
     let page = ReportPage {
         layout,
@@ -673,19 +485,8 @@ async fn respond(
         shell,
         title: subject.name.clone(),
         actions: Vec::new(),
-        back_href: if selected.is_some() {
-            page_href.clone()
-        } else {
-            home_path(&actor.school.slug, actor.role)
-        },
-        tabs: destinations(
-            tr,
-            &page_href,
-            subject.attendance,
-            "",
-            &periods.query(),
-            map_links(&page_href),
-        ),
+        back_href: if selected.is_some() { page_href.clone() } else { home_path(&actor.school.slug, actor.role) },
+        tabs: destinations(tr, &page_href, subject.attendance, "", &periods.query(), map_links(&page_href)),
         period: Nav::new(&periods, tr, &page_href),
         previous_label,
         previous_stats,
@@ -695,37 +496,20 @@ async fn respond(
         },
         note_action: format!("{page_href}/note"),
         note_open: typed.note.is_some(),
-        note_typed: typed.note.unwrap_or_else(|| {
-            note.as_ref()
-                .map(|n| (n.feedback.clone(), n.home_activity.clone()))
-                .unwrap_or_default()
-        }),
+        note_typed: typed.note.unwrap_or_else(|| note.as_ref().map(|n| (n.feedback.clone(), n.home_activity.clone())).unwrap_or_default()),
         note,
         can_write_note,
         digits_style: fmt.digits.code(),
-        unit_label: tr.t_args(
-            "progress-unit-current",
-            &Args::new().str("unit", maps::unit_name(tr, &fmt, preference)),
-        ),
+        unit_label: tr.t_args("progress-unit-current", &Args::new().str("unit", maps::unit_name(tr, &fmt, preference))),
         picked: picked_passage,
         notice: notice.map(|key| tr.t(key)),
         goals: section,
         subjects,
         owed,
         stats,
-        columns: [
-            "progress-passage",
-            "progress-date",
-            "progress-kind",
-            "progress-mark-short",
-            "progress-slips",
-            "progress-repetition",
-        ]
-        .map(|k| Column {
-            label: tr.t(k),
-            ..Column::default()
-        })
-        .to_vec(),
+        columns: ["progress-passage", "progress-date", "progress-kind", "progress-mark-short", "progress-slips", "progress-repetition"]
+            .map(|k| Column { label: tr.t(k), ..Column::default() })
+            .to_vec(),
         rows,
         can_record,
         lessons_action: format!("{page_href}/lessons"),
@@ -734,18 +518,10 @@ async fn respond(
         selected,
         form,
         date_cfg: date_cfg(actor, tr),
-        kinds: Kind::ALL
-            .map(|k| Choice::new(k.as_str(), tr.t(&format!("progress-kind-{}", k.as_str()))))
-            .to_vec(),
+        kinds: Kind::ALL.map(|k| Choice::new(k.as_str(), tr.t(&format!("progress-kind-{}", k.as_str())))).to_vec(),
         surahs,
         mark_label: limited(tr, "progress-mark"),
-        errors: Messages(
-            typed
-                .errors
-                .into_iter()
-                .map(|(field, key)| (field, limited(tr, key)))
-                .collect(),
-        ),
+        errors: Messages(typed.errors.into_iter().map(|(field, key)| (field, limited(tr, key))).collect()),
         open,
     };
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
@@ -766,36 +542,19 @@ fn homework_lines<'a>(
         count.1 += 1;
         count.0 += u32::from(h.received);
         if rules::outstanding(h.due_on, today, h.received) {
-            owed.push(format!(
-                "{} · {} · {}",
-                h.title,
-                h.subject,
-                fmt.date(h.due_on)
-            ));
+            owed.push(format!("{} · {} · {}", h.title, h.subject, fmt.date(h.due_on)));
         }
     }
     let subjects = counts
         .into_iter()
         .map(|(name, (done, all))| {
-            tr.t_args(
-                "progress-subject-count",
-                &Args::new()
-                    .str("subject", name.to_string())
-                    .str("done", digits(done))
-                    .str("all", digits(all)),
-            )
+            tr.t_args("progress-subject-count", &Args::new().str("subject", name.to_string()).str("done", digits(done)).str("all", digits(all)))
         })
         .collect();
     (subjects, owed)
 }
 
-async fn show(
-    auth: Auth,
-    db: Db,
-    params: HashMap<String, String>,
-    query: HashMap<String, String>,
-    family: bool,
-) -> Result<Response, Problem> {
+async fn show(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
     let student = student_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -814,36 +573,15 @@ async fn show(
         _ => None,
     };
     // «Record» on a map opens the form with its passage (FR-018).
-    let form = query
-        .get("passage")
-        .filter(|p| picked(p).is_some())
-        .map(|p| {
-            let mut values = Values::blank(req.actor.school.today);
-            values.passage.clone_from(p);
-            values
-        });
-    respond(
-        &req,
-        &auth,
-        subject,
-        lesson,
-        notice,
-        Typed {
-            form,
-            ..Typed::default()
-        },
-        &query,
-    )
-    .await
+    let form = query.get("passage").filter(|p| picked(p).is_some()).map(|p| {
+        let mut values = Values::blank(req.actor.school.today);
+        values.passage.clone_from(p);
+        values
+    });
+    respond(&req, &auth, subject, lesson, notice, Typed { form, ..Typed::default() }, &query).await
 }
 
-async fn absences(
-    auth: Auth,
-    db: Db,
-    params: HashMap<String, String>,
-    query: HashMap<String, String>,
-    family: bool,
-) -> Result<Response, Problem> {
+async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
     let student = student_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -857,13 +595,9 @@ async fn absences(
     let actor = &req.actor;
     let (tr, layout, shell) = chrome(&req, &auth, &subject.name).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let periods = Periods::load(&req, tr, &fmt, &query)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let periods = Periods::load(&req, tr, &fmt, &query).await.map_err(|e| auth.internal(e))?;
     let range = periods.range();
-    let days = progress::absences(&req.tx, subject.id, range.from, range.to)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let days = progress::absences(&req.tx, subject.id, range.from, range.to).await.map_err(|e| auth.internal(e))?;
     let base = href(&actor.school.slug, actor.role, subject.id);
     let page = AbsencesPage {
         layout,
@@ -872,14 +606,7 @@ async fn absences(
         title: subject.name.clone(),
         actions: Vec::new(),
         back_href: home_path(&actor.school.slug, actor.role),
-        tabs: destinations(
-            tr,
-            &base,
-            true,
-            "absences",
-            &periods.query(),
-            map_links(&base),
-        ),
+        tabs: destinations(tr, &base, true, "absences", &periods.query(), map_links(&base)),
         period: Nav::new(&periods, tr, &format!("{base}/absences")),
         days: dated(tr, &fmt, days),
     };
@@ -887,24 +614,8 @@ async fn absences(
 }
 
 /// The missed days in words, the latest first.
-fn dated(
-    tr: Translator,
-    fmt: &SchoolFormat,
-    days: Vec<(NaiveDate, bool)>,
-) -> Vec<(String, String)> {
-    days.into_iter()
-        .rev()
-        .map(|(day, excused)| {
-            (
-                fmt.date(day),
-                tr.t(if excused {
-                    "progress-excused"
-                } else {
-                    "progress-unexcused"
-                }),
-            )
-        })
-        .collect()
+fn dated(tr: Translator, fmt: &SchoolFormat, days: Vec<(NaiveDate, bool)>) -> Vec<(String, String)> {
+    days.into_iter().rev().map(|(day, excused)| (fmt.date(day), tr.t(if excused { "progress-excused" } else { "progress-unexcused" }))).collect()
 }
 
 #[derive(Template)]
@@ -960,11 +671,7 @@ async fn family_page(
 
 /// A write asks `RecordProgress` again, at today's date (FR-021).
 async fn recorder(req: &Request<'_>, auth: &Auth, student: Uuid) -> Result<(), Problem> {
-    if may(req, Action::RecordProgress, student).await {
-        Ok(())
-    } else {
-        Err(auth.problem(ProblemCode::Forbidden))
-    }
+    if may(req, Action::RecordProgress, student).await { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
 }
 
 /// The field a refusal belongs to, or the problem page it is.
@@ -979,10 +686,7 @@ fn refused(auth: &Auth, refusal: Refusal) -> Result<Errors, Problem> {
 }
 
 fn done(req: &Request<'_>, student: Uuid, notice: &str) -> String {
-    format!(
-        "{}?notice={notice}",
-        href(&req.actor.school.slug, req.actor.role, student)
-    )
+    format!("{}?notice={notice}", href(&req.actor.school.slug, req.actor.role, student))
 }
 
 /// The period a map's form was posted from, checked, to go back to it.
@@ -1024,22 +728,12 @@ async fn save_lesson(
         Ok(lesson) => {
             let id = uuid_v7((config.now_ms)());
             let saved = match root {
-                Some(root) => {
-                    progress::correct(&req, id, student, root, &lesson, &values.reason).await
-                }
+                Some(root) => progress::correct(&req, id, student, root, &lesson, &values.reason).await,
                 None => progress::record(&req, id, student, &lesson).await,
             };
             match saved {
                 Ok(()) => {
-                    let to = done(
-                        &req,
-                        student,
-                        if root.is_some() {
-                            "corrected"
-                        } else {
-                            "recorded"
-                        },
-                    );
+                    let to = done(&req, student, if root.is_some() { "corrected" } else { "recorded" });
                     req.commit().await.map_err(|e| auth.internal(e))?;
                     return Ok(see_other(&to));
                 }
@@ -1048,20 +742,7 @@ async fn save_lesson(
         }
     };
     let subject = subject(&req, &auth, student).await?;
-    respond(
-        &req,
-        &auth,
-        subject,
-        root,
-        None,
-        Typed {
-            form: Some(values),
-            errors,
-            ..Typed::default()
-        },
-        &HashMap::new(),
-    )
-    .await
+    respond(&req, &auth, subject, root, None, Typed { form: Some(values), errors, ..Typed::default() }, &HashMap::new()).await
 }
 
 async fn void_lesson(
@@ -1072,10 +753,7 @@ async fn void_lesson(
     body: Bytes,
 ) -> Result<Response, Problem> {
     let student = student_of(&auth, &params)?;
-    let root = params
-        .get("lesson_id")
-        .and_then(|p| Uuid::parse_str(p).ok())
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let root = params.get("lesson_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     recorder(&req, &auth, student).await?;
@@ -1084,9 +762,7 @@ async fn void_lesson(
     if !reason_ok(&reason) {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
-    if let Err(refusal) =
-        progress::void(&req, uuid_v7((config.now_ms)()), student, root, &reason).await
-    {
+    if let Err(refusal) = progress::void(&req, uuid_v7((config.now_ms)()), student, root, &reason).await {
         refused(&auth, refusal)?;
     }
     let to = done(&req, student, "voided");
@@ -1106,18 +782,10 @@ async fn add_practice(
     let req = auth.begin(&mut conn).await?;
     recorder(&req, &auth, student).await?;
     let form = Form::parse(&body);
-    let root =
-        Uuid::parse_str(&form.text("lesson")).map_err(|_| auth.problem(ProblemCode::NotFound))?;
-    let (count_text, date_text, reason) =
-        (form.text("count"), form.text("date"), form.text("reason"));
-    let count = arabic::digits::fold_digits(&count_text)
-        .parse::<i32>()
-        .ok()
-        .filter(|c| *c != 0);
-    let date = date_text
-        .parse::<NaiveDate>()
-        .ok()
-        .filter(|d| *d <= req.actor.school.today);
+    let root = Uuid::parse_str(&form.text("lesson")).map_err(|_| auth.problem(ProblemCode::NotFound))?;
+    let (count_text, date_text, reason) = (form.text("count"), form.text("date"), form.text("reason"));
+    let count = arabic::digits::fold_digits(&count_text).parse::<i32>().ok().filter(|c| *c != 0);
+    let date = date_text.parse::<NaiveDate>().ok().filter(|d| *d <= req.actor.school.today);
     let mut errors = Errors::new();
     if count.is_none() {
         errors.insert("count", "progress-error-count");
@@ -1125,39 +793,18 @@ async fn add_practice(
     if date.is_none() {
         errors.insert("practice-date", "progress-error-date");
     }
-    if count.is_some_and(|c| c < 0) && !reason_ok(&reason)
-        || reason.chars().count() > rules::MAX_REASON
-    {
+    if count.is_some_and(|c| c < 0) && !reason_ok(&reason) || reason.chars().count() > rules::MAX_REASON {
         errors.insert("practice-reason", "progress-error-reason");
     }
     if let (true, Some(count), Some(date)) = (errors.is_empty(), count, date) {
         let why = Some(reason.as_str()).filter(|r| !r.is_empty());
-        match progress::practise(
-            &req,
-            uuid_v7((config.now_ms)()),
-            student,
-            root,
-            count,
-            date,
-            why,
-        )
-        .await
-        {
+        match progress::practise(&req, uuid_v7((config.now_ms)()), student, root, count, date, why).await {
             Ok(()) => {
                 // From the repetition map, go back to it; only a number is taken from the form.
                 let to = match form.text("back").as_str() {
                     "repetition" => {
-                        let hizb = form
-                            .text("hizb")
-                            .parse::<u32>()
-                            .ok()
-                            .filter(|h| (1..=60).contains(h))
-                            .unwrap_or(1);
-                        format!(
-                            "{}/repetition?hizb={hizb}&notice=practised{}",
-                            href(&req.actor.school.slug, req.actor.role, student),
-                            kept_period(&form)
-                        )
+                        let hizb = form.text("hizb").parse::<u32>().ok().filter(|h| (1..=60).contains(h)).unwrap_or(1);
+                        format!("{}/repetition?hizb={hizb}&notice=practised{}", href(&req.actor.school.slug, req.actor.role, student), kept_period(&form))
                     }
                     _ => done(&req, student, "practised"),
                 };
@@ -1168,21 +815,8 @@ async fn add_practice(
         }
     }
     let subject = subject(&req, &auth, student).await?;
-    let typed = Typed {
-        practice: Some((count_text, date_text, reason)),
-        errors,
-        ..Typed::default()
-    };
-    respond(
-        &req,
-        &auth,
-        subject,
-        Some(root),
-        None,
-        typed,
-        &HashMap::new(),
-    )
-    .await
+    let typed = Typed { practice: Some((count_text, date_text, reason)), errors, ..Typed::default() };
+    respond(&req, &auth, subject, Some(root), None, typed, &HashMap::new()).await
 }
 
 /// The teacher's feedback and suggested activity for the running term (FR-028).
@@ -1198,15 +832,9 @@ async fn save_note(
     let req = auth.begin(&mut conn).await?;
     recorder(&req, &auth, student).await?;
     let form = Form::parse(&body);
-    let note = progress::Note {
-        feedback: form.text("feedback"),
-        home_activity: form.text("home_activity"),
-    };
+    let note = progress::Note { feedback: form.text("feedback"), home_activity: form.text("home_activity") };
     let mut errors = Errors::new();
-    for (field, text) in [
-        ("feedback", &note.feedback),
-        ("home_activity", &note.home_activity),
-    ] {
+    for (field, text) in [("feedback", &note.feedback), ("home_activity", &note.home_activity)] {
         // A line break arrives as two characters and counts as one.
         if text.replace("\r\n", "\n").chars().count() > rules::MAX_NOTE {
             errors.insert(field, "progress-error-note-long");
@@ -1217,28 +845,14 @@ async fn save_note(
     }
     if !errors.is_empty() {
         let subject = subject(&req, &auth, student).await?;
-        let typed = Typed {
-            note: Some((note.feedback, note.home_activity)),
-            errors,
-            ..Typed::default()
-        };
+        let typed = Typed { note: Some((note.feedback, note.home_activity)), errors, ..Typed::default() };
         return respond(&req, &auth, subject, None, None, typed, &HashMap::new()).await;
     }
-    let terms = db::calendar::terms::list(&req.tx)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let terms = db::calendar::terms::list(&req.tx).await.map_err(|e| auth.internal(e))?;
     let today = req.actor.school.today;
-    let term = terms
-        .iter()
-        .find(|t| t.starts_on <= today && today < t.ends_on)
-        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-    let note = progress::Note {
-        feedback: note.feedback.replace("\r\n", "\n"),
-        home_activity: note.home_activity.replace("\r\n", "\n"),
-    };
-    progress::write_note(&req, uuid_v7((config.now_ms)()), student, term.id, &note)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let term = terms.iter().find(|t| t.starts_on <= today && today < t.ends_on).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let note = progress::Note { feedback: note.feedback.replace("\r\n", "\n"), home_activity: note.home_activity.replace("\r\n", "\n") };
+    progress::write_note(&req, uuid_v7((config.now_ms)()), student, term.id, &note).await.map_err(|e| auth.internal(e))?;
     let to = done(&req, student, "noted");
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(see_other(&to))

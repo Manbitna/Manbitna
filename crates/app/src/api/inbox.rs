@@ -637,12 +637,10 @@ async fn threads(
         let children = inbox::question_children(&req)
             .await
             .map_err(|e| problem(&auth, e))?;
-        body["questionChildren"] = json!(
-            children
-                .iter()
-                .map(|child| json!({"id": child.id, "label": child.label}))
-                .collect::<Vec<_>>()
-        );
+        body["questionChildren"] = json!(children
+            .iter()
+            .map(|child| json!({"id": child.id, "label": child.label}))
+            .collect::<Vec<_>>());
     }
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))

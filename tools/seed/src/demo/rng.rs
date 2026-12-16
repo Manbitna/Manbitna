@@ -11,11 +11,7 @@ pub const SEED: u64 = 0x4d41_4e42_4954_4e41;
 
 impl Rng {
     pub fn new(seed: u64) -> Rng {
-        Rng(if seed == 0 {
-            0x9e37_79b9_7f4a_7c15
-        } else {
-            seed
-        })
+        Rng(if seed == 0 { 0x9e37_79b9_7f4a_7c15 } else { seed })
     }
 
     /// The template's generator.

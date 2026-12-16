@@ -98,25 +98,16 @@ pub struct ReceiptView {
 }
 
 fn text(v: &serde_json::Value, key: &str) -> String {
-    v.get(key)
-        .and_then(|x| x.as_str())
-        .map(str::trim)
-        .unwrap_or_default()
-        .to_string()
+    v.get(key).and_then(|x| x.as_str()).map(str::trim).unwrap_or_default().to_string()
 }
 
 /// The charge as the receipt words it: tuition of a month by its month, anything else by its own
 /// description, with its period when it has one.
 fn charge_text(l: &ReceiptLine, fmt: &SchoolFormat, tr: &Translator) -> String {
     use chrono::Datelike;
-    let month = l
-        .period_month
-        .map(|d| (fmt.month_name(d.month()), fmt.digits(&d.year().to_string())));
+    let month = l.period_month.map(|d| (fmt.month_name(d.month()), fmt.digits(&d.year().to_string())));
     match (l.kind.as_str(), month) {
-        ("tuition", Some((month, year))) => tr.t_args(
-            "receipt-tuition-month",
-            &Args::new().str("month", &month).str("year", &year),
-        ),
+        ("tuition", Some((month, year))) => tr.t_args("receipt-tuition-month", &Args::new().str("month", &month).str("year", &year)),
         (_, Some((month, year))) => format!("{} · {month} {year}", l.description),
         (_, None) => l.description.clone(),
     }
@@ -129,11 +120,7 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
     let lang = Lang::parse(&text(id, "language")).unwrap_or(Lang::DEFAULT);
     let digits = DigitSystem::from_code(&text(id, "digit_system")).unwrap_or(DigitSystem::Latn);
     let tr = Translator::new(lang, digits);
-    let minor_units = id
-        .get("currency_minor_units")
-        .and_then(|x| x.as_i64())
-        .unwrap_or(2)
-        .clamp(0, 4) as u8;
+    let minor_units = id.get("currency_minor_units").and_then(|x| x.as_i64()).unwrap_or(2).clamp(0, 4) as u8;
     let currency = text(id, "currency");
     // The school as it was: its digits, month names and currency; the viewer's calendar display.
     let mut as_issued = school.clone();
@@ -145,60 +132,33 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
     let scale = 10i64.pow(u32::from(minor_units));
     let money = |v: i64| {
         // Whole amounts print without trailing `.00` (e.g. «8 500 د.ج»); fractional amounts keep their decimals.
-        let (val, units) = if minor_units > 0 && v % scale == 0 {
-            (v / scale, 0)
-        } else {
-            (v, minor_units)
-        };
+        let (val, units) = if minor_units > 0 && v % scale == 0 { (v / scale, 0) } else { (v, minor_units) };
         lrm_after_digit_groups(&amount_text(val, units, digits, &currency, &tr))
     };
 
     let name_ar = text(id, "name_ar");
     let name_latin = text(id, "name_latin");
-    let school_name = if lang == Lang::Ar || name_latin.is_empty() {
-        name_ar
-    } else {
-        name_latin
-    };
+    let school_name = if lang == Lang::Ar || name_latin.is_empty() { name_ar } else { name_latin };
     let ltr = |v: &str| lrm_after_digit_groups(&localise_digits(v, digits));
     let mut contact = Vec::new();
     let (phone, email) = (text(id, "phone"), text(id, "email"));
     if !phone.is_empty() {
-        contact.push(Detail {
-            label: tr.t("receipt-phone"),
-            value: ltr(&phone),
-            ltr: true,
-        });
+        contact.push(Detail { label: tr.t("receipt-phone"), value: ltr(&phone), ltr: true });
     }
     if !email.is_empty() {
-        contact.push(Detail {
-            label: tr.t("receipt-email"),
-            value: email,
-            ltr: true,
-        });
+        contact.push(Detail { label: tr.t("receipt-email"), value: email, ltr: true });
     }
     let legal = id
         .get("legal_identifiers")
         .and_then(|x| x.as_array())
-        .map(|a| {
-            a.iter()
-                .map(|e| Detail {
-                    label: text(e, "label"),
-                    value: ltr(&text(e, "value")),
-                    ltr: true,
-                })
-                .collect()
-        })
+        .map(|a| a.iter().map(|e| Detail { label: text(e, "label"), value: ltr(&text(e, "value")), ltr: true }).collect())
         .unwrap_or_default();
 
     let mut marks = Vec::new();
     let mut replaced_by = String::new();
     let _ = copy;
     if let Some(on) = r.reversed_on {
-        marks.push(tr.t_args(
-            "receipt-reversed-on",
-            &Args::new().str("date", &fmt.date(on)),
-        ));
+        marks.push(tr.t_args("receipt-reversed-on", &Args::new().str("date", &fmt.date(on))));
         if let Some(n) = r.replacement_number {
             let number = format_padded(n as u64, 4, digits);
             replaced_by = tr.t_args("receipt-replaced-by", &Args::new().str("number", &number));
@@ -230,39 +190,19 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
     let mut sheets = Vec::new();
     if !r.lines.is_empty() {
         let pupil = r.lines[0].student_name.clone();
-        let group = r
-            .lines
-            .iter()
-            .find_map(|l| l.group_name.clone())
-            .unwrap_or_default();
-        let all_monthly_tuition = r
-            .lines
-            .iter()
-            .all(|l| l.kind == "tuition" && l.period_month.is_some());
+        let group = r.lines.iter().find_map(|l| l.group_name.clone()).unwrap_or_default();
+        let all_monthly_tuition = r.lines.iter().all(|l| l.kind == "tuition" && l.period_month.is_some());
         let (charge_label, charge) = if all_monthly_tuition {
             use chrono::Datelike;
             let months: Vec<String> = r
                 .lines
                 .iter()
                 .filter_map(|l| l.period_month)
-                .map(|d| {
-                    format!(
-                        "{} {}",
-                        fmt.month_name(d.month()),
-                        fmt.digits(&d.year().to_string())
-                    )
-                })
+                .map(|d| format!("{} {}", fmt.month_name(d.month()), fmt.digits(&d.year().to_string())))
                 .collect();
             (tr.t("receipt-tuition-month-label"), months.join(" · "))
         } else {
-            (
-                String::new(),
-                r.lines
-                    .iter()
-                    .map(|l| charge_text(l, &fmt, &tr))
-                    .collect::<Vec<_>>()
-                    .join(" · "),
-            )
+            (String::new(), r.lines.iter().map(|l| charge_text(l, &fmt, &tr)).collect::<Vec<_>>().join(" · "))
         };
         sheets.push(SheetView {
             pupil,
@@ -311,11 +251,7 @@ pub fn view(r: &Receipt, school: &SchoolContext, copy: bool) -> ReceiptView {
         col_amount: tr.t("receipt-col-amount"),
         caption: tr.t("receipt-caption"),
         credit_label: tr.t("receipt-credit"),
-        credit: if r.credit_amount > 0 {
-            money(r.credit_amount)
-        } else {
-            String::new()
-        },
+        credit: if r.credit_amount > 0 { money(r.credit_amount) } else { String::new() },
         amount_label: tr.t("receipt-amount-paid"),
         amount: money(r.amount),
         words_label: tr.t("receipt-amount-words"),
@@ -408,11 +344,7 @@ mod tests {
         assert_eq!(v.lines[0].pupil, "أمين بن علي");
         assert_eq!(v.lines[0].group, "البراعم 2");
         assert_eq!(v.words, "ثمانية آلاف وخمسمائة دينار جزائري فقط لا غير");
-        assert!(
-            v.amount.contains('8') && v.amount.contains("500") && !v.amount.contains(".00"),
-            "{}",
-            v.amount
-        );
+        assert!(v.amount.contains('8') && v.amount.contains("500") && !v.amount.contains(".00"), "{}", v.amount);
         assert_eq!(v.date, "3 ديسمبر 2026");
         assert_eq!(v.number, "0007");
         assert!(v.marks.is_empty() && v.credit.is_empty());
@@ -450,10 +382,7 @@ mod tests {
         r.amount = 900_000;
         r.credit_amount = 50_000;
         r.lines = vec![
-            ReceiptLine {
-                amount: 500_000,
-                ..r.lines[0].clone()
-            },
+            ReceiptLine { amount: 500_000, ..r.lines[0].clone() },
             ReceiptLine {
                 student_name: "ليلى بن علي".into(),
                 group_name: None,
@@ -476,10 +405,7 @@ mod tests {
         let mut r = receipt("latn");
         r.lines[0].kind = "other".into();
         r.lines[0].description = "النقل المدرسي".into();
-        assert_eq!(
-            view(&r, &school(), false).lines[0].charge,
-            "النقل المدرسي · نوفمبر 2026"
-        );
+        assert_eq!(view(&r, &school(), false).lines[0].charge, "النقل المدرسي · نوفمبر 2026");
         r.lines[0].period_month = None;
         assert_eq!(view(&r, &school(), false).lines[0].charge, "النقل المدرسي");
         r.lines.clear();

@@ -60,9 +60,7 @@ impl std::fmt::Display for PhoneError {
         f.write_str(match self {
             PhoneError::Characters => "the number holds a character that is not a digit",
             PhoneError::NoPrefix => "the number starts with neither +, 00 nor a national 0",
-            PhoneError::UnknownRegion => {
-                "the school's region is not in the table: type the number with + or 00"
-            }
+            PhoneError::UnknownRegion => "the school's region is not in the table: type the number with + or 00",
             PhoneError::Length => "the number does not have 8 to 15 digits",
         })
     }
@@ -114,11 +112,7 @@ pub fn normalise(input: &str, region: &str) -> Result<String, PhoneError> {
 /// Whether `value` has the shape of the database CHECK `^\+[1-9][0-9]{7,14}$`.
 pub fn is_e164(value: &str) -> bool {
     match value.strip_prefix('+') {
-        Some(d) => {
-            (8..=15).contains(&d.len())
-                && d.bytes().all(|b| b.is_ascii_digit())
-                && !d.starts_with('0')
-        }
+        Some(d) => (8..=15).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()) && !d.starts_with('0'),
         None => false,
     }
 }
@@ -201,65 +195,37 @@ mod tests {
             " (0555) 12-34-56 ",
             "\u{2066}0555 12 34 56\u{2069}",
         ] {
-            assert_eq!(
-                normalise(typed, "DZ").as_deref(),
-                Ok("+213555123456"),
-                "{typed}"
-            );
+            assert_eq!(normalise(typed, "DZ").as_deref(), Ok("+213555123456"), "{typed}");
         }
     }
 
     #[test]
     fn another_region_uses_its_own_calling_code() {
-        assert_eq!(
-            normalise("06 12 34 56 78", "FR").as_deref(),
-            Ok("+33612345678")
-        );
+        assert_eq!(normalise("06 12 34 56 78", "FR").as_deref(), Ok("+33612345678"));
         // The same national digits mean another number in another region.
-        assert_eq!(
-            normalise("06 12 34 56 78", "DZ").as_deref(),
-            Ok("+213612345678")
-        );
+        assert_eq!(normalise("06 12 34 56 78", "DZ").as_deref(), Ok("+213612345678"));
         // An international number ignores the region.
-        assert_eq!(
-            normalise("+33 6 12 34 56 78", "DZ").as_deref(),
-            Ok("+33612345678")
-        );
+        assert_eq!(normalise("+33 6 12 34 56 78", "DZ").as_deref(), Ok("+33612345678"));
     }
 
     #[test]
     fn an_unlisted_region_accepts_only_international_numbers() {
         assert_eq!(calling_code("ZZ"), None);
-        assert_eq!(
-            normalise("0555 12 34 56", "ZZ"),
-            Err(PhoneError::UnknownRegion)
-        );
-        assert_eq!(
-            normalise("+213 555 12 34 56", "ZZ").as_deref(),
-            Ok("+213555123456")
-        );
-        assert_eq!(
-            normalise("00213555123456", "ZZ").as_deref(),
-            Ok("+213555123456")
-        );
+        assert_eq!(normalise("0555 12 34 56", "ZZ"), Err(PhoneError::UnknownRegion));
+        assert_eq!(normalise("+213 555 12 34 56", "ZZ").as_deref(), Ok("+213555123456"));
+        assert_eq!(normalise("00213555123456", "ZZ").as_deref(), Ok("+213555123456"));
     }
 
     #[test]
     fn refuses_what_is_not_a_number() {
         assert_eq!(normalise("", "DZ"), Err(PhoneError::NoPrefix));
         assert_eq!(normalise("555123456", "DZ"), Err(PhoneError::NoPrefix));
-        assert_eq!(
-            normalise("0555 12 ab 56", "DZ"),
-            Err(PhoneError::Characters)
-        );
+        assert_eq!(normalise("0555 12 ab 56", "DZ"), Err(PhoneError::Characters));
         assert_eq!(normalise("0555+123456", "DZ"), Err(PhoneError::Characters));
         // 8 to 15 digits in all, country code included.
         assert_eq!(normalise("+2131234", "DZ"), Err(PhoneError::Length));
         assert_eq!(normalise("0123", "DZ"), Err(PhoneError::Length));
-        assert_eq!(
-            normalise("+1234567890123456", "DZ"),
-            Err(PhoneError::Length)
-        );
+        assert_eq!(normalise("+1234567890123456", "DZ"), Err(PhoneError::Length));
         assert_eq!(normalise("+0555123456", "DZ"), Err(PhoneError::Length));
         assert_eq!(normalise("000213555123456", "DZ"), Err(PhoneError::Length));
         // The edges are accepted.
@@ -269,23 +235,11 @@ mod tests {
 
     #[test]
     fn everything_normalise_returns_satisfies_the_database_check() {
-        for typed in [
-            "0555 12 34 56",
-            "+12345678",
-            "+123456789012345",
-            "0021355512345",
-        ] {
+        for typed in ["0555 12 34 56", "+12345678", "+123456789012345", "0021355512345"] {
             let n = normalise(typed, "DZ").unwrap();
             assert!(is_e164(&n), "{n}");
         }
-        for bad in [
-            "213555123456",
-            "+0555123456",
-            "+1234567",
-            "+1234567890123456",
-            "+21355a123456",
-            "",
-        ] {
+        for bad in ["213555123456", "+0555123456", "+1234567", "+1234567890123456", "+21355a123456", ""] {
             assert!(!is_e164(bad), "{bad}");
         }
     }
@@ -302,11 +256,7 @@ mod tests {
 
     #[test]
     fn display_round_trips_through_normalise() {
-        for (e164, region) in [
-            ("+213555123456", "DZ"),
-            ("+33612345678", "FR"),
-            ("+212661123456", "MA"),
-        ] {
+        for (e164, region) in [("+213555123456", "DZ"), ("+33612345678", "FR"), ("+212661123456", "MA")] {
             let shown = display(e164, region);
             assert_eq!(normalise(&shown, region).as_deref(), Ok(e164), "{shown}");
         }

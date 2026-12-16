@@ -25,9 +25,7 @@ impl ReleasePolicy {
     }
 
     pub fn parse(text: &str) -> Option<ReleasePolicy> {
-        [ReleasePolicy::OnSubmission, ReleasePolicy::OfficeReview]
-            .into_iter()
-            .find(|p| p.as_str() == text)
+        [ReleasePolicy::OnSubmission, ReleasePolicy::OfficeReview].into_iter().find(|p| p.as_str() == text)
     }
 }
 
@@ -80,19 +78,10 @@ impl SettingsError {
     /// The Fluent message id and the form field it belongs to.
     pub fn message_key(&self) -> (&'static str, &'static str) {
         match self {
-            SettingsError::Window => (
-                "correction_window_teaching_days",
-                "attendance-settings-error-window",
-            ),
+            SettingsError::Window => ("correction_window_teaching_days", "attendance-settings-error-window"),
             SettingsError::Grace => ("session_grace_minutes", "attendance-settings-error-grace"),
-            SettingsError::ExcuseRole(_) => (
-                "excuse_conversion_roles",
-                "attendance-settings-error-excuse-roles",
-            ),
-            SettingsError::CheckInLead => (
-                "check_in_lead_minutes",
-                "attendance-settings-error-check-in-lead",
-            ),
+            SettingsError::ExcuseRole(_) => ("excuse_conversion_roles", "attendance-settings-error-excuse-roles"),
+            SettingsError::CheckInLead => ("check_in_lead_minutes", "attendance-settings-error-check-in-lead"),
             SettingsError::Labels(e) => ("mark_labels", e.message_key()),
         }
     }
@@ -124,11 +113,7 @@ impl AttendanceSettings {
         if self.session_grace_minutes > GRACE_MAX_MINUTES {
             return Err(SettingsError::Grace);
         }
-        if let Some(role) = self
-            .excuse_conversion_roles
-            .iter()
-            .find(|r| !matches!(r, Role::Administrator | Role::Teacher))
-        {
+        if let Some(role) = self.excuse_conversion_roles.iter().find(|r| !matches!(r, Role::Administrator | Role::Teacher)) {
             return Err(SettingsError::ExcuseRole(*role));
         }
         if self.check_in_lead_minutes > CHECK_IN_LEAD_MAX_MINUTES {

@@ -40,13 +40,7 @@ pub const LABEL_MAX: usize = 120;
 
 /// A time of a slot, `HH:MM`, on a 5-minute step.
 pub fn slot_time(raw: &str) -> Result<NaiveTime, &'static str> {
-    let time = crate::staff::parse_time(raw).map_err(|key| {
-        if key == "validation-required" {
-            key
-        } else {
-            "timetable-error-time-invalid"
-        }
-    })?;
+    let time = crate::staff::parse_time(raw).map_err(|key| if key == "validation-required" { key } else { "timetable-error-time-invalid" })?;
     if time.minute() % STEP_MINUTES != 0 {
         return Err("timetable-error-time-step");
     }
@@ -54,10 +48,7 @@ pub fn slot_time(raw: &str) -> Result<NaiveTime, &'static str> {
 }
 
 /// A slot's start and end: both valid and the start before the end. The error says which field.
-pub fn slot_times(
-    start: &str,
-    end: &str,
-) -> Result<(NaiveTime, NaiveTime), (&'static str, &'static str)> {
+pub fn slot_times(start: &str, end: &str) -> Result<(NaiveTime, NaiveTime), (&'static str, &'static str)> {
     let start = slot_time(start).map_err(|key| ("start_time", key))?;
     let end = slot_time(end).map_err(|key| ("end_time", key))?;
     if start >= end {
@@ -103,21 +94,14 @@ impl Kind {
 /// The dates of a version as a form or the API sends them: the first day and, for a special version,
 /// the exclusive end. A regular draft has no end (it is open until a later version supersedes it); a
 /// special one needs an end after its start. Never before `today` (research R6).
-pub fn check_range(
-    kind: Kind,
-    effective_from: NaiveDate,
-    effective_to: Option<NaiveDate>,
-    today: NaiveDate,
-) -> Result<(), (&'static str, &'static str)> {
+pub fn check_range(kind: Kind, effective_from: NaiveDate, effective_to: Option<NaiveDate>, today: NaiveDate) -> Result<(), (&'static str, &'static str)> {
     if effective_from < today {
         return Err(("effective_from", "effective_date_in_past"));
     }
     match (kind, effective_to) {
         (Kind::Regular, Some(_)) => Err(("effective_to", "timetable-error-regular-open")),
         (Kind::Special, None) => Err(("effective_to", "validation-required")),
-        (Kind::Special, Some(to)) if to <= effective_from => {
-            Err(("effective_to", "calendar-error-range-order"))
-        }
+        (Kind::Special, Some(to)) if to <= effective_from => Err(("effective_to", "calendar-error-range-order")),
         _ => Ok(()),
     }
 }
@@ -240,9 +224,7 @@ impl WarningCode {
     /// The Fluent message of the warning.
     pub fn message_key(self) -> &'static str {
         match self {
-            WarningCode::TeacherOutsideAvailability => {
-                "timetable-warning-teacher_outside_availability"
-            }
+            WarningCode::TeacherOutsideAvailability => "timetable-warning-teacher_outside_availability",
             WarningCode::StudentOverlap => "timetable-warning-student_overlap",
             WarningCode::NoTeacher => "timetable-warning-no_teacher",
             WarningCode::NoRoom => "timetable-warning-no_room",
@@ -262,12 +244,7 @@ pub struct Warning {
 }
 
 /// Whether two half-open time ranges overlap: 08:00-09:00 and 09:00-10:00 do not.
-pub fn times_overlap(
-    a_start: NaiveTime,
-    a_end: NaiveTime,
-    b_start: NaiveTime,
-    b_end: NaiveTime,
-) -> bool {
+pub fn times_overlap(a_start: NaiveTime, a_end: NaiveTime, b_start: NaiveTime, b_end: NaiveTime) -> bool {
     a_start < b_end && b_start < a_end
 }
 
@@ -287,22 +264,14 @@ pub struct SlotData {
 /// The students that two overlapping slots of different groups share: one entry per pair of slots
 /// with at least one student in both groups. `rosters` maps a group to its students on the day the
 /// check looks at. The count is what the warning shows (research R3, FR-012).
-pub fn student_overlaps(
-    slots: &[SlotData],
-    rosters: &BTreeMap<Uuid, BTreeSet<Uuid>>,
-) -> Vec<(Uuid, Uuid, i64)> {
+pub fn student_overlaps(slots: &[SlotData], rosters: &BTreeMap<Uuid, BTreeSet<Uuid>>) -> Vec<(Uuid, Uuid, i64)> {
     let mut out = Vec::new();
     for (i, a) in slots.iter().enumerate() {
         for b in &slots[i + 1..] {
-            if a.group_id == b.group_id
-                || a.weekday != b.weekday
-                || !times_overlap(a.start, a.end, b.start, b.end)
-            {
+            if a.group_id == b.group_id || a.weekday != b.weekday || !times_overlap(a.start, a.end, b.start, b.end) {
                 continue;
             }
-            let (Some(ra), Some(rb)) = (rosters.get(&a.group_id), rosters.get(&b.group_id)) else {
-                continue;
-            };
+            let (Some(ra), Some(rb)) = (rosters.get(&a.group_id), rosters.get(&b.group_id)) else { continue };
             let shared = ra.intersection(rb).count() as i64;
             if shared > 0 {
                 out.push((a.id, b.id, shared));
@@ -363,12 +332,7 @@ pub struct SlotDiff {
 }
 
 fn same_placement(a: &SlotData, b: &SlotData) -> bool {
-    a.group_id == b.group_id
-        && a.weekday == b.weekday
-        && a.start == b.start
-        && a.end == b.end
-        && a.teacher_id == b.teacher_id
-        && a.room_id == b.room_id
+    a.group_id == b.group_id && a.weekday == b.weekday && a.start == b.start && a.end == b.end && a.teacher_id == b.teacher_id && a.room_id == b.room_id
 }
 
 /// The diff of `after` against `before`, by `slot_key`: added, removed, and changed in day, time,
@@ -379,13 +343,7 @@ pub fn diff_slots(before: &[SlotData], after: &[SlotData]) -> Vec<SlotDiff> {
     let mut out = Vec::new();
     for (key, n) in &new {
         match old.get(key) {
-            None => out.push(SlotDiff {
-                kind: ChangeKind::Added,
-                slot_key: *key,
-                group_id: n.group_id,
-                before: None,
-                after: Some((*n).clone()),
-            }),
+            None => out.push(SlotDiff { kind: ChangeKind::Added, slot_key: *key, group_id: n.group_id, before: None, after: Some((*n).clone()) }),
             Some(o) if !same_placement(o, n) => out.push(SlotDiff {
                 kind: ChangeKind::Changed,
                 slot_key: *key,
@@ -398,13 +356,7 @@ pub fn diff_slots(before: &[SlotData], after: &[SlotData]) -> Vec<SlotDiff> {
     }
     for (key, o) in &old {
         if !new.contains_key(key) {
-            out.push(SlotDiff {
-                kind: ChangeKind::Removed,
-                slot_key: *key,
-                group_id: o.group_id,
-                before: Some((*o).clone()),
-                after: None,
-            });
+            out.push(SlotDiff { kind: ChangeKind::Removed, slot_key: *key, group_id: o.group_id, before: Some((*o).clone()), after: None });
         }
     }
     out.sort_by_key(|d| {
@@ -422,9 +374,7 @@ pub fn windows(from: NaiveDate, to: NaiveDate) -> Vec<(NaiveDate, NaiveDate)> {
     let mut out = Vec::new();
     let mut start = from;
     while start < to {
-        let end = start
-            .checked_add_days(Days::new(WINDOW_DAYS))
-            .map_or(to, |e| e.min(to));
+        let end = start.checked_add_days(Days::new(WINDOW_DAYS)).map_or(to, |e| e.min(to));
         out.push((start, end));
         start = end;
     }
@@ -466,12 +416,7 @@ impl VersionData {
 /// The version that governs a date: the special one covering it if there is one, otherwise the
 /// regular one covering it (research R2, R4). Among several candidates of one kind the latest start wins.
 pub fn governing_version(versions: &[VersionData], day: NaiveDate) -> Option<&VersionData> {
-    let best = |kind: Kind| {
-        versions
-            .iter()
-            .filter(|v| v.kind == kind && v.covers(day))
-            .max_by_key(|v| (v.effective_from, v.id))
-    };
+    let best = |kind: Kind| versions.iter().filter(|v| v.kind == kind && v.covers(day)).max_by_key(|v| (v.effective_from, v.id));
     best(Kind::Special).or_else(|| best(Kind::Regular))
 }
 
@@ -541,23 +486,14 @@ pub fn desired_sessions(
     while day < to {
         if let Some(version) = governing_version(versions, day) {
             let weekday = iso_weekday(day);
-            for slot in slots
-                .iter()
-                .filter(|s| s.timetable_id == version.id && s.data.weekday == weekday)
-            {
-                let Some(group) = group_of.get(&slot.data.group_id) else {
-                    continue;
-                };
+            for slot in slots.iter().filter(|s| s.timetable_id == version.id && s.data.weekday == weekday) {
+                let Some(group) = group_of.get(&slot.data.group_id) else { continue };
                 if group.archived || !(group.term_starts <= day && day < group.term_ends) {
                     continue;
                 }
                 let exception = exceptions
                     .iter()
-                    .filter(|e| {
-                        e.starts_on <= day
-                            && day < e.ends_on
-                            && e.programme_id.is_none_or(|p| p == group.programme_id)
-                    })
+                    .filter(|e| e.starts_on <= day && day < e.ends_on && e.programme_id.is_none_or(|p| p == group.programme_id))
                     .min_by_key(|e| (e.starts_on, e.id));
                 out.push(DesiredSession {
                     group_id: slot.data.group_id,
@@ -584,12 +520,7 @@ pub fn desired_sessions(
 /// The exclusive end of the range a publication of a version affects (research R4): a special version
 /// ends where it ends; a regular one runs to the end of the furthest term of the groups it schedules
 /// (`furthest_term_end`), and at least one day past `from`.
-pub fn affected_to(
-    kind: Kind,
-    from: NaiveDate,
-    effective_to: Option<NaiveDate>,
-    furthest_term_end: Option<NaiveDate>,
-) -> NaiveDate {
+pub fn affected_to(kind: Kind, from: NaiveDate, effective_to: Option<NaiveDate>, furthest_term_end: Option<NaiveDate>) -> NaiveDate {
     let next_day = from.checked_add_days(Days::new(1)).unwrap_or(from);
     let to = match kind {
         Kind::Special => effective_to.or(furthest_term_end),
@@ -614,49 +545,18 @@ mod tests {
         Uuid::from_u128(n)
     }
 
-    fn slot(
-        n: u128,
-        key: u128,
-        group: u128,
-        weekday: i16,
-        start: (u32, u32),
-        end: (u32, u32),
-    ) -> SlotData {
-        SlotData {
-            id: id(n),
-            slot_key: id(key),
-            group_id: id(group),
-            weekday,
-            start: t(start.0, start.1),
-            end: t(end.0, end.1),
-            teacher_id: None,
-            room_id: None,
-        }
+    fn slot(n: u128, key: u128, group: u128, weekday: i16, start: (u32, u32), end: (u32, u32)) -> SlotData {
+        SlotData { id: id(n), slot_key: id(key), group_id: id(group), weekday, start: t(start.0, start.1), end: t(end.0, end.1), teacher_id: None, room_id: None }
     }
 
     #[test]
     fn slot_times_are_on_a_five_minute_step_and_ordered() {
         assert_eq!(slot_times("08:00", "09:05"), Ok((t(8, 0), t(9, 5))));
-        assert_eq!(
-            slot_times("08:03", "09:00"),
-            Err(("start_time", "timetable-error-time-step"))
-        );
-        assert_eq!(
-            slot_times("09:00", "09:00"),
-            Err(("end_time", "timetable-error-time-order"))
-        );
-        assert_eq!(
-            slot_times("10:00", "09:00"),
-            Err(("end_time", "timetable-error-time-order"))
-        );
-        assert_eq!(
-            slot_times("", "09:00"),
-            Err(("start_time", "validation-required"))
-        );
-        assert_eq!(
-            slot_times("8:00", "09:00"),
-            Err(("start_time", "timetable-error-time-invalid"))
-        );
+        assert_eq!(slot_times("08:03", "09:00"), Err(("start_time", "timetable-error-time-step")));
+        assert_eq!(slot_times("09:00", "09:00"), Err(("end_time", "timetable-error-time-order")));
+        assert_eq!(slot_times("10:00", "09:00"), Err(("end_time", "timetable-error-time-order")));
+        assert_eq!(slot_times("", "09:00"), Err(("start_time", "validation-required")));
+        assert_eq!(slot_times("8:00", "09:00"), Err(("start_time", "timetable-error-time-invalid")));
         assert_eq!(format_time(t(7, 5)), "07:05");
     }
 
@@ -664,23 +564,11 @@ mod tests {
     fn a_version_range_follows_its_kind() {
         let today = d(2026, 12, 1);
         assert_eq!(check_range(Kind::Regular, today, None, today), Ok(()));
-        assert_eq!(
-            check_range(Kind::Regular, d(2026, 11, 30), None, today),
-            Err(("effective_from", "effective_date_in_past"))
-        );
+        assert_eq!(check_range(Kind::Regular, d(2026, 11, 30), None, today), Err(("effective_from", "effective_date_in_past")));
         assert!(check_range(Kind::Regular, today, Some(d(2026, 12, 20)), today).is_err());
-        assert_eq!(
-            check_range(Kind::Special, today, None, today),
-            Err(("effective_to", "validation-required"))
-        );
-        assert_eq!(
-            check_range(Kind::Special, today, Some(today), today),
-            Err(("effective_to", "calendar-error-range-order"))
-        );
-        assert_eq!(
-            check_range(Kind::Special, today, Some(d(2026, 12, 22)), today),
-            Ok(())
-        );
+        assert_eq!(check_range(Kind::Special, today, None, today), Err(("effective_to", "validation-required")));
+        assert_eq!(check_range(Kind::Special, today, Some(today), today), Err(("effective_to", "calendar-error-range-order")));
+        assert_eq!(check_range(Kind::Special, today, Some(d(2026, 12, 22)), today), Ok(()));
     }
 
     #[test]
@@ -703,31 +591,16 @@ mod tests {
         assert_eq!(clash_resources(&a, &b), vec![ClashResource::Teacher]);
         b.room_id = Some(id(5));
         b.group_id = id(1);
-        assert_eq!(
-            clash_resources(&a, &b),
-            vec![
-                ClashResource::Group,
-                ClashResource::Room,
-                ClashResource::Teacher
-            ]
-        );
+        assert_eq!(clash_resources(&a, &b), vec![ClashResource::Group, ClashResource::Room, ClashResource::Teacher]);
         b.weekday = 1;
         assert!(clash_resources(&a, &b).is_empty());
-        assert_eq!(
-            ClashResource::from_constraint("slots_room_excl"),
-            Some(ClashResource::Room)
-        );
+        assert_eq!(ClashResource::from_constraint("slots_room_excl"), Some(ClashResource::Room));
         assert_eq!(ClashResource::from_constraint("other"), None);
     }
 
     #[test]
     fn student_overlaps_count_the_students_in_both_groups() {
-        let slots = [
-            slot(1, 1, 1, 7, (8, 0), (9, 0)),
-            slot(2, 2, 2, 7, (8, 30), (9, 30)),
-            slot(3, 3, 3, 7, (9, 0), (10, 0)),
-            slot(4, 4, 2, 1, (8, 0), (9, 0)),
-        ];
+        let slots = [slot(1, 1, 1, 7, (8, 0), (9, 0)), slot(2, 2, 2, 7, (8, 30), (9, 30)), slot(3, 3, 3, 7, (9, 0), (10, 0)), slot(4, 4, 2, 1, (8, 0), (9, 0))];
         let mut rosters = BTreeMap::new();
         rosters.insert(id(1), BTreeSet::from([id(100), id(101), id(102)]));
         rosters.insert(id(2), BTreeSet::from([id(101), id(102), id(103)]));
@@ -751,14 +624,7 @@ mod tests {
         let new = slot(13, 40, 3, 3, (9, 0), (10, 0));
         let diff = diff_slots(&[a, b, gone], &[a2, b2, new]);
         let kinds: Vec<_> = diff.iter().map(|d| (d.kind, d.slot_key)).collect();
-        assert_eq!(
-            kinds,
-            vec![
-                (ChangeKind::Changed, id(20)),
-                (ChangeKind::Removed, id(30)),
-                (ChangeKind::Added, id(40))
-            ]
-        );
+        assert_eq!(kinds, vec![(ChangeKind::Changed, id(20)), (ChangeKind::Removed, id(30)), (ChangeKind::Added, id(40))]);
         assert_eq!(diff_slots(&[], &[]), vec![]);
     }
 
@@ -769,33 +635,15 @@ mod tests {
         assert_eq!(w[0], (d(2026, 12, 6), d(2026, 12, 20)));
         assert_eq!(w.last().unwrap().1, d(2027, 3, 28));
         assert_eq!(windows(d(2026, 12, 6), d(2026, 12, 6)), vec![]);
-        assert_eq!(
-            windows(d(2026, 12, 6), d(2026, 12, 9)),
-            vec![(d(2026, 12, 6), d(2026, 12, 9))]
-        );
+        assert_eq!(windows(d(2026, 12, 6), d(2026, 12, 9)), vec![(d(2026, 12, 6), d(2026, 12, 9))]);
         let (first, rest) = first_window(d(2026, 12, 6), d(2027, 3, 28)).unwrap();
         assert_eq!(first, (d(2026, 12, 6), d(2026, 12, 20)));
         assert_eq!(rest, Some((d(2026, 12, 20), d(2027, 3, 28))));
-        assert_eq!(
-            first_window(d(2026, 12, 6), d(2026, 12, 10)).unwrap().1,
-            None
-        );
+        assert_eq!(first_window(d(2026, 12, 6), d(2026, 12, 10)).unwrap().1, None);
     }
 
-    fn version(
-        n: u128,
-        kind: Kind,
-        governs: bool,
-        from: NaiveDate,
-        to: Option<NaiveDate>,
-    ) -> VersionData {
-        VersionData {
-            id: id(n),
-            kind,
-            governs,
-            effective_from: from,
-            effective_to: to,
-        }
+    fn version(n: u128, kind: Kind, governs: bool, from: NaiveDate, to: Option<NaiveDate>) -> VersionData {
+        VersionData { id: id(n), kind, governs, effective_from: from, effective_to: to }
     }
 
     #[test]
@@ -811,27 +659,14 @@ mod tests {
         assert_eq!(on(d(2027, 3, 1)), Some(id(2)));
         assert_eq!(on(d(2027, 3, 28)), Some(id(2)));
         assert_eq!(on(d(2027, 3, 29)), Some(id(1)), "the end is exclusive");
-        assert_eq!(
-            on(d(2027, 5, 2)),
-            Some(id(1)),
-            "a withdrawn special governs nothing"
-        );
+        assert_eq!(on(d(2027, 5, 2)), Some(id(1)), "a withdrawn special governs nothing");
     }
 
     #[test]
     fn a_superseded_regular_version_governs_until_its_end() {
-        let versions = [
-            version(1, Kind::Regular, true, d(2026, 9, 1), Some(d(2026, 12, 6))),
-            version(2, Kind::Regular, true, d(2026, 12, 6), None),
-        ];
-        assert_eq!(
-            governing_version(&versions, d(2026, 12, 5)).map(|v| v.id),
-            Some(id(1))
-        );
-        assert_eq!(
-            governing_version(&versions, d(2026, 12, 6)).map(|v| v.id),
-            Some(id(2))
-        );
+        let versions = [version(1, Kind::Regular, true, d(2026, 9, 1), Some(d(2026, 12, 6))), version(2, Kind::Regular, true, d(2026, 12, 6), None)];
+        assert_eq!(governing_version(&versions, d(2026, 12, 5)).map(|v| v.id), Some(id(1)));
+        assert_eq!(governing_version(&versions, d(2026, 12, 6)).map(|v| v.id), Some(id(2)));
     }
 
     #[test]
@@ -840,65 +675,19 @@ mod tests {
         let sunday = d(2026, 12, 6);
         assert_eq!(iso_weekday(sunday), 7);
         let slots = [
-            VersionSlot {
-                timetable_id: id(1),
-                data: slot(1, 10, 1, 7, (8, 0), (9, 0)),
-            },
-            VersionSlot {
-                timetable_id: id(1),
-                data: slot(2, 20, 2, 7, (8, 0), (9, 0)),
-            },
-            VersionSlot {
-                timetable_id: id(1),
-                data: slot(3, 30, 3, 7, (8, 0), (9, 0)),
-            },
-            VersionSlot {
-                timetable_id: id(9),
-                data: slot(4, 40, 1, 7, (8, 0), (9, 0)),
-            },
+            VersionSlot { timetable_id: id(1), data: slot(1, 10, 1, 7, (8, 0), (9, 0)) },
+            VersionSlot { timetable_id: id(1), data: slot(2, 20, 2, 7, (8, 0), (9, 0)) },
+            VersionSlot { timetable_id: id(1), data: slot(3, 30, 3, 7, (8, 0), (9, 0)) },
+            VersionSlot { timetable_id: id(9), data: slot(4, 40, 1, 7, (8, 0), (9, 0)) },
         ];
         let groups = [
-            GroupData {
-                id: id(1),
-                programme_id: id(50),
-                term_starts: d(2026, 9, 1),
-                term_ends: d(2027, 1, 1),
-                archived: false,
-            },
-            GroupData {
-                id: id(2),
-                programme_id: id(51),
-                term_starts: d(2026, 9, 1),
-                term_ends: d(2026, 12, 13),
-                archived: true,
-            },
-            GroupData {
-                id: id(3),
-                programme_id: id(51),
-                term_starts: d(2027, 1, 1),
-                term_ends: d(2027, 4, 1),
-                archived: false,
-            },
+            GroupData { id: id(1), programme_id: id(50), term_starts: d(2026, 9, 1), term_ends: d(2027, 1, 1), archived: false },
+            GroupData { id: id(2), programme_id: id(51), term_starts: d(2026, 9, 1), term_ends: d(2026, 12, 13), archived: true },
+            GroupData { id: id(3), programme_id: id(51), term_starts: d(2027, 1, 1), term_ends: d(2027, 4, 1), archived: false },
         ];
-        let holiday = ExceptionData {
-            id: id(70),
-            kind: "holiday".into(),
-            starts_on: d(2026, 12, 13),
-            ends_on: d(2026, 12, 20),
-            programme_id: Some(id(50)),
-        };
-        let got = desired_sessions(
-            &versions,
-            &slots,
-            &groups,
-            &[holiday],
-            d(2026, 12, 1),
-            d(2026, 12, 21),
-        );
-        let summary: Vec<_> = got
-            .iter()
-            .map(|s| (s.date, s.slot_key, s.cancelled, s.cancel_reason.clone()))
-            .collect();
+        let holiday = ExceptionData { id: id(70), kind: "holiday".into(), starts_on: d(2026, 12, 13), ends_on: d(2026, 12, 20), programme_id: Some(id(50)) };
+        let got = desired_sessions(&versions, &slots, &groups, &[holiday], d(2026, 12, 1), d(2026, 12, 21));
+        let summary: Vec<_> = got.iter().map(|s| (s.date, s.slot_key, s.cancelled, s.cancel_reason.clone())).collect();
         assert_eq!(
             summary,
             vec![
@@ -912,28 +701,10 @@ mod tests {
     #[test]
     fn the_affected_range_ends_with_the_special_version_or_the_furthest_term() {
         let from = d(2026, 12, 6);
-        assert_eq!(
-            affected_to(
-                Kind::Special,
-                from,
-                Some(d(2026, 12, 20)),
-                Some(d(2027, 3, 1))
-            ),
-            d(2026, 12, 20)
-        );
-        assert_eq!(
-            affected_to(Kind::Regular, from, None, Some(d(2027, 3, 1))),
-            d(2027, 3, 1)
-        );
-        assert_eq!(
-            affected_to(Kind::Regular, from, None, None),
-            d(2026, 12, 7),
-            "at least one day"
-        );
-        assert_eq!(
-            affected_to(Kind::Regular, from, None, Some(from)),
-            d(2026, 12, 7)
-        );
+        assert_eq!(affected_to(Kind::Special, from, Some(d(2026, 12, 20)), Some(d(2027, 3, 1))), d(2026, 12, 20));
+        assert_eq!(affected_to(Kind::Regular, from, None, Some(d(2027, 3, 1))), d(2027, 3, 1));
+        assert_eq!(affected_to(Kind::Regular, from, None, None), d(2026, 12, 7), "at least one day");
+        assert_eq!(affected_to(Kind::Regular, from, None, Some(from)), d(2026, 12, 7));
     }
 
     #[test]

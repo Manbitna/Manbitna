@@ -118,22 +118,13 @@ mod tests {
         assert_eq!(format_int(2026, DigitSystem::Latn), "2026");
         assert_eq!(format_int(-45, DigitSystem::Arab), "-٤٥");
         assert_eq!(format_padded(7, 2, DigitSystem::Arab), "٠٧");
-        assert_eq!(
-            format_grouped(1234567, DigitSystem::Latn),
-            "1\u{202F}234\u{202F}567"
-        );
+        assert_eq!(format_grouped(1234567, DigitSystem::Latn), "1\u{202F}234\u{202F}567");
     }
 
     #[test]
     fn localises_mixed_text() {
-        assert_eq!(
-            localise_digits("الصف 3 - ٤", DigitSystem::Arab),
-            "الصف ٣ - ٤"
-        );
-        assert_eq!(
-            localise_digits("الصف ٣ - ۴", DigitSystem::Latn),
-            "الصف 3 - 4"
-        );
+        assert_eq!(localise_digits("الصف 3 - ٤", DigitSystem::Arab), "الصف ٣ - ٤");
+        assert_eq!(localise_digits("الصف ٣ - ۴", DigitSystem::Latn), "الصف 3 - 4");
     }
 
     #[test]

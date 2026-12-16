@@ -17,10 +17,7 @@
 
 use chrono::NaiveDate;
 use db::context::{Actor, Request};
-use db::groups::{
-    self, EnrolmentRow, GroupChange, GroupQuery, GroupRow, NewAssignment, NewEnrolment, NewGroup,
-    Refusal, RosterEntry, TeacherRef, Transfer,
-};
+use db::groups::{self, EnrolmentRow, GroupChange, GroupQuery, GroupRow, NewAssignment, NewEnrolment, NewGroup, Refusal, RosterEntry, TeacherRef, Transfer};
 use db::staff::directory::Assignment;
 use domain::calendar as calendar_rules;
 use domain::groups as rules;
@@ -31,7 +28,7 @@ use uuid::Uuid;
 use crate::Relationships;
 use crate::calendar::{Errors, Refused};
 use crate::http::ProblemCode;
-use crate::page::{may, member};
+use crate::page::{member, may};
 
 /// How many groups a page or an API page shows.
 pub const PAGE_SIZE: i64 = 50;
@@ -67,25 +64,13 @@ impl Failed {
     fn of(r: Refusal, date_field: &'static str) -> Failed {
         match r {
             Refusal::NotFound => Failed::Refused(Refused::NotFound),
-            Refusal::EffectiveDateInPast => Failed::Refused(Refused::Code {
-                code: ProblemCode::EffectiveDateInPast,
-                field: Some(date_field),
-            }),
+            Refusal::EffectiveDateInPast => Failed::Refused(Refused::Code { code: ProblemCode::EffectiveDateInPast, field: Some(date_field) }),
             Refusal::CapacityExceeded(c) => Failed::CapacityExceeded(c),
             Refusal::Reason(key) => one("capacity_override_reason", key),
-            Refusal::EnrolmentOverlap => Failed::Refused(Refused::Code {
-                code: ProblemCode::EnrolmentOverlap,
-                field: Some(date_field),
-            }),
+            Refusal::EnrolmentOverlap => Failed::Refused(Refused::Code { code: ProblemCode::EnrolmentOverlap, field: Some(date_field) }),
             Refusal::AssignmentOverlap => one("staff_id", "groups-error-assignment-overlap"),
-            Refusal::TeacherInactive => Failed::Refused(Refused::Code {
-                code: ProblemCode::TeacherInactive,
-                field: Some(date_field),
-            }),
-            Refusal::GroupInUse => Failed::Refused(Refused::Code {
-                code: ProblemCode::GroupInUse,
-                field: None,
-            }),
+            Refusal::TeacherInactive => Failed::Refused(Refused::Code { code: ProblemCode::TeacherInactive, field: Some(date_field) }),
+            Refusal::GroupInUse => Failed::Refused(Refused::Code { code: ProblemCode::GroupInUse, field: None }),
             Refusal::DuplicateLabel => one("label", "groups-error-label-taken"),
             Refusal::InvalidActivityPeriod => one("active_until", "groups-error-activity-period"),
             Refusal::ProgrammeDisabled => one("programme_id", "groups-error-programme-disabled"),
@@ -102,11 +87,7 @@ impl Failed {
 }
 
 fn invalid(errors: Errors) -> Outcome<()> {
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(Failed::Refused(Refused::Invalid(errors)))
-    }
+    if errors.is_empty() { Ok(()) } else { Err(Failed::Refused(Refused::Invalid(errors))) }
 }
 
 fn internal(what: &str) -> Failed {
@@ -119,21 +100,15 @@ fn uuid_field(text: &str, field: &'static str, errors: &mut Errors) -> Option<Uu
         errors.insert(field, "validation-required");
         return None;
     }
-    Uuid::parse_str(text)
-        .map_err(|_| errors.insert(field, "validation-choice-invalid"))
-        .ok()
+    Uuid::parse_str(text).map_err(|_| errors.insert(field, "validation-choice-invalid")).ok()
 }
 
 fn date_field(text: &str, field: &'static str, errors: &mut Errors) -> Option<NaiveDate> {
-    calendar_rules::parse_date(text)
-        .map_err(|key| errors.insert(field, key))
-        .ok()
+    calendar_rules::parse_date(text).map_err(|key| errors.insert(field, key)).ok()
 }
 
 fn reason_field(text: &str, field: &'static str, errors: &mut Errors) -> Option<String> {
-    rules::reason(text)
-        .map_err(|key| errors.insert(field, key))
-        .ok()
+    rules::reason(text).map_err(|key| errors.insert(field, key)).ok()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -200,83 +175,37 @@ pub async fn create_group(req: &Request<'_>, id: Uuid, form: &GroupForm) -> Outc
     let mut errors = Errors::new();
     let programme_id = uuid_field(&form.programme_id, "programme_id", &mut errors);
     let (term_id, academic_year_id) = if form.term_id.trim().is_empty() {
-        (
-            None,
-            uuid_field(&form.academic_year_id, "academic_year_id", &mut errors),
-        )
+        (None, uuid_field(&form.academic_year_id, "academic_year_id", &mut errors))
     } else {
-        if [
-            &form.academic_year_id,
-            &form.active_from,
-            &form.active_until,
-        ]
-        .iter()
-        .any(|field| !field.trim().is_empty())
-        {
+        if [&form.academic_year_id, &form.active_from, &form.active_until].iter().any(|field| !field.trim().is_empty()) {
             errors.insert("term_id", "validation-choice-invalid");
         }
         (uuid_field(&form.term_id, "term_id", &mut errors), None)
     };
     let mut optional_date = |text: &str, field| {
-        if text.trim().is_empty() {
-            None
-        } else {
-            date_field(text, field, &mut errors)
-        }
+        if text.trim().is_empty() { None } else { date_field(text, field, &mut errors) }
     };
     let active_from = optional_date(&form.active_from, "active_from");
     let active_until = optional_date(&form.active_until, "active_until");
-    let label = calendar_rules::label(&form.label)
-        .map_err(|key| errors.insert("label", key))
-        .ok();
-    let capacity = rules::capacity(&form.capacity)
-        .map_err(|key| errors.insert("capacity", key))
-        .ok();
+    let label = calendar_rules::label(&form.label).map_err(|key| errors.insert("label", key)).ok();
+    let capacity = rules::capacity(&form.capacity).map_err(|key| errors.insert("capacity", key)).ok();
     invalid(errors)?;
     let (Some(programme_id), Some(label), Some(capacity)) = (programme_id, label, capacity) else {
         return Err(internal("checked above"));
     };
     let today = groups::today(req).await?;
-    groups::create(
-        req,
-        today,
-        &NewGroup {
-            id,
-            programme_id,
-            term_id,
-            academic_year_id,
-            active_from,
-            active_until,
-            label,
-            capacity,
-        },
-    )
-    .await
-    .map_err(|r| Failed::of(r, "active_until"))
+    groups::create(req, today, &NewGroup { id, programme_id, term_id, academic_year_id, active_from, active_until, label, capacity })
+        .await.map_err(|r| Failed::of(r, "active_until"))
 }
 
 /// Changes a group's label or capacity (`group.updated`).
-pub async fn update_group(
-    req: &Request<'_>,
-    id: Uuid,
-    form: &GroupUpdateForm,
-) -> Outcome<GroupRow> {
+pub async fn update_group(req: &Request<'_>, id: Uuid, form: &GroupUpdateForm) -> Outcome<GroupRow> {
     let mut errors = Errors::new();
-    let label = form.label.as_deref().and_then(|l| {
-        calendar_rules::label(l)
-            .map_err(|key| errors.insert("label", key))
-            .ok()
-    });
-    let capacity = form.capacity.as_deref().and_then(|c| {
-        rules::capacity(c)
-            .map_err(|key| errors.insert("capacity", key))
-            .ok()
-    });
+    let label = form.label.as_deref().and_then(|l| calendar_rules::label(l).map_err(|key| errors.insert("label", key)).ok());
+    let capacity = form.capacity.as_deref().and_then(|c| rules::capacity(c).map_err(|key| errors.insert("capacity", key)).ok());
     invalid(errors)?;
     let today = groups::today(req).await?;
-    groups::update(req, id, today, &GroupChange { label, capacity })
-        .await
-        .map_err(|r| Failed::of(r, "starts_on"))
+    groups::update(req, id, today, &GroupChange { label, capacity }).await.map_err(|r| Failed::of(r, "starts_on"))
 }
 
 /// Archives a group (`group.archived`), refused with `group_in_use` while it has sessions from today.
@@ -286,47 +215,25 @@ pub async fn archive_group(req: &Request<'_>, id: Uuid, reason_text: &str) -> Ou
     invalid(errors)?;
     let why = why.ok_or_else(|| internal("checked above"))?;
     let today = groups::today(req).await?;
-    groups::archive(req, id, today, &why)
-        .await
-        .map_err(|r| Failed::of(r, "reason"))
+    groups::archive(req, id, today, &why).await.map_err(|r| Failed::of(r, "reason"))
 }
 
 /// Assigns a teacher to a group from a date (`teaching_assignment.created`).
-pub async fn assign_teacher(
-    req: &Request<'_>,
-    id: Uuid,
-    group_id: Uuid,
-    form: &AssignForm,
-) -> Outcome<Assignment> {
+pub async fn assign_teacher(req: &Request<'_>, id: Uuid, group_id: Uuid, form: &AssignForm) -> Outcome<Assignment> {
     let mut errors = Errors::new();
     let staff_id = uuid_field(&form.staff_id, "staff_id", &mut errors);
     let starts_on = date_field(&form.starts_on, "starts_on", &mut errors);
     invalid(errors)?;
-    let (Some(staff_id), Some(starts_on)) = (staff_id, starts_on) else {
-        return Err(internal("checked above"));
-    };
+    let (Some(staff_id), Some(starts_on)) = (staff_id, starts_on) else { return Err(internal("checked above")) };
     let today = groups::today(req).await?;
-    groups::assign(
-        req,
-        today,
-        &NewAssignment {
-            id,
-            group_id,
-            staff_id,
-            starts_on,
-        },
-    )
-    .await
-    .map_err(|r| Failed::of(r, "starts_on"))
+    groups::assign(req, today, &NewAssignment { id, group_id, staff_id, starts_on }).await.map_err(|r| Failed::of(r, "starts_on"))
 }
 
 /// Ends a teaching assignment from a date (`teaching_assignment.ended`).
 pub async fn end_assignment(req: &Request<'_>, id: Uuid, form: &EndForm) -> Outcome<Assignment> {
     let (effective_on, why) = end_inputs(form)?;
     let today = groups::today(req).await?;
-    groups::end_assignment(req, id, today, effective_on, &why)
-        .await
-        .map_err(|r| Failed::of(r, "effective_on"))
+    groups::end_assignment(req, id, today, effective_on, &why).await.map_err(|r| Failed::of(r, "effective_on"))
 }
 
 fn end_inputs(form: &EndForm) -> Outcome<(NaiveDate, String)> {
@@ -342,47 +249,26 @@ fn end_inputs(form: &EndForm) -> Outcome<(NaiveDate, String)> {
 
 /// Adds a student to a group from a date (`group_enrolment.created`). Over the capacity the first call
 /// is [`Failed::CapacityExceeded`]; the same call with a reason goes through and is audited.
-pub async fn add_student(
-    req: &Request<'_>,
-    id: Uuid,
-    group_id: Uuid,
-    form: &EnrolForm,
-) -> Outcome<EnrolmentRow> {
+pub async fn add_student(req: &Request<'_>, id: Uuid, group_id: Uuid, form: &EnrolForm) -> Outcome<EnrolmentRow> {
     let mut errors = Errors::new();
     let student_id = uuid_field(&form.student_id, "student_id", &mut errors);
     let starts_on = date_field(&form.starts_on, "starts_on", &mut errors);
     invalid(errors)?;
-    let (Some(student_id), Some(starts_on)) = (student_id, starts_on) else {
-        return Err(internal("checked above"));
-    };
+    let (Some(student_id), Some(starts_on)) = (student_id, starts_on) else { return Err(internal("checked above")) };
     let today = groups::today(req).await?;
-    let new = NewEnrolment {
-        id,
-        group_id,
-        student_id,
-        starts_on,
-        capacity_override_reason: Some(form.capacity_override_reason.clone()),
-    };
-    groups::add(req, today, &new)
-        .await
-        .map_err(|r| Failed::of(r, "starts_on"))
+    let new = NewEnrolment { id, group_id, student_id, starts_on, capacity_override_reason: Some(form.capacity_override_reason.clone()) };
+    groups::add(req, today, &new).await.map_err(|r| Failed::of(r, "starts_on"))
 }
 
 /// Ends a membership from a date (`group_enrolment.ended`).
 pub async fn end_enrolment(req: &Request<'_>, id: Uuid, form: &EndForm) -> Outcome<EnrolmentRow> {
     let (effective_on, why) = end_inputs(form)?;
     let today = groups::today(req).await?;
-    groups::end(req, id, today, effective_on, &why)
-        .await
-        .map_err(|r| Failed::of(r, "effective_on"))
+    groups::end(req, id, today, effective_on, &why).await.map_err(|r| Failed::of(r, "effective_on"))
 }
 
 /// Moves a student from one group to another from a date (`group_enrolment.transferred`).
-pub async fn transfer(
-    req: &Request<'_>,
-    new_id: Uuid,
-    form: &TransferForm,
-) -> Outcome<EnrolmentRow> {
+pub async fn transfer(req: &Request<'_>, new_id: Uuid, form: &TransferForm) -> Outcome<EnrolmentRow> {
     let mut errors = Errors::new();
     let student_id = uuid_field(&form.student_id, "student_id", &mut errors);
     let from_group_id = uuid_field(&form.from_group_id, "from_group_id", &mut errors);
@@ -390,13 +276,8 @@ pub async fn transfer(
     let effective_on = date_field(&form.effective_on, "effective_on", &mut errors);
     let reason = reason_field(&form.reason, "reason", &mut errors);
     invalid(errors)?;
-    let (
-        Some(student_id),
-        Some(from_group_id),
-        Some(to_group_id),
-        Some(effective_on),
-        Some(reason),
-    ) = (student_id, from_group_id, to_group_id, effective_on, reason)
+    let (Some(student_id), Some(from_group_id), Some(to_group_id), Some(effective_on), Some(reason)) =
+        (student_id, from_group_id, to_group_id, effective_on, reason)
     else {
         return Err(internal("checked above"));
     };
@@ -410,9 +291,7 @@ pub async fn transfer(
         reason,
         capacity_override_reason: Some(form.capacity_override_reason.clone()),
     };
-    groups::transfer(req, today, &t)
-        .await
-        .map_err(|r| Failed::of(r, "effective_on"))
+    groups::transfer(req, today, &t).await.map_err(|r| Failed::of(r, "effective_on"))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -439,10 +318,7 @@ pub fn office(actor: &Actor) -> bool {
 
 /// The groups of a page, with the teachers each has today: the office lists every group, a teacher
 /// only those they teach today.
-pub async fn list(
-    req: &Request<'_>,
-    mut query: GroupQuery,
-) -> std::result::Result<Vec<(GroupRow, Vec<TeacherRef>)>, db::Error> {
+pub async fn list(req: &Request<'_>, mut query: GroupQuery) -> std::result::Result<Vec<(GroupRow, Vec<TeacherRef>)>, db::Error> {
     let today = groups::today(req).await?;
     if !office(&req.actor) {
         query.taught_by_person = Some(req.actor.person_id);
@@ -450,13 +326,7 @@ pub async fn list(
     let rows = groups::list(&req.tx, &query, today).await?;
     let ids: Vec<Uuid> = rows.iter().map(|g| g.id).collect();
     let mut teachers = groups::teachers_on(&req.tx, &ids, today).await?;
-    Ok(rows
-        .into_iter()
-        .map(|g| {
-            let t = teachers.remove(&g.id).unwrap_or_default();
-            (g, t)
-        })
-        .collect())
+    Ok(rows.into_iter().map(|g| { let t = teachers.remove(&g.id).unwrap_or_default(); (g, t) }).collect())
 }
 
 /// A group with what the actor may see of it.
@@ -482,91 +352,50 @@ pub async fn may_view_roster(req: &Request<'_>, group_id: Uuid, on: NaiveDate) -
     let actor = &req.actor;
     let provider = Relationships::new(&req.tx);
     let subject = domain::Actor::Member(member(actor));
-    let resource = Resource::Group {
-        school_id: actor.school_id,
-        group_id,
-    };
-    domain::can_with(&subject, Action::ViewRoster, &resource, &provider, on).await
-        == Decision::Allow
+    let resource = Resource::Group { school_id: actor.school_id, group_id };
+    domain::can_with(&subject, Action::ViewRoster, &resource, &provider, on).await == Decision::Allow
 }
 
 /// Loads a group for the actor, with the roster on `on` (today by default). The office reads any group
 /// and its history; a teacher only a group they teach on that date, the roster (names) and nothing
 /// else. A group that does not exist is `NotFound` for the office and `Forbidden` for everyone else, so
 /// a teacher learns nothing about an id that is not theirs.
-pub async fn load(
-    req: &Request<'_>,
-    id: Uuid,
-    on: Option<NaiveDate>,
-) -> std::result::Result<Detail, LoadError> {
+pub async fn load(req: &Request<'_>, id: Uuid, on: Option<NaiveDate>) -> std::result::Result<Detail, LoadError> {
     let today = groups::today(req).await?;
     let on = on.unwrap_or(today);
     let office = office(&req.actor);
     let Some(group) = groups::get(&req.tx, id, today).await? else {
-        return Err(if office {
-            LoadError::NotFound
-        } else {
-            LoadError::Forbidden
-        });
+        return Err(if office { LoadError::NotFound } else { LoadError::Forbidden });
     };
     if !may_view_roster(req, id, on).await {
         return Err(LoadError::Forbidden);
     }
     let roster = groups::roster(&req.tx, id, on).await?;
-    let teachers_on = groups::teachers_on(&req.tx, &[id], on)
-        .await?
-        .remove(&id)
-        .unwrap_or_default();
+    let teachers_on = groups::teachers_on(&req.tx, &[id], on).await?.remove(&id).unwrap_or_default();
     let (teachers, history) = if office {
-        (
-            groups::assignments_of_group(&req.tx, id).await?,
-            groups::enrolments_of_group(&req.tx, id, true, today).await?,
-        )
+        (groups::assignments_of_group(&req.tx, id).await?, groups::enrolments_of_group(&req.tx, id, true, today).await?)
     } else {
         (Vec::new(), Vec::new())
     };
-    Ok(Detail {
-        group,
-        on,
-        today,
-        roster,
-        teachers,
-        teachers_on,
-        history,
-    })
+    Ok(Detail { group, on, today, roster, teachers, teachers_on, history })
 }
 
 /// A student's group history for the actor: the office, or a teacher who reaches the student today.
-pub async fn student_history(
-    req: &Request<'_>,
-    student_id: Uuid,
-) -> std::result::Result<(String, Vec<EnrolmentRow>), LoadError> {
+pub async fn student_history(req: &Request<'_>, student_id: Uuid) -> std::result::Result<(String, Vec<EnrolmentRow>), LoadError> {
     let actor = &req.actor;
     let today = groups::today(req).await?;
     let office = office(actor);
     let Some(record) = db::students::get(&req.tx, student_id).await? else {
-        return Err(if office {
-            LoadError::NotFound
-        } else {
-            LoadError::Forbidden
-        });
+        return Err(if office { LoadError::NotFound } else { LoadError::Forbidden });
     };
     let provider = Relationships::new(&req.tx);
     let subject = domain::Actor::Member(member(actor));
-    let resource = Resource::Student {
-        school_id: actor.school_id,
-        student_id,
-    };
-    if domain::can_with(&subject, Action::ViewStudent, &resource, &provider, today).await
-        != Decision::Allow
-    {
+    let resource = Resource::Student { school_id: actor.school_id, student_id };
+    if domain::can_with(&subject, Action::ViewStudent, &resource, &provider, today).await != Decision::Allow {
         return Err(LoadError::Forbidden);
     }
     let name = crate::page::display_name(record.name_ar.as_deref(), record.name_latin.as_deref());
-    Ok((
-        name,
-        groups::enrolments_for_student(&req.tx, student_id).await?,
-    ))
+    Ok((name, groups::enrolments_for_student(&req.tx, student_id).await?))
 }
 
 #[cfg(test)]
@@ -575,67 +404,32 @@ mod tests {
 
     #[test]
     fn the_databases_refusals_become_the_contracts_words() {
-        assert!(matches!(
-            Failed::of(Refusal::NotFound, "starts_on"),
-            Failed::Refused(Refused::NotFound)
-        ));
+        assert!(matches!(Failed::of(Refusal::NotFound, "starts_on"), Failed::Refused(Refused::NotFound)));
         assert!(matches!(
             Failed::of(Refusal::EffectiveDateInPast, "effective_on"),
-            Failed::Refused(Refused::Code {
-                code: ProblemCode::EffectiveDateInPast,
-                field: Some("effective_on")
-            })
+            Failed::Refused(Refused::Code { code: ProblemCode::EffectiveDateInPast, field: Some("effective_on") })
         ));
         assert!(matches!(
             Failed::of(Refusal::GroupInUse, "reason"),
-            Failed::Refused(Refused::Code {
-                code: ProblemCode::GroupInUse,
-                field: None
-            })
+            Failed::Refused(Refused::Code { code: ProblemCode::GroupInUse, field: None })
         ));
-        let Failed::CapacityExceeded(c) = Failed::of(
-            Refusal::CapacityExceeded(CapacityExceeded {
-                capacity: 10,
-                count: 10,
-            }),
-            "starts_on",
-        ) else {
+        let Failed::CapacityExceeded(c) = Failed::of(Refusal::CapacityExceeded(CapacityExceeded { capacity: 10, count: 10 }), "starts_on") else {
             panic!("capacity")
         };
         assert_eq!((c.capacity, c.count), (10, 10));
-        let Failed::Refused(Refused::Invalid(e)) = Failed::of(Refusal::DuplicateLabel, "starts_on")
-        else {
-            panic!("label")
-        };
+        let Failed::Refused(Refused::Invalid(e)) = Failed::of(Refusal::DuplicateLabel, "starts_on") else { panic!("label") };
         assert_eq!(e.get("label"), Some(&"groups-error-label-taken"));
-        let Failed::Refused(Refused::Invalid(e)) =
-            Failed::of(Refusal::EndLaterThanCurrent, "effective_on")
-        else {
-            panic!("end")
-        };
+        let Failed::Refused(Refused::Invalid(e)) = Failed::of(Refusal::EndLaterThanCurrent, "effective_on") else { panic!("end") };
         assert_eq!(e.get("effective_on"), Some(&"groups-error-end-later"));
     }
 
     #[test]
     fn an_end_needs_a_date_and_a_reason_and_names_every_bad_field() {
-        let Err(Failed::Refused(Refused::Invalid(e))) = end_inputs(&EndForm {
-            effective_on: "x".into(),
-            reason: "ab".into(),
-        }) else {
-            panic!("invalid")
-        };
+        let Err(Failed::Refused(Refused::Invalid(e))) = end_inputs(&EndForm { effective_on: "x".into(), reason: "ab".into() }) else { panic!("invalid") };
         assert_eq!(e.get("effective_on"), Some(&"calendar-error-date-invalid"));
         assert_eq!(e.get("reason"), Some(&"validation-reason-required"));
-        let (on, why) = end_inputs(&EndForm {
-            effective_on: "2027-01-10".into(),
-            reason: " انتقل ".into(),
-        })
-        .ok()
-        .unwrap();
-        assert_eq!(
-            (on.to_string(), why.as_str()),
-            ("2027-01-10".to_string(), "انتقل")
-        );
+        let (on, why) = end_inputs(&EndForm { effective_on: "2027-01-10".into(), reason: " انتقل ".into() }).ok().unwrap();
+        assert_eq!((on.to_string(), why.as_str()), ("2027-01-10".to_string(), "انتقل"));
     }
 
     #[test]

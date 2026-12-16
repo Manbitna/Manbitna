@@ -104,12 +104,7 @@ fn from_row(r: &tokio_postgres::Row) -> Result<Item> {
 }
 
 /// A page of matching items by number, and how many match in all (0 past the last page).
-pub async fn list(
-    tx: &impl GenericClient,
-    f: &Filter,
-    limit: i64,
-    offset: i64,
-) -> Result<(Vec<Item>, i64)> {
+pub async fn list(tx: &impl GenericClient, f: &Filter, limit: i64, offset: i64) -> Result<(Vec<Item>, i64)> {
     let rows = tx
         .query_typed(
             &format!(
@@ -139,34 +134,19 @@ pub async fn list(
 }
 
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<Item>> {
-    let rows = tx
-        .query_typed(
-            &format!("{SELECT}{FROM} WHERE i.id = $1"),
-            &[(&id, Type::UUID)],
-        )
-        .await?;
+    let rows = tx.query_typed(&format!("{SELECT}{FROM} WHERE i.id = $1"), &[(&id, Type::UUID)]).await?;
     rows.first().map(from_row).transpose()
 }
 
 /// The number proposed for the next item.
 pub async fn next_number(tx: &impl GenericClient) -> Result<i32> {
-    let rows = tx
-        .query_typed(
-            "SELECT coalesce(max(number), 0) + 1 FROM inventory_items",
-            &[],
-        )
-        .await?;
+    let rows = tx.query_typed("SELECT coalesce(max(number), 0) + 1 FROM inventory_items", &[]).await?;
     Ok(rows.first().map(|r| r.try_get(0)).transpose()?.unwrap_or(1))
 }
 
 /// The types already in use, to offer while typing and to filter by.
 pub async fn kinds(tx: &impl GenericClient) -> Result<Vec<String>> {
-    let rows = tx
-        .query_typed(
-            "SELECT DISTINCT kind FROM inventory_items ORDER BY kind LIMIT 200",
-            &[],
-        )
-        .await?;
+    let rows = tx.query_typed("SELECT DISTINCT kind FROM inventory_items ORDER BY kind LIMIT 200", &[]).await?;
     rows.iter().map(|r| Ok(r.try_get(0)?)).collect()
 }
 
@@ -192,40 +172,21 @@ pub async fn rooms(tx: &impl GenericClient) -> Result<Vec<RoomOption>> {
         .await?;
     rows.iter()
         .map(|r| {
-            Ok(RoomOption {
-                id: r.try_get(0)?,
-                name: r.try_get(1)?,
-                campus: r.try_get(2)?,
-                archived: r.try_get(3)?,
-                holds_items: r.try_get(4)?,
-            })
+            Ok(RoomOption { id: r.try_get(0)?, name: r.try_get(1)?, campus: r.try_get(2)?, archived: r.try_get(3)?, holds_items: r.try_get(4)? })
         })
         .collect()
 }
 
 /// The name of a room items can be put in now.
-async fn open_room(
-    tx: &impl GenericClient,
-    id: Option<Uuid>,
-) -> std::result::Result<Option<String>, Refusal> {
+async fn open_room(tx: &impl GenericClient, id: Option<Uuid>) -> std::result::Result<Option<String>, Refusal> {
     let Some(id) = id else { return Ok(None) };
-    let rows = tx
-        .query_typed(
-            "SELECT name FROM rooms WHERE id = $1 AND archived_at IS NULL",
-            &[(&id, Type::UUID)],
-        )
-        .await?;
+    let rows = tx.query_typed("SELECT name FROM rooms WHERE id = $1 AND archived_at IS NULL", &[(&id, Type::UUID)]).await?;
     Ok(Some(rows.first().ok_or(Refusal::Room)?.try_get(0)?))
 }
 
 /// Adds one item per id, numbered consecutively from `first` or from the highest number plus one,
 /// all or none. Returns the first number.
-pub async fn add(
-    req: &Request<'_>,
-    ids: &[Uuid],
-    first: Option<i32>,
-    input: &ItemInput,
-) -> std::result::Result<i32, Refusal> {
+pub async fn add(req: &Request<'_>, ids: &[Uuid], first: Option<i32>, input: &ItemInput) -> std::result::Result<i32, Refusal> {
     let room = open_room(&req.tx, input.room_id).await?;
     let rows = req
         .tx
@@ -266,41 +227,18 @@ pub async fn add(
 
 /// The item, locked, if it is in the expected state: in service, or retired.
 async fn locked(req: &Request<'_>, id: Uuid, retired: bool) -> std::result::Result<Item, Refusal> {
-    let rows = req
-        .tx
-        .query_typed(
-            &format!("{SELECT}{FROM} WHERE i.id = $1 FOR UPDATE OF i"),
-            &[(&id, Type::UUID)],
-        )
-        .await?;
-    let item = rows
-        .first()
-        .map(from_row)
-        .transpose()?
-        .ok_or(Refusal::NotFound)?;
+    let rows = req.tx.query_typed(&format!("{SELECT}{FROM} WHERE i.id = $1 FOR UPDATE OF i"), &[(&id, Type::UUID)]).await?;
+    let item = rows.first().map(from_row).transpose()?.ok_or(Refusal::NotFound)?;
     if item.retired != retired {
-        return Err(if item.retired {
-            Refusal::Retired
-        } else {
-            Refusal::NotFound
-        });
+        return Err(if item.retired { Refusal::Retired } else { Refusal::NotFound });
     }
     Ok(item)
 }
 
 /// Changes an item in service, a move included. An archived room may be kept, never chosen.
-pub async fn update(
-    req: &Request<'_>,
-    id: Uuid,
-    number: i32,
-    input: &ItemInput,
-) -> std::result::Result<(), Refusal> {
+pub async fn update(req: &Request<'_>, id: Uuid, number: i32, input: &ItemInput) -> std::result::Result<(), Refusal> {
     let old = locked(req, id, false).await?;
-    let room = if old.room_id == input.room_id {
-        old.room.clone()
-    } else {
-        open_room(&req.tx, input.room_id).await?
-    };
+    let room = if old.room_id == input.room_id { old.room.clone() } else { open_room(&req.tx, input.room_id).await? };
     let mut event = AuditEvent::new(actions::UPDATED, ENTITY, id);
     if old.number != number {
         event = event.change("item_number", json!(old.number), json!(number));
@@ -312,20 +250,12 @@ pub async fn update(
         event = event.change("room", json!(old.room), json!(room));
     }
     if old.needs_repair != input.needs_repair {
-        event = event.change(
-            "needs_repair",
-            json!(old.needs_repair),
-            json!(input.needs_repair),
-        );
+        event = event.change("needs_repair", json!(old.needs_repair), json!(input.needs_repair));
     }
     if old.note != input.note {
         event = event.change("note", json!(old.note), json!(input.note));
     }
-    if event
-        .changes
-        .as_object()
-        .is_some_and(serde_json::Map::is_empty)
-    {
+    if event.changes.as_object().is_some_and(serde_json::Map::is_empty) {
         return Ok(());
     }
     req.tx
@@ -346,12 +276,7 @@ pub async fn update(
 }
 
 /// Retires an item (`retire`) or brings a retired one back, with a reason.
-pub async fn set_retired(
-    req: &Request<'_>,
-    id: Uuid,
-    retire: bool,
-    reason: &str,
-) -> std::result::Result<(), Refusal> {
+pub async fn set_retired(req: &Request<'_>, id: Uuid, retire: bool, reason: &str) -> std::result::Result<(), Refusal> {
     locked(req, id, !retire).await?;
     req.tx
         .query_typed(
@@ -359,18 +284,8 @@ pub async fn set_retired(
             &[(&id, Type::UUID), (&retire, Type::BOOL)],
         )
         .await?;
-    let action = if retire {
-        actions::RETIRED
-    } else {
-        actions::RESTORED
-    };
-    audit(
-        &req.tx,
-        req,
-        req.request_id,
-        &AuditEvent::new(action, ENTITY, id).reason(reason),
-    )
-    .await?;
+    let action = if retire { actions::RETIRED } else { actions::RESTORED };
+    audit(&req.tx, req, req.request_id, &AuditEvent::new(action, ENTITY, id).reason(reason)).await?;
     Ok(())
 }
 

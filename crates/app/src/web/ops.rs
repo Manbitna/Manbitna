@@ -27,8 +27,7 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{Days, NaiveDate};
 use db::operator::{
-    FirstInvitation, NewFirstInvitation, NewSchool, OperatorSchool, begin_console,
-    begin_school_access, schools,
+    FirstInvitation, NewFirstInvitation, NewSchool, OperatorSchool, begin_console, begin_school_access, schools,
 };
 use db::persons::{PeopleQuery, list_people_with_facets};
 use i18n::{Args, Translator};
@@ -73,9 +72,7 @@ async fn to_console() -> Response {
 /// here from `/choose`). A database failure counts as no.
 pub async fn is_operator(db: &Db, token_hash: &[u8]) -> bool {
     match db.lease().await {
-        Ok(mut conn) => db::operator::is_operator(&mut conn, token_hash)
-            .await
-            .unwrap_or(false),
+        Ok(mut conn) => db::operator::is_operator(&mut conn, token_hash).await.unwrap_or(false),
         Err(_) => false,
     }
 }
@@ -106,10 +103,7 @@ fn shell(session: &Session, current: &str, title: String) -> Shell {
         title,
         no_actions: Vec::new(),
         nav_label: tr.t("ops-nav-label"),
-        tabs: vec![
-            tab("schools", "ops-nav-schools", "/ops/"),
-            tab("usage", "ops-nav-usage", "/ops/usage"),
-        ],
+        tabs: vec![tab("schools", "ops-nav-schools", "/ops/"), tab("usage", "ops-nav-usage", "/ops/usage")],
         signout_label: tr.t("action-sign-out"),
         endorsement: tr.t("provider-endorsement"),
     }
@@ -255,28 +249,20 @@ impl ProvisionValues {
         if !(3..=40).contains(&slug.len())
             || !slug.first().is_some_and(u8::is_ascii_alphanumeric)
             || !slug.last().is_some_and(u8::is_ascii_alphanumeric)
-            || !slug
-                .iter()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+            || !slug.iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
             || self.slug.starts_with("xn--")
             || ["demo", "staging", "send", "rsend", "www"].contains(&self.slug.as_str())
         {
             errors.0.insert("slug", tr.t("ops-setup-slug-invalid"));
         }
         if !domain::settings::SUPPORTED_TIMEZONES.contains(&self.timezone.as_str()) {
-            errors
-                .0
-                .insert("timezone", tr.t("validation-timezone-unsupported"));
+            errors.0.insert("timezone", tr.t("validation-timezone-unsupported"));
         }
         if self.currency.len() != 3 || !self.currency.bytes().all(|b| b.is_ascii_uppercase()) {
-            errors
-                .0
-                .insert("currency", tr.t("validation-currency-invalid"));
+            errors.0.insert("currency", tr.t("validation-currency-invalid"));
         }
         if crate::code::normalise_email(&self.director_email).is_none() {
-            errors
-                .0
-                .insert("director_email", tr.t("validation-email-invalid"));
+            errors.0.insert("director_email", tr.t("validation-email-invalid"));
         }
         errors
     }
@@ -293,31 +279,18 @@ fn provision_page(
         values: values, errors: errors,
         timezones: domain::settings::SUPPORTED_TIMEZONES.iter().map(|z| crate::ui_forms::Choice::new(*z, *z)).collect(),
     });
-    Ok(no_store(render(
-        status,
-        &page,
-        &axum::http::HeaderMap::new(),
-    )?))
+    Ok(no_store(render(status, &page, &axum::http::HeaderMap::new())?))
 }
 
-async fn new_school(
-    session: Session,
-    Extension(db): Extension<Db>,
-) -> Result<Response, Box<Problem>> {
+async fn new_school(session: Session, Extension(db): Extension<Db>) -> Result<Response, Box<Problem>> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let Some(console) = begin_console(&mut conn, &session.token.hash(), session.request_id)
-        .await
-        .map_err(|e| session.internal(e))?
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
         return Err(refused(&session, &conn).await.into());
     };
     console.commit().await.map_err(|e| session.internal(e))?;
-    provision_page(
-        &session,
-        ProvisionValues::default(),
-        SetupErrors::default(),
-        StatusCode::OK,
-    )
+    provision_page(&session, ProvisionValues::default(), SetupErrors::default(), StatusCode::OK)
 }
 
 fn first_message(
@@ -340,9 +313,7 @@ fn first_message(
                 name_ar: identity.name_ar,
                 name_latin: identity.name_latin,
                 palette_id: identity.palette_id,
-                logo_url: identity
-                    .logo_object_key
-                    .map(|key| format!("{}/logos/{key}", origin.trim_end_matches('/'))),
+                logo_url: identity.logo_object_key.map(|key| format!("{}/logos/{key}", origin.trim_end_matches('/'))),
                 contact_phone: None,
                 contact_email: None,
                 contact_address: None,
@@ -366,9 +337,8 @@ async fn create_school(
     body: Bytes,
 ) -> Result<Response, Box<Problem>> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let Some(console) = begin_console(&mut conn, &session.token.hash(), session.request_id)
-        .await
-        .map_err(|e| session.internal(e))?
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
         return Err(refused(&session, &conn).await.into());
     };
@@ -402,8 +372,7 @@ async fn create_school(
             id: uuid_v7(now_ms),
             token_hash: token.hash(),
             expires_at: domain::auth::invitation_expires_at(
-                chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0))
-                    .unwrap_or_default(),
+                chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default(),
             ),
         },
     };
@@ -449,14 +418,8 @@ async fn create_school(
     );
     drop(conn);
     let failed = first.invitation_id == school.invitation.id
-        && crate::jobs::submit_invitation(&db, &services.invitations, message, now_ms)
-            .await
-            .is_err();
-    Ok(crate::web::see_other(&format!(
-        "/ops/schools/{}{}",
-        school.id,
-        if failed { "?mail=failed" } else { "" }
-    )))
+        && crate::jobs::submit_invitation(&db, &services.invitations, message, now_ms).await.is_err();
+    Ok(crate::web::see_other(&format!("/ops/schools/{}{}", school.id, if failed { "?mail=failed" } else { "" })))
 }
 
 async fn resend_first(
@@ -490,19 +453,14 @@ async fn resend_first(
         }
     };
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let Some(console) = begin_console(&mut conn, &session.token.hash(), session.request_id)
-        .await
-        .map_err(|e| session.internal(e))?
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
         return Err(refused(&session, &conn).await.into());
     };
-    let found = schools(&console.tx, Some(id))
-        .await
-        .map_err(|e| session.internal(e))?;
+    let found = schools(&console.tx, Some(id)).await.map_err(|e| session.internal(e))?;
     console.commit().await.map_err(|e| session.internal(e))?;
-    let school = found
-        .first()
-        .ok_or_else(|| session.problem(ProblemCode::NotFound))?;
+    let school = found.first().ok_or_else(|| session.problem(ProblemCode::NotFound))?;
     let mut first = db::operator::first_invitation(&*conn, &session.token.hash(), id)
         .await
         .map_err(|e| session.internal(e))?
@@ -518,18 +476,10 @@ async fn resend_first(
         id: uuid_v7(now_ms),
         token_hash: token.hash(),
         expires_at: domain::auth::invitation_expires_at(
-            chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0))
-                .unwrap_or_default(),
+            chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default(),
         ),
     };
-    match db::operator::resend_first_invitation(
-        &*conn,
-        &session.token.hash(),
-        id,
-        email.as_deref(),
-        &invitation,
-    )
-    .await
+    match db::operator::resend_first_invitation(&*conn, &session.token.hash(), id, email.as_deref(), &invitation).await
     {
         Ok(email) => first.email = email,
         Err(db::Error::Postgres(ref e)) if e.code().is_some_and(|c| c.code() == "42501") => {
@@ -551,23 +501,11 @@ async fn resend_first(
         Err(error) => return Err(session.internal(error).into()),
     }
     first.invitation_id = invitation.id;
-    let message = first_message(
-        id,
-        &first,
-        identity,
-        &token,
-        &services.settings.app_origin,
-        &school.slug,
-        now_ms,
-    );
+    let message =
+        first_message(id, &first, identity, &token, &services.settings.app_origin, &school.slug, now_ms);
     drop(conn);
-    let failed = crate::jobs::submit_invitation(&db, &services.invitations, message, now_ms)
-        .await
-        .is_err();
-    Ok(crate::web::see_other(&format!(
-        "/ops/schools/{id}{}",
-        if failed { "?mail=failed" } else { "" }
-    )))
+    let failed = crate::jobs::submit_invitation(&db, &services.invitations, message, now_ms).await.is_err();
+    Ok(crate::web::see_other(&format!("/ops/schools/{id}{}", if failed { "?mail=failed" } else { "" })))
 }
 
 fn utc(at: chrono::DateTime<chrono::Utc>, tr: Translator) -> String {
@@ -588,20 +526,14 @@ async fn refused(session: &Session, client: &db::tokio_postgres::Client) -> Prob
     }
 }
 
-async fn schools_page(
-    session: Session,
-    Extension(db): Extension<Db>,
-) -> Result<Response, Box<Problem>> {
+async fn schools_page(session: Session, Extension(db): Extension<Db>) -> Result<Response, Box<Problem>> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let Some(console) = begin_console(&mut conn, &session.token.hash(), session.request_id)
-        .await
-        .map_err(|e| session.internal(e))?
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
         return Err(refused(&session, &conn).await.into());
     };
-    let list = schools(&console.tx, None)
-        .await
-        .map_err(|e| session.internal(e))?;
+    let list = schools(&console.tx, None).await.map_err(|e| session.internal(e))?;
     console.commit().await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
@@ -609,13 +541,9 @@ async fn schools_page(
         .iter()
         .map(|s| {
             let (chip_kind, chip_label) = match s.support_grant_ends_at {
-                Some(ends) => (
-                    "present".to_string(),
-                    tr.t_args(
-                        "ops-support-active",
-                        &Args::new().str("time", utc(ends, tr)),
-                    ),
-                ),
+                Some(ends) => {
+                    ("present".to_string(), tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))))
+                }
                 None => (String::new(), String::new()),
             };
             SchoolRow {
@@ -638,18 +566,11 @@ async fn schools_page(
         empty_text: tr.t("ops-schools-empty"),
         schools: rows,
     });
-    Ok(no_store(render(
-        StatusCode::OK,
-        &page,
-        &axum::http::HeaderMap::new(),
-    )?))
+    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }
 
 fn school_id(session: &Session, params: &HashMap<String, String>) -> Result<Uuid, Box<Problem>> {
-    params
-        .get("school_id")
-        .and_then(|p| Uuid::parse_str(p).ok())
-        .ok_or_else(|| Box::new(session.problem(ProblemCode::NotFound)))
+    params.get("school_id").and_then(|p| Uuid::parse_str(p).ok())    .ok_or_else(|| Box::new(session.problem(ProblemCode::NotFound)))
 }
 
 async fn school_page(
@@ -659,20 +580,8 @@ async fn school_page(
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Box<Problem>> {
     let id = school_id(&session, &params)?;
-    let problem = query
-        .get("mail")
-        .filter(|v| *v == "failed")
-        .map(|_| session.translator.t("ops-first-send-failed"));
-    render_school(
-        &session,
-        &db,
-        id,
-        String::new(),
-        String::new(),
-        problem,
-        StatusCode::OK,
-    )
-    .await
+    let problem = query.get("mail").filter(|v| *v == "failed").map(|_| session.translator.t("ops-first-send-failed"));
+    render_school(&session, &db, id, String::new(), String::new(), problem, StatusCode::OK).await
 }
 
 async fn render_school(
@@ -685,34 +594,21 @@ async fn render_school(
     status: StatusCode,
 ) -> Result<Response, Box<Problem>> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let Some(console) = begin_console(&mut conn, &session.token.hash(), session.request_id)
-        .await
-        .map_err(|e| session.internal(e))?
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
         return Err(refused(session, &conn).await.into());
     };
-    let found = schools(&console.tx, Some(id))
-        .await
-        .map_err(|e| session.internal(e))?;
+    let found = schools(&console.tx, Some(id)).await.map_err(|e| session.internal(e))?;
     console.commit().await.map_err(|e| session.internal(e))?;
-    let school = found
-        .first()
-        .ok_or_else(|| session.problem(ProblemCode::NotFound))?;
-    let invitation = db::operator::first_invitation(&*conn, &session.token.hash(), id)
-        .await
-        .map_err(|e| session.internal(e))?;
+    let school = found.first().ok_or_else(|| session.problem(ProblemCode::NotFound))?;
+    let invitation =
+        db::operator::first_invitation(&*conn, &session.token.hash(), id).await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
-    let detail = |label: &str, value: String, ltr: bool| Detail {
-        label: tr.t(label),
-        value,
-        ltr,
-    };
+    let detail = |label: &str, value: String, ltr: bool| Detail { label: tr.t(label), value, ltr };
     let support = match school.support_grant_ends_at {
-        Some(ends) => tr.t_args(
-            "ops-support-active",
-            &Args::new().str("time", utc(ends, tr)),
-        ),
+        Some(ends) => tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))),
         None => tr.t("ops-support-none"),
     };
     let invitation_details = invitation
@@ -748,11 +644,7 @@ async fn render_school(
         invitation: invitation, invitation_details: invitation_details, resend_action: format!("/ops/schools/{id}/invite"),
         corrected_email: corrected_email, email_error: email_error, problem: problem,
     });
-    Ok(no_store(render(
-        status,
-        &page,
-        &axum::http::HeaderMap::new(),
-    )?))
+    Ok(no_store(render(status, &page, &axum::http::HeaderMap::new())?))
 }
 
 async fn people_page(
@@ -765,10 +657,9 @@ async fn people_page(
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
     // One call: one `support.access` audit event for this request. Refused (and not audited) without a
     // grant in force.
-    let Some(access) =
-        begin_school_access(&mut conn, &session.token.hash(), id, session.request_id)
-            .await
-            .map_err(|e| session.internal(e))?
+    let Some(access) = begin_school_access(&mut conn, &session.token.hash(), id, session.request_id)
+        .await
+        .map_err(|e| session.internal(e))?
     else {
         return Err(refused(&session, &conn).await.into());
     };
@@ -779,41 +670,25 @@ async fn people_page(
         .transpose()
         .map_err(|_| session.problem(ProblemCode::ValidationFailed))?
         .map_or(0, i64::from);
-    let page = PeopleQuery {
-        limit: LIMIT,
-        offset,
-        ..PeopleQuery::default()
-    };
-    let (people, facets) = list_people_with_facets(&access.tx, &page)
-        .await
-        .map_err(|e| session.internal(e))?;
+    let page = PeopleQuery { limit: LIMIT, offset, ..PeopleQuery::default() };
+    let (people, facets) = list_people_with_facets(&access.tx, &page).await.map_err(|e| session.internal(e))?;
     let (purpose, ends_at) = (access.purpose.clone(), access.ends_at);
     access.commit().await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
     if offset > 0 && people.is_empty() {
         let last = (facets.all.saturating_sub(1) / LIMIT) * LIMIT;
-        return Ok(no_store(crate::web::see_other(&format!(
-            "/ops/schools/{id}/people?offset={last}"
-        ))));
+        return Ok(no_store(crate::web::see_other(&format!("/ops/schools/{id}/people?offset={last}"))));
     }
     let count = tr.t_args(
         "ops-people-range",
-        &Args::new()
-            .num("first", offset + 1)
-            .num("last", offset + people.len() as i64)
-            .num("total", facets.all),
+        &Args::new().num("first", offset + 1).num("last", offset + people.len() as i64).num("total", facets.all),
     );
     let rows = people
         .iter()
         .map(|p| PersonRow {
             name: display_name(p.name_ar.as_deref(), p.name_latin.as_deref()),
-            roles: p
-                .memberships
-                .iter()
-                .map(|m| tr.t(m.role.message_key()))
-                .collect::<Vec<_>>()
-                .join("، "),
+            roles: p.memberships.iter().map(|m| tr.t(m.role.message_key())).collect::<Vec<_>>().join("، "),
         })
         .collect();
     let page = build!(PeoplePage, shell(&session, "schools", tr.t("ops-people-title")), {
@@ -829,11 +704,7 @@ async fn people_page(
         previous: (offset > 0).then(|| (offset - LIMIT).max(0)),
         next: (offset + LIMIT < facets.all).then_some(offset + LIMIT),
     });
-    Ok(no_store(render(
-        StatusCode::OK,
-        &page,
-        &axum::http::HeaderMap::new(),
-    )?))
+    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }
 
 async fn usage_page(
@@ -842,24 +713,17 @@ async fn usage_page(
     Extension(db): Extension<Db>,
 ) -> Result<Response, Box<Problem>> {
     let today: NaiveDate = quota_date((config.now_ms)());
-    let from = today
-        .checked_sub_days(Days::new(WINDOW_DAYS as u64))
-        .unwrap_or(today);
+    let from = today.checked_sub_days(Days::new(WINDOW_DAYS as u64)).unwrap_or(today);
     let to = today.checked_add_days(Days::new(1)).unwrap_or(today);
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let Some(console) = begin_console(&mut conn, &session.token.hash(), session.request_id)
-        .await
-        .map_err(|e| session.internal(e))?
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
         return Err(refused(&session, &conn).await.into());
     };
-    let figures = db::usage::usage_summary(&console.tx, from, to)
-        .await
-        .map_err(|e| session.internal(e))?;
+    let figures = db::usage::usage_summary(&console.tx, from, to).await.map_err(|e| session.internal(e))?;
     #[cfg(feature = "demo")]
-    let demo_counts = db::demo::counts(&console.tx, from, to)
-        .await
-        .map_err(|e| session.internal(e))?;
+    let demo_counts = db::demo::counts(&console.tx, from, to).await.map_err(|e| session.internal(e))?;
     console.commit().await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
@@ -875,9 +739,7 @@ async fn usage_page(
         .map(|g| {
             tr.t_args(
                 "ops-usage-alert-banner",
-                &Args::new()
-                    .str("metric", tr.t(metric_key(g.metric)))
-                    .str("percent", num(g.percent)),
+                &Args::new().str("metric", tr.t(metric_key(g.metric))).str("percent", num(g.percent)),
             )
         })
         .collect();
@@ -888,22 +750,10 @@ async fn usage_page(
                 Some((day, value)) => (
                     localise_digits(&day.to_string(), tr.digits),
                     num(value),
-                    tr.t_args(
-                        "ops-usage-percent",
-                        &Args::new().str("percent", num(g.percent)),
-                    ),
-                    tr.t(if g.alert {
-                        "ops-usage-alert"
-                    } else {
-                        "ops-usage-ok"
-                    }),
+                    tr.t_args("ops-usage-percent", &Args::new().str("percent", num(g.percent))),
+                    tr.t(if g.alert { "ops-usage-alert" } else { "ops-usage-ok" }),
                 ),
-                None => (
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    tr.t("ops-usage-none"),
-                ),
+                None => (String::new(), String::new(), String::new(), tr.t("ops-usage-none")),
             };
             TableRow {
                 cells: vec![
@@ -918,10 +768,7 @@ async fn usage_page(
             }
         })
         .collect();
-    let column = |key: &str| Column {
-        label: tr.t(key),
-        ..Column::default()
-    };
+    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
     let page = build!(UsagePage, shell(&session, "usage", tr.t("ops-usage-title")), {
         intro: tr.t("ops-usage-intro"),
         alerts: alerts,
@@ -938,11 +785,7 @@ async fn usage_page(
         empty_text: tr.t("ops-usage-none"),
         demo: demo,
     });
-    Ok(no_store(render(
-        StatusCode::OK,
-        &page,
-        &axum::http::HeaderMap::new(),
-    )?))
+    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }
 
 /// The demo's anonymous counts as the operator reads them: how many copies are alive now, and the
@@ -966,10 +809,7 @@ fn demo_usage(tr: Translator, counts: &[db::demo::DailyCount]) -> DemoUsage {
             ..TableRow::default()
         })
         .collect();
-    let column = |key: &str| Column {
-        label: tr.t(key),
-        ..Column::default()
-    };
+    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
     DemoUsage {
         title: tr.t("ops-demo-title"),
         live: tr.t_args("ops-demo-live", &Args::new().str("count", num(live))),
@@ -987,16 +827,8 @@ fn demo_usage(tr: Translator, counts: &[db::demo::DailyCount]) -> DemoUsage {
 }
 
 /// Ends this session; the cookie is cleared whether or not it was still live.
-async fn sign_out(
-    session: Session,
-    Extension(db): Extension<Db>,
-) -> Result<Response, Box<Problem>> {
+async fn sign_out(session: Session, Extension(db): Extension<Db>) -> Result<Response, Box<Problem>> {
     let conn = db.lease().await.map_err(|e| session.internal(e))?;
-    db::auth::sign_out(&*conn, &session.token.hash())
-        .await
-        .map_err(|e| session.internal(e))?;
-    Ok(no_store(see_other_with_cookie(
-        "/sign-in",
-        &clear_session_cookie(),
-    )))
+    db::auth::sign_out(&*conn, &session.token.hash()).await.map_err(|e| session.internal(e))?;
+    Ok(no_store(see_other_with_cookie("/sign-in", &clear_session_cookie())))
 }

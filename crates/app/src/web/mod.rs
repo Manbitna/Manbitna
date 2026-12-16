@@ -18,8 +18,8 @@ use crate::Config;
 use crate::http::{Problem, ProblemCode, Surface, translator_for};
 
 pub mod account;
-pub mod admin;
 pub mod areas;
+pub mod admin;
 pub mod attendance_ui;
 pub mod auth;
 pub mod context;
@@ -27,14 +27,14 @@ mod directory_print;
 pub mod family;
 pub mod finance;
 pub mod home;
+pub mod search;
 pub mod inbox;
 mod install;
 pub mod invitations;
-pub mod logos;
 pub mod office;
-pub mod ops;
 pub mod progress;
-pub mod search;
+pub mod ops;
+pub mod logos;
 pub mod students;
 pub mod subject_week;
 pub mod teacher;
@@ -73,11 +73,7 @@ pub fn problem(code: ProblemCode, headers: &HeaderMap) -> Problem {
 }
 
 /// Renders a page with a status. A template failure is a server error and says nothing of the cause.
-pub fn render<T: Template>(
-    status: StatusCode,
-    page: &T,
-    headers: &HeaderMap,
-) -> Result<Response, Problem> {
+pub fn render<T: Template>(status: StatusCode, page: &T, headers: &HeaderMap) -> Result<Response, Problem> {
     let html = page
         .render()
         .map_err(|_| problem(ProblemCode::Internal, headers))?;
@@ -126,39 +122,18 @@ pub fn client_key(headers: &HeaderMap) -> String {
 
 /// Store browser/OS families only; versions and device identifiers are not needed to recognize a session.
 pub fn device_label(headers: &HeaderMap) -> String {
-    browser_label(
-        headers
-            .get(header::USER_AGENT)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or(""),
-    )
+    browser_label(headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or(""))
 }
 
 pub(crate) fn browser_label(ua: &str) -> String {
     let browser = [
-        ("Edg", "Edge"),
-        ("Firefox", "Firefox"),
-        ("FxiOS", "Firefox"),
-        ("Chrome", "Chrome"),
-        ("CriOS", "Chrome"),
-        ("Safari", "Safari"),
-    ]
-    .into_iter()
-    .find(|(token, _)| ua.contains(token))
-    .map(|(_, label)| label);
+        ("Edg", "Edge"), ("Firefox", "Firefox"), ("FxiOS", "Firefox"), ("Chrome", "Chrome"),
+        ("CriOS", "Chrome"), ("Safari", "Safari"),
+    ].into_iter().find(|(token, _)| ua.contains(token)).map(|(_, label)| label);
     let os = [
-        ("Android", "Android"),
-        ("iPhone", "iOS"),
-        ("iPad", "iPadOS"),
-        ("Mac", "macOS"),
-        ("macOS", "macOS"),
-        ("iOS", "iOS"),
-        ("Windows", "Windows"),
-        ("Linux", "Linux"),
-    ]
-    .into_iter()
-    .find(|(token, _)| ua.contains(token))
-    .map(|(_, label)| label);
+        ("Android", "Android"), ("iPhone", "iOS"), ("iPad", "iPadOS"),
+        ("Mac", "macOS"), ("macOS", "macOS"), ("iOS", "iOS"), ("Windows", "Windows"), ("Linux", "Linux"),
+    ].into_iter().find(|(token, _)| ua.contains(token)).map(|(_, label)| label);
     match (browser, os) {
         (Some(b), Some(o)) => format!("{b} · {o}"),
         (Some(b), None) => b.into(),
@@ -174,10 +149,7 @@ mod tests {
     fn the_client_key_prefers_cloudflare_then_forwarded_for() {
         let mut h = HeaderMap::new();
         assert_eq!(client_key(&h), "unknown");
-        h.insert(
-            "x-forwarded-for",
-            HeaderValue::from_static("203.0.113.9, 10.0.0.1"),
-        );
+        h.insert("x-forwarded-for", HeaderValue::from_static("203.0.113.9, 10.0.0.1"));
         assert_eq!(client_key(&h), "203.0.113.9");
         h.insert("cf-connecting-ip", HeaderValue::from_static("198.51.100.7"));
         assert_eq!(client_key(&h), "198.51.100.7");
@@ -187,15 +159,9 @@ mod tests {
     fn the_device_label_is_short_and_has_a_default() {
         let mut h = HeaderMap::new();
         assert_eq!(device_label(&h), "web");
-        h.insert(
-            header::USER_AGENT,
-            HeaderValue::from_static("Mozilla/5.0 (X11; Linux x86_64) Chrome/130"),
-        );
+        h.insert(header::USER_AGENT, HeaderValue::from_static("Mozilla/5.0 (X11; Linux x86_64) Chrome/130"));
         assert_eq!(device_label(&h), "Chrome · Linux");
-        h.insert(
-            header::USER_AGENT,
-            HeaderValue::from_str(&"a".repeat(300)).unwrap(),
-        );
+        h.insert(header::USER_AGENT, HeaderValue::from_str(&"a".repeat(300)).unwrap());
         assert_eq!(device_label(&h), "web");
     }
 }

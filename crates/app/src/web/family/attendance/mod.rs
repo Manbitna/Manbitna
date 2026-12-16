@@ -16,27 +16,22 @@ use domain::{Action, Resource, Role};
 use i18n::Translator;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::school_host::school_path;
 use crate::ui::HeaderAction;
-use crate::web::attendance_ui::{
-    allow_action, mark_label, now_utc, private_no_store, school_today,
-};
-use crate::web::render;
+use crate::web::attendance_ui::{allow_action, mark_label, now_utc, private_no_store, school_today};
 use crate::web::students::common::{chrome, home_path};
+use crate::web::render;
 
 /// The routes of the family's attendance pages, mounted by [`super::routes`].
 pub fn routes() -> Router<Config> {
     Router::new()
-        .route(
-            "/s/{slug}/{role}/child/{studentId}/attendance",
-            get(child_attendance),
-        )
+        .route("/s/{slug}/{role}/child/{studentId}/attendance", get(child_attendance))
         .route("/s/{slug}/{role}/attendance", get(my_attendance))
 }
 
@@ -88,9 +83,7 @@ async fn render_family(
             group_label: e.group_label.clone(),
             date_label: fmt.date(e.register_date),
             time_label: match (e.start_time, e.end_time) {
-                (Some(s), Some(en)) => {
-                    fmt.digits(&format!("{}-{}", s.format("%H:%M"), en.format("%H:%M")))
-                }
+                (Some(s), Some(en)) => fmt.digits(&format!("{}-{}", s.format("%H:%M"), en.format("%H:%M"))),
                 _ => String::new(),
             },
             mark_label: mark_label(&tr, &view.labels, e.mark),
@@ -127,32 +120,13 @@ async fn child_attendance(
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
     if req.actor.role != Role::Guardian
-        || !allow_action(
-            &req,
-            Action::ViewChildAttendance,
-            &Resource::Student {
-                school_id: req.actor.school_id,
-                student_id,
-            },
-            today,
-        )
-        .await
+        || !allow_action(&req, Action::ViewChildAttendance, &Resource::Student { school_id: req.actor.school_id, student_id }, today).await
     {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let from = query
-        .get("from")
-        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
-        .unwrap_or_else(|| today - Duration::days(30));
-    let to = query
-        .get("to")
-        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
-        .filter(|t| *t > from)
-        .unwrap_or_else(|| today + Duration::days(1));
-    let back = school_path(
-        &req.actor.school.slug,
-        format_args!("/guardian/child/{student_id}"),
-    );
+    let from = query.get("from").and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()).unwrap_or_else(|| today - Duration::days(30));
+    let to = query.get("to").and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()).filter(|t| *t > from).unwrap_or_else(|| today + Duration::days(1));
+    let back = school_path(&req.actor.school.slug, format_args!("/guardian/child/{student_id}"));
     render_family(&req, &auth, student_id, from, to, back, &headers).await
 }
 
@@ -175,15 +149,8 @@ async fn my_attendance(
     else {
         return Err(auth.problem(ProblemCode::Forbidden));
     };
-    let from = query
-        .get("from")
-        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
-        .unwrap_or_else(|| today - Duration::days(30));
-    let to = query
-        .get("to")
-        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
-        .filter(|t| *t > from)
-        .unwrap_or_else(|| today + Duration::days(1));
+    let from = query.get("from").and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()).unwrap_or_else(|| today - Duration::days(30));
+    let to = query.get("to").and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()).filter(|t| *t > from).unwrap_or_else(|| today + Duration::days(1));
     let back = home_path(&req.actor);
     render_family(&req, &auth, student_id, from, to, back, &headers).await
 }

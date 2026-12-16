@@ -120,10 +120,7 @@ pub const FAMILY: [Name; 44] = [
 
 /// "given family" in Arabic and in Latin.
 pub fn full(given: Name, family: Name) -> (String, String) {
-    (
-        format!("{} {}", given.0, family.0),
-        format!("{} {}", given.1, family.1),
-    )
+    (format!("{} {}", given.0, family.0), format!("{} {}", given.1, family.1))
 }
 
 #[cfg(test)]
@@ -137,10 +134,7 @@ mod tests {
             arabic.sort();
             arabic.dedup();
             assert_eq!(arabic.len(), list.len());
-            assert!(
-                list.iter()
-                    .all(|n| !n.0.is_empty() && n.1.chars().all(|c| c.is_ascii_alphabetic()))
-            );
+            assert!(list.iter().all(|n| !n.0.is_empty() && n.1.chars().all(|c| c.is_ascii_alphabetic())));
         }
     }
 }

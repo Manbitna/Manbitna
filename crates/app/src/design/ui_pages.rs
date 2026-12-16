@@ -81,27 +81,21 @@ fn pupil(id: &'static str, name: &'static str, mark: &'static str, disabled: boo
 }
 
 fn nav_items(current: usize) -> Vec<NavItem> {
-    let item =
-        |i: usize, label: &str, href: &str, icon: &str, badge: &str, badge_label: &str| NavItem {
+    let item = |i: usize, label: &str, href: &str, icon: &str, badge: &str, badge_label: &str| {
+        NavItem {
             label: s(label),
             href: s(href),
             icon: s(icon),
             badge: s(badge),
             badge_label: s(badge_label),
             current: i == current,
-        };
+        }
+    };
     vec![
         item(0, "اليوم", "#today", "house", "", ""),
         item(1, "الحضور", "#register", "clipboard-check", "", ""),
         item(2, "الإشعارات", "#notices", "bell", "", ""),
-        item(
-            3,
-            "الرسائل",
-            "#messages",
-            "message-circle",
-            &badge_text(3),
-            "الرسائل، 3 غير مقروءة",
-        ),
+        item(3, "الرسائل", "#messages", "message-circle", &badge_text(3), "الرسائل، 3 غير مقروءة"),
         item(4, "حسابي", "#account", "user", "", ""),
     ]
 }
@@ -189,13 +183,9 @@ fn table_columns(sort: &str) -> Vec<Column> {
 }
 
 fn table_rows() -> Vec<TableRow> {
-    let cell = |t: &str, ltr: bool| Cell {
-        text: s(t),
-        ltr,
-        ..Cell::default()
-    };
-    let row =
-        |id: &str, name: &str, group: &str, balance: &str, note: &str, selected: bool| TableRow {
+    let cell = |t: &str, ltr: bool| Cell { text: s(t), ltr, ..Cell::default() };
+    let row = |id: &str, name: &str, group: &str, balance: &str, note: &str, selected: bool| {
+        TableRow {
             cells: vec![
                 cell(id, true),
                 cell(name, false),
@@ -206,28 +196,15 @@ fn table_rows() -> Vec<TableRow> {
             selected,
             select_label: format!("تحديد {name}"),
             ..TableRow::default()
-        };
+        }
+    };
     vec![
         row("S-2041", "أمين بن علي", "الصف الأول أ", "12 500", "", false),
         row("S-2042", "ليلى مرابط", "الصف الأول أ", "0", "مدفوع", true),
-        row(
-            "S-2043",
-            "يوسف حداد",
-            "الصف الثاني ب",
-            "27 000",
-            "قسط متأخر",
-            false,
-        ),
+        row("S-2043", "يوسف حداد", "الصف الثاني ب", "27 000", "قسط متأخر", false),
         row("S-2044", "مريم قاسمي", "الصف الثاني ب", "6 250", "", false),
         row("S-2045", "إبراهيم بوعلام", "الصف الثالث أ", "0", "", false),
-        row(
-            "S-2046",
-            "نور الهدى سعدي",
-            "الصف الثالث أ",
-            "18 900",
-            "",
-            false,
-        ),
+        row("S-2046", "نور الهدى سعدي", "الصف الثالث أ", "18 900", "", false),
     ]
 }
 
@@ -264,11 +241,7 @@ fn notice_items() -> Vec<NoticeItem> {
             important: true,
             pinned: true,
             classes: vec![s("الصف الأول أ")],
-            ..base(
-                "إدارة المدرسة",
-                "تعديل موعد اجتماع أولياء الأمور",
-                "قبل ساعة",
-            )
+            ..base("إدارة المدرسة", "تعديل موعد اجتماع أولياء الأمور", "قبل ساعة")
         },
         NoticeItem {
             unread: true,
@@ -285,9 +258,7 @@ fn notice_detail(state: &str) -> NoticeDetail {
         title: s("تعديل موعد اجتماع أولياء الأمور"),
         time: s("اليوم 09:15"),
         body: vec![
-            s(
-                "السلام عليكم ورحمة الله وبركاته. نعلمكم أنّ اجتماع أولياء الأمور المقرّر يوم الخميس قد أُجِّل إلى يوم السبت في الساعة العاشرة صباحًا بقاعة المدرسة.",
-            ),
+            s("السلام عليكم ورحمة الله وبركاته. نعلمكم أنّ اجتماع أولياء الأمور المقرّر يوم الخميس قد أُجِّل إلى يوم السبت في الساعة العاشرة صباحًا بقاعة المدرسة."),
             s("نرجو من الأولياء تأكيد الاطّلاع على هذا الإشعار."),
         ],
         ack_requested: true,
@@ -369,17 +340,9 @@ fn receipt(f: &ReceiptFacts) -> DocumentData {
         value,
         ltr: is_ltr,
     };
-    let cell = |t: String, is_ltr: bool| Cell {
-        text: t,
-        ltr: is_ltr,
-        ..Cell::default()
-    };
+    let cell = |t: String, is_ltr: bool| Cell { text: t, ltr: is_ltr, ..Cell::default() };
     let row = |item: &str, period: String, value: i64| TableRow {
-        cells: vec![
-            cell(s(item), false),
-            cell(period, false),
-            cell(amount(value), true),
-        ],
+        cells: vec![cell(s(item), false), cell(period, false), cell(amount(value), true)],
         ..TableRow::default()
     };
     let col = |label: &str, numeric: bool| Column {
@@ -393,11 +356,7 @@ fn receipt(f: &ReceiptFacts) -> DocumentData {
         title: s("إيصال دفع"),
         number_label: s("رقم الإيصال"),
         number: ltr(f.number),
-        reprint: if f.reprint {
-            s("نسخة")
-        } else {
-            String::new()
-        },
+        reprint: if f.reprint { s("نسخة") } else { String::new() },
         details: vec![
             d("التلميذ", s(f.pupil), false),
             d("الفوج", s(f.group), false),
@@ -405,17 +364,9 @@ fn receipt(f: &ReceiptFacts) -> DocumentData {
             d("طريقة الدفع", s("نقدًا"), false),
         ],
         table_caption: s("بنود الإيصال"),
-        columns: vec![
-            col("البند", false),
-            col("الفترة", false),
-            col("المبلغ (دج)", true),
-        ],
+        columns: vec![col("البند", false), col("الفترة", false), col("المبلغ (دج)", true)],
         rows: vec![
-            row(
-                "رسوم التمدرس · القسط الأول",
-                n("سبتمبر – نوفمبر 2026"),
-                12_500,
-            ),
+            row("رسوم التمدرس · القسط الأول", n("سبتمبر – نوفمبر 2026"), 12_500),
             row("النقل المدرسي", n("سبتمبر – نوفمبر 2026"), 3_000),
         ],
         totals: vec![
@@ -430,10 +381,7 @@ fn receipt(f: &ReceiptFacts) -> DocumentData {
                 grand: true,
             },
         ],
-        contact: vec![
-            d("الهاتف", ltr(f.phone), true),
-            d("البريد", s(f.email), true),
-        ],
+        contact: vec![d("الهاتف", ltr(f.phone), true), d("البريد", s(f.email), true)],
         endorsement: s("صدر عن مَنبِتنا"),
         ..DocumentData::default()
     }
@@ -553,16 +501,8 @@ async fn navigation(State(c): State<Config>, Query(q): Q) -> Response {
             sw: switches_view("/design/components/navigation", &sw),
             items: nav_items(3),
             groups: vec![
-                crate::nav::NavGroup {
-                    label: String::new(),
-                    items: nav_items(3)[..2].to_vec(),
-                    ..Default::default()
-                },
-                crate::nav::NavGroup {
-                    label: s("اليوم والتخطيط"),
-                    items: nav_items(3)[2..].to_vec(),
-                    ..Default::default()
-                },
+                crate::nav::NavGroup { label: String::new(), items: nav_items(3)[..2].to_vec(), ..Default::default() },
+                crate::nav::NavGroup { label: s("اليوم والتخطيط"), items: nav_items(3)[2..].to_vec(), ..Default::default() },
             ],
             switcher: switcher(),
             tabs: tabs(),
@@ -665,66 +605,30 @@ fn stat(value: &str, label: &str, kind: &str) -> Stat {
 }
 
 fn style_rows() -> Vec<TableRow> {
-    let row =
-        |id: &str, name: &str, group: &str, guardian: &str, kind: &str, word: &str| TableRow {
-            cells: vec![
-                Cell::ltr_text(id),
-                Cell {
-                    text: s(name),
-                    href: s("#student"),
-                    ..Cell::default()
-                },
-                Cell::plain(group),
-                Cell::plain(guardian),
-                Cell {
-                    chip_kind: s(kind),
-                    chip_label: s(word),
-                    ..Cell::default()
-                },
-            ],
-            ..TableRow::default()
-        };
+    let row = |id: &str, name: &str, group: &str, guardian: &str, kind: &str, word: &str| TableRow {
+        cells: vec![
+            Cell::ltr_text(id),
+            Cell {
+                text: s(name),
+                href: s("#student"),
+                ..Cell::default()
+            },
+            Cell::plain(group),
+            Cell::plain(guardian),
+            Cell {
+                chip_kind: s(kind),
+                chip_label: s(word),
+                ..Cell::default()
+            },
+        ],
+        ..TableRow::default()
+    };
     vec![
-        row(
-            "S-2041",
-            "أمين بن علي",
-            "الأول أ",
-            "علي بن علي",
-            "present",
-            "حاضر",
-        ),
-        row(
-            "S-2042",
-            "ليلى مرابط",
-            "الأول أ",
-            "سعاد مرابط",
-            "absent",
-            "غائب",
-        ),
-        row(
-            "S-2043",
-            "يوسف حداد",
-            "الثاني ب",
-            "كريم حداد",
-            "late",
-            "متأخر",
-        ),
-        row(
-            "S-2044",
-            "مريم قاسمي",
-            "الثاني ب",
-            "نادية قاسمي",
-            "excused",
-            "بعذر",
-        ),
-        row(
-            "S-2045",
-            "إبراهيم بوعلام",
-            "الثالث أ",
-            "رشيد بوعلام",
-            "unmarked",
-            "لم يُسجَّل",
-        ),
+        row("S-2041", "أمين بن علي", "الأول أ", "علي بن علي", "present", "حاضر"),
+        row("S-2042", "ليلى مرابط", "الأول أ", "سعاد مرابط", "absent", "غائب"),
+        row("S-2043", "يوسف حداد", "الثاني ب", "كريم حداد", "late", "متأخر"),
+        row("S-2044", "مريم قاسمي", "الثاني ب", "نادية قاسمي", "excused", "بعذر"),
+        row("S-2045", "إبراهيم بوعلام", "الثالث أ", "رشيد بوعلام", "unmarked", "لم يُسجَّل"),
     ]
 }
 

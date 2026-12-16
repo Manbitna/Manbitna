@@ -243,24 +243,13 @@ fn render_email(
         name_ar: target.school_name_ar.clone(),
         name_latin: target.school_name_latin.clone(),
         palette_id: target.palette_id.clone(),
-        logo_url: target
-            .logo_object_key
-            .as_ref()
-            .map(|key| format!("{}/logos/{key}", origin.trim_end_matches('/'))),
+        logo_url: target.logo_object_key.as_ref().map(|key| format!("{}/logos/{key}", origin.trim_end_matches('/'))),
         contact_phone: None,
         contact_email: None,
         contact_address: None,
     };
-    crate::mail::render_inbox_alert(
-        address,
-        &school,
-        title,
-        prompt,
-        tr,
-        url,
-        format!("inbox/{}", target.dispatch_id),
-    )
-    .map_err(|_| JobError("inbox email rendering failed".into()))
+    crate::mail::render_inbox_alert(address, &school, title, prompt, tr, url, format!("inbox/{}", target.dispatch_id))
+        .map_err(|_| JobError("inbox email rendering failed".into()))
 }
 
 async fn deliver(
@@ -500,10 +489,7 @@ pub fn link_auth(
         Auth {
             token,
             target: Target::Membership(membership),
-            school_host: parts
-                .extensions
-                .get::<crate::school_host::SchoolHost>()
-                .cloned(),
+            school_host: parts.extensions.get::<crate::school_host::SchoolHost>().cloned(),
             request_id: parts
                 .extensions
                 .get::<RequestId>()

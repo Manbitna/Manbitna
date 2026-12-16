@@ -27,8 +27,8 @@ pub mod admin;
 pub mod attendance;
 pub mod auth;
 pub mod calendar;
-pub mod changes;
 pub mod check_in;
+pub mod changes;
 pub mod context;
 pub mod cover;
 pub mod family;
@@ -72,10 +72,9 @@ pub fn routes() -> Router<Config> {
 /// A JSON answer.
 pub fn reply(status: StatusCode, body: &Value) -> Response {
     let mut response = (status, body.to_string()).into_response();
-    response.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
+    response
+        .headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
     response
         .headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -97,19 +96,13 @@ pub fn validation(headers: &axum::http::HeaderMap, errors: &[(&str, String)]) ->
 }
 
 /// Reads a JSON body; anything unreadable is `validation_failed` (422), never a 500.
-pub fn read_json<T: DeserializeOwned>(
-    headers: &axum::http::HeaderMap,
-    body: &[u8],
-) -> Result<T, Problem> {
+pub fn read_json<T: DeserializeOwned>(headers: &axum::http::HeaderMap, body: &[u8]) -> Result<T, Problem> {
     serde_json::from_slice(body).map_err(|_| problem(ProblemCode::ValidationFailed, headers))
 }
 
 /// The palette object of openapi `Palette`, resolved for both modes. An unknown id falls back to ink.
 pub fn palette_json(id: &str) -> Value {
-    let p = design::PALETTES
-        .iter()
-        .find(|p| p.id == id)
-        .unwrap_or(&design::INK);
+    let p = design::PALETTES.iter().find(|p| p.id == id).unwrap_or(&design::INK);
     let colours = |c: &design::Colours| {
         json!({
             "main": c.main, "main_pressed": c.main_pressed, "main_tint": c.main_tint,

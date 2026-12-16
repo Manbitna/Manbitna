@@ -59,11 +59,7 @@ fn balance_of(r: &tokio_postgres::Row) -> Balance {
 }
 
 /// The charges the caller may read on `on`, narrowed by `filter`, oldest period first.
-pub async fn balances(
-    tx: &impl GenericClient,
-    on: NaiveDate,
-    filter: BalanceFilter,
-) -> TuitionResult<Vec<Balance>> {
+pub async fn balances(tx: &impl GenericClient, on: NaiveDate, filter: BalanceFilter) -> TuitionResult<Vec<Balance>> {
     let sql = format!(
         "SELECT {BALANCE_COLUMNS} FROM app.tuition_charge_balances($1) b \
           WHERE ($2::uuid IS NULL OR b.charge_id = $2) AND ($3::uuid IS NULL OR b.payer_guardian_id = $3) \
@@ -73,12 +69,7 @@ pub async fn balances(
     let rows = tx
         .query_typed(
             &sql,
-            &[
-                (&on, Type::DATE),
-                (&filter.charge, Type::UUID),
-                (&filter.payer, Type::UUID),
-                (&filter.student, Type::UUID),
-            ],
+            &[(&on, Type::DATE), (&filter.charge, Type::UUID), (&filter.payer, Type::UUID), (&filter.student, Type::UUID)],
         )
         .await?;
     Ok(rows.iter().map(balance_of).collect())
@@ -96,11 +87,7 @@ pub struct Account {
 }
 
 /// The payer's totals, or `None` when the caller sees nothing of this payer.
-pub async fn account(
-    tx: &impl GenericClient,
-    on: NaiveDate,
-    payer: Uuid,
-) -> TuitionResult<Option<Account>> {
+pub async fn account(tx: &impl GenericClient, on: NaiveDate, payer: Uuid) -> TuitionResult<Option<Account>> {
     let row = tx
         .query_typed(
             "SELECT a.charged, a.paid, a.outstanding, a.overdue, a.credit \
@@ -108,13 +95,7 @@ pub async fn account(
             &[(&on, Type::DATE), (&payer, Type::UUID)],
         )
         .await?;
-    Ok(row.first().map(|r| Account {
-        charged: r.get(0),
-        paid: r.get(1),
-        outstanding: r.get(2),
-        overdue: r.get(3),
-        credit: r.get(4),
-    }))
+    Ok(row.first().map(|r| Account { charged: r.get(0), paid: r.get(1), outstanding: r.get(2), overdue: r.get(3), credit: r.get(4) }))
 }
 
 /// A payment row as finance and the payer see it.
@@ -169,9 +150,7 @@ pub async fn payments_of(tx: &impl GenericClient, payer: Uuid) -> TuitionResult<
             replaces_id: r.get(9),
             reason: r.get(10),
             allocated: r.get(11),
-            receipt: r
-                .get::<_, Option<Uuid>>(12)
-                .zip(r.get::<_, Option<i64>>(13)),
+            receipt: r.get::<_, Option<Uuid>>(12).zip(r.get::<_, Option<i64>>(13)),
         })
         .collect())
 }
@@ -190,11 +169,7 @@ pub struct PreviewRow {
 }
 
 /// The preview of a schedule's month and its hash (empty for an empty preview), which the post sends back.
-pub async fn preview(
-    tx: &impl GenericClient,
-    schedule: Uuid,
-    month: NaiveDate,
-) -> TuitionResult<(Vec<PreviewRow>, String)> {
+pub async fn preview(tx: &impl GenericClient, schedule: Uuid, month: NaiveDate) -> TuitionResult<(Vec<PreviewRow>, String)> {
     let rows = tx
         .query_typed(
             "SELECT student_id, student_name, payer_guardian_id, payer_name, amount, due_on, state, hash \
@@ -202,10 +177,7 @@ pub async fn preview(
             &[(&schedule, Type::UUID), (&month, Type::DATE)],
         )
         .await?;
-    let hash = rows
-        .first()
-        .map(|r| r.get::<_, String>(7))
-        .unwrap_or_default();
+    let hash = rows.first().map(|r| r.get::<_, String>(7)).unwrap_or_default();
     let list = rows
         .iter()
         .map(|r| PreviewRow {
@@ -243,14 +215,7 @@ pub async fn schedules(tx: &impl GenericClient) -> TuitionResult<Vec<Schedule>> 
         .await?;
     Ok(rows
         .iter()
-        .map(|r| Schedule {
-            id: r.get(0),
-            name: r.get(1),
-            amount: r.get(2),
-            due_day: r.get(3),
-            programme_id: r.get(4),
-            group_id: r.get(5),
-        })
+        .map(|r| Schedule { id: r.get(0), name: r.get(1), amount: r.get(2), due_day: r.get(3), programme_id: r.get(4), group_id: r.get(5) })
         .collect())
 }
 
@@ -277,11 +242,7 @@ pub struct PayerLink {
 }
 
 /// The guardians linked to `student` on `on`, payers first (US1: the payer of a new charge).
-pub async fn payer_links(
-    tx: &impl GenericClient,
-    student: Uuid,
-    on: NaiveDate,
-) -> TuitionResult<Vec<PayerLink>> {
+pub async fn payer_links(tx: &impl GenericClient, student: Uuid, on: NaiveDate) -> TuitionResult<Vec<PayerLink>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -296,32 +257,14 @@ pub async fn payer_links(
         .await?;
     let mut list: Vec<(bool, i32, PayerLink)> = rows
         .iter()
-        .map(|r| {
-            (
-                r.get(2),
-                r.get::<_, i16>(3).into(),
-                PayerLink {
-                    guardian_id: r.get(0),
-                    name: r.get(1),
-                    is_payer: r.get(2),
-                },
-            )
-        })
+        .map(|r| (r.get(2), r.get::<_, i16>(3).into(), PayerLink { guardian_id: r.get(0), name: r.get(1), is_payer: r.get(2) }))
         .collect();
-    list.sort_by(|a, b| {
-        b.0.cmp(&a.0)
-            .then(a.1.cmp(&b.1))
-            .then(a.2.name.cmp(&b.2.name))
-    });
+    list.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.name.cmp(&b.2.name)));
     Ok(list.into_iter().map(|(_, _, l)| l).collect())
 }
 
 /// The display names of students and guardians, by id (whatever the caller may read).
-pub async fn names(
-    tx: &impl GenericClient,
-    students: &[Uuid],
-    guardians: &[Uuid],
-) -> TuitionResult<std::collections::HashMap<Uuid, String>> {
+pub async fn names(tx: &impl GenericClient, students: &[Uuid], guardians: &[Uuid]) -> TuitionResult<std::collections::HashMap<Uuid, String>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -373,18 +316,10 @@ pub struct ChargeDetail {
 }
 
 pub async fn charge_detail(tx: &impl GenericClient, charge: Uuid) -> TuitionResult<ChargeDetail> {
-    let id = [(
-        &charge as &(dyn tokio_postgres::types::ToSql + Sync),
-        Type::UUID,
-    )];
-    let source = tx
-        .query_typed("SELECT source_reference FROM charges WHERE id = $1", &id)
-        .await?;
+    let id = [(&charge as &(dyn tokio_postgres::types::ToSql + Sync), Type::UUID)];
+    let source = tx.query_typed("SELECT source_reference FROM charges WHERE id = $1", &id).await?;
     let instalments = tx
-        .query_typed(
-            "SELECT seq, amount, due_on FROM charge_instalments WHERE charge_id = $1 ORDER BY seq",
-            &id,
-        )
+        .query_typed("SELECT seq, amount, due_on FROM charge_instalments WHERE charge_id = $1 ORDER BY seq", &id)
         .await?;
     let adjustments = tx
         .query_typed(
@@ -407,14 +342,7 @@ pub async fn charge_detail(tx: &impl GenericClient, charge: Uuid) -> TuitionResu
         .await?;
     Ok(ChargeDetail {
         source_reference: source.first().and_then(|r| r.get(0)),
-        instalments: instalments
-            .iter()
-            .map(|r| InstalmentRow {
-                seq: r.get(0),
-                amount: r.get(1),
-                due_on: r.get(2),
-            })
-            .collect(),
+        instalments: instalments.iter().map(|r| InstalmentRow { seq: r.get(0), amount: r.get(1), due_on: r.get(2) }).collect(),
         adjustments: adjustments
             .iter()
             .map(|r| AdjustmentRow {
@@ -426,14 +354,7 @@ pub async fn charge_detail(tx: &impl GenericClient, charge: Uuid) -> TuitionResu
                 created_at: r.get(5),
             })
             .collect(),
-        allocations: allocations
-            .iter()
-            .map(|r| AllocationRow {
-                payment_id: r.get(0),
-                received_on: r.get(1),
-                amount: r.get(2),
-            })
-            .collect(),
+        allocations: allocations.iter().map(|r| AllocationRow { payment_id: r.get(0), received_on: r.get(1), amount: r.get(2) }).collect(),
     })
 }
 
@@ -454,23 +375,12 @@ pub async fn schedule_targets(tx: &impl GenericClient) -> TuitionResult<Vec<Targ
             &[],
         )
         .await?;
-    Ok(rows
-        .iter()
-        .map(|r| Target {
-            id: r.get(0),
-            name: r.get(1),
-            is_group: r.get(2),
-        })
-        .collect())
+    Ok(rows.iter().map(|r| Target { id: r.get(0), name: r.get(1), is_group: r.get(2) }).collect())
 }
 
 /// The students for whom `guardian` holds an `is_payer` link current on `on`: the children whose
 /// charges they may pay, whoever is billed (founder decision 2026-12-10).
-pub async fn payer_students(
-    tx: &impl GenericClient,
-    guardian: Uuid,
-    on: NaiveDate,
-) -> TuitionResult<Vec<Uuid>> {
+pub async fn payer_students(tx: &impl GenericClient, guardian: Uuid, on: NaiveDate) -> TuitionResult<Vec<Uuid>> {
     let rows = tx
         .query_typed(
             "SELECT DISTINCT student_id FROM guardian_links \
@@ -483,11 +393,7 @@ pub async fn payer_students(
 
 /// The open charges a payer may pay on `on`: billed to them, or of a child they are a current payer
 /// of. Oldest due first, as the payment form fills them.
-pub async fn payable(
-    tx: &impl GenericClient,
-    on: NaiveDate,
-    payer: Uuid,
-) -> TuitionResult<Vec<Balance>> {
+pub async fn payable(tx: &impl GenericClient, on: NaiveDate, payer: Uuid) -> TuitionResult<Vec<Balance>> {
     let sql = format!(
         "SELECT {BALANCE_COLUMNS} FROM app.tuition_charge_balances($1) b \
           WHERE b.outstanding > 0 AND (b.payer_guardian_id = $2 OR b.student_id IN ( \
@@ -495,38 +401,20 @@ pub async fn payable(
                    AND l.starts_on <= $1 AND (l.ends_on IS NULL OR $1 < l.ends_on))) \
           ORDER BY b.next_due_on NULLS LAST, b.period_month NULLS FIRST, b.charge_id"
     );
-    let rows = tx
-        .query_typed(&sql, &[(&on, Type::DATE), (&payer, Type::UUID)])
-        .await?;
+    let rows = tx.query_typed(&sql, &[(&on, Type::DATE), (&payer, Type::UUID)]).await?;
     Ok(rows.iter().map(balance_of).collect())
 }
 
 /// One payment, refund or reversal by id.
 pub async fn payment(tx: &impl GenericClient, id: Uuid) -> TuitionResult<Option<Payment>> {
-    let rows = tx
-        .query_typed(
-            "SELECT payer_guardian_id FROM payments WHERE id = $1",
-            &[(&id, Type::UUID)],
-        )
-        .await?;
-    let Some(payer) = rows.first().map(|r| r.get::<_, Uuid>(0)) else {
-        return Ok(None);
-    };
-    Ok(payments_of(tx, payer)
-        .await?
-        .into_iter()
-        .find(|p| p.id == id))
+    let rows = tx.query_typed("SELECT payer_guardian_id FROM payments WHERE id = $1", &[(&id, Type::UUID)]).await?;
+    let Some(payer) = rows.first().map(|r| r.get::<_, Uuid>(0)) else { return Ok(None) };
+    Ok(payments_of(tx, payer).await?.into_iter().find(|p| p.id == id))
 }
 
 /// Whether the guardian belongs to this school (as the caller sees it).
 pub async fn guardian_exists(tx: &impl GenericClient, guardian: Uuid) -> TuitionResult<bool> {
-    Ok(!tx
-        .query_typed(
-            "SELECT 1 FROM guardians WHERE id = $1",
-            &[(&guardian, Type::UUID)],
-        )
-        .await?
-        .is_empty())
+    Ok(!tx.query_typed("SELECT 1 FROM guardians WHERE id = $1", &[(&guardian, Type::UUID)]).await?.is_empty())
 }
 
 /// Money received minus refunded, each net of its reversals: the sign of one payment row `p`
@@ -556,13 +444,7 @@ pub async fn summary(tx: &impl GenericClient, on: NaiveDate) -> TuitionResult<Su
     );
     let rows = tx.query_typed(&sql, &[(&on, Type::DATE)]).await?;
     let r = &rows[0];
-    Ok(Summary {
-        outstanding: r.get(0),
-        overdue: r.get(1),
-        overdue_charges: r.get(2),
-        overdue_payers: r.get(3),
-        collected_month: r.get(4),
-    })
+    Ok(Summary { outstanding: r.get(0), overdue: r.get(1), overdue_charges: r.get(2), overdue_payers: r.get(3), collected_month: r.get(4) })
 }
 
 /// Which rows the follow-up shows (US5). `name` is already normalised with `crates/arabic`.
@@ -618,19 +500,8 @@ pub struct FollowPage {
 pub const FOLLOW_UP_PAGE: usize = 50;
 
 /// The follow-up list (FR-014), most overdue first, [`FOLLOW_UP_PAGE`] rows a page.
-pub async fn follow_up(
-    tx: &impl GenericClient,
-    on: NaiveDate,
-    f: &FollowUpFilter,
-) -> TuitionResult<FollowPage> {
-    let pattern = f.name.as_ref().map(|n| {
-        format!(
-            "%{}%",
-            n.replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_")
-        )
-    });
+pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilter) -> TuitionResult<FollowPage> {
+    let pattern = f.name.as_ref().map(|n| format!("%{}%", n.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
     // The group shown is the one the student was in on the due date, preferring the schedule's group.
     // One group per charge (LIMIT 1), so a student in two programmes does not double the totals.
     let sql = "\
@@ -737,10 +608,7 @@ pub async fn follow_up(
         })
         .collect();
     if rows.len() > FOLLOW_UP_PAGE {
-        page.next = page
-            .rows
-            .last()
-            .map(|r| (r.overdue_amount, r.key, r.payer_guardian_id));
+        page.next = page.rows.last().map(|r| (r.overdue_amount, r.key, r.payer_guardian_id));
     }
     Ok(page)
 }
@@ -767,11 +635,7 @@ pub struct MethodTotal {
 }
 
 /// Per method, the net total from `from` to `to` inclusive and the rows behind it.
-pub async fn reconciliation(
-    tx: &impl GenericClient,
-    from: NaiveDate,
-    to: NaiveDate,
-) -> TuitionResult<Vec<MethodTotal>> {
+pub async fn reconciliation(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) -> TuitionResult<Vec<MethodTotal>> {
     let sql = format!(
         "SELECT p.method::text, sum({SIGNED})::bigint, \
                 json_agg(json_build_object('id', p.id, 'payer', p.payer_guardian_id, \
@@ -783,9 +647,7 @@ pub async fn reconciliation(
           WHERE p.received_on >= $1 AND p.received_on <= $2 \
           GROUP BY p.method ORDER BY p.method"
     );
-    let rows = tx
-        .query_typed(&sql, &[(&from, Type::DATE), (&to, Type::DATE)])
-        .await?;
+    let rows = tx.query_typed(&sql, &[(&from, Type::DATE), (&to, Type::DATE)]).await?;
     Ok(rows
         .iter()
         .map(|r| {
@@ -811,11 +673,7 @@ pub async fn reconciliation(
                     })
                 })
                 .collect();
-            MethodTotal {
-                method: r.get(0),
-                total: r.get(1),
-                payments,
-            }
+            MethodTotal { method: r.get(0), total: r.get(1), payments }
         })
         .collect())
 }
@@ -840,33 +698,12 @@ pub async fn recent_payments(tx: &impl GenericClient, limit: i64) -> TuitionResu
             &[(&limit, Type::INT8)],
         )
         .await?;
-    Ok(rows
-        .iter()
-        .map(|r| Recent {
-            payer_guardian_id: r.get(0),
-            payer: r.get(1),
-            kind: r.get(2),
-            received_on: r.get(3),
-            amount: r.get(4),
-        })
-        .collect())
+    Ok(rows.iter().map(|r| Recent { payer_guardian_id: r.get(0), payer: r.get(1), kind: r.get(2), received_on: r.get(3), amount: r.get(4) }).collect())
 }
 
 /// Every current payer of any student of the school, by name: what "record a payment" picks from.
-pub async fn payers(
-    tx: &impl GenericClient,
-    on: NaiveDate,
-    name: Option<&str>,
-    limit: i64,
-) -> TuitionResult<Vec<(Uuid, String)>> {
-    let pattern = name.map(|n| {
-        format!(
-            "%{}%",
-            n.replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_")
-        )
-    });
+pub async fn payers(tx: &impl GenericClient, on: NaiveDate, name: Option<&str>, limit: i64) -> TuitionResult<Vec<(Uuid, String)>> {
+    let pattern = name.map(|n| format!("%{}%", n.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
     let rows = tx
         .query_typed(
             "SELECT g.id, coalesce(pp.name_ar, pp.name_latin, '') FROM guardians g JOIN persons pp ON pp.id = g.person_id \
@@ -883,30 +720,19 @@ pub async fn payers(
 
 /// The guardian record of the person acting, if they have one in this school.
 pub async fn own_guardian(tx: &impl GenericClient, person: Uuid) -> TuitionResult<Option<Uuid>> {
-    let rows = tx
-        .query_typed(
-            "SELECT id FROM guardians WHERE person_id = $1 LIMIT 1",
-            &[(&person, Type::UUID)],
-        )
-        .await?;
+    let rows = tx.query_typed("SELECT id FROM guardians WHERE person_id = $1 LIMIT 1", &[(&person, Type::UUID)]).await?;
     Ok(rows.first().map(|r| r.get(0)))
 }
 
 /// The adjustments of these charges, oldest first: `(charge, kind, amount, when)`.
-pub async fn adjustments_for(
-    tx: &impl GenericClient,
-    charges: &[Uuid],
-) -> TuitionResult<Vec<(Uuid, String, i64, chrono::DateTime<chrono::Utc>)>> {
+pub async fn adjustments_for(tx: &impl GenericClient, charges: &[Uuid]) -> TuitionResult<Vec<(Uuid, String, i64, chrono::DateTime<chrono::Utc>)>> {
     let rows = tx
         .query_typed(
             "SELECT charge_id, kind::text, amount, created_at FROM charge_adjustments WHERE charge_id = ANY($1) ORDER BY created_at, id",
             &[(&charges, Type::UUID_ARRAY)],
         )
         .await?;
-    Ok(rows
-        .iter()
-        .map(|r| (r.get(0), r.get(1), r.get(2), r.get(3)))
-        .collect())
+    Ok(rows.iter().map(|r| (r.get(0), r.get(1), r.get(2), r.get(3))).collect())
 }
 
 /// Whether anything is billed to, or was received from, the person's guardian record.

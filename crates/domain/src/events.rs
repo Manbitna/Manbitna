@@ -102,13 +102,7 @@ impl MarkOrSeq {
 
 /// The clock hour of the reminder limit, `yyyymmddhh` in UTC.
 pub fn hour_stamp(at: DateTime<Utc>) -> String {
-    format!(
-        "{:04}{:02}{:02}{:02}",
-        at.year(),
-        at.month(),
-        at.day(),
-        at.hour()
-    )
+    format!("{:04}{:02}{:02}{:02}", at.year(), at.month(), at.day(), at.hour())
 }
 
 impl Event {
@@ -164,12 +158,7 @@ impl Event {
 
     /// An effective mark became visible to families: on release (keyed by the submitted mark) or when a
     /// released mark is corrected (keyed by the correction's `seq`).
-    pub fn attendance_visible(
-        register_id: Uuid,
-        student_id: Uuid,
-        mark_id: Uuid,
-        key: MarkOrSeq,
-    ) -> Event {
+    pub fn attendance_visible(register_id: Uuid, student_id: Uuid, mark_id: Uuid, key: MarkOrSeq) -> Event {
         let mut payload = vec![
             ("register_id", PayloadValue::Id(register_id)),
             ("student_id", PayloadValue::Id(student_id)),
@@ -180,10 +169,7 @@ impl Event {
         }
         Event {
             kind: OutboxKind::AttendanceVisible,
-            dedupe_key: format!(
-                "attendance.visible:{register_id}:{student_id}:{}",
-                key.key_part()
-            ),
+            dedupe_key: format!("attendance.visible:{register_id}:{student_id}:{}", key.key_part()),
             payload,
         }
     }
@@ -196,10 +182,7 @@ impl Event {
         Event {
             kind: OutboxKind::AttendanceArrived,
             dedupe_key: format!("attendance.arrived:{register_id}:{student_id}"),
-            payload: vec![
-                ("register_id", PayloadValue::Id(register_id)),
-                ("student_id", PayloadValue::Id(student_id)),
-            ],
+            payload: vec![("register_id", PayloadValue::Id(register_id)), ("student_id", PayloadValue::Id(student_id))],
         }
     }
 }

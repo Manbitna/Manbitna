@@ -86,10 +86,7 @@ pub struct Persona {
 
 /// `app.demo_personas`: the template's personas in entrance order. With a visit hash, `has_copy` says
 /// whether that visit's copy is still there.
-pub async fn personas(
-    client: &impl GenericClient,
-    visit_hash: Option<&[u8]>,
-) -> crate::Result<Vec<Persona>> {
+pub async fn personas(client: &impl GenericClient, visit_hash: Option<&[u8]>) -> crate::Result<Vec<Persona>> {
     let rows = client
         .query_typed(
             "SELECT key, sort, name_ar, name_latin, role, has_copy FROM app.demo_personas($1)",
@@ -143,9 +140,7 @@ fn created(row: &tokio_postgres::Row) -> Result<Uuid> {
         "busy" => Err(DemoError::Busy),
         "rate_limited" => Err(DemoError::RateLimited),
         "copy_ended" => Err(DemoError::CopyEnded),
-        other => Err(DemoError::Db(crate::Error::Data(format!(
-            "unknown demo status `{other}`"
-        )))),
+        other => Err(DemoError::Db(crate::Error::Data(format!("unknown demo status `{other}`")))),
     }
 }
 
@@ -194,9 +189,7 @@ pub async fn enter(
         }),
         "copy_ended" => Err(DemoError::CopyEnded),
         "unknown_persona" => Err(DemoError::UnknownPersona),
-        other => Err(DemoError::Db(crate::Error::Data(format!(
-            "unknown demo status `{other}`"
-        )))),
+        other => Err(DemoError::Db(crate::Error::Data(format!("unknown demo status `{other}`")))),
     }
 }
 
@@ -235,12 +228,7 @@ pub async fn store_message(
     let rows = client
         .query_typed(
             "SELECT app.demo_store_message($1, $2, $3, $4)",
-            &[
-                (&kind, Type::TEXT),
-                (&recipient, Type::TEXT),
-                (&subject, Type::TEXT),
-                (&body, Type::TEXT),
-            ],
+            &[(&kind, Type::TEXT), (&recipient, Type::TEXT), (&subject, Type::TEXT), (&body, Type::TEXT)],
         )
         .await?;
     Ok(rows[0].try_get(0)?)
@@ -248,34 +236,20 @@ pub async fn store_message(
 
 /// Stores a school-scoped demo dispatch exactly once.
 pub async fn store_inbox_message(
-    client: &impl GenericClient,
-    dispatch: Uuid,
-    kind: &str,
-    recipient: &str,
-    subject: &str,
-    body: &str,
+    client: &impl GenericClient, dispatch: Uuid, kind: &str, recipient: &str, subject: &str, body: &str,
 ) -> crate::Result<Uuid> {
-    let rows = client
-        .query_typed(
-            "SELECT app.demo_store_inbox_message($1, $2, $3, $4, $5)",
-            &[
-                (&dispatch, Type::UUID),
-                (&kind, Type::TEXT),
-                (&recipient, Type::TEXT),
-                (&subject, Type::TEXT),
-                (&body, Type::TEXT),
-            ],
-        )
-        .await?;
+    let rows = client.query_typed(
+        "SELECT app.demo_store_inbox_message($1, $2, $3, $4, $5)",
+        &[(&dispatch, Type::UUID), (&kind, Type::TEXT), (&recipient, Type::TEXT),
+          (&subject, Type::TEXT), (&body, Type::TEXT)],
+    ).await?;
     Ok(rows[0].try_get(0)?)
 }
 
 /// `app.demo_erase_expired`: erases up to `max` copies idle for 7 days and prunes the day-old counts.
 /// Returns the number erased.
 pub async fn erase_expired(client: &impl GenericClient, max: i32) -> crate::Result<i32> {
-    let rows = client
-        .query_typed("SELECT app.demo_erase_expired($1)", &[(&max, Type::INT4)])
-        .await?;
+    let rows = client.query_typed("SELECT app.demo_erase_expired($1)", &[(&max, Type::INT4)]).await?;
     Ok(rows[0].try_get(0)?)
 }
 
@@ -292,11 +266,7 @@ pub struct DailyCount {
 
 /// `app.demo_counts`: the counts of `[from, to)`, for the operator console (the operator's own
 /// context, with no school).
-pub async fn counts(
-    client: &impl GenericClient,
-    from: NaiveDate,
-    to: NaiveDate,
-) -> crate::Result<Vec<DailyCount>> {
+pub async fn counts(client: &impl GenericClient, from: NaiveDate, to: NaiveDate) -> crate::Result<Vec<DailyCount>> {
     let rows = client
         .query_typed(
             "SELECT day, created, erased, busy, limited, live_copies FROM app.demo_counts($1, $2)",
@@ -320,23 +290,14 @@ pub async fn counts(
 /// `app.demo_check_database`: true only when every school of the database is the demo template or a
 /// copy. A demo build refuses to start otherwise (research R1).
 pub async fn check_database(client: &impl GenericClient) -> crate::Result<bool> {
-    let rows = client
-        .query_typed("SELECT app.demo_check_database()", &[])
-        .await?;
+    let rows = client.query_typed("SELECT app.demo_check_database()", &[]).await?;
     Ok(rows[0].try_get(0)?)
 }
 
 /// Active visitor copies available to inbox jobs. The template is excluded.
-pub async fn inbox_copies(
-    client: &impl GenericClient,
-    school: Option<Uuid>,
-) -> crate::Result<Vec<Uuid>> {
-    let rows = client
-        .query_typed("SELECT app.demo_inbox_copies($1)", &[(&school, Type::UUID)])
-        .await?;
-    rows.iter()
-        .map(|row| row.try_get(0).map_err(crate::Error::from))
-        .collect()
+pub async fn inbox_copies(client: &impl GenericClient, school: Option<Uuid>) -> crate::Result<Vec<Uuid>> {
+    let rows = client.query_typed("SELECT app.demo_inbox_copies($1)", &[(&school, Type::UUID)]).await?;
+    rows.iter().map(|row| row.try_get(0).map_err(crate::Error::from)).collect()
 }
 
 /// One message of a copy's demo mailbox (`demo_mailbox`): what the school would have sent.
@@ -379,10 +340,7 @@ pub async fn mailbox(client: &impl GenericClient) -> crate::Result<Vec<MailboxMe
 }
 
 /// One message of the request's school's mailbox; `None` for an id of another school or none at all.
-pub async fn mailbox_message(
-    client: &impl GenericClient,
-    id: Uuid,
-) -> crate::Result<Option<MailboxMessage>> {
+pub async fn mailbox_message(client: &impl GenericClient, id: Uuid) -> crate::Result<Option<MailboxMessage>> {
     let rows = client
         .query_typed(
             "SELECT id, kind, recipient, subject, body, created_at FROM demo_mailbox WHERE id = $1",

@@ -35,9 +35,7 @@ use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/students/duplicates";
-    Router::new()
-        .route(base, get(index))
-        .route(&format!("{base}/resolve"), axum::routing::post(resolve))
+    Router::new().route(base, get(index)).route(&format!("{base}/resolve"), axum::routing::post(resolve))
 }
 
 /// One side of a pair, as the cards show it.
@@ -90,20 +88,12 @@ fn side_view(tr: Translator, actor: &db::context::Actor, s: &DuplicateSide) -> S
             .guardians
             .iter()
             .map(|(ar, latin, relationship)| {
-                let gender = if s.sex.is_female() {
-                    i18n::Gender::Female
-                } else {
-                    i18n::Gender::Male
-                };
-                let relationship = domain::students::Relationship::parse(relationship).map_or_else(
-                    || tr.t("relationship-other"),
-                    |r| tr.t_args(r.message_key(), &Args::new().gender(gender)),
-                );
+                let gender = if s.sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
+                let relationship = domain::students::Relationship::parse(relationship)
+                    .map_or_else(|| tr.t("relationship-other"), |r| tr.t_args(r.message_key(), &Args::new().gender(gender)));
                 tr.t_args(
                     "students-row-guardian",
-                    &Args::new()
-                        .str("relationship", relationship)
-                        .str("name", display_name(ar.as_deref(), latin.as_deref())),
+                    &Args::new().str("relationship", relationship).str("name", display_name(ar.as_deref(), latin.as_deref())),
                 )
             })
             .collect(),
@@ -114,11 +104,7 @@ fn pair_view(tr: Translator, actor: &db::context::Actor, p: &DuplicatePair) -> P
     PairView {
         a: side_view(tr, actor, &p.a),
         b: side_view(tr, actor, &p.b),
-        basis: tr.t(if p.basis == "name_dob" {
-            "duplicates-basis-same"
-        } else {
-            "duplicates-basis-similar"
-        }),
+        basis: tr.t(if p.basis == "name_dob" { "duplicates-basis-same" } else { "duplicates-basis-similar" }),
         reason: String::new(),
         error: String::new(),
     }
@@ -132,26 +118,16 @@ async fn page(
     problem: Option<String>,
     refused: Option<(Uuid, Uuid, String, String)>,
 ) -> Result<DuplicatesPage, Problem> {
-    let Some((found, _)) = lifecycle::duplicates(req, cursor, None)
-        .await
-        .map_err(|e| auth.internal(e))?
-    else {
+    let Some((found, _)) = lifecycle::duplicates(req, cursor, None).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::Forbidden));
     };
     let actor = &req.actor;
     let tr = crate::page::translator_for_actor(actor);
     let (tr, layout, shell) = chrome(req, auth, &tr.t("duplicates-title")).await?;
-    let mut pairs: Vec<PairView> = found
-        .items
-        .iter()
-        .map(|p| pair_view(tr, actor, p))
-        .collect();
+    let mut pairs: Vec<PairView> = found.items.iter().map(|p| pair_view(tr, actor, p)).collect();
     if let Some((a, b, reason, error)) = refused {
         // The pair a refusal came from keeps what was typed.
-        if let Some(view) = pairs
-            .iter_mut()
-            .find(|v| v.a.id == a.to_string() && v.b.id == b.to_string())
-        {
+        if let Some(view) = pairs.iter_mut().find(|v| v.a.id == a.to_string() && v.b.id == b.to_string()) {
             view.reason = reason;
             view.error = error;
         }
@@ -168,24 +144,15 @@ async fn page(
         problem,
         action: format!("{base}/resolve"),
         pairs,
-        next_href: found
-            .next
-            .map(|p| format!("{base}?cursor={}", lifecycle::pair_cursor(p))),
+        next_href: found.next.map(|p| format!("{base}?cursor={}", lifecycle::pair_cursor(p))),
     })
 }
 
-async fn index(
-    auth: Auth,
-    headers: HeaderMap,
-    Extension(db): Extension<Db>,
-    Query(query): Query<HashMap<String, String>>,
-) -> Result<Response, Problem> {
+async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ReviewDuplicates)?;
-    let cursor = query
-        .get("cursor")
-        .and_then(|c| lifecycle::parse_pair_cursor(c));
+    let cursor = query.get("cursor").and_then(|c| lifecycle::parse_pair_cursor(c));
     let notice = match query.get("notice").map(String::as_str) {
         Some("duplicates-resolved") => Some("duplicates-resolved"),
         _ => None,
@@ -194,12 +161,7 @@ async fn index(
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
-async fn resolve(
-    auth: Auth,
-    State(config): State<Config>,
-    Extension(db): Extension<Db>,
-    body: Bytes,
-) -> Result<Response, Problem> {
+async fn resolve(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ReviewDuplicates)?;
@@ -213,24 +175,13 @@ async fn resolve(
         "archive_b" => ("duplicate_archived", b),
         _ => ("distinct", None),
     };
-    let input = ResolveInput {
-        student_a_id: a,
-        student_b_id: b,
-        resolution: resolution.to_string(),
-        archive_student_id: archive,
-        reason: f.text("reason"),
-    };
-    let outcome = lifecycle::resolve_duplicate(&req, &input, (config.now_ms)())
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let input = ResolveInput { student_a_id: a, student_b_id: b, resolution: resolution.to_string(), archive_student_id: archive, reason: f.text("reason") };
+    let outcome = lifecycle::resolve_duplicate(&req, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
     let (status, problem, error) = match outcome {
         ResolveOutcome::Resolved => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            return Ok(see_other(&format!(
-                "{}/duplicates?notice=duplicates-resolved",
-                base_path(&actor)
-            )));
+            return Ok(see_other(&format!("{}/duplicates?notice=duplicates-resolved", base_path(&actor))));
         }
         ResolveOutcome::NotFound => return Err(auth.problem(ProblemCode::NotFound)),
         ResolveOutcome::Invalid(errors) => {

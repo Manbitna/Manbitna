@@ -23,6 +23,7 @@ use domain::{Action, Resource};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::api::attendance::map_contact_refusal;
 use crate::auth::Auth;
@@ -31,7 +32,6 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name};
 use crate::render::SchoolFormat;
-use crate::school_host::school_path;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{
     allow_action, mark_label, now_utc, private_no_store, school_today,
@@ -43,18 +43,9 @@ use crate::web::{render, see_other};
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/attendance/absent", get(absent_list))
-        .route(
-            "/s/{slug}/{role}/students/{studentId}/contact",
-            get(call_sheet),
-        )
-        .route(
-            "/s/{slug}/{role}/students/{studentId}/contact-attempts",
-            post(log_attempt),
-        )
-        .route(
-            "/s/{slug}/{role}/contact-attempts/{attemptId}/outcome",
-            post(record_outcome),
-        )
+        .route("/s/{slug}/{role}/students/{studentId}/contact", get(call_sheet))
+        .route("/s/{slug}/{role}/students/{studentId}/contact-attempts", post(log_attempt))
+        .route("/s/{slug}/{role}/contact-attempts/{attemptId}/outcome", post(record_outcome))
 }
 
 struct AbsentRow {
@@ -148,9 +139,7 @@ async fn absent_list(
         .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
         .unwrap_or(today);
     let group_id = query.get("group").and_then(|s| Uuid::parse_str(s).ok());
-    let stored = db::attendance_settings::get(&req.tx)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let stored = db::attendance_settings::get(&req.tx).await.map_err(|e| auth.internal(e))?;
     let (raw, _) = contact::absent_pupils(&req.tx, date, group_id, 100, 0)
         .await
         .map_err(|e| auth.internal(e))?;
@@ -159,21 +148,14 @@ async fn absent_list(
     let title = tr.t("contact-absent-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let root = school_path(
-        &req.actor.school.slug,
-        format_args!("/{}", req.actor.role.as_str()),
-    );
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let items = raw
         .iter()
         .map(|i| {
             let followup = if i.attempts == 0 {
                 tr.t("contact-not-called")
             } else if let Some(ref o) = i.last_outcome {
-                format!(
-                    "{}: {}",
-                    tr.t("contact-called"),
-                    tr.t(&format!("contact-outcome-{o}"))
-                )
+                format!("{}: {}", tr.t("contact-called"), tr.t(&format!("contact-outcome-{o}")))
             } else {
                 tr.t("contact-called")
             };
@@ -225,24 +207,11 @@ async fn call_sheet(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(
-        &req,
-        Action::StartContactAttempt,
-        &Resource::Student {
-            school_id: req.actor.school_id,
-            student_id,
-        },
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::StartContactAttempt, &Resource::Student { school_id: req.actor.school_id, student_id }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     // A pupil this school does not have has no call sheet (never a sheet of nobody).
-    let Some(sex) = contact::student_sex(&req.tx, student_id)
-        .await
-        .map_err(|e| auth.internal(e))?
-    else {
+    let Some(sex) = contact::student_sex(&req.tx, student_id).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
     let linked = db::relationships::guardians_of(&req.tx, student_id, today)
@@ -254,17 +223,10 @@ async fn call_sheet(
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("contact-call-sheet-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let root = school_path(
-        &req.actor.school.slug,
-        format_args!("/{}", req.actor.role.as_str()),
-    );
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let region = req.actor.school.phone_region.clone();
-    let gender = if sex.is_female() {
-        i18n::Gender::Female
-    } else {
-        i18n::Gender::Male
-    };
+    let gender = if sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
 
     let guardians = linked
         .iter()
@@ -281,21 +243,13 @@ async fn call_sheet(
                 guardian_id: g.guardian_id.to_string(),
                 name: display_name(g.name_ar.as_deref(), g.name_latin.as_deref()),
                 relationship: tr.t_args(
-                    Relationship::parse(&g.relationship)
-                        .map_or("relationship-other", Relationship::message_key),
+                    Relationship::parse(&g.relationship).map_or("relationship-other", Relationship::message_key),
                     &Args::new().gender(gender),
                 ),
                 sheet: guardian_sheet(tr, sex, &region, g),
-                client_id: open
-                    .map_or_else(|| uuid_v7((config.now_ms)()), |a| a.id)
-                    .to_string(),
+                client_id: open.map_or_else(|| uuid_v7((config.now_ms)()), |a| a.id).to_string(),
                 pending: open
-                    .map(|a| {
-                        tr.t_args(
-                            "contact-pending-outcome",
-                            &Args::new().str("time", fmt.time(a.started_at)),
-                        )
-                    })
+                    .map(|a| tr.t_args("contact-pending-outcome", &Args::new().str("time", fmt.time(a.started_at))))
                     .unwrap_or_default(),
             }
         })
@@ -319,9 +273,7 @@ async fn call_sheet(
         })
         .collect();
 
-    let date = query
-        .get("date")
-        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
+    let date = query.get("date").and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
     let page = CallSheetPage {
         layout,
         tr,
@@ -367,17 +319,7 @@ async fn log_attempt(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
-    if !allow_action(
-        &req,
-        Action::StartContactAttempt,
-        &Resource::Student {
-            school_id: req.actor.school_id,
-            student_id,
-        },
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::StartContactAttempt, &Resource::Student { school_id: req.actor.school_id, student_id }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let form = Form::parse(&body);
@@ -390,9 +332,7 @@ async fn log_attempt(
         .and_then(|s| Uuid::parse_str(s.trim()).ok())
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     let purpose = form.get("purpose").unwrap_or("absence_follow_up");
-    let attendance_mark_id = form
-        .get("attendance_mark_id")
-        .and_then(|s| Uuid::parse_str(s.trim()).ok());
+    let attendance_mark_id = form.get("attendance_mark_id").and_then(|s| Uuid::parse_str(s.trim()).ok());
     // The dial's beacon sends no `outcome` at all. A form that sends one empty chose nothing: it is
     // refused instead of becoming an attempt that quietly has no outcome, and none is ever assumed.
     if form.get("outcome").is_some_and(|s| s.trim().is_empty()) {
@@ -417,14 +357,9 @@ async fn log_attempt(
     )
     .await
     .map_err(|r| map_contact_refusal(r, &auth))?;
-    let root = school_path(
-        &req.actor.school.slug,
-        format_args!("/{}", req.actor.role.as_str()),
-    );
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(private_no_store(see_other(&sheet_path(
-        &root, student_id, &form,
-    ))))
+    Ok(private_no_store(see_other(&sheet_path(&root, student_id, &form))))
 }
 
 async fn record_outcome(
@@ -442,17 +377,7 @@ async fn record_outcome(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
-    if !allow_action(
-        &req,
-        Action::StartContactAttempt,
-        &Resource::Student {
-            school_id: req.actor.school_id,
-            student_id: Uuid::nil(),
-        },
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::StartContactAttempt, &Resource::Student { school_id: req.actor.school_id, student_id: Uuid::nil() }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let form = Form::parse(&body);
@@ -461,14 +386,7 @@ async fn record_outcome(
     let updated = contact::record_outcome(&req, attempt_id, outcome, note, now)
         .await
         .map_err(|r| map_contact_refusal(r, &auth))?;
-    let root = school_path(
-        &req.actor.school.slug,
-        format_args!("/{}", req.actor.role.as_str()),
-    );
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(private_no_store(see_other(&sheet_path(
-        &root,
-        updated.student_id,
-        &form,
-    ))))
+    Ok(private_no_store(see_other(&sheet_path(&root, updated.student_id, &form))))
 }

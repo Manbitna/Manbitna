@@ -26,6 +26,7 @@ use domain::{Action, Permission, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -33,10 +34,9 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name, layout_for_actor, may, translator_for_actor};
 use crate::people::{
-    EmailOutcome, InviteInput, PersonInput, create_person, dispatch, invite, invite_error_message,
-    resend, set_email, validate_person,
+    EmailOutcome, InviteInput, PersonInput, create_person, dispatch, invite, invite_error_message, resend, set_email,
+    validate_person,
 };
-use crate::school_host::school_path;
 use crate::services::Services;
 use crate::ui::HeaderAction;
 use crate::ui_forms::{Choice, DateCfg};
@@ -51,28 +51,13 @@ pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/admin";
     Router::new()
         .route(&format!("{base}/people"), get(list).post(add_person))
-        .route(
-            &format!("{base}/people/{{person_id}}/email"),
-            post(save_email),
-        )
-        .route(
-            &format!("{base}/people/{{person_id}}/form-of-address"),
-            post(save_form_of_address),
-        )
-        .route(
-            &format!("{base}/people/{{person_id}}/edit"),
-            get(edit_person),
-        )
+        .route(&format!("{base}/people/{{person_id}}/email"), post(save_email))
+        .route(&format!("{base}/people/{{person_id}}/form-of-address"), post(save_form_of_address))
+        .route(&format!("{base}/people/{{person_id}}/edit"), get(edit_person))
         .route(&format!("{base}/people/{{person_id}}"), post(save_contact))
         .route(&format!("{base}/invitations"), post(add_invitation))
-        .route(
-            &format!("{base}/invitations/{{invitation_id}}/revoke"),
-            post(revoke_invitation),
-        )
-        .route(
-            &format!("{base}/invitations/{{invitation_id}}/resend"),
-            post(resend_invitation),
-        )
+        .route(&format!("{base}/invitations/{{invitation_id}}/revoke"), post(revoke_invitation))
+        .route(&format!("{base}/invitations/{{invitation_id}}/resend"), post(resend_invitation))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -331,10 +316,7 @@ fn notice_key(value: &str) -> Option<&'static str> {
 }
 
 pub(crate) fn people_path(actor: &Actor) -> String {
-    school_path(
-        &actor.school.slug,
-        format_args!("/{}/admin/people", actor.role.as_str()),
-    )
+    school_path(&actor.school.slug, format_args!("/{}/admin/people", actor.role.as_str()))
 }
 
 pub(crate) fn back_with_notice(actor: &Actor, notice: &str) -> Response {
@@ -349,10 +331,7 @@ pub(crate) async fn page_with_problem(
     problem: String,
     status: StatusCode,
 ) -> Result<Response, Problem> {
-    let state = State_ {
-        problem: Some(problem),
-        ..State_::default()
-    };
+    let state = State_ { problem: Some(problem), ..State_::default() };
     page_response(req, auth, &state, false, status).await
 }
 
@@ -367,11 +346,7 @@ pub(crate) fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
         .find(|d| !weekend.contains(&((d + 1) % 7)))
         .map_or(0, |d| ((d + 1) % 7) as u8);
     DateCfg {
-        weekend: weekend
-            .iter()
-            .map(i16::to_string)
-            .collect::<Vec<_>>()
-            .join(","),
+        weekend: weekend.iter().map(i16::to_string).collect::<Vec<_>>().join(","),
         first_day,
         calendar: match s.calendar_display.as_str() {
             "hijri" => "hijri",
@@ -384,11 +359,7 @@ pub(crate) fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
             _ => "ar-SA",
         }
         .to_string(),
-        digits: if s.digit_system == "arab" {
-            "arab"
-        } else {
-            "latn"
-        },
+        digits: if s.digit_system == "arab" { "arab" } else { "latn" },
         open_label: tr.t("date-open"),
         prev_label: tr.t("date-prev-month"),
         next_label: tr.t("date-next-month"),
@@ -409,36 +380,21 @@ fn day(d: NaiveDate, tr: Translator) -> String {
     localise_digits(&d.to_string(), tr.digits)
 }
 
-fn membership_view(
-    actor: &Actor,
-    tr: Translator,
-    person_id: Uuid,
-    m: &PersonMembership,
-    can_see_grants: bool,
-) -> MembershipView {
+fn membership_view(actor: &Actor, tr: Translator, person_id: Uuid, m: &PersonMembership, can_see_grants: bool) -> MembershipView {
     let _ = person_id;
     let window = match (m.starts_on, m.ends_on) {
         (_, Some(end)) => tr.t_args(
             "membership-window",
-            &Args::new()
-                .str("from", day(m.starts_on, tr))
-                .str("to", day(end, tr)),
+            &Args::new().str("from", day(m.starts_on, tr)).str("to", day(end, tr)),
         ),
         _ => String::new(),
     };
     let grants = if can_see_grants {
-        m.grants
-            .iter()
-            .map(|g| tr.t(g.permission.message_key()))
-            .collect::<Vec<_>>()
-            .join("، ")
+        m.grants.iter().map(|g| tr.t(g.permission.message_key())).collect::<Vec<_>>().join("، ")
     } else {
         String::new()
     };
-    let base = school_path(
-        &actor.school.slug,
-        format_args!("/{}/admin/invitations", actor.role.as_str()),
-    );
+    let base = school_path(&actor.school.slug, format_args!("/{}/admin/invitations", actor.role.as_str()));
     let invitation = m.invitation.as_ref().map(|i| {
         let label = tr.t(match i.state {
             InvitationState::Queued => "invite-status-queued",
@@ -447,10 +403,8 @@ fn membership_view(
             InvitationState::Expired => "invite-status-expired",
             InvitationState::Revoked => "invite-status-revoked",
         });
-        let open = matches!(
-            i.state,
-            InvitationState::Queued | InvitationState::Pending | InvitationState::Expired
-        ) && m.status == "invited";
+        let open = matches!(i.state, InvitationState::Queued | InvitationState::Pending | InvitationState::Expired)
+            && m.status == "invited";
         let note = match i.state {
             InvitationState::Pending => {
                 let days = (i.expires_at - chrono::Utc::now()).num_days().max(0);
@@ -464,9 +418,7 @@ fn membership_view(
             label,
             note,
             can_act: open && may(actor, Action::ManageInvitations),
-            can_revoke: open
-                && i.state != InvitationState::Expired
-                && may(actor, Action::ManageInvitations),
+            can_revoke: open && i.state != InvitationState::Expired && may(actor, Action::ManageInvitations),
             resend_action: format!("{base}/{}/resend", i.invitation_id),
             resend_label: tr.t("invite-resend"),
             dialog_id: format!("revoke-{}", i.invitation_id),
@@ -480,14 +432,7 @@ fn membership_view(
         }
     });
     let can_end = m.status == "active" && may(actor, Action::ManageMemberships);
-    let admin = school_path(
-        &actor.school.slug,
-        format_args!(
-            "/{}/admin/memberships/{}",
-            actor.role.as_str(),
-            m.membership_id
-        ),
-    );
+    let admin = school_path(&actor.school.slug, format_args!("/{}/admin/memberships/{}", actor.role.as_str(), m.membership_id));
     let end_role = can_end.then(|| ActionDialog {
         dialog_id: format!("end-{}", m.membership_id),
         open_label: tr.t("membership-end-title"),
@@ -529,18 +474,8 @@ fn person_view(actor: &Actor, tr: Translator, p: &PersonEntry) -> PersonView {
     let sees_contacts = actor.has_permission(Permission::ContactVisibility);
     let email_shown = !p.is_guardian() || sees_contacts;
     let has_account = p.memberships.iter().any(|m| m.has_account);
-    let pending = p
-        .memberships
-        .iter()
-        .filter(|m| m.status == "invited")
-        .filter_map(|m| m.invitation.as_ref())
-        .find(|i| i.state == InvitationState::Pending);
-    let invitation = pending.or_else(|| {
-        p.memberships
-            .iter()
-            .filter_map(|m| m.invitation.as_ref())
-            .max_by_key(|i| i.expires_at)
-    });
+    let pending = p.memberships.iter().filter(|m| m.status == "invited").filter_map(|m| m.invitation.as_ref()).find(|i| i.state == InvitationState::Pending);
+    let invitation = pending.or_else(|| p.memberships.iter().filter_map(|m| m.invitation.as_ref()).max_by_key(|i| i.expires_at));
     let (access_kind, access_key, reason) = if has_account {
         ("present", "erg-account-linked", "")
     } else if pending.is_some() {
@@ -555,24 +490,12 @@ fn person_view(actor: &Actor, tr: Translator, p: &PersonEntry) -> PersonView {
         };
         ("neutral", "erg-account-none", key)
     };
-    let mut relations: Vec<String> = p
-        .memberships
-        .iter()
-        .map(|m| crate::page::role_title(tr, m.role, p.form_of_address.as_deref()))
-        .collect();
-    if p.guardian_record && !p.memberships.iter().any(|m| m.role == Role::Guardian) {
-        relations.push(tr.t(Role::Guardian.message_key()));
-    }
-    if p.student_record && !p.memberships.iter().any(|m| m.role == Role::Student) {
-        relations.push(tr.t(Role::Student.message_key()));
-    }
-    if p.staff_record && relations.is_empty() {
-        relations.push(tr.t("people-filter-staff"));
-    }
+    let mut relations: Vec<String> = p.memberships.iter().map(|m| crate::page::role_title(tr, m.role, p.form_of_address.as_deref())).collect();
+    if p.guardian_record && !p.memberships.iter().any(|m| m.role == Role::Guardian) { relations.push(tr.t(Role::Guardian.message_key())); }
+    if p.student_record && !p.memberships.iter().any(|m| m.role == Role::Student) { relations.push(tr.t(Role::Student.message_key())); }
+    if p.staff_record && relations.is_empty() { relations.push(tr.t("people-filter-staff")); }
     relations.dedup();
-    if relations.is_empty() {
-        relations.push(tr.t("erg-person-added"));
-    }
+    if relations.is_empty() { relations.push(tr.t("erg-person-added")); }
     PersonView {
         id: p.person_id,
         name: display_name(p.name_ar.as_deref(), p.name_latin.as_deref()),
@@ -580,11 +503,7 @@ fn person_view(actor: &Actor, tr: Translator, p: &PersonEntry) -> PersonView {
             (Some(_), Some(latin)) => latin.clone(),
             _ => String::new(),
         },
-        email: if email_shown {
-            p.email.clone().unwrap_or_default()
-        } else {
-            String::new()
-        },
+        email: if email_shown { p.email.clone().unwrap_or_default() } else { String::new() },
         // A guardian's email is the contact data of research R6: without the grant the page neither
         // shows it nor offers to add one.
         form_of_address: p.form_of_address.clone().unwrap_or_default(),
@@ -596,30 +515,17 @@ fn person_view(actor: &Actor, tr: Translator, p: &PersonEntry) -> PersonView {
         email_hidden: !email_shown,
         access_kind,
         access_label: tr.t(access_key),
-        access_reason: if reason.is_empty() {
-            String::new()
-        } else {
-            tr.t(reason)
-        },
+        access_reason: if reason.is_empty() { String::new() } else { tr.t(reason) },
         relation: relations.join("، "),
-        edit_href: school_path(
-            &actor.school.slug,
-            format_args!("/{}/admin/people/{}/edit", actor.role.as_str(), p.person_id),
-        ),
+        edit_href: school_path(&actor.school.slug, format_args!("/{}/admin/people/{}/edit", actor.role.as_str(), p.person_id)),
     }
 }
 
 fn context_query(state: &State_) -> String {
     let mut query = format!("?show={}", state.show.unwrap_or(Audience::Staff).as_str());
-    if !state.q.is_empty() {
-        query.push_str(&format!("&q={}", crate::forms::url_encode(&state.q)));
-    }
-    if let Some(filter) = state.filter {
-        query.push_str(&format!("&filter={}", filter.as_str()));
-    }
-    if state.offset > 0 {
-        query.push_str(&format!("&cursor={}", state.offset));
-    }
+    if !state.q.is_empty() { query.push_str(&format!("&q={}", crate::forms::url_encode(&state.q))); }
+    if let Some(filter) = state.filter { query.push_str(&format!("&filter={}", filter.as_str())); }
+    if state.offset > 0 { query.push_str(&format!("&cursor={}", state.offset)); }
     query
 }
 
@@ -634,15 +540,7 @@ fn edit_context(form: &Form) -> State_ {
 }
 
 fn context_fields(state: &State_) -> Vec<Choice> {
-    vec![
-        Choice::new("q", state.q.clone()),
-        Choice::new("show", state.show.unwrap_or(Audience::Staff).as_str()),
-        Choice::new(
-            "filter",
-            state.filter.map(PeopleFilter::as_str).unwrap_or_default(),
-        ),
-        Choice::new("cursor", state.offset.to_string()),
-    ]
+    vec![Choice::new("q", state.q.clone()), Choice::new("show", state.show.unwrap_or(Audience::Staff).as_str()), Choice::new("filter", state.filter.map(PeopleFilter::as_str).unwrap_or_default()), Choice::new("cursor", state.offset.to_string())]
 }
 
 struct PersonEdit {
@@ -667,15 +565,12 @@ struct PersonEditFragment {
 }
 
 #[derive(Template)]
-#[template(
-    source = r#"{% extends "layouts/app.html" %}
+#[template(source = r#"{% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% block page %}
 {{ nav::page_header(tr.t("erg-person-edit"), no_actions, edit.return_href, tr.t("action-back")) }}
 {% include "admin/_person_edit.html" %}
-{% endblock %}"#,
-    ext = "html"
-)]
+{% endblock %}"#, ext = "html")]
 struct PersonEditPage {
     layout: Layout,
     shell: Shell,
@@ -684,51 +579,21 @@ struct PersonEditPage {
     edit: PersonEdit,
 }
 
-async fn edit_response(
-    req: &Request<'_>,
-    auth: &Auth,
-    id: Uuid,
-    state: &State_,
-    values: Option<&Form>,
-    errors: &crate::people::FieldErrors,
-    enhanced: bool,
-    status: StatusCode,
-) -> Result<Response, Problem> {
-    let person = db::persons::get_person(&req.tx, id)
-        .await
-        .map_err(|e| auth.internal(e))?
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let (tr, layout, shell) = crate::web::students::common::chrome(
-        req,
-        auth,
-        &translator_for_actor(&req.actor).t("erg-person-edit"),
-    )
-    .await?;
+async fn edit_response(req: &Request<'_>, auth: &Auth, id: Uuid, state: &State_, values: Option<&Form>, errors: &crate::people::FieldErrors, enhanced: bool, status: StatusCode) -> Result<Response, Problem> {
+    let person = db::persons::get_person(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let (tr, layout, shell) = crate::web::students::common::chrome(req, auth, &translator_for_actor(&req.actor).t("erg-person-edit")).await?;
     let row = person_view(&req.actor, tr, &person);
     let mut choices = vec![Choice::new("", tr.t("erg-address-unset"))];
     choices.extend(crate::people::form_of_address_choices(tr));
     let edit = PersonEdit {
-        email: values
-            .and_then(|f| f.get("email"))
-            .map(str::to_owned)
-            .unwrap_or_else(|| row.email.clone()),
-        form_of_address: values
-            .and_then(|f| f.get("form_of_address"))
-            .map(str::to_owned)
-            .unwrap_or_else(|| row.form_of_address.clone()),
+        email: values.and_then(|f| f.get("email")).map(str::to_owned).unwrap_or_else(|| row.email.clone()),
+        form_of_address: values.and_then(|f| f.get("form_of_address")).map(str::to_owned).unwrap_or_else(|| row.form_of_address.clone()),
         email_error: errors.get("email").map(|key| tr.t(key)).unwrap_or_default(),
-        address_error: errors
-            .get("form_of_address")
-            .map(|key| tr.t(key))
-            .unwrap_or_default(),
+        address_error: errors.get("form_of_address").map(|key| tr.t(key)).unwrap_or_default(),
         has_account: person.memberships.iter().any(|m| m.has_account),
         enhanced,
         action: format!("{}/{}", people_path(&req.actor), id),
-        return_href: format!(
-            "{}{}#person-{id}",
-            people_path(&req.actor),
-            context_query(state)
-        ),
+        return_href: format!("{}{}#person-{id}", people_path(&req.actor), context_query(state)),
         context: context_fields(state),
         address_choices: choices,
         person: row,
@@ -736,114 +601,43 @@ async fn edit_response(
     let response = if enhanced {
         render(status, &PersonEditFragment { tr, edit }, &HeaderMap::new())?
     } else {
-        render(
-            status,
-            &PersonEditPage {
-                layout,
-                shell,
-                tr,
-                no_actions: Vec::new(),
-                edit,
-            },
-            &HeaderMap::new(),
-        )?
+        render(status, &PersonEditPage { layout, shell, tr, no_actions: Vec::new(), edit }, &HeaderMap::new())?
     };
     Ok(no_store(response))
 }
 
-async fn edit_person(
-    auth: Auth,
-    Path(params): Path<HashMap<String, String>>,
-    headers: HeaderMap,
-    Extension(db): Extension<Db>,
-    Query(query): Query<HashMap<String, String>>,
-) -> Result<Response, Problem> {
-    let id = params
-        .get("person_id")
-        .and_then(|v| Uuid::parse_str(v).ok())
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+async fn edit_person(auth: Auth, Path(params): Path<HashMap<String, String>>, headers: HeaderMap, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    let id = params.get("person_id").and_then(|v| Uuid::parse_str(v).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManagePeople)?;
-    let state = State_ {
-        q: query.get("q").cloned().unwrap_or_default(),
-        show: query.get("show").and_then(|v| Audience::parse(v)),
-        filter: query.get("filter").and_then(|v| PeopleFilter::parse(v)),
-        offset: query
-            .get("cursor")
-            .and_then(|v| v.parse::<i64>().ok())
-            .unwrap_or(0)
-            .max(0),
-        ..State_::default()
-    };
-    edit_response(
-        &req,
-        &auth,
-        id,
-        &state,
-        None,
-        &Default::default(),
-        headers.contains_key("hx-request"),
-        StatusCode::OK,
-    )
-    .await
+    let state = State_ { q: query.get("q").cloned().unwrap_or_default(), show: query.get("show").and_then(|v| Audience::parse(v)), filter: query.get("filter").and_then(|v| PeopleFilter::parse(v)), offset: query.get("cursor").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0).max(0), ..State_::default() };
+    edit_response(&req, &auth, id, &state, None, &Default::default(), headers.contains_key("hx-request"), StatusCode::OK).await
 }
 
-async fn save_contact(
-    auth: Auth,
-    Path(params): Path<HashMap<String, String>>,
-    headers: HeaderMap,
-    Extension(db): Extension<Db>,
-    body: Bytes,
-) -> Result<Response, Problem> {
-    let id = params
-        .get("person_id")
-        .and_then(|v| Uuid::parse_str(v).ok())
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+async fn save_contact(auth: Auth, Path(params): Path<HashMap<String, String>>, headers: HeaderMap, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let id = params.get("person_id").and_then(|v| Uuid::parse_str(v).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManagePeople)?;
     let form = Form::parse(&body);
     let state = edit_context(&form);
-    match crate::people::update_contact(&req, id, form.get("email"), form.get("form_of_address"))
-        .await
-        .map_err(|e| auth.internal(e))?
-    {
+    match crate::people::update_contact(&req, id, form.get("email"), form.get("form_of_address")).await.map_err(|e| auth.internal(e))? {
         crate::people::ContactOutcome::Saved => {
-            let href = format!(
-                "{}{}&notice=contact-saved&saved={id}#person-{id}",
-                people_path(&req.actor),
-                context_query(&state)
-            );
+            let href = format!("{}{}&notice=contact-saved&saved={id}#person-{id}", people_path(&req.actor), context_query(&state));
             req.commit().await.map_err(|e| auth.internal(e))?;
             if headers.contains_key("hx-request") {
-                let mut response = no_store(axum::response::IntoResponse::into_response(
-                    StatusCode::NO_CONTENT,
-                ));
-                response
-                    .headers_mut()
-                    .insert("hx-redirect", href.parse().map_err(|e| auth.internal(e))?);
+                let mut response = no_store(axum::response::IntoResponse::into_response(StatusCode::NO_CONTENT));
+                response.headers_mut().insert("hx-redirect", href.parse().map_err(|e| auth.internal(e))?);
                 Ok(response)
-            } else {
-                Ok(see_other(&href))
-            }
+            } else { Ok(see_other(&href)) }
         }
         crate::people::ContactOutcome::NoSuchPerson => Err(auth.problem(ProblemCode::NotFound)),
         crate::people::ContactOutcome::Forbidden => Err(auth.problem(ProblemCode::Forbidden)),
         crate::people::ContactOutcome::Invalid(errors) => {
             drop(req);
             let req = auth.begin(&mut conn).await?;
-            edit_response(
-                &req,
-                &auth,
-                id,
-                &state,
-                Some(&form),
-                &errors,
-                headers.contains_key("hx-request"),
-                StatusCode::UNPROCESSABLE_ENTITY,
-            )
-            .await
+            edit_response(&req, &auth, id, &state, Some(&form), &errors, headers.contains_key("hx-request"), StatusCode::UNPROCESSABLE_ENTITY).await
         }
     }
 }
@@ -869,60 +663,45 @@ async fn build(
         filter: state.filter,
         ..PeopleQuery::default()
     };
-    let (mut entries, counts) = db::persons::list_people_with_facets(&req.tx, &query)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let (mut entries, counts) = db::persons::list_people_with_facets(&req.tx, &query).await.map_err(|e| auth.internal(e))?;
     let has_more = entries.len() as i64 > PAGE_SIZE;
     entries.truncate(PAGE_SIZE as usize);
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
         .await
         .map_err(|e| auth.internal(e))?;
 
-    let people: Vec<PersonView> = entries
-        .iter()
-        .map(|p| {
-            let mut row = person_view(actor, tr, p);
-            row.edit_href.push_str(&context_query(state));
-            row
-        })
-        .collect();
+    let people: Vec<PersonView> = entries.iter().map(|p| {
+        let mut row = person_view(actor, tr, p);
+        row.edit_href.push_str(&context_query(state));
+        row
+    }).collect();
     let saved_name = if let Some(id) = state.saved.filter(|_| may(actor, Action::ManagePeople)) {
         if let Some(p) = people.iter().find(|p| p.id == id) {
             Some(p.name.clone())
         } else {
-            db::persons::person_names(&req.tx, id)
-                .await
-                .map_err(|e| auth.internal(e))?
+            db::persons::person_names(&req.tx, id).await.map_err(|e| auth.internal(e))?
                 .map(|(ar, latin)| display_name(ar.as_deref(), latin.as_deref()))
         }
-    } else {
-        None
-    };
+    } else { None };
     // The invitation form's picker: the people matching its own search (name, with or without
     // diacritics, Latin name or email), staff first by default. The person already chosen stays in
     // the list when a refused form is shown again.
-    let mut candidates = if may(actor, Action::ManageInvitations) && !fragment_only {
-        db::persons::list_people(
-            &req.tx,
-            &PeopleQuery {
-                q: Some(state.pq.clone()).filter(|q| !q.trim().is_empty()),
-                audience: pshow,
-                limit: PAGE_SIZE + 1,
-                ..PeopleQuery::default()
-            },
-        )
-        .await
-        .map_err(|e| auth.internal(e))?
-    } else {
-        Vec::new()
-    };
+    let mut candidates = if may(actor, Action::ManageInvitations) && !fragment_only { db::persons::list_people(
+        &req.tx,
+        &PeopleQuery {
+            q: Some(state.pq.clone()).filter(|q| !q.trim().is_empty()),
+            audience: pshow,
+            limit: PAGE_SIZE + 1,
+            ..PeopleQuery::default()
+        },
+    )
+    .await
+    .map_err(|e| auth.internal(e))? } else { Vec::new() };
     let more_candidates = candidates.len() as i64 > PAGE_SIZE;
     candidates.truncate(PAGE_SIZE as usize);
     if let Ok(chosen) = Uuid::parse_str(&state.invite.person_id)
         && !candidates.iter().any(|p| p.person_id == chosen)
-        && let Some(person) = db::persons::get_person(&req.tx, chosen)
-            .await
-            .map_err(|e| auth.internal(e))?
+        && let Some(person) = db::persons::get_person(&req.tx, chosen).await.map_err(|e| auth.internal(e))?
     {
         candidates.insert(0, person);
     }
@@ -930,9 +709,7 @@ async fn build(
     person_options.extend(candidates.iter().map(|p| {
         let name = display_name(p.name_ar.as_deref(), p.name_latin.as_deref());
         // The office is told here that a person without an email cannot have an account yet (FR-008).
-        let label = if p.email.is_none()
-            && (!p.is_guardian() || actor.has_permission(Permission::ContactVisibility))
-        {
+        let label = if p.email.is_none() && (!p.is_guardian() || actor.has_permission(Permission::ContactVisibility)) {
             format!("{name} ({})", tr.t("person-option-no-email"))
         } else {
             name
@@ -941,10 +718,7 @@ async fn build(
     }));
     let audience_choices = |current: Audience| -> Vec<Choice> {
         let _ = current;
-        Audience::ALL
-            .iter()
-            .map(|a| Choice::new(a.as_str(), tr.t(&format!("people-filter-{}", a.as_str()))))
-            .collect()
+        Audience::ALL.iter().map(|a| Choice::new(a.as_str(), tr.t(&format!("people-filter-{}", a.as_str())))).collect()
     };
     let selected: Vec<&str> = state.invite.grants.iter().map(String::as_str).collect();
     let grants = Permission::ALL
@@ -969,55 +743,22 @@ async fn build(
         if !state.q.trim().is_empty() {
             href.push_str(&format!("&q={}", crate::forms::url_encode(&state.q)));
         }
-        if let Some(filter) = state.filter {
-            href.push_str(&format!("&filter={}", filter.as_str()));
-        }
+        if let Some(filter) = state.filter { href.push_str(&format!("&filter={}", filter.as_str())); }
         href
     };
     let next_href = has_more.then(|| list_href(show, state.offset + PAGE_SIZE));
     let facets = [
         (None, "erg-filter-all", counts.all),
-        (
-            Some(PeopleFilter::WithoutEmail),
-            "erg-filter-without-email",
-            counts.without_email,
-        ),
-        (
-            Some(PeopleFilter::AddressUnset),
-            "erg-filter-address-unset",
-            counts.address_unset,
-        ),
-        (
-            Some(PeopleFilter::Invited),
-            "erg-filter-invited",
-            counts.invited,
-        ),
-    ]
-    .into_iter()
-    .map(|(filter, key, count)| {
-        let context = State_ {
-            q: state.q.clone(),
-            show: state.show,
-            filter,
-            ..State_::default()
-        };
-        FilterLink {
-            label: tr.t_args(key, &Args::new().num("count", count)),
-            href: format!("{base}{}", context_query(&context)),
-            current: state.filter == filter,
-        }
-    })
-    .collect();
+        (Some(PeopleFilter::WithoutEmail), "erg-filter-without-email", counts.without_email),
+        (Some(PeopleFilter::AddressUnset), "erg-filter-address-unset", counts.address_unset),
+        (Some(PeopleFilter::Invited), "erg-filter-invited", counts.invited),
+    ].into_iter().map(|(filter, key, count)| {
+        let context = State_ { q: state.q.clone(), show: state.show, filter, ..State_::default() };
+        FilterLink { label: tr.t_args(key, &Args::new().num("count", count)), href: format!("{base}{}", context_query(&context)), current: state.filter == filter }
+    }).collect();
     let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
     let n = |v: i64| fmt.digits(&v.to_string());
-    let stats = crate::ui::stats(
-        tr,
-        &[
-            ("people-stat-persons", n(counts.all), ""),
-            ("erg-stat-linked", n(counts.linked), "present"),
-            ("people-stat-invited", n(counts.invited), ""),
-        ],
-    );
+    let stats = crate::ui::stats(tr, &[("people-stat-persons", n(counts.all), ""), ("erg-stat-linked", n(counts.linked), "present"), ("people-stat-invited", n(counts.invited), "")]);
     let page = PeoplePage {
         fragment_only,
         list_context: context_fields(state),
@@ -1028,21 +769,9 @@ async fn build(
         title: tr.t("people-title"),
         no_actions: [
             (Action::ManagePeople, "#add-person", "plus", "people-add"),
-            (
-                Action::ManageInvitations,
-                "#invite-person",
-                "mail",
-                "erg-invite-action",
-            ),
-        ]
-        .into_iter()
-        .filter(|(action, _, _, _)| may(actor, *action))
-        .map(|(_, href, icon, key)| HeaderAction {
-            href: href.into(),
-            icon: icon.into(),
-            label: tr.t(key),
-        })
-        .collect(),
+            (Action::ManageInvitations, "#invite-person", "mail", "erg-invite-action"),
+        ].into_iter().filter(|(action, _, _, _)| may(actor, *action))
+            .map(|(_, href, icon, key)| HeaderAction { href: href.into(), icon: icon.into(), label: tr.t(key) }).collect(),
         can_add: may(actor, Action::ManagePeople),
         can_invite: may(actor, Action::ManageInvitations),
         person_open: state.person_open,
@@ -1050,20 +779,9 @@ async fn build(
         admin_nav_label: tr.t("admin-nav-label"),
         admin_tabs: crate::web::admin::nav::tabs(actor, tr, "people"),
         notice: if state.notice == Some("erg-contact-saved") {
-            saved_name.as_ref().map(|name| {
-                tr.t_args(
-                    "erg-contact-saved-person",
-                    &Args::new().str("name", name.clone()),
-                )
-            })
-        } else {
-            state.notice.map(|k| tr.t(k))
-        },
-        saved_href: state
-            .saved
-            .filter(|_| saved_name.is_some())
-            .map(|id| format!("{base}/{id}/edit{}", context_query(state)))
-            .unwrap_or_default(),
+            saved_name.as_ref().map(|name| tr.t_args("erg-contact-saved-person", &Args::new().str("name", name.clone())))
+        } else { state.notice.map(|k| tr.t(k)) },
+        saved_href: state.saved.filter(|_| saved_name.is_some()).map(|id| format!("{base}/{id}/edit{}", context_query(state))).unwrap_or_default(),
         problem: state.problem.clone(),
         close_label: tr.t("action-close"),
         people_action: base.clone(),
@@ -1074,11 +792,7 @@ async fn build(
         filter_label: tr.t("people-filter-label"),
         show: show.as_str().to_string(),
         audiences: audience_choices(show),
-        filter: state
-            .filter
-            .map(PeopleFilter::as_str)
-            .unwrap_or_default()
-            .into(),
+        filter: state.filter.map(PeopleFilter::as_str).unwrap_or_default().into(),
         facets,
         can_edit: may(actor, Action::ManagePeople),
         empty_text: tr.t("people-empty"),
@@ -1104,20 +818,10 @@ async fn build(
                 show: pshow.as_str().to_string(),
                 keep_q: state.q.clone(),
                 keep_show: show.as_str().to_string(),
-                more_note: if more_candidates {
-                    tr.t("person-pick-more")
-                } else {
-                    String::new()
-                },
+                more_note: if more_candidates { tr.t("person-pick-more") } else { String::new() },
             },
             people: person_options,
-            roles: std::iter::once(Choice::new("", tr.t("action-choose")))
-                .chain(
-                    Role::ALL
-                        .iter()
-                        .map(|r| Choice::new(r.as_str(), tr.t(r.message_key()))),
-                )
-                .collect(),
+            roles: std::iter::once(Choice::new("", tr.t("action-choose"))).chain(Role::ALL.iter().map(|r| Choice::new(r.as_str(), tr.t(r.message_key())))).collect(),
             grants,
             person_id: state.invite.person_id.clone(),
             role: state.invite.role.clone(),
@@ -1126,10 +830,7 @@ async fn build(
             errors: state.invite.errors.clone(),
         },
         invite_form_title: tr.t("invite-form-title"),
-        invitations_action: school_path(
-            &actor.school.slug,
-            format_args!("/{}/admin/invitations", actor.role.as_str()),
-        ),
+        invitations_action: school_path(&actor.school.slug, format_args!("/{}/admin/invitations", actor.role.as_str())),
         person_label: tr.t("field-person"),
         role_label: tr.t("invite-role-label"),
         grants_label: tr.t("invite-initial-grants-label"),
@@ -1152,24 +853,7 @@ async fn page_response(
     let (page, _) = build(req, auth, state, fragment).await?;
     let headers = HeaderMap::new();
     let response = if fragment {
-        render(
-            status,
-            &PeopleRows {
-                fragment_only: true,
-                stats: page.stats,
-                list_context: page.list_context,
-                can_invite: page.can_invite,
-                tr: page.tr,
-                facets: page.facets,
-                can_edit: page.can_edit,
-                next_href: page.next_href,
-                next_label: page.next_label,
-                people: page.people,
-                list_label: page.list_label,
-                empty_text: page.empty_text,
-            },
-            &headers,
-        )?
+        render(status, &PeopleRows { fragment_only: true, stats: page.stats, list_context: page.list_context, can_invite: page.can_invite, tr: page.tr, facets: page.facets, can_edit: page.can_edit, next_href: page.next_href, next_label: page.next_label, people: page.people, list_label: page.list_label, empty_text: page.empty_text }, &headers)?
     } else {
         render(status, &page, &headers)?
     };
@@ -1180,11 +864,7 @@ async fn page_response(
 // Handlers
 
 fn allow(auth: &Auth, actor: &Actor, action: Action) -> Result<(), Problem> {
-    if may(actor, action) {
-        Ok(())
-    } else {
-        Err(auth.problem(ProblemCode::Forbidden))
-    }
+    if may(actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
 }
 
 async fn list(
@@ -1201,43 +881,17 @@ async fn list(
     let state = State_ {
         saved: query.get("saved").and_then(|v| Uuid::parse_str(v).ok()),
         invite_open: query.contains_key("pq") || query.contains_key("pshow"),
-        invite: if query.contains_key("pq") {
-            InviteValues {
-                person_id: search_form.text("person_id"),
-                role: search_form.text("role"),
-                grants: search_form
-                    .all("grants")
-                    .iter()
-                    .map(|s| (*s).to_owned())
-                    .collect(),
-                starts_on: search_form.text("starts_on"),
-                ends_on: search_form.text("ends_on"),
-                errors: Default::default(),
-            }
-        } else {
-            Default::default()
-        },
+        invite: if query.contains_key("pq") { InviteValues { person_id: search_form.text("person_id"), role: search_form.text("role"), grants: search_form.all("grants").iter().map(|s| (*s).to_owned()).collect(), starts_on: search_form.text("starts_on"), ends_on: search_form.text("ends_on"), errors: Default::default() } } else { Default::default() },
         q: query.get("q").cloned().unwrap_or_default(),
         show: query.get("show").and_then(|s| Audience::parse(s)),
         filter: query.get("filter").and_then(|s| PeopleFilter::parse(s)),
         pq: query.get("pq").cloned().unwrap_or_default(),
         pshow: query.get("pshow").and_then(|s| Audience::parse(s)),
-        offset: query
-            .get("cursor")
-            .and_then(|c| c.parse::<i64>().ok())
-            .unwrap_or(0)
-            .max(0),
+        offset: query.get("cursor").and_then(|c| c.parse::<i64>().ok()).unwrap_or(0).max(0),
         notice: query.get("notice").and_then(|n| notice_key(n)),
         ..State_::default()
     };
-    page_response(
-        &req,
-        &auth,
-        &state,
-        headers.contains_key("hx-request") && !query.contains_key("pq"),
-        StatusCode::OK,
-    )
-    .await
+    page_response(&req, &auth, &state, headers.contains_key("hx-request") && !query.contains_key("pq"), StatusCode::OK).await
 }
 
 async fn add_person(
@@ -1268,9 +922,7 @@ async fn add_person(
             Ok(entry) => {
                 // 012 FR-019: an unknown value is ignored (the radio offers only f and m).
                 if let Ok(Some(f)) = crate::people::parse_form_of_address(&values.form_of_address) {
-                    crate::people::set_form_of_address(&req, entry.person_id, Some(f))
-                        .await
-                        .map_err(|e| auth.internal(e))?;
+                    crate::people::set_form_of_address(&req, entry.person_id, Some(f)).await.map_err(|e| auth.internal(e))?;
                 }
                 let actor = req.actor.clone();
                 req.commit().await.map_err(|e| auth.internal(e))?;
@@ -1292,11 +944,7 @@ async fn add_person(
             _ => person.errors.email = text,
         }
     }
-    let state = State_ {
-        person_open: true,
-        person,
-        ..State_::default()
-    };
+    let state = State_ { person_open: true, person, ..State_::default() };
     page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
 }
 
@@ -1315,10 +963,7 @@ async fn save_email(
         .and_then(|p| Uuid::parse_str(p).ok())
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let form = Form::parse(&body);
-    match set_email(&req, person_id, form.get("email"))
-        .await
-        .map_err(|e| auth.internal(e))?
-    {
+    match set_email(&req, person_id, form.get("email")).await.map_err(|e| auth.internal(e))? {
         EmailOutcome::Saved => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
@@ -1326,10 +971,7 @@ async fn save_email(
         }
         EmailOutcome::NoSuchPerson => Err(auth.problem(ProblemCode::NotFound)),
         EmailOutcome::Refused(key) => {
-            let state = State_ {
-                problem: Some(tr.t(key)),
-                ..State_::default()
-            };
+            let state = State_ { problem: Some(tr.t(key)), ..State_::default() };
             page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
         }
     }
@@ -1345,25 +987,16 @@ async fn save_form_of_address(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManagePeople)?;
-    let person_id = params
-        .get("person_id")
-        .and_then(|p| Uuid::parse_str(p).ok())
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let person_id = params.get("person_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let form = Form::parse(&body);
-    let value = crate::people::parse_form_of_address(&form.text("form_of_address"))
-        .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
-    match crate::people::set_form_of_address(&req, person_id, value)
-        .await
-        .map_err(|e| auth.internal(e))?
-    {
+    let value = crate::people::parse_form_of_address(&form.text("form_of_address")).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    match crate::people::set_form_of_address(&req, person_id, value).await.map_err(|e| auth.internal(e))? {
         crate::people::FormOfAddressOutcome::Saved => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(back_with_notice(&actor, "saved-notice"))
         }
-        crate::people::FormOfAddressOutcome::NoSuchPerson => {
-            Err(auth.problem(ProblemCode::NotFound))
-        }
+        crate::people::FormOfAddressOutcome::NoSuchPerson => Err(auth.problem(ProblemCode::NotFound)),
         crate::people::FormOfAddressOutcome::Refused => Err(auth.problem(ProblemCode::Forbidden)),
     }
 }
@@ -1373,9 +1006,7 @@ fn parse_day(text: &str) -> Result<Option<NaiveDate>, ()> {
     if text.is_empty() {
         return Ok(None);
     }
-    NaiveDate::parse_from_str(&arabic::digits::fold_digits(text), "%Y-%m-%d")
-        .map(Some)
-        .map_err(|_| ())
+    NaiveDate::parse_from_str(&arabic::digits::fold_digits(text), "%Y-%m-%d").map(Some).map_err(|_| ())
 }
 
 async fn add_invitation(
@@ -1415,26 +1046,14 @@ async fn add_invitation(
     if ends_on.is_err() {
         values.errors.ends_on = tr.t("validation-date-invalid");
     }
-    let (Some(person_id), Some(role), Ok(starts_on), Ok(ends_on)) =
-        (person_id, role, starts_on, ends_on)
-    else {
-        let state = State_ {
-            invite_open: true,
-            pq: form.text("pq"),
-            pshow: Audience::parse(&form.text("pshow")),
-            invite: values,
-            ..edit_context(&form)
-        };
+    let (Some(person_id), Some(role), Ok(starts_on), Ok(ends_on)) = (person_id, role, starts_on, ends_on) else {
+        let state = State_ { invite_open: true, pq: form.text("pq"), pshow: Audience::parse(&form.text("pshow")), invite: values, ..edit_context(&form) };
         return page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await;
     };
     let input = InviteInput {
         person_id,
         role,
-        grants: values
-            .grants
-            .iter()
-            .filter_map(|g| Permission::parse(g))
-            .collect(),
+        grants: values.grants.iter().filter_map(|g| Permission::parse(g)).collect(),
         starts_on,
         ends_on,
     };
@@ -1445,27 +1064,15 @@ async fn add_invitation(
     match invite(&req, &input, &services.settings.app_origin, now_ms).await {
         Ok(sent) => {
             if let Some(photo) = photo {
-                crate::profile_photos::set(
-                    &req,
-                    &auth,
-                    &services,
-                    person_id,
-                    photo,
-                    db::profile_photos::Change::Invitation,
-                    now_ms,
-                )
-                .await?;
+                crate::profile_photos::set(&req, &auth, &services, person_id, photo,
+                    db::profile_photos::Change::Invitation, now_ms).await?;
             }
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
             let record = dispatch(&db, conn, &services.invitations, sent, now_ms)
                 .await
                 .map_err(|e| auth.internal(e))?;
-            let notice = if record.state == InvitationState::Queued {
-                "invite-queued"
-            } else {
-                "invite-sent"
-            };
+            let notice = if record.state == InvitationState::Queued { "invite-queued" } else { "invite-sent" };
             Ok(back_with_notice(&actor, notice))
         }
         Err(error) => match invite_error_message(&error) {
@@ -1476,31 +1083,11 @@ async fn add_invitation(
                     "role" => values.errors.role = text,
                     "ends_on" => values.errors.ends_on = text,
                     _ => {
-                        let state = State_ {
-                            invite_open: true,
-                            pq: form.text("pq"),
-                            pshow: Audience::parse(&form.text("pshow")),
-                            problem: Some(text),
-                            invite: values,
-                            ..edit_context(&form)
-                        };
-                        return page_response(
-                            &req,
-                            &auth,
-                            &state,
-                            false,
-                            StatusCode::UNPROCESSABLE_ENTITY,
-                        )
-                        .await;
+                        let state = State_ { invite_open: true, pq: form.text("pq"), pshow: Audience::parse(&form.text("pshow")), problem: Some(text), invite: values, ..edit_context(&form) };
+                        return page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await;
                     }
                 }
-                let state = State_ {
-                    invite_open: true,
-                    pq: form.text("pq"),
-                    pshow: Audience::parse(&form.text("pshow")),
-                    invite: values,
-                    ..edit_context(&form)
-                };
+                let state = State_ { invite_open: true, pq: form.text("pq"), pshow: Audience::parse(&form.text("pshow")), invite: values, ..edit_context(&form) };
                 page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
             }
             None => Err(auth.internal(error)),
@@ -1542,10 +1129,7 @@ async fn revoke_invitation(
             },
         }
     };
-    let state = State_ {
-        problem,
-        ..State_::default()
-    };
+    let state = State_ { problem, ..State_::default() };
     page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
 }
 
@@ -1569,19 +1153,12 @@ async fn resend_invitation(
             let record = dispatch(&db, conn, &services.invitations, sent, now_ms)
                 .await
                 .map_err(|e| auth.internal(e))?;
-            let notice = if record.state == InvitationState::Queued {
-                "invite-queued"
-            } else {
-                "invite-resent"
-            };
+            let notice = if record.state == InvitationState::Queued { "invite-queued" } else { "invite-resent" };
             Ok(back_with_notice(&actor, notice))
         }
         Err(error) => match invite_error_message(&error) {
             Some((_, key)) => {
-                let state = State_ {
-                    problem: Some(tr.t(key)),
-                    ..State_::default()
-                };
+                let state = State_ { problem: Some(tr.t(key)), ..State_::default() };
                 page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
             }
             None => Err(auth.internal(error)),

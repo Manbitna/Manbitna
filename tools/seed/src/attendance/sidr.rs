@@ -30,10 +30,7 @@ const SINCE: &str = "2025-09-01";
 
 pub async fn load(tx: &Transaction<'_>) -> Result<()> {
     let director = base::MEMBERSHIP_SIDR_DIRECTOR;
-    let today: NaiveDate = tx
-        .query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[])
-        .await?
-        .get(0);
+    let today: NaiveDate = tx.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await?.get(0);
 
     // The timetable manager: a new person with a teacher membership. She is not on the staff directory (she
     // does not teach), which is why she has no stint: a coordinator needs a membership, not a classroom.
@@ -41,67 +38,22 @@ pub async fn load(tx: &Transaction<'_>) -> Result<()> {
     db::persons::insert_person(
         tx,
         base::SIDR,
-        &db::persons::NewPerson {
-            id: ids::PERSON_SIDR_MANAGER,
-            name_ar: Some("جميلة الطاهري"),
-            name_latin: Some("Jamila Tahri"),
-            email: Some(super::SIDR_MANAGER_EMAIL),
-        },
+        &db::persons::NewPerson { id: ids::PERSON_SIDR_MANAGER, name_ar: Some("جميلة الطاهري"), name_latin: Some("Jamila Tahri"), email: Some(super::SIDR_MANAGER_EMAIL) },
     )
     .await?;
-    membership(
-        tx,
-        ids::MEMBERSHIP_SIDR_MANAGER,
-        ids::PERSON_SIDR_MANAGER,
-        ids::ACCOUNT_SIDR_MANAGER,
-        "teacher",
-        director,
-    )
-    .await?;
+    membership(tx, ids::MEMBERSHIP_SIDR_MANAGER, ids::PERSON_SIDR_MANAGER, ids::ACCOUNT_SIDR_MANAGER, "teacher", director).await?;
 
     // The morning and the afternoon teacher sign in (003 gave each a stint and availability, no account).
     account(tx, ids::ACCOUNT_SIDR_KHALED, super::SIDR_KHALED_EMAIL).await?;
-    membership(
-        tx,
-        ids::MEMBERSHIP_SIDR_KHALED,
-        staff::PERSON_SIDR_KHALED,
-        ids::ACCOUNT_SIDR_KHALED,
-        "teacher",
-        director,
-    )
-    .await?;
+    membership(tx, ids::MEMBERSHIP_SIDR_KHALED, staff::PERSON_SIDR_KHALED, ids::ACCOUNT_SIDR_KHALED, "teacher", director).await?;
     account(tx, ids::ACCOUNT_SIDR_SAID, super::SIDR_SAID_EMAIL).await?;
-    membership(
-        tx,
-        ids::MEMBERSHIP_SIDR_SAID,
-        staff::PERSON_SIDR_SAID,
-        ids::ACCOUNT_SIDR_SAID,
-        "teacher",
-        director,
-    )
-    .await?;
+    membership(tx, ids::MEMBERSHIP_SIDR_SAID, staff::PERSON_SIDR_SAID, ids::ACCOUNT_SIDR_SAID, "teacher", director).await?;
 
     // A student who signs in (the adult learner), and the guardian whose link ended (أمين's grandmother).
     account(tx, ids::ACCOUNT_SIDR_OMAR, super::SIDR_OMAR_EMAIL).await?;
-    membership(
-        tx,
-        ids::MEMBERSHIP_SIDR_OMAR_STUDENT,
-        people::PERSON_OMAR,
-        ids::ACCOUNT_SIDR_OMAR,
-        "student",
-        director,
-    )
-    .await?;
+    membership(tx, ids::MEMBERSHIP_SIDR_OMAR_STUDENT, people::PERSON_OMAR, ids::ACCOUNT_SIDR_OMAR, "student", director).await?;
     account(tx, ids::ACCOUNT_SIDR_KHADIJA, super::SIDR_KHADIJA_EMAIL).await?;
-    membership(
-        tx,
-        ids::MEMBERSHIP_SIDR_KHADIJA_GUARDIAN,
-        people::PERSON_FORMER,
-        ids::ACCOUNT_SIDR_KHADIJA,
-        "guardian",
-        director,
-    )
-    .await?;
+    membership(tx, ids::MEMBERSHIP_SIDR_KHADIJA_GUARDIAN, people::PERSON_FORMER, ids::ACCOUNT_SIDR_KHADIJA, "guardian", director).await?;
 
     // The settings of the quickstart: release on submission, window 1, cutoff 10:00, grace 15. These are the
     // defaults the trigger wrote, stated so the fixtures say what they mean; the mode is 001's `daily`.
@@ -118,52 +70,19 @@ pub async fn load(tx: &Transaction<'_>) -> Result<()> {
         &[&ids::COORDINATOR_SIDR, &base::SIDR, &ids::MEMBERSHIP_SIDR_MANAGER, &(today - chrono::Duration::days(30)), &director],
     )
     .await?;
-    audit(
-        tx,
-        base::SIDR,
-        director,
-        "cover_coordinator.designated",
-        "cover_coordinator",
-        ids::COORDINATOR_SIDR,
-    )
-    .await?;
-    audit(
-        tx,
-        base::SIDR,
-        director,
-        "attendance_settings.updated",
-        "attendance_settings",
-        base::SIDR,
-    )
-    .await?;
+    audit(tx, base::SIDR, director, "cover_coordinator.designated", "cover_coordinator", ids::COORDINATOR_SIDR).await?;
+    audit(tx, base::SIDR, director, "attendance_settings.updated", "attendance_settings", base::SIDR).await?;
     Ok(())
 }
 
 async fn account(tx: &Transaction<'_>, id: Uuid, email: &str) -> Result<()> {
-    tx.execute(
-        "INSERT INTO public.accounts (id, email) VALUES ($1, $2::text::citext)",
-        &[&id, &email],
-    )
-    .await?;
+    tx.execute("INSERT INTO public.accounts (id, email) VALUES ($1, $2::text::citext)", &[&id, &email]).await?;
     Ok(())
 }
 
 /// An active membership of the school from before every fixture period, created by the director.
-pub(super) async fn membership(
-    tx: &Transaction<'_>,
-    id: Uuid,
-    person: Uuid,
-    account: Uuid,
-    role: &str,
-    created_by: Uuid,
-) -> Result<()> {
-    let school: Uuid = tx
-        .query_one(
-            "SELECT school_id FROM public.persons WHERE id = $1",
-            &[&person],
-        )
-        .await?
-        .get(0);
+pub(super) async fn membership(tx: &Transaction<'_>, id: Uuid, person: Uuid, account: Uuid, role: &str, created_by: Uuid) -> Result<()> {
+    let school: Uuid = tx.query_one("SELECT school_id FROM public.persons WHERE id = $1", &[&person]).await?.get(0);
     tx.execute(
         "INSERT INTO public.memberships (id, school_id, person_id, account_id, role, status, starts_on, created_by) \
          VALUES ($1, $2, $3, $4, $5::text::public.role, 'active', $6::text::date, $7)",
@@ -174,14 +93,7 @@ pub(super) async fn membership(
 }
 
 /// An audit event of the fixtures, as the product writes it (an owner-side insert, like the 001 fixtures).
-pub(super) async fn audit(
-    tx: &Transaction<'_>,
-    school: Uuid,
-    membership: Uuid,
-    action: &str,
-    entity_type: &str,
-    entity: Uuid,
-) -> Result<()> {
+pub(super) async fn audit(tx: &Transaction<'_>, school: Uuid, membership: Uuid, action: &str, entity_type: &str, entity: Uuid) -> Result<()> {
     tx.execute(
         "INSERT INTO public.audit_events (school_id, actor_kind, actor_account_id, actor_membership_id, action, entity_type, entity_id, request_id) \
          VALUES ($1, 'user', NULL, $2, $3, $4, $5, app.uuid_v7())",

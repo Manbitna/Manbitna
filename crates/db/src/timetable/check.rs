@@ -20,8 +20,8 @@ use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
-use super::name_of;
 use super::slots::{self, SlotRow};
+use super::{name_of};
 use crate::Result;
 
 /// How far a regular version, which has no end, is looked at for ends of terms and stints (days).
@@ -35,17 +35,8 @@ pub struct Check {
 }
 
 /// The blocking items and the warnings of a version, or `None` when there is no such version.
-pub async fn check(
-    tx: &impl GenericClient,
-    timetable_id: Uuid,
-    today: NaiveDate,
-) -> Result<Option<Check>> {
-    let exists = tx
-        .query_typed(
-            "SELECT 1 FROM timetables WHERE id = $1",
-            &[(&timetable_id, Type::UUID)],
-        )
-        .await?;
+pub async fn check(tx: &impl GenericClient, timetable_id: Uuid, today: NaiveDate) -> Result<Option<Check>> {
+    let exists = tx.query_typed("SELECT 1 FROM timetables WHERE id = $1", &[(&timetable_id, Type::UUID)]).await?;
     if exists.is_empty() {
         return Ok(None);
     }
@@ -56,26 +47,16 @@ pub async fn check(
 }
 
 /// The blocking items of the draft's slots.
-pub async fn blocking(
-    tx: &impl GenericClient,
-    timetable_id: Uuid,
-    slot_rows: &[SlotRow],
-) -> Result<Vec<Blocking>> {
+pub async fn blocking(tx: &impl GenericClient, timetable_id: Uuid, slot_rows: &[SlotRow]) -> Result<Vec<Blocking>> {
     let mut out = Vec::new();
     // A booking twice, recomputed from the slots.
     for (i, a) in slot_rows.iter().enumerate() {
         for b in &slot_rows[i + 1..] {
             for resource in clash_resources(&a.data(), &b.data()) {
                 let (resource_id, resource_name) = match resource {
-                    domain::timetable::ClashResource::Group => {
-                        (Some(b.group_id), b.group_label.clone())
-                    }
-                    domain::timetable::ClashResource::Room => {
-                        (b.room_id, b.room_name.clone().unwrap_or_default())
-                    }
-                    domain::timetable::ClashResource::Teacher => {
-                        (b.teacher_id, b.teacher_name.clone().unwrap_or_default())
-                    }
+                    domain::timetable::ClashResource::Group => (Some(b.group_id), b.group_label.clone()),
+                    domain::timetable::ClashResource::Room => (b.room_id, b.room_name.clone().unwrap_or_default()),
+                    domain::timetable::ClashResource::Teacher => (b.teacher_id, b.teacher_name.clone().unwrap_or_default()),
                 };
                 out.push(Blocking {
                     code: BlockingCode::SlotClash,
@@ -119,10 +100,7 @@ pub async fn blocking(
         .await?;
     for r in &rows {
         let (inactive, not_assigned): (bool, bool) = (r.try_get(7)?, r.try_get(8)?);
-        for (flag, code) in [
-            (inactive, BlockingCode::TeacherInactive),
-            (not_assigned && !inactive, BlockingCode::TeacherNotAssigned),
-        ] {
+        for (flag, code) in [(inactive, BlockingCode::TeacherInactive), (not_assigned && !inactive, BlockingCode::TeacherNotAssigned)] {
             if flag {
                 out.push(Blocking {
                     code,
@@ -143,12 +121,7 @@ pub async fn blocking(
 /// The warnings of a version, or only those that concern `only` (a slot just saved: its own flags and
 /// the overlaps it is part of). Warnings of one code are one entry with every slot they concern; a
 /// student overlap is one entry per pair of slots, with the number of students in both groups.
-pub async fn warnings(
-    tx: &impl GenericClient,
-    timetable_id: Uuid,
-    only: Option<Uuid>,
-    today: NaiveDate,
-) -> Result<Vec<Warning>> {
+pub async fn warnings(tx: &impl GenericClient, timetable_id: Uuid, only: Option<Uuid>, today: NaiveDate) -> Result<Vec<Warning>> {
     let flags = tx
         .query_typed(
             "SELECT sl.id, sl.teacher_id IS NULL, sl.room_id IS NULL, \
@@ -187,11 +160,7 @@ pub async fn warnings(
             }
         }
         if !ids.is_empty() {
-            out.push(Warning {
-                code,
-                slot_ids: ids,
-                student_count: None,
-            });
+            out.push(Warning { code, slot_ids: ids, student_count: None });
         }
     }
     let overlaps = tx
@@ -214,11 +183,7 @@ pub async fn warnings(
         )
         .await?;
     for r in &overlaps {
-        out.push(Warning {
-            code: WarningCode::StudentOverlap,
-            slot_ids: vec![r.try_get(0)?, r.try_get(1)?],
-            student_count: Some(r.try_get(2)?),
-        });
+        out.push(Warning { code: WarningCode::StudentOverlap, slot_ids: vec![r.try_get(0)?, r.try_get(1)?], student_count: Some(r.try_get(2)?) });
     }
     out.sort_by_key(|w| w.code);
     Ok(out)

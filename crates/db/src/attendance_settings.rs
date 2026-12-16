@@ -74,18 +74,10 @@ impl From<tokio_postgres::Error> for Refusal {
 
 /// Maps the errors the guards and the constraints of the coordinator table raise.
 fn refusal_of(e: tokio_postgres::Error) -> Refusal {
-    match e
-        .as_db_error()
-        .map(|d| (d.code().code(), d.constraint().unwrap_or_default()))
-    {
+    match e.as_db_error().map(|d| (d.code().code(), d.constraint().unwrap_or_default())) {
         Some((_, "cover_coordinators_member_is_staff")) => Refusal::NotStaff,
         Some((_, "cover_coordinators_designated_by_office")) => Refusal::NotOffice,
-        Some((
-            _,
-            "cover_coordinators_one_open"
-            | "cover_coordinators_no_overlap"
-            | "cover_coordinators_range",
-        )) => Refusal::Dates,
+        Some((_, "cover_coordinators_one_open" | "cover_coordinators_no_overlap" | "cover_coordinators_range")) => Refusal::Dates,
         // 42501: the row-level policy that keeps the designation to the director and the administrators.
         Some(("42501", _)) => Refusal::Forbidden,
         _ => Refusal::Db(Error::from(e)),
@@ -119,28 +111,17 @@ fn stored(r: &tokio_postgres::Row) -> Result<Stored> {
     let mark_labels = match labels {
         None => MarkLabels::standard(),
         Some(Value::Object(map)) => {
-            let pairs: Vec<(&str, &str)> = map
-                .iter()
-                .filter_map(|(k, v)| v.as_str().map(|v| (k.as_str(), v)))
-                .collect();
-            MarkLabels::from_pairs(pairs)
-                .map_err(|e| Error::Data(format!("stored mark labels: {e:?}")))?
+            let pairs: Vec<(&str, &str)> = map.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.as_str(), v))).collect();
+            MarkLabels::from_pairs(pairs).map_err(|e| Error::Data(format!("stored mark labels: {e:?}")))?
         }
-        Some(other) => {
-            return Err(Error::Data(format!(
-                "stored mark labels are not an object: {other}"
-            )));
-        }
+        Some(other) => return Err(Error::Data(format!("stored mark labels are not an object: {other}"))),
     };
     Ok(Stored {
         settings: AttendanceSettings {
-            release_policy: ReleasePolicy::parse(&policy)
-                .ok_or_else(|| Error::Data(format!("unknown release policy `{policy}`")))?,
-            correction_window_teaching_days: u8::try_from(window)
-                .map_err(|_| Error::Data(format!("window {window}")))?,
+            release_policy: ReleasePolicy::parse(&policy).ok_or_else(|| Error::Data(format!("unknown release policy `{policy}`")))?,
+            correction_window_teaching_days: u8::try_from(window).map_err(|_| Error::Data(format!("window {window}")))?,
             daily_cutoff_time: cutoff,
-            session_grace_minutes: u16::try_from(grace)
-                .map_err(|_| Error::Data(format!("grace {grace}")))?,
+            session_grace_minutes: u16::try_from(grace).map_err(|_| Error::Data(format!("grace {grace}")))?,
             excuse_conversion_roles: roles
                 .iter()
                 .map(|r| Role::parse(r).ok_or_else(|| Error::Data(format!("unknown role `{r}`"))))
@@ -148,8 +129,7 @@ fn stored(r: &tokio_postgres::Row) -> Result<Stored> {
             mark_labels,
             self_check_in: r.try_get(8)?,
             arrival_notifications: r.try_get(9)?,
-            check_in_lead_minutes: u8::try_from(lead)
-                .map_err(|_| Error::Data(format!("check-in lead {lead}")))?,
+            check_in_lead_minutes: u8::try_from(lead).map_err(|_| Error::Data(format!("check-in lead {lead}")))?,
         },
         updated_at: r.try_get(6)?,
         updated_by: r.try_get(7)?,
@@ -160,10 +140,7 @@ fn stored(r: &tokio_postgres::Row) -> Result<Stored> {
 /// it); a missing one is a data error.
 pub async fn get(tx: &impl GenericClient) -> Result<Stored> {
     let rows = tx.query_typed(SELECT_SETTINGS, &[]).await?;
-    rows.first()
-        .map(stored)
-        .transpose()?
-        .ok_or_else(|| Error::Data("the school has no attendance settings".into()))
+    rows.first().map(stored).transpose()?.ok_or_else(|| Error::Data("the school has no attendance settings".into()))
 }
 
 /// The jsonb of the school's wording: only the renamed marks, `NULL` when none is.
@@ -180,25 +157,11 @@ fn labels_json(labels: &MarkLabels) -> Option<Value> {
 }
 
 /// The fields that differ, as `(name, old, new)`.
-pub fn diff(
-    old: &AttendanceSettings,
-    new: &AttendanceSettings,
-) -> Vec<(&'static str, Value, Value)> {
-    let roles = |s: &AttendanceSettings| {
-        json!(
-            s.excuse_conversion_roles
-                .iter()
-                .map(|r| r.as_str())
-                .collect::<Vec<_>>()
-        )
-    };
+pub fn diff(old: &AttendanceSettings, new: &AttendanceSettings) -> Vec<(&'static str, Value, Value)> {
+    let roles = |s: &AttendanceSettings| json!(s.excuse_conversion_roles.iter().map(|r| r.as_str()).collect::<Vec<_>>());
     let mut out = Vec::new();
     if old.release_policy != new.release_policy {
-        out.push((
-            "release_policy",
-            json!(old.release_policy.as_str()),
-            json!(new.release_policy.as_str()),
-        ));
+        out.push(("release_policy", json!(old.release_policy.as_str()), json!(new.release_policy.as_str())));
     }
     if old.correction_window_teaching_days != new.correction_window_teaching_days {
         out.push((
@@ -208,55 +171,28 @@ pub fn diff(
         ));
     }
     if old.daily_cutoff_time != new.daily_cutoff_time {
-        out.push((
-            "daily_cutoff_time",
-            json!(old.daily_cutoff_time.format("%H:%M").to_string()),
-            json!(new.daily_cutoff_time.format("%H:%M").to_string()),
-        ));
+        out.push(("daily_cutoff_time", json!(old.daily_cutoff_time.format("%H:%M").to_string()), json!(new.daily_cutoff_time.format("%H:%M").to_string())));
     }
     if old.session_grace_minutes != new.session_grace_minutes {
-        out.push((
-            "session_grace_minutes",
-            json!(old.session_grace_minutes),
-            json!(new.session_grace_minutes),
-        ));
+        out.push(("session_grace_minutes", json!(old.session_grace_minutes), json!(new.session_grace_minutes)));
     }
-    let (mut a, mut b) = (
-        old.excuse_conversion_roles.clone(),
-        new.excuse_conversion_roles.clone(),
-    );
+    let (mut a, mut b) = (old.excuse_conversion_roles.clone(), new.excuse_conversion_roles.clone());
     a.sort_by_key(|r| r.as_str());
     b.sort_by_key(|r| r.as_str());
     if a != b {
         out.push(("excuse_conversion_roles", roles(old), roles(new)));
     }
     if old.mark_labels != new.mark_labels {
-        out.push((
-            "mark_labels",
-            labels_json(&old.mark_labels).unwrap_or(Value::Null),
-            labels_json(&new.mark_labels).unwrap_or(Value::Null),
-        ));
+        out.push(("mark_labels", labels_json(&old.mark_labels).unwrap_or(Value::Null), labels_json(&new.mark_labels).unwrap_or(Value::Null)));
     }
     if old.self_check_in != new.self_check_in {
-        out.push((
-            "self_check_in",
-            json!(old.self_check_in),
-            json!(new.self_check_in),
-        ));
+        out.push(("self_check_in", json!(old.self_check_in), json!(new.self_check_in)));
     }
     if old.arrival_notifications != new.arrival_notifications {
-        out.push((
-            "arrival_notifications",
-            json!(old.arrival_notifications),
-            json!(new.arrival_notifications),
-        ));
+        out.push(("arrival_notifications", json!(old.arrival_notifications), json!(new.arrival_notifications)));
     }
     if old.check_in_lead_minutes != new.check_in_lead_minutes {
-        out.push((
-            "check_in_lead_minutes",
-            json!(old.check_in_lead_minutes),
-            json!(new.check_in_lead_minutes),
-        ));
+        out.push(("check_in_lead_minutes", json!(old.check_in_lead_minutes), json!(new.check_in_lead_minutes)));
     }
     out
 }
@@ -265,10 +201,7 @@ pub fn diff(
 /// fields that changed. Returns those field names; nothing is written and nothing audited when nothing
 /// changed. The policy (`ManageAttendanceSettings`) decides who may call it; behind it a row-level policy
 /// lets only the director and the administrators update the row.
-pub async fn update(
-    req: &Request<'_>,
-    new: &AttendanceSettings,
-) -> std::result::Result<Vec<&'static str>, Refusal> {
+pub async fn update(req: &Request<'_>, new: &AttendanceSettings) -> std::result::Result<Vec<&'static str>, Refusal> {
     new.validate().map_err(Refusal::Invalid)?;
     let before = get(&req.tx).await?;
     let changes = diff(&before.settings, new);
@@ -278,11 +211,7 @@ pub async fn update(
     let policy = new.release_policy.as_str();
     let window = i16::from(new.correction_window_teaching_days);
     let grace = i16::try_from(new.session_grace_minutes).unwrap_or(i16::MAX);
-    let roles: Vec<&str> = new
-        .excuse_conversion_roles
-        .iter()
-        .map(|r| r.as_str())
-        .collect();
+    let roles: Vec<&str> = new.excuse_conversion_roles.iter().map(|r| r.as_str()).collect();
     let labels = labels_json(&new.mark_labels);
     let lead = i16::from(new.check_in_lead_minutes);
     let done = req
@@ -313,11 +242,7 @@ pub async fn update(
         // The row-level policy hid or refused it: the role may not write the settings.
         return Err(Refusal::Forbidden);
     }
-    let mut event = AuditEvent::new(
-        actions::SETTINGS_UPDATED,
-        "attendance_settings",
-        req.actor.school_id,
-    );
+    let mut event = AuditEvent::new(actions::SETTINGS_UPDATED, "attendance_settings", req.actor.school_id);
     let fields = changes.iter().map(|(f, _, _)| *f).collect();
     for (field, old, new) in changes {
         event = event.change(field, old, new);
@@ -332,16 +257,10 @@ pub async fn update(
 /// The attendance mode in force on `on` (the school's calendar day), from the effective-dated periods.
 pub async fn mode_on(tx: &impl GenericClient, on: NaiveDate) -> Result<Option<Mode>> {
     let rows = tx
-        .query_typed(
-            "SELECT app.mode_on((SELECT app.current_school_id()), $1)::text",
-            &[(&on, Type::DATE)],
-        )
+        .query_typed("SELECT app.mode_on((SELECT app.current_school_id()), $1)::text", &[(&on, Type::DATE)])
         .await?;
     let text: Option<String> = rows[0].try_get(0)?;
-    text.map(|t| {
-        Mode::parse(&t).ok_or_else(|| Error::Data(format!("unknown attendance mode `{t}`")))
-    })
-    .transpose()
+    text.map(|t| Mode::parse(&t).ok_or_else(|| Error::Data(format!("unknown attendance mode `{t}`")))).transpose()
 }
 
 /// The periods of the school, oldest first: from which day each mode applies.
@@ -356,11 +275,7 @@ pub async fn mode_periods(tx: &impl GenericClient) -> Result<Vec<(NaiveDate, Mod
     rows.iter()
         .map(|r| {
             let mode: String = r.try_get(1)?;
-            Ok((
-                r.try_get(0)?,
-                Mode::parse(&mode)
-                    .ok_or_else(|| Error::Data(format!("unknown attendance mode `{mode}`")))?,
-            ))
+            Ok((r.try_get(0)?, Mode::parse(&mode).ok_or_else(|| Error::Data(format!("unknown attendance mode `{mode}`")))?))
         })
         .collect()
 }
@@ -405,10 +320,7 @@ fn coordinator(r: &tokio_postgres::Row) -> Result<Coordinator> {
 }
 
 /// The coordinator designated on `on` (half-open), if any.
-pub async fn current_coordinator(
-    tx: &impl GenericClient,
-    on: NaiveDate,
-) -> Result<Option<Coordinator>> {
+pub async fn current_coordinator(tx: &impl GenericClient, on: NaiveDate) -> Result<Option<Coordinator>> {
     let rows = tx
         .query_typed(
             &format!("{SELECT_COORDINATORS} AND c.starts_on <= $1 AND (c.ends_on IS NULL OR $1 < c.ends_on) ORDER BY c.starts_on DESC LIMIT 1"),
@@ -420,12 +332,7 @@ pub async fn current_coordinator(
 
 /// Every designation of the school, newest first: the history of who coordinated when.
 pub async fn coordinators(tx: &impl GenericClient) -> Result<Vec<Coordinator>> {
-    let rows = tx
-        .query_typed(
-            &format!("{SELECT_COORDINATORS} ORDER BY c.starts_on DESC, c.id DESC"),
-            &[],
-        )
-        .await?;
+    let rows = tx.query_typed(&format!("{SELECT_COORDINATORS} ORDER BY c.starts_on DESC, c.id DESC"), &[]).await?;
     rows.iter().map(coordinator).collect()
 }
 
@@ -443,10 +350,7 @@ pub struct NewDesignation<'a> {
 /// Designates the cover coordinator from `starts_on`. An open designation of someone else ends the same
 /// day, with `replace_reason`, in the same transaction; both are audited. The membership must be an active
 /// member of staff (any role but guardian and student) and the actor the director or an administrator.
-pub async fn designate_coordinator(
-    req: &Request<'_>,
-    new: &NewDesignation<'_>,
-) -> std::result::Result<Coordinator, Refusal> {
+pub async fn designate_coordinator(req: &Request<'_>, new: &NewDesignation<'_>) -> std::result::Result<Coordinator, Refusal> {
     let member = req
         .tx
         .query_typed(
@@ -470,11 +374,7 @@ pub async fn designate_coordinator(
         if open_member == new.membership_id {
             return Err(Refusal::AlreadyCoordinator);
         }
-        let reason = new
-            .replace_reason
-            .map(str::trim)
-            .filter(|r| r.chars().count() >= MIN_REASON_CHARS)
-            .ok_or(Refusal::ReasonRequired)?;
+        let reason = new.replace_reason.map(str::trim).filter(|r| r.chars().count() >= MIN_REASON_CHARS).ok_or(Refusal::ReasonRequired)?;
         end_row(req, open_id, new.starts_on, reason).await?;
     }
     req.tx
@@ -486,32 +386,15 @@ pub async fn designate_coordinator(
         .await
         .map_err(refusal_of)?;
     let event = AuditEvent::new(actions::COORDINATOR_DESIGNATED, "cover_coordinator", new.id)
-        .change(
-            "membership_id",
-            Value::Null,
-            json!(new.membership_id.to_string()),
-        )
+        .change("membership_id", Value::Null, json!(new.membership_id.to_string()))
         .change("starts_on", Value::Null, json!(new.starts_on.to_string()));
     audit(&req.tx, req, req.request_id, &event).await?;
-    let rows = req
-        .tx
-        .query_typed(
-            &format!("{SELECT_COORDINATORS} AND c.id = $1"),
-            &[(&new.id, Type::UUID)],
-        )
-        .await?;
-    rows.first()
-        .map(coordinator)
-        .transpose()?
-        .ok_or(Refusal::NoCoordinator)
+    let rows = req.tx.query_typed(&format!("{SELECT_COORDINATORS} AND c.id = $1"), &[(&new.id, Type::UUID)]).await?;
+    rows.first().map(coordinator).transpose()?.ok_or(Refusal::NoCoordinator)
 }
 
 /// Ends the open designation at `ends_on` (exclusive), with a reason, and audits `cover_coordinator.ended`.
-pub async fn end_coordinator(
-    req: &Request<'_>,
-    ends_on: NaiveDate,
-    reason: &str,
-) -> std::result::Result<Coordinator, Refusal> {
+pub async fn end_coordinator(req: &Request<'_>, ends_on: NaiveDate, reason: &str) -> std::result::Result<Coordinator, Refusal> {
     let reason = reason.trim();
     if reason.chars().count() < MIN_REASON_CHARS {
         return Err(Refusal::ReasonRequired);
@@ -525,36 +408,17 @@ pub async fn end_coordinator(
         .await?;
     let id: Uuid = open.first().ok_or(Refusal::NoCoordinator)?.try_get(0)?;
     end_row(req, id, ends_on, reason).await?;
-    let rows = req
-        .tx
-        .query_typed(
-            &format!("{SELECT_COORDINATORS} AND c.id = $1"),
-            &[(&id, Type::UUID)],
-        )
-        .await?;
-    rows.first()
-        .map(coordinator)
-        .transpose()?
-        .ok_or(Refusal::NoCoordinator)
+    let rows = req.tx.query_typed(&format!("{SELECT_COORDINATORS} AND c.id = $1"), &[(&id, Type::UUID)]).await?;
+    rows.first().map(coordinator).transpose()?.ok_or(Refusal::NoCoordinator)
 }
 
-async fn end_row(
-    req: &Request<'_>,
-    id: Uuid,
-    ends_on: NaiveDate,
-    reason: &str,
-) -> std::result::Result<(), Refusal> {
+async fn end_row(req: &Request<'_>, id: Uuid, ends_on: NaiveDate, reason: &str) -> std::result::Result<(), Refusal> {
     let done = req
         .tx
         .execute_typed(
             "UPDATE cover_coordinators SET ends_on = $2, ended_by = $3, ended_reason = $4 \
               WHERE school_id = (SELECT app.current_school_id()) AND id = $1 AND ends_on IS NULL",
-            &[
-                (&id, Type::UUID),
-                (&ends_on, Type::DATE),
-                (&req.actor.membership_id, Type::UUID),
-                (&reason, Type::TEXT),
-            ],
+            &[(&id, Type::UUID), (&ends_on, Type::DATE), (&req.actor.membership_id, Type::UUID), (&reason, Type::TEXT)],
         )
         .await
         .map_err(refusal_of)?;

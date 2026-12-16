@@ -87,10 +87,7 @@ pub enum ResolveError {
 }
 
 fn blank(value: Option<&str>) -> Option<String> {
-    value
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
-        .map(str::to_string)
+    value.map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)
 }
 
 /// Looks up what a [`GuardianSource`] refers to, in the school of the request. `new_id` supplies
@@ -113,16 +110,13 @@ pub async fn resolve(
                     &[(guardian_id, Type::UUID)],
                 )
                 .await?;
-            let Some(row) = rows.first() else {
-                return Ok(Err(ResolveError::NoSuchGuardian));
-            };
+            let Some(row) = rows.first() else { return Ok(Err(ResolveError::NoSuchGuardian)) };
             Ok(Ok(Resolved {
                 guardian_id: row.try_get(0)?,
                 person_id: row.try_get(1)?,
                 new_guardian: false,
                 new_person: false,
-                contact_language: ContactLanguage::parse(&row.try_get::<_, String>(2)?)
-                    .unwrap_or(ContactLanguage::Ar),
+                contact_language: ContactLanguage::parse(&row.try_get::<_, String>(2)?).unwrap_or(ContactLanguage::Ar),
                 name_ar: row.try_get(3)?,
                 name_latin: row.try_get(4)?,
                 email: None,
@@ -130,11 +124,7 @@ pub async fn resolve(
                 phone_e164: None,
             }))
         }
-        GuardianSource::Person {
-            person_id,
-            contact_language,
-            phone_e164,
-        } => {
+        GuardianSource::Person { person_id, contact_language, phone_e164 } => {
             let rows = tx
                 .query_typed(
                     "SELECT p.id, p.name_ar, p.name_latin, g.id, g.contact_language::text \
@@ -144,9 +134,7 @@ pub async fn resolve(
                     &[(person_id, Type::UUID)],
                 )
                 .await?;
-            let Some(row) = rows.first() else {
-                return Ok(Err(ResolveError::NoSuchPerson));
-            };
+            let Some(row) = rows.first() else { return Ok(Err(ResolveError::NoSuchPerson)) };
             let existing: Option<Uuid> = row.try_get(3)?;
             let language = match row.try_get::<_, Option<String>>(4)? {
                 Some(l) => ContactLanguage::parse(&l).unwrap_or(*contact_language),
@@ -165,13 +153,7 @@ pub async fn resolve(
                 phone_e164: phone_e164.map(str::to_string),
             }))
         }
-        GuardianSource::New {
-            name_ar,
-            name_latin,
-            email,
-            contact_language,
-            phone_e164,
-        } => {
+        GuardianSource::New { name_ar, name_latin, email, contact_language, phone_e164 } => {
             let mut email = blank(*email).map(|e| e.to_lowercase());
             let mut dropped = false;
             if let Some(address) = &email {
@@ -224,11 +206,7 @@ pub struct PhoneMatch {
 /// a confirmed action, research R3). `except_person` leaves out the person who is being given the
 /// number. Returns names, never numbers; the caller runs it only for someone who is entering a
 /// number (`contact_visibility`).
-pub async fn phone_matches(
-    tx: &impl GenericClient,
-    e164: &str,
-    except_person: Option<Uuid>,
-) -> Result<Vec<PhoneMatch>> {
+pub async fn phone_matches(tx: &impl GenericClient, e164: &str, except_person: Option<Uuid>) -> Result<Vec<PhoneMatch>> {
     let rows = tx
         .query_typed(
             "SELECT g.id, g.person_id, p.name_ar, p.name_latin, g.identity_verified_at IS NOT NULL \
@@ -287,12 +265,7 @@ pub fn like_pattern(text: &str) -> String {
 /// matter), guardians first, at most `limit`. Students are not offered (an adult learner is their
 /// own guardian through the `self` link), and an empty query offers nobody. `on` is the school-local
 /// date for the count of current links.
-pub async fn candidates(
-    tx: &impl GenericClient,
-    q: &str,
-    on: chrono::NaiveDate,
-    limit: i64,
-) -> Result<Vec<Candidate>> {
+pub async fn candidates(tx: &impl GenericClient, q: &str, on: chrono::NaiveDate, limit: i64) -> Result<Vec<Candidate>> {
     let key = arabic::normalise(q);
     if key.is_empty() {
         return Ok(Vec::new());
@@ -369,11 +342,7 @@ pub async fn stamp_identity(
             "UPDATE public.guardians SET identity_verified_at = now(), identity_verified_by = $2, \
                     identity_verification_document = $3::text::verification_document \
               WHERE id = $1",
-            &[
-                (&guardian_id, Type::UUID),
-                (&membership_id, Type::UUID),
-                (&doc, Type::TEXT),
-            ],
+            &[(&guardian_id, Type::UUID), (&membership_id, Type::UUID), (&doc, Type::TEXT)],
         )
         .await?;
     Ok(done == 1)
@@ -416,9 +385,7 @@ pub async fn get(tx: &impl GenericClient, guardian_id: Uuid) -> Result<Option<Gu
             &[(&guardian_id, Type::UUID)],
         )
         .await?;
-    let Some(r) = rows.first() else {
-        return Ok(None);
-    };
+    let Some(r) = rows.first() else { return Ok(None) };
     let language: String = r.try_get(5)?;
     let at: Option<chrono::DateTime<chrono::Utc>> = r.try_get(6)?;
     let document: Option<String> = r.try_get(7)?;
@@ -440,10 +407,7 @@ pub async fn get(tx: &impl GenericClient, guardian_id: Uuid) -> Result<Option<Gu
             _ => None,
         },
         account: match membership {
-            Some(membership_id) => Some(crate::students::AccountState {
-                membership_id,
-                status: r.try_get(11)?,
-            }),
+            Some(membership_id) => Some(crate::students::AccountState { membership_id, status: r.try_get(11)? }),
             None => None,
         },
     }))
@@ -474,13 +438,7 @@ pub async fn number_history(tx: &impl GenericClient, person_id: Uuid) -> Result<
         .await?;
     rows.iter()
         .map(|r| {
-            Ok(NumberRow {
-                masked: r.try_get(0)?,
-                starts_on: r.try_get(1)?,
-                ends_on: r.try_get(2)?,
-                ended_reason: r.try_get(3)?,
-                verified: r.try_get(4)?,
-            })
+            Ok(NumberRow { masked: r.try_get(0)?, starts_on: r.try_get(1)?, ends_on: r.try_get(2)?, ended_reason: r.try_get(3)?, verified: r.try_get(4)? })
         })
         .collect()
 }
@@ -507,12 +465,7 @@ pub struct Verified {
 
 /// Stamps a desk verification in one statement and audits it (`guardian.verified`, the document kind
 /// in `changes`, never the document's number). `None` when the guardian is not in this school.
-pub async fn verify(
-    tx: &impl GenericClient,
-    actor: &Actor,
-    request_id: Uuid,
-    check: &DeskCheck<'_>,
-) -> Result<Option<Verified>> {
+pub async fn verify(tx: &impl GenericClient, actor: &Actor, request_id: Uuid, check: &DeskCheck<'_>) -> Result<Option<Verified>> {
     let doc = check.document.as_str();
     let students: Option<Vec<Uuid>> = check.student_ids.map(<[Uuid]>::to_vec);
     let rows = tx
@@ -539,9 +492,7 @@ pub async fn verify(
             ],
         )
         .await?;
-    let row = rows
-        .first()
-        .ok_or_else(|| crate::Error::Data("the desk check returned no row".into()))?;
+    let row = rows.first().ok_or_else(|| crate::Error::Data("the desk check returned no row".into()))?;
     let found: i64 = row.try_get(0)?;
     if found == 0 {
         return Ok(None);
@@ -552,18 +503,10 @@ pub async fn verify(
         tx,
         actor,
         request_id,
-        &crate::audit::AuditEvent::new(
-            crate::audit::actions::GUARDIAN_VERIFIED,
-            "guardian",
-            check.guardian_id,
-        )
-        .change("document", serde_json::Value::Null, serde_json::json!(doc))
-        .change("links", serde_json::Value::Null, serde_json::json!(links))
-        .change(
-            "number_verified",
-            serde_json::Value::Null,
-            serde_json::json!(number),
-        ),
+        &crate::audit::AuditEvent::new(crate::audit::actions::GUARDIAN_VERIFIED, "guardian", check.guardian_id)
+            .change("document", serde_json::Value::Null, serde_json::json!(doc))
+            .change("links", serde_json::Value::Null, serde_json::json!(links))
+            .change("number_verified", serde_json::Value::Null, serde_json::json!(number)),
     )
     .await?;
     Ok(Some(Verified { links, number }))
@@ -611,57 +554,26 @@ pub async fn update(
     guardian_id: Uuid,
     changes: &GuardianChanges,
 ) -> std::result::Result<Vec<&'static str>, UpdateGuardianError> {
-    let Some(current) = get(tx, guardian_id).await? else {
-        return Err(UpdateGuardianError::NotFound);
-    };
-    let mut event = crate::audit::AuditEvent::new(
-        crate::audit::actions::GUARDIAN_UPDATED,
-        "guardian",
-        guardian_id,
-    );
+    let Some(current) = get(tx, guardian_id).await? else { return Err(UpdateGuardianError::NotFound) };
+    let mut event = crate::audit::AuditEvent::new(crate::audit::actions::GUARDIAN_UPDATED, "guardian", guardian_id);
     let mut changed: Vec<&'static str> = Vec::new();
 
-    let ar = changes
-        .name_ar
-        .clone()
-        .unwrap_or_else(|| current.name_ar.clone());
-    let latin = changes
-        .name_latin
-        .clone()
-        .unwrap_or_else(|| current.name_latin.clone());
-    let (ar, latin) = domain::students::check_name(ar.as_deref(), latin.as_deref())
-        .map_err(|_| UpdateGuardianError::NameMissing)?;
+    let ar = changes.name_ar.clone().unwrap_or_else(|| current.name_ar.clone());
+    let latin = changes.name_latin.clone().unwrap_or_else(|| current.name_latin.clone());
+    let (ar, latin) = domain::students::check_name(ar.as_deref(), latin.as_deref()).map_err(|_| UpdateGuardianError::NameMissing)?;
     if ar != current.name_ar {
         changed.push("name_ar");
-        event = event.change(
-            "name_ar",
-            serde_json::json!(current.name_ar),
-            serde_json::json!(ar),
-        );
+        event = event.change("name_ar", serde_json::json!(current.name_ar), serde_json::json!(ar));
     }
     if latin != current.name_latin {
         changed.push("name_latin");
-        event = event.change(
-            "name_latin",
-            serde_json::json!(current.name_latin),
-            serde_json::json!(latin),
-        );
+        event = event.change("name_latin", serde_json::json!(current.name_latin), serde_json::json!(latin));
     }
-    if let Some(language) = changes
-        .contact_language
-        .filter(|l| *l != current.contact_language)
-    {
+    if let Some(language) = changes.contact_language.filter(|l| *l != current.contact_language) {
         changed.push("contact_language");
-        event = event.change(
-            "contact_language",
-            serde_json::json!(current.contact_language.as_str()),
-            serde_json::json!(language.as_str()),
-        );
+        event = event.change("contact_language", serde_json::json!(current.contact_language.as_str()), serde_json::json!(language.as_str()));
     }
-    let new_email = changes
-        .email
-        .as_ref()
-        .map(|e| e.as_deref().map(str::trim).filter(|e| !e.is_empty()));
+    let new_email = changes.email.as_ref().map(|e| e.as_deref().map(str::trim).filter(|e| !e.is_empty()));
     let email_changed = new_email.is_some_and(|e| e != current.email.as_deref());
     if email_changed {
         changed.push("email");
@@ -673,8 +585,7 @@ pub async fn update(
         return Ok(changed);
     }
     if changed.contains(&"name_ar") || changed.contains(&"name_latin") {
-        crate::persons::update_person_names(tx, current.person_id, ar.as_deref(), latin.as_deref())
-            .await?;
+        crate::persons::update_person_names(tx, current.person_id, ar.as_deref(), latin.as_deref()).await?;
     }
     if email_changed {
         match crate::persons::set_person_email(tx, current.person_id, new_email.flatten()).await? {
@@ -683,10 +594,7 @@ pub async fn update(
             crate::persons::EmailChange::Changed { .. } => {}
         }
     }
-    if let Some(language) = changes
-        .contact_language
-        .filter(|l| *l != current.contact_language)
-    {
+    if let Some(language) = changes.contact_language.filter(|l| *l != current.contact_language) {
         tx.execute_typed(
             "UPDATE public.guardians SET contact_language = $2::text::contact_language WHERE id = $1",
             &[(&guardian_id, Type::UUID), (&language.as_str(), Type::TEXT)],

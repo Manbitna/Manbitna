@@ -32,8 +32,8 @@ pub mod check;
 pub mod clone;
 pub mod free;
 pub mod preview;
-pub mod publish;
 pub mod reads;
+pub mod publish;
 pub mod reconcile;
 pub mod slots;
 pub mod versions;
@@ -120,8 +120,7 @@ pub type Outcome<T> = std::result::Result<T, Refusal>;
 
 /// The constraint that raised a database error, with its SQLSTATE.
 pub(crate) fn constraint_of(e: &tokio_postgres::Error) -> Option<(&str, &str)> {
-    e.as_db_error()
-        .map(|db| (db.code().code(), db.constraint().unwrap_or_default()))
+    e.as_db_error().map(|db| (db.code().code(), db.constraint().unwrap_or_default()))
 }
 
 /// The school-local date of the transaction's school (a request's or a job's).
@@ -144,7 +143,5 @@ pub async fn today(req: &Request<'_>) -> Result<NaiveDate> {
 }
 
 pub(crate) fn name_of(ar: Option<String>, latin: Option<String>) -> String {
-    ar.filter(|n| !n.trim().is_empty())
-        .or(latin)
-        .unwrap_or_default()
+    ar.filter(|n| !n.trim().is_empty()).or(latin).unwrap_or_default()
 }

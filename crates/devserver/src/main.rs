@@ -59,17 +59,14 @@ use std::sync::Arc;
 use app::Config;
 use app::design::SnapshotAssets;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
-use app::jobs::{
-    EventsJobs, EventsMessage, EventsQueue, TimetableJobs, TimetableMessage, TimetableQueue,
-};
+use app::jobs::{EventsJobs, EventsMessage, EventsQueue, TimetableJobs, TimetableMessage, TimetableQueue};
 use app::mail::QueueError;
 #[cfg(not(feature = "demo"))]
 use app::mail::{
     DevMailer, EmailQueue, InvitationSender, Mailer, QueuedInvitation, Quota, render_invitation,
 };
 use app::services::{
-    LogoStore, MemoryRateLimiter, RateLimiter, Services, Settings, StoreError, StoredObject,
-    Unlimited,
+    LogoStore, MemoryRateLimiter, RateLimiter, Services, Settings, StoreError, StoredObject, Unlimited,
 };
 use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, header};
@@ -82,19 +79,11 @@ use tower_http::services::ServeDir;
 const DEFAULT_PORT: &str = "8787";
 
 fn plain_http_webkit(headers: &HeaderMap) -> bool {
-    headers
-        .get("x-forwarded-proto")
-        .and_then(|v| v.to_str().ok())
-        != Some("https")
-        && headers
-            .get(header::USER_AGENT)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|agent| {
-                agent.contains("AppleWebKit")
-                    && !["Chrome", "Chromium", "Edg"]
-                        .iter()
-                        .any(|name| agent.contains(*name))
-            })
+    headers.get("x-forwarded-proto").and_then(|v| v.to_str().ok()) != Some("https")
+        && headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).is_some_and(|agent| {
+            agent.contains("AppleWebKit")
+                && !["Chrome", "Chromium", "Edg"].iter().any(|name| agent.contains(*name))
+        })
 }
 
 fn restore_session_cookie(headers: &mut HeaderMap, webkit: bool) {
@@ -119,18 +108,13 @@ fn restore_session_cookie(headers: &mut HeaderMap, webkit: bool) {
             .map(|cookie| {
                 let trimmed = cookie.trim_start();
                 match trimmed.strip_prefix("mb_session=") {
-                    Some(token) => format!(
-                        "{}__Host-mb_session={token}",
-                        &cookie[..cookie.len() - trimmed.len()]
-                    ),
+                    Some(token) => format!("{}__Host-mb_session={token}", &cookie[..cookie.len() - trimmed.len()]),
                     None => cookie.to_string(),
                 }
             })
             .collect::<Vec<_>>()
             .join(";");
-        if rewritten != raw
-            && let Ok(mut rewritten) = HeaderValue::from_str(&rewritten)
-        {
+        if rewritten != raw && let Ok(mut rewritten) = HeaderValue::from_str(&rewritten) {
             rewritten.set_sensitive(value.is_sensitive());
             *value = rewritten;
         }
@@ -155,9 +139,7 @@ fn webkit_response_cookies(headers: &mut HeaderMap) {
                 rewritten.push_str(attribute);
             }
         }
-        if rewritten != raw
-            && let Ok(mut rewritten) = HeaderValue::from_str(&rewritten)
-        {
+        if rewritten != raw && let Ok(mut rewritten) = HeaderValue::from_str(&rewritten) {
             rewritten.set_sensitive(value.is_sensitive());
             *value = rewritten;
         }
@@ -195,25 +177,15 @@ fn demo_mode() -> Result<bool, String> {
 /// stylesheet after an update. The Worker's static assets already answer this way.
 async fn revalidate_static(mut res: axum::response::Response) -> axum::response::Response {
     if res.headers().contains_key("last-modified") {
-        res.headers_mut().insert(
-            "cache-control",
-            axum::http::HeaderValue::from_static("no-cache"),
-        );
+        res.headers_mut().insert("cache-control", axum::http::HeaderValue::from_static("no-cache"));
     }
     res
 }
 
 /// The address to listen on: `MANBITNA_BIND` (a host, or host:port), else the loopback.
 fn listen_address(port: &str) -> String {
-    match std::env::var("MANBITNA_BIND")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-    {
-        Some(bind)
-            if bind.contains(':') && !bind.starts_with('[') && bind.matches(':').count() == 1 =>
-        {
-            bind
-        }
+    match std::env::var("MANBITNA_BIND").ok().filter(|v| !v.trim().is_empty()) {
+        Some(bind) if bind.contains(':') && !bind.starts_with('[') && bind.matches(':').count() == 1 => bind,
         Some(bind) => format!("{bind}:{port}"),
         None => format!("127.0.0.1:{port}"),
     }
@@ -317,10 +289,7 @@ impl EmailQueue for InlineQueue {
 struct InProcessTimetable(Db);
 
 impl TimetableJobs for InProcessTimetable {
-    fn send<'a>(
-        &'a self,
-        messages: &'a [TimetableMessage],
-    ) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn send<'a>(&'a self, messages: &'a [TimetableMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async move {
             for message in messages {
                 let (db, message) = (self.0.clone(), message.clone());
@@ -349,19 +318,16 @@ impl EventsJobs for InProcessEvents {
                 let (ports, settings) = (self.1.inbox.clone(), self.1.settings.clone());
                 tokio::spawn(async move {
                     let now_ms = Config::default().now_ms;
-                    let mut work: std::collections::VecDeque<_> =
-                        match app::inbox::attendance::project(&db, &message, now_ms()).await {
-                            Ok(next) => next.into(),
-                            Err(e) => {
-                                eprintln!("devserver: attendance projection failed: {e}");
-                                return;
-                            }
-                        };
+                    let mut work: std::collections::VecDeque<_> = match app::inbox::attendance::project(&db, &message, now_ms()).await {
+                        Ok(next) => next.into(),
+                        Err(e) => {
+                            eprintln!("devserver: attendance projection failed: {e}");
+                            return;
+                        }
+                    };
                     let Some(ports) = ports else { return };
                     while let Some(job) = work.pop_front() {
-                        match app::inbox::delivery::process(&db, &ports, &settings, job, now_ms())
-                            .await
-                        {
+                        match app::inbox::delivery::process(&db, &ports, &settings, job, now_ms()).await {
                             Ok(next) => work.extend(next),
                             Err(_) => eprintln!("devserver: inbox job failed"),
                         }
@@ -371,10 +337,7 @@ impl EventsJobs for InProcessEvents {
             Ok(())
         })
     }
-    fn send_inbox<'a>(
-        &'a self,
-        messages: &'a [app::inbox::delivery::Work],
-    ) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn send_inbox<'a>(&'a self, messages: &'a [app::inbox::delivery::Work]) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async move {
             use app::inbox::delivery;
             let Some(ports) = self.1.inbox.clone() else {
@@ -395,15 +358,13 @@ impl EventsJobs for InProcessEvents {
             Ok(())
         })
     }
+
 }
 
 /// The dev trigger of the `outbox_sweep` job: the Worker runs it on every tick of its one cron trigger; here a
 /// timer runs the same job body.
 fn spawn_outbox_sweep(db: Db, queue: EventsQueue, inbox_active: bool) {
-    let minutes = std::env::var("MANBITNA_SWEEP_MINUTES")
-        .ok()
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        .unwrap_or(10);
+    let minutes = std::env::var("MANBITNA_SWEEP_MINUTES").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(10);
     if minutes == 0 {
         return;
     }
@@ -414,17 +375,11 @@ fn spawn_outbox_sweep(db: Db, queue: EventsQueue, inbox_active: bool) {
             timer.tick().await;
             let now_ms = Config::default().now_ms;
             match app::jobs::outbox_sweep(&db, queue.as_ref(), now_ms()).await {
-                Ok(done) if done.resent > 0 => {
-                    println!("devserver: outbox_sweep re-enqueued {} row(s)", done.resent)
-                }
+                Ok(done) if done.resent > 0 => println!("devserver: outbox_sweep re-enqueued {} row(s)", done.resent),
                 Ok(_) => {}
                 Err(e) => eprintln!("devserver: outbox_sweep failed: {e}"),
             }
-            if inbox_active
-                && app::inbox::delivery::sweep(&db, queue.as_ref(), now_ms())
-                    .await
-                    .is_err()
-            {
+            if inbox_active && app::inbox::delivery::sweep(&db, queue.as_ref(), now_ms()).await.is_err() {
                 eprintln!("devserver: inbox sweep failed");
             }
         }
@@ -435,10 +390,7 @@ fn spawn_outbox_sweep(db: Db, queue: EventsQueue, inbox_active: bool) {
 struct NoTimetable;
 
 impl TimetableJobs for NoTimetable {
-    fn send<'a>(
-        &'a self,
-        _messages: &'a [TimetableMessage],
-    ) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn send<'a>(&'a self, _messages: &'a [TimetableMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async { Ok(()) })
     }
 }
@@ -446,10 +398,7 @@ impl TimetableJobs for NoTimetable {
 /// The dev trigger of the daily `timetable.catch_up` job: the Worker runs it in the 02:00 UTC tick of its one
 /// cron trigger; here a timer sends the same messages.
 fn spawn_catch_up(db: Db, queue: TimetableQueue) {
-    let minutes = std::env::var("MANBITNA_CATCH_UP_MINUTES")
-        .ok()
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        .unwrap_or(1440);
+    let minutes = std::env::var("MANBITNA_CATCH_UP_MINUTES").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(1440);
     if minutes == 0 {
         return;
     }
@@ -470,11 +419,7 @@ fn spawn_catch_up(db: Db, queue: TimetableQueue) {
 #[cfg(feature = "demo")]
 fn demo_settings() -> app::demo::Settings {
     let number = |name: &str, default: i32| {
-        std::env::var(name)
-            .ok()
-            .and_then(|v| v.trim().parse::<i32>().ok())
-            .filter(|v| *v > 0)
-            .unwrap_or(default)
+        std::env::var(name).ok().and_then(|v| v.trim().parse::<i32>().ok()).filter(|v| *v > 0).unwrap_or(default)
     };
     let defaults = app::demo::Settings::default();
     app::demo::Settings {
@@ -491,9 +436,7 @@ async fn demo_peer(
     mut request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
-    request
-        .extensions_mut()
-        .insert(app::demo::PeerAddress(peer.ip().to_string()));
+    request.extensions_mut().insert(app::demo::PeerAddress(peer.ip().to_string()));
     next.run(request).await
 }
 
@@ -501,10 +444,7 @@ async fn demo_peer(
 /// minutes); here a timer runs the same call (research R8).
 #[cfg(feature = "demo")]
 fn spawn_demo_cleanup(db: Db) {
-    let seconds = std::env::var("MANBITNA_DEMO_CLEANUP_SECONDS")
-        .ok()
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        .unwrap_or(600);
+    let seconds = std::env::var("MANBITNA_DEMO_CLEANUP_SECONDS").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(600);
     if seconds == 0 {
         return;
     }
@@ -514,9 +454,7 @@ fn spawn_demo_cleanup(db: Db) {
         loop {
             timer.tick().await;
             match app::jobs::demo_erase_expired(&db).await {
-                Ok(erased) if erased > 0 => {
-                    println!("devserver: demo.erase_expired erased {erased} copies")
-                }
+                Ok(erased) if erased > 0 => println!("devserver: demo.erase_expired erased {erased} copies"),
                 Ok(_) => {}
                 Err(e) => eprintln!("devserver: demo.erase_expired failed: {e}"),
             }
@@ -534,14 +472,8 @@ impl DirLogoStore {
         let plain = !key.is_empty()
             && key.len() <= 120
             && !key.starts_with('.')
-            && key
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'));
-        if plain {
-            Ok(self.0.join(key))
-        } else {
-            Err(StoreError(format!("not a plain object key: {key}")))
-        }
+            && key.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'));
+        if plain { Ok(self.0.join(key)) } else { Err(StoreError(format!("not a plain object key: {key}"))) }
     }
 }
 
@@ -556,12 +488,7 @@ fn content_type_of(key: &str) -> &'static str {
 }
 
 impl LogoStore for DirLogoStore {
-    fn put<'a>(
-        &'a self,
-        key: &'a str,
-        bytes: Vec<u8>,
-        _content_type: &'a str,
-    ) -> BoxFuture<'a, Result<(), StoreError>> {
+    fn put<'a>(&'a self, key: &'a str, bytes: Vec<u8>, _content_type: &'a str) -> BoxFuture<'a, Result<(), StoreError>> {
         Box::pin(async move {
             let path = self.path(key)?;
             std::fs::create_dir_all(&self.0).map_err(|e| StoreError(e.to_string()))?;
@@ -572,10 +499,7 @@ impl LogoStore for DirLogoStore {
     fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Option<StoredObject>, StoreError>> {
         Box::pin(async move {
             match std::fs::read(self.path(key)?) {
-                Ok(bytes) => Ok(Some(StoredObject {
-                    bytes,
-                    content_type: content_type_of(key).to_string(),
-                })),
+                Ok(bytes) => Ok(Some(StoredObject { bytes, content_type: content_type_of(key).to_string() })),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
                 Err(e) => Err(StoreError(e.to_string())),
             }
@@ -596,10 +520,8 @@ impl LogoStore for DirLogoStore {
 /// The directory of this run's logos. A fresh database starts with no logos, because its rows
 /// point at none.
 fn logo_dir(root: &Path, port: &str) -> PathBuf {
-    let dir = std::env::var_os("MANBITNA_LOGO_DIR").map_or_else(
-        || root.join("target/devserver-logos").join(port),
-        PathBuf::from,
-    );
+    let dir = std::env::var_os("MANBITNA_LOGO_DIR")
+        .map_or_else(|| root.join("target/devserver-logos").join(port), PathBuf::from);
     if std::env::var("MANBITNA_FRESH_DATABASE").is_ok_and(|v| v == "1") {
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -611,18 +533,11 @@ fn logo_dir(root: &Path, port: &str) -> PathBuf {
 /// binding of `wrangler.dev.jsonc`); `0` turns it off, which the end-to-end suites use because they
 /// all come from one address.
 fn code_limiter() -> Arc<dyn RateLimiter> {
-    let limit = std::env::var("MANBITNA_CODE_LIMIT")
-        .ok()
-        .and_then(|v| v.trim().parse::<u32>().ok())
-        .unwrap_or(10);
+    let limit = std::env::var("MANBITNA_CODE_LIMIT").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(10);
     if limit == 0 {
         Arc::new(Unlimited)
     } else {
-        Arc::new(MemoryRateLimiter::new(
-            limit,
-            60_000,
-            Config::default().now_ms,
-        ))
+        Arc::new(MemoryRateLimiter::new(limit, 60_000, Config::default().now_ms))
     }
 }
 
@@ -634,20 +549,13 @@ fn check_in_secret() -> String {
 #[cfg(feature = "demo")]
 fn services(port: &str, db: Db, logos: PathBuf) -> Services {
     let pepper = std::env::var("OTP_PEPPER").unwrap_or_else(|_| {
-        app::http::random_bytes::<16>()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
+        app::http::random_bytes::<16>().iter().map(|b| format!("{b:02x}")).collect()
     });
     // The services of a demo build send nothing: every message goes to the copy's demo mailbox
     // (feature 010 FR-012). `app::demo::mailer::outbound` is the one place its senders are chosen.
     let (mailer, invitations, inbox) = app::demo::mailer::outbound(db, Config::default().now_ms);
     Services {
-        settings: Settings {
-            app_origin: format!("http://localhost:{port}").into(),
-            otp_pepper: pepper,
-            check_in_secret: check_in_secret(),
-        },
+        settings: Settings { app_origin: format!("http://localhost:{port}").into(), otp_pepper: pepper, check_in_secret: check_in_secret() },
         mailer,
         inbox: Some(inbox),
         invitations,
@@ -663,10 +571,7 @@ struct DevPush;
 
 #[cfg(not(feature = "demo"))]
 impl app::inbox::delivery::Push for DevPush {
-    fn send<'a>(
-        &'a self,
-        _: &'a app::inbox::delivery::PushAlert<'_>,
-    ) -> BoxFuture<'a, Result<(), app::mail::MailError>> {
+    fn send<'a>(&'a self, _: &'a app::inbox::delivery::PushAlert<'_>) -> BoxFuture<'a, Result<(), app::mail::MailError>> {
         Box::pin(async {
             println!("devserver: simulated inbox push");
             Ok(())
@@ -691,9 +596,7 @@ fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
         mailer: Arc::new(mailer.clone()),
         inbox: Some(app::inbox::delivery::Outbound {
             push: Arc::new(DevPush),
-            email: Arc::new(app::inbox::delivery::MailTransport(Arc::new(
-                mailer.clone(),
-            ))),
+            email: Arc::new(app::inbox::delivery::MailTransport(Arc::new(mailer.clone()))),
         }),
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer)), Quota::default()),
         profile_photos: Some(Arc::new(DirLogoStore(logos.join("profile-photos")))),
@@ -719,10 +622,7 @@ async fn connect_pool(port: &str) -> Result<Option<deadpool_postgres::Pool>, Str
     config.url = Some(url);
     config.pool = Some(deadpool_postgres::PoolConfig::new(8));
     let pool = config
-        .create_pool(
-            Some(deadpool_postgres::Runtime::Tokio1),
-            tokio_postgres::NoTls,
-        )
+        .create_pool(Some(deadpool_postgres::Runtime::Tokio1), tokio_postgres::NoTls)
         .map_err(|e| format!("DATABASE_URL_APP: {e}"))?;
     let client = pool
         .get()
@@ -742,18 +642,11 @@ async fn connect_pool(port: &str) -> Result<Option<deadpool_postgres::Pool>, Str
 async fn fresh_database(port: &str) -> Result<String, String> {
     let owner_url = std::env::var("DATABASE_URL_OWNER")
         .map_err(|_| "MANBITNA_FRESH_DATABASE=1 needs DATABASE_URL_OWNER".to_string())?;
-    let admin_config: tokio_postgres::Config = owner_url
-        .parse()
-        .map_err(|e| format!("DATABASE_URL_OWNER: {e}"))?;
+    let admin_config: tokio_postgres::Config = owner_url.parse().map_err(|e| format!("DATABASE_URL_OWNER: {e}"))?;
     let name = format!("mb_dev_{port}");
-    let admin = migrate::connect_config(&admin_config)
-        .await
-        .map_err(|e| e.to_string())?;
+    let admin = migrate::connect_config(&admin_config).await.map_err(|e| e.to_string())?;
     // One statement per call: neither may run inside a transaction block.
-    for statement in [
-        format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"),
-        format!("CREATE DATABASE {name}"),
-    ] {
+    for statement in [format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"), format!("CREATE DATABASE {name}")] {
         admin
             .batch_execute(&statement)
             .await
@@ -761,14 +654,10 @@ async fn fresh_database(port: &str) -> Result<String, String> {
     }
     let mut owner_config = admin_config.clone();
     owner_config.dbname(&name);
-    let mut owner = migrate::connect_config(&owner_config)
-        .await
-        .map_err(|e| e.to_string())?;
+    let mut owner = migrate::connect_config(&owner_config).await.map_err(|e| e.to_string())?;
     let demo = demo_mode()?;
     let migrations = migrate::load_set(&migrate::default_dir(), demo).map_err(|e| e.to_string())?;
-    migrate::up(&mut owner, &migrations)
-        .await
-        .map_err(|e| e.to_string())?;
+    migrate::up(&mut owner, &migrations).await.map_err(|e| e.to_string())?;
     let host = admin_config
         .get_hosts()
         .iter()
@@ -780,9 +669,7 @@ async fn fresh_database(port: &str) -> Result<String, String> {
     let db_port = admin_config.get_ports().first().copied().unwrap_or(5432);
     let app_url = format!("postgres://manbitna_app@{host}:{db_port}/{name}");
     if demo {
-        seed::demo::demo_template(&mut owner, &seed::demo::Options::default())
-            .await
-            .map_err(|e| e.to_string())?;
+        seed::demo::demo_template(&mut owner, &seed::demo::Options::default()).await.map_err(|e| e.to_string())?;
     } else {
         let options = seed::Options {
             timetable: true,
@@ -790,25 +677,15 @@ async fn fresh_database(port: &str) -> Result<String, String> {
             app_url: Some(app_url.clone()),
             ..seed::Options::default()
         };
-        seed::fixtures_with(&mut owner, &options)
-            .await
-            .map_err(|e| e.to_string())?;
+        seed::fixtures_with(&mut owner, &options).await.map_err(|e| e.to_string())?;
     }
     if demo {
-        println!(
-            "devserver: fresh database {name} migrated with the demo set and the demo template written"
-        );
+        println!("devserver: fresh database {name} migrated with the demo set and the demo template written");
     } else {
         println!("devserver: fresh database {name} migrated and seeded");
         println!("devserver: seeded invitation links (fictional):");
-        println!(
-            "  http://localhost:{port}/i/{}  (Salma, teacher, Sidr)",
-            seed::ids::INVITATION_TOKEN_SIDR
-        );
-        println!(
-            "  http://localhost:{port}/i/{}  (Huda, administrator, Nour)",
-            seed::ids::INVITATION_TOKEN_NOUR
-        );
+        println!("  http://localhost:{port}/i/{}  (Salma, teacher, Sidr)", seed::ids::INVITATION_TOKEN_SIDR);
+        println!("  http://localhost:{port}/i/{}  (Huda, administrator, Nour)", seed::ids::INVITATION_TOKEN_NOUR);
     }
     Ok(app_url)
 }
@@ -868,15 +745,10 @@ async fn serve(root: &Path) -> Result<(), String> {
                 let list: Vec<serde_json::Value> = outbox
                     .outbox()
                     .iter()
-                    .map(
-                        |e| serde_json::json!({ "to": e.to, "subject": e.subject, "text": e.text }),
-                    )
+                    .map(|e| serde_json::json!({ "to": e.to, "subject": e.subject, "text": e.text }))
                     .collect();
                 (
-                    [
-                        ("content-type", "application/json"),
-                        ("cache-control", "no-store"),
-                    ],
+                    [("content-type", "application/json"), ("cache-control", "no-store")],
                     serde_json::Value::Array(list).to_string(),
                 )
             }
@@ -890,9 +762,7 @@ async fn serve(root: &Path) -> Result<(), String> {
         .unwrap_or_default();
     // Static files first, then the app, as on the Worker: a path that is neither is the app's
     // not-found page.
-    let static_files = ServeDir::new(root.join("static"))
-        .call_fallback_on_method_not_allowed(true)
-        .fallback(router.clone());
+    let static_files = ServeDir::new(root.join("static")).call_fallback_on_method_not_allowed(true).fallback(router.clone());
     let mut router = router
         .fallback_service(static_files)
         .layer(axum::middleware::map_response(revalidate_static))
@@ -913,24 +783,17 @@ async fn serve(root: &Path) -> Result<(), String> {
             .layer(axum::middleware::from_fn(demo_peer));
     }
     let addr = listen_address(&port);
-    let listener = tokio::net::TcpListener::bind(&addr).await.map_err(|e| {
-        format!("{addr}: {e} (is another server using the port? set MANBITNA_PORT)")
-    })?;
+    let listener = tokio::net::TcpListener::bind(&addr)
+        .await
+        .map_err(|e| format!("{addr}: {e} (is another server using the port? set MANBITNA_PORT)"))?;
     if demo {
-        println!(
-            "devserver: the demo school is at http://localhost:{port}  (pick a role; every visitor has their own copy)"
-        );
+        println!("devserver: the demo school is at http://localhost:{port}  (pick a role; every visitor has their own copy)");
     } else {
-        println!(
-            "devserver: http://localhost:{port}  (design reference: http://localhost:{port}/design)"
-        );
+        println!("devserver: http://localhost:{port}  (design reference: http://localhost:{port}/design)");
     }
-    axum::serve(
-        listener,
-        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
-    )
-    .await
-    .map_err(|e| e.to_string())
+    axum::serve(listener, router.into_make_service_with_connect_info::<std::net::SocketAddr>())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tokio::main]
@@ -988,57 +851,23 @@ mod tests {
     #[test]
     fn local_session_names_are_restored_without_rewriting_cookie_values() {
         let mut headers = HeaderMap::new();
-        headers.append(
-            header::COOKIE,
-            HeaderValue::from_static("other=mb_session=untouched"),
-        );
-        headers.append(
-            header::COOKIE,
-            HeaderValue::from_static("mb_demo=visit; mb_session=local"),
-        );
+        headers.append(header::COOKIE, HeaderValue::from_static("other=mb_session=untouched"));
+        headers.append(header::COOKIE, HeaderValue::from_static("mb_demo=visit; mb_session=local"));
         restore_session_cookie(&mut headers, false);
-        let cookies: Vec<_> = headers
-            .get_all(header::COOKIE)
-            .iter()
-            .map(|value| value.to_str().unwrap())
-            .collect();
-        assert_eq!(
-            cookies,
-            [
-                "other=mb_session=untouched",
-                "mb_demo=visit; __Host-mb_session=local"
-            ]
-        );
+        let cookies: Vec<_> = headers.get_all(header::COOKIE).iter().map(|value| value.to_str().unwrap()).collect();
+        assert_eq!(cookies, ["other=mb_session=untouched", "mb_demo=visit; __Host-mb_session=local"]);
 
-        headers.insert(
-            header::COOKIE,
-            HeaderValue::from_static("__Host-mb_session=native; mb_session=local"),
-        );
+        headers.insert(header::COOKIE, HeaderValue::from_static("__Host-mb_session=native; mb_session=local"));
         restore_session_cookie(&mut headers, false);
-        assert_eq!(
-            headers[header::COOKIE],
-            "__Host-mb_session=native; mb_session=local"
-        );
+        assert_eq!(headers[header::COOKIE], "__Host-mb_session=native; mb_session=local");
 
-        headers.insert(
-            header::COOKIE,
-            HeaderValue::from_static("__Host-mb_session=native; mb_demo=visit"),
-        );
+        headers.insert(header::COOKIE, HeaderValue::from_static("__Host-mb_session=native; mb_demo=visit"));
         restore_session_cookie(&mut headers, true);
-        assert_eq!(
-            headers[header::COOKIE],
-            "__Host-mb_session=native; mb_demo=visit"
-        );
+        assert_eq!(headers[header::COOKIE], "__Host-mb_session=native; mb_demo=visit");
 
-        headers.insert(
-            header::COOKIE,
-            HeaderValue::from_static("mb_session=webkit; mb_demo=visit"),
-        );
+        headers.insert(header::COOKIE, HeaderValue::from_static("mb_session=webkit; mb_demo=visit"));
         restore_session_cookie(&mut headers, true);
-        assert_eq!(
-            headers[header::COOKIE],
-            "__Host-mb_session=webkit; mb_demo=visit"
-        );
+        assert_eq!(headers[header::COOKIE], "__Host-mb_session=webkit; mb_demo=visit");
     }
 
     #[test]
@@ -1055,21 +884,14 @@ mod tests {
         }
         headers.insert("x-cookie-note", HeaderValue::from_static("; Secure"));
         webkit_response_cookies(&mut headers);
-        let cookies: Vec<_> = headers
-            .get_all(header::SET_COOKIE)
-            .iter()
-            .map(|value| value.to_str().unwrap())
-            .collect();
-        assert_eq!(
-            cookies,
-            [
-                "mb_session=token; HttpOnly; SameSite=Lax; Path=/",
-                "mb_demo=visit; HttpOnly; Path=/",
-                "mb_inbox_resume=resume; Path=/; SameSite=Lax",
-                "mb_session=; Max-Age=0; Path=/",
-                "other=Secure; Securely=kept; Path=/",
-            ]
-        );
+        let cookies: Vec<_> = headers.get_all(header::SET_COOKIE).iter().map(|value| value.to_str().unwrap()).collect();
+        assert_eq!(cookies, [
+            "mb_session=token; HttpOnly; SameSite=Lax; Path=/",
+            "mb_demo=visit; HttpOnly; Path=/",
+            "mb_inbox_resume=resume; Path=/; SameSite=Lax",
+            "mb_session=; Max-Age=0; Path=/",
+            "other=Secure; Securely=kept; Path=/",
+        ]);
         assert_eq!(headers["x-cookie-note"], "; Secure");
     }
 }

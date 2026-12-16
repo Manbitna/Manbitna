@@ -46,28 +46,14 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     ];
     let groups: Vec<Group> = specs
         .iter()
-        .map(|(label, programme, k)| Group {
-            id: ids.id(),
-            programme: *programme,
-            label,
-            capacity: 0,
-            teacher: teacher(r, *k),
-        })
+        .map(|(label, programme, k)| Group { id: ids.id(), programme: *programme, label, capacity: 0, teacher: teacher(r, *k) })
         .collect();
 
     // The enrolled children, youngest first.
-    let mut kids: Vec<&super::Student> = r
-        .students
-        .iter()
-        .filter(|s| s.status == "enrolled" && !s.adult)
-        .collect();
+    let mut kids: Vec<&super::Student> = r.students.iter().filter(|s| s.status == "enrolled" && !s.adult).collect();
     kids.sort_by(|a, b| b.dob.cmp(&a.dob).then_with(|| a.number.cmp(&b.number)));
     let adult = r.students.iter().find(|s| s.adult).map(|s| s.id);
-    let withdrawn = r
-        .students
-        .iter()
-        .find(|s| s.status == "withdrawn")
-        .map(|s| s.id);
+    let withdrawn = r.students.iter().find(|s| s.status == "withdrawn").map(|s| s.id);
 
     let mut members: Vec<Vec<Uuid>> = vec![Vec::new(); 8];
     let mut at = 0;
@@ -81,9 +67,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     members[ARABIC_BEGINNERS].extend(adult);
     if let Some((_, children)) = &r.guardian_persona {
         if let Some(child) = children.first() {
-            if !members[ARABIC_BEGINNERS].contains(child) {
-                members[ARABIC_BEGINNERS].push(*child);
-            }
+            if !members[ARABIC_BEGINNERS].contains(child) { members[ARABIC_BEGINNERS].push(*child); }
         }
     }
     members[6].extend(rest[half..].iter().copied());
@@ -98,13 +82,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     }
     for (g, group) in groups.iter().enumerate() {
         for student in &members[g] {
-            r.enrolments.push(Enrolment {
-                id: ids.id(),
-                group: group.id,
-                student: *student,
-                starts_on: TERM_1.0,
-                ends_on: None,
-            });
+            r.enrolments.push(Enrolment { id: ids.id(), group: group.id, student: *student, starts_on: TERM_1.0, ends_on: None });
         }
     }
     if let Some(student) = withdrawn {

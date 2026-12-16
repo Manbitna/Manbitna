@@ -54,10 +54,7 @@ pub fn validate_required_reason(raw: Option<&str>) -> Result<String, AbsenceErro
     Ok(trimmed.to_string())
 }
 
-pub fn validate_range(
-    starts_at: DateTime<Utc>,
-    ends_at: DateTime<Utc>,
-) -> Result<(), AbsenceError> {
+pub fn validate_range(starts_at: DateTime<Utc>, ends_at: DateTime<Utc>) -> Result<(), AbsenceError> {
     if ends_at <= starts_at {
         return Err(AbsenceError::RangeInvalid);
     }
@@ -80,9 +77,7 @@ pub fn validate_report(
     let reason = clean_optional_reason(reason)?;
     let entered_after_start = reported_at > starts_at;
     let cleaned_late = match late_reason.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(s) if s.chars().count() > MAX_TEXT_CHARS => {
-            return Err(AbsenceError::LateReasonTooLong);
-        }
+        Some(s) if s.chars().count() > MAX_TEXT_CHARS => return Err(AbsenceError::LateReasonTooLong),
         Some(s) => Some(s.to_string()),
         None => None,
     };

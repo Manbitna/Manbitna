@@ -28,11 +28,7 @@ impl EffectiveDateInPast {
 
 impl std::fmt::Display for EffectiveDateInPast {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{EFFECTIVE_DATE_IN_PAST}: {} is before {}",
-            self.effective, self.today
-        )
+        write!(f, "{EFFECTIVE_DATE_IN_PAST}: {} is before {}", self.effective, self.today)
     }
 }
 
@@ -40,15 +36,8 @@ impl std::error::Error for EffectiveDateInPast {}
 
 /// An effective date takes effect today or later, never in the past (research R6). `today` is the
 /// school-local date.
-pub fn check_effective_date(
-    effective: NaiveDate,
-    today: NaiveDate,
-) -> Result<(), EffectiveDateInPast> {
-    if effective < today {
-        Err(EffectiveDateInPast { effective, today })
-    } else {
-        Ok(())
-    }
+pub fn check_effective_date(effective: NaiveDate, today: NaiveDate) -> Result<(), EffectiveDateInPast> {
+    if effective < today { Err(EffectiveDateInPast { effective, today }) } else { Ok(()) }
 }
 
 /// The calendar date in a zone that is `utc_offset_minutes` east of UTC at that instant. The
@@ -61,16 +50,12 @@ pub fn local_today(utc: NaiveDateTime, utc_offset_minutes: i32) -> NaiveDate {
 /// The stored `ends_on` for a range whose last covered day is `last_covered`: the next day. A
 /// range ending on 14 March is stored as 15 March.
 pub fn exclusive_end(last_covered: NaiveDate) -> NaiveDate {
-    last_covered
-        .checked_add_days(Days::new(1))
-        .unwrap_or(NaiveDate::MAX)
+    last_covered.checked_add_days(Days::new(1)).unwrap_or(NaiveDate::MAX)
 }
 
 /// The last covered day of a stored `ends_on`: the day before it. Shown as "حتى".
 pub fn inclusive_end(ends_on: NaiveDate) -> NaiveDate {
-    ends_on
-        .checked_sub_days(Days::new(1))
-        .unwrap_or(NaiveDate::MIN)
+    ends_on.checked_sub_days(Days::new(1)).unwrap_or(NaiveDate::MIN)
 }
 
 /// ISO weekday number of a date, 1 (Monday) to 7 (Sunday).
@@ -178,20 +163,11 @@ pub fn parse_date(raw: &str) -> Result<NaiveDate, &'static str> {
 
 /// A stored range `[starts_on, ends_on)` must cover at least one day.
 pub fn check_range(starts_on: NaiveDate, ends_on: NaiveDate) -> Result<(), &'static str> {
-    if is_nonempty_range(starts_on, ends_on) {
-        Ok(())
-    } else {
-        Err("calendar-error-range-order")
-    }
+    if is_nonempty_range(starts_on, ends_on) { Ok(()) } else { Err("calendar-error-range-order") }
 }
 
 /// Whether the range `[starts_on, ends_on)` lies inside `[outer_starts, outer_ends)`.
-pub fn range_inside(
-    starts_on: NaiveDate,
-    ends_on: NaiveDate,
-    outer_starts: NaiveDate,
-    outer_ends: NaiveDate,
-) -> bool {
+pub fn range_inside(starts_on: NaiveDate, ends_on: NaiveDate, outer_starts: NaiveDate, outer_ends: NaiveDate) -> bool {
     outer_starts <= starts_on && ends_on <= outer_ends
 }
 
@@ -203,10 +179,7 @@ pub fn parse_teaching_days(values: &[&str]) -> Result<Option<Vec<i16>>, &'static
     }
     let mut days = Vec::with_capacity(values.len());
     for value in values {
-        let day: i16 = value
-            .trim()
-            .parse()
-            .map_err(|_| "calendar-error-days-invalid")?;
+        let day: i16 = value.trim().parse().map_err(|_| "calendar-error-days-invalid")?;
         if !valid_day(day) {
             return Err("calendar-error-days-invalid");
         }

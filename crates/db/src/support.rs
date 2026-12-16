@@ -42,19 +42,10 @@ pub struct SupportOperator {
 /// 42501 for anyone else).
 pub async fn operators(tx: &impl GenericClient) -> Result<Vec<SupportOperator>> {
     let rows = tx
-        .query_typed(
-            "SELECT account_id, email, active FROM app.support_operators()",
-            &[],
-        )
+        .query_typed("SELECT account_id, email, active FROM app.support_operators()", &[])
         .await?;
     rows.iter()
-        .map(|r| {
-            Ok(SupportOperator {
-                account_id: r.try_get(0)?,
-                email: r.try_get(1)?,
-                active: r.try_get(2)?,
-            })
-        })
+        .map(|r| Ok(SupportOperator { account_id: r.try_get(0)?, email: r.try_get(1)?, active: r.try_get(2)? }))
         .collect()
 }
 
@@ -207,28 +198,16 @@ fn support_row(r: &tokio_postgres::Row) -> Result<SupportGrantRow> {
 }
 
 /// The school's support grants, newest first. `timezone` is the school's, for the local times.
-pub async fn list(
-    tx: &impl GenericClient,
-    timezone: &str,
-    limit: i64,
-) -> Result<Vec<SupportGrantRow>> {
+pub async fn list(tx: &impl GenericClient, timezone: &str, limit: i64) -> Result<Vec<SupportGrantRow>> {
     let sql = format!("{SELECT_SUPPORT} ORDER BY g.created_at DESC, g.id DESC LIMIT $2");
-    let rows = tx
-        .query_typed(&sql, &[(&timezone, Type::TEXT), (&limit, Type::INT8)])
-        .await?;
+    let rows = tx.query_typed(&sql, &[(&timezone, Type::TEXT), (&limit, Type::INT8)]).await?;
     rows.iter().map(support_row).collect()
 }
 
 /// One support grant of the school.
-pub async fn get(
-    tx: &impl GenericClient,
-    timezone: &str,
-    id: Uuid,
-) -> Result<Option<SupportGrantRow>> {
+pub async fn get(tx: &impl GenericClient, timezone: &str, id: Uuid) -> Result<Option<SupportGrantRow>> {
     let sql = format!("{SELECT_SUPPORT} WHERE g.id = $2");
-    let rows = tx
-        .query_typed(&sql, &[(&timezone, Type::TEXT), (&id, Type::UUID)])
-        .await?;
+    let rows = tx.query_typed(&sql, &[(&timezone, Type::TEXT), (&id, Type::UUID)]).await?;
     rows.first().map(support_row).transpose()
 }
 
@@ -245,10 +224,7 @@ async fn check_window(
         return Err(SupportError::TooLong);
     }
     let future: bool = tx
-        .query_typed(
-            "SELECT $1::timestamptz > now()",
-            &[(&ends_at, Type::TIMESTAMPTZ)],
-        )
+        .query_typed("SELECT $1::timestamptz > now()", &[(&ends_at, Type::TIMESTAMPTZ)])
         .await?[0]
         .try_get(0)
         .map_err(Error::from)?;
@@ -261,10 +237,7 @@ async fn check_window(
 /// Creates the support grant and audits it as `support_grant.created` (the purpose is the reason;
 /// the operator's address is written redacted). The operator must be an active platform operator
 /// (the table's trigger says so too; this gives the caller a clear refusal first).
-pub async fn create(
-    req: &Request<'_>,
-    new: &NewSupportGrant<'_>,
-) -> std::result::Result<SupportGrantRow, SupportError> {
+pub async fn create(req: &Request<'_>, new: &NewSupportGrant<'_>) -> std::result::Result<SupportGrantRow, SupportError> {
     let purpose = new.purpose.trim();
     if purpose.chars().count() < MIN_REASON_CHARS {
         return Err(SupportError::PurposeRequired);
@@ -293,31 +266,17 @@ pub async fn create(
         .await?;
     let event = AuditEvent::new(SUPPORT_GRANT_CREATED, "support_grant", new.id)
         .reason(purpose)
-        .change(
-            "operator",
-            Value::Null,
-            json!(redact_email(&operator.email)),
-        )
-        .change(
-            "operator_account_id",
-            Value::Null,
-            json!(new.operator_account_id.to_string()),
-        )
+        .change("operator", Value::Null, json!(redact_email(&operator.email)))
+        .change("operator_account_id", Value::Null, json!(new.operator_account_id.to_string()))
         .change("starts_at", Value::Null, json!(new.starts_at.to_rfc3339()))
         .change("ends_at", Value::Null, json!(new.ends_at.to_rfc3339()));
     audit(&req.tx, req, req.request_id, &event).await?;
-    get(&req.tx, &req.actor.school.timezone, new.id)
-        .await?
-        .ok_or(SupportError::NotFound)
+    get(&req.tx, &req.actor.school.timezone, new.id).await?.ok_or(SupportError::NotFound)
 }
 
 /// Revokes a support grant that has not ended, with a reason, and audits it as
 /// `support_grant.revoked`. The operator's next request is refused.
-pub async fn revoke(
-    req: &Request<'_>,
-    id: Uuid,
-    reason: &str,
-) -> std::result::Result<SupportGrantRow, SupportError> {
+pub async fn revoke(req: &Request<'_>, id: Uuid, reason: &str) -> std::result::Result<SupportGrantRow, SupportError> {
     let reason = reason.trim();
     if reason.chars().count() < MIN_REASON_CHARS {
         return Err(SupportError::PurposeRequired);
@@ -329,11 +288,7 @@ pub async fn revoke(
             &[(&id, Type::UUID)],
         )
         .await?;
-    let open: bool = rows
-        .first()
-        .ok_or(SupportError::NotFound)?
-        .try_get(0)
-        .map_err(Error::from)?;
+    let open: bool = rows.first().ok_or(SupportError::NotFound)?.try_get(0).map_err(Error::from)?;
     if !open {
         return Err(SupportError::NotOpen);
     }
@@ -347,7 +302,5 @@ pub async fn revoke(
         .reason(reason)
         .change("status", json!("open"), json!("revoked"));
     audit(&req.tx, req, req.request_id, &event).await?;
-    get(&req.tx, &req.actor.school.timezone, id)
-        .await?
-        .ok_or(SupportError::NotFound)
+    get(&req.tx, &req.actor.school.timezone, id).await?.ok_or(SupportError::NotFound)
 }

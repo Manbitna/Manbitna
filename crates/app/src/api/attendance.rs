@@ -11,9 +11,7 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{Duration, NaiveDate, NaiveTime};
 use db::absences;
-use db::attendance_settings::{
-    self, Coordinator, NewDesignation, Refusal as SettingsRefusal, Stored,
-};
+use db::attendance_settings::{self, Coordinator, NewDesignation, Refusal as SettingsRefusal, Stored};
 use db::contact::{self, ContactAttemptRow, Refusal as ContactRefusal, StartAttemptInput};
 use db::registers::{self, FamilyAttendanceView};
 use domain::attendance::{MarkLabels, ReleasePolicy};
@@ -35,31 +33,13 @@ use crate::page::translator_for_actor;
 pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
-        .route(
-            &format!("{m}/admin/attendance-settings"),
-            get(get_settings).put(update_settings),
-        )
+        .route(&format!("{m}/admin/attendance-settings"), get(get_settings).put(update_settings))
         .route(&format!("{m}/attendance/today"), get(today))
-        .route(
-            &format!("{m}/attendance/absent-pupils"),
-            get(list_absent_pupils),
-        )
-        .route(
-            &format!("{m}/students/{{studentId}}/attendance"),
-            get(get_student_attendance),
-        )
-        .route(
-            &format!("{m}/students/{{studentId}}/contact-attempts"),
-            get(list_contact_attempts).post(start_contact_attempt),
-        )
-        .route(
-            &format!("{m}/contact-attempts/{{attemptId}}/outcome"),
-            post(record_contact_outcome),
-        )
-        .route(
-            &format!("{m}/children/{{studentId}}/attendance"),
-            get(get_child_attendance),
-        )
+        .route(&format!("{m}/attendance/absent-pupils"), get(list_absent_pupils))
+        .route(&format!("{m}/students/{{studentId}}/attendance"), get(get_student_attendance))
+        .route(&format!("{m}/students/{{studentId}}/contact-attempts"), get(list_contact_attempts).post(start_contact_attempt))
+        .route(&format!("{m}/contact-attempts/{{attemptId}}/outcome"), post(record_contact_outcome))
+        .route(&format!("{m}/children/{{studentId}}/attendance"), get(get_child_attendance))
         .route(&format!("{m}/me/attendance"), get(get_my_attendance))
 }
 
@@ -106,9 +86,7 @@ fn settings_json(mode: &str, stored: &Stored, coord: Option<&Coordinator>) -> Va
 fn map_settings_refusal(r: SettingsRefusal, auth: &Auth) -> Problem {
     match r {
         SettingsRefusal::ReasonRequired => auth.problem(ProblemCode::ReasonRequired),
-        SettingsRefusal::Forbidden | SettingsRefusal::NotOffice => {
-            auth.problem(ProblemCode::Forbidden)
-        }
+        SettingsRefusal::Forbidden | SettingsRefusal::NotOffice => auth.problem(ProblemCode::Forbidden),
         SettingsRefusal::NotFound => auth.problem(ProblemCode::NotFound),
         SettingsRefusal::Invalid(_)
         | SettingsRefusal::NotStaff
@@ -127,26 +105,14 @@ async fn get_settings(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(
-        &req,
-        Action::ManageAttendanceSettings,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::ManageAttendanceSettings, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let stored = attendance_settings::get(&req.tx)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let stored = attendance_settings::get(&req.tx).await.map_err(|e| auth.internal(e))?;
     let coord = attendance_settings::current_coordinator(&req.tx, today)
         .await
         .map_err(|e| auth.internal(e))?;
-    Ok(reply(
-        StatusCode::OK,
-        &settings_json(&req.actor.school.attendance_mode, &stored, coord.as_ref()),
-    ))
+    Ok(reply(StatusCode::OK, &settings_json(&req.actor.school.attendance_mode, &stored, coord.as_ref())))
 }
 
 async fn update_settings(
@@ -160,76 +126,46 @@ async fn update_settings(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(
-        &req,
-        Action::ManageAttendanceSettings,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::ManageAttendanceSettings, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
 
-    let current = attendance_settings::get(&req.tx)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let current = attendance_settings::get(&req.tx).await.map_err(|e| auth.internal(e))?;
     let mut next = current.settings.clone();
 
     if let Some(v) = input.get("release_policy") {
-        let s = v
-            .as_str()
-            .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-        next.release_policy =
-            ReleasePolicy::parse(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let s = v.as_str().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        next.release_policy = ReleasePolicy::parse(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     }
     if let Some(v) = input.get("correction_window_teaching_days") {
-        let n = v
-            .as_u64()
-            .and_then(|x| u8::try_from(x).ok())
-            .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let n = v.as_u64().and_then(|x| u8::try_from(x).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
         next.correction_window_teaching_days = n;
     }
     if let Some(v) = input.get("daily_cutoff_time") {
-        let s = v
-            .as_str()
-            .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let s = v.as_str().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
         next.daily_cutoff_time = NaiveTime::parse_from_str(s, "%H:%M")
             .or_else(|_| NaiveTime::parse_from_str(s, "%H:%M:%S"))
             .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
     }
     if let Some(v) = input.get("session_grace_minutes") {
-        let n = v
-            .as_u64()
-            .and_then(|x| u16::try_from(x).ok())
-            .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let n = v.as_u64().and_then(|x| u16::try_from(x).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
         next.session_grace_minutes = n;
     }
     if let Some(v) = input.get("self_check_in") {
-        next.self_check_in = v
-            .as_bool()
-            .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        next.self_check_in = v.as_bool().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     }
     if let Some(v) = input.get("arrival_notifications") {
-        next.arrival_notifications = v
-            .as_bool()
-            .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        next.arrival_notifications = v.as_bool().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     }
     if let Some(v) = input.get("check_in_lead_minutes") {
-        next.check_in_lead_minutes = v
-            .as_u64()
-            .and_then(|x| u8::try_from(x).ok())
-            .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        next.check_in_lead_minutes =
+            v.as_u64().and_then(|x| u8::try_from(x).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     }
     if let Some(v) = input.get("excuse_conversion_roles") {
-        let arr = v
-            .as_array()
-            .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let arr = v.as_array().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
         let mut roles = Vec::with_capacity(arr.len());
         for item in arr {
-            let s = item
-                .as_str()
-                .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+            let s = item.as_str().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
             roles.push(Role::parse(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?);
         }
         next.excuse_conversion_roles = roles;
@@ -240,15 +176,12 @@ async fn update_settings(
             Value::Object(map) => {
                 let mut pairs = Vec::new();
                 for (k, val) in map {
-                    let s = val
-                        .as_str()
-                        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+                    let s = val.as_str().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
                     if !s.trim().is_empty() {
                         pairs.push((k.as_str(), s));
                     }
                 }
-                MarkLabels::from_pairs(pairs)
-                    .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?
+                MarkLabels::from_pairs(pairs).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?
             }
             _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
         };
@@ -259,9 +192,7 @@ async fn update_settings(
         .map_err(|r| map_settings_refusal(r, &auth))?;
 
     if let Some(coord_val) = input.get("cover_coordinator_membership_id") {
-        let reason = input
-            .get("coordinator_change_reason")
-            .and_then(Value::as_str);
+        let reason = input.get("coordinator_change_reason").and_then(Value::as_str);
         let existing_coord = attendance_settings::current_coordinator(&req.tx, today)
             .await
             .map_err(|e| auth.internal(e))?;
@@ -275,8 +206,7 @@ async fn update_settings(
                 }
             }
             Value::String(s) => {
-                let mid =
-                    Uuid::parse_str(s).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+                let mid = Uuid::parse_str(s).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
                 if existing_coord.as_ref().map(|c| c.membership_id) != Some(mid) {
                     attendance_settings::designate_coordinator(
                         &req,
@@ -295,18 +225,13 @@ async fn update_settings(
         }
     }
 
-    let stored = attendance_settings::get(&req.tx)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let stored = attendance_settings::get(&req.tx).await.map_err(|e| auth.internal(e))?;
     let coord = attendance_settings::current_coordinator(&req.tx, today)
         .await
         .map_err(|e| auth.internal(e))?;
     let mode = req.actor.school.attendance_mode.clone();
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(
-        StatusCode::OK,
-        &settings_json(&mode, &stored, coord.as_ref()),
-    ))
+    Ok(reply(StatusCode::OK, &settings_json(&mode, &stored, coord.as_ref())))
 }
 
 async fn today(
@@ -318,14 +243,7 @@ async fn today(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let date = school_today(&req.actor, now);
-    if !allow_action(
-        &req,
-        Action::CoverDesk,
-        &Resource::School(req.actor.school_id),
-        date,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), date).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let summary = absences::today_summary(&req.tx, date, now)
@@ -355,20 +273,13 @@ fn parse_uuid(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Resul
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
-fn date_window(
-    query: &HashMap<String, String>,
-    today: NaiveDate,
-    default_days: i64,
-    auth: &Auth,
-) -> Result<(NaiveDate, NaiveDate), Problem> {
+fn date_window(query: &HashMap<String, String>, today: NaiveDate, default_days: i64, auth: &Auth) -> Result<(NaiveDate, NaiveDate), Problem> {
     let from = match query.get("from").filter(|s| !s.is_empty()) {
-        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d")
-            .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
+        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
         None => today - Duration::days(default_days),
     };
     let to = match query.get("to").filter(|s| !s.is_empty()) {
-        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d")
-            .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
+        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
         None => today + Duration::days(1),
     };
     if to <= from || (to - from).num_days() > 92 {
@@ -414,9 +325,7 @@ pub fn map_contact_refusal(r: ContactRefusal, auth: &Auth) -> Problem {
         ContactRefusal::Forbidden => auth.problem(ProblemCode::Forbidden),
         ContactRefusal::GuardianLinkEnded => auth.problem(ProblemCode::GuardianLinkEnded),
         ContactRefusal::OutcomeAlreadyRecorded => auth.problem(ProblemCode::OutcomeAlreadyRecorded),
-        ContactRefusal::NoContactNumber | ContactRefusal::ValidationFailed => {
-            auth.problem(ProblemCode::ValidationFailed)
-        }
+        ContactRefusal::NoContactNumber | ContactRefusal::ValidationFailed => auth.problem(ProblemCode::ValidationFailed),
         ContactRefusal::Db(e) => auth.internal(e),
     }
 }
@@ -435,17 +344,7 @@ async fn get_student_attendance(
     if !req.actor.role.is_office() && req.actor.role != Role::Teacher {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    if !allow_action(
-        &req,
-        Action::ViewChildAttendance,
-        &Resource::Student {
-            school_id: req.actor.school_id,
-            student_id,
-        },
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::ViewChildAttendance, &Resource::Student { school_id: req.actor.school_id, student_id }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let (from, to) = date_window(&query, today, 30, &auth)?;
@@ -495,17 +394,7 @@ async fn get_child_attendance(
     if req.actor.role != Role::Guardian {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    if !allow_action(
-        &req,
-        Action::ViewChildAttendance,
-        &Resource::Student {
-            school_id: req.actor.school_id,
-            student_id,
-        },
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::ViewChildAttendance, &Resource::Student { school_id: req.actor.school_id, student_id }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let (from, to) = date_window(&query, today, 30, &auth)?;
@@ -561,24 +450,15 @@ async fn list_absent_pupils(
     }
     let today = school_today(&req.actor, now_utc(&config));
     let date = match query.get("date").filter(|s| !s.is_empty()) {
-        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d")
-            .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
+        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
         None => today,
     };
     let group_id = match query.get("group_id").filter(|s| !s.is_empty()) {
-        Some(s) => {
-            Some(Uuid::parse_str(s).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?)
-        }
+        Some(s) => Some(Uuid::parse_str(s).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?),
         None => None,
     };
-    let limit = query
-        .get("limit")
-        .and_then(|s| s.parse::<i64>().ok())
-        .unwrap_or(100);
-    let offset = query
-        .get("cursor")
-        .and_then(|s| s.parse::<i64>().ok())
-        .unwrap_or(0);
+    let limit = query.get("limit").and_then(|s| s.parse::<i64>().ok()).unwrap_or(100);
+    let offset = query.get("cursor").and_then(|s| s.parse::<i64>().ok()).unwrap_or(0);
     let (items, more) = contact::absent_pupils(&req.tx, date, group_id, limit, offset)
         .await
         .map_err(|e| auth.internal(e))?;
@@ -600,10 +480,7 @@ async fn list_absent_pupils(
             })
         })
         .collect();
-    Ok(reply(
-        StatusCode::OK,
-        &json!({ "date": date.to_string(), "items": json_items, "next_cursor": next }),
-    ))
+    Ok(reply(StatusCode::OK, &json!({ "date": date.to_string(), "items": json_items, "next_cursor": next })))
 }
 
 async fn list_contact_attempts(
@@ -616,17 +493,7 @@ async fn list_contact_attempts(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(
-        &req,
-        Action::StartContactAttempt,
-        &Resource::Student {
-            school_id: req.actor.school_id,
-            student_id,
-        },
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::StartContactAttempt, &Resource::Student { school_id: req.actor.school_id, student_id }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let opts = contact::contact_options(&req.tx, student_id, today)
@@ -661,17 +528,7 @@ async fn start_contact_attempt(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
-    if !allow_action(
-        &req,
-        Action::StartContactAttempt,
-        &Resource::Student {
-            school_id: req.actor.school_id,
-            student_id,
-        },
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::StartContactAttempt, &Resource::Student { school_id: req.actor.school_id, student_id }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let client_id = input
@@ -684,10 +541,7 @@ async fn start_contact_attempt(
         .and_then(Value::as_str)
         .and_then(|s| Uuid::parse_str(s).ok())
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-    let purpose = input
-        .get("purpose")
-        .and_then(Value::as_str)
-        .unwrap_or("absence_follow_up");
+    let purpose = input.get("purpose").and_then(Value::as_str).unwrap_or("absence_follow_up");
     let attendance_mark_id = input
         .get("attendance_mark_id")
         .and_then(Value::as_str)
@@ -712,15 +566,8 @@ async fn start_contact_attempt(
     .await
     .map_err(|r| map_contact_refusal(r, &auth))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    let status = if started.already_existed {
-        StatusCode::OK
-    } else {
-        StatusCode::CREATED
-    };
-    Ok(reply(
-        status,
-        &json!({ "attempt": attempt_json(&started.attempt), "tel": started.tel }),
-    ))
+    let status = if started.already_existed { StatusCode::OK } else { StatusCode::CREATED };
+    Ok(reply(status, &json!({ "attempt": attempt_json(&started.attempt), "tel": started.tel })))
 }
 
 async fn record_contact_outcome(
@@ -737,17 +584,7 @@ async fn record_contact_outcome(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
-    if !allow_action(
-        &req,
-        Action::StartContactAttempt,
-        &Resource::Student {
-            school_id: req.actor.school_id,
-            student_id: Uuid::nil(),
-        },
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::StartContactAttempt, &Resource::Student { school_id: req.actor.school_id, student_id: Uuid::nil() }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let outcome = input

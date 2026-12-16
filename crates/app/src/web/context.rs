@@ -53,21 +53,14 @@ struct ChoosePage {
 async fn choose(session: Session, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let conn = db.lease().await.map_err(|e| session.internal(e))?;
     let hash = session.token.hash();
-    let Some(account) = db::account::my_account(&*conn, &hash)
-        .await
-        .map_err(|e| session.internal(e))?
-    else {
+    let Some(account) = db::account::my_account(&*conn, &hash).await.map_err(|e| session.internal(e))? else {
         return Err(session.problem(ProblemCode::Unauthenticated));
     };
-    let mut memberships = my_memberships(&*conn, &hash)
-        .await
-        .map_err(|e| session.internal(e))?;
+    let mut memberships = my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
     drop(conn);
     if let Some(host) = &session.school_host {
         memberships.retain(|m| host.includes(m));
-        if memberships.is_empty() {
-            return Err(session.problem(ProblemCode::Forbidden));
-        }
+        if memberships.is_empty() { return Err(session.problem(ProblemCode::Forbidden)); }
     }
 
     let tr = translator_for_account(account.preferred_language.as_deref(), session.translator);
@@ -105,9 +98,5 @@ async fn choose(session: Session, Extension(db): Extension<Db>) -> Result<Respon
         endorsement: tr.t("provider-endorsement"),
         tr,
     };
-    Ok(no_store(render(
-        StatusCode::OK,
-        &page,
-        &axum::http::HeaderMap::new(),
-    )?))
+    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }

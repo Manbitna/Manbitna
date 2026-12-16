@@ -181,32 +181,13 @@ impl Batch {
         ids::generated(self.next)
     }
 
-    fn person(
-        &mut self,
-        id: Uuid,
-        ar: Option<&str>,
-        latin: Option<&str>,
-        email: Option<&'static str>,
-    ) -> Uuid {
-        self.persons.push(Person {
-            id,
-            name_ar: ar.map(str::to_string),
-            name_latin: latin.map(str::to_string),
-            email,
-        });
+    fn person(&mut self, id: Uuid, ar: Option<&str>, latin: Option<&str>, email: Option<&'static str>) -> Uuid {
+        self.persons.push(Person { id, name_ar: ar.map(str::to_string), name_latin: latin.map(str::to_string), email });
         id
     }
 
     /// A student and their person; the school number is the next `S26-NNN`.
-    fn student(
-        &mut self,
-        fixed: Option<(Uuid, Uuid)>,
-        ar: &str,
-        latin: Option<&str>,
-        sex: &'static str,
-        dob: &str,
-        adult: bool,
-    ) -> (Uuid, Uuid) {
+    fn student(&mut self, fixed: Option<(Uuid, Uuid)>, ar: &str, latin: Option<&str>, sex: &'static str, dob: &str, adult: bool) -> (Uuid, Uuid) {
         let (student, person) = match fixed {
             Some(pair) => pair,
             None => (self.id(), self.id()),
@@ -214,15 +195,7 @@ impl Batch {
         self.person(person, Some(ar), latin, None);
         self.count += 1;
         let number = format!("{}-{:03}", self.prefix, self.count);
-        self.students.push(Student {
-            id: student,
-            person,
-            number,
-            sex,
-            dob: dob.to_string(),
-            adult,
-            status: "enrolled",
-        });
+        self.students.push(Student { id: student, person, number, sex, dob: dob.to_string(), adult, status: "enrolled" });
         (student, person)
     }
 
@@ -234,13 +207,7 @@ impl Batch {
     }
 
     /// A guardian with a registered number (a new person, unless `person` is given).
-    fn guardian(
-        &mut self,
-        fixed: Option<(Uuid, Uuid)>,
-        ar: &str,
-        latin: Option<&str>,
-        number: Option<&str>,
-    ) -> Uuid {
+    fn guardian(&mut self, fixed: Option<(Uuid, Uuid)>, ar: &str, latin: Option<&str>, number: Option<&str>) -> Uuid {
         let (guardian, person) = match fixed {
             Some(pair) => pair,
             None => (self.id(), self.id()),
@@ -250,39 +217,16 @@ impl Batch {
     }
 
     fn guardian_of_person(&mut self, guardian: Uuid, person: Uuid, number: Option<&str>) -> Uuid {
-        self.guardians.push(Guardian {
-            id: guardian,
-            person,
-        });
+        self.guardians.push(Guardian { id: guardian, person });
         if let Some(n) = number {
-            self.numbers.push(Number {
-                person,
-                e164: n.to_string(),
-            });
+            self.numbers.push(Number { person, e164: n.to_string() });
         }
         guardian
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn link(
-        &mut self,
-        guardian: Uuid,
-        student: Uuid,
-        relationship: &'static str,
-        priority: i16,
-        attendance: bool,
-        charges: bool,
-        payer: bool,
-    ) {
-        self.links.push(Link {
-            guardian,
-            student,
-            relationship,
-            priority,
-            attendance,
-            charges,
-            payer,
-        });
+    fn link(&mut self, guardian: Uuid, student: Uuid, relationship: &'static str, priority: i16, attendance: bool, charges: bool, payer: bool) {
+        self.links.push(Link { guardian, student, relationship, priority, attendance, charges, payer });
     }
 }
 
@@ -347,102 +291,32 @@ async fn sidr(tx: &Transaction<'_>) -> Result<()> {
     let mut b = Batch::new("S26", 0);
 
     // The Benali family. كريم is أمين's payer; فاطمة is ليلى's payer and a non-payer for أمين.
-    b.person(
-        ids::PERSON_FATIMA,
-        Some("فاطمة بن علي"),
-        Some("Fatima Benali"),
-        Some(FATIMA_EMAIL),
-    );
-    b.guardian_of_person(
-        ids::GUARDIAN_FATIMA,
-        ids::PERSON_FATIMA,
-        Some(FATIMA_NUMBER_E164),
-    );
-    b.person(
-        ids::PERSON_KARIM,
-        Some("كريم بن علي"),
-        Some("Karim Benali"),
-        Some(KARIM_EMAIL),
-    );
-    b.guardian_of_person(
-        ids::GUARDIAN_KARIM,
-        ids::PERSON_KARIM,
-        Some(KARIM_NUMBER_E164),
-    );
-    let (amine, _) = b.student(
-        Some((ids::STUDENT_AMINE, ids::PERSON_AMINE)),
-        "أمين بن علي",
-        Some("Amine Benali"),
-        "male",
-        "2015-03-02",
-        false,
-    );
-    let (leila, _) = b.student(
-        Some((ids::STUDENT_LEILA, ids::PERSON_LEILA)),
-        "ليلى سعدي",
-        Some("Leila Saadi"),
-        "female",
-        "2018-06-14",
-        false,
-    );
+    b.person(ids::PERSON_FATIMA, Some("فاطمة بن علي"), Some("Fatima Benali"), Some(FATIMA_EMAIL));
+    b.guardian_of_person(ids::GUARDIAN_FATIMA, ids::PERSON_FATIMA, Some(FATIMA_NUMBER_E164));
+    b.person(ids::PERSON_KARIM, Some("كريم بن علي"), Some("Karim Benali"), Some(KARIM_EMAIL));
+    b.guardian_of_person(ids::GUARDIAN_KARIM, ids::PERSON_KARIM, Some(KARIM_NUMBER_E164));
+    let (amine, _) = b.student(Some((ids::STUDENT_AMINE, ids::PERSON_AMINE)), "أمين بن علي", Some("Amine Benali"), "male", "2015-03-02", false);
+    let (leila, _) = b.student(Some((ids::STUDENT_LEILA, ids::PERSON_LEILA)), "ليلى سعدي", Some("Leila Saadi"), "female", "2018-06-14", false);
     b.link(ids::GUARDIAN_FATIMA, amine, "mother", 1, true, false, false);
     // كريم does not receive attendance notices but stays the payer: the flags are independent (US4, 004 V24).
     b.link(ids::GUARDIAN_KARIM, amine, "father", 2, false, false, true);
     b.link(ids::GUARDIAN_FATIMA, leila, "mother", 1, true, false, true);
 
     // سلمى, Amina's daughter: Amina is a teacher and, with her second membership, a guardian.
-    let (salma, _) = b.student(
-        Some((ids::STUDENT_SALMA, ids::PERSON_SALMA)),
-        "سلمى بوزيد",
-        Some("Salma Bouzid"),
-        "female",
-        "2016-01-20",
-        false,
-    );
+    let (salma, _) = b.student(Some((ids::STUDENT_SALMA, ids::PERSON_SALMA)), "سلمى بوزيد", Some("Salma Bouzid"), "female", "2016-01-20", false);
     b.guardian_of_person(ids::GUARDIAN_AMINA, base::PERSON_SIDR_AMINA, None);
     b.link(ids::GUARDIAN_AMINA, salma, "mother", 1, true, false, true);
 
     // The adult learner: their own guardian and `self` link, payer.
-    let (omar, omar_person) = b.student(
-        Some((ids::STUDENT_OMAR, ids::PERSON_OMAR)),
-        "عمر الشريف",
-        Some("Omar Cherif"),
-        "male",
-        "1998-04-10",
-        true,
-    );
+    let (omar, omar_person) = b.student(Some((ids::STUDENT_OMAR, ids::PERSON_OMAR)), "عمر الشريف", Some("Omar Cherif"), "male", "1998-04-10", true);
     b.guardian_of_person(ids::GUARDIAN_OMAR, omar_person, None);
     b.link(ids::GUARDIAN_OMAR, omar, "self", 1, true, true, true);
 
     // The two `نور الدين` of one date of birth, left unreviewed: the pair the review page lists.
-    let (nd1, _) = b.student(
-        Some((ids::STUDENT_NOUR_DIN_1, ids::PERSON_NOUR_DIN_1)),
-        "نور الدين",
-        None,
-        "male",
-        NOUR_DIN_DOB,
-        false,
-    );
-    let (nd2, _) = b.student(
-        Some((ids::STUDENT_NOUR_DIN_2, ids::PERSON_NOUR_DIN_2)),
-        "نور الدين",
-        None,
-        "male",
-        NOUR_DIN_DOB,
-        false,
-    );
-    let g1 = b.guardian(
-        None,
-        "عبد القادر حمزة",
-        Some("Abdelkader Hamza"),
-        Some("+213555201001"),
-    );
-    let g2 = b.guardian(
-        None,
-        "سليم بوعزة",
-        Some("Salim Bouazza"),
-        Some("+213555201002"),
-    );
+    let (nd1, _) = b.student(Some((ids::STUDENT_NOUR_DIN_1, ids::PERSON_NOUR_DIN_1)), "نور الدين", None, "male", NOUR_DIN_DOB, false);
+    let (nd2, _) = b.student(Some((ids::STUDENT_NOUR_DIN_2, ids::PERSON_NOUR_DIN_2)), "نور الدين", None, "male", NOUR_DIN_DOB, false);
+    let g1 = b.guardian(None, "عبد القادر حمزة", Some("Abdelkader Hamza"), Some("+213555201001"));
+    let g2 = b.guardian(None, "سليم بوعزة", Some("Salim Bouazza"), Some("+213555201002"));
     b.link(g1, nd1, "father", 1, true, false, true);
     b.link(g2, nd2, "father", 1, true, false, true);
 
@@ -467,86 +341,30 @@ async fn sidr(tx: &Transaction<'_>) -> Result<()> {
     }
     let mut filler_students = Vec::new();
     for i in 1..=6u32 {
-        let name = format!(
-            "طالب {}",
-            arabic::digits::localise_digits(&format!("{i:02}"), arabic::DigitSystem::Arab)
-        );
-        let dob = if i == 4 {
-            "2014-01-03".to_string()
-        } else {
-            format!("2014-01-{:02}", i)
-        };
-        let (student, _) = b.student(
-            None,
-            &name,
-            None,
-            if i % 2 == 0 { "female" } else { "male" },
-            &dob,
-            false,
-        );
-        b.link(
-            filler_guardians[((i - 1) / 2) as usize],
-            student,
-            if i % 2 == 0 { "mother" } else { "father" },
-            1,
-            true,
-            false,
-            true,
-        );
+        let name = format!("طالب {}", arabic::digits::localise_digits(&format!("{i:02}"), arabic::DigitSystem::Arab));
+        let dob = if i == 4 { "2014-01-03".to_string() } else { format!("2014-01-{:02}", i) };
+        let (student, _) = b.student(None, &name, None, if i % 2 == 0 { "female" } else { "male" }, &dob, false);
+        b.link(filler_guardians[((i - 1) / 2) as usize], student, if i % 2 == 0 { "mother" } else { "father" }, 1, true, false, true);
         filler_students.push(student);
     }
     b.pairs.push((filler_students[2], filler_students[3]));
 
     // Two unrelated guardians who share one family number: a number grants nothing (V3, V10).
-    let hakim = b.guardian(
-        None,
-        "حكيم بلعيد",
-        Some("Hakim Belaid"),
-        Some(SHARED_FAMILY_NUMBER_E164),
-    );
-    let samia = b.guardian(
-        None,
-        "سامية الطاهري",
-        Some("Samia Tahri"),
-        Some(SHARED_FAMILY_NUMBER_E164),
-    );
+    let hakim = b.guardian(None, "حكيم بلعيد", Some("Hakim Belaid"), Some(SHARED_FAMILY_NUMBER_E164));
+    let samia = b.guardian(None, "سامية الطاهري", Some("Samia Tahri"), Some(SHARED_FAMILY_NUMBER_E164));
     b.link(hakim, filler_students[0], "uncle", 2, false, false, false);
     b.link(samia, filler_students[4], "aunt", 2, false, false, false);
 
     // US4: a former guardian of أمين: his grandmother, whose link ended last month.
-    let former = b.guardian(
-        Some((ids::GUARDIAN_FORMER, ids::PERSON_FORMER)),
-        "خديجة بن علي",
-        Some("Khadija Benali"),
-        None,
-    );
+    let former = b.guardian(Some((ids::GUARDIAN_FORMER, ids::PERSON_FORMER)), "خديجة بن علي", Some("Khadija Benali"), None);
     b.link(former, amine, "grandmother", 3, true, false, false);
 
     // US5: `هدى`, withdrawn (her status history is written after the batch) and her mother, who
     // still reads her history; and an applicant with no guardian.
-    let (huda, _) = b.student(
-        Some((ids::STUDENT_HUDA, ids::PERSON_HUDA)),
-        "هدى مرزوقي",
-        Some("Hoda Merzouki"),
-        "female",
-        "2012-05-21",
-        false,
-    );
-    let huda_mother = b.guardian(
-        Some((ids::GUARDIAN_HUDA_MOTHER, ids::PERSON_HUDA_MOTHER)),
-        "نصيرة مرزوقي",
-        Some("Nasira Merzouki"),
-        Some("+213555303030"),
-    );
+    let (huda, _) = b.student(Some((ids::STUDENT_HUDA, ids::PERSON_HUDA)), "هدى مرزوقي", Some("Hoda Merzouki"), "female", "2012-05-21", false);
+    let huda_mother = b.guardian(Some((ids::GUARDIAN_HUDA_MOTHER, ids::PERSON_HUDA_MOTHER)), "نصيرة مرزوقي", Some("Nasira Merzouki"), Some("+213555303030"));
     b.link(huda_mother, huda, "mother", 1, true, false, true);
-    let (applicant, _) = b.student(
-        Some((ids::STUDENT_APPLICANT, ids::PERSON_APPLICANT)),
-        "نجوى بن سالم",
-        Some("Najwa Bensalem"),
-        "female",
-        "2015-10-12",
-        false,
-    );
+    let (applicant, _) = b.student(Some((ids::STUDENT_APPLICANT, ids::PERSON_APPLICANT)), "نجوى بن سالم", Some("Najwa Bensalem"), "female", "2015-10-12", false);
     b.applicant(applicant);
 
     write(tx, base::SIDR, created_by, &b, "2025-09-01").await?;
@@ -567,10 +385,7 @@ async fn sidr(tx: &Transaction<'_>) -> Result<()> {
     .await?;
 
     // The accounts of Benali: فاطمة and كريم sign in as guardians (quickstart V9).
-    for (account, email) in [
-        (ids::ACCOUNT_FATIMA, FATIMA_EMAIL),
-        (ids::ACCOUNT_KARIM, KARIM_EMAIL),
-    ] {
+    for (account, email) in [(ids::ACCOUNT_FATIMA, FATIMA_EMAIL), (ids::ACCOUNT_KARIM, KARIM_EMAIL)] {
         tx.execute(
             "INSERT INTO public.accounts (id, email) VALUES ($1, $2::text::citext)",
             &[&account, &email],
@@ -578,16 +393,8 @@ async fn sidr(tx: &Transaction<'_>) -> Result<()> {
         .await?;
     }
     for (membership, person, account) in [
-        (
-            ids::MEMBERSHIP_SIDR_FATIMA,
-            ids::PERSON_FATIMA,
-            ids::ACCOUNT_FATIMA,
-        ),
-        (
-            ids::MEMBERSHIP_SIDR_KARIM,
-            ids::PERSON_KARIM,
-            ids::ACCOUNT_KARIM,
-        ),
+        (ids::MEMBERSHIP_SIDR_FATIMA, ids::PERSON_FATIMA, ids::ACCOUNT_FATIMA),
+        (ids::MEMBERSHIP_SIDR_KARIM, ids::PERSON_KARIM, ids::ACCOUNT_KARIM),
     ] {
         tx.execute(
             "INSERT INTO public.memberships (id, school_id, person_id, account_id, role, status, starts_on, created_by) \
@@ -600,20 +407,11 @@ async fn sidr(tx: &Transaction<'_>) -> Result<()> {
     // Sidr's desk administrator holds contact_visibility, so the number side of the enrolment desk
     // works there (research R15); she reads Arabic. Yusuf, 001's administrator, does not hold it,
     // and Nour's administrator never does.
-    tx.execute(
-        "INSERT INTO public.accounts (id, email) VALUES ($1, $2::text::citext)",
-        &[&ids::ACCOUNT_SIDR_DESK, &SIDR_DESK_EMAIL],
-    )
-    .await?;
+    tx.execute("INSERT INTO public.accounts (id, email) VALUES ($1, $2::text::citext)", &[&ids::ACCOUNT_SIDR_DESK, &SIDR_DESK_EMAIL]).await?;
     db::persons::insert_person(
         tx,
         base::SIDR,
-        &db::persons::NewPerson {
-            id: ids::PERSON_SIDR_DESK,
-            name_ar: Some("نجلاء الرحماني"),
-            name_latin: Some("Najla Rahmani"),
-            email: Some(SIDR_DESK_EMAIL),
-        },
+        &db::persons::NewPerson { id: ids::PERSON_SIDR_DESK, name_ar: Some("نجلاء الرحماني"), name_latin: Some("Najla Rahmani"), email: Some(SIDR_DESK_EMAIL) },
     )
     .await?;
     tx.execute(
@@ -632,20 +430,11 @@ async fn sidr(tx: &Transaction<'_>) -> Result<()> {
     // 003's second teacher (not Amina): an active teacher membership and no grant, so she sees
     // names and relationships of the students in her groups and never a number (V8). 003's seed
     // gives her the staff row, the group and the 08:00 session.
-    tx.execute(
-        "INSERT INTO public.accounts (id, email) VALUES ($1, $2::text::citext)",
-        &[&ids::ACCOUNT_SIDR_TEACHER2, &SIDR_TEACHER2_EMAIL],
-    )
-    .await?;
+    tx.execute("INSERT INTO public.accounts (id, email) VALUES ($1, $2::text::citext)", &[&ids::ACCOUNT_SIDR_TEACHER2, &SIDR_TEACHER2_EMAIL]).await?;
     db::persons::insert_person(
         tx,
         base::SIDR,
-        &db::persons::NewPerson {
-            id: ids::PERSON_SIDR_TEACHER2,
-            name_ar: Some("هالة المنصوري"),
-            name_latin: Some("Hala Mansouri"),
-            email: Some(SIDR_TEACHER2_EMAIL),
-        },
+        &db::persons::NewPerson { id: ids::PERSON_SIDR_TEACHER2, name_ar: Some("هالة المنصوري"), name_latin: Some("Hala Mansouri"), email: Some(SIDR_TEACHER2_EMAIL) },
     )
     .await?;
     tx.execute(
@@ -675,43 +464,17 @@ async fn nour(tx: &Transaction<'_>) -> Result<()> {
     ];
     let mut gs = Vec::new();
     for (i, (ar, latin)) in guardians.iter().enumerate() {
-        let number = if i == 0 {
-            FATIMA_NUMBER_E164.to_string()
-        } else {
-            format!("+3361234{:04}", 5600 + i)
-        };
+        let number = if i == 0 { FATIMA_NUMBER_E164.to_string() } else { format!("+3361234{:04}", 5600 + i) };
         let fixed = (i == 0).then_some((ids::GUARDIAN_NOUR_SHARED_NUMBER, b.id()));
         gs.push(b.guardian(fixed, ar, Some(latin), Some(&number)));
     }
     let mut students = Vec::new();
     for i in 1..=12u32 {
-        let name = format!(
-            "تلميذ {}",
-            arabic::digits::localise_digits(&format!("{i:02}"), arabic::DigitSystem::Arab)
-        );
-        let dob = if i == 2 {
-            "2015-02-01".to_string()
-        } else {
-            format!("2015-02-{:02}", i)
-        };
+        let name = format!("تلميذ {}", arabic::digits::localise_digits(&format!("{i:02}"), arabic::DigitSystem::Arab));
+        let dob = if i == 2 { "2015-02-01".to_string() } else { format!("2015-02-{:02}", i) };
         let first = (i == 1).then_some((ids::STUDENT_NOUR_FIRST, ids::PERSON_NOUR_FIRST));
-        let (student, _) = b.student(
-            first,
-            &name,
-            None,
-            if i % 2 == 0 { "female" } else { "male" },
-            &dob,
-            false,
-        );
-        b.link(
-            gs[((i - 1) / 2) as usize],
-            student,
-            if i % 2 == 0 { "mother" } else { "father" },
-            1,
-            true,
-            false,
-            true,
-        );
+        let (student, _) = b.student(first, &name, None, if i % 2 == 0 { "female" } else { "male" }, &dob, false);
+        b.link(gs[((i - 1) / 2) as usize], student, if i % 2 == 0 { "mother" } else { "father" }, 1, true, false, true);
         students.push(student);
     }
     b.pairs.push((students[0], students[1]));
@@ -726,12 +489,7 @@ async fn nour(tx: &Transaction<'_>) -> Result<()> {
     db::persons::insert_person(
         tx,
         base::NOUR,
-        &db::persons::NewPerson {
-            id: ids::PERSON_NOUR_ADMIN,
-            name_ar: Some("سعيد العلوي"),
-            name_latin: Some("Said Alaoui"),
-            email: Some(NOUR_ADMIN_EMAIL),
-        },
+        &db::persons::NewPerson { id: ids::PERSON_NOUR_ADMIN, name_ar: Some("سعيد العلوي"), name_latin: Some("Said Alaoui"), email: Some(NOUR_ADMIN_EMAIL) },
     )
     .await?;
     tx.execute(
@@ -749,21 +507,11 @@ async fn nour(tx: &Transaction<'_>) -> Result<()> {
 /// Writes a school's batch in a few statements: persons, students with their first status row,
 /// guardians, numbers, links, reviewed pairs and the number counter. `enrolled_on` is the date of
 /// every first status row.
-async fn write(
-    tx: &Transaction<'_>,
-    school: Uuid,
-    created_by: Uuid,
-    b: &Batch,
-    enrolled_on: &str,
-) -> Result<()> {
+async fn write(tx: &Transaction<'_>, school: Uuid, created_by: Uuid, b: &Batch, enrolled_on: &str) -> Result<()> {
     let p_ids: Vec<Uuid> = b.persons.iter().map(|p| p.id).collect();
     let p_ar: Vec<Option<&str>> = b.persons.iter().map(|p| p.name_ar.as_deref()).collect();
     let p_latin: Vec<Option<&str>> = b.persons.iter().map(|p| p.name_latin.as_deref()).collect();
-    let p_search: Vec<String> = b
-        .persons
-        .iter()
-        .map(|p| db::persons::name_search(p.name_ar.as_deref(), p.name_latin.as_deref()))
-        .collect();
+    let p_search: Vec<String> = b.persons.iter().map(|p| db::persons::name_search(p.name_ar.as_deref(), p.name_latin.as_deref())).collect();
     let p_email: Vec<Option<&str>> = b.persons.iter().map(|p| p.email).collect();
     tx.execute(
         "INSERT INTO public.persons (id, school_id, name_ar, name_latin, name_search, email) \
@@ -787,9 +535,7 @@ async fn write(
         &[&school, &s_ids, &s_people, &s_numbers, &s_sex, &s_dob, &created_by, &enrolled_on, &s_adult, &s_status],
     )
     .await?;
-    let change_ids: Vec<Uuid> = (0..b.students.len())
-        .map(|i| ids::generated(0x8000 + u128::from(school == base::NOUR) * 0x400 + i as u128))
-        .collect();
+    let change_ids: Vec<Uuid> = (0..b.students.len()).map(|i| ids::generated(0x8000 + u128::from(school == base::NOUR) * 0x400 + i as u128)).collect();
     tx.execute(
         "INSERT INTO public.student_status_changes (id, school_id, student_id, from_status, to_status, effective_on, reason, changed_by) \
          SELECT c.id, $1, c.student, NULL, c.status::text::student_status, $4::text::date, 'enrolment', $3 \
@@ -807,9 +553,7 @@ async fn write(
     )
     .await?;
 
-    let n_ids: Vec<Uuid> = (0..b.numbers.len())
-        .map(|i| ids::generated(0x9000 + u128::from(school == base::NOUR) * 0x400 + i as u128))
-        .collect();
+    let n_ids: Vec<Uuid> = (0..b.numbers.len()).map(|i| ids::generated(0x9000 + u128::from(school == base::NOUR) * 0x400 + i as u128)).collect();
     let n_people: Vec<Uuid> = b.numbers.iter().map(|n| n.person).collect();
     let n_numbers: Vec<&str> = b.numbers.iter().map(|n| n.e164.as_str()).collect();
     tx.execute(
@@ -819,9 +563,7 @@ async fn write(
     )
     .await?;
 
-    let l_ids: Vec<Uuid> = (0..b.links.len())
-        .map(|i| ids::generated(0xa000 + u128::from(school == base::NOUR) * 0x400 + i as u128))
-        .collect();
+    let l_ids: Vec<Uuid> = (0..b.links.len()).map(|i| ids::generated(0xa000 + u128::from(school == base::NOUR) * 0x400 + i as u128)).collect();
     let l_guardians: Vec<Uuid> = b.links.iter().map(|l| l.guardian).collect();
     let l_students: Vec<Uuid> = b.links.iter().map(|l| l.student).collect();
     let l_rel: Vec<&str> = b.links.iter().map(|l| l.relationship).collect();
@@ -852,11 +594,7 @@ async fn write(
     }
 
     // The generated school IDs start at 1, so they never meet a fixture's `S26-…`.
-    tx.execute(
-        "INSERT INTO public.student_number_counters (school_id, next_value) VALUES ($1, 1)",
-        &[&school],
-    )
-    .await?;
+    tx.execute("INSERT INTO public.student_number_counters (school_id, next_value) VALUES ($1, 1)", &[&school]).await?;
     Ok(())
 }
 
@@ -873,11 +611,7 @@ mod tests {
         let mut dobs: Vec<&str> = SAMPLE.iter().map(|s| s.3).collect();
         dobs.sort();
         dobs.dedup();
-        assert_eq!(
-            dobs.len(),
-            20,
-            "distinct dates of birth: the sample holds no unreviewed duplicate"
-        );
+        assert_eq!(dobs.len(), 20, "distinct dates of birth: the sample holds no unreviewed duplicate");
     }
 
     #[test]

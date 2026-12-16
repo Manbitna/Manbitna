@@ -41,10 +41,7 @@ async fn every_page_renders_arabic_rtl_and_takes_the_switches() {
         let (status, html) = get(page).await;
         assert_eq!(status, StatusCode::OK, "{page}");
         assert!(html.contains(r#"lang="ar" dir="rtl""#), "{page}");
-        assert!(
-            !html.contains("data-palette="),
-            "{page}: ink outside a school"
-        );
+        assert!(!html.contains("data-palette="), "{page}: ink outside a school");
         let (status, html) = get(&format!("{page}?palette=nour&style=waha&theme=dark")).await;
         assert_eq!(status, StatusCode::OK, "{page}");
         assert!(
@@ -71,10 +68,7 @@ async fn pages_are_not_served_in_production() {
 async fn buttons_expose_state_with_aria() {
     let (_, html) = get("/design/components/actions").await;
     assert!(html.contains(r#"aria-busy="true""#), "loading");
-    assert!(
-        html.contains(r#"aria-disabled="true""#),
-        "discoverable disabled"
-    );
+    assert!(html.contains(r#"aria-disabled="true""#), "discoverable disabled");
     assert!(html.contains(" disabled>"), "native disabled");
     // Every icon button has an accessible name and a hidden icon.
     assert!(html.contains(r#"aria-label="إغلاق""#));
@@ -99,17 +93,11 @@ async fn fields_link_label_help_and_error() {
     assert!(html.contains(r#"id="f_err-error""#));
     assert!(html.contains(r#"aria-describedby="f_name-help""#));
     // Email, phone, ID and number fields are left to right.
-    assert!(html.contains(
-        r#"id="f_mail" name="f_mail" type="text" value="ahmed.benali@example.com" dir="ltr""#
-    ));
+    assert!(html.contains(r#"id="f_mail" name="f_mail" type="text" value="ahmed.benali@example.com" dir="ltr""#));
     assert!(html.contains(r#"inputmode="email""#));
     assert!(html.contains(r#"data-digits="true""#));
     // The time kind is a native time input in 5-minute steps, left to right.
-    assert!(
-        html.contains(
-            r#"id="f_time" name="f_time" type="time" value="08:30" step="300" dir="ltr""#
-        )
-    );
+    assert!(html.contains(r#"id="f_time" name="f_time" type="time" value="08:30" step="300" dir="ltr""#));
     // The text area follows its content.
     assert!(html.contains(r#"dir="auto""#));
 }
@@ -119,11 +107,7 @@ async fn code_input_is_one_numeric_field_with_six_boxes() {
     let (_, html) = get("/design/components/inputs").await;
     assert!(html.contains(r#"autocomplete="one-time-code" maxlength="6""#));
     assert!(html.contains(r#"inputmode="numeric""#));
-    assert_eq!(
-        html.matches("code-box\"").count(),
-        4 * 6,
-        "four specimens, six boxes each"
-    );
+    assert_eq!(html.matches("code-box\"").count(), 4 * 6, "four specimens, six boxes each");
     assert!(html.contains(r#"aria-label="رمز الدخول المكوّن من 6 أرقام""#));
     assert!(html.contains(r#"data-locked="true""#));
 }
@@ -131,9 +115,7 @@ async fn code_input_is_one_numeric_field_with_six_boxes() {
 #[tokio::test]
 async fn search_carries_the_debounced_htmx_trigger() {
     let (_, html) = get("/design/components/inputs").await;
-    assert!(
-        html.contains(r##"hx-trigger="input changed delay:250ms, search" hx-target="#results""##)
-    );
+    assert!(html.contains(r##"hx-trigger="input changed delay:250ms, search" hx-target="#results""##));
     assert!(html.contains(r#"role="search""#));
 }
 
@@ -143,9 +125,7 @@ async fn file_picker_is_a_real_file_input_with_its_label_and_limits() {
     // and the size limit as data for forms.js, and the server-side error linked to the input.
     let (_, html) = get("/design/components/inputs").await;
     assert!(html.contains(r#"<label class="field-label" for="fp_rest">"#));
-    assert!(html.contains(
-        r#"id="fp_rest" name="fp_rest" type="file" accept=".csv,text/csv" data-filepick="true""#
-    ));
+    assert!(html.contains(r#"id="fp_rest" name="fp_rest" type="file" accept=".csv,text/csv" data-filepick="true""#));
     assert!(html.contains(r#"data-max-bytes="2097152""#));
     assert!(html.contains(r#"data-type-error="#) && html.contains(r#"data-size-error="#));
     // The visible button is a second label of the same input.
@@ -158,11 +138,7 @@ async fn file_picker_is_a_real_file_input_with_its_label_and_limits() {
     assert!(html.contains(r#"id="fp_err-error" data-kind="error">"#));
     assert!(html.contains(r#"id="fp_rest-error" data-kind="error" hidden"#));
     assert!(html.contains(r#"id="fp_dis" name="fp_dis" type="file" accept=".csv,text/csv" data-filepick="true" data-digits-style="latn" disabled"#));
-    assert_eq!(
-        html.matches(r#"data-filepick="true""#).count(),
-        5,
-        "five specimens"
-    );
+    assert_eq!(html.matches(r#"data-filepick="true""#).count(), 5, "five specimens");
 }
 
 #[tokio::test]
@@ -199,13 +175,8 @@ async fn marks_keep_one_geometry_and_go_mono_below_24px() {
 #[tokio::test]
 async fn branding_picker_offers_the_catalog_and_marks_the_current_one() {
     let (_, html) = get("/design/components/branding?palette=nour&style=waha").await;
-    for id in [
-        "sidr", "nour", "zaytoun", "rumman", "bahr", "layl", "teen", "khuzama",
-    ] {
-        assert!(
-            html.contains(&format!(r#"name="palette" value="{id}""#)),
-            "{id}"
-        );
+    for id in ["sidr", "nour", "zaytoun", "rumman", "bahr", "layl", "teen", "khuzama"] {
+        assert!(html.contains(&format!(r#"name="palette" value="{id}""#)), "{id}");
     }
     assert!(html.contains(r#"value="nour" checked"#));
     // One offered style (Waha): no style choice yet (012 research R14).
@@ -234,10 +205,7 @@ fn macros_hard_code_no_arabic_words() {
     // Constitution I: strings come from the caller. The macro files may mention Arabic only in
     // their comments (examples of what to pass), never in markup.
     for file in ["actions", "brand", "inputs", "choices", "date", "branding"] {
-        let path = format!(
-            "{}/templates/components/{file}.html",
-            env!("CARGO_MANIFEST_DIR")
-        );
+        let path = format!("{}/templates/components/{file}.html", env!("CARGO_MANIFEST_DIR"));
         let src = std::fs::read_to_string(&path).unwrap();
         let mut rest = src.as_str();
         while !rest.is_empty() {

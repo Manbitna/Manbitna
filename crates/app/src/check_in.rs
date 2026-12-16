@@ -23,11 +23,7 @@ pub fn card_student(secret: &str, school: Uuid, code: &str) -> Option<Uuid> {
     let bytes = URL_SAFE_NO_PAD.decode(code.strip_prefix(PREFIX)?).ok()?;
     let student = Uuid::from_slice(bytes.get(..16)?).ok()?;
     let expected = card_mac(secret, school, student);
-    let valid = expected[..16]
-        .iter()
-        .zip(bytes.get(16..32)?)
-        .fold(0, |diff, (a, b)| diff | (a ^ b))
-        == 0;
+    let valid = expected[..16].iter().zip(bytes.get(16..32)?).fold(0, |diff, (a, b)| diff | (a ^ b)) == 0;
     valid.then_some(student)
 }
 

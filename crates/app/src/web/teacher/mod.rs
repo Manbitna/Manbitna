@@ -15,9 +15,5 @@ pub mod schedule;
 
 /// The routes of the teacher pages, mounted by [`super::routes`]. `attendance` is feature 004's.
 pub fn routes() -> Router<Config> {
-    Router::new()
-        .merge(me::routes())
-        .merge(groups::routes())
-        .merge(schedule::routes())
-        .merge(attendance::routes())
+    Router::new().merge(me::routes()).merge(groups::routes()).merge(schedule::routes()).merge(attendance::routes())
 }

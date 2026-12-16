@@ -88,10 +88,7 @@ mod tests {
 
     #[test]
     fn bdi_escapes() {
-        assert_eq!(
-            bdi_ltr("+213 555 01 02 03"),
-            "<bdi dir=\"ltr\">+213 555 01 02 03</bdi>"
-        );
+        assert_eq!(bdi_ltr("+213 555 01 02 03"), "<bdi dir=\"ltr\">+213 555 01 02 03</bdi>");
         assert_eq!(bdi_auto("<b>&"), "<bdi>&lt;b&gt;&amp;</bdi>");
     }
 
@@ -106,9 +103,6 @@ mod tests {
             "<bdi dir=\"ltr\">+٢١٣\u{200E}-٥٥٥</bdi>"
         );
         // Western digits are unaffected.
-        assert_eq!(
-            isolate_number_ltr("0555 12 34"),
-            "\u{2066}0555 12 34\u{2069}"
-        );
+        assert_eq!(isolate_number_ltr("0555 12 34"), "\u{2066}0555 12 34\u{2069}");
     }
 }

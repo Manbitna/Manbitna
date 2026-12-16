@@ -174,9 +174,7 @@ pub async fn fixtures_with(client: &mut Client, options: &Options) -> Result<boo
     }
     if options.attendance {
         if options.skips(scheduling::STEP) {
-            return Err(
-                "--with-attendance needs the 003 scheduling fixtures: do not skip them".into(),
-            );
+            return Err("--with-attendance needs the 003 scheduling fixtures: do not skip them".into());
         }
         changed |= attendance::load(client).await?;
     }
@@ -185,6 +183,7 @@ pub async fn fixtures_with(client: &mut Client, options: &Options) -> Result<boo
 
 /// The 001, 002 and 003 fixtures, into an empty database.
 async fn load_base(client: &mut Client, options: &Options) -> Result<()> {
+
     let tx = client.transaction().await?;
     accounts(&tx).await?;
     tx.commit().await?;
@@ -212,75 +211,20 @@ async fn load_base(client: &mut Client, options: &Options) -> Result<()> {
             campus_name: "المقر الرئيسي",
         },
         &[
-            PersonRow {
-                id: ids::PERSON_SIDR_DIRECTOR,
-                name_ar: "ليلى بن علي",
-                name_latin: "Leila Benali",
-                email: SIDR_DIRECTOR_EMAIL,
-            },
-            PersonRow {
-                id: ids::PERSON_SIDR_AMINA,
-                name_ar: "أمينة بوزيد",
-                name_latin: "Amina Bouzid",
-                email: AMINA_EMAIL,
-            },
-            PersonRow {
-                id: ids::PERSON_SIDR_YUSUF,
-                name_ar: "يوسف مراد",
-                name_latin: "Yusuf Mourad",
-                email: YUSUF_EMAIL,
-            },
-            PersonRow {
-                id: ids::PERSON_SIDR_SALMA,
-                name_ar: "سلمى قاسم",
-                name_latin: "Salma Kassem",
-                email: "salma@example.test",
-            },
+            PersonRow { id: ids::PERSON_SIDR_DIRECTOR, name_ar: "ليلى بن علي", name_latin: "Leila Benali", email: SIDR_DIRECTOR_EMAIL },
+            PersonRow { id: ids::PERSON_SIDR_AMINA, name_ar: "أمينة بوزيد", name_latin: "Amina Bouzid", email: AMINA_EMAIL },
+            PersonRow { id: ids::PERSON_SIDR_YUSUF, name_ar: "يوسف مراد", name_latin: "Yusuf Mourad", email: YUSUF_EMAIL },
+            PersonRow { id: ids::PERSON_SIDR_SALMA, name_ar: "سلمى قاسم", name_latin: "Salma Kassem", email: "salma@example.test" },
         ],
         &[
-            MembershipRow {
-                id: ids::MEMBERSHIP_SIDR_DIRECTOR,
-                person_id: ids::PERSON_SIDR_DIRECTOR,
-                account_id: Some(ids::ACCOUNT_SIDR_DIRECTOR),
-                role: "director",
-                status: "active",
-            },
-            MembershipRow {
-                id: ids::MEMBERSHIP_SIDR_AMINA_TEACHER,
-                person_id: ids::PERSON_SIDR_AMINA,
-                account_id: Some(ids::ACCOUNT_AMINA),
-                role: "teacher",
-                status: "active",
-            },
-            MembershipRow {
-                id: ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN,
-                person_id: ids::PERSON_SIDR_AMINA,
-                account_id: Some(ids::ACCOUNT_AMINA),
-                role: "guardian",
-                status: "active",
-            },
-            MembershipRow {
-                id: ids::MEMBERSHIP_SIDR_YUSUF,
-                person_id: ids::PERSON_SIDR_YUSUF,
-                account_id: Some(ids::ACCOUNT_YUSUF),
-                role: "administrator",
-                status: "active",
-            },
-            MembershipRow {
-                id: ids::MEMBERSHIP_SIDR_SALMA_INVITED,
-                person_id: ids::PERSON_SIDR_SALMA,
-                account_id: None,
-                role: "teacher",
-                status: "invited",
-            },
+            MembershipRow { id: ids::MEMBERSHIP_SIDR_DIRECTOR, person_id: ids::PERSON_SIDR_DIRECTOR, account_id: Some(ids::ACCOUNT_SIDR_DIRECTOR), role: "director", status: "active" },
+            MembershipRow { id: ids::MEMBERSHIP_SIDR_AMINA_TEACHER, person_id: ids::PERSON_SIDR_AMINA, account_id: Some(ids::ACCOUNT_AMINA), role: "teacher", status: "active" },
+            MembershipRow { id: ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, person_id: ids::PERSON_SIDR_AMINA, account_id: Some(ids::ACCOUNT_AMINA), role: "guardian", status: "active" },
+            MembershipRow { id: ids::MEMBERSHIP_SIDR_YUSUF, person_id: ids::PERSON_SIDR_YUSUF, account_id: Some(ids::ACCOUNT_YUSUF), role: "administrator", status: "active" },
+            MembershipRow { id: ids::MEMBERSHIP_SIDR_SALMA_INVITED, person_id: ids::PERSON_SIDR_SALMA, account_id: None, role: "teacher", status: "invited" },
         ],
         ids::MEMBERSHIP_SIDR_DIRECTOR,
-        (
-            ids::INVITATION_SIDR,
-            ids::MEMBERSHIP_SIDR_SALMA_INVITED,
-            "salma@example.test",
-            ids::INVITATION_TOKEN_SIDR,
-        ),
+        (ids::INVITATION_SIDR, ids::MEMBERSHIP_SIDR_SALMA_INVITED, "salma@example.test", ids::INVITATION_TOKEN_SIDR),
         ids::SUPPORT_GRANT_SIDR,
     )
     .await?;
@@ -309,55 +253,17 @@ async fn load_base(client: &mut Client, options: &Options) -> Result<()> {
             campus_name: "الحرم الرئيسي",
         },
         &[
-            PersonRow {
-                id: ids::PERSON_NOUR_DIRECTOR,
-                name_ar: "كريم الحداد",
-                name_latin: "Karim Haddad",
-                email: NOUR_DIRECTOR_EMAIL,
-            },
-            PersonRow {
-                id: ids::PERSON_NOUR_YUSUF,
-                name_ar: "يوسف مراد",
-                name_latin: "Yusuf Mourad",
-                email: YUSUF_EMAIL,
-            },
-            PersonRow {
-                id: ids::PERSON_NOUR_HUDA,
-                name_ar: "هدى منصور",
-                name_latin: "Huda Mansour",
-                email: "huda@example.test",
-            },
+            PersonRow { id: ids::PERSON_NOUR_DIRECTOR, name_ar: "كريم الحداد", name_latin: "Karim Haddad", email: NOUR_DIRECTOR_EMAIL },
+            PersonRow { id: ids::PERSON_NOUR_YUSUF, name_ar: "يوسف مراد", name_latin: "Yusuf Mourad", email: YUSUF_EMAIL },
+            PersonRow { id: ids::PERSON_NOUR_HUDA, name_ar: "هدى منصور", name_latin: "Huda Mansour", email: "huda@example.test" },
         ],
         &[
-            MembershipRow {
-                id: ids::MEMBERSHIP_NOUR_DIRECTOR,
-                person_id: ids::PERSON_NOUR_DIRECTOR,
-                account_id: Some(ids::ACCOUNT_NOUR_DIRECTOR),
-                role: "director",
-                status: "active",
-            },
-            MembershipRow {
-                id: ids::MEMBERSHIP_NOUR_YUSUF,
-                person_id: ids::PERSON_NOUR_YUSUF,
-                account_id: Some(ids::ACCOUNT_YUSUF),
-                role: "teacher",
-                status: "active",
-            },
-            MembershipRow {
-                id: ids::MEMBERSHIP_NOUR_HUDA_INVITED,
-                person_id: ids::PERSON_NOUR_HUDA,
-                account_id: None,
-                role: "administrator",
-                status: "invited",
-            },
+            MembershipRow { id: ids::MEMBERSHIP_NOUR_DIRECTOR, person_id: ids::PERSON_NOUR_DIRECTOR, account_id: Some(ids::ACCOUNT_NOUR_DIRECTOR), role: "director", status: "active" },
+            MembershipRow { id: ids::MEMBERSHIP_NOUR_YUSUF, person_id: ids::PERSON_NOUR_YUSUF, account_id: Some(ids::ACCOUNT_YUSUF), role: "teacher", status: "active" },
+            MembershipRow { id: ids::MEMBERSHIP_NOUR_HUDA_INVITED, person_id: ids::PERSON_NOUR_HUDA, account_id: None, role: "administrator", status: "invited" },
         ],
         ids::MEMBERSHIP_NOUR_DIRECTOR,
-        (
-            ids::INVITATION_NOUR,
-            ids::MEMBERSHIP_NOUR_HUDA_INVITED,
-            "huda@example.test",
-            ids::INVITATION_TOKEN_NOUR,
-        ),
+        (ids::INVITATION_NOUR, ids::MEMBERSHIP_NOUR_HUDA_INVITED, "huda@example.test", ids::INVITATION_TOKEN_NOUR),
         ids::SUPPORT_GRANT_NOUR,
     )
     .await?;

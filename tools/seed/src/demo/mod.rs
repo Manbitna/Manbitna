@@ -37,16 +37,16 @@ pub mod attendance;
 pub mod families;
 pub mod groups;
 pub mod inbox;
-pub mod inventory;
 pub mod names;
 pub mod people;
 pub mod personas;
 mod profile_photos;
-pub mod progress;
 pub mod rng;
 pub mod school;
 pub mod timetable;
 pub mod tuition;
+pub mod inventory;
+pub mod progress;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
 pub const VERSION: i32 = 15;
@@ -375,34 +375,19 @@ pub fn token_hash(token: &str) -> Vec<u8> {
 /// Writes the template. See the module documentation.
 pub async fn demo_template(client: &mut Client, options: &Options) -> Result<Outcome> {
     let tx = client.transaction().await?;
-    tx.execute(
-        "SELECT pg_advisory_xact_lock(hashtextextended('manbitna.demo.template', 0))",
-        &[],
-    )
-    .await?;
+    tx.execute("SELECT pg_advisory_xact_lock(hashtextextended('manbitna.demo.template', 0))", &[]).await?;
     let has_demo = tx
-        .query_one(
-            "SELECT to_regprocedure('app.demo_make_copy(bytea, date)') IS NOT NULL",
-            &[],
-        )
+        .query_one("SELECT to_regprocedure('app.demo_make_copy(bytea, date)') IS NOT NULL", &[])
         .await?
         .get::<_, bool>(0);
     if !has_demo {
         return Err("this database has no demo migration: run `migrate up --demo` first".into());
     }
     if options.erase_copies {
-        let copies: Vec<Uuid> = tx
-            .query(
-                "SELECT school_id FROM public.demo_copies ORDER BY school_id",
-                &[],
-            )
-            .await?
-            .iter()
-            .map(|r| r.get(0))
-            .collect();
+        let copies: Vec<Uuid> = tx.query("SELECT school_id FROM public.demo_copies ORDER BY school_id", &[]).await?
+            .iter().map(|r| r.get(0)).collect();
         for copy in &copies {
-            tx.execute("SELECT app.demo_erase_copy($1)", &[copy])
-                .await?;
+            tx.execute("SELECT app.demo_erase_copy($1)", &[copy]).await?;
         }
         if !copies.is_empty() {
             println!("seed: erased {} demo copies", copies.len());
@@ -418,46 +403,24 @@ pub async fn demo_template(client: &mut Client, options: &Options) -> Result<Out
             return Ok(Outcome::Unchanged(v));
         }
         Some(v) if v > VERSION => {
-            return Err(format!(
-                "the database holds template version {v}, newer than this seed ({VERSION})"
-            )
-            .into());
+            return Err(format!("the database holds template version {v}, newer than this seed ({VERSION})").into());
         }
         Some(v) => {
-            let template: Uuid = tx
-                .query_one("SELECT school_id FROM public.demo_template", &[])
-                .await?
-                .get(0);
-            tx.execute("SELECT app.demo_erase_school($1)", &[&template])
-                .await?;
+            let template: Uuid = tx.query_one("SELECT school_id FROM public.demo_template", &[]).await?.get(0);
+            tx.execute("SELECT app.demo_erase_school($1)", &[&template]).await?;
             // The erase opened a maintenance window for the template's id that lasts as long as this
             // transaction. Closed here, the rewrite passes the guards and the triggers as a first
             // write does: with the window open, the school's insert would not create its attendance
             // settings and mode period, and the template's copies would expect no register at all.
-            tx.execute(
-                "DELETE FROM app.school_maintenance WHERE xid = pg_current_xact_id()",
-                &[],
-            )
-            .await?;
-            Outcome::Rewritten {
-                from: v,
-                to: VERSION,
-            }
+            tx.execute("DELETE FROM app.school_maintenance WHERE xid = pg_current_xact_id()", &[]).await?;
+            Outcome::Rewritten { from: v, to: VERSION }
         }
         None => {
             // A school with the template's id and no row of demo_template is a leftover of a failed
             // run in an older seed: refuse rather than guess.
-            let stray: bool = tx
-                .query_one(
-                    "SELECT EXISTS (SELECT FROM public.schools WHERE id = $1)",
-                    &[&SCHOOL],
-                )
-                .await?
-                .get(0);
+            let stray: bool = tx.query_one("SELECT EXISTS (SELECT FROM public.schools WHERE id = $1)", &[&SCHOOL]).await?.get(0);
             if stray {
-                return Err(
-                    "a school with the template's id exists without a demo_template row".into(),
-                );
+                return Err("a school with the template's id exists without a demo_template row".into());
             }
             Outcome::Written(VERSION)
         }
@@ -477,20 +440,12 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
 
     // Accounts, people, roles and grants.
     for a in &r.accounts {
-        tx.execute(
-            "INSERT INTO public.accounts (id, email) VALUES ($1, $2::text::citext)",
-            &[&a.id, &a.email],
-        )
-        .await?;
+        tx.execute("INSERT INTO public.accounts (id, email) VALUES ($1, $2::text::citext)", &[&a.id, &a.email]).await?;
     }
     let p_ids: Vec<Uuid> = r.persons.iter().map(|p| p.id).collect();
     let p_ar: Vec<&str> = r.persons.iter().map(|p| p.name_ar.as_str()).collect();
     let p_latin: Vec<&str> = r.persons.iter().map(|p| p.name_latin.as_str()).collect();
-    let p_search: Vec<String> = r
-        .persons
-        .iter()
-        .map(|p| db::persons::name_search(Some(&p.name_ar), Some(&p.name_latin)))
-        .collect();
+    let p_search: Vec<String> = r.persons.iter().map(|p| db::persons::name_search(Some(&p.name_ar), Some(&p.name_latin))).collect();
     let p_form: Vec<Option<&str>> = r.persons.iter().map(|p| p.form_of_address).collect();
     tx.execute(
         "INSERT INTO public.persons (id, school_id, name_ar, name_latin, name_search, form_of_address) \
@@ -548,11 +503,7 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
 }
 
 async fn write_audit(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
-    let director_account = r
-        .memberships
-        .iter()
-        .find(|m| m.id == r.director)
-        .and_then(|m| m.account);
+    let director_account = r.memberships.iter().find(|m| m.id == r.director).and_then(|m| m.account);
     for a in &r.audit {
         let when = ts(ANCHOR - chrono::Duration::days(a.days_before), "08:30:00");
         tx.execute(
@@ -577,23 +528,9 @@ mod tests {
         let a = build();
         let b = build();
         assert_eq!(a.persons.len(), b.persons.len());
-        assert!(
-            a.persons.iter().zip(&b.persons).all(|(x, y)| x.id == y.id
-                && x.name_ar == y.name_ar
-                && x.name_latin == y.name_latin)
-        );
-        assert!(
-            a.students
-                .iter()
-                .zip(&b.students)
-                .all(|(x, y)| x.dob == y.dob && x.number == y.number)
-        );
-        assert!(
-            a.slots
-                .iter()
-                .zip(&b.slots)
-                .all(|(x, y)| x.id == y.id && x.weekday == y.weekday && x.start == y.start)
-        );
+        assert!(a.persons.iter().zip(&b.persons).all(|(x, y)| x.id == y.id && x.name_ar == y.name_ar && x.name_latin == y.name_latin));
+        assert!(a.students.iter().zip(&b.students).all(|(x, y)| x.dob == y.dob && x.number == y.number));
+        assert!(a.slots.iter().zip(&b.slots).all(|(x, y)| x.id == y.id && x.weekday == y.weekday && x.start == y.start));
     }
 
     #[test]
@@ -616,58 +553,24 @@ mod tests {
         assert_eq!(r.staff.len(), 12, "12 staff");
         assert_eq!(r.staff.iter().filter(|s| s.kind == "external").count(), 1);
         assert_eq!(r.staff.iter().filter(|s| s.kind == "occasional").count(), 1);
-        assert!(
-            r.staff.iter().all(|s| !s.windows.is_empty()),
-            "each with availability"
-        );
+        assert!(r.staff.iter().all(|s| !s.windows.is_empty()), "each with availability");
         assert_eq!(r.students.len(), 100, "about 100 students");
-        assert_eq!(
-            r.students
-                .iter()
-                .filter(|s| s.status == "applicant")
-                .count(),
-            3,
-            "3 applicants"
-        );
-        assert_eq!(
-            r.students
-                .iter()
-                .filter(|s| s.status == "withdrawn")
-                .count(),
-            1,
-            "a withdrawn student"
-        );
-        assert_eq!(
-            r.students.iter().filter(|s| s.adult).count(),
-            1,
-            "an adult learner"
-        );
-        assert!(
-            (55..=62).contains(&r.families),
-            "about 60 families: {}",
-            r.families
-        );
+        assert_eq!(r.students.iter().filter(|s| s.status == "applicant").count(), 3, "3 applicants");
+        assert_eq!(r.students.iter().filter(|s| s.status == "withdrawn").count(), 1, "a withdrawn student");
+        assert_eq!(r.students.iter().filter(|s| s.adult).count(), 1, "an adult learner");
+        assert!((55..=62).contains(&r.families), "about 60 families: {}", r.families);
         assert_eq!(r.groups.len(), 8, "8 groups");
         assert_eq!(r.programmes.len(), 3);
         assert_eq!(r.rooms.len(), 6);
         assert_eq!(r.terms.len(), 3);
         assert_eq!(r.personas.len(), 7);
         let full = r.groups.iter().filter(|g| {
-            let members = r
-                .enrolments
-                .iter()
-                .filter(|e| e.group == g.id && e.ends_on.is_none())
-                .count();
+            let members = r.enrolments.iter().filter(|e| e.group == g.id && e.ends_on.is_none()).count();
             i32::try_from(members).unwrap() == g.capacity
         });
         assert_eq!(full.count(), 1, "one group at capacity");
         assert!(r.numbers.iter().any(|n| !n.verified), "unverified numbers");
-        assert!(
-            r.links
-                .iter()
-                .any(|l| l.ends_on.is_some() && l.ends_on > Some(ANCHOR)),
-            "a pending link change"
-        );
+        assert!(r.links.iter().any(|l| l.ends_on.is_some() && l.ends_on > Some(ANCHOR)), "a pending link change");
     }
 
     #[test]
@@ -695,24 +598,12 @@ mod tests {
         assert!(r.memberships.iter().all(|m| persons.contains(&m.person)));
         let students: HashSet<Uuid> = r.students.iter().map(|s| s.id).collect();
         let guardians: HashSet<Uuid> = r.guardians.iter().map(|g| g.id).collect();
-        assert!(
-            r.links
-                .iter()
-                .all(|l| students.contains(&l.student) && guardians.contains(&l.guardian))
-        );
+        assert!(r.links.iter().all(|l| students.contains(&l.student) && guardians.contains(&l.guardian)));
         let groups: HashSet<Uuid> = r.groups.iter().map(|g| g.id).collect();
-        assert!(
-            r.enrolments
-                .iter()
-                .all(|e| groups.contains(&e.group) && students.contains(&e.student))
-        );
+        assert!(r.enrolments.iter().all(|e| groups.contains(&e.group) && students.contains(&e.student)));
         let staff: HashSet<Uuid> = r.staff.iter().map(|s| s.id).collect();
         assert!(r.groups.iter().all(|g| staff.contains(&g.teacher)));
-        assert!(
-            r.slots
-                .iter()
-                .all(|s| groups.contains(&s.group) && staff.contains(&s.teacher))
-        );
+        assert!(r.slots.iter().all(|s| groups.contains(&s.group) && staff.contains(&s.teacher)));
     }
 
     #[test]
@@ -739,20 +630,9 @@ mod tests {
                 None
             };
             // A name of the lists fixes the form; the other adults (the fixed staff and the adult learner) have their own.
-            assert!(
-                p.form_of_address
-                    .is_some_and(|f| expected.is_none_or(|e| e == f)),
-                "{} {:?}",
-                p.name_latin,
-                p.form_of_address
-            );
+            assert!(p.form_of_address.is_some_and(|f| expected.is_none_or(|e| e == f)), "{} {:?}", p.name_latin, p.form_of_address);
         }
-        let director = r
-            .memberships
-            .iter()
-            .find(|m| m.id == r.director)
-            .map(|m| m.person)
-            .and_then(|id| r.persons.iter().find(|p| p.id == id));
+        let director = r.memberships.iter().find(|m| m.id == r.director).map(|m| m.person).and_then(|id| r.persons.iter().find(|p| p.id == id));
         assert_eq!(director.and_then(|p| p.form_of_address), Some("f"));
     }
 
@@ -765,54 +645,28 @@ mod tests {
         let mut owed = Vec::new();
         for slot in &r.slots {
             let date = last + chrono::Duration::days(i64::from(slot.weekday % 7));
-            let first = r
-                .slots
-                .iter()
-                .filter(|s| s.group == slot.group && s.weekday == slot.weekday)
-                .map(|s| s.start)
-                .min();
+            let first = r.slots.iter().filter(|s| s.group == slot.group && s.weekday == slot.weekday).map(|s| s.start).min();
             if first != Some(slot.start) {
                 continue;
             }
-            let written = r
-                .attendance
-                .registers
-                .iter()
-                .any(|reg| r.groups[reg.group].id == slot.group && reg.date == date);
-            let cancelled = r.attendance.decisions.iter().any(|d| {
-                d.kind == "cancelled" && r.groups[d.group].id == slot.group && d.date == date
-            });
+            let written = r.attendance.registers.iter().any(|reg| r.groups[reg.group].id == slot.group && reg.date == date);
+            let cancelled = r.attendance.decisions.iter().any(|d| d.kind == "cancelled" && r.groups[d.group].id == slot.group && d.date == date);
             if !written && !cancelled {
                 owed.push((group_by_id(slot.group), date));
             }
         }
         assert_eq!(owed.len(), 3, "{owed:?}");
         // And the one contract that ends inside the 120 days after the anchor ends on day 60.
-        let inside: Vec<_> = r
-            .staff
-            .iter()
-            .filter_map(|s| s.ends_on)
-            .filter(|e| *e > ANCHOR && *e <= ANCHOR + chrono::Duration::days(120))
-            .collect();
+        let inside: Vec<_> = r.staff.iter().filter_map(|s| s.ends_on).filter(|e| *e > ANCHOR && *e <= ANCHOR + chrono::Duration::days(120)).collect();
         assert_eq!(inside, vec![ANCHOR + chrono::Duration::days(60)]);
     }
 
     #[test]
     fn no_real_address_or_number_appears() {
         let r = build();
-        assert!(
-            r.accounts
-                .iter()
-                .all(|a| a.email.ends_with("@demo.manbitna.invalid"))
-        );
+        assert!(r.accounts.iter().all(|a| a.email.ends_with("@demo.manbitna.invalid")));
         // Numbers are in the fictional ranges of the fixtures: 0555/0770 style mobiles with a run of zeros.
-        assert!(
-            r.numbers
-                .iter()
-                .all(|n| n.e164.starts_with("+213555") && n.e164.len() == 13),
-            "{:?}",
-            r.numbers.iter().find(|n| !n.e164.starts_with("+213555"))
-        );
+        assert!(r.numbers.iter().all(|n| n.e164.starts_with("+213555") && n.e164.len() == 13), "{:?}", r.numbers.iter().find(|n| !n.e164.starts_with("+213555")));
     }
 
     #[test]

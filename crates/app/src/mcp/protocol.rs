@@ -45,12 +45,7 @@ pub struct JsonRpcError {
 
 impl JsonRpcResponse {
     pub fn ok(id: Value, result: Value) -> Self {
-        Self {
-            jsonrpc: "2.0",
-            id,
-            result: Some(result),
-            error: None,
-        }
+        Self { jsonrpc: "2.0", id, result: Some(result), error: None }
     }
 
     pub fn err(id: Value, code: i32, message: impl Into<String>, data: Option<Value>) -> Self {
@@ -58,11 +53,7 @@ impl JsonRpcResponse {
             jsonrpc: "2.0",
             id,
             result: None,
-            error: Some(JsonRpcError {
-                code,
-                message: message.into(),
-                data,
-            }),
+            error: Some(JsonRpcError { code, message: message.into(), data }),
         }
     }
 }
@@ -127,10 +118,7 @@ impl ToolDef {
         if !required.is_empty() {
             schema.insert("required".to_string(), Value::Array(required));
         }
-        schema.insert(
-            "additionalProperties".to_string(),
-            Value::Bool(self.method.has_body()),
-        );
+        schema.insert("additionalProperties".to_string(), Value::Bool(self.method.has_body()));
 
         json!({
             "name": self.name,

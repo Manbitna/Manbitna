@@ -65,10 +65,7 @@ impl Source for TestSource {
     }
 }
 
-async fn context_page(
-    auth: Auth,
-    axum::Extension(db): axum::Extension<Db>,
-) -> Result<String, Problem> {
+async fn context_page(auth: Auth, axum::Extension(db): axum::Extension<Db>) -> Result<String, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
     let text = format!(
@@ -92,10 +89,7 @@ fn app_with(db: Option<Db>) -> Router {
         .route("/api/v1/m/{membershipId}/echo", post(context_page))
         .route("/plain", get(|| async { "ok" }))
         .route("/plain", post(|| async { "posted" }))
-        .route(
-            "/nonce",
-            get(|State(c): State<Config>| async move { (c.nonce)() }),
-        )
+        .route("/nonce", get(|State(c): State<Config>| async move { (c.nonce)() }))
         .layer(from_fn_with_state(config, http::secure))
         .with_state(config);
     if let Some(db) = db {
@@ -126,44 +120,27 @@ async fn school_routing_accepts_only_the_authoritative_apex_or_one_school_label(
     let origin = app::school_host::WebOrigin::production("https://manbitna.com", true).unwrap();
     let app = app::router_for_origin(Config::default(), &origin);
     for (uri, host) in [
-        ("/", "demo.manbitna.com"),
-        ("/", "staging.manbitna.com"),
-        ("/", "send.manbitna.com"),
-        ("/", "nested.sidr.manbitna.com"),
-        ("/", "badmanbitna.com"),
-        ("/", "sidr.manbitna.com.example.test"),
+        ("/", "demo.manbitna.com"), ("/", "staging.manbitna.com"), ("/", "send.manbitna.com"),
+        ("/", "nested.sidr.manbitna.com"), ("/", "badmanbitna.com"), ("/", "sidr.manbitna.com.example.test"),
         ("https://sidr.manbitna.com/", "manbitna.com"),
     ] {
-        let (res, _) = send(
-            &app,
-            get_req(uri, &[("host", host), ("x-forwarded-host", "manbitna.com")]),
-        )
-        .await;
+        let (res, _) = send(&app, get_req(uri, &[("host", host), ("x-forwarded-host", "manbitna.com")])).await;
         assert_eq!(res.status(), StatusCode::NOT_FOUND, "{uri} {host}");
         assert!(res.headers().contains_key("content-security-policy"));
     }
     let (apex, _) = send(&app, get_req("/", &[("host", "MANBITNA.COM:443")])).await;
     assert_eq!(header_of(&apex, "location"), "/sign-in");
     let (school, _) = send(&app, get_req("/", &[("host", "SIDR.MANBITNA.COM")])).await;
-    assert_eq!(
-        school.status(),
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "missing school database must not fall through to apex sign-in"
-    );
+    assert_eq!(school.status(), StatusCode::INTERNAL_SERVER_ERROR, "missing school database must not fall through to apex sign-in");
     let off = app::school_host::WebOrigin::production("https://manbitna.com", false).unwrap();
     assert_eq!(off.for_school("sidr"), "https://manbitna.com");
-    let (school, _) = send(
-        &app::router_for_origin(Config::default(), &off),
-        get_req("https://sidr.manbitna.com/", &[]),
-    )
-    .await;
+    let (school, _) = send(&app::router_for_origin(Config::default(), &off), get_req("https://sidr.manbitna.com/", &[])).await;
     assert_eq!(school.status(), StatusCode::NOT_FOUND);
 }
 
 #[cfg(not(feature = "demo"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_apple_app_site_association_is_public_on_every_host_and_nothing_else_under_well_known_is()
- {
+async fn the_apple_app_site_association_is_public_on_every_host_and_nothing_else_under_well_known_is() {
     use app::web::well_known::AppleAppIds;
     const PATH: &str = "/.well-known/apple-app-site-association";
     let origin = app::school_host::WebOrigin::production("https://manbitna.com", true).unwrap();
@@ -176,52 +153,28 @@ async fn the_apple_app_site_association_is_public_on_every_host_and_nothing_else
     assert_eq!(header_of(&res, "content-type"), "application/json");
     assert_eq!(body(&text), empty, "unset publishes no placeholder");
 
-    let configured = app::router_for_origin(Config::default(), &origin).layer(axum::Extension(
-        AppleAppIds::from_csv(" ABCDE12345.com.manbitna.app , ABCDE12345.com.manbitna.app"),
-    ));
+    let configured = app::router_for_origin(Config::default(), &origin)
+        .layer(axum::Extension(AppleAppIds::from_csv(" ABCDE12345.com.manbitna.app , ABCDE12345.com.manbitna.app")));
     let expected = serde_json::json!({"applinks": {"details": [{
         "appIDs": ["ABCDE12345.com.manbitna.app"],
         "components": [{"/": "/i/*"}, {"/": "/inbox/open/*"}],
     }]}});
     let (res, text) = send(&configured, get_req(PATH, &[("host", "manbitna.com")])).await;
-    assert_eq!(
-        (res.status(), body(&text)),
-        (StatusCode::OK, expected.clone()),
-        "apex"
-    );
+    assert_eq!((res.status(), body(&text)), (StatusCode::OK, expected.clone()), "apex");
 
     // Any other path under /.well-known/ stays refused on a school host, as before.
-    for path in [
-        "/.well-known/assetlinks.json",
-        "/.well-known/apple-app-site-association/",
-        "/.well-known/security.txt",
-        "/.well-known/",
-    ] {
+    for path in ["/.well-known/assetlinks.json", "/.well-known/apple-app-site-association/", "/.well-known/security.txt", "/.well-known/"] {
         let (res, _) = send(&configured, get_req(path, &[("host", "sidr.manbitna.com")])).await;
         assert_eq!(res.status(), StatusCode::NOT_FOUND, "{path}");
     }
 
-    let Some(test_db) = TestDb::start().await else {
-        return;
-    };
+    let Some(test_db) = TestDb::start().await else { return };
     let test_db = Arc::new(test_db);
     let with_db = configured.layer(axum::Extension(Db::new(TestSource(test_db.clone()))));
     let (res, text) = send(&with_db, get_req(PATH, &[("host", "sidr.manbitna.com")])).await;
-    assert_eq!(
-        (res.status(), body(&text)),
-        (StatusCode::OK, expected),
-        "school host"
-    );
-    let (res, _) = send(
-        &with_db,
-        get_req(PATH, &[("host", "nosuchschool.manbitna.com")]),
-    )
-    .await;
-    assert_eq!(
-        res.status(),
-        StatusCode::NOT_FOUND,
-        "an unknown school host does not answer"
-    );
+    assert_eq!((res.status(), body(&text)), (StatusCode::OK, expected), "school host");
+    let (res, _) = send(&with_db, get_req(PATH, &[("host", "nosuchschool.manbitna.com")])).await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND, "an unknown school host does not answer");
 }
 
 /// A live session of the membership's account with a token we know (as the owner role does at
@@ -262,10 +215,7 @@ async fn every_response_carries_the_security_headers_and_a_fresh_nonce() {
         let i = csp.find("'nonce-").unwrap() + 7;
         csp[i..i + csp[i..].find('\'').unwrap()].to_string()
     };
-    let (na, nb) = (
-        nonce_of(&csp),
-        nonce_of(&header_of(&b, "content-security-policy")),
-    );
+    let (na, nb) = (nonce_of(&csp), nonce_of(&header_of(&b, "content-security-policy")));
     assert_ne!(na, nb, "the nonce is per request");
     assert!(na.len() >= 22, "at least 128 bits");
     assert_eq!(
@@ -303,36 +253,20 @@ async fn design_pages_get_the_csp_and_their_inline_blocks_carry_its_nonce() {
     let nonce = &csp[i..i + csp[i..].find('\'').unwrap()];
     // The base layout has no inline style since 012 (the @font-face rules live in tokens.css); any
     // inline style a page adds must carry the nonce.
-    assert_eq!(
-        html.matches("<style").count(),
-        html.matches(&format!(r#"<style nonce="{nonce}">"#)).count(),
-        "inline style"
-    );
+    assert_eq!(html.matches("<style").count(), html.matches(&format!(r#"<style nonce="{nonce}">"#)).count(), "inline style");
     assert!(
-        html.contains(&format!(
-            r#"<script type="speculationrules" nonce="{nonce}">"#
-        )),
+        html.contains(&format!(r#"<script type="speculationrules" nonce="{nonce}">"#)),
         "speculation rules"
     );
-    assert!(
-        !html.contains("<script>"),
-        "no inline script without a nonce"
-    );
+    assert!(!html.contains("<script>"), "no inline script without a nonce");
 }
 
 #[tokio::test]
 async fn an_unknown_path_is_the_not_found_page_not_an_empty_body() {
     let app = router(Config::default());
-    let (res, html) = send(
-        &app,
-        get_req("/s/sidr/director/nope", &[("accept-language", "ar")]),
-    )
-    .await;
+    let (res, html) = send(&app, get_req("/s/sidr/director/nope", &[("accept-language", "ar")])).await;
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
-    assert!(
-        html.contains(r#"dir="rtl""#) && html.contains("الصفحة غير موجودة"),
-        "{html}"
-    );
+    assert!(html.contains(r#"dir="rtl""#) && html.contains("الصفحة غير موجودة"), "{html}");
     assert!(header_of(&res, "content-security-policy").contains("'nonce-"));
     let (api, body) = send(&app, get_req("/api/v1/nope", &[])).await;
     assert_eq!(api.status(), StatusCode::NOT_FOUND);
@@ -346,31 +280,11 @@ async fn unsafe_methods_need_a_same_origin_request_on_the_web_only() {
     let host = ("host", "manbitna.test");
 
     for (headers, ok, why) in [
-        (
-            vec![host, ("sec-fetch-site", "same-origin")],
-            true,
-            "same-origin fetch",
-        ),
-        (
-            vec![host, ("origin", "https://manbitna.test")],
-            true,
-            "same Origin, no Sec-Fetch-Site",
-        ),
-        (
-            vec![host, ("sec-fetch-site", "cross-site")],
-            false,
-            "cross-site fetch",
-        ),
-        (
-            vec![host, ("sec-fetch-site", "same-site")],
-            false,
-            "sibling site",
-        ),
-        (
-            vec![host, ("origin", "https://evil.test")],
-            false,
-            "foreign Origin",
-        ),
+        (vec![host, ("sec-fetch-site", "same-origin")], true, "same-origin fetch"),
+        (vec![host, ("origin", "https://manbitna.test")], true, "same Origin, no Sec-Fetch-Site"),
+        (vec![host, ("sec-fetch-site", "cross-site")], false, "cross-site fetch"),
+        (vec![host, ("sec-fetch-site", "same-site")], false, "sibling site"),
+        (vec![host, ("origin", "https://evil.test")], false, "foreign Origin"),
         (vec![host, ("origin", "null")], false, "opaque Origin"),
         (vec![host], false, "neither header"),
     ] {
@@ -380,35 +294,21 @@ async fn unsafe_methods_need_a_same_origin_request_on_the_web_only() {
             assert_eq!(body, "posted");
         } else {
             assert_eq!(res.status(), StatusCode::FORBIDDEN, "{why}");
-            assert!(
-                body.contains(r#"lang="ar" dir="rtl""#),
-                "{why}: an Arabic page"
-            );
+            assert!(body.contains(r#"lang="ar" dir="rtl""#), "{why}: an Arabic page");
             assert!(body.contains("تعذّر فتح هذه الصفحة"), "{why}");
             assert!(!body.contains("posted"), "{why}: the handler never ran");
-            assert!(
-                header_of(&res, "content-security-policy").contains("nonce-"),
-                "{why}"
-            );
+            assert!(header_of(&res, "content-security-policy").contains("nonce-"), "{why}");
         }
     }
     // Safe methods are never checked.
-    let (res, _) = send(
-        &app,
-        get_req("/plain", &[host, ("sec-fetch-site", "cross-site")]),
-    )
-    .await;
+    let (res, _) = send(&app, get_req("/plain", &[host, ("sec-fetch-site", "cross-site")])).await;
     assert_eq!(res.status(), StatusCode::OK);
 }
 
 #[tokio::test]
 async fn the_error_page_nonce_matches_its_csp() {
     let app = app_with(None);
-    let (res, body) = send(
-        &app,
-        post_req("/plain", &[("sec-fetch-site", "cross-site")]),
-    )
-    .await;
+    let (res, body) = send(&app, post_req("/plain", &[("sec-fetch-site", "cross-site")])).await;
     let csp = header_of(&res, "content-security-policy");
     let i = csp.find("'nonce-").unwrap() + 7;
     let nonce = &csp[i..i + csp[i..].find('\'').unwrap()];
@@ -421,10 +321,7 @@ async fn the_api_is_exempt_from_the_origin_check_but_refuses_missing_bearer_with
     // No Origin and no Sec-Fetch-Site on an API POST: not a browser. It then fails on auth.
     let (res, body) = send(
         &app,
-        post_req(
-            &format!("/api/v1/m/{}/echo", ids::MEMBERSHIP_SIDR_DIRECTOR),
-            &[],
-        ),
+        post_req(&format!("/api/v1/m/{}/echo", ids::MEMBERSHIP_SIDR_DIRECTOR), &[]),
     )
     .await;
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
@@ -441,23 +338,10 @@ async fn problem_titles_follow_accept_language() {
     let app = app_with(None);
     let uri = format!("/api/v1/m/{}/probe", ids::MEMBERSHIP_SIDR_DIRECTOR);
     let (_, ar) = send(&app, get_req(&uri, &[])).await;
-    let (_, fr) = send(
-        &app,
-        get_req(&uri, &[("accept-language", "fr-FR,fr;q=0.9")]),
-    )
-    .await;
-    let title = |s: &str| {
-        serde_json::from_str::<serde_json::Value>(s).unwrap()["title"]
-            .as_str()
-            .unwrap()
-            .to_string()
-    };
+    let (_, fr) = send(&app, get_req(&uri, &[("accept-language", "fr-FR,fr;q=0.9")])).await;
+    let title = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap()["title"].as_str().unwrap().to_string();
     assert!(title(&ar).contains("سجّل"));
-    assert!(
-        title(&fr).contains("connect") || title(&fr).contains("Connect"),
-        "{}",
-        title(&fr)
-    );
+    assert!(title(&fr).contains("connect") || title(&fr).contains("Connect"), "{}", title(&fr));
     assert_ne!(title(&ar), title(&fr));
 }
 
@@ -469,10 +353,7 @@ async fn a_web_request_without_a_session_goes_to_sign_in() {
         vec![("cookie", "__Host-mb_session=not-a-token")],
         vec![("cookie", "other=1")],
         // A bearer never authenticates a web page.
-        vec![(
-            "authorization",
-            "Bearer AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-        )],
+        vec![("authorization", "Bearer AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")],
     ] {
         let (res, _) = send(&app, get_req("/s/sidr/director/", &headers)).await;
         assert_eq!(res.status(), StatusCode::SEE_OTHER, "{headers:?}");
@@ -484,11 +365,7 @@ async fn a_web_request_without_a_session_goes_to_sign_in() {
 async fn an_unknown_role_segment_is_a_not_found_page() {
     let app = app_with(None);
     let token = Token::generate();
-    let (res, body) = send(
-        &app,
-        get_req("/s/sidr/wizard/", &[("cookie", &cookie_of(&token))]),
-    )
-    .await;
+    let (res, body) = send(&app, get_req("/s/sidr/wizard/", &[("cookie", &cookie_of(&token))])).await;
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
     assert!(body.contains("الصفحة غير موجودة"));
 }
@@ -499,10 +376,7 @@ async fn a_malformed_membership_id_is_a_validation_problem() {
     let token = Token::generate();
     let (res, body) = send(
         &app,
-        get_req(
-            "/api/v1/m/not-a-uuid/probe",
-            &[("authorization", &bearer_of(&token))],
-        ),
+        get_req("/api/v1/m/not-a-uuid/probe", &[("authorization", &bearer_of(&token))]),
     )
     .await;
     assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -511,9 +385,7 @@ async fn a_malformed_membership_id_is_a_validation_problem() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn single_opens_lazily_reuses_the_client_and_allows_one_lease_at_a_time() {
-    let Some(test_db) = TestDb::start().await else {
-        return;
-    };
+    let Some(test_db) = TestDb::start().await else { return };
     let test_db = Arc::new(test_db);
     let opened = Arc::new(AtomicUsize::new(0));
     let opener = {
@@ -526,34 +398,22 @@ async fn single_opens_lazily_reuses_the_client_and_allows_one_lease_at_a_time() 
         }
     };
     let db = Db::single(opener);
-    assert_eq!(
-        opened.load(Ordering::SeqCst),
-        0,
-        "nothing opens until a handler asks"
-    );
+    assert_eq!(opened.load(Ordering::SeqCst), 0, "nothing opens until a handler asks");
 
     let first = db.lease().await.unwrap();
-    assert!(
-        db.lease().await.is_err(),
-        "a second lease while the first is out"
-    );
+    assert!(db.lease().await.is_err(), "a second lease while the first is out");
     let one: i32 = first.query_one("SELECT 1", &[]).await.unwrap().get(0);
     assert_eq!(one, 1);
     drop(first);
 
     let again = db.lease().await.unwrap();
     again.query_one("SELECT 2", &[]).await.unwrap();
-    assert_eq!(
-        opened.load(Ordering::SeqCst),
-        1,
-        "one connection per request"
-    );
+    assert_eq!(opened.load(Ordering::SeqCst), 1, "one connection per request");
 }
 
 #[tokio::test]
 async fn single_reports_an_opener_failure_to_every_caller() {
-    let db =
-        Db::single(|| Box::pin(async { Err(db::Error::Data("no route to the database".into())) }));
+    let db = Db::single(|| Box::pin(async { Err(db::Error::Data("no route to the database".into())) }));
     assert!(db.lease().await.is_err());
     assert!(db.lease().await.is_err());
 }
@@ -563,18 +423,12 @@ async fn single_reports_an_opener_failure_to_every_caller() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn web_context_resolves_slug_and_role_through_begin_request() {
-    let Some(test_db) = TestDb::start().await else {
-        return;
-    };
+    let Some(test_db) = TestDb::start().await else { return };
     let test_db = Arc::new(test_db);
     let app = app_with(Some(Db::new(TestSource(test_db.clone()))));
 
     let director = session(&test_db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let (res, body) = send(
-        &app,
-        get_req("/s/sidr/director/", &[("cookie", &cookie_of(&director))]),
-    )
-    .await;
+    let (res, body) = send(&app, get_req("/s/sidr/director/", &[("cookie", &cookie_of(&director))])).await;
     assert_eq!(res.status(), StatusCode::OK, "{body}");
     let parts: Vec<&str> = body.split('|').collect();
     assert_eq!(parts[0], "sidr");
@@ -582,17 +436,11 @@ async fn web_context_resolves_slug_and_role_through_begin_request() {
     assert_eq!(parts[2], ids::MEMBERSHIP_SIDR_DIRECTOR.to_string());
 
     // The director holds no other role there, and has no membership in the other school.
-    for uri in [
-        "/s/sidr/teacher/",
-        "/s/sidr/administrator/",
-        "/s/nour/director/",
-    ] {
+    for uri in ["/s/sidr/teacher/", "/s/sidr/administrator/", "/s/nour/director/"] {
         let (res, body) = send(&app, get_req(uri, &[("cookie", &cookie_of(&director))])).await;
         assert_eq!(res.status(), StatusCode::FORBIDDEN, "{uri}");
         assert!(body.contains("تعذّر فتح هذه الصفحة"));
-        assert!(
-            !body.contains("sidr|") && !body.contains(&ids::MEMBERSHIP_SIDR_DIRECTOR.to_string())
-        );
+        assert!(!body.contains("sidr|") && !body.contains(&ids::MEMBERSHIP_SIDR_DIRECTOR.to_string()));
     }
 
     // Amina holds two roles in Sidr: each URL resolves its own membership.
@@ -600,92 +448,48 @@ async fn web_context_resolves_slug_and_role_through_begin_request() {
     let cookie = cookie_of(&amina);
     let (_, teacher) = send(&app, get_req("/s/sidr/teacher/", &[("cookie", &cookie)])).await;
     let (_, guardian) = send(&app, get_req("/s/sidr/guardian/", &[("cookie", &cookie)])).await;
-    assert!(
-        teacher.contains(&ids::MEMBERSHIP_SIDR_AMINA_TEACHER.to_string()),
-        "{teacher}"
-    );
-    assert!(
-        guardian.contains(&ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN.to_string()),
-        "{guardian}"
-    );
+    assert!(teacher.contains(&ids::MEMBERSHIP_SIDR_AMINA_TEACHER.to_string()), "{teacher}");
+    assert!(guardian.contains(&ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN.to_string()), "{guardian}");
 
     // Yusuf: administrator in Sidr, teacher in Nour; the two schools never mix.
     let yusuf = session(&test_db, ids::MEMBERSHIP_SIDR_YUSUF).await;
     let cookie = cookie_of(&yusuf);
-    let (res, body) = send(
-        &app,
-        get_req("/s/sidr/administrator/", &[("cookie", &cookie)]),
-    )
-    .await;
+    let (res, body) = send(&app, get_req("/s/sidr/administrator/", &[("cookie", &cookie)])).await;
     assert_eq!(res.status(), StatusCode::OK, "{body}");
     let (res, _) = send(&app, get_req("/s/nour/teacher/", &[("cookie", &cookie)])).await;
     assert_eq!(res.status(), StatusCode::OK, "one account, two schools");
-    let (res, _) = send(
-        &app,
-        get_req("/s/nour/administrator/", &[("cookie", &cookie)]),
-    )
-    .await;
+    let (res, _) = send(&app, get_req("/s/nour/administrator/", &[("cookie", &cookie)])).await;
     assert_eq!(res.status(), StatusCode::FORBIDDEN);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_unsafe_web_request_with_a_same_origin_header_runs_in_its_context() {
-    let Some(test_db) = TestDb::start().await else {
-        return;
-    };
+    let Some(test_db) = TestDb::start().await else { return };
     let test_db = Arc::new(test_db);
     let app = app_with(Some(Db::new(TestSource(test_db.clone()))));
     let director = session(&test_db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let cookie = cookie_of(&director);
 
-    let (res, _) = send(
-        &app,
-        post_req(
-            "/s/sidr/director/echo",
-            &[("cookie", &cookie), ("sec-fetch-site", "cross-site")],
-        ),
-    )
-    .await;
-    assert_eq!(
-        res.status(),
-        StatusCode::FORBIDDEN,
-        "the cookie is not enough"
-    );
-    let (res, body) = send(
-        &app,
-        post_req(
-            "/s/sidr/director/echo",
-            &[("cookie", &cookie), ("sec-fetch-site", "same-origin")],
-        ),
-    )
-    .await;
+    let (res, _) = send(&app, post_req("/s/sidr/director/echo", &[("cookie", &cookie), ("sec-fetch-site", "cross-site")])).await;
+    assert_eq!(res.status(), StatusCode::FORBIDDEN, "the cookie is not enough");
+    let (res, body) = send(&app, post_req("/s/sidr/director/echo", &[("cookie", &cookie), ("sec-fetch-site", "same-origin")])).await;
     assert_eq!(res.status(), StatusCode::OK, "{body}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn invalid_sessions_are_401_and_missing_memberships_are_403() {
-    let Some(test_db) = TestDb::start().await else {
-        return;
-    };
+    let Some(test_db) = TestDb::start().await else { return };
     let test_db = Arc::new(test_db);
     let app = app_with(Some(Db::new(TestSource(test_db.clone()))));
 
     // Unknown token: 401 (web: sign-in), never a 403 that would confirm a school exists.
     let stranger = Token::generate();
-    let (res, _) = send(
-        &app,
-        get_req("/s/sidr/director/", &[("cookie", &cookie_of(&stranger))]),
-    )
-    .await;
+    let (res, _) = send(&app, get_req("/s/sidr/director/", &[("cookie", &cookie_of(&stranger))])).await;
     assert_eq!(res.status(), StatusCode::SEE_OTHER);
 
     // Revoked session.
     let director = session(&test_db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let (res, _) = send(
-        &app,
-        get_req("/s/sidr/director/", &[("cookie", &cookie_of(&director))]),
-    )
-    .await;
+    let (res, _) = send(&app, get_req("/s/sidr/director/", &[("cookie", &cookie_of(&director))])).await;
     assert_eq!(res.status(), StatusCode::OK);
     test_db
         .owner
@@ -695,23 +499,13 @@ async fn invalid_sessions_are_401_and_missing_memberships_are_403() {
         )
         .await
         .unwrap();
-    let (res, _) = send(
-        &app,
-        get_req("/s/sidr/director/", &[("cookie", &cookie_of(&director))]),
-    )
-    .await;
-    assert_eq!(
-        res.status(),
-        StatusCode::SEE_OTHER,
-        "the very next request after revocation"
-    );
+    let (res, _) = send(&app, get_req("/s/sidr/director/", &[("cookie", &cookie_of(&director))])).await;
+    assert_eq!(res.status(), StatusCode::SEE_OTHER, "the very next request after revocation");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn ending_a_membership_takes_effect_on_the_next_request() {
-    let Some(test_db) = TestDb::start().await else {
-        return;
-    };
+    let Some(test_db) = TestDb::start().await else { return };
     let test_db = Arc::new(test_db);
     let app = app_with(Some(Db::new(TestSource(test_db.clone()))));
     let amina = session(&test_db, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
@@ -736,34 +530,20 @@ async fn ending_a_membership_takes_effect_on_the_next_request() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn api_context_resolves_the_membership_id_with_a_bearer() {
-    let Some(test_db) = TestDb::start().await else {
-        return;
-    };
+    let Some(test_db) = TestDb::start().await else { return };
     let test_db = Arc::new(test_db);
     let app = app_with(Some(Db::new(TestSource(test_db.clone()))));
     let teacher = ids::MEMBERSHIP_SIDR_AMINA_TEACHER;
     let token = session(&test_db, teacher).await;
     let auth = ("authorization", bearer_of(&token));
 
-    let (res, body) = send(
-        &app,
-        get_req(&format!("/api/v1/m/{teacher}/probe"), &[(auth.0, &auth.1)]),
-    )
-    .await;
+    let (res, body) = send(&app, get_req(&format!("/api/v1/m/{teacher}/probe"), &[(auth.0, &auth.1)])).await;
     assert_eq!(res.status(), StatusCode::OK, "{body}");
     assert!(body.starts_with("sidr|teacher|"));
 
     // Another account's membership, and a membership id that does not exist: the same 403.
-    for other in [
-        ids::MEMBERSHIP_SIDR_DIRECTOR,
-        ids::MEMBERSHIP_NOUR_YUSUF,
-        Uuid::from_u128(0xdead),
-    ] {
-        let (res, body) = send(
-            &app,
-            get_req(&format!("/api/v1/m/{other}/probe"), &[(auth.0, &auth.1)]),
-        )
-        .await;
+    for other in [ids::MEMBERSHIP_SIDR_DIRECTOR, ids::MEMBERSHIP_NOUR_YUSUF, Uuid::from_u128(0xdead)] {
+        let (res, body) = send(&app, get_req(&format!("/api/v1/m/{other}/probe"), &[(auth.0, &auth.1)])).await;
         assert_eq!(res.status(), StatusCode::FORBIDDEN, "{other}");
         assert_eq!(header_of(&res, "content-type"), "application/problem+json");
         let json: serde_json::Value = serde_json::from_str(&body).unwrap();
@@ -774,10 +554,7 @@ async fn api_context_resolves_the_membership_id_with_a_bearer() {
     // A cookie is not a bearer: the API ignores it.
     let (res, _) = send(
         &app,
-        get_req(
-            &format!("/api/v1/m/{teacher}/probe"),
-            &[("cookie", &session_cookie(&token, 60))],
-        ),
+        get_req(&format!("/api/v1/m/{teacher}/probe"), &[("cookie", &session_cookie(&token, 60))]),
     )
     .await;
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
@@ -787,10 +564,7 @@ async fn api_context_resolves_the_membership_id_with_a_bearer() {
         &app,
         get_req(
             &format!("/api/v1/m/{teacher}/probe"),
-            &[
-                ("authorization", &bearer_of(&Token::generate())),
-                ("accept-language", "fr"),
-            ],
+            &[("authorization", &bearer_of(&Token::generate())), ("accept-language", "fr")],
         ),
     )
     .await;
@@ -800,27 +574,14 @@ async fn api_context_resolves_the_membership_id_with_a_bearer() {
 
 #[tokio::test]
 async fn a_failing_database_is_a_500_that_says_nothing_of_the_cause() {
-    let db = Db::single(|| {
-        Box::pin(async {
-            Err(db::Error::Data(
-                "password authentication failed for secret_user".into(),
-            ))
-        })
-    });
+    let db = Db::single(|| Box::pin(async { Err(db::Error::Data("password authentication failed for secret_user".into())) }));
     let app = app_with(Some(db));
     let token = Token::generate();
-    let (res, body) = send(
-        &app,
-        get_req("/s/sidr/director/", &[("cookie", &cookie_of(&token))]),
-    )
-    .await;
+    let (res, body) = send(&app, get_req("/s/sidr/director/", &[("cookie", &cookie_of(&token))])).await;
     assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert!(!body.contains("secret_user") && !body.contains("password"));
     assert!(body.contains("تعذّر إكمال الطلب"));
-    let cause = res
-        .extensions()
-        .get::<app::http::InternalCause>()
-        .expect("internal cause recorded for logs");
+    let cause = res.extensions().get::<app::http::InternalCause>().expect("internal cause recorded for logs");
     assert!(cause.0.contains("secret_user"));
 }
 
@@ -836,10 +597,6 @@ async fn the_per_request_id_reaches_begin_request() {
         .layer(from_fn_with_state(config, http::secure))
         .with_state(config);
     let token = Token::generate();
-    let (res, body) = send(
-        &app,
-        get_req("/s/sidr/director/", &[("cookie", &cookie_of(&token))]),
-    )
-    .await;
+    let (res, body) = send(&app, get_req("/s/sidr/director/", &[("cookie", &cookie_of(&token))])).await;
     assert_eq!(body, header_of(&res, "x-request-id"));
 }

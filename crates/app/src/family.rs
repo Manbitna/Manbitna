@@ -34,10 +34,7 @@ pub enum Refusal {
 pub async fn allows(req: &Request<'_>, action: Action, student_id: Uuid, today: NaiveDate) -> bool {
     let provider = Relationships::new(&req.tx);
     let actor = domain::Actor::Member(member(&req.actor));
-    let resource = Resource::Student {
-        school_id: req.actor.school_id,
-        student_id,
-    };
+    let resource = Resource::Student { school_id: req.actor.school_id, student_id };
     domain::can_with(&actor, action, &resource, &provider, today).await == Decision::Allow
 }
 
@@ -75,28 +72,13 @@ struct ChildLinkSnapshot {
 }
 
 impl RelationshipProvider for ChildLinkSnapshot {
-    async fn guardian_can_view_child(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        _on: NaiveDate,
-    ) -> bool {
+    async fn guardian_can_view_child(&self, person_id: Uuid, student_id: Uuid, _on: NaiveDate) -> bool {
         person_id == self.person_id && student_id == self.student_id
     }
-    async fn guardian_can_see_charges(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        _on: NaiveDate,
-    ) -> bool {
+    async fn guardian_can_see_charges(&self, person_id: Uuid, student_id: Uuid, _on: NaiveDate) -> bool {
         person_id == self.person_id && student_id == self.student_id && self.can_see_charges
     }
-    async fn guardian_receives_attendance(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        _on: NaiveDate,
-    ) -> bool {
+    async fn guardian_receives_attendance(&self, person_id: Uuid, student_id: Uuid, _on: NaiveDate) -> bool {
         person_id == self.person_id && student_id == self.student_id && self.receives_attendance
     }
 }
@@ -108,9 +90,7 @@ pub async fn load_child(req: &Request<'_>, student_id: Uuid) -> db::Result<Resul
         return Ok(Err(Refusal::Forbidden));
     }
     let today = crate::students::today(req).await?;
-    let Some(row) =
-        db::relationships::child_profile(&req.tx, req.actor.person_id, student_id, today).await?
-    else {
+    let Some(row) = db::relationships::child_profile(&req.tx, req.actor.person_id, student_id, today).await? else {
         return Ok(Err(Refusal::Forbidden));
     };
     let snapshot = ChildLinkSnapshot {
@@ -120,34 +100,13 @@ pub async fn load_child(req: &Request<'_>, student_id: Uuid) -> db::Result<Resul
         receives_attendance: row.receives_attendance,
     };
     let actor = domain::Actor::Member(member(&req.actor));
-    let resource = Resource::Student {
-        school_id: req.actor.school_id,
-        student_id,
-    };
-    if domain::can_with(&actor, Action::ViewChild, &resource, &snapshot, today).await
-        != Decision::Allow
-    {
+    let resource = Resource::Student { school_id: req.actor.school_id, student_id };
+    if domain::can_with(&actor, Action::ViewChild, &resource, &snapshot, today).await != Decision::Allow {
         return Ok(Err(Refusal::Forbidden));
     }
     Ok(Ok(Child {
-        birth_sex: domain::can_with(
-            &actor,
-            Action::ViewStudentBirthSex,
-            &resource,
-            &snapshot,
-            today,
-        )
-        .await
-            == Decision::Allow,
-        statement: domain::can_with(
-            &actor,
-            Action::ViewChildCharges,
-            &resource,
-            &snapshot,
-            today,
-        )
-        .await
-            == Decision::Allow,
+        birth_sex: domain::can_with(&actor, Action::ViewStudentBirthSex, &resource, &snapshot, today).await == Decision::Allow,
+        statement: domain::can_with(&actor, Action::ViewChildCharges, &resource, &snapshot, today).await == Decision::Allow,
         attendance: row.receives_attendance,
         relationship: Some(row.link),
         record: row.record,
@@ -170,9 +129,7 @@ pub async fn load_own(req: &Request<'_>) -> db::Result<Option<Own>> {
         return Ok(None);
     }
     let today = crate::students::today(req).await?;
-    let Some(student_id) =
-        db::relationships::student_of_person(&req.tx, req.actor.person_id).await?
-    else {
+    let Some(student_id) = db::relationships::student_of_person(&req.tx, req.actor.person_id).await? else {
         return Ok(None);
     };
     if !allows(req, Action::ViewOwnRecord, student_id, today).await {

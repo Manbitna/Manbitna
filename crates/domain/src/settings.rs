@@ -114,11 +114,7 @@ pub struct SettingsUpdate {
 pub type Refused = BTreeMap<&'static str, &'static str>;
 
 fn blank_to_none(value: &Option<String>) -> Option<String> {
-    value
-        .as_deref()
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
-        .map(str::to_string)
+    value.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)
 }
 
 fn one_of(value: &str, allowed: &[&str]) -> bool {
@@ -127,9 +123,7 @@ fn one_of(value: &str, allowed: &[&str]) -> bool {
 
 /// Whether `value` is a plausible email address: one `@`, a dotted domain, no spaces.
 pub fn plausible_email(value: &str) -> bool {
-    let Some((local, domain)) = value.split_once('@') else {
-        return false;
-    };
+    let Some((local, domain)) = value.split_once('@') else { return false };
     !local.is_empty()
         && !value.chars().any(char::is_whitespace)
         && !domain.contains('@')
@@ -141,22 +135,16 @@ pub fn plausible_email(value: &str) -> bool {
 /// A phone number as a school writes it: digits of either style, spaces, `+`, `-`, `.` and
 /// parentheses, with 6 to 15 digits.
 fn plausible_phone(value: &str) -> bool {
-    let digits = value
+    let digits = value.chars().filter(|c| arabic::digits::fold_digit(*c).is_some()).count();
+    value
         .chars()
-        .filter(|c| arabic::digits::fold_digit(*c).is_some())
-        .count();
-    value.chars().all(|c| {
-        arabic::digits::fold_digit(c).is_some() || matches!(c, ' ' | '+' | '-' | '.' | '(' | ')')
-    }) && (6..=15).contains(&digits)
+        .all(|c| arabic::digits::fold_digit(c).is_some() || matches!(c, ' ' | '+' | '-' | '.' | '(' | ')'))
+        && (6..=15).contains(&digits)
 }
 
 /// Minor units of a currency: three for the ISO three-decimal currencies, else two.
 pub fn minor_units(currency: &str) -> i16 {
-    if THREE_DECIMALS.contains(&currency) {
-        3
-    } else {
-        2
-    }
+    if THREE_DECIMALS.contains(&currency) { 3 } else { 2 }
 }
 
 /// Applies `update` to `current`.
@@ -187,10 +175,7 @@ pub fn apply(current: &Settings, update: &SettingsUpdate) -> Result<Settings, Re
     }
     if let Some(name) = &update.name_latin {
         let name = blank_to_none(name);
-        if name
-            .as_deref()
-            .is_some_and(|n| n.chars().count() > NAME_MAX)
-        {
+        if name.as_deref().is_some_and(|n| n.chars().count() > NAME_MAX) {
             refused.insert("name_latin", "validation-too-long");
         } else {
             out.name_latin = name;
@@ -228,30 +213,10 @@ pub fn apply(current: &Settings, update: &SettingsUpdate) -> Result<Settings, Re
     }
 
     for (field, value, allowed, slot) in [
-        (
-            "digit_system",
-            &update.digit_system,
-            &DIGIT_SYSTEMS[..],
-            &mut out.digit_system,
-        ),
-        (
-            "month_names",
-            &update.month_names,
-            &MONTH_NAMES[..],
-            &mut out.month_names,
-        ),
-        (
-            "calendar_display",
-            &update.calendar_display,
-            &CALENDAR_DISPLAYS[..],
-            &mut out.calendar_display,
-        ),
-        (
-            "attendance_mode",
-            &update.attendance_mode,
-            &ATTENDANCE_MODES[..],
-            &mut out.attendance_mode,
-        ),
+        ("digit_system", &update.digit_system, &DIGIT_SYSTEMS[..], &mut out.digit_system),
+        ("month_names", &update.month_names, &MONTH_NAMES[..], &mut out.month_names),
+        ("calendar_display", &update.calendar_display, &CALENDAR_DISPLAYS[..], &mut out.calendar_display),
+        ("attendance_mode", &update.attendance_mode, &ATTENDANCE_MODES[..], &mut out.attendance_mode),
     ] {
         if let Some(value) = value {
             let value = value.trim();
@@ -320,10 +285,7 @@ pub fn apply(current: &Settings, update: &SettingsUpdate) -> Result<Settings, Re
     }
     if let Some(email) = &update.contact_email {
         let email = blank_to_none(email).map(|e| e.to_lowercase());
-        if email
-            .as_deref()
-            .is_some_and(|e| !plausible_email(e) || e.chars().count() > NAME_MAX)
-        {
+        if email.as_deref().is_some_and(|e| !plausible_email(e) || e.chars().count() > NAME_MAX) {
             refused.insert("contact_email", "validation-email-invalid");
         } else {
             out.contact_email = email;
@@ -331,21 +293,14 @@ pub fn apply(current: &Settings, update: &SettingsUpdate) -> Result<Settings, Re
     }
     if let Some(address) = &update.contact_address {
         let address = blank_to_none(address);
-        if address
-            .as_deref()
-            .is_some_and(|a| a.chars().count() > ADDRESS_MAX)
-        {
+        if address.as_deref().is_some_and(|a| a.chars().count() > ADDRESS_MAX) {
             refused.insert("contact_address", "validation-too-long");
         } else {
             out.contact_address = address;
         }
     }
 
-    if refused.is_empty() {
-        Ok(out)
-    } else {
-        Err(refused)
-    }
+    if refused.is_empty() { Ok(out) } else { Err(refused) }
 }
 
 /// A campus name: trimmed, not blank, at most [`NAME_MAX`] characters.
@@ -398,29 +353,12 @@ mod tests {
 
     #[test]
     fn only_catalog_palettes_are_accepted_and_the_typeface_is_kept() {
-        let ok = apply(
-            &sidr(),
-            &SettingsUpdate {
-                palette_id: Some("nour".into()),
-                ..Default::default()
-            },
-        )
-        .unwrap();
+        let ok = apply(&sidr(), &SettingsUpdate { palette_id: Some("nour".into()), ..Default::default() }).unwrap();
         // The stored typeface is carried through untouched (012 research R13).
-        assert_eq!(
-            (ok.palette_id.as_str(), ok.typeface.as_str()),
-            ("nour", "readex_pro")
-        );
+        assert_eq!((ok.palette_id.as_str(), ok.typeface.as_str()), ("nour", "readex_pro"));
         for bad in ["#1D5C4A", "SIDR", "nope", "", "ink"] {
-            let r = refuse(SettingsUpdate {
-                palette_id: Some(bad.into()),
-                ..Default::default()
-            });
-            assert_eq!(
-                r.get("palette_id"),
-                Some(&"validation-palette-not-offered"),
-                "{bad}"
-            );
+            let r = refuse(SettingsUpdate { palette_id: Some(bad.into()), ..Default::default() });
+            assert_eq!(r.get("palette_id"), Some(&"validation-palette-not-offered"), "{bad}");
         }
     }
 
@@ -432,107 +370,46 @@ mod tests {
         if let Some(p) = retired {
             let mut school = sidr();
             school.palette_id = p.id.to_string();
-            let same = SettingsUpdate {
-                palette_id: Some(p.id.to_string()),
-                ..Default::default()
-            };
+            let same = SettingsUpdate { palette_id: Some(p.id.to_string()), ..Default::default() };
             assert!(apply(&school, &same).is_ok());
             assert!(apply(&sidr(), &same).is_err());
         }
         // The current palette always stays selectable, an unknown one never does.
         let mut school = sidr();
         school.palette_id = "gone".into();
-        let r = apply(
-            &school,
-            &SettingsUpdate {
-                palette_id: Some("gone".into()),
-                ..Default::default()
-            },
-        );
-        assert_eq!(
-            r.unwrap_err().get("palette_id"),
-            Some(&"validation-palette-not-offered")
-        );
+        let r = apply(&school, &SettingsUpdate { palette_id: Some("gone".into()), ..Default::default() });
+        assert_eq!(r.unwrap_err().get("palette_id"), Some(&"validation-palette-not-offered"));
     }
 
     #[test]
     fn the_time_zone_must_be_supported_unless_it_is_unchanged() {
-        assert!(
-            apply(
-                &sidr(),
-                &SettingsUpdate {
-                    timezone: Some("Europe/Paris".into()),
-                    ..Default::default()
-                }
-            )
-            .is_ok()
-        );
+        assert!(apply(&sidr(), &SettingsUpdate { timezone: Some("Europe/Paris".into()), ..Default::default() }).is_ok());
         for bad in ["Mars/Olympus", "algiers", "Asia/Tokyo", ""] {
-            let r = refuse(SettingsUpdate {
-                timezone: Some(bad.into()),
-                ..Default::default()
-            });
-            assert_eq!(
-                r.get("timezone"),
-                Some(&"validation-timezone-unsupported"),
-                "{bad}"
-            );
+            let r = refuse(SettingsUpdate { timezone: Some(bad.into()), ..Default::default() });
+            assert_eq!(r.get("timezone"), Some(&"validation-timezone-unsupported"), "{bad}");
         }
         let mut odd = sidr();
         odd.timezone = "Asia/Tokyo".into();
-        assert!(
-            apply(
-                &odd,
-                &SettingsUpdate {
-                    timezone: Some("Asia/Tokyo".into()),
-                    ..Default::default()
-                }
-            )
-            .is_ok()
-        );
+        assert!(apply(&odd, &SettingsUpdate { timezone: Some("Asia/Tokyo".into()), ..Default::default() }).is_ok());
     }
 
     #[test]
     fn weekend_days_are_zero_to_three_distinct_isoweekdays() {
-        let ok = |d: Vec<i16>| {
-            apply(
-                &sidr(),
-                &SettingsUpdate {
-                    weekend_days: Some(d),
-                    ..Default::default()
-                },
-            )
-        };
+        let ok = |d: Vec<i16>| apply(&sidr(), &SettingsUpdate { weekend_days: Some(d), ..Default::default() });
         assert_eq!(ok(vec![]).unwrap().weekend_days, Vec::<i16>::new());
         assert_eq!(ok(vec![6, 5]).unwrap().weekend_days, vec![5, 6]);
         assert!(ok(vec![5, 6, 7]).is_ok());
         for bad in [vec![1, 2, 3, 4], vec![5, 5], vec![0], vec![8], vec![-1]] {
-            assert_eq!(
-                ok(bad.clone()).unwrap_err().get("weekend_days"),
-                Some(&"validation-weekend-days"),
-                "{bad:?}"
-            );
+            assert_eq!(ok(bad.clone()).unwrap_err().get("weekend_days"), Some(&"validation-weekend-days"), "{bad:?}");
         }
     }
 
     #[test]
     fn the_default_language_must_be_enabled() {
-        let r = refuse(SettingsUpdate {
-            enabled_languages: Some(vec!["fr".into()]),
-            ..Default::default()
-        });
-        assert_eq!(
-            r.get("default_language"),
-            Some(&"validation-language-not-enabled")
-        );
-        let r = refuse(SettingsUpdate {
-            default_language: Some("en".into()),
-            ..Default::default()
-        });
-        assert_eq!(
-            r.get("default_language"),
-            Some(&"validation-language-not-enabled")
-        );
+        let r = refuse(SettingsUpdate { enabled_languages: Some(vec!["fr".into()]), ..Default::default() });
+        assert_eq!(r.get("default_language"), Some(&"validation-language-not-enabled"));
+        let r = refuse(SettingsUpdate { default_language: Some("en".into()), ..Default::default() });
+        assert_eq!(r.get("default_language"), Some(&"validation-language-not-enabled"));
         let ok = apply(
             &sidr(),
             &SettingsUpdate {
@@ -542,48 +419,19 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(
-            ok.enabled_languages,
-            ["ar", "fr"],
-            "canonical order, no repeats"
-        );
-        let r = refuse(SettingsUpdate {
-            enabled_languages: Some(vec![]),
-            ..Default::default()
-        });
+        assert_eq!(ok.enabled_languages, ["ar", "fr"], "canonical order, no repeats");
+        let r = refuse(SettingsUpdate { enabled_languages: Some(vec![]), ..Default::default() });
         assert_eq!(r.get("enabled_languages"), Some(&"validation-required"));
-        let r = refuse(SettingsUpdate {
-            enabled_languages: Some(vec!["de".into()]),
-            ..Default::default()
-        });
-        assert_eq!(
-            r.get("enabled_languages"),
-            Some(&"validation-choice-invalid")
-        );
+        let r = refuse(SettingsUpdate { enabled_languages: Some(vec!["de".into()]), ..Default::default() });
+        assert_eq!(r.get("enabled_languages"), Some(&"validation-choice-invalid"));
     }
 
     #[test]
     fn the_phone_region_is_two_capital_letters() {
-        assert!(
-            apply(
-                &sidr(),
-                &SettingsUpdate {
-                    phone_region: Some("FR".into()),
-                    ..Default::default()
-                }
-            )
-            .is_ok()
-        );
+        assert!(apply(&sidr(), &SettingsUpdate { phone_region: Some("FR".into()), ..Default::default() }).is_ok());
         for bad in ["fr", "F", "FRA", "F1", "", "دز"] {
-            let r = refuse(SettingsUpdate {
-                phone_region: Some(bad.into()),
-                ..Default::default()
-            });
-            assert_eq!(
-                r.get("phone_region"),
-                Some(&"validation-phone-region-invalid"),
-                "{bad}"
-            );
+            let r = refuse(SettingsUpdate { phone_region: Some(bad.into()), ..Default::default() });
+            assert_eq!(r.get("phone_region"), Some(&"validation-phone-region-invalid"), "{bad}");
         }
     }
 
@@ -601,44 +449,17 @@ mod tests {
             ..Default::default()
         });
         for field in [
-            "digit_system",
-            "month_names",
-            "calendar_display",
-            "attendance_mode",
-            "currency",
-            "name_ar",
-            "contact_email",
-            "contact_phone",
+            "digit_system", "month_names", "calendar_display", "attendance_mode", "currency", "name_ar",
+            "contact_email", "contact_phone",
         ] {
             assert!(r.contains_key(field), "{field}");
         }
         let long = "ا".repeat(NAME_MAX + 1);
-        assert_eq!(
-            refuse(SettingsUpdate {
-                name_ar: Some(long),
-                ..Default::default()
-            })
-            .get("name_ar"),
-            Some(&"validation-too-long")
-        );
+        assert_eq!(refuse(SettingsUpdate { name_ar: Some(long), ..Default::default() }).get("name_ar"), Some(&"validation-too-long"));
         // The design case: a 60-character Arabic name.
-        let sixty = "مدرسة الأمل "
-            .repeat(6)
-            .trim()
-            .chars()
-            .take(60)
-            .collect::<String>();
+        let sixty = "مدرسة الأمل ".repeat(6).trim().chars().take(60).collect::<String>();
         assert_eq!(sixty.chars().count(), 60);
-        assert!(
-            apply(
-                &sidr(),
-                &SettingsUpdate {
-                    name_ar: Some(sixty),
-                    ..Default::default()
-                }
-            )
-            .is_ok()
-        );
+        assert!(apply(&sidr(), &SettingsUpdate { name_ar: Some(sixty), ..Default::default() }).is_ok());
     }
 
     #[test]
@@ -658,29 +479,13 @@ mod tests {
         assert_eq!(ok.contact_phone.as_deref(), Some("٠٢١ ٢٣ ٤٥ ٦٧"));
         assert_eq!(ok.contact_address.as_deref(), Some("شارع الاستقلال"));
         assert_eq!(ok.name_latin, None);
-        let cleared = apply(
-            &ok,
-            &SettingsUpdate {
-                contact_email: Some(None),
-                ..Default::default()
-            },
-        )
-        .unwrap();
+        let cleared = apply(&ok, &SettingsUpdate { contact_email: Some(None), ..Default::default() }).unwrap();
         assert_eq!(cleared.contact_email, None);
     }
 
     #[test]
     fn minor_units_follow_the_currency() {
-        let ok = |c: &str| {
-            apply(
-                &sidr(),
-                &SettingsUpdate {
-                    currency: Some(c.into()),
-                    ..Default::default()
-                },
-            )
-            .unwrap()
-        };
+        let ok = |c: &str| apply(&sidr(), &SettingsUpdate { currency: Some(c.into()), ..Default::default() }).unwrap();
         assert_eq!(ok("TND").currency_minor_units, 3);
         assert_eq!(ok("EUR").currency_minor_units, 2);
         assert_eq!(ok("DZD").currency_minor_units, 2);
@@ -690,10 +495,7 @@ mod tests {
     fn campus_names_are_trimmed_and_bounded() {
         assert_eq!(campus_name("  الفرع الشرقي ").unwrap(), "الفرع الشرقي");
         assert_eq!(campus_name("  "), Err("validation-required"));
-        assert_eq!(
-            campus_name(&"ف".repeat(NAME_MAX + 1)),
-            Err("validation-too-long")
-        );
+        assert_eq!(campus_name(&"ف".repeat(NAME_MAX + 1)), Err("validation-too-long"));
     }
 
     #[test]
@@ -702,9 +504,6 @@ mod tests {
         sorted.sort_unstable();
         assert_eq!(sorted, SUPPORTED_TIMEZONES);
         sorted.windows(2).for_each(|w| assert_ne!(w[0], w[1]));
-        assert!(
-            SUPPORTED_TIMEZONES.contains(&"Africa/Algiers")
-                && SUPPORTED_TIMEZONES.contains(&"Europe/Paris")
-        );
+        assert!(SUPPORTED_TIMEZONES.contains(&"Africa/Algiers") && SUPPORTED_TIMEZONES.contains(&"Europe/Paris"));
     }
 }

@@ -67,10 +67,7 @@ pub fn decide_merge(
 
 /// "Mark remaining present" (FR-014): returns the unmarked roster pupils to set to `Present`,
 /// leaving every already-marked pupil untouched.
-pub fn remaining_unmarked(
-    roster_ids: &[Uuid],
-    current: &BTreeMap<Uuid, Option<Mark>>,
-) -> Vec<Uuid> {
+pub fn remaining_unmarked(roster_ids: &[Uuid], current: &BTreeMap<Uuid, Option<Mark>>) -> Vec<Uuid> {
     roster_ids
         .iter()
         .copied()

@@ -43,44 +43,19 @@ impl<S: Send + Sync> FromRequestParts<S> for Session {
         let surface = Surface::of_path(parts.uri.path());
         let translator = translator_for(&parts.headers);
         let Some(token) = session_token(parts, surface) else {
-            return Err(Problem::new(
-                ProblemCode::Unauthenticated,
-                surface,
-                translator,
-            ));
+            return Err(Problem::new(ProblemCode::Unauthenticated, surface, translator));
         };
-        let request_id = parts
-            .extensions
-            .get::<RequestId>()
-            .map_or_else(Uuid::nil, |r| r.0);
-        let school_host = parts
-            .extensions
-            .get::<crate::school_host::SchoolHost>()
-            .cloned();
-        let session = Session {
-            token,
-            school_host,
-            surface,
-            request_id,
-            translator,
-        };
+        let request_id = parts.extensions.get::<RequestId>().map_or_else(Uuid::nil, |r| r.0);
+        let school_host = parts.extensions.get::<crate::school_host::SchoolHost>().cloned();
+        let session = Session { token, school_host, surface, request_id, translator };
         if let Some(host) = &session.school_host
             && parts.uri.path().starts_with("/account")
         {
-            let db = parts
-                .extensions
-                .get::<crate::http::Db>()
-                .ok_or_else(|| session.internal("DB missing"))?;
+            let db = parts.extensions.get::<crate::http::Db>().ok_or_else(|| session.internal("DB missing"))?;
             let conn = db.lease().await.map_err(|e| session.internal(e))?;
-            let memberships = db::context::my_memberships(&*conn, &session.token.hash())
-                .await
-                .map_err(|e| session.internal(e))?;
-            if memberships.is_empty() {
-                return Err(session.problem(ProblemCode::Unauthenticated));
-            }
-            if !memberships.iter().any(|m| host.includes(m)) {
-                return Err(session.problem(ProblemCode::Forbidden));
-            }
+            let memberships = db::context::my_memberships(&*conn, &session.token.hash()).await.map_err(|e| session.internal(e))?;
+            if memberships.is_empty() { return Err(session.problem(ProblemCode::Unauthenticated)); }
+            if !memberships.iter().any(|m| host.includes(m)) { return Err(session.problem(ProblemCode::Forbidden)); }
         }
         Ok(session)
     }
@@ -144,11 +119,7 @@ impl Preferences {
         {
             errors.push(("appearance", "validation-appearance-invalid"));
         }
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors)
-        }
+        if errors.is_empty() { Ok(()) } else { Err(errors) }
     }
 
     pub fn to_update(&self) -> db::account::PreferencesUpdate {
@@ -171,14 +142,10 @@ pub async fn sign_out_all(
     let hash = token.hash();
     match memberships.iter().find_map(|m| m.membership_id) {
         Some(membership_id) => {
-            let Some(request) =
-                begin_request(client, &hash, membership_id, uuid_v7(now_ms)).await?
-            else {
+            let Some(request) = begin_request(client, &hash, membership_id, uuid_v7(now_ms)).await? else {
                 return Ok(0);
             };
-            let ended =
-                db::auth::revoke_sessions(&request.tx, request.actor.account_id, "sign out all")
-                    .await?;
+            let ended = db::auth::revoke_sessions(&request.tx, request.actor.account_id, "sign out all").await?;
             request.commit().await?;
             Ok(ended)
         }
@@ -193,20 +160,11 @@ mod tests {
     #[test]
     fn language_and_appearance_are_checked_before_the_database() {
         assert!(Preferences::default().validate().is_ok());
-        let ok = Preferences {
-            language: Some(Some("fr".into())),
-            appearance: Some("dark".into()),
-        };
+        let ok = Preferences { language: Some(Some("fr".into())), appearance: Some("dark".into()) };
         assert!(ok.validate().is_ok());
-        let default_language = Preferences {
-            language: Some(None),
-            appearance: None,
-        };
+        let default_language = Preferences { language: Some(None), appearance: None };
         assert!(default_language.validate().is_ok());
-        let bad = Preferences {
-            language: Some(Some("de".into())),
-            appearance: Some("sepia".into()),
-        };
+        let bad = Preferences { language: Some(Some("de".into())), appearance: Some("sepia".into()) };
         let errors = bad.validate().unwrap_err();
         assert_eq!(
             errors,

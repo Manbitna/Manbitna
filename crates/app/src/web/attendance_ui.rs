@@ -20,12 +20,7 @@ use crate::ui::AttendanceWords;
 use crate::{Config, Relationships};
 
 /// Evaluates a feature 004 policy action against the request's transaction relationships (never cached).
-pub async fn allow_action(
-    req: &Request<'_>,
-    action: Action,
-    resource: &Resource,
-    today: NaiveDate,
-) -> bool {
+pub async fn allow_action(req: &Request<'_>, action: Action, resource: &Resource, today: NaiveDate) -> bool {
     let actor = domain::Actor::Member(member(&req.actor));
     let rel = Relationships::new(&req.tx);
     can_with(&actor, action, resource, &rel, today).await == Decision::Allow
@@ -33,9 +28,7 @@ pub async fn allow_action(
 
 pub fn now_utc(config: &Config) -> DateTime<Utc> {
     let ms = (config.now_ms)() as i64;
-    Utc.timestamp_millis_opt(ms)
-        .single()
-        .unwrap_or_else(Utc::now)
+    Utc.timestamp_millis_opt(ms).single().unwrap_or_else(Utc::now)
 }
 
 pub fn school_today(actor: &Actor, now: DateTime<Utc>) -> NaiveDate {
@@ -45,10 +38,9 @@ pub fn school_today(actor: &Actor, now: DateTime<Utc>) -> NaiveDate {
 
 /// 004 pages carry `Cache-Control: private, no-store` (web-routes.md "Conventions specific to 004").
 pub fn private_no_store(mut response: Response) -> Response {
-    response.headers_mut().insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("private, no-store"),
-    );
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
     response
 }
 
@@ -148,10 +140,7 @@ mod tests {
             let tr = Translator::new(lang, DigitSystem::Latn);
             for mark in Mark::ALL {
                 let text = mark_label(&tr, &standard, mark);
-                assert!(
-                    !text.is_empty() && text != mark.message_key(),
-                    "{lang:?} {mark:?}: `{text}`"
-                );
+                assert!(!text.is_empty() && text != mark.message_key(), "{lang:?} {mark:?}: `{text}`");
             }
         }
         assert_eq!(mark_label(&ar(), &standard, Mark::Absent), "غائب");
@@ -162,17 +151,10 @@ mod tests {
     fn a_school_wording_replaces_the_standard_one_for_that_mark_only() {
         let labels = MarkLabels::from_pairs([("absent", "متغيّب"), ("excused", "معذور")]).unwrap();
         assert_eq!(mark_label(&ar(), &labels, Mark::Absent), "متغيّب");
-        assert_eq!(
-            mark_label(&ar(), &labels, Mark::Present),
-            "حاضر",
-            "the others keep the standard wording"
-        );
+        assert_eq!(mark_label(&ar(), &labels, Mark::Present), "حاضر", "the others keep the standard wording");
         let words = attendance_words(&ar(), &labels);
         assert_eq!(words.absent, "متغيّب");
-        assert_eq!(
-            words.excused, "معذور",
-            "the school's word is used in the control too"
-        );
+        assert_eq!(words.excused, "معذور", "the school's word is used in the control too");
         assert_eq!(words.present, "حاضر");
     }
 
@@ -181,9 +163,6 @@ mod tests {
         let words = attendance_words(&ar(), &MarkLabels::standard());
         assert_eq!(words.excused, "بعذر");
         assert_eq!(words.unmarked, "لم يُسجَّل");
-        assert_eq!(
-            (words.present.as_str(), words.late.as_str()),
-            ("حاضر", "متأخر")
-        );
+        assert_eq!((words.present.as_str(), words.late.as_str()), ("حاضر", "متأخر"));
     }
 }

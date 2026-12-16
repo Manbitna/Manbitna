@@ -45,12 +45,7 @@ pub fn form_update(form: &Form) -> SettingsUpdate {
         month_names: text("month_names"),
         calendar_display: text("calendar_display"),
         default_language: text("default_language"),
-        enabled_languages: Some(
-            form.all("enabled_languages")
-                .iter()
-                .map(|l| l.trim().to_string())
-                .collect(),
-        ),
+        enabled_languages: Some(form.all("enabled_languages").iter().map(|l| l.trim().to_string()).collect()),
         attendance_mode: text("attendance_mode"),
         phone_region: text("phone_region").map(|r| r.to_uppercase()),
         palette_id: None,
@@ -63,18 +58,12 @@ pub fn form_update(form: &Form) -> SettingsUpdate {
 /// The branding picker: only the palette (`name="palette"`). A posted `typeface` or `style` is
 /// ignored: neither is a school choice while one style is offered (012 research R13, R14).
 pub fn branding_form_update(form: &Form) -> SettingsUpdate {
-    SettingsUpdate {
-        palette_id: form.get("palette").map(|v| v.trim().to_string()),
-        ..SettingsUpdate::default()
-    }
+    SettingsUpdate { palette_id: form.get("palette").map(|v| v.trim().to_string()), ..SettingsUpdate::default() }
 }
 
 /// The object key of a new logo of `school`.
 pub fn logo_key(school: Uuid, kind: LogoKind) -> String {
-    let random: String = random_bytes::<8>()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let random: String = random_bytes::<8>().iter().map(|b| format!("{b:02x}")).collect();
     format!("{school}-{random}.{}", kind.extension())
 }
 
@@ -85,12 +74,8 @@ pub fn parse_logo_key(key: &str) -> Option<LogoKind> {
     let kind = LogoKind::from_extension(ext)?;
     let (school, random) = stem.split_at_checked(36)?;
     let random = random.strip_prefix('-')?;
-    let school_ok = Uuid::parse_str(school).is_ok()
-        && school.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-');
-    let random_ok = random.len() == 16
-        && random
-            .bytes()
-            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    let school_ok = Uuid::parse_str(school).is_ok() && school.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-');
+    let random_ok = random.len() == 16 && random.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
     (school_ok && random_ok).then_some(kind)
 }
 
@@ -162,9 +147,7 @@ pub async fn replace_logo(
     })?;
     // A client that names a type must name the right one. `application/octet-stream` and a missing
     // header are common from file inputs and mean "look at the bytes".
-    if let Some(declared) = declared
-        .map(str::trim)
-        .filter(|d| !d.is_empty() && !d.starts_with("application/octet-stream"))
+    if let Some(declared) = declared.map(str::trim).filter(|d| !d.is_empty() && !d.starts_with("application/octet-stream"))
         && LogoKind::from_content_type(declared) != Some(kind)
     {
         return Err(LogoRefusal::TypeMismatch);
@@ -175,10 +158,7 @@ pub async fn replace_logo(
         .await
         .map_err(|e| LogoRefusal::Failed(e.to_string()))?;
     match db::settings::set_logo(req, Some(&key)).await {
-        Ok(old_key) => Ok(LogoChange {
-            new_key: Some(key),
-            old_key,
-        }),
+        Ok(old_key) => Ok(LogoChange { new_key: Some(key), old_key }),
         Err(e) => {
             let _ = store.delete(&key).await;
             Err(LogoRefusal::Failed(e.to_string()))
@@ -188,13 +168,8 @@ pub async fn replace_logo(
 
 /// Removes the school's logo: the Manbitna icon in the school's palette shows again.
 pub async fn remove_logo(req: &Request<'_>) -> Result<LogoChange, LogoRefusal> {
-    let old_key = db::settings::set_logo(req, None)
-        .await
-        .map_err(|e| LogoRefusal::Failed(e.to_string()))?;
-    Ok(LogoChange {
-        new_key: None,
-        old_key,
-    })
+    let old_key = db::settings::set_logo(req, None).await.map_err(|e| LogoRefusal::Failed(e.to_string()))?;
+    Ok(LogoChange { new_key: None, old_key })
 }
 
 #[cfg(test)]
@@ -209,11 +184,7 @@ mod tests {
             assert!(key.starts_with(&school.to_string()), "{key}");
             assert_eq!(parse_logo_key(&key), Some(kind), "{key}");
         }
-        assert_ne!(
-            logo_key(school, LogoKind::Png),
-            logo_key(school, LogoKind::Png),
-            "a fresh key per upload"
-        );
+        assert_ne!(logo_key(school, LogoKind::Png), logo_key(school, LogoKind::Png), "a fresh key per upload");
         for bad in [
             "",
             "sidr.png",
@@ -238,35 +209,17 @@ mod tests {
         );
         let u = form_update(&form);
         assert_eq!(u.name_ar.as_deref(), Some("مدرسة"));
-        assert_eq!(
-            u.name_latin,
-            Some(Some(String::new())),
-            "a blank Latin name clears it"
-        );
+        assert_eq!(u.name_latin, Some(Some(String::new())), "a blank Latin name clears it");
         assert_eq!(u.currency.as_deref(), Some("EUR"));
         assert_eq!(u.phone_region.as_deref(), Some("FR"));
         assert_eq!(u.weekend_days, Some(vec![6, 7]));
         assert_eq!(u.palette_id, None);
-        assert_eq!(
-            u.month_names, None,
-            "a field that was not sent is not changed"
-        );
+        assert_eq!(u.month_names, None, "a field that was not sent is not changed");
         let none = form_update(&Form::parse(b"section=main"));
-        assert_eq!(
-            none.weekend_days,
-            Some(vec![]),
-            "no weekend days ticked means none"
-        );
+        assert_eq!(none.weekend_days, Some(vec![]), "no weekend days ticked means none");
 
-        let picker =
-            branding_form_update(&Form::parse(b"palette=nour&typeface=rubik&style=daftar"));
-        assert_eq!(
-            picker,
-            SettingsUpdate {
-                palette_id: Some("nour".into()),
-                ..SettingsUpdate::default()
-            }
-        );
+        let picker = branding_form_update(&Form::parse(b"palette=nour&typeface=rubik&style=daftar"));
+        assert_eq!(picker, SettingsUpdate { palette_id: Some("nour".into()), ..SettingsUpdate::default() });
         assert_eq!(picker.name_ar, None);
         assert_eq!(picker.weekend_days, None);
     }

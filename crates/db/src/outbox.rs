@@ -79,21 +79,13 @@ pub async fn write(tx: &impl GenericClient, rows: &[NewRow]) -> Result<Vec<Writt
         .await?;
     created
         .iter()
-        .map(|r| {
-            Ok(Written {
-                id: r.try_get(0)?,
-                dedupe_key: r.try_get(1)?,
-            })
-        })
+        .map(|r| Ok(Written { id: r.try_get(0)?, dedupe_key: r.try_get(1)? }))
         .collect()
 }
 
 /// When a row with this key was written, if one was: a second reminder in the same hour answers
 /// `rate_limited` with this time.
-pub async fn created_at_of(
-    tx: &impl GenericClient,
-    dedupe_key: &str,
-) -> Result<Option<DateTime<Utc>>> {
+pub async fn created_at_of(tx: &impl GenericClient, dedupe_key: &str) -> Result<Option<DateTime<Utc>>> {
     let rows = tx
         .query_typed(
             "SELECT created_at FROM attendance_outbox WHERE school_id = (SELECT app.current_school_id()) AND dedupe_key = $1",
@@ -121,15 +113,13 @@ fn row(r: &tokio_postgres::Row) -> Result<OutboxRow> {
     let attempts: i16 = r.try_get(7)?;
     Ok(OutboxRow {
         id: r.try_get(0)?,
-        kind: OutboxKind::parse(&kind)
-            .ok_or_else(|| Error::Data(format!("unknown outbox kind `{kind}`")))?,
+        kind: OutboxKind::parse(&kind).ok_or_else(|| Error::Data(format!("unknown outbox kind `{kind}`")))?,
         dedupe_key: r.try_get(2)?,
         payload: r.try_get(3)?,
         created_at: r.try_get(4)?,
         enqueued_at: r.try_get(5)?,
         processed_at: r.try_get(6)?,
-        attempts: u8::try_from(attempts)
-            .map_err(|_| Error::Data(format!("outbox attempts {attempts}")))?,
+        attempts: u8::try_from(attempts).map_err(|_| Error::Data(format!("outbox attempts {attempts}")))?,
     })
 }
 
@@ -150,11 +140,7 @@ pub async fn get(tx: &impl GenericClient, ids: &[Uuid]) -> Result<Vec<OutboxRow>
 /// The rows to re-enqueue at `now`: not processed, fewer than [`MAX_ATTEMPTS`] attempts, and whose last
 /// touch (`enqueued_at`, or `created_at` when never enqueued) is older than 2 minutes times 2 to the
 /// power of the attempts (`domain::events::sweep_is_due` is the same rule). Oldest first, at most `limit`.
-pub async fn due_for_sweep(
-    tx: &impl GenericClient,
-    now: DateTime<Utc>,
-    limit: i64,
-) -> Result<Vec<OutboxRow>> {
+pub async fn due_for_sweep(tx: &impl GenericClient, now: DateTime<Utc>, limit: i64) -> Result<Vec<OutboxRow>> {
     let max = i16::from(MAX_ATTEMPTS);
     let rows = tx
         .query_typed(
@@ -225,11 +211,7 @@ pub async fn exhausted(tx: &impl GenericClient) -> Result<i64> {
 
 /// Records that the rows were put on the queue for the first time (after the commit that wrote them).
 /// Returns how many rows changed; a processed row is left alone.
-pub async fn mark_enqueued(
-    tx: &impl GenericClient,
-    ids: &[Uuid],
-    now: DateTime<Utc>,
-) -> Result<u64> {
+pub async fn mark_enqueued(tx: &impl GenericClient, ids: &[Uuid], now: DateTime<Utc>) -> Result<u64> {
     update(tx, ids, now, false).await
 }
 
@@ -238,12 +220,7 @@ pub async fn mark_resent(tx: &impl GenericClient, ids: &[Uuid], now: DateTime<Ut
     update(tx, ids, now, true).await
 }
 
-async fn update(
-    tx: &impl GenericClient,
-    ids: &[Uuid],
-    now: DateTime<Utc>,
-    attempt: bool,
-) -> Result<u64> {
+async fn update(tx: &impl GenericClient, ids: &[Uuid], now: DateTime<Utc>, attempt: bool) -> Result<u64> {
     if ids.is_empty() {
         return Ok(0);
     }
@@ -260,11 +237,7 @@ async fn update(
 }
 
 /// Marks the rows processed (the consumer's call, feature 005). A row is processed once.
-pub async fn mark_processed(
-    tx: &impl GenericClient,
-    ids: &[Uuid],
-    now: DateTime<Utc>,
-) -> Result<u64> {
+pub async fn mark_processed(tx: &impl GenericClient, ids: &[Uuid], now: DateTime<Utc>) -> Result<u64> {
     if ids.is_empty() {
         return Ok(0);
     }

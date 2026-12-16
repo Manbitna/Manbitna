@@ -34,16 +34,7 @@ pub struct Setting {
 }
 
 pub fn settings(r: &Rows, ids: &mut Ids) -> Vec<Setting> {
-    let units = [
-        Preference {
-            unit: Unit::Eighth,
-            size: 3,
-        },
-        Preference {
-            unit: Unit::Verses,
-            size: 4,
-        },
-    ];
+    let units = [Preference { unit: Unit::Eighth, size: 3 }, Preference { unit: Unit::Verses, size: 4 }];
     let mut seen = std::collections::HashSet::new();
     r.progress
         .iter()
@@ -51,12 +42,7 @@ pub fn settings(r: &Rows, ids: &mut Ids) -> Vec<Setting> {
         // The guardian's and the student's own pupils keep the page, so their maps have something to show.
         .skip(2)
         .zip(units)
-        .map(|(l, preference)| Setting {
-            id: ids.id(),
-            student: l.student,
-            preference,
-            actor: l.actor,
-        })
+        .map(|(l, preference)| Setting { id: ids.id(), student: l.student, preference, actor: l.actor })
         .collect()
 }
 
@@ -80,40 +66,20 @@ pub struct Report {
 
 pub fn report(r: &Rows, ids: &mut Ids) -> Report {
     let texts = [
-        (
-            "تحسّن في ربط الآيات، وتبقى مراجعة الأحكام عند الوقف.",
-            "استمعوا معه إلى الصفحة المحفوظة مرّة قبل النوم.",
-        ),
-        (
-            "مواظبة طيّبة وحفظ ثابت.",
-            "اطلبوا منها تسميع السورة على أحد أفراد الأسرة.",
-        ),
+        ("تحسّن في ربط الآيات، وتبقى مراجعة الأحكام عند الوقف.", "استمعوا معه إلى الصفحة المحفوظة مرّة قبل النوم."),
+        ("مواظبة طيّبة وحفظ ثابت.", "اطلبوا منها تسميع السورة على أحد أفراد الأسرة."),
     ];
-    let term = r
-        .terms
-        .iter()
-        .find(|t| t.range.0 <= ANCHOR && ANCHOR < t.range.1)
-        .map(|t| t.id);
+    let term = r.terms.iter().find(|t| t.range.0 <= ANCHOR && ANCHOR < t.range.1).map(|t| t.id);
     let mut seen = std::collections::HashSet::new();
     let notes = term.map_or_else(Vec::new, |term| {
         r.progress
             .iter()
             .filter(|l| seen.insert(l.student))
             .zip(texts)
-            .map(|(l, (feedback, home_activity))| Note {
-                id: ids.id(),
-                student: l.student,
-                term,
-                feedback,
-                home_activity,
-                actor: l.actor,
-            })
+            .map(|(l, (feedback, home_activity))| Note { id: ids.id(), student: l.student, term, feedback, home_activity, actor: l.actor })
             .collect()
     });
-    Report {
-        deduction: Some((ids.id(), 2)),
-        notes,
-    }
+    Report { deduction: Some((ids.id(), 2)), notes }
 }
 
 /// An exercise of a group, due `days_before` the anchor week's first day, and who handed it in.
@@ -131,27 +97,12 @@ pub struct Exercise {
 /// Three exercises for the group of the guardian persona's first child: handed in on time, handed in
 /// late, and one the persona's child still owes.
 pub fn homework(r: &Rows, ids: &mut Ids) -> Vec<Exercise> {
-    let Some(&child) = r.guardian_persona.as_ref().and_then(|g| g.1.first()) else {
+    let Some(&child) = r.guardian_persona.as_ref().and_then(|g| g.1.first()) else { return Vec::new() };
+    let Some(group) = r.enrolments.iter().find(|e| e.student == child && e.ends_on.is_none()).map(|e| e.group) else {
         return Vec::new();
     };
-    let Some(group) = r
-        .enrolments
-        .iter()
-        .find(|e| e.student == child && e.ends_on.is_none())
-        .map(|e| e.group)
-    else {
-        return Vec::new();
-    };
-    let Some(actor) = teacher_of(r, child) else {
-        return Vec::new();
-    };
-    let mates: Vec<Uuid> = r
-        .enrolments
-        .iter()
-        .filter(|e| e.group == group && e.ends_on.is_none() && e.student != child)
-        .map(|e| e.student)
-        .take(6)
-        .collect();
+    let Some(actor) = teacher_of(r, child) else { return Vec::new() };
+    let mates: Vec<Uuid> = r.enrolments.iter().filter(|e| e.group == group && e.ends_on.is_none() && e.student != child).map(|e| e.student).take(6).collect();
     // (title, subject, due, days before of each hand-in, whether the persona's child handed it in)
     [
         ("تمارين الجمع والطرح", "الرياضيات", 12, 13, true),
@@ -165,12 +116,7 @@ pub fn homework(r: &Rows, ids: &mut Ids) -> Vec<Exercise> {
         title,
         subject,
         days_before,
-        handins: own
-            .then_some(child)
-            .into_iter()
-            .chain(mates.iter().copied())
-            .map(|s| (ids.id(), s, handed))
-            .collect(),
+        handins: own.then_some(child).into_iter().chain(mates.iter().copied()).map(|s| (ids.id(), s, handed)).collect(),
         actor,
     })
     .collect()
@@ -178,11 +124,7 @@ pub fn homework(r: &Rows, ids: &mut Ids) -> Vec<Exercise> {
 
 /// The month goals of the pupils who have a note: `(row id, pupil, new, revision, teacher)`.
 pub fn goals(report: &Report, ids: &mut Ids) -> Vec<(Uuid, Uuid, i16, i16, Uuid)> {
-    report
-        .notes
-        .iter()
-        .map(|n| (ids.id(), n.student, 3, 1, n.actor))
-        .collect()
+    report.notes.iter().map(|n| (ids.id(), n.student, 3, 1, n.actor)).collect()
 }
 
 /// Whether every mark recorded for the pupil that day is an absence (spec: no recitation then).
@@ -195,45 +137,25 @@ fn missed(r: &Rows, student: Uuid, days_before: i64) -> bool {
         .filter(|reg| reg.date == date)
         .flat_map(|reg| reg.marks.iter().filter(|m| m.student == student))
         .collect();
-    !marks.is_empty()
-        && marks
-            .iter()
-            .all(|m| m.mark == "absent" || m.mark == "excused")
+    !marks.is_empty() && marks.iter().all(|m| m.mark == "absent" || m.mark == "excused")
 }
 
 /// The membership of the teacher of the pupil's first group, else the teacher persona's.
 fn teacher_of(r: &Rows, student: Uuid) -> Option<Uuid> {
-    let group = r
-        .enrolments
-        .iter()
-        .find(|e| e.student == student && e.ends_on.is_none())?
-        .group;
+    let group = r.enrolments.iter().find(|e| e.student == student && e.ends_on.is_none())?.group;
     let teacher = r.groups.iter().find(|g| g.id == group)?.teacher;
     let membership_of = |staff: Uuid| {
         let person = r.staff.iter().find(|s| s.id == staff)?.person;
-        r.memberships
-            .iter()
-            .find(|m| m.person == person && m.role == "teacher")
-            .map(|m| m.id)
+        r.memberships.iter().find(|m| m.person == person && m.role == "teacher").map(|m| m.id)
     };
     membership_of(teacher).or_else(|| r.teacher_persona.and_then(membership_of))
 }
 
 pub fn build(r: &Rows, ids: &mut Ids) -> Vec<Lesson> {
-    let mut pupils: Vec<Uuid> = r
-        .guardian_persona
-        .iter()
-        .flat_map(|g| g.1.iter().copied())
-        .collect();
+    let mut pupils: Vec<Uuid> = r.guardian_persona.iter().flat_map(|g| g.1.iter().copied()).collect();
     pupils.extend(r.student_persona);
     let first = r.groups[FIRST_A].id;
-    pupils.extend(
-        r.enrolments
-            .iter()
-            .filter(|e| e.group == first && e.ends_on.is_none())
-            .map(|e| e.student)
-            .take(5),
-    );
+    pupils.extend(r.enrolments.iter().filter(|e| e.group == first && e.ends_on.is_none()).map(|e| e.student).take(5));
     let mut seen = std::collections::HashSet::new();
     pupils.retain(|s| seen.insert(*s));
 
@@ -247,9 +169,7 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Vec<Lesson> {
     ];
     let mut lessons = Vec::new();
     for (p, student) in pupils.into_iter().enumerate() {
-        let Some(actor) = teacher_of(r, student) else {
-            continue;
-        };
+        let Some(actor) = teacher_of(r, student) else { continue };
         for (days, passage, kind, mark, errors, prompts, target, done) in plan.iter().skip(p % 2) {
             let mut days_before: i64 = *days;
             while missed(r, student, days_before) {
@@ -279,22 +199,14 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Vec<Lesson> {
 /// The longer history of the pupils the guardian and student personas see, so their maps are not empty:
 /// the last pages of juz 30 and 29, most held, some to revise, most with repetitions assigned.
 fn history(r: &Rows, ids: &mut Ids, lessons: &mut Vec<Lesson>) {
-    let mut pupils: Vec<Uuid> = r
-        .guardian_persona
-        .iter()
-        .filter_map(|g| g.1.first().copied())
-        .collect();
+    let mut pupils: Vec<Uuid> = r.guardian_persona.iter().filter_map(|g| g.1.first().copied()).collect();
     pupils.extend(r.student_persona);
     pupils.dedup();
     for student in pupils {
-        let Some(actor) = teacher_of(r, student) else {
-            continue;
-        };
+        let Some(actor) = teacher_of(r, student) else { continue };
         // Pages 602 down to 566; 603 and 604 are in the plan above.
         for (n, number) in (566..=602_u32).rev().enumerate() {
-            let Some(passage) = page(number) else {
-                continue;
-            };
+            let Some(passage) = page(number) else { continue };
             let mut days_before = i64::try_from(n % 12).unwrap_or(0) + 1;
             while missed(r, student, days_before) {
                 days_before += 1;
@@ -350,10 +262,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         }
     }
     for s in &r.progress_settings {
-        let (unit, size) = (
-            i16::from(s.preference.unit.number()),
-            i16::try_from(s.preference.size)?,
-        );
+        let (unit, size) = (i16::from(s.preference.unit.number()), i16::try_from(s.preference.size)?);
         tx.execute(
             "INSERT INTO public.progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id, recorded_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7::text::timestamptz)",

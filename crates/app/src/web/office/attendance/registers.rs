@@ -15,6 +15,7 @@ use domain::attendance::{Mark, RegisterState, Scope};
 use i18n::Translator;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::api::registers::map_register_refusal;
 use crate::auth::Auth;
@@ -22,16 +23,13 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::school_host::school_path;
 use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{
     attendance_words, mark_label, now_utc, private_no_store, school_today,
 };
-use crate::web::render;
 use crate::web::students::common::{chrome, home_path};
-use crate::web::teacher::attendance::registers::{
-    CorrectionFeedback, Progress, corrected_pupil, register_scope,
-};
+use crate::web::teacher::attendance::registers::{CorrectionFeedback, Progress, corrected_pupil, register_scope};
+use crate::web::render;
 
 pub fn routes() -> Router<Config> {
     Router::new()
@@ -39,10 +37,7 @@ pub fn routes() -> Router<Config> {
             "/s/{slug}/{role}/sessions/{sessionId}/register",
             get(show_register_dispatch).post(submit_register_dispatch),
         )
-        .route(
-            "/s/{slug}/{role}/students/{studentId}/attendance",
-            get(show_pupil),
-        )
+        .route("/s/{slug}/{role}/students/{studentId}/attendance", get(show_pupil))
 }
 
 async fn show_register_dispatch(
@@ -54,25 +49,9 @@ async fn show_register_dispatch(
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     if params.get("role").map(String::as_str) == Some("teacher") {
-        crate::web::teacher::attendance::registers::show(
-            auth,
-            State(config),
-            Path(params),
-            Query(query),
-            Extension(db),
-            headers,
-        )
-        .await
+        crate::web::teacher::attendance::registers::show(auth, State(config), Path(params), Query(query), Extension(db), headers).await
     } else {
-        show_register(
-            auth,
-            State(config),
-            Path(params),
-            Query(query),
-            Extension(db),
-            headers,
-        )
-        .await
+        show_register(auth, State(config), Path(params), Query(query), Extension(db), headers).await
     }
 }
 
@@ -85,15 +64,7 @@ async fn submit_register_dispatch(
     body: axum::body::Bytes,
 ) -> Result<Response, Problem> {
     // The write is authorised by the register itself (the office or the teacher of record), whatever the role path.
-    crate::web::teacher::attendance::registers::submit_nojs(
-        auth,
-        State(config),
-        Path(params),
-        Extension(db),
-        headers,
-        body,
-    )
-    .await
+    crate::web::teacher::attendance::registers::submit_nojs(auth, State(config), Path(params), Extension(db), headers, body).await
 }
 
 struct OfficePupilRow {
@@ -230,42 +201,18 @@ struct SessionStatePage {
 
 /// The page of a cancelled or not yet open session: the same facts as the register, no attendance actions
 /// (feature 027 FR-008).
-async fn render_unavailable(
-    req: &db::context::Request<'_>,
-    auth: &Auth,
-    session_id: Uuid,
-    cancelled: bool,
-    now: chrono::DateTime<chrono::Utc>,
-    notice: Option<String>,
-) -> Result<Response, Problem> {
+async fn render_unavailable(req: &db::context::Request<'_>, auth: &Auth, session_id: Uuid, cancelled: bool, now: chrono::DateTime<chrono::Utc>, notice: Option<String>) -> Result<Response, Problem> {
     let internal = |e: db::Error| auth.internal(e);
-    let v = db::timetable::reads::office_session(&req.tx, session_id)
-        .await
-        .map_err(internal)?
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let state = db::sessions::state(&req.tx, session_id, false)
-        .await
-        .map_err(internal)?;
-    let scan = db::check_in::session_scan(req, session_id, now)
-        .await
-        .map_err(internal)?;
+    let v = db::timetable::reads::office_session(&req.tx, session_id).await.map_err(internal)?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let state = db::sessions::state(&req.tx, session_id, false).await.map_err(internal)?;
+    let scan = db::check_in::session_scan(req, session_id, now).await.map_err(internal)?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let slug = &req.actor.school.slug;
     let root = school_path(slug, format_args!("/{}", req.actor.role.as_str()));
-    let title = tr.t_args(
-        "session-title",
-        &i18n::Args::new().str("group", v.group_label.clone()),
-    );
-    let time_range = fmt.digits(&format!(
-        "{}\u{2013}{}",
-        v.start.format("%H:%M"),
-        v.end.format("%H:%M")
-    ));
-    let sub = format!(
-        "{}\u{3000}\u{2022}\u{3000}\u{2066}{time_range}\u{2069}",
-        fmt.date(v.date)
-    );
+    let title = tr.t_args("session-title", &i18n::Args::new().str("group", v.group_label.clone()));
+    let time_range = fmt.digits(&format!("{}\u{2013}{}", v.start.format("%H:%M"), v.end.format("%H:%M")));
+    let sub = format!("{}\u{3000}\u{2022}\u{3000}\u{2066}{time_range}\u{2069}", fmt.date(v.date));
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
     let ret = auth.return_to(slug);
     let shell = match &ret {
@@ -281,20 +228,8 @@ async fn render_unavailable(
         Some(r) => tr.t(&format!("session-cancel-reason-{r}")),
         None => String::new(),
     };
-    let cancel_text = [reason, v.cancel_note.clone().unwrap_or_default()]
-        .into_iter()
-        .filter(|t| !t.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ");
-    let scan_note = scan
-        .filter(|_| !cancelled)
-        .map(|sc| {
-            tr.t_args(
-                "session-scan-opens",
-                &i18n::Args::new().str("time", fmt.time(sc.opens_at)),
-            )
-        })
-        .unwrap_or_default();
+    let cancel_text = [reason, v.cancel_note.clone().unwrap_or_default()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
+    let scan_note = scan.filter(|_| !cancelled).map(|sc| tr.t_args("session-scan-opens", &i18n::Args::new().str("time", fmt.time(sc.opens_at)))).unwrap_or_default();
     let change_base = format!("{root}/office/sessions/{session_id}/change");
     let change_href = if state.as_ref().is_some_and(|s| s.editable()) {
         match auth.return_to(slug) {
@@ -321,11 +256,7 @@ async fn render_unavailable(
         scan_note,
         change_href,
     };
-    Ok(crate::web::no_store(render(
-        StatusCode::OK,
-        &page,
-        &HeaderMap::new(),
-    )?))
+    Ok(crate::web::no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
 #[derive(Template)]
@@ -360,70 +291,21 @@ async fn show_register(
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let now = now_utc(&config);
-    let view = match registers::get_register(
-        &req.tx,
-        req.actor.membership_id,
-        req.actor.role,
-        session_id,
-        now,
-    )
-    .await
-    {
+    let view = match registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now).await {
         Ok(view) => view,
         // A cancelled or not yet open session still has its page: facts, reason and the way to manage it.
-        Err(registers::Refusal::SessionCancelled) => {
-            return render_unavailable(
-                &req,
-                &auth,
-                session_id,
-                true,
-                now,
-                query
-                    .get("notice")
-                    .map(|k| crate::page::translator_for_actor(&req.actor).t(k)),
-            )
-            .await;
-        }
-        Err(registers::Refusal::SessionInFuture) => {
-            return render_unavailable(
-                &req,
-                &auth,
-                session_id,
-                false,
-                now,
-                query
-                    .get("notice")
-                    .map(|k| crate::page::translator_for_actor(&req.actor).t(k)),
-            )
-            .await;
-        }
+        Err(registers::Refusal::SessionCancelled) => return render_unavailable(&req, &auth, session_id, true, now, query.get("notice").map(|k| crate::page::translator_for_actor(&req.actor).t(k))).await,
+        Err(registers::Refusal::SessionInFuture) => return render_unavailable(&req, &auth, session_id, false, now, query.get("notice").map(|k| crate::page::translator_for_actor(&req.actor).t(k))).await,
         Err(r) => return Err(map_register_refusal(r, &auth)),
     };
     let tr = crate::page::translator_for_actor(&req.actor);
     // The ids "mark the rest" just marked, so "undo" can clear exactly those (027 FR-011).
-    let undo_ids: String = query
-        .get("undo")
-        .map(|u| {
-            u.chars()
-                .filter(|c| c.is_ascii_hexdigit() || matches!(c, '-' | ','))
-                .collect()
-        })
-        .unwrap_or_default();
+    let undo_ids: String = query.get("undo").map(|u| u.chars().filter(|c| c.is_ascii_hexdigit() || matches!(c, '-' | ',')).collect()).unwrap_or_default();
     let review = query.get("review").is_some_and(|v| v == "1");
     render_register_page(
-        &req,
-        &auth,
-        &view,
-        query.get("notice").map(|k| tr.t(k)),
-        None,
-        undo_ids,
-        None,
-        corrected_pupil(&query),
-        StatusCode::OK,
-        &headers,
-        review,
-    )
-    .await
+        &req, &auth, &view, query.get("notice").map(|k| tr.t(k)), None, undo_ids, None,
+        corrected_pupil(&query), StatusCode::OK, &headers, review,
+    ).await
 }
 
 /// The office's session page and register (screens.md view 10): one page whose task follows the state of the
@@ -443,38 +325,19 @@ pub(crate) async fn render_register_page(
     review: bool,
 ) -> Result<Response, Problem> {
     let session_id = view.session.id;
-    let hist = registers::history(&req.tx, session_id)
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let origins = db::check_in::register_origins(req, session_id)
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let session_state = db::sessions::state(&req.tx, session_id, false)
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let scan = db::check_in::session_scan(req, session_id, view.server_time)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let hist = registers::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
+    let origins = db::check_in::register_origins(req, session_id).await.map_err(|e| auth.internal(e))?;
+    let session_state = db::sessions::state(&req.tx, session_id, false).await.map_err(|e| auth.internal(e))?;
+    let scan = db::check_in::session_scan(req, session_id, view.server_time).await.map_err(|e| auth.internal(e))?;
 
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let words = attendance_words(&tr, &view.labels);
     let slug = &req.actor.school.slug;
     let root = school_path(slug, format_args!("/{}", req.actor.role.as_str()));
-    let scope_lbl = tr.t(if view.scope == Scope::Day {
-        "register-scope-day"
-    } else {
-        "register-scope-session"
-    });
-    let title = tr.t_args(
-        "session-title",
-        &i18n::Args::new().str("group", view.session.group_label.clone()),
-    );
-    let time_range = fmt.digits(&format!(
-        "{}\u{2013}{}",
-        view.session.start_time.format("%H:%M"),
-        view.session.end_time.format("%H:%M")
-    ));
+    let scope_lbl = tr.t(if view.scope == Scope::Day { "register-scope-day" } else { "register-scope-session" });
+    let title = tr.t_args("session-title", &i18n::Args::new().str("group", view.session.group_label.clone()));
+    let time_range = fmt.digits(&format!("{}\u{2013}{}", view.session.start_time.format("%H:%M"), view.session.end_time.format("%H:%M")));
     let date_label = fmt.date(view.session.session_date);
     // The range is isolated left to right, so it reads 13:30–14:30 inside right-to-left text.
     let sub = format!("{date_label}\u{3000}\u{2022}\u{3000}\u{2066}{time_range}\u{2069}");
@@ -491,17 +354,12 @@ pub(crate) async fn render_register_page(
         None => format!("{root}/registers/outstanding"),
     };
     let back_label = tr.t(ret.as_ref().map_or("action-back", |r| r.label_key));
-    let latest: HashMap<_, _> = hist
-        .iter()
-        .map(|c| (c.student_id, c.reason.as_str()))
-        .collect();
+    let latest: HashMap<_, _> = hist.iter().map(|c| (c.student_id, c.reason.as_str())).collect();
     let mut counts: Vec<MarkCount> = ["present", "absent", "late", "excused", "unmarked"]
         .into_iter()
         .map(|kind| MarkCount {
             kind,
-            label: Mark::parse(kind)
-                .map(|m| mark_label(&tr, &view.labels, m))
-                .unwrap_or_else(|| words.unmarked.clone()),
+            label: Mark::parse(kind).map(|m| mark_label(&tr, &view.labels, m)).unwrap_or_else(|| words.unmarked.clone()),
             value: 0,
             formatted: String::new(),
         })
@@ -515,21 +373,12 @@ pub(crate) async fn render_register_page(
             if let Some(count) = counts.iter_mut().find(|c| c.kind == m) {
                 count.value += 1;
             }
-            let ml = Mark::parse(&m)
-                .map(|mk| mark_label(&tr, &view.labels, mk))
-                .unwrap_or_else(|| words.unmarked.clone());
-            let scanned = e
-                .source
-                .as_deref()
-                .is_some_and(|source| source.starts_with("check_in_"));
+            let ml = Mark::parse(&m).map(|mk| mark_label(&tr, &view.labels, mk)).unwrap_or_else(|| words.unmarked.clone());
+            let scanned = e.source.as_deref().is_some_and(|source| source.starts_with("check_in_"));
             let origin = match (scanned, origins.get(&e.student_id)) {
                 (true, Some(o)) => format!(
                     "{} \u{b7} {} \u{b7} {}",
-                    tr.t(if o.context == "entrance" {
-                        "register-origin-entrance"
-                    } else {
-                        "register-origin-session"
-                    }),
+                    tr.t(if o.context == "entrance" { "register-origin-entrance" } else { "register-origin-session" }),
                     o.operator,
                     fmt.time(o.at)
                 ),
@@ -543,15 +392,8 @@ pub(crate) async fn render_register_page(
                 mark: m,
                 mark_label: ml,
                 corrected: e.corrected,
-                recorded_at: e
-                    .marked_at
-                    .map(|at| fmt.time(at))
-                    .unwrap_or_else(|| tr.t("records-time-unrecorded")),
-                correction_reason: latest
-                    .get(&e.student_id)
-                    .copied()
-                    .unwrap_or_default()
-                    .to_string(),
+                recorded_at: e.marked_at.map(|at| fmt.time(at)).unwrap_or_else(|| tr.t("records-time-unrecorded")),
+                correction_reason: latest.get(&e.student_id).copied().unwrap_or_default().to_string(),
                 origin,
                 pupil_href: format!("{root}/students/{}/attendance", e.student_id),
                 profile_href: crate::web::students::common::record_path(&req.actor, e.student_id),
@@ -562,63 +404,25 @@ pub(crate) async fn render_register_page(
         count.formatted = fmt.digits(&count.value.to_string());
     }
     // The register's own order while it is being filled: unmarked first, then absences and lates.
-    let roster = if view.can.write {
-        crate::web::teacher::attendance::registers::ordered(roster, |p| {
-            Some(if p.mark == "unmarked" {
-                ""
-            } else {
-                p.mark.as_str()
-            })
-        })
-    } else {
-        roster
-    };
-    let marks: Vec<&str> = roster
-        .iter()
-        .map(|p| {
-            if p.mark == "unmarked" {
-                ""
-            } else {
-                p.mark.as_str()
-            }
-        })
-        .collect();
-    let progress =
-        crate::web::teacher::attendance::registers::progress_of(&marks, &words, &fmt, tr);
+    let roster = if view.can.write { crate::web::teacher::attendance::registers::ordered(roster, |p| Some(if p.mark == "unmarked" { "" } else { p.mark.as_str() })) } else { roster };
+    let marks: Vec<&str> = roster.iter().map(|p| if p.mark == "unmarked" { "" } else { p.mark.as_str() }).collect();
+    let progress = crate::web::teacher::attendance::registers::progress_of(&marks, &words, &fmt, tr);
     let exceptions: Vec<Exception> = roster
         .iter()
         .filter(|p| p.mark != "present")
-        .map(|p| Exception {
-            name: p.name.clone(),
-            mark: p.mark.clone(),
-            label: p.mark_label.clone(),
-        })
+        .map(|p| Exception { name: p.name.clone(), mark: p.mark.clone(), label: p.mark_label.clone() })
         .collect();
     let unmarked = roster.iter().filter(|p| p.mark == "unmarked").count();
-    let unmarked_note = if unmarked > 0 {
-        tr.t_args(
-            "register-review-unmarked",
-            &i18n::Args::new().str("count", fmt.digits(&unmarked.to_string())),
-        )
-    } else {
-        String::new()
-    };
+    let unmarked_note = if unmarked > 0 { tr.t_args("register-review-unmarked", &i18n::Args::new().str("count", fmt.digits(&unmarked.to_string()))) } else { String::new() };
 
     let history = hist
         .iter()
         .map(|c| HistRow {
             student_name: c.student_name.clone(),
             profile_href: crate::web::students::common::record_path(&req.actor, c.student_id),
-            from_label: c
-                .from_mark
-                .as_deref()
-                .and_then(Mark::parse)
-                .map(|mk| mark_label(&tr, &view.labels, mk))
-                .unwrap_or_else(|| words.unmarked.clone()),
+            from_label: c.from_mark.as_deref().and_then(Mark::parse).map(|mk| mark_label(&tr, &view.labels, mk)).unwrap_or_else(|| words.unmarked.clone()),
             from_mark: c.from_mark.clone().unwrap_or_else(|| "unmarked".into()),
-            to_label: Mark::parse(&c.to_mark)
-                .map(|mk| mark_label(&tr, &view.labels, mk))
-                .unwrap_or_else(|| c.to_mark.clone()),
+            to_label: Mark::parse(&c.to_mark).map(|mk| mark_label(&tr, &view.labels, mk)).unwrap_or_else(|| c.to_mark.clone()),
             to_mark: c.to_mark.clone(),
             corrected_by: c.corrected_by.clone(),
             corrected_at: fmt.datetime(c.corrected_at),
@@ -647,20 +451,10 @@ pub(crate) async fn render_register_page(
     // The class scanner: enabled in its window, or the same place with the reason when the window is closed
     // for someone who may scan (never the entrance mode from here; screens.md view 10).
     let (scan_href, scan_note) = if view.can_scan_cards {
-        (
-            crate::web::office::scan::session_href(&req.actor, session_id),
-            String::new(),
-        )
+        (crate::web::office::scan::session_href(&req.actor, session_id), String::new())
     } else if let Some(sc) = scan.filter(|sc| !sc.open && !sc.cancelled && !sc.submitted) {
-        let (key, at) = if view.server_time < sc.opens_at {
-            ("session-scan-opens", sc.opens_at)
-        } else {
-            ("session-scan-closed", sc.closes_at)
-        };
-        (
-            String::new(),
-            tr.t_args(key, &i18n::Args::new().str("time", fmt.time(at))),
-        )
+        let (key, at) = if view.server_time < sc.opens_at { ("session-scan-opens", sc.opens_at) } else { ("session-scan-closed", sc.closes_at) };
+        (String::new(), tr.t_args(key, &i18n::Args::new().str("time", fmt.time(at))))
     } else {
         (String::new(), String::new())
     };
@@ -696,23 +490,11 @@ pub(crate) async fn render_register_page(
         }),
         status: view.status.as_str().to_string(),
         teacher_name: view.teacher_of_record_name.clone(),
-        teacher_href: view
-            .teacher_of_record_id
-            .map(|id| crate::web::office::staff::profile_path(&req.actor, id)),
-        room_name: view
-            .session
-            .room_name
-            .clone()
-            .unwrap_or_else(|| tr.t("ui-empty-cell")),
+        teacher_href: view.teacher_of_record_id.map(|id| crate::web::office::staff::profile_path(&req.actor, id)),
+        room_name: view.session.room_name.clone().unwrap_or_else(|| tr.t("ui-empty-cell")),
         pupil_count: fmt.digits(&view.roster.len().to_string()),
-        submitted_by: view
-            .submitted_by_name
-            .clone()
-            .unwrap_or_else(|| tr.t("records-submitter-unknown")),
-        submitted_at: view
-            .submitted_at
-            .map(|at| fmt.datetime(at))
-            .unwrap_or_else(|| tr.t("records-time-unrecorded")),
+        submitted_by: view.submitted_by_name.clone().unwrap_or_else(|| tr.t("records-submitter-unknown")),
+        submitted_at: view.submitted_at.map(|at| fmt.datetime(at)).unwrap_or_else(|| tr.t("records-time-unrecorded")),
         counts,
         state,
         cancel_text,
@@ -725,24 +507,10 @@ pub(crate) async fn render_register_page(
         auth_session: req.actor.session_id,
         sync_url: format!("{root}/sessions/{session_id}/register/sync"),
         corr_url: format!("{root}/sessions/{session_id}/register/corrections"),
-        submit_url: crate::web::teacher::attendance::registers::register_path(
-            auth, &req.actor, session_id, "",
-        ),
-        review_url: crate::web::teacher::attendance::registers::register_path(
-            auth,
-            &req.actor,
-            session_id,
-            "?review=1",
-        ),
-        mark_remaining_url: crate::web::teacher::attendance::registers::register_path(
-            auth,
-            &req.actor,
-            session_id,
-            "/mark-remaining",
-        ),
-        clear_url: crate::web::teacher::attendance::registers::register_path(
-            auth, &req.actor, session_id, "/clear",
-        ),
+        submit_url: crate::web::teacher::attendance::registers::register_path(auth, &req.actor, session_id, ""),
+        review_url: crate::web::teacher::attendance::registers::register_path(auth, &req.actor, session_id, "?review=1"),
+        mark_remaining_url: crate::web::teacher::attendance::registers::register_path(auth, &req.actor, session_id, "/mark-remaining"),
+        clear_url: crate::web::teacher::attendance::registers::register_path(auth, &req.actor, session_id, "/clear"),
         undo_ids,
         scan_href,
         scan_note,

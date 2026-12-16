@@ -39,12 +39,8 @@ pub fn routes() -> Router<Config> {
 }
 
 async fn method_not_allowed(headers: HeaderMap) -> Response {
-    let mut resp = Problem::new(
-        ProblemCode::NotFound,
-        Surface::Api,
-        translator_for(&headers),
-    )
-    .into_response();
+    let mut resp = Problem::new(ProblemCode::NotFound, Surface::Api, translator_for(&headers))
+        .into_response();
     *resp.status_mut() = StatusCode::METHOD_NOT_ALLOWED;
     resp.headers_mut()
         .insert(header::ALLOW, header::HeaderValue::from_static("POST"));
@@ -54,17 +50,11 @@ async fn method_not_allowed(headers: HeaderMap) -> Response {
 fn bearer_token(headers: &HeaderMap) -> Option<Token> {
     let raw = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
     let (scheme, tok) = raw.split_once(' ')?;
-    scheme
-        .eq_ignore_ascii_case("bearer")
-        .then(|| Token::parse(tok))?
+    scheme.eq_ignore_ascii_case("bearer").then(|| Token::parse(tok))?
 }
 
 fn json_rpc_reply(resp: &JsonRpcResponse) -> Response {
-    let mut out = (
-        StatusCode::OK,
-        serde_json::to_string(resp).unwrap_or_default(),
-    )
-        .into_response();
+    let mut out = (StatusCode::OK, serde_json::to_string(resp).unwrap_or_default()).into_response();
     out.headers_mut().insert(
         header::CONTENT_TYPE,
         header::HeaderValue::from_static("application/json"),
@@ -81,8 +71,7 @@ async fn handle_post(State(config): State<Config>, req: Request) -> Result<Respo
     let tr = translator_for(&parts.headers);
     let api_problem = |code| Problem::new(code, Surface::Api, tr);
 
-    let token =
-        bearer_token(&parts.headers).ok_or_else(|| api_problem(ProblemCode::Unauthenticated))?;
+    let token = bearer_token(&parts.headers).ok_or_else(|| api_problem(ProblemCode::Unauthenticated))?;
     let db = parts
         .extensions
         .get::<Db>()
@@ -92,10 +81,7 @@ async fn handle_post(State(config): State<Config>, req: Request) -> Result<Respo
     // Resolve the PAT and drop the DB lease immediately so Db::single on Cloudflare Workers
     // can hand the same Hyperdrive connection to the dispatched API handler.
     let resolved = {
-        let conn = db
-            .lease()
-            .await
-            .map_err(|_| api_problem(ProblemCode::Internal))?;
+        let conn = db.lease().await.map_err(|_| api_problem(ProblemCode::Internal))?;
         db::mcp::resolve_token(&*conn, &token.hash())
             .await
             .map_err(|_| api_problem(ProblemCode::Internal))?
@@ -214,8 +200,7 @@ async fn handle_post(State(config): State<Config>, req: Request) -> Result<Respo
             }
         }
         "resources/list" => {
-            let resources: Vec<Value> =
-                catalog::RESOURCES.iter().map(|r| r.to_mcp_json()).collect();
+            let resources: Vec<Value> = catalog::RESOURCES.iter().map(|r| r.to_mcp_json()).collect();
             JsonRpcResponse::ok(id, json!({ "resources": resources }))
         }
         "resources/read" => {
@@ -262,10 +247,7 @@ async fn handle_post(State(config): State<Config>, req: Request) -> Result<Respo
                 Ok(outcome) => JsonRpcResponse::err(
                     id,
                     ERR_INTERNAL,
-                    format!(
-                        "resource read failed with status {}",
-                        outcome.status.as_u16()
-                    ),
+                    format!("resource read failed with status {}", outcome.status.as_u16()),
                     Some(outcome.payload),
                 ),
                 Err(msg) => JsonRpcResponse::err(id, ERR_INTERNAL, msg, None),

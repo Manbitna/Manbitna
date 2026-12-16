@@ -129,11 +129,7 @@ pub async fn confirm_mail(
     client
         .query_typed(
             "SELECT app.confirm_non_otp_mail($1, $2, $3)",
-            &[
-                (&day, Type::DATE),
-                (&kind_code, Type::TEXT),
-                (&id, Type::UUID),
-            ],
+            &[(&day, Type::DATE), (&kind_code, Type::TEXT), (&id, Type::UUID)],
         )
         .await?;
     Ok(())

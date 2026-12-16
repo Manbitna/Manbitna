@@ -116,12 +116,7 @@ pub async fn absent_pupils(
                 AND ($2::uuid IS NULL OR e.group_id = $2) \
               ORDER BY g.label, sp.name_ar, sp.name_latin, e.student_id \
               LIMIT $3 OFFSET $4",
-            &[
-                (&date, Type::DATE),
-                (&group_id, Type::UUID),
-                (&fetch, Type::INT8),
-                (&offset, Type::INT8),
-            ],
+            &[(&date, Type::DATE), (&group_id, Type::UUID), (&fetch, Type::INT8), (&offset, Type::INT8)],
         )
         .await?;
     let has_more = rows.len() as i64 > limit;
@@ -218,10 +213,7 @@ fn attempt_of(r: &tokio_postgres::Row) -> Result<ContactAttemptRow> {
 }
 
 /// Lists contact attempts for a student (used on the pupil attendance page too; separate from 005 acknowledgements).
-pub async fn list_attempts_for_student(
-    tx: &impl GenericClient,
-    student_id: Uuid,
-) -> Result<Vec<ContactAttemptRow>> {
+pub async fn list_attempts_for_student(tx: &impl GenericClient, student_id: Uuid) -> Result<Vec<ContactAttemptRow>> {
     let rows = tx
         .query_typed(
             &format!("{SELECT_ATTEMPT} AND f.student_id = $1 ORDER BY f.started_at DESC, f.id DESC LIMIT 50"),
@@ -233,10 +225,7 @@ pub async fn list_attempts_for_student(
 
 /// The student's sex, for the words of the call sheet ("the student herself", agreeing with it);
 /// `None` when no student of this school has the id.
-pub async fn student_sex(
-    tx: &impl GenericClient,
-    student_id: Uuid,
-) -> Result<Option<domain::students::Sex>> {
+pub async fn student_sex(tx: &impl GenericClient, student_id: Uuid) -> Result<Option<domain::students::Sex>> {
     let rows = tx
         .query_typed(
             "SELECT sex::text FROM students WHERE school_id = (SELECT app.current_school_id()) AND id = $1",
@@ -246,8 +235,7 @@ pub async fn student_sex(
     rows.first()
         .map(|r| {
             let sex: String = r.try_get(0)?;
-            domain::students::Sex::parse(&sex)
-                .ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))
+            domain::students::Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))
         })
         .transpose()
 }
@@ -275,18 +263,11 @@ pub async fn contact_options(
             guardian_name: display_name(g.name_ar, g.name_latin),
             relationship: g.relationship,
             priority: g.priority,
-            number_verified: g
-                .contact
-                .as_ref()
-                .and_then(|c| c.number.as_ref())
-                .is_some_and(|n| n.verified_at.is_some()),
+            number_verified: g.contact.as_ref().and_then(|c| c.number.as_ref()).is_some_and(|n| n.verified_at.is_some()),
         })
         .collect();
     let attempts = list_attempts_for_student(tx, student_id).await?;
-    Ok(ContactOptions {
-        guardians,
-        attempts,
-    })
+    Ok(ContactOptions { guardians, attempts })
 }
 
 #[derive(Clone, Debug)]
@@ -351,11 +332,7 @@ pub async fn start_attempt(
                 AND l.student_id = $1 AND l.guardian_id = $2 \
                 AND l.starts_on <= $3 AND (l.ends_on IS NULL OR $3 < l.ends_on) \
               LIMIT 1",
-            &[
-                (&inp.student_id, Type::UUID),
-                (&inp.guardian_id, Type::UUID),
-                (&inp.on, Type::DATE),
-            ],
+            &[(&inp.student_id, Type::UUID), (&inp.guardian_id, Type::UUID), (&inp.on, Type::DATE)],
         )
         .await?;
     let Some(lr) = link_rows.first() else {
@@ -367,11 +344,7 @@ pub async fn start_attempt(
                 &[(&inp.student_id, Type::UUID)],
             )
             .await?;
-        return Err(if st_ok.is_empty() {
-            Refusal::NotFound
-        } else {
-            Refusal::GuardianLinkEnded
-        });
+        return Err(if st_ok.is_empty() { Refusal::NotFound } else { Refusal::GuardianLinkEnded });
     };
     let guardian_person_id: Uuid = lr.try_get(0)?;
 
@@ -391,10 +364,7 @@ pub async fn start_attempt(
     //    an outcome: it is only ever what the caller names.
     let existing = req
         .tx
-        .query_typed(
-            &format!("{SELECT_ATTEMPT} AND f.id = $1"),
-            &[(&inp.client_id, Type::UUID)],
-        )
+        .query_typed(&format!("{SELECT_ATTEMPT} AND f.id = $1"), &[(&inp.client_id, Type::UUID)])
         .await?;
     if let Some(er) = existing.first() {
         return replay(req, inp, attempt_of(er)?, tel).await;
@@ -435,10 +405,7 @@ pub async fn start_attempt(
         // attempt of this school answers to is somebody else's, and is refused.
         let rows = req
             .tx
-            .query_typed(
-                &format!("{SELECT_ATTEMPT} AND f.id = $1"),
-                &[(&inp.client_id, Type::UUID)],
-            )
+            .query_typed(&format!("{SELECT_ATTEMPT} AND f.id = $1"), &[(&inp.client_id, Type::UUID)])
             .await?;
         let Some(er) = rows.first() else {
             return Err(Refusal::ValidationFailed);
@@ -449,20 +416,13 @@ pub async fn start_attempt(
     // Audit WITHOUT any phone digits (only ids & purpose).
     let ev = AuditEvent::new(actions::ATTEMPTED, "family_contact_attempt", inp.client_id)
         .change("student_id", Value::Null, json!(inp.student_id.to_string()))
-        .change(
-            "guardian_id",
-            Value::Null,
-            json!(inp.guardian_id.to_string()),
-        )
+        .change("guardian_id", Value::Null, json!(inp.guardian_id.to_string()))
         .change("purpose", Value::Null, json!(inp.purpose));
     audit(&req.tx, req, req.request_id, &ev).await?;
 
     let created_rows = req
         .tx
-        .query_typed(
-            &format!("{SELECT_ATTEMPT} AND f.id = $1"),
-            &[(&inp.client_id, Type::UUID)],
-        )
+        .query_typed(&format!("{SELECT_ATTEMPT} AND f.id = $1"), &[(&inp.client_id, Type::UUID)])
         .await?;
     Ok(StartedAttempt {
         attempt: attempt_of(&created_rows[0])?,
@@ -486,18 +446,10 @@ async fn replay(
     match (attempt.outcome.as_deref(), inp.outcome) {
         (None, Some(outcome)) => {
             let updated = record_outcome(req, attempt.id, outcome, inp.note, inp.now).await?;
-            Ok(StartedAttempt {
-                attempt: updated,
-                tel: None,
-                already_existed: true,
-            })
+            Ok(StartedAttempt { attempt: updated, tel: None, already_existed: true })
         }
         (Some(have), Some(outcome)) if have != outcome => Err(Refusal::OutcomeAlreadyRecorded),
-        _ => Ok(StartedAttempt {
-            attempt,
-            tel,
-            already_existed: true,
-        }),
+        _ => Ok(StartedAttempt { attempt, tel, already_existed: true }),
     }
 }
 
@@ -545,10 +497,7 @@ pub async fn record_outcome(
         .await?;
     let updated_rows = req
         .tx
-        .query_typed(
-            &format!("{SELECT_ATTEMPT} AND f.id = $1"),
-            &[(&attempt_id, Type::UUID)],
-        )
+        .query_typed(&format!("{SELECT_ATTEMPT} AND f.id = $1"), &[(&attempt_id, Type::UUID)])
         .await?;
     Ok(attempt_of(&updated_rows[0])?)
 }

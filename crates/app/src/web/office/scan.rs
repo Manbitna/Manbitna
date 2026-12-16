@@ -20,7 +20,6 @@ use db::context::Actor;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
-use crate::Config;
 use crate::api::absences::now_utc;
 use crate::api::registers::map_register_refusal;
 use crate::auth::Auth;
@@ -36,22 +35,14 @@ use crate::ui::HeaderAction;
 use crate::web::office::sessions::id_of;
 use crate::web::students::common::{chrome, home_path};
 use crate::web::{no_store, render};
+use crate::Config;
 
 pub fn routes() -> Router<Config> {
     Router::new()
-        .route(
-            "/s/{slug}/{role}/office/scan",
-            get(entrance_page).post(entrance_scan),
-        )
+        .route("/s/{slug}/{role}/office/scan", get(entrance_page).post(entrance_scan))
         .route("/s/{slug}/{role}/office/scan/recent", get(entrance_recent))
-        .route(
-            "/s/{slug}/{role}/sessions/{sessionId}/scan",
-            get(session_page).post(session_scan),
-        )
-        .route(
-            "/s/{slug}/{role}/sessions/{sessionId}/scan/recent",
-            get(session_recent),
-        )
+        .route("/s/{slug}/{role}/sessions/{sessionId}/scan", get(session_page).post(session_scan))
+        .route("/s/{slug}/{role}/sessions/{sessionId}/scan/recent", get(session_recent))
 }
 
 /// Whether to offer the entrance scanner at all (FR-014): staff with entrance authority. The pages that
@@ -62,27 +53,17 @@ pub fn entrance_capable(actor: &Actor) -> bool {
 
 /// The address of the entrance scanner for `actor`.
 pub fn entrance_href(actor: &Actor) -> String {
-    school_path(
-        &actor.school.slug,
-        format_args!("/{}/office/scan", actor.role.as_str()),
-    )
+    school_path(&actor.school.slug, format_args!("/{}/office/scan", actor.role.as_str()))
 }
 
 /// The header action that opens the entrance scanner, when the actor may use it.
 pub fn entrance_action(actor: &Actor, tr: Translator) -> Option<HeaderAction> {
-    entrance_capable(actor).then(|| HeaderAction {
-        icon: "camera".into(),
-        label: tr.t("scan-open-action"),
-        href: entrance_href(actor),
-    })
+    entrance_capable(actor).then(|| HeaderAction { icon: "camera".into(), label: tr.t("scan-open-action"), href: entrance_href(actor) })
 }
 
 /// The address of the class scanner of a session.
 pub fn session_href(actor: &Actor, session_id: Uuid) -> String {
-    school_path(
-        &actor.school.slug,
-        format_args!("/{}/sessions/{session_id}/scan", actor.role.as_str()),
-    )
+    school_path(&actor.school.slug, format_args!("/{}/sessions/{session_id}/scan", actor.role.as_str()))
 }
 
 #[derive(Template)]
@@ -165,36 +146,22 @@ async fn recent_view(
     tr: Translator,
     fmt: &SchoolFormat,
 ) -> Result<Option<RecentView>, db::Error> {
-    let scope_session = match &scope {
-        scans::RecentScope::Register(id) => Some(*id),
-        scans::RecentScope::Entrance => None,
-    };
-    let Some(recent) = scans::recent(req, scope, 20, now).await? else {
-        return Ok(None);
-    };
+    let scope_session = match &scope { scans::RecentScope::Register(id) => Some(*id), scans::RecentScope::Entrance => None };
+    let Some(recent) = scans::recent(req, scope, 20, now).await? else { return Ok(None) };
     let actor = &req.actor;
     let (class, progress) = match scope_session {
         Some(id) => {
             let (marked, total) = scans::session_progress(req, id).await?;
-            let args = Args::new()
-                .str("marked", fmt.digits(&marked.to_string()))
-                .str("total", fmt.digits(&total.to_string()));
+            let args = Args::new().str("marked", fmt.digits(&marked.to_string())).str("total", fmt.digits(&total.to_string()));
             (true, tr.t_args("scan-class-progress", &args))
         }
         None => (false, String::new()),
     };
     Ok(Some(RecentView {
-        title: tr.t(if class {
-            "scan-recent-title-class"
-        } else {
-            "scan-recent-title"
-        }),
+        title: tr.t(if class { "scan-recent-title-class" } else { "scan-recent-title" }),
         progress,
         oob: false,
-        count_text: tr.t_args(
-            "scan-recent-count",
-            &Args::new().str("count", fmt.digits(&recent.count.to_string())),
-        ),
+        count_text: tr.t_args("scan-recent-count", &Args::new().str("count", fmt.digits(&recent.count.to_string()))),
         empty: tr.t("scan-recent-empty"),
         open_label: tr.t("scan-recent-open"),
         items: recent
@@ -205,15 +172,7 @@ async fn recent_view(
                 group: i.group.clone(),
                 operator: i.operator.clone(),
                 time: fmt.time(i.at),
-                href: i
-                    .session_id
-                    .map(|id| {
-                        school_path(
-                            &actor.school.slug,
-                            format_args!("/{}/sessions/{id}/register", actor.role.as_str()),
-                        )
-                    })
-                    .unwrap_or_default(),
+                href: i.session_id.map(|id| school_path(&actor.school.slug, format_args!("/{}/sessions/{id}/register", actor.role.as_str()))).unwrap_or_default(),
             })
             .collect(),
     }))
@@ -222,18 +181,10 @@ async fn recent_view(
 /// 404 for anyone who may not scan: students, guardians and staff without authority. The same answer as a
 /// page that does not exist (FR-016).
 fn entrance_only(auth: &Auth, actor: &Actor) -> Result<(), Problem> {
-    if scans::operator_of(actor).authorised() {
-        Ok(())
-    } else {
-        Err(auth.problem(ProblemCode::NotFound))
-    }
+    if scans::operator_of(actor).authorised() { Ok(()) } else { Err(auth.problem(ProblemCode::NotFound)) }
 }
 
-async fn entrance_page(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    State(config): State<Config>,
-) -> Result<Response, Problem> {
+async fn entrance_page(auth: Auth, Extension(db): Extension<Db>, State(config): State<Config>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     entrance_only(&auth, &req.actor)?;
@@ -243,33 +194,14 @@ async fn entrance_page(
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let now = now_utc(&config);
-    let recent = recent_view(&req, scans::RecentScope::Entrance, now, tr, &fmt)
-        .await
-        .map_err(internal)?
-        .unwrap_or_else(|| RecentView {
-            title: tr.t("scan-recent-title"),
-            progress: String::new(),
-            oob: false,
-            count_text: String::new(),
-            empty: tr.t("scan-recent-empty"),
-            open_label: String::new(),
-            items: Vec::new(),
-        });
-    let root = school_path(
-        &actor.school.slug,
-        format_args!("/{}/office/scan", actor.role.as_str()),
-    );
+    let recent = recent_view(&req, scans::RecentScope::Entrance, now, tr, &fmt).await.map_err(internal)?.unwrap_or_else(|| RecentView {
+        title: tr.t("scan-recent-title"), progress: String::new(), oob: false, count_text: String::new(), empty: tr.t("scan-recent-empty"), open_label: String::new(), items: Vec::new(),
+    });
+    let root = school_path(&actor.school.slug, format_args!("/{}/office/scan", actor.role.as_str()));
     let page = ScanPage {
-        layout,
-        tr,
-        shell,
+        layout, tr, shell,
         title: tr.t("scan-entrance-title"),
-        subtitle: format!(
-            "{} · {} · {}",
-            fmt.date(fmt.local_date(now)),
-            fmt.time(now),
-            tr.t("scan-entrance-auto")
-        ),
+        subtitle: format!("{} · {} · {}", fmt.date(fmt.local_date(now)), fmt.time(now), tr.t("scan-entrance-auto")),
         no_actions: Vec::new(),
         back_href: home_path(actor),
         post_href: root.clone(),
@@ -282,49 +214,24 @@ async fn entrance_page(
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
-async fn entrance_recent(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    State(config): State<Config>,
-) -> Result<Response, Problem> {
+async fn entrance_recent(auth: Auth, Extension(db): Extension<Db>, State(config): State<Config>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     entrance_only(&auth, &req.actor)?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let recent = recent_view(
-        &req,
-        scans::RecentScope::Entrance,
-        now_utc(&config),
-        tr,
-        &fmt,
-    )
-    .await
-    .map_err(|e| auth.internal(e))?
-    .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    Ok(no_store(render(
-        StatusCode::OK,
-        &RecentFragment {
-            recent: RecentView {
-                oob: true,
-                ..recent
-            },
-        },
-        &HeaderMap::new(),
-    )?))
+    let recent = recent_view(&req, scans::RecentScope::Entrance, now_utc(&config), tr, &fmt)
+        .await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    Ok(no_store(render(StatusCode::OK, &RecentFragment { recent: RecentView { oob: true, ..recent } }, &HeaderMap::new())?))
 }
 
 fn card_text(form: &Form, auth: &Auth) -> Result<String, Problem> {
-    form.get("code")
-        .filter(|c| !c.is_empty() && c.len() <= 256)
-        .map(str::to_string)
+    form.get("code").filter(|c| !c.is_empty() && c.len() <= 256).map(str::to_string)
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))
 }
 
 fn form_id(form: &Form, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
-    form.get(key)
-        .and_then(|v| Uuid::parse_str(v).ok())
-        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))
+    form.get(key).and_then(|v| Uuid::parse_str(v).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))
 }
 
 async fn entrance_scan(
@@ -347,46 +254,29 @@ async fn entrance_scan(
     let school = req.actor.school_id;
     let secret = &services.settings.check_in_secret;
     let now_ms = (config.now_ms)();
-    let receipt = scans::entrance(
-        &req,
-        &Entrance {
-            scan_id: form_id(&form, "scan_id", &auth)?,
-            code_text: &code_text,
-            chosen,
-            student: crate::check_in::card_student(secret, school, &code_text),
-            available: !secret.is_empty(),
-            now: now_utc(&config),
-            register_id: uuid_v7(now_ms),
-            mark_id: uuid_v7(now_ms),
-            attempt_id: uuid_v7(now_ms),
-            outbox_id: uuid_v7(now_ms),
-        },
-    )
-    .await
-    .map_err(|r| match r {
+    let receipt = scans::entrance(&req, &Entrance {
+        scan_id: form_id(&form, "scan_id", &auth)?,
+        code_text: &code_text,
+        chosen,
+        student: crate::check_in::card_student(secret, school, &code_text),
+        available: !secret.is_empty(),
+        now: now_utc(&config),
+        register_id: uuid_v7(now_ms),
+        mark_id: uuid_v7(now_ms),
+        attempt_id: uuid_v7(now_ms),
+        outbox_id: uuid_v7(now_ms),
+    }).await.map_err(|r| match r {
         Refusal::ScanIdReused => auth.problem(ProblemCode::ScanIdReused),
         Refusal::Register(r) => map_register_refusal(r, &auth),
     })?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let fragment = result_fragment(
-        tr,
-        &fmt,
-        &receipt.outcome,
-        receipt.student_name.as_deref(),
-        receipt.target.as_ref(),
-        &receipt.choices,
-        false,
-    );
+    let fragment = result_fragment(tr, &fmt, &receipt.outcome, receipt.student_name.as_deref(), receipt.target.as_ref(), &receipt.choices, false);
     req.commit().await.map_err(|e| auth.internal(e))?;
     if let (Some(Extension(queue)), Some(id)) = (queue, receipt.outbox_id) {
         let _ = enqueue_events(&db, queue.as_ref(), school, &[id], now_ms).await;
     }
-    Ok(no_store(render(
-        StatusCode::OK,
-        &fragment,
-        &HeaderMap::new(),
-    )?))
+    Ok(no_store(render(StatusCode::OK, &fragment, &HeaderMap::new())?))
 }
 
 fn result_fragment(
@@ -411,13 +301,7 @@ fn result_fragment(
         _ => ("scan-result-invalid", "err", true),
     };
     let detail = target
-        .map(|t| {
-            [Some(t.group.clone()), t.room.clone()]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" · ")
-        })
+        .map(|t| [Some(t.group.clone()), t.room.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · "))
         .unwrap_or_default();
     let _ = class_scanner;
     ResultFragment {
@@ -439,11 +323,7 @@ fn result_fragment(
             })
             .collect(),
         dismiss: tr.t("scan-choice-dismiss"),
-        ready: if outcome == "accepted" {
-            tr.t("scan-next-ready")
-        } else {
-            String::new()
-        },
+        ready: if outcome == "accepted" { tr.t("scan-next-ready") } else { String::new() },
         choose_title: tr.t("scan-result-choose"),
         choose_body: tr.t("scan-choose-body"),
     }
@@ -464,27 +344,13 @@ async fn session_page(
     let actor = &req.actor;
     let internal = |e: db::Error| auth.internal(e);
     let now = now_utc(&config);
-    let scan = scans::session_scan(&req, session_id, now)
-        .await
-        .map_err(internal)?
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let scan = scans::session_scan(&req, session_id, now).await.map_err(internal)?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let title = crate::page::translator_for_actor(actor).t("scan-class-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let recent = recent_view(
-        &req,
-        scans::RecentScope::Register(session_id),
-        now,
-        tr,
-        &fmt,
-    )
-    .await
-    .map_err(internal)?
-    .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let register = school_path(
-        &actor.school.slug,
-        format_args!("/{}/sessions/{session_id}/register", actor.role.as_str()),
-    );
+    let recent = recent_view(&req, scans::RecentScope::Register(session_id), now, tr, &fmt).await.map_err(internal)?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let register = school_path(&actor.school.slug, format_args!("/{}/sessions/{session_id}/register", actor.role.as_str()));
     let when = |at| Args::new().str("time", fmt.time(at));
     let blocked = if scan.cancelled {
         tr.t("scan-class-cancelled")
@@ -497,38 +363,18 @@ async fn session_page(
     } else {
         tr.t_args("scan-class-closed", &when(scan.closes_at))
     };
-    let root = school_path(
-        &actor.school.slug,
-        format_args!("/{}/sessions/{session_id}/scan", actor.role.as_str()),
-    );
+    let root = school_path(&actor.school.slug, format_args!("/{}/sessions/{session_id}/scan", actor.role.as_str()));
     let room = scan.place.room.clone().filter(|r| !r.is_empty());
     let page = ScanPage {
-        layout,
-        tr,
-        shell,
+        layout, tr, shell,
         title: format!("{} {}", tr.t("scan-class-title"), scan.place.group),
-        subtitle: [
-            Some(fmt.date(scan.session_date)),
-            Some(format!(
-                "{} – {}",
-                fmt.time(scan.place.starts_at),
-                fmt.time(scan.place.ends_at)
-            )),
-            room,
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" · "),
+        subtitle: [Some(fmt.date(scan.session_date)), Some(format!("{} – {}", fmt.time(scan.place.starts_at), fmt.time(scan.place.ends_at))), room]
+            .into_iter().flatten().collect::<Vec<_>>().join(" · "),
         no_actions: Vec::new(),
         back_href: register.clone(),
         post_href: root.clone(),
         recent_href: format!("{root}/recent"),
-        manual_href: if blocked.is_empty() {
-            String::new()
-        } else {
-            register
-        },
+        manual_href: if blocked.is_empty() { String::new() } else { register },
         manual_label: tr.t("scan-manual-fallback"),
         blocked,
         recent,
@@ -547,26 +393,9 @@ async fn session_recent(
     let req = auth.begin(&mut conn).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let recent = recent_view(
-        &req,
-        scans::RecentScope::Register(session_id),
-        now_utc(&config),
-        tr,
-        &fmt,
-    )
-    .await
-    .map_err(|e| auth.internal(e))?
-    .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    Ok(no_store(render(
-        StatusCode::OK,
-        &RecentFragment {
-            recent: RecentView {
-                oob: true,
-                ..recent
-            },
-        },
-        &HeaderMap::new(),
-    )?))
+    let recent = recent_view(&req, scans::RecentScope::Register(session_id), now_utc(&config), tr, &fmt)
+        .await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    Ok(no_store(render(StatusCode::OK, &RecentFragment { recent: RecentView { oob: true, ..recent } }, &HeaderMap::new())?))
 }
 
 async fn session_scan(
@@ -607,36 +436,16 @@ async fn session_scan(
         Ok(receipt) => receipt,
         Err(Refusal::ScanIdReused) => return Err(auth.problem(ProblemCode::ScanIdReused)),
         // The operator lost the register (cover ended, not their class): stop the camera, show it.
-        Err(Refusal::Register(
-            db::registers::Refusal::Forbidden
-            | db::registers::Refusal::CoverAccessEnded
-            | db::registers::Refusal::NotFound,
-        )) => {
+        Err(Refusal::Register(db::registers::Refusal::Forbidden | db::registers::Refusal::CoverAccessEnded | db::registers::Refusal::NotFound)) => {
             let fragment = result_fragment(tr, &fmt, "not_authorised", None, None, &[], true);
-            return Ok(no_store(render(
-                StatusCode::OK,
-                &fragment,
-                &HeaderMap::new(),
-            )?));
+            return Ok(no_store(render(StatusCode::OK, &fragment, &HeaderMap::new())?));
         }
         Err(Refusal::Register(r)) => return Err(map_register_refusal(r, &auth)),
     };
-    let fragment = result_fragment(
-        tr,
-        &fmt,
-        &receipt.outcome,
-        receipt.student_name.as_deref(),
-        None,
-        &[],
-        true,
-    );
+    let fragment = result_fragment(tr, &fmt, &receipt.outcome, receipt.student_name.as_deref(), None, &[], true);
     req.commit().await.map_err(|e| auth.internal(e))?;
     if let (Some(Extension(queue)), Some(id)) = (queue, receipt.outbox_id) {
         let _ = enqueue_events(&db, queue.as_ref(), school, &[id], now_ms).await;
     }
-    Ok(no_store(render(
-        StatusCode::OK,
-        &fragment,
-        &HeaderMap::new(),
-    )?))
+    Ok(no_store(render(StatusCode::OK, &fragment, &HeaderMap::new())?))
 }

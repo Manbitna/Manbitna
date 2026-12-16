@@ -18,12 +18,7 @@ use uuid::Uuid;
 
 /// Whether the person has a staff stint covering `on` with a teaching assignment to the group covering
 /// `on`. Any failure is a denial.
-pub async fn reaches_group(
-    tx: &impl GenericClient,
-    person_id: Uuid,
-    group_id: Uuid,
-    on: NaiveDate,
-) -> bool {
+pub async fn reaches_group(tx: &impl GenericClient, person_id: Uuid, group_id: Uuid, on: NaiveDate) -> bool {
     let rows = tx
         .query_typed(
             "SELECT EXISTS ( \
@@ -36,19 +31,12 @@ pub async fn reaches_group(
             &[(&person_id, Type::UUID), (&group_id, Type::UUID), (&on, Type::DATE)],
         )
         .await;
-    rows.ok()
-        .and_then(|r| r.first().map(|row| row.get::<_, bool>(0)))
-        .unwrap_or(false)
+    rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
 }
 
 /// Whether the student, a 002 `enrolled` student, is on the roster on `on` of a group the person
 /// teaches on `on`. Any failure is a denial.
-pub async fn reaches_student(
-    tx: &impl GenericClient,
-    person_id: Uuid,
-    student_id: Uuid,
-    on: NaiveDate,
-) -> bool {
+pub async fn reaches_student(tx: &impl GenericClient, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
     let rows = tx
         .query_typed(
             "SELECT EXISTS ( \
@@ -64,7 +52,5 @@ pub async fn reaches_student(
             &[(&person_id, Type::UUID), (&student_id, Type::UUID), (&on, Type::DATE)],
         )
         .await;
-    rows.ok()
-        .and_then(|r| r.first().map(|row| row.get::<_, bool>(0)))
-        .unwrap_or(false)
+    rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
 }

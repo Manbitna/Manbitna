@@ -18,21 +18,19 @@ use chrono::{DateTime, Utc};
 use db::auth::{ClientKind, sign_in_code_status, verify_sign_in_code};
 use db::context::MembershipChoice;
 use domain::Role;
-use domain::auth::{
-    CODE_MAX_ATTEMPTS, CODE_RESEND_AFTER_SECONDS, CODE_VALIDITY_MINUTES, session_expires_at,
-};
+use domain::auth::{CODE_MAX_ATTEMPTS, CODE_RESEND_AFTER_SECONDS, CODE_VALIDITY_MINUTES, session_expires_at};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::Config;
 use crate::account::Session;
-use crate::api::{logo_url, palette_json, problem, read_json, reply, validation};
 use crate::auth::{Token, session_token};
 use crate::code::{code_hmac, generate_code, normalise_code, normalise_email};
 use crate::http::{Db, Problem, ProblemCode, Surface, translator_for, uuid_v7};
 use crate::mail::render_sign_in_code;
 use crate::page::display_name;
 use crate::services::Services;
+use crate::api::{reply, logo_url, palette_json, problem, read_json, validation};
 use crate::web::client_key;
 
 pub fn routes() -> Router<Config> {
@@ -43,14 +41,8 @@ pub fn routes() -> Router<Config> {
         .route("/api/v1/auth/sign-out", post(sign_out))
         .route("/api/v1/auth/sign-out-all", post(sign_out_all))
         .route("/api/v1/auth/sessions", get(list_sessions))
-        .route(
-            "/api/v1/auth/mcp-tokens",
-            get(list_mcp_tokens).post(create_mcp_token),
-        )
-        .route(
-            "/api/v1/auth/mcp-tokens/{tokenId}/revoke",
-            post(revoke_mcp_token),
-        )
+        .route("/api/v1/auth/mcp-tokens", get(list_mcp_tokens).post(create_mcp_token))
+        .route("/api/v1/auth/mcp-tokens/{tokenId}/revoke", post(revoke_mcp_token))
 }
 
 /// openapi `MembershipSummary` of a usable membership; `None` for the empty row of an account
@@ -73,14 +65,8 @@ pub fn membership_summary(m: &MembershipChoice) -> Option<Value> {
     }))
 }
 
-fn session_response(
-    token: &Token,
-    now_ms: u64,
-    rows: &[MembershipChoice],
-    invited: Option<uuid::Uuid>,
-) -> Response {
-    let now = DateTime::<Utc>::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0))
-        .unwrap_or_default();
+fn session_response(token: &Token, now_ms: u64, rows: &[MembershipChoice], invited: Option<uuid::Uuid>) -> Response {
+    let now = DateTime::<Utc>::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default();
     let mut body = json!({
         "token": token.encode(),
         "expires_at": session_expires_at(now).to_rfc3339(),
@@ -106,16 +92,9 @@ async fn code_request(
     let tr = translator_for(&headers);
     let request: CodeRequest = read_json(&headers, &body)?;
     let Some(email) = normalise_email(&request.email) else {
-        return Err(validation(
-            &headers,
-            &[("email", tr.t("validation-email-invalid"))],
-        ));
+        return Err(validation(&headers, &[("email", tr.t("validation-email-invalid"))]));
     };
-    if !services
-        .code_limiter
-        .allow(&format!("code:{}", client_key(&headers)))
-        .await
-    {
+    if !services.code_limiter.allow(&format!("code:{}", client_key(&headers))).await {
         let mut p = problem(ProblemCode::RateLimited, &headers);
         p.retry_after = Some(CODE_RESEND_AFTER_SECONDS);
         return Err(p);
@@ -123,23 +102,14 @@ async fn code_request(
     let code = generate_code();
     let hmac = code_hmac(&services.settings.otp_pepper, &email, &code);
     let send = {
-        let conn = db
-            .lease()
-            .await
-            .map_err(|_| problem(ProblemCode::Internal, &headers))?;
+        let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &headers))?;
         db::auth::request_sign_in_code(&*conn, &email, &hmac)
             .await
             .map_err(|_| problem(ProblemCode::Internal, &headers))?
     };
     let message = render_sign_in_code(
-        &email,
-        &code,
-        CODE_VALIDITY_MINUTES,
-        tr,
-        None,
-        services.settings.app_origin.base(),
-    )
-    .map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
+        &email, &code, CODE_VALIDITY_MINUTES, tr, None, services.settings.app_origin.base(),
+    ).map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
     if send {
         let mailer = services.mailer.clone();
         services
@@ -184,14 +154,7 @@ impl From<ApiClient> for ClientKind {
 }
 
 fn device(label: &str) -> Option<String> {
-    Some(
-        label
-            .chars()
-            .filter(|c| !c.is_control())
-            .take(80)
-            .collect::<String>(),
-    )
-    .filter(|l| !l.trim().is_empty())
+    Some(label.chars().filter(|c| !c.is_control()).take(80).collect::<String>()).filter(|l| !l.trim().is_empty())
 }
 
 async fn code_verify(
@@ -207,43 +170,26 @@ async fn code_verify(
         return Err(problem(ProblemCode::CodeInvalid, &headers));
     };
     let Some(code) = normalise_code(&request.code) else {
-        return Err(validation(
-            &headers,
-            &[("code", tr.t("validation-code-format"))],
-        ));
+        return Err(validation(&headers, &[("code", tr.t("validation-code-format"))]));
     };
     let hmac = code_hmac(&services.settings.otp_pepper, &email, &code);
     let token = Token::generate();
     let internal = |_| problem(ProblemCode::Internal, &headers);
     let conn = db.lease().await.map_err(internal)?;
-    let rows = verify_sign_in_code(
-        &*conn,
-        &email,
-        &hmac,
-        &token.hash(),
-        request.client.into(),
-        device(&request.device_label).as_deref(),
-    )
-    .await
-    .map_err(internal)?;
+    let rows = verify_sign_in_code(&*conn, &email, &hmac, &token.hash(), request.client.into(), device(&request.device_label).as_deref())
+        .await
+        .map_err(internal)?;
     if !rows.is_empty() {
         return Ok(session_response(&token, (config.now_ms)(), &rows, None));
     }
     // Why not: only an address that has a code says more than "wrong code", so an unknown address
     // and a wrong code look the same.
-    let mut p = match sign_in_code_status(&*conn, &email)
-        .await
-        .map_err(internal)?
-    {
-        Some(s) if s.attempts >= i16::from(CODE_MAX_ATTEMPTS) => {
-            problem(ProblemCode::CodeLocked, &headers)
-        }
+    let mut p = match sign_in_code_status(&*conn, &email).await.map_err(internal)? {
+        Some(s) if s.attempts >= i16::from(CODE_MAX_ATTEMPTS) => problem(ProblemCode::CodeLocked, &headers),
         Some(s) if s.expired && !s.consumed => problem(ProblemCode::CodeExpired, &headers),
         Some(s) if !s.consumed => {
             let mut p = problem(ProblemCode::CodeInvalid, &headers);
-            p.attempts_left = Some(
-                u32::try_from(i64::from(CODE_MAX_ATTEMPTS) - i64::from(s.attempts)).unwrap_or(0),
-            );
+            p.attempts_left = Some(u32::try_from(i64::from(CODE_MAX_ATTEMPTS) - i64::from(s.attempts)).unwrap_or(0));
             p
         }
         _ => problem(ProblemCode::CodeInvalid, &headers),
@@ -294,27 +240,17 @@ async fn accept(
     let invited = rows.iter().find_map(|row| {
         (row.school_slug.as_deref() == Some(preview.school_slug.as_str())
             && row.role.as_deref() == Some(preview.role.as_str()))
-        .then_some(row.membership_id)
-        .flatten()
+            .then_some(row.membership_id)
+            .flatten()
     });
-    Ok(session_response(
-        &session,
-        (config.now_ms)(),
-        &rows,
-        invited,
-    ))
+    Ok(session_response(&session, (config.now_ms)(), &rows, invited))
 }
 
 /// openapi `SessionList` (FR-010a): the live sessions of the caller's account only. The database
 /// function returns neither a token nor its hash, and nothing here adds one.
-async fn list_sessions(
-    session: Session,
-    Extension(db): Extension<Db>,
-) -> Result<Response, Problem> {
+async fn list_sessions(session: Session, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let sessions = db::account::my_sessions(&*conn, &session.token.hash())
-        .await
-        .map_err(|e| session.internal(e))?;
+    let sessions = db::account::my_sessions(&*conn, &session.token.hash()).await.map_err(|e| session.internal(e))?;
     if sessions.is_empty() {
         return Err(session.problem(ProblemCode::Unauthenticated));
     }
@@ -322,10 +258,7 @@ async fn list_sessions(
         .iter()
         .map(|s| {
             let device_label = if s.client == "web" {
-                Some(crate::web::browser_label(
-                    s.device_label.as_deref().unwrap_or_default(),
-                ))
-                .filter(|l| l != "web")
+                Some(crate::web::browser_label(s.device_label.as_deref().unwrap_or_default())).filter(|l| l != "web")
             } else {
                 s.device_label.clone()
             };
@@ -347,10 +280,7 @@ async fn list_sessions(
 
 async fn sign_out(parts: Parts, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     if let Some(token) = session_token(&parts, Surface::Api) {
-        let conn = db
-            .lease()
-            .await
-            .map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
+        let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
         db::auth::sign_out(&*conn, &token.hash())
             .await
             .map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
@@ -369,33 +299,24 @@ async fn sign_out_all(
     };
     let hash = token.hash();
     let mut conn = db.lease().await.map_err(internal)?;
-    let memberships = db::context::my_memberships(&*conn, &hash)
-        .await
-        .map_err(internal)?;
+    let memberships = db::context::my_memberships(&*conn, &hash).await.map_err(internal)?;
     if memberships.is_empty() {
         return Err(problem(ProblemCode::Unauthenticated, &parts.headers));
     }
     match memberships.iter().find_map(|m| m.membership_id) {
         Some(membership_id) => {
             // In the school of a membership, so that the function can audit it.
-            let request = db::context::begin_request(
-                &mut conn,
-                &hash,
-                membership_id,
-                uuid_v7((config.now_ms)()),
-            )
-            .await
-            .map_err(internal)?
-            .ok_or_else(|| problem(ProblemCode::Unauthenticated, &parts.headers))?;
+            let request = db::context::begin_request(&mut conn, &hash, membership_id, uuid_v7((config.now_ms)()))
+                .await
+                .map_err(internal)?
+                .ok_or_else(|| problem(ProblemCode::Unauthenticated, &parts.headers))?;
             db::auth::revoke_sessions(&request.tx, request.actor.account_id, "sign out all")
                 .await
                 .map_err(internal)?;
             request.commit().await.map_err(internal)?;
         }
         None => {
-            db::auth::sign_out_all(&*conn, &hash)
-                .await
-                .map_err(internal)?;
+            db::auth::sign_out_all(&*conn, &hash).await.map_err(internal)?;
         }
     }
     Ok(StatusCode::NO_CONTENT.into_response())
@@ -499,8 +420,7 @@ async fn create_mcp_token(
         request_id,
     )
     .await
-    .map_err(|e| session.internal(e))?
-    else {
+    .map_err(|e| session.internal(e))? else {
         return Err(session.problem(ProblemCode::Forbidden));
     };
 

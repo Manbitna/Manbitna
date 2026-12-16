@@ -16,27 +16,15 @@ use crate::groups::{self, GroupRow, RosterEntry};
 
 /// Points lost per unexcused day.
 pub async fn deduction(tx: &impl GenericClient) -> Result<u32> {
-    let rows = tx
-        .query_typed(
-            "SELECT deduction::int FROM progress_settings ORDER BY position DESC LIMIT 1",
-            &[],
-        )
-        .await?;
-    Ok(rows
-        .first()
-        .map(|r| r.try_get(0))
-        .transpose()?
-        .map_or(DEFAULT_DEDUCTION, number))
+    let rows = tx.query_typed("SELECT deduction::int FROM progress_settings ORDER BY position DESC LIMIT 1", &[]).await?;
+    Ok(rows.first().map(|r| r.try_get(0)).transpose()?.map_or(DEFAULT_DEDUCTION, number))
 }
 
 /// Changes the deduction and audits it (FR-025). Nothing recorded moves.
 pub async fn set_deduction(req: &Request<'_>, id: Uuid, new: u32) -> Result<()> {
     // Two changes at once would both audit the same old value.
     req.tx
-        .query_typed(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6291))",
-            &[(&req.actor.school_id, Type::UUID)],
-        )
+        .query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6291))", &[(&req.actor.school_id, Type::UUID)])
         .await?;
     let old = deduction(&req.tx).await?;
     if old == new {
@@ -49,12 +37,8 @@ pub async fn set_deduction(req: &Request<'_>, id: Uuid, new: u32) -> Result<()> 
             &[(&req.actor.school_id, Type::UUID), (&id, Type::UUID), (&points, Type::INT2), (&req.actor.membership_id, Type::UUID)],
         )
         .await?;
-    let event = AuditEvent::new(
-        actions::SETTINGS_CHANGED,
-        "progress_settings",
-        req.actor.school_id,
-    )
-    .change("absence_deduction", json!(old), json!(new));
+    let event = AuditEvent::new(actions::SETTINGS_CHANGED, "progress_settings", req.actor.school_id)
+        .change("absence_deduction", json!(old), json!(new));
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(())
 }
@@ -76,24 +60,11 @@ pub async fn note(tx: &impl GenericClient, student: Uuid, terms: &[Uuid]) -> Res
             &[(&student, Type::UUID), (&terms, Type::UUID_ARRAY)],
         )
         .await?;
-    rows.first()
-        .map(|r| {
-            Ok(Note {
-                feedback: r.try_get(0)?,
-                home_activity: r.try_get(1)?,
-            })
-        })
-        .transpose()
+    rows.first().map(|r| Ok(Note { feedback: r.try_get(0)?, home_activity: r.try_get(1)? })).transpose()
 }
 
 /// Writes a note; it replaces the shown one and the earlier one stays. `note` is already validated.
-pub async fn write_note(
-    req: &Request<'_>,
-    id: Uuid,
-    student: Uuid,
-    term: Uuid,
-    note: &Note,
-) -> Result<()> {
+pub async fn write_note(req: &Request<'_>, id: Uuid, student: Uuid, term: Uuid, note: &Note) -> Result<()> {
     req.tx
         .execute_typed(
             "INSERT INTO progress_notes (school_id, id, student_id, term_id, feedback, home_activity, actor_membership_id) \
@@ -114,24 +85,14 @@ pub async fn write_note(
 
 /// What a report or the roster computes its results from: the pupils' lessons, their missed days and
 /// homework of `[from, to)` and the school's deduction, sent together in one round trip.
-pub async fn results_of(
-    tx: &impl GenericClient,
-    students: &[Uuid],
-    from: NaiveDate,
-    to: NaiveDate,
-) -> Result<Records> {
+pub async fn results_of(tx: &impl GenericClient, students: &[Uuid], from: NaiveDate, to: NaiveDate) -> Result<Records> {
     let (lessons, days, homework, deduction) = tokio::try_join!(
         lessons_of(tx, students),
         absences_of(tx, students, from, to),
         homework_of(tx, students, from, to),
         deduction(tx)
     )?;
-    Ok(Records {
-        lessons,
-        days,
-        homework,
-        deduction,
-    })
+    Ok(Records { lessons, days, homework, deduction })
 }
 
 pub struct Records {
@@ -145,12 +106,7 @@ pub struct Records {
 }
 
 /// A group and its pupils on `on`, sent together; `None` for no such group of this school.
-pub async fn group_roster(
-    tx: &impl GenericClient,
-    group: Uuid,
-    on: NaiveDate,
-) -> Result<Option<(GroupRow, Vec<RosterEntry>)>> {
-    let (row, pupils) =
-        tokio::try_join!(groups::get(tx, group, on), groups::roster(tx, group, on))?;
+pub async fn group_roster(tx: &impl GenericClient, group: Uuid, on: NaiveDate) -> Result<Option<(GroupRow, Vec<RosterEntry>)>> {
+    let (row, pupils) = tokio::try_join!(groups::get(tx, group, on), groups::roster(tx, group, on))?;
     Ok(row.map(|row| (row, pupils)))
 }

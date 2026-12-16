@@ -34,9 +34,7 @@ impl Mode {
     }
 
     pub fn parse(text: &str) -> Option<Mode> {
-        [Mode::Daily, Mode::PerSession]
-            .into_iter()
-            .find(|m| m.as_str() == text)
+        [Mode::Daily, Mode::PerSession].into_iter().find(|m| m.as_str() == text)
     }
 
     /// The scope of the registers the mode expects.
@@ -64,9 +62,7 @@ impl Scope {
     }
 
     pub fn parse(text: &str) -> Option<Scope> {
-        [Scope::Session, Scope::Day]
-            .into_iter()
-            .find(|s| s.as_str() == text)
+        [Scope::Session, Scope::Day].into_iter().find(|s| s.as_str() == text)
     }
 }
 
@@ -94,10 +90,7 @@ impl SessionStatus {
 
     /// Whether a session in this status needs a register: not a cancelled or withdrawn one.
     pub fn expects_register(self) -> bool {
-        matches!(
-            self,
-            SessionStatus::Scheduled | SessionStatus::Changed | SessionStatus::Taught
-        )
+        matches!(self, SessionStatus::Scheduled | SessionStatus::Changed | SessionStatus::Taught)
     }
 }
 
@@ -152,9 +145,7 @@ pub fn local_instant(date: NaiveDate, time: NaiveTime, timezone: Tz) -> DateTime
     let local = match timezone.from_local_datetime(&naive) {
         LocalResult::Single(t) => Some(t),
         LocalResult::Ambiguous(first, _) => Some(first),
-        LocalResult::None => timezone
-            .from_local_datetime(&(naive + Duration::hours(1)))
-            .earliest(),
+        LocalResult::None => timezone.from_local_datetime(&(naive + Duration::hours(1))).earliest(),
     };
     local.map_or_else(|| Utc.from_utc_datetime(&naive), |t| t.with_timezone(&Utc))
 }
@@ -187,10 +178,7 @@ pub fn expected_registers(
     existing: &[ExistingRegister],
     rules: &DueRules,
 ) -> Vec<Expected> {
-    let eligible: Vec<&Candidate> = candidates
-        .iter()
-        .filter(|c| c.status.expects_register() && c.has_enrolled_pupil)
-        .collect();
+    let eligible: Vec<&Candidate> = candidates.iter().filter(|c| c.status.expects_register() && c.has_enrolled_pupil).collect();
     let row = |session_id: Uuid| existing.iter().find(|r| r.session_id == session_id);
     let mut expected = Vec::new();
     for c in &eligible {
@@ -198,9 +186,7 @@ pub fn expected_registers(
         let keep = match mode {
             Mode::PerSession => true,
             Mode::Daily => {
-                let anchor = existing.iter().find(|r| {
-                    r.group_id == c.group_id && r.date == c.date && r.scope == Scope::Day
-                });
+                let anchor = existing.iter().find(|r| r.group_id == c.group_id && r.date == c.date && r.scope == Scope::Day);
                 match anchor {
                     Some(anchor) => anchor.session_id == c.session_id,
                     None => {
@@ -223,13 +209,7 @@ pub fn expected_registers(
             },
             |r| r.due_at,
         );
-        expected.push(Expected {
-            session_id: c.session_id,
-            group_id: c.group_id,
-            date: c.date,
-            scope: mode.scope(),
-            due_at,
-        });
+        expected.push(Expected { session_id: c.session_id, group_id: c.group_id, date: c.date, scope: mode.scope(), due_at });
     }
     expected.sort_by_key(|e| (e.date, e.session_id));
     expected

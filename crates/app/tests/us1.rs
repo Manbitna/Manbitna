@@ -6,17 +6,12 @@
 
 use std::sync::Arc;
 
-use access_tests::TestDb;
 use access_tests::seed::{self, ids};
+use access_tests::TestDb;
 use app::auth::Token;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
-use app::mail::{
-    DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota,
-    render_invitation,
-};
-use app::services::{
-    Inline, MemoryLogoStore, MemoryRateLimiter, RateLimiter, Services, Settings, Unlimited,
-};
+use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
+use app::services::{Inline, MemoryLogoStore, MemoryRateLimiter, RateLimiter, Services, Settings, Unlimited};
 use app::{Config, router_for_origin, school_host::WebOrigin};
 use axum::Router;
 use axum::body::Body;
@@ -49,18 +44,11 @@ impl Source for TestSource {
 struct InlineQueue(DevMailer);
 
 impl EmailQueue for InlineQueue {
-    fn enqueue<'a>(
-        &'a self,
-        m: &'a QueuedInvitation,
-        _delay: u32,
-    ) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn enqueue<'a>(&'a self, m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async move {
             let email = render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string()))
                 .map_err(|e| QueueError(e.to_string()))?;
-            self.0
-                .send(&email)
-                .await
-                .map_err(|e| QueueError(e.to_string()))
+            self.0.send(&email).await.map_err(|e| QueueError(e.to_string()))
         })
     }
 }
@@ -87,11 +75,7 @@ async fn site_at(code_limiter: Arc<dyn RateLimiter>, origin: WebOrigin) -> Optio
     let logos = Arc::new(MemoryLogoStore::default());
     let app = router_for_origin(Config::default(), &origin);
     let services = Services {
-        settings: Settings {
-            app_origin: origin,
-            otp_pepper: "test-pepper".into(),
-            check_in_secret: "fictional-check-in-secret".into(),
-        },
+        settings: Settings { app_origin: origin, otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
@@ -103,12 +87,7 @@ async fn site_at(code_limiter: Arc<dyn RateLimiter>, origin: WebOrigin) -> Optio
     let app = app
         .layer(axum::Extension(Db::new(TestSource(db.clone()))))
         .layer(axum::Extension(services));
-    Some(Site {
-        app,
-        mailer,
-        logos,
-        db,
-    })
+    Some(Site { app, mailer, logos, db })
 }
 
 struct Reply {
@@ -119,22 +98,14 @@ struct Reply {
 
 impl Reply {
     fn header(&self, name: &str) -> String {
-        self.headers
-            .get(name)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default()
-            .to_string()
+        self.headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string()
     }
     fn json(&self) -> Value {
         serde_json::from_str(&self.body).unwrap_or_else(|_| panic!("not JSON: {}", self.body))
     }
     /// The `name=value` pair of a `Set-Cookie` header.
     fn cookie(&self) -> String {
-        self.header("set-cookie")
-            .split(';')
-            .next()
-            .unwrap_or_default()
-            .to_string()
+        self.header("set-cookie").split(';').next().unwrap_or_default().to_string()
     }
 }
 
@@ -166,15 +137,11 @@ impl Site {
         if !cookie.is_empty() {
             b = b.header("cookie", cookie);
         }
-        self.send(b.body(Body::from(body.to_string())).unwrap())
-            .await
+        self.send(b.body(Body::from(body.to_string())).unwrap()).await
     }
 
     async fn api(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Reply {
-        let mut b = Request::builder()
-            .method(method)
-            .uri(uri)
-            .header("content-type", "application/json");
+        let mut b = Request::builder().method(method).uri(uri).header("content-type", "application/json");
         if !token.is_empty() {
             b = b.header("authorization", format!("Bearer {token}"));
         }
@@ -204,13 +171,7 @@ impl Site {
 
     /// The six-digit code in the last email to `to`.
     fn last_code(&self, to: &str) -> String {
-        let mail = self
-            .mailer
-            .outbox()
-            .into_iter()
-            .rev()
-            .find(|e| e.to == to)
-            .expect("a code email");
+        let mail = self.mailer.outbox().into_iter().rev().find(|e| e.to == to).expect("a code email");
         let text = mail.text;
         let digits: Vec<char> = text.chars().collect();
         (0..digits.len().saturating_sub(5))
@@ -221,18 +182,9 @@ impl Site {
 
     /// The invitation token in the last invitation email to `to`.
     fn last_link_token(&self, to: &str) -> String {
-        let mail = self
-            .mailer
-            .outbox()
-            .into_iter()
-            .rev()
-            .find(|e| e.to == to)
-            .expect("an invitation email");
+        let mail = self.mailer.outbox().into_iter().rev().find(|e| e.to == to).expect("an invitation email");
         let at = mail.text.find("/i/").expect("a link") + 3;
-        mail.text[at..]
-            .chars()
-            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
-            .collect()
+        mail.text[at..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect()
     }
 }
 
@@ -243,36 +195,19 @@ fn enc(s: &str) -> String {
 #[cfg(not(feature = "demo"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn school_install_requires_a_valid_host_and_never_uses_a_supplied_school() {
-    let Some(site) = site_at(
-        Arc::new(Unlimited),
-        WebOrigin::production("https://manbitna.com", true).unwrap(),
-    )
-    .await
-    else {
-        return;
-    };
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
     for path in ["/school.webmanifest", "/school-touch.png"] {
         for host in ["manbitna.com", "unknown.manbitna.com", "a.b.manbitna.com"] {
-            assert_eq!(
-                site.get(&format!("https://{host}{path}"), "").await.status,
-                StatusCode::NOT_FOUND
-            );
+            assert_eq!(site.get(&format!("https://{host}{path}"), "").await.status, StatusCode::NOT_FOUND);
         }
         let url = format!("https://sidr.manbitna.com{path}");
-        let forged = Request::get(&url)
-            .header("host", "nour.manbitna.com")
-            .body(Body::empty())
-            .unwrap();
+        let forged = Request::get(&url).header("host", "nour.manbitna.com").body(Body::empty()).unwrap();
         assert_eq!(site.send(forged).await.status, StatusCode::NOT_FOUND);
         assert!(site.form(&url, "", "").await.status.is_client_error());
-        let read = site
-            .get(&format!("{url}?slug=nour&key=private&return=/i/secret"), "")
-            .await;
+        let read = site.get(&format!("{url}?slug=nour&key=private&return=/i/secret"), "").await;
         assert!(read.cookie().is_empty() && read.header("access-control-allow-origin").is_empty());
         assert_eq!(read.header("cache-control"), "no-store");
-        let head = site
-            .send(Request::head(&url).body(Body::empty()).unwrap())
-            .await;
+        let head = site.send(Request::head(&url).body(Body::empty()).unwrap()).await;
         assert!(head.body.is_empty());
         assert_eq!(head.status, read.status);
         assert_eq!(head.header("content-type"), read.header("content-type"));
@@ -300,88 +235,32 @@ async fn school_install_requires_a_valid_host_and_never_uses_a_supplied_school()
             }
         }
     }
-    site.db
-        .owner
-        .execute(
-            "UPDATE schools SET status='closed' WHERE id=$1",
-            &[&ids::SIDR],
-        )
-        .await
-        .unwrap();
+    site.db.owner.execute("UPDATE schools SET status='closed' WHERE id=$1", &[&ids::SIDR]).await.unwrap();
     for path in ["/school.webmanifest", "/school-touch.png"] {
-        assert_eq!(
-            site.get(&format!("https://sidr.manbitna.com{path}"), "")
-                .await
-                .status,
-            StatusCode::NOT_FOUND
-        );
+        assert_eq!(site.get(&format!("https://sidr.manbitna.com{path}"), "").await.status, StatusCode::NOT_FOUND);
     }
-    assert_eq!(
-        site.get("https://nour.manbitna.com/school.webmanifest", "")
-            .await
-            .json()["name"],
-        "مدرسة النور"
-    );
+    assert_eq!(site.get("https://nour.manbitna.com/school.webmanifest", "").await.json()["name"], "مدرسة النور");
 }
 
 #[cfg(not(feature = "demo"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn school_install_tracks_current_public_artwork_without_changing_the_launch() {
     use app::services::LogoStore as _;
-    let Some(site) = site_at(
-        Arc::new(Unlimited),
-        WebOrigin::production("https://manbitna.com", true).unwrap(),
-    )
-    .await
-    else {
-        return;
-    };
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
     let sidr = "https://sidr.manbitna.com/school.webmanifest";
     let nour = "https://nour.manbitna.com/school.webmanifest";
     let original = site.get(nour, "").await.json();
     let key = format!("{}-0000000000000001.png", ids::SIDR);
-    site.db
-        .owner
-        .execute(
-            "UPDATE schools SET logo_object_key=$2 WHERE id=$1",
-            &[&ids::SIDR, &key],
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        site.get(sidr, "").await.json()["icons"]
-            .as_array()
-            .unwrap()
-            .len(),
-        2
-    );
-    site.logos
-        .put(
-            &key,
-            include_bytes!("../../../static/icon-512.png").to_vec(),
-            "image/png",
-        )
-        .await
-        .unwrap();
+    site.db.owner.execute("UPDATE schools SET logo_object_key=$2 WHERE id=$1", &[&ids::SIDR, &key]).await.unwrap();
+    assert_eq!(site.get(sidr, "").await.json()["icons"].as_array().unwrap().len(), 2);
+    site.logos.put(&key, include_bytes!("../../../static/icon-512.png").to_vec(), "image/png").await.unwrap();
     let member = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let branded = site.get(sidr, &member).await.json();
     assert_eq!(branded, site.get(sidr, "").await.json());
     assert_eq!(branded["icons"][2]["src"], format!("/logos/{key}"));
-    assert_eq!(
-        site.get("https://sidr.manbitna.com/school-touch.png", "")
-            .await
-            .header("location"),
-        format!("/logos/{key}")
-    );
+    assert_eq!(site.get("https://sidr.manbitna.com/school-touch.png", "").await.header("location"), format!("/logos/{key}"));
     assert_eq!(original, site.get(nour, "").await.json());
-    site.db
-        .owner
-        .execute(
-            "UPDATE schools SET palette_id='nour', logo_object_key=NULL WHERE id=$1",
-            &[&ids::SIDR],
-        )
-        .await
-        .unwrap();
+    site.db.owner.execute("UPDATE schools SET palette_id='nour', logo_object_key=NULL WHERE id=$1", &[&ids::SIDR]).await.unwrap();
     let updated = site.get(sidr, "").await.json();
     assert_eq!(updated["icons"], original["icons"]);
     assert_eq!(updated["id"], branded["id"]);
@@ -393,140 +272,63 @@ async fn school_install_tracks_current_public_artwork_without_changing_the_launc
 #[cfg(not(feature = "demo"))]
 #[tokio::test]
 async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school() {
-    let Some(site) = site_at(
-        Arc::new(Unlimited),
-        WebOrigin::production("https://manbitna.com", true).unwrap(),
-    )
-    .await
-    else {
-        return;
-    };
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
     let sidr = "https://sidr.manbitna.com";
     let nour = "https://nour.manbitna.com";
     assert_eq!(site.get(sidr, "").await.header("location"), "/sign-in");
-    assert_eq!(
-        site.get("https://unassigned.manbitna.com/", "")
-            .await
-            .status,
-        StatusCode::NOT_FOUND
-    );
+    assert_eq!(site.get("https://unassigned.manbitna.com/", "").await.status, StatusCode::NOT_FOUND);
     for path in ["/ops/", "/api/v1/me", "/s/nour/teacher/"] {
-        assert_eq!(
-            site.get(&format!("{sidr}{path}"), "").await.status,
-            StatusCode::NOT_FOUND
-        );
+        assert_eq!(site.get(&format!("{sidr}{path}"), "").await.status, StatusCode::NOT_FOUND);
     }
 
     let email = enc(seed::YUSUF_EMAIL); // Administrator in Sidr, teacher in Nour.
-    site.form(
-        "https://manbitna.com/sign-in",
-        "",
-        &format!("email={email}"),
-    )
-    .await;
+    site.form("https://manbitna.com/sign-in", "", &format!("email={email}")).await;
     let generic = site.mailer.outbox().pop().unwrap();
-    assert!(
-        generic
-            .html
-            .contains("https://manbitna.com/brand/mark-ink.png")
-    );
+    assert!(generic.html.contains("https://manbitna.com/brand/mark-ink.png"));
     assert!(!generic.html.contains("مدرسة السدر") && !generic.html.contains("مدرسة النور"));
     let mut cookies = Vec::new();
     for (host, home) in [(sidr, "/administrator/"), (nour, "/teacher/")] {
-        assert_eq!(
-            site.get(&format!("{host}{home}"), "")
-                .await
-                .header("location"),
-            "/sign-in"
-        );
-        site.form(&format!("{host}/sign-in"), "", &format!("email={email}"))
-            .await;
+        assert_eq!(site.get(&format!("{host}{home}"), "").await.header("location"), "/sign-in");
+        site.form(&format!("{host}/sign-in"), "", &format!("email={email}")).await;
         let mail = site.mailer.outbox().pop().unwrap();
         let (palette, name, other) = if host == sidr {
             ("sidr", "مدرسة السدر", "مدرسة النور")
-        } else {
-            ("nour", "مدرسة النور", "مدرسة السدر")
-        };
+        } else { ("nour", "مدرسة النور", "مدرسة السدر") };
         assert!(mail.html.contains(name) && mail.text.contains(name));
         assert!(!mail.html.contains(other) && !mail.text.contains(other));
-        assert!(
-            mail.html
-                .contains(&format!("https://manbitna.com/brand/mark-{palette}.png"))
-        );
+        assert!(mail.html.contains(&format!("https://manbitna.com/brand/mark-{palette}.png")));
         let code = site.last_code(seed::YUSUF_EMAIL);
-        let signed = site
-            .form(
-                &format!("{host}/sign-in/code"),
-                "",
-                &format!("email={email}&code={code}"),
-            )
-            .await;
+        let signed = site.form(&format!("{host}/sign-in/code"), "", &format!("email={email}&code={code}")).await;
         assert_eq!(signed.header("location"), home);
-        assert!(
-            !signed
-                .header("set-cookie")
-                .to_ascii_lowercase()
-                .contains("domain=")
-        );
+        assert!(!signed.header("set-cookie").to_ascii_lowercase().contains("domain="));
         let cookie = signed.cookie();
         let landing = site.get(host, &cookie).await.header("location");
-        let landing = if landing == "/choose" {
-            site.get(&format!("{host}/choose"), &cookie)
-                .await
-                .header("location")
-        } else {
-            landing
-        };
+        let landing = if landing == "/choose" { site.get(&format!("{host}/choose"), &cookie).await.header("location") } else { landing };
         assert_eq!(landing, home);
         let page = site.get(&format!("{host}{home}"), &cookie).await;
         assert_eq!(page.status, StatusCode::OK);
-        let rail = page
-            .body
-            .split_once("class=\"app-rail\"")
-            .unwrap()
-            .1
-            .split_once("</aside>")
-            .unwrap()
-            .0;
+        let rail = page.body.split_once("class=\"app-rail\"").unwrap().1.split_once("</aside>").unwrap().0;
         assert_eq!(rail.matches(r#"href="/account#school-install""#).count(), 1);
-        assert!(
-            rail.find("data-install-rail").unwrap() < rail.find("class=\"rail-person\"").unwrap()
-        );
-        for html in [
-            &page.body,
-            &site.get(&format!("{host}/account"), &cookie).await.body,
-        ] {
+        assert!(rail.find("data-install-rail").unwrap() < rail.find("class=\"rail-person\"").unwrap());
+        for html in [&page.body, &site.get(&format!("{host}/account"), &cookie).await.body] {
             assert_eq!(html.matches("rel=\"manifest\"").count(), 1);
-            assert!(
-                html.contains("href=\"/school.webmanifest\"")
-                    && html.contains("href=\"/school-touch.png\"")
-            );
+            assert!(html.contains("href=\"/school.webmanifest\"") && html.contains("href=\"/school-touch.png\""));
             assert!(html.contains("data-school-install") && html.contains("/js/install.js"));
             assert_eq!(html.matches(r#"id="school-install""#).count(), 1);
         }
         if host == sidr {
-            assert!(page.body.contains(
-                r#"href="https://nour.manbitna.com/teacher/" target="_blank" rel="noopener""#
-            ));
+            assert!(page.body.contains(r#"href="https://nour.manbitna.com/teacher/" target="_blank" rel="noopener""#));
             assert!(page.body.contains(r#"href="/administrator/office/today""#));
-            let today = site
-                .get(&format!("{sidr}/administrator/office/today"), &cookie)
-                .await;
+            let today = site.get(&format!("{sidr}/administrator/office/today"), &cookie).await;
             assert_eq!(today.status, StatusCode::OK);
             assert!(today.body.contains("data-install-rail"));
             assert!(!today.body.contains("/js/install.js"));
-            assert!(
-                today
-                    .body
-                    .contains(r#"href="/administrator/office/today" aria-current="page""#)
-            );
+            assert!(today.body.contains(r#"href="/administrator/office/today" aria-current="page""#));
             assert!(!today.body.contains("/s/sidr/"));
         }
         cookies.push(cookie);
     }
-    let foreign = site
-        .get(&format!("{sidr}/s/nour/teacher/"), &cookies[0])
-        .await;
+    let foreign = site.get(&format!("{sidr}/s/nour/teacher/"), &cookies[0]).await;
     assert_eq!(foreign.status, StatusCode::NOT_FOUND);
     assert!(!foreign.body.contains("مدرسة النور"));
     let foreign_role = site.get(&format!("{sidr}/teacher/"), &cookies[0]).await;
@@ -536,68 +338,36 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
     let bookmark = site.get(&legacy, &cookies[0]).await;
     assert_eq!(bookmark.status, StatusCode::PERMANENT_REDIRECT);
     assert_eq!(bookmark.header("location"), target);
-    let head = site
-        .send(Request::head(legacy.as_str()).body(Body::empty()).unwrap())
-        .await;
+    let head = site.send(Request::head(legacy.as_str()).body(Body::empty()).unwrap()).await;
     assert_eq!(head.status, StatusCode::PERMANENT_REDIRECT);
     assert_eq!(head.header("location"), target);
     assert_eq!(
-        site.get(&format!("{sidr}/s/sidr/administrator?notice=saved"), "")
-            .await
-            .header("location"),
+        site.get(&format!("{sidr}/s/sidr/administrator?notice=saved"), "").await.header("location"),
         "/administrator/?notice=saved"
     );
-    assert_eq!(
-        site.get(&format!("{sidr}/s/sidr"), "")
-            .await
-            .header("location"),
-        "/"
-    );
-    let api = site
-        .api(
-            Method::GET,
-            &format!(
-                "https://manbitna.com/api/v1/m/{}/context",
-                ids::MEMBERSHIP_NOUR_YUSUF
-            ),
-            cookies[1].strip_prefix("__Host-mb_session=").unwrap(),
-            None,
-        )
-        .await;
+    assert_eq!(site.get(&format!("{sidr}/s/sidr"), "").await.header("location"), "/");
+    let api = site.api(
+        Method::GET,
+        &format!("https://manbitna.com/api/v1/m/{}/context", ids::MEMBERSHIP_NOUR_YUSUF),
+        cookies[1].strip_prefix("__Host-mb_session=").unwrap(),
+        None,
+    ).await;
     assert_eq!(api.status, StatusCode::OK);
     assert_eq!(api.json()["office_web_url"], format!("{nour}/teacher/"));
     let amina = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let roles = site.get(&format!("{sidr}/choose"), &amina).await;
     assert_eq!(roles.status, StatusCode::OK);
-    assert!(
-        roles.body.contains(r#"href="/teacher/""#) && roles.body.contains(r#"href="/guardian/""#)
-    );
+    assert!(roles.body.contains(r#"href="/teacher/""#) && roles.body.contains(r#"href="/guardian/""#));
     let sibling_post = Request::post(format!("{nour}/account/sign-out"))
-        .header("host", "nour.manbitna.com")
-        .header("origin", sidr)
-        .header("cookie", &cookies[1])
-        .body(Body::empty())
-        .unwrap();
+        .header("host", "nour.manbitna.com").header("origin", sidr).header("cookie", &cookies[1])
+        .body(Body::empty()).unwrap();
     assert_eq!(site.send(sibling_post).await.status, StatusCode::FORBIDDEN);
-    site.form(&format!("{sidr}/account/sign-out"), &cookies[0], "")
-        .await;
+    site.form(&format!("{sidr}/account/sign-out"), &cookies[0], "").await;
     // A stale cookie goes through the chooser, which re-checks the session.
-    assert_eq!(
-        site.get(&format!("{sidr}/choose"), &cookies[0])
-            .await
-            .header("location"),
-        "/sign-in"
-    );
-    assert_eq!(
-        site.get(&format!("{nour}/teacher/"), &cookies[1])
-            .await
-            .status,
-        StatusCode::OK
-    );
+    assert_eq!(site.get(&format!("{sidr}/choose"), &cookies[0]).await.header("location"), "/sign-in");
+    assert_eq!(site.get(&format!("{nour}/teacher/"), &cookies[1]).await.status, StatusCode::OK);
     let apex = site.cookie_for(ids::MEMBERSHIP_NOUR_YUSUF).await;
-    let generic = site
-        .get("https://manbitna.com/s/nour/teacher/", &apex)
-        .await;
+    let generic = site.get("https://manbitna.com/s/nour/teacher/", &apex).await;
     assert_eq!(generic.status, StatusCode::OK);
     assert!(!generic.body.contains("data-install-rail"));
 }
@@ -605,14 +375,7 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
 #[cfg(not(feature = "demo"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn school_install_rechecks_access_when_launching_or_switching_roles() {
-    let Some(site) = site_at(
-        Arc::new(Unlimited),
-        WebOrigin::production("https://manbitna.com", true).unwrap(),
-    )
-    .await
-    else {
-        return;
-    };
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
     let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let teacher = "https://sidr.manbitna.com/teacher/";
     assert_eq!(site.get(teacher, &cookie).await.status, StatusCode::OK);
@@ -620,59 +383,17 @@ async fn school_install_rechecks_access_when_launching_or_switching_roles() {
         "UPDATE memberships SET status='ended', ends_on=current_date, ended_reason='test' WHERE id=$1",
         &[&ids::MEMBERSHIP_SIDR_AMINA_TEACHER],
     ).await.unwrap();
-    assert_eq!(
-        site.get(teacher, &cookie).await.status,
-        StatusCode::FORBIDDEN
-    );
-    assert_eq!(
-        site.get("https://sidr.manbitna.com/choose", &cookie)
-            .await
-            .header("location"),
-        "/guardian/"
-    );
-    site.db
-        .owner
-        .execute(
-            "UPDATE auth_sessions SET expires_at=now()-interval '1 minute'",
-            &[],
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        site.get("https://sidr.manbitna.com/choose", &cookie)
-            .await
-            .header("location"),
-        "/sign-in"
-    );
-    site.db
-        .owner
-        .execute(
-            "UPDATE schools SET status='suspended' WHERE id=$1",
-            &[&ids::SIDR],
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        site.get("https://sidr.manbitna.com/school.webmanifest", "")
-            .await
-            .json()["name"],
-        "مدرسة السدر"
-    );
+    assert_eq!(site.get(teacher, &cookie).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.get("https://sidr.manbitna.com/choose", &cookie).await.header("location"), "/guardian/");
+    site.db.owner.execute("UPDATE auth_sessions SET expires_at=now()-interval '1 minute'", &[]).await.unwrap();
+    assert_eq!(site.get("https://sidr.manbitna.com/choose", &cookie).await.header("location"), "/sign-in");
+    site.db.owner.execute("UPDATE schools SET status='suspended' WHERE id=$1", &[&ids::SIDR]).await.unwrap();
+    assert_eq!(site.get("https://sidr.manbitna.com/school.webmanifest", "").await.json()["name"], "مدرسة السدر");
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     // Suspension keeps the ordinary web policy. Installation cannot grant a new role.
-    let standard = site
-        .get("https://manbitna.com/s/sidr/director/", &director)
-        .await;
-    assert_eq!(
-        site.get("https://sidr.manbitna.com/director/", &director)
-            .await
-            .status,
-        standard.status
-    );
-    assert_eq!(
-        site.get(teacher, &director).await.status,
-        StatusCode::FORBIDDEN
-    );
+    let standard = site.get("https://manbitna.com/s/sidr/director/", &director).await;
+    assert_eq!(site.get("https://sidr.manbitna.com/director/", &director).await.status, standard.status);
+    assert_eq!(site.get(teacher, &director).await.status, StatusCode::FORBIDDEN);
 }
 
 // Playwright runs against localhost, where real production school hosts are disabled.
@@ -680,12 +401,9 @@ async fn school_install_rechecks_access_when_launching_or_switching_roles() {
 fn render_school_install_fixture() {
     use askama::Template;
     #[derive(Template)]
-    #[template(
-        source = r#"{% import "components/install.html" as install %}
+    #[template(source = r#"{% import "components/install.html" as install %}
         {% if home %}{{ install::rail(tr.t("school-install-action")) }}{% endif %}
-        {{ install::offer(tr, school, home, stores) }}"#,
-        ext = "html"
-    )]
+        {{ install::offer(tr, school, home, stores) }}"#, ext = "html")]
     struct Offer {
         tr: i18n::Translator,
         school: &'static str,
@@ -700,41 +418,18 @@ fn render_school_install_fixture() {
         for home in [true, false] {
             let page = if home { "home" } else { "account" };
             for (suffix, google_play, iphone) in [
-                ("", false, false),
-                ("-android", true, false),
-                ("-iphone", false, true),
-                ("-both", true, true),
+                ("", false, false), ("-android", true, false), ("-iphone", false, true), ("-both", true, true),
             ] {
                 let stores = app::layout::StoreListings {
                     google_play,
                     apple_id: std::num::NonZeroU64::new(if iphone { 123456789 } else { 0 }),
                 };
-                let html = Offer {
-                    tr,
-                    school: "مدرسة السدر A & B",
-                    home,
-                    stores,
-                }
-                .render()
-                .unwrap();
-                assert!(
-                    html.contains("A &#38; B") || html.contains("A &amp; B"),
-                    "{html}"
-                );
+                let html = Offer { tr, school: "مدرسة السدر A & B", home, stores }.render().unwrap();
+                assert!(html.contains("A &#38; B") || html.contains("A &amp; B"), "{html}");
                 assert!(!html.contains("school-install-title"));
-                assert_eq!(
-                    html.contains("https://play.google.com/store/apps/details?id=com.manbitna.app"),
-                    google_play
-                );
-                assert_eq!(
-                    html.contains("https://apps.apple.com/app/id123456789"),
-                    iphone
-                );
-                std::fs::write(
-                    dir.join(format!("{}-{page}{suffix}.html", lang.code())),
-                    html,
-                )
-                .unwrap();
+                assert_eq!(html.contains("https://play.google.com/store/apps/details?id=com.manbitna.app"), google_play);
+                assert_eq!(html.contains("https://apps.apple.com/app/id123456789"), iphone);
+                std::fs::write(dir.join(format!("{}-{page}{suffix}.html", lang.code())), html).unwrap();
             }
         }
     }
@@ -744,14 +439,7 @@ fn render_school_install_fixture() {
 #[tokio::test]
 async fn wrong_school_host_cannot_consume_an_invitation_or_sign_in_a_nonmember() {
     use app::services::LogoStore as _;
-    let Some(site) = site_at(
-        Arc::new(Unlimited),
-        WebOrigin::production("https://manbitna.com", true).unwrap(),
-    )
-    .await
-    else {
-        return;
-    };
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
     let token = seed::ids::INVITATION_TOKEN_SIDR;
     let wrong = format!("https://nour.manbitna.com/i/{token}");
     let preview = site.get(&wrong, "").await;
@@ -759,82 +447,29 @@ async fn wrong_school_host_cannot_consume_an_invitation_or_sign_in_a_nonmember()
     assert!(!preview.body.contains("سلمى قاسم"));
     assert_eq!(site.form(&wrong, "", "").await.status, StatusCode::GONE);
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let revoke = format!(
-        "https://nour.manbitna.com/s/sidr/director/admin/invitations/{}/revoke",
-        ids::INVITATION_SIDR
-    );
-    assert_eq!(
-        site.form(&revoke, &director, "reason=wrong+school")
-            .await
-            .status,
-        StatusCode::NOT_FOUND
-    );
-    let short_revoke = format!(
-        "https://nour.manbitna.com/director/admin/invitations/{}/revoke",
-        ids::INVITATION_SIDR
-    );
-    assert_eq!(
-        site.form(&short_revoke, &director, "reason=wrong+school")
-            .await
-            .status,
-        StatusCode::FORBIDDEN
-    );
-    assert_eq!(
-        site.get(&format!("https://manbitna.com/i/{token}"), "")
-            .await
-            .status,
-        StatusCode::OK
-    );
+    let revoke = format!("https://nour.manbitna.com/s/sidr/director/admin/invitations/{}/revoke", ids::INVITATION_SIDR);
+    assert_eq!(site.form(&revoke, &director, "reason=wrong+school").await.status, StatusCode::NOT_FOUND);
+    let short_revoke = format!("https://nour.manbitna.com/director/admin/invitations/{}/revoke", ids::INVITATION_SIDR);
+    assert_eq!(site.form(&short_revoke, &director, "reason=wrong+school").await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.get(&format!("https://manbitna.com/i/{token}"), "").await.status, StatusCode::OK);
     let logo = format!("{}-0000000000000001.png", ids::SIDR);
     site.logos.put(&logo, vec![1], "image/png").await.unwrap();
-    assert_eq!(
-        site.get(&format!("https://sidr.manbitna.com/logos/{logo}"), "")
-            .await
-            .status,
-        StatusCode::OK
-    );
-    assert_eq!(
-        site.get(&format!("https://nour.manbitna.com/logos/{logo}"), "")
-            .await
-            .status,
-        StatusCode::NOT_FOUND
-    );
-    let resend = format!(
-        "https://sidr.manbitna.com/s/sidr/director/admin/invitations/{}/resend",
-        ids::INVITATION_SIDR
-    );
-    assert_eq!(
-        site.form(&resend, &director, "").await.status,
-        StatusCode::SEE_OTHER
-    );
+    assert_eq!(site.get(&format!("https://sidr.manbitna.com/logos/{logo}"), "").await.status, StatusCode::OK);
+    assert_eq!(site.get(&format!("https://nour.manbitna.com/logos/{logo}"), "").await.status, StatusCode::NOT_FOUND);
+    let resend = format!("https://sidr.manbitna.com/s/sidr/director/admin/invitations/{}/resend", ids::INVITATION_SIDR);
+    assert_eq!(site.form(&resend, &director, "").await.status, StatusCode::SEE_OTHER);
     let mail = site.mailer.outbox().pop().unwrap();
     let new_token = site.last_link_token(&mail.to);
     let url = format!("https://sidr.manbitna.com/i/{new_token}");
     assert!(mail.text.contains(&url) && mail.html.contains(&url));
-    assert_eq!(
-        site.form(&url, "", "").await.header("location"),
-        "/teacher/"
-    );
+    assert_eq!(site.form(&url, "", "").await.header("location"), "/teacher/");
     let email = enc(seed::SIDR_DIRECTOR_EMAIL);
-    site.form(
-        "https://nour.manbitna.com/sign-in",
-        "",
-        &format!("email={email}"),
-    )
-    .await;
+    site.form("https://nour.manbitna.com/sign-in", "", &format!("email={email}")).await;
     let mail = site.mailer.outbox().pop().unwrap();
-    assert!(
-        mail.html.contains("مدرسة النور") && !mail.html.contains("مدرسة السدر"),
-        "the requested host, not the recipient's only membership, determines branding"
-    );
+    assert!(mail.html.contains("مدرسة النور") && !mail.html.contains("مدرسة السدر"),
+        "the requested host, not the recipient's only membership, determines branding");
     let code = site.last_code(seed::SIDR_DIRECTOR_EMAIL);
-    let denied = site
-        .form(
-            "https://nour.manbitna.com/sign-in/code",
-            "",
-            &format!("email={email}&code={code}"),
-        )
-        .await;
+    let denied = site.form("https://nour.manbitna.com/sign-in/code", "", &format!("email={email}&code={code}")).await;
     assert_eq!(denied.status, StatusCode::FORBIDDEN);
     assert!(denied.header("set-cookie").is_empty());
 }
@@ -844,43 +479,20 @@ async fn wrong_school_host_cannot_consume_an_invitation_or_sign_in_a_nonmember()
 async fn school_notice_locator_only_opens_on_the_recipients_school_host() {
     use access_tests::{inbox as fixtures, seed::students::ids::MEMBERSHIP_SIDR_FATIMA};
     use domain::inbox::{Flags, Selection};
-    let Some(site) = site_at(
-        Arc::new(Unlimited),
-        WebOrigin::production("https://manbitna.com", true).unwrap(),
-    )
-    .await
-    else {
-        return;
-    };
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
     fixtures::verify_sidr_guardians(&site.db).await;
     let mut conn = site.db.app().await;
-    let req = site
-        .db
-        .act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR)
-        .await;
+    let req = site.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let notice = fixtures::publish(&req, Selection::AllGuardians, Flags::default()).await;
     req.commit().await.unwrap();
     let recipient = fixtures::notice_recipient(&site.db, notice.id, MEMBERSHIP_SIDR_FATIMA).await;
     let link = app::inbox::delivery::locator(MEMBERSHIP_SIDR_FATIMA, recipient);
     let cookie = site.cookie_for(MEMBERSHIP_SIDR_FATIMA).await;
-    let wrong = site
-        .get(
-            &format!("https://nour.manbitna.com/inbox/open/{link}"),
-            &cookie,
-        )
-        .await;
+    let wrong = site.get(&format!("https://nour.manbitna.com/inbox/open/{link}"), &cookie).await;
     assert_eq!(wrong.status, StatusCode::NOT_FOUND);
     assert!(wrong.header("location").is_empty());
-    let right = site
-        .get(
-            &format!("https://sidr.manbitna.com/inbox/open/{link}"),
-            &cookie,
-        )
-        .await;
-    assert_eq!(
-        right.header("location"),
-        format!("/guardian/inbox/notices/{}", notice.id)
-    );
+    let right = site.get(&format!("https://sidr.manbitna.com/inbox/open/{link}"), &cookie).await;
+    assert_eq!(right.header("location"), format!("/guardian/inbox/notices/{}", notice.id));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -893,42 +505,27 @@ async fn family_home_distinguishes_no_class_unpublished_and_hidden_attendance() 
     let url = "/s/sidr/guardian/";
     let rest = site.get(url, &cookie).await;
     assert_eq!(rest.status, StatusCode::OK);
-    assert!(
-        rest.body.contains("لا توجد حصص اليوم."),
-        "a day without a scheduled class"
-    );
+    assert!(rest.body.contains("لا توجد حصص اليوم."), "a day without a scheduled class");
     site.db.owner.execute(
         "INSERT INTO sessions(id,school_id,group_id,session_date,start_time,end_time,status,source) \
          VALUES(app.uuid_v7(),$1,$2,(now() AT TIME ZONE 'Africa/Algiers')::date,'08:00','09:00','scheduled','one_off')",
         &[&ids::SIDR, &seed::scheduling::groups::ids::SIDR_SECOND_B],
     ).await.unwrap();
     let scheduled = site.get(url, &cookie).await;
-    assert!(
-        scheduled.body.contains("لم يُنشر حضور اليوم بعد")
-            && !scheduled.body.contains("لا توجد حصص اليوم.")
-    );
+    assert!(scheduled.body.contains("لم يُنشر حضور اليوم بعد") && !scheduled.body.contains("لا توجد حصص اليوم."));
     site.db.owner.execute(
         "UPDATE guardian_links SET receives_attendance=false WHERE guardian_id=$1 AND student_id=$2",
         &[&seed::students::ids::GUARDIAN_AMINA, &seed::students::ids::STUDENT_SALMA],
     ).await.unwrap();
     let hidden = site.get(url, &cookie).await;
     assert!(!hidden.body.contains("data-testid=\"today-status\""));
-    assert!(
-        hidden.body.contains("سلمى بوزيد"),
-        "other authorized information remains"
-    );
+    assert!(hidden.body.contains("سلمى بوزيد"), "other authorized information remains");
 }
 
 /// T083: code requests are limited per client address, before the database is asked, on web and API.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn code_requests_are_limited_per_client_address() {
-    let Some(site) = site_with(Arc::new(MemoryRateLimiter::new(
-        2,
-        60_000,
-        Config::default().now_ms,
-    )))
-    .await
-    else {
+    let Some(site) = site_with(Arc::new(MemoryRateLimiter::new(2, 60_000, Config::default().now_ms))).await else {
         return;
     };
     let from = |ip: &str, email: &str| {
@@ -946,30 +543,17 @@ async fn code_requests_are_limited_per_client_address() {
         assert_eq!(r.status, StatusCode::SEE_OTHER);
     }
     let refused = site.send(from("203.0.113.7", "nobody@example.test")).await;
-    assert_eq!(
-        refused.status,
-        StatusCode::TOO_MANY_REQUESTS,
-        "the third request of one client is refused"
-    );
-    assert!(
-        !refused.header("retry-after").is_empty(),
-        "with a Retry-After"
-    );
+    assert_eq!(refused.status, StatusCode::TOO_MANY_REQUESTS, "the third request of one client is refused");
+    assert!(!refused.header("retry-after").is_empty(), "with a Retry-After");
     let other = site.send(from("203.0.113.8", "nobody@example.test")).await;
-    assert_eq!(
-        other.status,
-        StatusCode::SEE_OTHER,
-        "another client is not affected"
-    );
+    assert_eq!(other.status, StatusCode::SEE_OTHER, "another client is not affected");
     // The API shares the limiter (the same key for the same client).
     let api = Request::builder()
         .method(Method::POST)
         .uri("/api/v1/auth/code/request")
         .header("content-type", "application/json")
         .header("cf-connecting-ip", "203.0.113.7")
-        .body(Body::from(
-            json!({"email": "nobody@example.test"}).to_string(),
-        ))
+        .body(Body::from(json!({"email": "nobody@example.test"}).to_string()))
         .unwrap();
     assert_eq!(site.send(api).await.status, StatusCode::TOO_MANY_REQUESTS);
 }
@@ -977,96 +561,33 @@ async fn code_requests_are_limited_per_client_address() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_answer_to_a_code_request_is_the_same_for_known_and_unknown_addresses() {
     let Some(site) = site().await else { return };
-    let known = site
-        .form("/sign-in", "", &format!("email={}", enc(seed::AMINA_EMAIL)))
-        .await;
-    let unknown = site
-        .form(
-            "/sign-in",
-            "",
-            &format!("email={}", enc("nobody@example.test")),
-        )
-        .await;
-    assert_eq!(
-        (known.status, unknown.status),
-        (StatusCode::SEE_OTHER, StatusCode::SEE_OTHER)
-    );
+    let known = site.form("/sign-in", "", &format!("email={}", enc(seed::AMINA_EMAIL))).await;
+    let unknown = site.form("/sign-in", "", &format!("email={}", enc("nobody@example.test"))).await;
+    assert_eq!((known.status, unknown.status), (StatusCode::SEE_OTHER, StatusCode::SEE_OTHER));
     assert_eq!(known.body, unknown.body);
     assert_eq!(
-        known
-            .header("location")
-            .replace(&enc(seed::AMINA_EMAIL), "E"),
-        unknown
-            .header("location")
-            .replace(&enc("nobody@example.test"), "E")
+        known.header("location").replace(&enc(seed::AMINA_EMAIL), "E"),
+        unknown.header("location").replace(&enc("nobody@example.test"), "E")
     );
     let sent: Vec<String> = site.mailer.outbox().into_iter().map(|m| m.to).collect();
-    assert_eq!(
-        sent,
-        [seed::AMINA_EMAIL],
-        "only the known address got a code"
-    );
+    assert_eq!(sent, [seed::AMINA_EMAIL], "only the known address got a code");
 
-    let known = site
-        .form(
-            "/sign-in",
-            "",
-            &format!("email={}&resend=1", enc(seed::AMINA_EMAIL)),
-        )
-        .await;
-    let unknown = site
-        .form(
-            "/sign-in",
-            "",
-            &format!("email={}&resend=1", enc("nobody@example.test")),
-        )
-        .await;
+    let known = site.form("/sign-in", "", &format!("email={}&resend=1", enc(seed::AMINA_EMAIL))).await;
+    let unknown = site.form("/sign-in", "", &format!("email={}&resend=1", enc("nobody@example.test"))).await;
     for (r, email) in [(known, seed::AMINA_EMAIL), (unknown, "nobody@example.test")] {
         assert_eq!(r.status, StatusCode::SEE_OTHER);
-        assert!(
-            r.header("location")
-                .starts_with(&format!("/sign-in/code?email={}&resent=", enc(email)))
-        );
+        assert!(r.header("location").starts_with(&format!("/sign-in/code?email={}&resent=", enc(email))));
         let code = site.get(&r.header("location"), "").await;
         assert!(code.body.contains("أحدث رمز") && code.body.contains("data-resend-wait"));
     }
-    assert_eq!(
-        site.mailer
-            .outbox()
-            .iter()
-            .filter(|m| m.to == seed::AMINA_EMAIL)
-            .count(),
-        2
-    );
-    let elapsed = site
-        .get("/sign-in/code?email=nobody%40example.test&resent=1", "")
-        .await;
-    assert!(
-        !elapsed.body.contains("data-resend-wait"),
-        "refreshing an old page must not restart its cooldown"
-    );
+    assert_eq!(site.mailer.outbox().iter().filter(|m| m.to == seed::AMINA_EMAIL).count(), 2);
+    let elapsed = site.get("/sign-in/code?email=nobody%40example.test&resent=1", "").await;
+    assert!(!elapsed.body.contains("data-resend-wait"), "refreshing an old page must not restart its cooldown");
 
     // The same on the API: 202 and the same body.
-    let a = site
-        .api(
-            Method::POST,
-            "/api/v1/auth/code/request",
-            "",
-            Some(json!({"email": seed::YUSUF_EMAIL})),
-        )
-        .await;
-    let b = site
-        .api(
-            Method::POST,
-            "/api/v1/auth/code/request",
-            "",
-            Some(json!({"email": "nobody@example.test"})),
-        )
-        .await;
-    assert_eq!(
-        (a.status, b.status),
-        (StatusCode::ACCEPTED, StatusCode::ACCEPTED)
-    );
+    let a = site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": seed::YUSUF_EMAIL}))).await;
+    let b = site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": "nobody@example.test"}))).await;
+    assert_eq!((a.status, b.status), (StatusCode::ACCEPTED, StatusCode::ACCEPTED));
     assert_eq!(a.body, b.body);
     assert_eq!(a.json()["resend_after_seconds"], 60);
 }
@@ -1075,9 +596,7 @@ async fn the_answer_to_a_code_request_is_the_same_for_known_and_unknown_addresse
 async fn a_code_signs_a_director_in_to_their_home_and_works_once() {
     let Some(site) = site().await else { return };
     let email = seed::SIDR_DIRECTOR_EMAIL;
-    let r = site
-        .form("/sign-in", "", &format!("email={}", enc(email)))
-        .await;
+    let r = site.form("/sign-in", "", &format!("email={}", enc(email))).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER);
     // The code page asks for the code, in Arabic.
     let page = site.get(&r.header("location"), "").await;
@@ -1086,46 +605,22 @@ async fn a_code_signs_a_director_in_to_their_home_and_works_once() {
 
     let code = site.last_code(email);
     // Arabic-Indic digits are accepted.
-    let arabic: String = code
-        .chars()
-        .map(|c| char::from_u32(0x0660 + c.to_digit(10).unwrap()).unwrap())
-        .collect();
-    let ok = site
-        .form(
-            "/sign-in/code",
-            "",
-            &format!("email={}&code={}", enc(email), enc(&arabic)),
-        )
-        .await;
+    let arabic: String = code.chars().map(|c| char::from_u32(0x0660 + c.to_digit(10).unwrap()).unwrap()).collect();
+    let ok = site.form("/sign-in/code", "", &format!("email={}&code={}", enc(email), enc(&arabic))).await;
     assert_eq!(ok.status, StatusCode::SEE_OTHER);
     assert_eq!(ok.header("location"), "/s/sidr/director/");
     let set = ok.header("set-cookie");
-    assert!(
-        set.starts_with("__Host-mb_session=") && set.contains("HttpOnly") && set.contains("Secure")
-    );
+    assert!(set.starts_with("__Host-mb_session=") && set.contains("HttpOnly") && set.contains("Secure"));
 
     let home = site.get("/s/sidr/director/", &ok.cookie()).await;
     assert_eq!(home.status, StatusCode::OK);
-    assert!(
-        home.body.contains("مدرسة السدر"),
-        "the header shows the school"
-    );
+    assert!(home.body.contains("مدرسة السدر"), "the header shows the school");
     assert!(home.body.contains("المدير"), "and the active role");
-    assert!(
-        home.body.contains(r#"data-block="decisions""#)
-            && home.body.contains(r#"data-block="timeline""#),
-        "012 home blocks"
-    );
+    assert!(home.body.contains(r#"data-block="decisions""#) && home.body.contains(r#"data-block="timeline""#), "012 home blocks");
     assert!(home.body.contains(r#"data-palette="sidr""#));
     assert_eq!(home.header("cache-control"), "no-store");
 
-    let again = site
-        .form(
-            "/sign-in/code",
-            "",
-            &format!("email={}&code={}", enc(email), enc(&code)),
-        )
-        .await;
+    let again = site.form("/sign-in/code", "", &format!("email={}&code={}", enc(email), enc(&code))).await;
     assert_eq!(again.status, StatusCode::BAD_REQUEST, "single use");
     assert!(again.body.contains("الرمز غير صحيح"));
 }
@@ -1134,60 +629,27 @@ async fn a_code_signs_a_director_in_to_their_home_and_works_once() {
 async fn five_wrong_codes_lock_the_code_and_unknown_addresses_look_the_same_as_a_wrong_code() {
     let Some(site) = site().await else { return };
     let email = seed::AMINA_EMAIL;
-    site.form("/sign-in", "", &format!("email={}", enc(email)))
-        .await;
+    site.form("/sign-in", "", &format!("email={}", enc(email))).await;
     let code = site.last_code(email);
     let wrong = if code == "000000" { "111111" } else { "000000" };
     for tried in 1..=5 {
-        let r = site
-            .form(
-                "/sign-in/code",
-                "",
-                &format!("email={}&code={wrong}", enc(email)),
-            )
-            .await;
+        let r = site.form("/sign-in/code", "", &format!("email={}&code={wrong}", enc(email))).await;
         if tried < 5 {
             assert_eq!(r.status, StatusCode::BAD_REQUEST);
         } else {
-            assert_eq!(
-                r.status,
-                StatusCode::GONE,
-                "the fifth wrong attempt locks the code"
-            );
+            assert_eq!(r.status, StatusCode::GONE, "the fifth wrong attempt locks the code");
         }
     }
-    let locked = site
-        .form(
-            "/sign-in/code",
-            "",
-            &format!("email={}&code={}", enc(email), code),
-        )
-        .await;
-    assert_eq!(
-        locked.status,
-        StatusCode::GONE,
-        "even the right code is refused"
-    );
+    let locked = site.form("/sign-in/code", "", &format!("email={}&code={}", enc(email), code)).await;
+    assert_eq!(locked.status, StatusCode::GONE, "even the right code is refused");
     assert!(locked.body.contains("disabled"), "the field is disabled");
 
     // An unknown address: a generic invalid code, never locked or expired.
-    let r = site
-        .form(
-            "/sign-in/code",
-            "",
-            &format!("email={}&code=123456", enc("nobody@example.test")),
-        )
-        .await;
+    let r = site.form("/sign-in/code", "", &format!("email={}&code=123456", enc("nobody@example.test"))).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
     assert!(r.body.contains("الرمز غير صحيح") && !r.body.contains("بقيت"));
     // A malformed code is a field error before the database.
-    let r = site
-        .form(
-            "/sign-in/code",
-            "",
-            &format!("email={}&code=12", enc(email)),
-        )
-        .await;
+    let r = site.form("/sign-in/code", "", &format!("email={}&code=12", enc(email))).await;
     assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
@@ -1195,182 +657,67 @@ async fn five_wrong_codes_lock_the_code_and_unknown_addresses_look_the_same_as_a
 async fn the_api_signs_in_returns_the_context_and_signs_out() {
     let Some(site) = site().await else { return };
     let email = seed::SIDR_DIRECTOR_EMAIL;
-    site.api(
-        Method::POST,
-        "/api/v1/auth/code/request",
-        "",
-        Some(json!({"email": email})),
-    )
-    .await;
+    site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": email}))).await;
     let code = site.last_code(email);
 
-    let wrong = site
-        .api(
-            Method::POST,
-            "/api/v1/auth/code/verify",
-            "",
-            Some(json!({"email": email, "code": "000000", "device_label": "Pixel"})),
-        )
-        .await;
+    let wrong = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(json!({"email": email, "code": "000000", "device_label": "Pixel"}))).await;
     assert_eq!(wrong.status, StatusCode::BAD_REQUEST);
     assert_eq!(wrong.json()["code"], "code_invalid");
     assert_eq!(wrong.json()["attempts_left"], 4);
     assert_eq!(wrong.header("content-type"), "application/problem+json");
 
-    let ok = site
-        .api(
-            Method::POST,
-            "/api/v1/auth/code/verify",
-            "",
-            Some(json!({"email": email, "code": code, "device_label": "Pixel"})),
-        )
-        .await;
+    let ok = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(json!({"email": email, "code": code, "device_label": "Pixel"}))).await;
     assert_eq!(ok.status, StatusCode::OK);
     let session = ok.json();
     let token = session["token"].as_str().unwrap().to_string();
     assert_eq!(token.len(), 43);
-    let membership = session["memberships"][0]["membership_id"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let membership = session["memberships"][0]["membership_id"].as_str().unwrap().to_string();
     assert_eq!(session["memberships"][0]["role"], "director");
     assert_eq!(session["memberships"][0]["school"]["palette"]["id"], "sidr");
 
-    let context = site
-        .api(
-            Method::GET,
-            &format!("/api/v1/m/{membership}/context"),
-            &token,
-            None,
-        )
-        .await;
+    let context = site.api(Method::GET, &format!("/api/v1/m/{membership}/context"), &token, None).await;
     assert_eq!(context.status, StatusCode::OK);
     let c = context.json();
     assert_eq!(c["school"]["slug"], "sidr");
     assert_eq!(c["settings"]["weekend_days"], json!([5, 6]));
     assert_eq!(c["settings"]["digit_system"], "latn");
-    assert!(
-        c["permissions"]
-            .as_array()
-            .unwrap()
-            .contains(&json!("manage_roles"))
-    );
-    assert_eq!(
-        c["office_web_url"],
-        "http://localhost:8787/s/sidr/director/"
-    );
+    assert!(c["permissions"].as_array().unwrap().contains(&json!("manage_roles")));
+    assert_eq!(c["office_web_url"], "http://localhost:8787/s/sidr/director/");
     // 012 R18: the form of address is left out until set.
     assert_eq!(c["person"], json!({}));
 
-    let home = site
-        .api(
-            Method::GET,
-            &format!("/api/v1/m/{membership}/home"),
-            &token,
-            None,
-        )
-        .await
-        .json();
+    let home = site.api(Method::GET, &format!("/api/v1/m/{membership}/home"), &token, None).await.json();
     assert_eq!(home["role"], "director");
-    let ids: Vec<&str> = home["sections"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|s| s["id"].as_str().unwrap())
-        .collect();
-    assert_eq!(
-        ids,
-        [
-            "todays_groups",
-            "uncovered_sessions",
-            "missing_registers",
-            "notices",
-            "balances"
-        ]
-    );
+    let ids: Vec<&str> = home["sections"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["todays_groups", "uncovered_sessions", "missing_registers", "notices", "balances"]);
     assert_eq!(home["sections"][0]["items"], json!([]));
-    assert_eq!(
-        home["sections"][0]["empty_state"]["key"],
-        "empty-todays-groups"
-    );
+    assert_eq!(home["sections"][0]["empty_state"]["key"], "empty-todays-groups");
 
     // Another membership of another account is refused; no token is 401.
-    let other = site
-        .api(
-            Method::GET,
-            &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_NOUR_DIRECTOR),
-            &token,
-            None,
-        )
-        .await;
+    let other = site.api(Method::GET, &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_NOUR_DIRECTOR), &token, None).await;
     assert_eq!(other.status, StatusCode::FORBIDDEN);
-    let none = site
-        .api(
-            Method::GET,
-            &format!("/api/v1/m/{membership}/home"),
-            "",
-            None,
-        )
-        .await;
+    let none = site.api(Method::GET, &format!("/api/v1/m/{membership}/home"), "", None).await;
     assert_eq!(none.status, StatusCode::UNAUTHORIZED);
 
     // Sign-out ends this session only.
     let second = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    assert_eq!(
-        site.api(Method::POST, "/api/v1/auth/sign-out", &token, None)
-            .await
-            .status,
-        StatusCode::NO_CONTENT
-    );
-    let gone = site
-        .api(
-            Method::GET,
-            &format!("/api/v1/m/{membership}/home"),
-            &token,
-            None,
-        )
-        .await;
+    assert_eq!(site.api(Method::POST, "/api/v1/auth/sign-out", &token, None).await.status, StatusCode::NO_CONTENT);
+    let gone = site.api(Method::GET, &format!("/api/v1/m/{membership}/home"), &token, None).await;
     assert_eq!(gone.status, StatusCode::UNAUTHORIZED);
-    let alive = site
-        .api(
-            Method::GET,
-            &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_SIDR_DIRECTOR),
-            &second,
-            None,
-        )
-        .await;
-    assert_eq!(
-        alive.status,
-        StatusCode::OK,
-        "the other device stays signed in"
-    );
+    let alive = site.api(Method::GET, &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_SIDR_DIRECTOR), &second, None).await;
+    assert_eq!(alive.status, StatusCode::OK, "the other device stays signed in");
 
     // Sign-out-all ends every session, and is audited.
     let third = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    assert_eq!(
-        site.api(Method::POST, "/api/v1/auth/sign-out-all", &third, None)
-            .await
-            .status,
-        StatusCode::NO_CONTENT
-    );
+    assert_eq!(site.api(Method::POST, "/api/v1/auth/sign-out-all", &third, None).await.status, StatusCode::NO_CONTENT);
     for t in [&second, &third] {
-        let r = site
-            .api(
-                Method::GET,
-                &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_SIDR_DIRECTOR),
-                t,
-                None,
-            )
-            .await;
+        let r = site.api(Method::GET, &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_SIDR_DIRECTOR), t, None).await;
         assert_eq!(r.status, StatusCode::UNAUTHORIZED);
     }
     let audited: i64 = site
         .db
         .owner
-        .query_one(
-            "SELECT count(*) FROM audit_events WHERE action = 'sessions.revoked'",
-            &[],
-        )
+        .query_one("SELECT count(*) FROM audit_events WHERE action = 'sessions.revoked'", &[])
         .await
         .unwrap()
         .get(0);
@@ -1386,88 +733,38 @@ async fn the_api_stores_the_client_kind_of_the_session() {
         let site = &site;
         async move {
             let hash = Token::parse(&token).unwrap().hash().to_vec();
-            let row = site
-                .db
-                .owner
-                .query_one(
-                    "SELECT client::text FROM auth_sessions WHERE token_hash = $1",
-                    &[&hash],
-                )
-                .await
-                .unwrap();
+            let row = site.db.owner.query_one("SELECT client::text FROM auth_sessions WHERE token_hash = $1", &[&hash]).await.unwrap();
             row.get::<_, String>(0)
         }
     };
-    for (client, expected) in [
-        (Some("ios"), "ios"),
-        (Some("android"), "android"),
-        (None, "android"),
-    ] {
-        site.api(
-            Method::POST,
-            "/api/v1/auth/code/request",
-            "",
-            Some(json!({"email": email})),
-        )
-        .await;
-        let mut body =
-            json!({"email": email, "code": site.last_code(email), "device_label": "Phone"});
+    for (client, expected) in [(Some("ios"), "ios"), (Some("android"), "android"), (None, "android")] {
+        site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": email}))).await;
+        let mut body = json!({"email": email, "code": site.last_code(email), "device_label": "Phone"});
         if let Some(client) = client {
             body["client"] = json!(client);
         }
-        let ok = site
-            .api(Method::POST, "/api/v1/auth/code/verify", "", Some(body))
-            .await;
+        let ok = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(body)).await;
         assert_eq!(ok.status, StatusCode::OK, "{client:?}: {}", ok.body);
         let token = ok.json()["token"].as_str().unwrap().to_string();
         assert_eq!(stored(token.clone()).await, expected, "{client:?}");
-        let label = site
-            .get("/account", &format!("__Host-mb_session={token}"))
-            .await
-            .body;
+        let label = site.get("/account", &format!("__Host-mb_session={token}")).await.body;
         // The page lists every session of the account, so earlier iterations stay listed.
-        assert!(
-            label.contains(if expected == "ios" {
-                "تطبيق آيفون"
-            } else {
-                "تطبيق أندرويد"
-            }),
-            "{client:?}"
-        );
+        assert!(label.contains(if expected == "ios" { "تطبيق آيفون" } else { "تطبيق أندرويد" }), "{client:?}");
         if client == Some("ios") {
-            assert!(
-                !label.contains("تطبيق أندرويد"),
-                "the first session is not an Android one"
-            );
+            assert!(!label.contains("تطبيق أندرويد"), "the first session is not an Android one");
         }
     }
     // Only the two apps are clients of the API; the web is not chosen by the caller.
-    site.api(
-        Method::POST,
-        "/api/v1/auth/code/request",
-        "",
-        Some(json!({"email": email})),
-    )
-    .await;
+    site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": email}))).await;
     let code = site.last_code(email);
-    let refused = site
-        .api(
-            Method::POST,
-            "/api/v1/auth/code/verify",
-            "",
-            Some(json!({"email": email, "code": code, "device_label": "Phone", "client": "web"})),
-        )
-        .await;
+    let refused = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(json!({"email": email, "code": code, "device_label": "Phone", "client": "web"}))).await;
     assert!(refused.status.is_client_error(), "{}", refused.status);
 
     let salma = site
         .api(Method::POST, "/api/v1/auth/invitations/accept", "", Some(json!({"token": seed::ids::INVITATION_TOKEN_SIDR, "device_label": "iPhone", "client": "ios"})))
         .await;
     assert_eq!(salma.status, StatusCode::OK, "{}", salma.body);
-    assert_eq!(
-        stored(salma.json()["token"].as_str().unwrap().to_string()).await,
-        "ios"
-    );
+    assert_eq!(stored(salma.json()["token"].as_str().unwrap().to_string()).await, "ios");
 }
 
 /// 001 FR-010a, 015 FR-016: the API lists the caller's own live sessions, this one first, with the
@@ -1478,83 +775,33 @@ async fn the_api_lists_only_the_callers_own_live_sessions() {
     let email = seed::SIDR_DIRECTOR_EMAIL;
     let other = site.token_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await;
     let earlier = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    site.api(
-        Method::POST,
-        "/api/v1/auth/code/request",
-        "",
-        Some(json!({"email": email})),
-    )
-    .await;
+    site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": email}))).await;
     let body = json!({"email": email, "code": site.last_code(email), "device_label": "iPhone de Salma", "client": "ios"});
-    let ok = site
-        .api(Method::POST, "/api/v1/auth/code/verify", "", Some(body))
-        .await;
+    let ok = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(body)).await;
     let token = ok.json()["token"].as_str().unwrap().to_string();
 
-    let listed = site
-        .api(Method::GET, "/api/v1/auth/sessions", &token, None)
-        .await;
+    let listed = site.api(Method::GET, "/api/v1/auth/sessions", &token, None).await;
     assert_eq!(listed.status, StatusCode::OK, "{}", listed.body);
     let sessions = listed.json()["sessions"].as_array().unwrap().clone();
-    assert_eq!(
-        sessions.len(),
-        2,
-        "this account's two live sessions, not the other account's"
-    );
-    assert_eq!(
-        (
-            sessions[0]["is_current"].clone(),
-            sessions[1]["is_current"].clone()
-        ),
-        (json!(true), json!(false))
-    );
-    assert_eq!(
-        (
-            sessions[0]["client"].clone(),
-            sessions[0]["device_label"].clone()
-        ),
-        (json!("ios"), json!("iPhone de Salma"))
-    );
+    assert_eq!(sessions.len(), 2, "this account's two live sessions, not the other account's");
+    assert_eq!((sessions[0]["is_current"].clone(), sessions[1]["is_current"].clone()), (json!(true), json!(false)));
+    assert_eq!((sessions[0]["client"].clone(), sessions[0]["device_label"].clone()), (json!("ios"), json!("iPhone de Salma")));
     for s in &sessions {
-        assert!(
-            s["session_id"].is_string()
-                && s["created_at"].is_string()
-                && s["last_seen_at"].is_string()
-        );
+        assert!(s["session_id"].is_string() && s["created_at"].is_string() && s["last_seen_at"].is_string());
     }
     for secret in [&token, &earlier, &other] {
-        assert!(
-            !listed.body.contains(secret.as_str()),
-            "no token is returned"
-        );
+        assert!(!listed.body.contains(secret.as_str()), "no token is returned");
     }
     let hash = Token::parse(&token).unwrap().hash();
     let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
-    assert!(
-        !listed.body.contains(&hex) && !listed.body.contains("token"),
-        "no hash is returned"
-    );
+    assert!(!listed.body.contains(&hex) && !listed.body.contains("token"), "no hash is returned");
 
     // A session that ended is no longer listed; no token is refused.
-    site.api(Method::POST, "/api/v1/auth/sign-out", &earlier, None)
-        .await;
-    let after = site
-        .api(Method::GET, "/api/v1/auth/sessions", &token, None)
-        .await
-        .json();
+    site.api(Method::POST, "/api/v1/auth/sign-out", &earlier, None).await;
+    let after = site.api(Method::GET, "/api/v1/auth/sessions", &token, None).await.json();
     assert_eq!(after["sessions"].as_array().unwrap().len(), 1);
-    assert_eq!(
-        site.api(Method::GET, "/api/v1/auth/sessions", "", None)
-            .await
-            .status,
-        StatusCode::UNAUTHORIZED
-    );
-    assert_eq!(
-        site.api(Method::GET, "/api/v1/auth/sessions", &earlier, None)
-            .await
-            .status,
-        StatusCode::UNAUTHORIZED
-    );
+    assert_eq!(site.api(Method::GET, "/api/v1/auth/sessions", "", None).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(site.api(Method::GET, "/api/v1/auth/sessions", &earlier, None).await.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1563,21 +810,12 @@ async fn web_sign_out_ends_only_this_session_and_clears_the_cookie() {
     let a = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let b = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let r = site.form("/account/sign-out", &a, "").await;
-    assert_eq!(
-        (r.status, r.header("location").as_str()),
-        (StatusCode::SEE_OTHER, "/sign-in")
-    );
+    assert_eq!((r.status, r.header("location").as_str()), (StatusCode::SEE_OTHER, "/sign-in"));
     assert!(r.header("set-cookie").contains("Max-Age=0"));
     // The ended session is sent to sign in; the other one works.
     let ended = site.get("/s/sidr/director/", &a).await;
-    assert_eq!(
-        (ended.status, ended.header("location").as_str()),
-        (StatusCode::SEE_OTHER, "/sign-in")
-    );
-    assert_eq!(
-        site.get("/s/sidr/director/", &b).await.status,
-        StatusCode::OK
-    );
+    assert_eq!((ended.status, ended.header("location").as_str()), (StatusCode::SEE_OTHER, "/sign-in"));
+    assert_eq!(site.get("/s/sidr/director/", &b).await.status, StatusCode::OK);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1590,58 +828,31 @@ async fn an_invitation_lands_the_teacher_on_their_home_and_direct_links_are_refu
 
     let page = site.get(&link, "").await;
     assert_eq!(page.status, StatusCode::OK);
-    assert!(
-        page.body.contains("مدرسة السدر")
-            && page.body.contains("المعلّم")
-            && page.body.contains("سلمى قاسم")
-    );
-    assert!(
-        page.body.contains(r#"data-palette="sidr""#),
-        "the school's identity"
-    );
+    assert!(page.body.contains("مدرسة السدر") && page.body.contains("المعلّم") && page.body.contains("سلمى قاسم"));
+    assert!(page.body.contains(r#"data-palette="sidr""#), "the school's identity");
     // Looking at it changes nothing.
     assert_eq!(site.get(&link, "").await.status, StatusCode::OK);
 
     let accepted = site.form(&link, "", "").await;
-    assert_eq!(
-        (accepted.status, accepted.header("location").as_str()),
-        (StatusCode::SEE_OTHER, "/s/sidr/teacher/")
-    );
+    assert_eq!((accepted.status, accepted.header("location").as_str()), (StatusCode::SEE_OTHER, "/s/sidr/teacher/"));
     let cookie = accepted.cookie();
     let home = site.get("/s/sidr/teacher/", &cookie).await;
     assert_eq!(home.status, StatusCode::OK);
     assert!(home.body.contains(r#"<html lang="ar" dir="rtl""#));
     assert!(home.body.contains("مدرسة السدر") && home.body.contains("المعلّم"));
     assert!(home.body.contains("الحصة القادمة") && home.body.contains("لا توجد حصة قادمة"));
-    assert!(
-        !home.body.contains("مكتب التغطية"),
-        "no cover desk for a teacher"
-    );
+    assert!(!home.body.contains("مكتب التغطية"), "no cover desk for a teacher");
 
     // V3: a direct link outside the role is a 403 with nothing of the page.
     // (The settings page of V3 arrives with US2; the people page stands in for administration.)
-    for path in [
-        "/s/sidr/director/",
-        "/s/sidr/director/admin/people",
-        "/s/nour/teacher/",
-    ] {
+    for path in ["/s/sidr/director/", "/s/sidr/director/admin/people", "/s/nour/teacher/"] {
         let r = site.get(path, &cookie).await;
         assert_eq!(r.status, StatusCode::FORBIDDEN, "{path}");
         assert!(r.body.contains("تعذّر فتح هذه الصفحة") && r.body.contains(r#"dir="rtl""#));
-        assert!(
-            !r.body.contains("سلمى قاسم")
-                && !r.body.contains("مجموعات اليوم")
-                && !r.body.contains("section"),
-            "{path}"
-        );
+        assert!(!r.body.contains("سلمى قاسم") && !r.body.contains("مجموعات اليوم") && !r.body.contains("section"), "{path}");
     }
     // As a teacher she cannot open administration of her own role either.
-    assert_eq!(
-        site.get("/s/sidr/teacher/admin/people", &cookie)
-            .await
-            .status,
-        StatusCode::FORBIDDEN
-    );
+    assert_eq!(site.get("/s/sidr/teacher/admin/people", &cookie).await.status, StatusCode::FORBIDDEN);
 
     // Single use: the used link is the 410 page.
     let used = site.get(&link, "").await;
@@ -1649,33 +860,18 @@ async fn an_invitation_lands_the_teacher_on_their_home_and_direct_links_are_refu
     assert!(used.body.contains("هذه الدعوة غير متاحة") && used.body.contains("مكتب المدرسة"));
     assert_eq!(site.form(&link, "", "").await.status, StatusCode::GONE);
     // Not a token, and an unknown one: the same page.
-    assert_eq!(
-        site.get("/i/not-a-token", "").await.status,
-        StatusCode::GONE
-    );
-    assert_eq!(
-        site.get(&format!("/i/{}", "A".repeat(43)), "").await.status,
-        StatusCode::GONE
-    );
+    assert_eq!(site.get("/i/not-a-token", "").await.status, StatusCode::GONE);
+    assert_eq!(site.get(&format!("/i/{}", "A".repeat(43)), "").await.status, StatusCode::GONE);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_revoked_invitation_link_is_a_410() {
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let revoke = format!(
-        "/s/sidr/director/admin/invitations/{}/revoke",
-        ids::INVITATION_SIDR
-    );
+    let revoke = format!("/s/sidr/director/admin/invitations/{}/revoke", ids::INVITATION_SIDR);
     let short = site.form(&revoke, &director, "reason=x").await;
-    assert_eq!(
-        short.status,
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "a reason is required"
-    );
-    let r = site
-        .form(&revoke, &director, &format!("reason={}", enc("بريد خاطئ")))
-        .await;
+    assert_eq!(short.status, StatusCode::UNPROCESSABLE_ENTITY, "a reason is required");
+    let r = site.form(&revoke, &director, &format!("reason={}", enc("بريد خاطئ"))).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER);
     let link = format!("/i/{}", seed::ids::INVITATION_TOKEN_SIDR);
     assert_eq!(site.get(&link, "").await.status, StatusCode::GONE);
@@ -1700,20 +896,13 @@ async fn homes_follow_the_role_and_the_grants() {
     assert!(r.body.contains(r#"lang="fr""#));
     // 012 FR-025: the administrator's home is the director's layout, restricted to what she may see.
     for block in ["decisions", "today-marks", "timeline"] {
-        assert!(
-            r.body.contains(&format!(r#"data-block="{block}""#)),
-            "{block}"
-        );
+        assert!(r.body.contains(&format!(r#"data-block="{block}""#)), "{block}");
     }
     // Yusuf is a teacher at Nour, in French (his preference).
     let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_YUSUF).await;
     let r = site.get("/s/nour/teacher/", &nour).await;
     assert_eq!(r.status, StatusCode::OK);
-    assert!(
-        r.body.contains(r#"lang="fr""#)
-            && r.body.contains(r#"data-palette="nour""#)
-            && r.body.contains(r#"data-style="waha""#)
-    );
+    assert!(r.body.contains(r#"lang="fr""#) && r.body.contains(r#"data-palette="nour""#) && r.body.contains(r#"data-style="waha""#));
     // The guardian home (US3, T060): the child chooser lists Amina's daughter and no one else.
     let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
     let chooser = site.get("/s/sidr/guardian/", &guardian).await;
@@ -1723,73 +912,32 @@ async fn homes_follow_the_role_and_the_grants() {
     assert!(!chooser.body.contains("أمين بن علي") && !chooser.body.contains("ليلى سعدي"));
     let salma = "01930000-0000-7000-8000-000000090045";
     let amine = "01930000-0000-7000-8000-000000090041";
-    let child = site
-        .get(&format!("/s/sidr/guardian/child/{salma}"), &guardian)
-        .await;
+    let child = site.get(&format!("/s/sidr/guardian/child/{salma}"), &guardian).await;
     assert_eq!(child.status, StatusCode::OK);
-    assert!(
-        child.body.contains(r#"data-section="child-statement""#),
-        "Amina is the payer"
-    );
+    assert!(child.body.contains(r#"data-section="child-statement""#), "Amina is the payer");
     // An unlinked child, an unknown one and a malformed id: 403, 403, 404; nothing of the child.
-    let refused = site
-        .get(&format!("/s/sidr/guardian/child/{amine}"), &guardian)
-        .await;
+    let refused = site.get(&format!("/s/sidr/guardian/child/{amine}"), &guardian).await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN);
     assert!(!refused.body.contains("أمين"));
-    let unknown = site
-        .get(
-            "/s/sidr/guardian/child/01930000-0000-7000-8000-0000000fffff",
-            &guardian,
-        )
-        .await;
+    let unknown = site.get("/s/sidr/guardian/child/01930000-0000-7000-8000-0000000fffff", &guardian).await;
     assert_eq!(unknown.status, StatusCode::FORBIDDEN);
-    assert_eq!(
-        site.get("/s/sidr/guardian/child/not-an-id", &guardian)
-            .await
-            .status,
-        StatusCode::NOT_FOUND
-    );
+    assert_eq!(site.get("/s/sidr/guardian/child/not-an-id", &guardian).await.status, StatusCode::NOT_FOUND);
     // The API lists the same children (T061), and a non-guardian membership is refused.
     let token = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
-    let api = site
-        .api(
-            Method::GET,
-            &format!("/api/v1/m/{}/children", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN),
-            &token,
-            None,
-        )
-        .await;
+    let api = site.api(Method::GET, &format!("/api/v1/m/{}/children", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN), &token, None).await;
     assert_eq!(api.status, StatusCode::OK);
     let list = api.json();
     assert_eq!(list.as_array().map(Vec::len), Some(1));
     assert_eq!(list[0]["name"], "سلمى بوزيد");
     assert_eq!(list[0]["student_id"], salma);
-    let home = site
-        .api(
-            Method::GET,
-            &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN),
-            &token,
-            None,
-        )
-        .await;
+    let home = site.api(Method::GET, &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN), &token, None).await;
     assert_eq!(home.json()["sections"][0]["items"][0]["student_id"], salma);
     let teacher_token = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
-    let denied = site
-        .api(
-            Method::GET,
-            &format!("/api/v1/m/{}/children", ids::MEMBERSHIP_SIDR_AMINA_TEACHER),
-            &teacher_token,
-            None,
-        )
-        .await;
+    let denied = site.api(Method::GET, &format!("/api/v1/m/{}/children", ids::MEMBERSHIP_SIDR_AMINA_TEACHER), &teacher_token, None).await;
     assert_eq!(denied.status, StatusCode::FORBIDDEN);
     // No session: sent to sign in.
     let r = site.get("/s/sidr/teacher/", "").await;
-    assert_eq!(
-        (r.status, r.header("location").as_str()),
-        (StatusCode::SEE_OTHER, "/sign-in")
-    );
+    assert_eq!((r.status, r.header("location").as_str()), (StatusCode::SEE_OTHER, "/sign-in"));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1804,102 +952,48 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
     assert_eq!(page.status, StatusCode::OK);
     assert!(page.body.contains("أمينة بوزيد") && page.body.contains("Amina Bouzid"));
     assert!(page.body.contains("amina@example.test"));
-    assert!(
-        page.body
-            .contains(r##"href="#add-person" data-sheet-open"##)
-    );
-    assert!(
-        page.body
-            .contains(r##"href="#invite-person" data-sheet-open"##)
-    );
+    assert!(page.body.contains(r##"href="#add-person" data-sheet-open"##));
+    assert!(page.body.contains(r##"href="#invite-person" data-sheet-open"##));
     let invitation = page.body.split(r#"id="invite-person""#).nth(1).unwrap();
-    assert!(
-        !invitation
-            .split("</dialog>")
-            .next()
-            .unwrap()
-            .contains(" checked")
-    );
+    assert!(!invitation.split("</dialog>").next().unwrap().contains(" checked"));
     let searched = site.get("/s/sidr/director/admin/people?pq=Amina&role=teacher&grants=tuition&grants=salary_visibility&starts_on=2027-01-01", &director).await;
     assert_eq!(searched.status, StatusCode::OK);
-    let invitation = searched
-        .body
-        .split(r#"id="invite-person""#)
-        .nth(1)
-        .unwrap()
-        .split("</dialog>")
-        .next()
-        .unwrap();
+    let invitation = searched.body.split(r#"id="invite-person""#).nth(1).unwrap().split("</dialog>").next().unwrap();
     assert!(invitation.contains(r#"aria-labelledby="invite-person-title" open"#));
     assert!(invitation.contains(r#"value="teacher" selected"#));
-    assert_eq!(
-        invitation.matches(" checked").count(),
-        2,
-        "picker search retains explicitly chosen grants"
-    );
+    assert_eq!(invitation.matches(" checked").count(), 2, "picker search retains explicitly chosen grants");
     // Search with and without diacritics, as a fragment too.
-    let found = site
-        .send(
-            Request::builder()
-                .uri(format!("/s/sidr/director/admin/people?q={}", enc("أَمينة")))
-                .header("cookie", &director)
-                .header("hx-request", "true")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await;
+    let found = site.send(
+        Request::builder()
+            .uri(format!("/s/sidr/director/admin/people?q={}", enc("أَمينة")))
+            .header("cookie", &director)
+            .header("hx-request", "true")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
     assert_eq!(found.status, StatusCode::OK);
-    assert!(
-        found.body.contains("أمينة بوزيد")
-            && !found.body.contains("يوسف مراد")
-            && !found.body.contains("<html")
-    );
+    assert!(found.body.contains("أمينة بوزيد") && !found.body.contains("يوسف مراد") && !found.body.contains("<html"));
 
     // A new person, then an invitation.
-    let bad = site
-        .form(
-            "/s/sidr/director/admin/people",
-            &director,
-            "name_ar=&name_latin=&email=oops",
-        )
-        .await;
+    let bad = site.form("/s/sidr/director/admin/people", &director, "name_ar=&name_latin=&email=oops").await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(
-        bad.body
-            .contains(r#"id="add-person" aria-labelledby="add-person-title" open"#)
-    );
+    assert!(bad.body.contains(r#"id="add-person" aria-labelledby="add-person-title" open"#));
     assert!(bad.body.contains("أدخل الاسم") && bad.body.contains("أدخل بريدًا إلكترونيًا صحيحًا"));
     let added = site
-        .form(
-            "/s/sidr/director/admin/people",
-            &director,
-            &format!("name_ar={}&email=hala%40example.test", enc("هالة رشيد")),
-        )
+        .form("/s/sidr/director/admin/people", &director, &format!("name_ar={}&email=hala%40example.test", enc("هالة رشيد")))
         .await;
-    assert_eq!(
-        (added.status, added.header("location").as_str()),
-        (
-            StatusCode::SEE_OTHER,
-            "/s/sidr/director/admin/people?notice=person-created"
-        )
-    );
+    assert_eq!((added.status, added.header("location").as_str()), (StatusCode::SEE_OTHER, "/s/sidr/director/admin/people?notice=person-created"));
     let person: Uuid = site
         .db
         .owner
-        .query_one(
-            "SELECT id FROM persons WHERE email = 'hala@example.test'",
-            &[],
-        )
+        .query_one("SELECT id FROM persons WHERE email = 'hala@example.test'", &[])
         .await
         .unwrap()
         .get(0);
 
     let invite = site
-        .form(
-            "/s/sidr/director/admin/invitations",
-            &director,
-            &format!("person_id={person}&role=finance_officer&grants=tuition&starts_on=&ends_on="),
-        )
+        .form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=finance_officer&grants=tuition&starts_on=&ends_on="))
         .await;
     assert_eq!(invite.status, StatusCode::SEE_OTHER, "{}", invite.body);
     assert!(invite.header("location").ends_with("notice=invite-sent"));
@@ -1916,11 +1010,7 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
     assert_eq!(granted, 1);
     // Inviting twice is refused with a message, nothing changes.
     let twice = site
-        .form(
-            "/s/sidr/director/admin/invitations",
-            &director,
-            &format!("person_id={person}&role=finance_officer"),
-        )
+        .form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=finance_officer"))
         .await;
     assert_eq!(twice.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(twice.body.contains("لدى هذا الشخص هذا الدور"));
@@ -1928,28 +1018,13 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
     // She opens the link and lands on the finance home, which shows what her grant allows.
     let accepted = site.form(&format!("/i/{token}"), "", "").await;
     assert_eq!(accepted.header("location"), "/s/sidr/finance_officer/");
-    let home = site
-        .get("/s/sidr/finance_officer/", &accepted.cookie())
-        .await;
+    let home = site.get("/s/sidr/finance_officer/", &accepted.cookie()).await;
     assert_eq!(home.status, StatusCode::OK);
     // 012 FR-025, FR-027, FR-050: no school counts and no link to the unbuilt finance areas; the
     // area her grant opens is still hers by its address.
     assert!(!home.body.contains("data-area=") && !home.body.contains("data-decision"));
-    assert_eq!(
-        site.get(
-            "/s/sidr/finance_officer/finance/tuition",
-            &accepted.cookie()
-        )
-        .await
-        .status,
-        StatusCode::OK
-    );
-    assert_eq!(
-        site.get("/s/sidr/finance_officer/finance/pay", &accepted.cookie())
-            .await
-            .status,
-        StatusCode::FORBIDDEN
-    );
+    assert_eq!(site.get("/s/sidr/finance_officer/finance/tuition", &accepted.cookie()).await.status, StatusCode::OK);
+    assert_eq!(site.get("/s/sidr/finance_officer/finance/pay", &accepted.cookie()).await.status, StatusCode::FORBIDDEN);
 
     // The trail has it all.
     let actions: Vec<String> = site
@@ -1961,15 +1036,8 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
         .iter()
         .map(|r| r.get(0))
         .collect();
-    for expected in [
-        "person.created",
-        "invitation.created",
-        "invitation.accepted",
-    ] {
-        assert!(
-            actions.iter().any(|a| a == expected),
-            "{expected} in {actions:?}"
-        );
+    for expected in ["person.created", "invitation.created", "invitation.accepted"] {
+        assert!(actions.iter().any(|a| a == expected), "{expected} in {actions:?}");
     }
 }
 
@@ -1977,110 +1045,36 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
 async fn a_missing_email_can_be_added_before_the_invitation_and_resend_replaces_the_link() {
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    site.form(
-        "/s/sidr/director/admin/people",
-        &director,
-        &format!("name_ar={}", enc("بلا بريد")),
-    )
-    .await;
-    let person: Uuid = site
-        .db
-        .owner
-        .query_one("SELECT id FROM persons WHERE name_ar = 'بلا بريد'", &[])
-        .await
-        .unwrap()
-        .get(0);
+    site.form("/s/sidr/director/admin/people", &director, &format!("name_ar={}", enc("بلا بريد"))).await;
+    let person: Uuid = site.db.owner.query_one("SELECT id FROM persons WHERE name_ar = 'بلا بريد'", &[]).await.unwrap().get(0);
 
-    let no_email = site
-        .form(
-            "/s/sidr/director/admin/invitations",
-            &director,
-            &format!("person_id={person}&role=teacher"),
-        )
-        .await;
+    let no_email = site.form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=teacher")).await;
     assert_eq!(no_email.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(no_email.body.contains("لا يوجد بريد إلكتروني لهذا الشخص"));
 
     let email_path = format!("/s/sidr/director/admin/people/{person}/email");
-    assert_eq!(
-        site.form(&email_path, &director, "email=nope").await.status,
-        StatusCode::UNPROCESSABLE_ENTITY
-    );
-    let taken = site
-        .form(
-            &email_path,
-            &director,
-            &format!("email={}", enc(seed::AMINA_EMAIL)),
-        )
-        .await;
-    assert_eq!(
-        taken.status,
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "another person's address"
-    );
-    assert_eq!(
-        site.form(&email_path, &director, "email=new.person%40example.test")
-            .await
-            .status,
-        StatusCode::SEE_OTHER
-    );
+    assert_eq!(site.form(&email_path, &director, "email=nope").await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let taken = site.form(&email_path, &director, &format!("email={}", enc(seed::AMINA_EMAIL))).await;
+    assert_eq!(taken.status, StatusCode::UNPROCESSABLE_ENTITY, "another person's address");
+    assert_eq!(site.form(&email_path, &director, "email=new.person%40example.test").await.status, StatusCode::SEE_OTHER);
 
     assert_eq!(
-        site.form(
-            "/s/sidr/director/admin/invitations",
-            &director,
-            &format!("person_id={person}&role=teacher&starts_on=2027-01-10&ends_on=2027-01-24")
-        )
-        .await
-        .status,
+        site.form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=teacher&starts_on=2027-01-10&ends_on=2027-01-24")).await.status,
         StatusCode::SEE_OTHER
     );
     let first = site.last_link_token("new.person@example.test");
-    let invitation: Uuid = site
-        .db
-        .owner
-        .query_one(
-            "SELECT id FROM invitations ORDER BY created_at DESC LIMIT 1",
-            &[],
-        )
-        .await
-        .unwrap()
-        .get(0);
-    let resend = site
-        .form(
-            &format!("/s/sidr/director/admin/invitations/{invitation}/resend"),
-            &director,
-            "",
-        )
-        .await;
+    let invitation: Uuid = site.db.owner.query_one("SELECT id FROM invitations ORDER BY created_at DESC LIMIT 1", &[]).await.unwrap().get(0);
+    let resend = site.form(&format!("/s/sidr/director/admin/invitations/{invitation}/resend"), &director, "").await;
     assert_eq!(resend.status, StatusCode::SEE_OTHER);
     let second = site.last_link_token("new.person@example.test");
     assert_ne!(first, second);
-    assert_eq!(
-        site.get(&format!("/i/{first}"), "").await.status,
-        StatusCode::GONE,
-        "the old link stopped"
-    );
-    assert_eq!(
-        site.get(&format!("/i/{second}"), "").await.status,
-        StatusCode::OK
-    );
+    assert_eq!(site.get(&format!("/i/{first}"), "").await.status, StatusCode::GONE, "the old link stopped");
+    assert_eq!(site.get(&format!("/i/{second}"), "").await.status, StatusCode::OK);
     let window: (String, Option<String>) = {
-        let row = site
-            .db
-            .owner
-            .query_one(
-                "SELECT starts_on::text, ends_on::text FROM memberships WHERE person_id = $1",
-                &[&person],
-            )
-            .await
-            .unwrap();
+        let row = site.db.owner.query_one("SELECT starts_on::text, ends_on::text FROM memberships WHERE person_id = $1", &[&person]).await.unwrap();
         (row.get(0), row.get(1))
     };
-    assert_eq!(
-        window,
-        ("2027-01-10".to_string(), Some("2027-01-24".to_string()))
-    );
+    assert_eq!(window, ("2027-01-10".to_string(), Some("2027-01-24".to_string())));
 }
 
 /// Every person of the school, page after page.
@@ -2106,21 +1100,9 @@ async fn a_guardians_email_needs_contact_visibility_and_other_schools_stay_out_o
     let Some(site) = site().await else { return };
     // The Sidr administrator holds no manage_roles: refused on the web and the API.
     let admin = site.cookie_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
-    assert_eq!(
-        site.get("/s/sidr/administrator/admin/people", &admin)
-            .await
-            .status,
-        StatusCode::FORBIDDEN
-    );
+    assert_eq!(site.get("/s/sidr/administrator/admin/people", &admin).await.status, StatusCode::FORBIDDEN);
     let token = site.token_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
-    let r = site
-        .api(
-            Method::GET,
-            &format!("/api/v1/m/{}/admin/people", ids::MEMBERSHIP_SIDR_YUSUF),
-            &token,
-            None,
-        )
-        .await;
+    let r = site.api(Method::GET, &format!("/api/v1/m/{}/admin/people", ids::MEMBERSHIP_SIDR_YUSUF), &token, None).await;
     assert_eq!(r.status, StatusCode::FORBIDDEN);
     assert_eq!(r.json()["code"], "forbidden");
 
@@ -2129,19 +1111,9 @@ async fn a_guardians_email_needs_contact_visibility_and_other_schools_stay_out_o
     let base = format!("/api/v1/m/{}/admin/people", ids::MEMBERSHIP_SIDR_DIRECTOR);
     // The students and guardians of feature 002 fill several pages: read them all.
     let list = all_people(&site, &base, &director).await;
-    let names: Vec<&str> = list
-        .iter()
-        .filter_map(|p| p["name_latin"].as_str())
-        .collect();
-    assert!(
-        names.contains(&"Amina Bouzid")
-            && !names.contains(&"Karim Haddad")
-            && !names.contains(&"Huda Mansour")
-    );
-    let amina = list
-        .iter()
-        .find(|p| p["name_latin"] == "Amina Bouzid")
-        .unwrap();
+    let names: Vec<&str> = list.iter().filter_map(|p| p["name_latin"].as_str()).collect();
+    assert!(names.contains(&"Amina Bouzid") && !names.contains(&"Karim Haddad") && !names.contains(&"Huda Mansour"));
+    let amina = list.iter().find(|p| p["name_latin"] == "Amina Bouzid").unwrap();
     assert_eq!(amina["email"], "amina@example.test");
     assert_eq!(amina["memberships"].as_array().unwrap().len(), 2);
 
@@ -2152,15 +1124,9 @@ async fn a_guardians_email_needs_contact_visibility_and_other_schools_stay_out_o
         .await
         .unwrap();
     let list = all_people(&site, &base, &director).await;
-    let amina = list
-        .iter()
-        .find(|p| p["name_latin"] == "Amina Bouzid")
-        .unwrap();
+    let amina = list.iter().find(|p| p["name_latin"] == "Amina Bouzid").unwrap();
     assert!(amina.get("email").is_none(), "{amina}");
-    let yusuf = list
-        .iter()
-        .find(|p| p["name_latin"] == "Yusuf Mourad")
-        .unwrap();
+    let yusuf = list.iter().find(|p| p["name_latin"] == "Yusuf Mourad").unwrap();
     assert!(yusuf.get("email").is_some());
 }
 
@@ -2170,24 +1136,12 @@ async fn the_api_creates_a_person_invites_revokes_and_resends() {
     let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
     let created = site
-        .api(
-            Method::POST,
-            &format!("/api/v1/m/{m}/admin/people"),
-            &token,
-            Some(json!({"name_ar": "هالة رشيد", "email": "hala@example.test"})),
-        )
+        .api(Method::POST, &format!("/api/v1/m/{m}/admin/people"), &token, Some(json!({"name_ar": "هالة رشيد", "email": "hala@example.test"})))
         .await;
     assert_eq!(created.status, StatusCode::CREATED);
     let person = created.json()["person_id"].as_str().unwrap().to_string();
 
-    let bad = site
-        .api(
-            Method::POST,
-            &format!("/api/v1/m/{m}/admin/people"),
-            &token,
-            Some(json!({"email": "x"})),
-        )
-        .await;
+    let bad = site.api(Method::POST, &format!("/api/v1/m/{m}/admin/people"), &token, Some(json!({"email": "x"}))).await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
     let errors = bad.json();
     assert_eq!(errors["code"], "validation_failed");
@@ -2198,10 +1152,7 @@ async fn the_api_creates_a_person_invites_revokes_and_resends() {
         .await;
     assert_eq!(inv.status, StatusCode::CREATED, "{}", inv.body);
     let inv = inv.json();
-    assert_eq!(
-        (inv["status"].as_str(), inv["role"].as_str()),
-        (Some("pending"), Some("teacher"))
-    );
+    assert_eq!((inv["status"].as_str(), inv["role"].as_str()), (Some("pending"), Some("teacher")));
     let id = inv["invitation_id"].as_str().unwrap().to_string();
     let first = site.last_link_token("hala@example.test");
 
@@ -2211,83 +1162,41 @@ async fn the_api_creates_a_person_invites_revokes_and_resends() {
     assert_eq!(window.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(window.json()["errors"]["ends_on"].is_string());
 
-    let resent = site
-        .api(
-            Method::POST,
-            &format!("/api/v1/m/{m}/admin/invitations/{id}/resend"),
-            &token,
-            None,
-        )
-        .await;
+    let resent = site.api(Method::POST, &format!("/api/v1/m/{m}/admin/invitations/{id}/resend"), &token, None).await;
     assert_eq!(resent.status, StatusCode::CREATED);
     let new_id = resent.json()["invitation_id"].as_str().unwrap().to_string();
     assert_ne!(first, site.last_link_token("hala@example.test"));
 
     let revoked = site
-        .api(
-            Method::POST,
-            &format!("/api/v1/m/{m}/admin/invitations/{new_id}/revoke"),
-            &token,
-            Some(json!({"reason": "changed my mind"})),
-        )
+        .api(Method::POST, &format!("/api/v1/m/{m}/admin/invitations/{new_id}/revoke"), &token, Some(json!({"reason": "changed my mind"})))
         .await;
     assert_eq!(revoked.status, StatusCode::OK);
     assert_eq!(revoked.json()["status"], "revoked");
     let again = site
-        .api(
-            Method::POST,
-            &format!("/api/v1/m/{m}/admin/invitations/{new_id}/revoke"),
-            &token,
-            Some(json!({"reason": "again"})),
-        )
+        .api(Method::POST, &format!("/api/v1/m/{m}/admin/invitations/{new_id}/revoke"), &token, Some(json!({"reason": "again"})))
         .await;
     assert_eq!(again.status, StatusCode::GONE);
 
     // Accepting by the API, with a link that works, and one that does not.
     let ok_link = site.last_link_token("hala@example.test");
-    let dead = site
-        .api(
-            Method::POST,
-            "/api/v1/auth/invitations/accept",
-            "",
-            Some(json!({"token": ok_link, "device_label": "Pixel"})),
-        )
-        .await;
+    let dead = site.api(Method::POST, "/api/v1/auth/invitations/accept", "", Some(json!({"token": ok_link, "device_label": "Pixel"}))).await;
     assert_eq!(dead.status, StatusCode::GONE);
     assert_eq!(dead.json()["code"], "invitation_unavailable");
-    let junk = site
-        .api(
-            Method::POST,
-            "/api/v1/auth/invitations/accept",
-            "",
-            Some(json!({"token": "junk", "device_label": "Pixel"})),
-        )
-        .await;
+    let junk = site.api(Method::POST, "/api/v1/auth/invitations/accept", "", Some(json!({"token": "junk", "device_label": "Pixel"}))).await;
     assert_eq!(junk.status, StatusCode::GONE);
     let salma = site
-        .api(
-            Method::POST,
-            "/api/v1/auth/invitations/accept",
-            "",
-            Some(json!({"token": seed::ids::INVITATION_TOKEN_SIDR, "device_label": "Pixel"})),
-        )
+        .api(Method::POST, "/api/v1/auth/invitations/accept", "", Some(json!({"token": seed::ids::INVITATION_TOKEN_SIDR, "device_label": "Pixel"})))
         .await;
     assert_eq!(salma.status, StatusCode::OK);
     assert_eq!(salma.json()["memberships"][0]["role"], "teacher");
-    assert_eq!(
-        salma.json()["invited_membership_id"],
-        salma.json()["memberships"][0]["membership_id"]
-    );
+    assert_eq!(salma.json()["invited_membership_id"], salma.json()["memberships"][0]["membership_id"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fixture_invitation_tokens_follow_the_token_convention() {
     // Pure: no database. The printed link of the quickstart works because the token parses and
     // hashes the way the database stored it.
-    for token in [
-        seed::ids::INVITATION_TOKEN_SIDR,
-        seed::ids::INVITATION_TOKEN_NOUR,
-    ] {
+    for token in [seed::ids::INVITATION_TOKEN_SIDR, seed::ids::INVITATION_TOKEN_NOUR] {
         let parsed = Token::parse(token).expect("a 32-byte base64url token");
         assert_eq!(parsed.encode(), token);
         assert_eq!(Some(parsed.hash()), seed::token_hash(token));

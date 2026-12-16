@@ -51,38 +51,15 @@ struct Page {
 
 /// The receipt page for whoever the database lets read `id`: `back_href` and `print_action` are the
 /// caller's. The guardian's page reuses it (row-level security leaves a payer only their own).
-pub(crate) async fn respond(
-    auth: &Auth,
-    req: &db::context::Request<'_>,
-    id: Uuid,
-    back_href: String,
-    print_action: Option<String>,
-    kind: Option<PrintKind>,
-) -> Result<Response, Problem> {
-    let receipt = receipts::receipt(&req.tx, id)
-        .await
-        .map_err(|e| auth.internal(e))?
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let v = view(
-        &receipt,
-        &req.actor.school,
-        kind != Some(PrintKind::Original),
-    );
+pub(crate) async fn respond(auth: &Auth, req: &db::context::Request<'_>, id: Uuid, back_href: String, print_action: Option<String>, kind: Option<PrintKind>) -> Result<Response, Problem> {
+    let receipt = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let v = view(&receipt, &req.actor.school, kind != Some(PrintKind::Original));
     respond_many(auth, req, vec![v], back_href, print_action, kind.is_some()).await
 }
 
-async fn respond_many(
-    auth: &Auth,
-    req: &db::context::Request<'_>,
-    views: Vec<ReceiptView>,
-    back_href: String,
-    print_action: Option<String>,
-    auto_print: bool,
-) -> Result<Response, Problem> {
+async fn respond_many(auth: &Auth, req: &db::context::Request<'_>, views: Vec<ReceiptView>, back_href: String, print_action: Option<String>, auto_print: bool) -> Result<Response, Problem> {
     let tr = translator_for_actor(&req.actor);
-    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     let title = views.first().map(|v| v.title.clone()).unwrap_or_default();
     let page = Page {
         layout: layout_for_actor(&req.actor, tr, title),
@@ -97,11 +74,7 @@ async fn respond_many(
 }
 
 /// The payer account the receipt belongs to, for the back link.
-async fn account_href(
-    req: &db::context::Request<'_>,
-    auth: &Auth,
-    id: Uuid,
-) -> Result<String, Problem> {
+async fn account_href(req: &db::context::Request<'_>, auth: &Auth, id: Uuid) -> Result<String, Problem> {
     let payer: Option<Uuid> = req
         .tx
         .query_typed("SELECT p.payer_guardian_id FROM receipts r JOIN payments p ON p.id = r.payment_id WHERE r.id = $1", &[(&id, db::tokio_postgres::types::Type::UUID)])
@@ -113,12 +86,7 @@ async fn account_href(
     Ok(payer.map_or_else(|| b.clone(), |p| format!("{b}/payers/{p}")))
 }
 
-async fn show(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    Path((_, _, id)): Ids,
-    Query(q): Query<HashMap<String, String>>,
-) -> Result<Response, Problem> {
+async fn show(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, Action::ViewReceipt)?;
@@ -130,18 +98,13 @@ async fn show(
         format!("{}/receipts/{id}/print", base(&req.actor))
     };
     if all {
-        let ids = receipts::sibling_ids(&req.tx, id)
-            .await
-            .map_err(|e| auth.internal(e))?;
+        let ids = receipts::sibling_ids(&req.tx, id).await.map_err(|e| auth.internal(e))?;
         if ids.is_empty() {
             return Err(auth.problem(ProblemCode::NotFound));
         }
         let mut views = Vec::with_capacity(ids.len());
         for rid in ids {
-            if let Some(r) = receipts::receipt(&req.tx, rid)
-                .await
-                .map_err(|e| auth.internal(e))?
-            {
+            if let Some(r) = receipts::receipt(&req.tx, rid).await.map_err(|e| auth.internal(e))? {
                 views.push(view(&r, &req.actor.school, true));
             }
         }
@@ -153,23 +116,14 @@ async fn show(
     respond(&auth, &req, id, back, Some(action), None).await
 }
 
-async fn print(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    Path((_, _, id)): Ids,
-    Query(q): Query<HashMap<String, String>>,
-) -> Result<Response, Problem> {
+async fn print(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, Action::RecordTuition)?;
     let all = q.get("all").is_some_and(|v| v == "1");
     let ids = if all {
-        let s = receipts::sibling_ids(&req.tx, id)
-            .await
-            .map_err(|e| auth.internal(e))?;
-        if s.is_empty() {
-            return Err(auth.problem(ProblemCode::NotFound));
-        }
+        let s = receipts::sibling_ids(&req.tx, id).await.map_err(|e| auth.internal(e))?;
+        if s.is_empty() { return Err(auth.problem(ProblemCode::NotFound)); }
         s
     } else {
         vec![id]
@@ -181,10 +135,7 @@ async fn print(
             db::tuition::TuitionError::Forbidden => auth.problem(ProblemCode::Forbidden),
             other => auth.internal(other),
         })?;
-        let r = receipts::receipt(&req.tx, rid)
-            .await
-            .map_err(|e| auth.internal(e))?
-            .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+        let r = receipts::receipt(&req.tx, rid).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
         views.push(view(&r, &req.actor.school, kind != PrintKind::Original));
     }
     let back = account_href(&req, &auth, id).await?;

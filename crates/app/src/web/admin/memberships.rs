@@ -44,11 +44,7 @@ pub fn routes() -> Router<Config> {
 }
 
 fn allow(auth: &Auth, actor: &Actor, action: Action) -> Result<(), Problem> {
-    if may(actor, action) {
-        Ok(())
-    } else {
-        Err(auth.problem(ProblemCode::Forbidden))
-    }
+    if may(actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
 }
 
 fn target(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
@@ -97,13 +93,7 @@ async fn end_role(
                 // Two requests raced past the pre-check; the database guard refused this one.
                 Err(e) if is_last_manager(&e) => {
                     let again = auth.begin(&mut conn).await?;
-                    page_with_problem(
-                        &again,
-                        &auth,
-                        tr.t("problem-last-manager"),
-                        StatusCode::CONFLICT,
-                    )
-                    .await
+                    page_with_problem(&again, &auth, tr.t("problem-last-manager"), StatusCode::CONFLICT).await
                 }
                 Err(e) => Err(auth.internal(e)),
             }

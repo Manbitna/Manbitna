@@ -14,8 +14,7 @@ use uuid::Uuid;
 use super::names::{FAMILY, FEMALE_GIVEN, MALE_GIVEN, full};
 use super::rng::Rng;
 use super::{
-    ANCHOR, ENROLLED_ON, Guardian, Ids, Link, Number, Person, Rows, SCHOOL, StatusChange, Student,
-    day,
+    ANCHOR, ENROLLED_ON, Guardian, Ids, Link, Number, Person, Rows, SCHOOL, StatusChange, Student, day,
 };
 use crate::Result;
 
@@ -39,11 +38,7 @@ const REASON_ENROLMENT: &str = "enrolment";
 pub const CHANGE_REASON: &str = "تغيير مجدول";
 
 fn children(family: usize) -> usize {
-    if family == FAMILIES - 1 {
-        3
-    } else {
-        PATTERN[family % PATTERN.len()]
-    }
+    if family == FAMILIES - 1 { 3 } else { PATTERN[family % PATTERN.len()] }
 }
 
 pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
@@ -53,27 +48,11 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
         let family = *rng.pick(&FAMILY);
         let single = f % 5 == 2;
 
-        let mut new_guardian = |r: &mut Rows,
-                                ids: &mut Ids,
-                                given: (&str, &str),
-                                form: &'static str|
-         -> (Uuid, Uuid) {
+        let mut new_guardian = |r: &mut Rows, ids: &mut Ids, given: (&str, &str), form: &'static str| -> (Uuid, Uuid) {
             guardian_numbers += 1;
-            let (ar, latin) = (
-                format!("{} {}", given.0, family.0),
-                format!("{} {}", given.1, family.1),
-            );
-            let person = Person {
-                id: ids.id(),
-                name_ar: ar,
-                name_latin: latin,
-                form_of_address: Some(form),
-            };
-            let guardian = Guardian {
-                id: ids.id(),
-                person: person.id,
-                verified: guardian_numbers % 4 != 1,
-            };
+            let (ar, latin) = (format!("{} {}", given.0, family.0), format!("{} {}", given.1, family.1));
+            let person = Person { id: ids.id(), name_ar: ar, name_latin: latin, form_of_address: Some(form) };
+            let guardian = Guardian { id: ids.id(), person: person.id, verified: guardian_numbers % 4 != 1 };
             r.numbers.push(Number {
                 person: person.id,
                 e164: format!("+213555{:06}", 200_000 + guardian_numbers),
@@ -98,11 +77,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
         let mut family_students = Vec::new();
         for k in 0..children(f) {
             let female = rng.below(2) == 0;
-            let given = if female {
-                *rng.pick(&FEMALE_GIVEN)
-            } else {
-                *rng.pick(&MALE_GIVEN)
-            };
+            let given = if female { *rng.pick(&FEMALE_GIVEN) } else { *rng.pick(&MALE_GIVEN) };
             let (ar, latin) = full(given, family);
             let dob = match (f == TWINS_FAMILY, first_dob) {
                 (true, Some(d)) => d,
@@ -111,12 +86,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
             first_dob.get_or_insert(dob);
             number += 1;
             // A child keeps `students.sex`: no form of address.
-            let person = Person {
-                id: ids.id(),
-                name_ar: ar,
-                name_latin: latin,
-                form_of_address: None,
-            };
+            let person = Person { id: ids.id(), name_ar: ar, name_latin: latin, form_of_address: None };
             let status = if k == 0 && APPLICANT_FAMILIES.contains(&f) {
                 "applicant"
             } else if k == 0 && f == WITHDRAWN_FAMILY {
@@ -141,26 +111,14 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
             };
             // Status history: an applicant has one row; the others start enrolled; the withdrawn one
             // then leaves, with her reason.
-            let first_on = if status == "applicant" {
-                APPLIED_ON
-            } else {
-                ENROLLED_ON
-            };
+            let first_on = if status == "applicant" { APPLIED_ON } else { ENROLLED_ON };
             r.changes.push(StatusChange {
                 id: ids.id(),
                 student: student.id,
                 from: None,
-                to: if status == "applicant" {
-                    "applicant"
-                } else {
-                    "enrolled"
-                },
+                to: if status == "applicant" { "applicant" } else { "enrolled" },
                 effective_on: first_on,
-                reason: if status == "applicant" {
-                    "application"
-                } else {
-                    REASON_ENROLMENT
-                },
+                reason: if status == "applicant" { "application" } else { REASON_ENROLMENT },
             });
             if status == "withdrawn" {
                 r.changes.push(StatusChange {
@@ -177,15 +135,8 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
             let starts_on = first_on;
             let mother_pays = father.is_none() || f % 2 == 0;
             let pending = f == PENDING_FAMILY && k == 0;
-            let link = |guardian: Uuid,
-                        relationship: &'static str,
-                        priority: i16,
-                        attendance: bool,
-                        payer: bool,
-                        starts_on: NaiveDate,
-                        ends_on: Option<NaiveDate>,
-                        ids: &mut Ids,
-                        r: &mut Rows| {
+            let link = |guardian: Uuid, relationship: &'static str, priority: i16, attendance: bool, payer: bool,
+                            starts_on: NaiveDate, ends_on: Option<NaiveDate>, ids: &mut Ids, r: &mut Rows| {
                 r.links.push(Link {
                     id: ids.id(),
                     guardian,
@@ -203,53 +154,13 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
             if pending {
                 // The current link ends in two weeks and the next one, with other flags, starts that day.
                 let change_on = ANCHOR + chrono::Duration::days(14);
-                link(
-                    mother,
-                    "mother",
-                    1,
-                    true,
-                    mother_pays,
-                    starts_on,
-                    Some(change_on),
-                    ids,
-                    r,
-                );
-                link(
-                    mother,
-                    "mother",
-                    1,
-                    false,
-                    mother_pays,
-                    change_on,
-                    None,
-                    ids,
-                    r,
-                );
+                link(mother, "mother", 1, true, mother_pays, starts_on, Some(change_on), ids, r);
+                link(mother, "mother", 1, false, mother_pays, change_on, None, ids, r);
             } else {
-                link(
-                    mother,
-                    "mother",
-                    1,
-                    true,
-                    mother_pays,
-                    starts_on,
-                    None,
-                    ids,
-                    r,
-                );
+                link(mother, "mother", 1, true, mother_pays, starts_on, None, ids, r);
             }
             if let Some(father) = father {
-                link(
-                    father,
-                    "father",
-                    2,
-                    f % 3 != 0,
-                    !mother_pays,
-                    starts_on,
-                    None,
-                    ids,
-                    r,
-                );
+                link(father, "father", 2, f % 3 != 0, !mother_pays, starts_on, None, ids, r);
             }
             first_of_family.get_or_insert(student.id);
             family_students.push(student.id);
@@ -269,17 +180,8 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
 
     // The adult learner: their own guardian, payer and recipient of attendance.
     number += 1;
-    let person = Person {
-        id: ids.id(),
-        name_ar: "سامي بن عيسى".to_string(),
-        name_latin: "Sami Benaissa".to_string(),
-        form_of_address: Some("m"),
-    };
-    let guardian = Guardian {
-        id: ids.id(),
-        person: person.id,
-        verified: true,
-    };
+    let person = Person { id: ids.id(), name_ar: "سامي بن عيسى".to_string(), name_latin: "Sami Benaissa".to_string(), form_of_address: Some("m") };
+    let guardian = Guardian { id: ids.id(), person: person.id, verified: true };
     let student = Student {
         id: ids.id(),
         person: person.id,
@@ -311,11 +213,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
         ends_on: None,
         verified: true,
     });
-    r.numbers.push(Number {
-        person: person.id,
-        e164: "+213555300001".to_string(),
-        verified: true,
-    });
+    r.numbers.push(Number { person: person.id, e164: "+213555300001".to_string(), verified: true });
     r.adult_persona = Some(student.id);
     r.persons.push(person);
     r.guardians.push(guardian);
@@ -364,12 +262,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         &[&SCHOOL, &director, &g_ids, &g_people],
     )
     .await?;
-    let verified: Vec<Uuid> = r
-        .guardians
-        .iter()
-        .filter(|g| g.verified)
-        .map(|g| g.id)
-        .collect();
+    let verified: Vec<Uuid> = r.guardians.iter().filter(|g| g.verified).map(|g| g.id).collect();
     tx.execute(
         "UPDATE public.guardians SET identity_verified_at = $2::text::timestamptz, identity_verified_by = $3, \
                 identity_verification_document = 'id_card' WHERE id = ANY($1)",
@@ -385,12 +278,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         &[&SCHOOL, &ENROLLED_ON, &director, &n_people, &n_numbers],
     )
     .await?;
-    let verified_people: Vec<Uuid> = r
-        .numbers
-        .iter()
-        .filter(|n| n.verified)
-        .map(|n| n.person)
-        .collect();
+    let verified_people: Vec<Uuid> = r.numbers.iter().filter(|n| n.verified).map(|n| n.person).collect();
     tx.execute(
         "UPDATE public.contact_numbers SET verified_at = $2::text::timestamptz, verified_by = $3, verification_document = 'id_card' \
           WHERE person_id = ANY($1)",
@@ -408,11 +296,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     let l_payer: Vec<bool> = r.links.iter().map(|l| l.payer).collect();
     let l_from: Vec<NaiveDate> = r.links.iter().map(|l| l.starts_on).collect();
     let l_to: Vec<Option<NaiveDate>> = r.links.iter().map(|l| l.ends_on).collect();
-    let l_ended: Vec<Option<&str>> = r
-        .links
-        .iter()
-        .map(|l| l.ends_on.map(|_| CHANGE_REASON))
-        .collect();
+    let l_ended: Vec<Option<&str>> = r.links.iter().map(|l| l.ends_on.map(|_| CHANGE_REASON)).collect();
     tx.execute(
         "INSERT INTO public.guardian_links (id, school_id, guardian_id, student_id, relationship, priority, receives_attendance, \
                 can_see_charges, is_payer, starts_on, ends_on, reason, ended_reason, ended_by, created_by) \
@@ -424,12 +308,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         &[&SCHOOL, &director, &l_ids, &l_guardians, &l_students, &l_rel, &l_prio, &l_att, &l_charges, &l_payer, &l_from, &l_to, &l_ended],
     )
     .await?;
-    let verified_links: Vec<Uuid> = r
-        .links
-        .iter()
-        .filter(|l| l.verified)
-        .map(|l| l.id)
-        .collect();
+    let verified_links: Vec<Uuid> = r.links.iter().filter(|l| l.verified).map(|l| l.id).collect();
     tx.execute(
         "UPDATE public.guardian_links SET verified_at = $2::text::timestamptz, verified_by = $3, verification_document = 'id_card' \
           WHERE id = ANY($1)",
@@ -446,10 +325,6 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         .await?;
     }
     // The generated school numbers start at 1, so they never meet the `D26-…` of the template.
-    tx.execute(
-        "INSERT INTO public.student_number_counters (school_id, next_value) VALUES ($1, 1)",
-        &[&SCHOOL],
-    )
-    .await?;
+    tx.execute("INSERT INTO public.student_number_counters (school_id, next_value) VALUES ($1, 1)", &[&SCHOOL]).await?;
     Ok(())
 }

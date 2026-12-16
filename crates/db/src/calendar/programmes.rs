@@ -42,12 +42,7 @@ pub struct ProgrammeInput {
 const COLUMNS: &str = "id, name, teaching_days, enabled";
 
 fn from_row(r: &tokio_postgres::Row) -> Result<Programme> {
-    Ok(Programme {
-        id: r.try_get(0)?,
-        name: r.try_get(1)?,
-        teaching_days: r.try_get(2)?,
-        enabled: r.try_get(3)?,
-    })
+    Ok(Programme { id: r.try_get(0)?, name: r.try_get(1)?, teaching_days: r.try_get(2)?, enabled: r.try_get(3)? })
 }
 
 fn days_json(days: &Option<Vec<i16>>) -> Value {
@@ -67,12 +62,7 @@ pub async fn list(tx: &impl GenericClient, include_disabled: bool) -> Result<Vec
 
 /// One programme.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<Programme>> {
-    let rows = tx
-        .query_typed(
-            &format!("SELECT {COLUMNS} FROM programmes WHERE id = $1"),
-            &[(&id, Type::UUID)],
-        )
-        .await?;
+    let rows = tx.query_typed(&format!("SELECT {COLUMNS} FROM programmes WHERE id = $1"), &[(&id, Type::UUID)]).await?;
     rows.first().map(from_row).transpose()
 }
 
@@ -99,11 +89,7 @@ pub async fn create(req: &Request<'_>, id: Uuid, input: &ProgrammeInput) -> Outc
     let programme = from_row(&rows[0])?;
     let event = AuditEvent::new(actions::PROGRAMME_CREATED, "programme", id)
         .change("name", Value::Null, json!(programme.name))
-        .change(
-            "teaching_days",
-            Value::Null,
-            days_json(&programme.teaching_days),
-        )
+        .change("teaching_days", Value::Null, days_json(&programme.teaching_days))
         .change("enabled", Value::Null, json!(programme.enabled));
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(programme)
@@ -114,8 +100,7 @@ pub async fn create(req: &Request<'_>, id: Uuid, input: &ProgrammeInput) -> Outc
 pub async fn update(req: &Request<'_>, id: Uuid, input: &ProgrammeInput) -> Outcome<Programme> {
     let old = get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
     let enabled = input.enabled.unwrap_or(old.enabled);
-    if old.name == input.name && old.teaching_days == input.teaching_days && old.enabled == enabled
-    {
+    if old.name == input.name && old.teaching_days == input.teaching_days && old.enabled == enabled {
         return Ok(old);
     }
     let rows = req
@@ -137,11 +122,7 @@ pub async fn update(req: &Request<'_>, id: Uuid, input: &ProgrammeInput) -> Outc
         event = event.change("name", json!(old.name), json!(programme.name));
     }
     if old.teaching_days != programme.teaching_days {
-        event = event.change(
-            "teaching_days",
-            days_json(&old.teaching_days),
-            days_json(&programme.teaching_days),
-        );
+        event = event.change("teaching_days", days_json(&old.teaching_days), days_json(&programme.teaching_days));
     }
     if old.enabled != programme.enabled {
         event = event.change("enabled", json!(old.enabled), json!(programme.enabled));

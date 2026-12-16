@@ -22,30 +22,21 @@ use db::timetable::reads::Reach;
 use domain::Role;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::render::SchoolFormat;
 use crate::schedule;
-use crate::school_host::school_path;
 use crate::web::students::common::chrome;
 use crate::web::teacher::schedule::{WeekPage, window};
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
-    Router::new().route(
-        "/s/{slug}/{role}/child/{student_id}/schedule",
-        get(guardian_week),
-    )
+    Router::new().route("/s/{slug}/{role}/child/{student_id}/schedule", get(guardian_week))
 }
 
-async fn read_and_render(
-    auth: Auth,
-    db: Db,
-    query: HashMap<String, String>,
-    role: Role,
-    student: Option<Uuid>,
-) -> Result<Response, Problem> {
+async fn read_and_render(auth: Auth, db: Db, query: HashMap<String, String>, role: Role, student: Option<Uuid>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = &req.actor;
@@ -61,43 +52,17 @@ async fn read_and_render(
     // The student's own week needs their record; a guardian names the child in the URL.
     let (student_id, reach) = match (role, student) {
         (Role::Guardian, Some(id)) => (id, Reach::Guardian),
-        _ => match db::relationships::student_of_person(&req.tx, actor.person_id)
-            .await
-            .map_err(internal)?
-        {
+        _ => match db::relationships::student_of_person(&req.tx, actor.person_id).await.map_err(internal)? {
             Some(id) => (id, Reach::Student),
             None => return Err(auth.problem(ProblemCode::Forbidden)),
         },
     };
     let base = match student {
-        Some(id) => school_path(
-            &actor.school.slug,
-            format_args!("/{}/child/{id}/schedule", actor.role.as_str()),
-        ),
-        None => school_path(
-            &actor.school.slug,
-            format_args!("/{}/schedule", actor.role.as_str()),
-        ),
+        Some(id) => school_path(&actor.school.slug, format_args!("/{}/child/{id}/schedule", actor.role.as_str())),
+        None => school_path(&actor.school.slug, format_args!("/{}/schedule", actor.role.as_str())),
     };
-    let w = window(
-        actor,
-        tr,
-        today,
-        query.get("week").map(String::as_str),
-        &base,
-    );
-    let Some(week) = db::timetable::reads::family_week(
-        &req.tx,
-        actor.person_id,
-        reach,
-        student_id,
-        today,
-        w.from,
-        w.to,
-    )
-    .await
-    .map_err(internal)?
-    else {
+    let w = window(actor, tr, today, query.get("week").map(String::as_str), &base);
+    let Some(week) = db::timetable::reads::family_week(&req.tx, actor.person_id, reach, student_id, today, w.from, w.to).await.map_err(internal)? else {
         // Not theirs: the 403 page, with nothing of the child.
         return Err(auth.problem(ProblemCode::Forbidden));
     };
@@ -106,46 +71,16 @@ async fn read_and_render(
     for (kind, label, date) in &week.holidays {
         views.push(holiday_marker(*date, kind, label));
     }
-    let calendar = db::timetable::reads::week_calendar(
-        &req,
-        db::timetable::reads::CalendarViewer::Family {
-            reach,
-            student: student_id,
-        },
-        w.from,
-        w.to,
-        None,
-    )
-    .await
-    .map_err(internal)?;
-    let grid = schedule::week_grid(
-        &views,
-        &calendar,
-        w.from,
-        w.today,
-        query.get("day").map(String::as_str),
-        &base,
-        tr,
-        &fmt,
-        |_| {
-            match student {
-                Some(id) => school_path(
-                    &actor.school.slug,
-                    format_args!("/guardian/child/{id}/attendance"),
-                ),
-                None => school_path(&actor.school.slug, "/student/attendance"),
-            }
-            .into()
-        },
-    );
+    let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Family { reach, student: student_id }, w.from, w.to, None).await.map_err(internal)?;
+    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |_| {
+        match student {
+            Some(id) => school_path(&actor.school.slug, format_args!("/guardian/child/{id}/attendance")),
+            None => school_path(&actor.school.slug, "/student/attendance"),
+        }
+        .into()
+    });
     // 019 US4: a guardian of two or more children switches child here, on the same week and day.
-    let children = if student.is_some() {
-        crate::family::children(&req, today)
-            .await
-            .map_err(internal)?
-    } else {
-        Vec::new()
-    };
+    let children = if student.is_some() { crate::family::children(&req, today).await.map_err(internal)? } else { Vec::new() };
     let keep = match query.get("day").and_then(|v| v.parse::<u8>().ok()) {
         Some(day) => format!("?week={}&day={day}", w.from),
         None => format!("?week={}", w.from),
@@ -157,23 +92,13 @@ async fn read_and_render(
             .iter()
             .map(|c| crate::ui::Tab {
                 label: crate::page::display_name(c.name_ar.as_deref(), c.name_latin.as_deref()),
-                href: school_path(
-                    &actor.school.slug,
-                    format_args!("/guardian/child/{}/schedule{keep}", c.student_id),
-                ),
+                href: school_path(&actor.school.slug, format_args!("/guardian/child/{}/schedule{keep}", c.student_id)),
                 selected: Some(c.student_id) == student,
                 badge: String::new(),
             })
             .collect()
     };
-    let back_href = student
-        .map(|id| {
-            school_path(
-                &actor.school.slug,
-                format_args!("/{}/child/{id}", actor.role.as_str()),
-            )
-        })
-        .unwrap_or_default();
+    let back_href = student.map(|id| school_path(&actor.school.slug, format_args!("/{}/child/{id}", actor.role.as_str()))).unwrap_or_default();
     let page = WeekPage {
         layout,
         tr,
@@ -196,11 +121,7 @@ async fn read_and_render(
 
 /// A holiday as the day builder expects it: a cancelled session with the reason and the label, which
 /// [`schedule::days`] turns into the day's banner and never into a row.
-fn holiday_marker(
-    date: chrono::NaiveDate,
-    kind: &str,
-    label: &str,
-) -> db::timetable::reads::SessionView {
+fn holiday_marker(date: chrono::NaiveDate, kind: &str, label: &str) -> db::timetable::reads::SessionView {
     db::timetable::reads::SessionView {
         id: Uuid::nil(),
         group_id: Uuid::nil(),
@@ -231,47 +152,26 @@ fn holiday_marker(
 }
 
 /// The student's own week (called by the teacher module's `{role}` route).
-pub async fn student_week(
-    auth: Auth,
-    db: Db,
-    query: HashMap<String, String>,
-) -> Result<Response, Problem> {
+pub async fn student_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Result<Response, Problem> {
     read_and_render(auth, db, query, Role::Student, None).await
 }
 
 /// `GET /s/{slug}/guardian/schedule` (019 US4, contracts "Web routes"): the first child linked today, on the
 /// week and day asked for (303); with no child linked today, the week page's empty state.
-pub async fn guardian_first(
-    auth: Auth,
-    db: Db,
-    query: HashMap<String, String>,
-) -> Result<Response, Problem> {
+pub async fn guardian_first(auth: Auth, db: Db, query: HashMap<String, String>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = &req.actor;
     if actor.role != Role::Guardian {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let today = db::timetable::today(&req)
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let children = crate::family::children(&req, today)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
+    let children = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
     if let Some(first) = children.first() {
-        let mut to = school_path(
-            &actor.school.slug,
-            format_args!("/guardian/child/{}/schedule", first.student_id),
-        );
+        let mut to = school_path(&actor.school.slug, format_args!("/guardian/child/{}/schedule", first.student_id));
         // Only well-formed values travel on: the Location header never carries what the client typed.
-        let week = query
-            .get("week")
-            .and_then(|v| v.parse::<chrono::NaiveDate>().ok())
-            .map(|d| format!("week={d}"));
-        let day = query
-            .get("day")
-            .and_then(|v| v.parse::<u8>().ok())
-            .map(|d| format!("day={d}"));
+        let week = query.get("week").and_then(|v| v.parse::<chrono::NaiveDate>().ok()).map(|d| format!("week={d}"));
+        let day = query.get("day").and_then(|v| v.parse::<u8>().ok()).map(|d| format!("day={d}"));
         let kept: Vec<String> = week.into_iter().chain(day).collect();
         if !kept.is_empty() {
             to = format!("{to}?{}", kept.join("&"));
@@ -284,9 +184,7 @@ pub async fn guardian_first(
     let fmt = SchoolFormat::new(&actor.school, tr);
     let base = school_path(&actor.school.slug, "/guardian/schedule");
     let w = window(actor, tr, today, None, &base);
-    let grid = schedule::week_grid(&[], &[], w.from, w.today, None, &base, tr, &fmt, |_| {
-        String::new().into()
-    });
+    let grid = schedule::week_grid(&[], &[], w.from, w.today, None, &base, tr, &fmt, |_| String::new().into());
     let page = WeekPage {
         layout,
         tr,
@@ -307,18 +205,10 @@ pub async fn guardian_first(
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
-async fn guardian_week(
-    auth: Auth,
-    Path(params): Path<HashMap<String, String>>,
-    Extension(db): Extension<Db>,
-    Query(query): Query<HashMap<String, String>>,
-) -> Result<Response, Problem> {
+async fn guardian_week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     if params.get("role").and_then(|r| Role::parse(r)) != Some(Role::Guardian) {
         return Err(auth.problem(ProblemCode::NotFound));
     }
-    let id = params
-        .get("student_id")
-        .and_then(|p| Uuid::parse_str(p).ok())
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let id = params.get("student_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     read_and_render(auth, db, query, Role::Guardian, Some(id)).await
 }

@@ -11,10 +11,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{DateTime, NaiveDate, Utc};
-use db::absences::{
-    self, AbsenceRow, AffectedSession, AmendAbsence, DecisionSummary, ListFilter, NewAbsence,
-    Refusal,
-};
+use db::absences::{self, AbsenceRow, AffectedSession, AmendAbsence, DecisionSummary, ListFilter, NewAbsence, Refusal};
 use domain::absence::{AbsenceError, AbsenceStatus};
 use domain::{Action, Resource};
 use serde_json::{Value, json};
@@ -32,18 +29,9 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/absences"), get(list).post(report))
-        .route(
-            &format!("{m}/absences/{{absenceId}}"),
-            get(get_one).patch(update),
-        )
-        .route(
-            &format!("{m}/absences/{{absenceId}}/confirm"),
-            post(confirm),
-        )
-        .route(
-            &format!("{m}/absences/{{absenceId}}/withdraw"),
-            post(withdraw),
-        )
+        .route(&format!("{m}/absences/{{absenceId}}"), get(get_one).patch(update))
+        .route(&format!("{m}/absences/{{absenceId}}/confirm"), post(confirm))
+        .route(&format!("{m}/absences/{{absenceId}}/withdraw"), post(withdraw))
         .route(&format!("{m}/absences/{{absenceId}}/amend"), post(amend))
 }
 
@@ -74,9 +62,7 @@ pub fn decision_json(d: &DecisionSummary) -> Value {
 }
 
 pub fn desk_item_json(s: &AffectedSession) -> Value {
-    let room = s
-        .room_id
-        .map(|id| json!({ "id": id, "name": s.room_name.clone().unwrap_or_default() }));
+    let room = s.room_id.map(|id| json!({ "id": id, "name": s.room_name.clone().unwrap_or_default() }));
     json!({
         "session": {
             "id": s.session_id,
@@ -123,9 +109,7 @@ pub fn absence_json(a: &AbsenceRow, include_sessions: bool) -> Value {
 }
 
 fn parse_dt(s: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(s)
-        .ok()
-        .map(|dt| dt.with_timezone(&Utc))
+    DateTime::parse_from_rfc3339(s).ok().map(|dt| dt.with_timezone(&Utc))
 }
 
 fn parse_uuid(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
@@ -137,15 +121,12 @@ fn parse_uuid(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Resul
 
 pub fn map_refusal(r: Refusal, auth: &Auth) -> Problem {
     match r {
-        Refusal::Invalid(AbsenceError::LateReasonRequired) => {
-            auth.problem(ProblemCode::LateReasonRequired)
-        }
+        Refusal::Invalid(AbsenceError::LateReasonRequired) => auth.problem(ProblemCode::LateReasonRequired),
         Refusal::Invalid(AbsenceError::ReasonRequired) => auth.problem(ProblemCode::ReasonRequired),
         Refusal::Invalid(_) => auth.problem(ProblemCode::ValidationFailed),
         Refusal::Overlaps(existing) => {
             let mut p = auth.problem(ProblemCode::AbsenceOverlaps);
-            p.details
-                .insert("existing_absence_id".into(), json!(existing));
+            p.details.insert("existing_absence_id".into(), json!(existing));
             p
         }
         Refusal::NotFound => auth.problem(ProblemCode::NotFound),
@@ -156,13 +137,7 @@ pub fn map_refusal(r: Refusal, auth: &Auth) -> Problem {
 }
 
 async fn has_cover_desk(req: &db::context::Request<'_>, today: NaiveDate) -> bool {
-    allow_action(
-        req,
-        Action::CoverDesk,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await
+    allow_action(req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await
 }
 
 async fn list(
@@ -176,42 +151,26 @@ async fn list(
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
     let is_desk = has_cover_desk(&req, today).await;
-    let can_report = allow_action(
-        &req,
-        Action::ReportAbsence,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await;
+    let can_report = allow_action(&req, Action::ReportAbsence, &Resource::School(req.actor.school_id), today).await;
     if !is_desk && !can_report {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
 
     let status = match query.get("status").filter(|s| !s.is_empty()) {
-        Some(s) => Some(
-            AbsenceStatus::parse(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?,
-        ),
+        Some(s) => Some(AbsenceStatus::parse(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?),
         None => None,
     };
     let from = match query.get("from").filter(|s| !s.is_empty()) {
-        Some(s) => Some(
-            NaiveDate::parse_from_str(s, "%Y-%m-%d")
-                .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
-        ),
+        Some(s) => Some(NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?),
         None => None,
     };
     let to = match query.get("to").filter(|s| !s.is_empty()) {
-        Some(s) => Some(
-            NaiveDate::parse_from_str(s, "%Y-%m-%d")
-                .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
-        ),
+        Some(s) => Some(NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?),
         None => None,
     };
     let staff_id = if is_desk {
         match query.get("staff_id").filter(|s| !s.is_empty()) {
-            Some(s) => {
-                Some(Uuid::parse_str(s).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?)
-            }
+            Some(s) => Some(Uuid::parse_str(s).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?),
             None => None,
         }
     } else {
@@ -220,10 +179,7 @@ async fn list(
             .await
             .map_err(|e| auth.internal(e))?;
         let Some(own_id) = own else {
-            return Ok(reply(
-                StatusCode::OK,
-                &json!({ "items": [], "next_cursor": null }),
-            ));
+            return Ok(reply(StatusCode::OK, &json!({ "items": [], "next_cursor": null })));
         };
         if let Some(req_staff) = query.get("staff_id").filter(|s| !s.is_empty())
             && Uuid::parse_str(req_staff).ok() != Some(own_id)
@@ -232,36 +188,15 @@ async fn list(
         }
         Some(own_id)
     };
-    let limit = query
-        .get("limit")
-        .and_then(|s| s.parse::<i64>().ok())
-        .unwrap_or(100)
-        .clamp(1, 200);
-    let offset = query
-        .get("cursor")
-        .and_then(|s| s.parse::<i64>().ok())
-        .filter(|n| *n >= 0)
-        .unwrap_or(0);
+    let limit = query.get("limit").and_then(|s| s.parse::<i64>().ok()).unwrap_or(100).clamp(1, 200);
+    let offset = query.get("cursor").and_then(|s| s.parse::<i64>().ok()).filter(|n| *n >= 0).unwrap_or(0);
 
-    let (items, more) = absences::list(
-        &req.tx,
-        &ListFilter {
-            status,
-            staff_id,
-            from,
-            to,
-            limit,
-            offset,
-        },
-    )
-    .await
-    .map_err(|e| auth.internal(e))?;
+    let (items, more) = absences::list(&req.tx, &ListFilter { status, staff_id, from, to, limit, offset })
+        .await
+        .map_err(|e| auth.internal(e))?;
     let next = more.then(|| (offset + limit).to_string());
     let json_items: Vec<Value> = items.iter().map(|a| absence_json(a, false)).collect();
-    Ok(reply(
-        StatusCode::OK,
-        &json!({ "items": json_items, "next_cursor": next }),
-    ))
+    Ok(reply(StatusCode::OK, &json!({ "items": json_items, "next_cursor": next })))
 }
 
 async fn report(
@@ -276,14 +211,7 @@ async fn report(
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
-    if !allow_action(
-        &req,
-        Action::ReportAbsence,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::ReportAbsence, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
 
@@ -358,10 +286,7 @@ async fn get_one(
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
     let is_desk = has_cover_desk(&req, today).await;
-    let Some(row) = absences::get(&req.tx, id)
-        .await
-        .map_err(|e| auth.internal(e))?
-    else {
+    let Some(row) = absences::get(&req.tx, id).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
     if !is_desk && row.staff_person_id != req.actor.person_id {
@@ -384,29 +309,19 @@ async fn update(
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
     let is_desk = has_cover_desk(&req, today).await;
-    let Some(existing) = absences::get(&req.tx, id)
-        .await
-        .map_err(|e| auth.internal(e))?
-    else {
+    let Some(existing) = absences::get(&req.tx, id).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    if !is_desk
-        && existing.reported_by != req.actor.membership_id
-        && existing.staff_person_id != req.actor.person_id
-    {
+    if !is_desk && existing.reported_by != req.actor.membership_id && existing.staff_person_id != req.actor.person_id {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let starts_at = match input.get("starts_at") {
-        Some(Value::String(s)) => {
-            Some(parse_dt(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?)
-        }
+        Some(Value::String(s)) => Some(parse_dt(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?),
         None => None,
         _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
     };
     let ends_at = match input.get("ends_at") {
-        Some(Value::String(s)) => {
-            Some(parse_dt(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?)
-        }
+        Some(Value::String(s)) => Some(parse_dt(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?),
         None => None,
         _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
     };
@@ -433,14 +348,7 @@ async fn confirm(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(
-        &req,
-        Action::ConfirmAbsence,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::ConfirmAbsence, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let row = absences::confirm(&req, id, uuid_v7((config.now_ms)()))
@@ -465,14 +373,10 @@ async fn withdraw(
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
     let is_desk = has_cover_desk(&req, today).await;
-    let Some(existing) = absences::get(&req.tx, id)
-        .await
-        .map_err(|e| auth.internal(e))?
-    else {
+    let Some(existing) = absences::get(&req.tx, id).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    let is_owner = existing.reported_by == req.actor.membership_id
-        || existing.staff_person_id == req.actor.person_id;
+    let is_owner = existing.reported_by == req.actor.membership_id || existing.staff_person_id == req.actor.person_id;
     let allowed = is_desk || (is_owner && existing.status == AbsenceStatus::Reported);
     if !allowed {
         return Err(auth.problem(ProblemCode::Forbidden));
@@ -497,14 +401,7 @@ async fn amend(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
-    if !allow_action(
-        &req,
-        Action::AmendAbsence,
-        &Resource::School(req.actor.school_id),
-        today,
-    )
-    .await
-    {
+    if !allow_action(&req, Action::AmendAbsence, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let starts_at = input
@@ -518,10 +415,7 @@ async fn amend(
         .and_then(parse_dt)
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     let reason = input.get("reason").and_then(Value::as_str);
-    let change_reason = input
-        .get("change_reason")
-        .and_then(Value::as_str)
-        .unwrap_or("");
+    let change_reason = input.get("change_reason").and_then(Value::as_str).unwrap_or("");
     let row = absences::amend(
         &req,
         &AmendAbsence {

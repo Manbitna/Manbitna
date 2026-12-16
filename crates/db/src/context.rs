@@ -276,23 +276,14 @@ pub async fn school_email_identity(
     client: &impl tokio_postgres::GenericClient,
     slug: &str,
 ) -> Result<Option<SchoolEmailIdentity>> {
-    let rows = client
-        .query_typed(
-            "SELECT * FROM app.school_email_identity($1)",
-            &[(&slug, Type::TEXT)],
-        )
-        .await?;
-    rows.first()
-        .map(|row| {
-            Ok(SchoolEmailIdentity {
-                id: row.try_get("id")?,
-                name_ar: row.try_get("name_ar")?,
-                name_latin: row.try_get("name_latin")?,
-                palette_id: row.try_get("palette_id")?,
-                logo_object_key: row.try_get("logo_object_key")?,
-            })
-        })
-        .transpose()
+    let rows = client.query_typed("SELECT * FROM app.school_email_identity($1)", &[(&slug, Type::TEXT)]).await?;
+    rows.first().map(|row| Ok(SchoolEmailIdentity {
+        id: row.try_get("id")?,
+        name_ar: row.try_get("name_ar")?,
+        name_latin: row.try_get("name_latin")?,
+        palette_id: row.try_get("palette_id")?,
+        logo_object_key: row.try_get("logo_object_key")?,
+    })).transpose()
 }
 
 /// How [`begin_request_diagnosed`] and [`begin_request_for_role`] ended.
@@ -361,8 +352,7 @@ pub async fn begin_request_for_role<'a>(
     let membership_id = known
         .iter()
         .filter(|m| {
-            m.school_slug.as_deref() == Some(school_slug)
-                && m.role.as_deref() == Some(role.as_str())
+            m.school_slug.as_deref() == Some(school_slug) && m.role.as_deref() == Some(role.as_str())
         })
         .filter_map(|m| m.membership_id)
         .min();
@@ -370,12 +360,10 @@ pub async fn begin_request_for_role<'a>(
         tx.rollback().await?;
         return Ok(Entry::NoMembership);
     };
-    Ok(
-        match enter(tx, token_hash, membership_id, request_id).await? {
-            Some(request) => Entry::Ready(request),
-            None => Entry::NoMembership,
-        },
-    )
+    Ok(match enter(tx, token_hash, membership_id, request_id).await? {
+        Some(request) => Entry::Ready(request),
+        None => Entry::NoMembership,
+    })
 }
 
 /// System work for one school (cron ticks, queue consumers): the transaction with the school
@@ -421,13 +409,8 @@ pub async fn begin_invitation_job<'a>(
     tx.query_typed(
         "SELECT app.begin_invitation_job($1, $2)",
         &[(&school_id, Type::UUID), (&invitation_id, Type::UUID)],
-    )
-    .await?;
-    Ok(Job {
-        tx,
-        school_id,
-        request_id,
-    })
+    ).await?;
+    Ok(Job { tx, school_id, request_id })
 }
 
 /// The schools system jobs iterate over (`active` and `suspended`), with no school data.

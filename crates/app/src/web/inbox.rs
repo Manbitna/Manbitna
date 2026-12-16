@@ -18,9 +18,12 @@ use domain::{
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
-use crate::inbox::{attribution, problem};
 use crate::school_host::school_path;
-use crate::web::{no_store, render, see_other, students::common::chrome};
+use crate::inbox::{attribution, problem};
+use crate::web::{
+    no_store, render, see_other,
+    students::common::chrome,
+};
 use crate::{
     Config,
     auth::Auth,
@@ -82,11 +85,7 @@ fn tabs(a: &Actor, tr: Translator, active: &str) -> Vec<Tab> {
     }
     destinations.extend([
         ("threads", "inbox-threads", format!("{prefix}/threads")),
-        (
-            "archived",
-            "inbox-archive",
-            format!("{prefix}?view=archived"),
-        ),
+        ("archived", "inbox-archive", format!("{prefix}?view=archived")),
     ]);
     destinations
         .into_iter()
@@ -162,12 +161,7 @@ pub(super) fn settings_links(a: &Actor, tr: Translator) -> Vec<Tab> {
     }
     links
         .into_iter()
-        .map(|(key, href)| Tab {
-            label: tr.t(key),
-            href,
-            selected: false,
-            badge: String::new(),
-        })
+        .map(|(key, href)| Tab { label: tr.t(key), href, selected: false, badge: String::new() })
         .collect()
 }
 
@@ -512,11 +506,7 @@ async fn compose_page(
         tr,
     );
     let modes_c = choices(modes, selection.mode(), tr);
-    let audience_label = modes_c
-        .iter()
-        .find(|m| m.checked)
-        .map(|m| m.label.clone())
-        .unwrap_or_default();
+    let audience_label = modes_c.iter().find(|m| m.checked).map(|m| m.label.clone()).unwrap_or_default();
     let draft_body = draft.content.body.clone();
     let path = format!("{}/drafts", base(&req.actor));
     Ok(ComposePage {
@@ -541,14 +531,7 @@ async fn compose_page(
         command: uuid_v7((cfg.now_ms)()),
         publish_key: uuid_v7((cfg.now_ms)()),
         summary: summary.map(|p| Summary {
-            title: draft_body
-                .lines()
-                .map(str::trim)
-                .find(|l| !l.is_empty())
-                .unwrap_or_default()
-                .chars()
-                .take(80)
-                .collect(),
+            title: draft_body.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().chars().take(80).collect(),
             school: req.actor.school.name_ar.clone(),
             audience: audience_label.clone(),
             body: draft_body.clone(),
@@ -780,9 +763,7 @@ fn is_speculative(headers: &HeaderMap) -> bool {
             .map(|token| token.trim().to_ascii_lowercase())
             .any(|token| matches!(token.as_str(), "prefetch" | "prerender" | "preview"))
     };
-    ["sec-purpose", "purpose", "x-purpose", "x-moz"]
-        .into_iter()
-        .any(named)
+    ["sec-purpose", "purpose", "x-purpose", "x-moz"].into_iter().any(named)
 }
 
 /// Whether this request is somebody going to the page: a `GET` (a `HEAD` shows nothing) that a browser
@@ -791,15 +772,9 @@ fn is_speculative(headers: &HeaderMap) -> bool {
 /// is taken at its word.
 fn is_navigation(method: &Method, headers: &HeaderMap) -> bool {
     let says = |name: &str, want: &str| {
-        headers
-            .get(name)
-            .and_then(|v| v.to_str().ok())
-            .is_none_or(|v| v.eq_ignore_ascii_case(want))
+        headers.get(name).and_then(|v| v.to_str().ok()).is_none_or(|v| v.eq_ignore_ascii_case(want))
     };
-    *method == Method::GET
-        && !is_speculative(headers)
-        && says("sec-fetch-mode", "navigate")
-        && says("sec-fetch-dest", "document")
+    *method == Method::GET && !is_speculative(headers) && says("sec-fetch-mode", "navigate") && says("sec-fetch-dest", "document")
 }
 
 async fn notice(
@@ -826,21 +801,9 @@ async fn notice(
     // read in this transaction and the record repeats the check, so what is recorded is what was
     // shown; a revisit finds the opening there and writes nothing; it never acknowledges. If the
     // revision moved on in between, this display records nothing and the next one will.
-    if is_navigation(&method, &headers)
-        && row.is_recipient
-        && !row.archived
-        && row.state == "not_opened"
-    {
+    if is_navigation(&method, &headers) && row.is_recipient && !row.archived && row.state == "not_opened" {
         let key = uuid_v7((cfg.now_ms)());
-        match inbox::record_receipt(
-            &req,
-            row.reference.id,
-            row.reference.sequence,
-            key,
-            ReceiptEvent::Opened,
-        )
-        .await
-        {
+        match inbox::record_receipt(&req, row.reference.id, row.reference.sequence, key, ReceiptEvent::Opened).await {
             Ok(event) => row.state = event.as_str().to_string(),
             Err(Refusal::Revision | Refusal::Missing | Refusal::AcknowledgementUnavailable) => {}
             Err(e) => return Err(problem(&auth, e)),

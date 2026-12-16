@@ -68,12 +68,7 @@ impl FieldErrors {
 }
 
 /// A required positive amount typed in a form, in minor units; the message goes on `field`.
-pub fn amount(
-    input: &str,
-    minor_units: u8,
-    field: &'static str,
-    errors: &mut FieldErrors,
-) -> Option<i64> {
+pub fn amount(input: &str, minor_units: u8, field: &'static str, errors: &mut FieldErrors) -> Option<i64> {
     let parsed = money::parse(input, minor_units).ok();
     if parsed.is_none() {
         errors.put(field, "problem-amount-invalid");
@@ -103,12 +98,9 @@ pub fn field_of(e: &TuitionError) -> Option<(&'static str, &'static str)> {
     }
     let code = problem(e);
     let field = match code {
-        ProblemCode::AmountInvalid
-        | ProblemCode::RefundExceedsCredit
-        | ProblemCode::AboveApprovalLimit
+        ProblemCode::AmountInvalid | ProblemCode::RefundExceedsCredit | ProblemCode::AboveApprovalLimit
         | ProblemCode::AdjustmentBelowPaid => "amount",
-        ProblemCode::AllocationExceedsPayment
-        | ProblemCode::AllocationExceedsOutstanding
+        ProblemCode::AllocationExceedsPayment | ProblemCode::AllocationExceedsOutstanding
         | ProblemCode::AllocationWrongPayer => "allocations",
         ProblemCode::ReasonRequired => "reason",
         ProblemCode::InstalmentsMismatch => "instalments",
@@ -126,11 +118,7 @@ pub fn encode_after(a: (i64, Uuid, Uuid)) -> String {
 
 pub fn parse_after(s: &str) -> Option<(i64, Uuid, Uuid)> {
     let mut parts = s.split('_');
-    let after = (
-        parts.next()?.parse().ok()?,
-        parts.next()?.parse().ok()?,
-        parts.next()?.parse().ok()?,
-    );
+    let after = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
     parts.next().is_none().then_some(after)
 }
 
@@ -145,23 +133,16 @@ pub struct Statement {
 /// payments. `None` when they pay nothing: no payer link, no charge, no money received.
 pub async fn statement(req: &Request<'_>) -> TuitionResult<Option<Statement>> {
     let today = req.actor.school.today;
-    let Some(guardian) = reads::own_guardian(&req.tx, req.actor.person_id).await? else {
-        return Ok(None);
-    };
+    let Some(guardian) = reads::own_guardian(&req.tx, req.actor.person_id).await? else { return Ok(None) };
     let pays_for = reads::payer_students(&req.tx, guardian, today).await?;
-    let charges: Vec<reads::Balance> =
-        reads::balances(&req.tx, today, reads::BalanceFilter::default())
-            .await?
-            .into_iter()
-            .filter(|c| c.payer_guardian_id == guardian || pays_for.contains(&c.student_id))
-            .collect();
+    let charges: Vec<reads::Balance> = reads::balances(&req.tx, today, reads::BalanceFilter::default())
+        .await?
+        .into_iter()
+        .filter(|c| c.payer_guardian_id == guardian || pays_for.contains(&c.student_id))
+        .collect();
     let payments = reads::payments_of(&req.tx, guardian).await?;
     let empty = pays_for.is_empty() && charges.is_empty() && payments.is_empty();
-    Ok((!empty).then_some(Statement {
-        guardian,
-        charges,
-        payments,
-    }))
+    Ok((!empty).then_some(Statement { guardian, charges, payments }))
 }
 
 #[cfg(test)]
@@ -171,20 +152,12 @@ mod tests {
     #[test]
     fn the_filter_keeps_what_it_can_read() {
         let g = Uuid::nil();
-        let f = Filter::parse([
-            ("status", "overdue"),
-            ("group", &g.to_string()),
-            ("month", "2026-10"),
-            ("q", "  أمين "),
-        ]);
+        let f = Filter::parse([("status", "overdue"), ("group", &g.to_string()), ("month", "2026-10"), ("q", "  أمين ")]);
         assert_eq!(f.status.as_deref(), Some("overdue"));
         assert_eq!(f.group, Some(g));
         assert_eq!(f.month, NaiveDate::from_ymd_opt(2026, 10, 1));
         assert_eq!(f.q.as_deref(), Some("أمين"));
-        assert_eq!(
-            Filter::parse([("status", "late"), ("month", "October"), ("q", " ")]),
-            Filter::default()
-        );
+        assert_eq!(Filter::parse([("status", "late"), ("month", "October"), ("q", " ")]), Filter::default());
     }
 
     #[test]
@@ -194,14 +167,8 @@ mod tests {
             assert_eq!(p.as_str(), code, "{code}");
         }
         assert_eq!(problem(&TuitionError::NotFound), ProblemCode::NotFound);
-        assert_eq!(
-            field_of(&TuitionError::Rule("allocation_wrong_payer".into())),
-            Some(("allocations", "problem-allocation-wrong-payer"))
-        );
-        assert_eq!(
-            field_of(&TuitionError::Rule("preview_changed".into())),
-            None
-        );
+        assert_eq!(field_of(&TuitionError::Rule("allocation_wrong_payer".into())), Some(("allocations", "problem-allocation-wrong-payer")));
+        assert_eq!(field_of(&TuitionError::Rule("preview_changed".into())), None);
         assert_eq!(field_of(&TuitionError::Forbidden), None);
     }
 

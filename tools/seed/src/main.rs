@@ -24,10 +24,7 @@ async fn main() -> ExitCode {
 
 /// The server's message, detail and position for a database error, which `Display` of it hides.
 fn describe(e: &(dyn std::error::Error + 'static)) -> String {
-    match e
-        .downcast_ref::<tokio_postgres::Error>()
-        .and_then(|e| e.as_db_error())
-    {
+    match e.downcast_ref::<tokio_postgres::Error>().and_then(|e| e.as_db_error()) {
         Some(db) => {
             let mut s = format!("{} ({})", db.message(), db.code().code());
             if let Some(detail) = db.detail() {
@@ -47,12 +44,7 @@ async fn demo_template(args: impl Iterator<Item = String>) -> seed::Result<()> {
     for arg in args {
         match arg.as_str() {
             "--erase-copies" => options.erase_copies = true,
-            other => {
-                return Err(format!(
-                    "unknown argument `{other}`\nusage: seed demo-template [--erase-copies]"
-                )
-                .into());
-            }
+            other => return Err(format!("unknown argument `{other}`\nusage: seed demo-template [--erase-copies]").into()),
         }
     }
     let url = std::env::var("DATABASE_URL_OWNER")
@@ -61,13 +53,9 @@ async fn demo_template(args: impl Iterator<Item = String>) -> seed::Result<()> {
     match seed::demo::demo_template(&mut client, &options).await? {
         seed::demo::Outcome::Written(v) => println!("seed: wrote the demo template, version {v}"),
         seed::demo::Outcome::Rewritten { from, to } => {
-            println!(
-                "seed: rewrote the demo template, version {from} to {to} (copies already made are left alone)"
-            );
+            println!("seed: rewrote the demo template, version {from} to {to} (copies already made are left alone)");
         }
-        seed::demo::Outcome::Unchanged(v) => {
-            println!("seed: the demo template is already at version {v}; nothing changed")
-        }
+        seed::demo::Outcome::Unchanged(v) => println!("seed: the demo template is already at version {v}; nothing changed"),
     }
     Ok(())
 }
@@ -79,10 +67,7 @@ async fn run() -> seed::Result<()> {
         Some("demo-template") => return demo_template(args).await,
         _ => return Err("usage: seed fixtures [--skip scheduling] [--with-attendance] | seed demo-template [--erase-copies]".into()),
     }
-    let mut options = seed::Options {
-        timetable: true,
-        ..seed::Options::default()
-    };
+    let mut options = seed::Options { timetable: true, ..seed::Options::default() };
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--skip" => options.skip.push(args.next().ok_or("--skip needs a step group name (scheduling)")?),
@@ -92,35 +77,22 @@ async fn run() -> seed::Result<()> {
     }
     let url = std::env::var("DATABASE_URL_OWNER")
         .map_err(|_| "DATABASE_URL_OWNER is not set (a postgres:// URL of the owner role)")?;
-    options.app_url =
-        Some(std::env::var("DATABASE_URL_APP").unwrap_or_else(|_| app_url_from(&url)));
+    options.app_url = Some(std::env::var("DATABASE_URL_APP").unwrap_or_else(|_| app_url_from(&url)));
     let mut client = migrate::connect(&url).await?;
     if seed::fixtures_with(&mut client, &options).await? {
         if options.attendance {
-            println!(
-                "seed: loaded the 004 fixtures: the cover coordinators, the people who sign in for the attendance scenarios and the settings (sidr: daily, release on submission, window 1; nour: per session, office release, window 0)"
-            );
+            println!("seed: loaded the 004 fixtures: the cover coordinators, the people who sign in for the attendance scenarios and the settings (sidr: daily, release on submission, window 1; nour: per session, office release, window 0)");
         }
         println!("seed: loaded the fixture schools sidr and nour");
-        println!(
-            "seed: loaded the 002 fixtures: 32 active students at sidr, 12 at nour (fictional; see tools/seed/src/students.rs)"
-        );
+        println!("seed: loaded the 002 fixtures: 32 active students at sidr, 12 at nour (fictional; see tools/seed/src/students.rs)");
         if options.skip.iter().any(|s| s == seed::scheduling::STEP) {
             println!("seed: skipped the 003 step group `scheduling`");
         } else {
-            println!(
-                "seed: loaded the 003 calendar fixtures (years, terms, programmes, rooms, a draft holiday) and the staff directory (7 staff members at sidr and 1 at nour, with availability and a phone number each), then the groups (5 at sidr with the second teacher's stint, 2 at nour), their teaching assignments and memberships from today, then the published timetables (sidr's week; nour's regular and special timetables) with their sessions"
-            );
+            println!("seed: loaded the 003 calendar fixtures (years, terms, programmes, rooms, a draft holiday) and the staff directory (7 staff members at sidr and 1 at nour, with availability and a phone number each), then the groups (5 at sidr with the second teacher's stint, 2 at nour), their teaching assignments and memberships from today, then the published timetables (sidr's week; nour's regular and special timetables) with their sessions");
         }
         println!("seed: pending invitation links (fictional; the origin is the devserver's):");
-        println!(
-            "  http://localhost:8787/i/{}  (Salma, teacher, Sidr)",
-            seed::ids::INVITATION_TOKEN_SIDR
-        );
-        println!(
-            "  http://localhost:8787/i/{}  (Huda, administrator, Nour)",
-            seed::ids::INVITATION_TOKEN_NOUR
-        );
+        println!("  http://localhost:8787/i/{}  (Salma, teacher, Sidr)", seed::ids::INVITATION_TOKEN_SIDR);
+        println!("  http://localhost:8787/i/{}  (Huda, administrator, Nour)", seed::ids::INVITATION_TOKEN_NOUR);
     } else {
         println!("seed: the fixtures are already loaded; nothing changed");
     }
@@ -130,9 +102,7 @@ async fn run() -> seed::Result<()> {
 /// The `manbitna_app` URL of the owner's database: same host, port, database and query, user
 /// `manbitna_app`, no password (CI and local servers trust local connections).
 fn app_url_from(owner: &str) -> String {
-    let Some((scheme, rest)) = owner.split_once("://") else {
-        return owner.to_string();
-    };
+    let Some((scheme, rest)) = owner.split_once("://") else { return owner.to_string() };
     let after_user = rest.split_once('@').map_or(rest, |(_, after)| after);
     format!("{scheme}://manbitna_app@{after_user}")
 }
@@ -147,13 +117,7 @@ mod tests {
             app_url_from("postgres://manbitna_owner@localhost:5432/manbitna?sslmode=disable"),
             "postgres://manbitna_app@localhost:5432/manbitna?sslmode=disable"
         );
-        assert_eq!(
-            app_url_from("postgres://owner:secret@db:5432/x"),
-            "postgres://manbitna_app@db:5432/x"
-        );
-        assert_eq!(
-            app_url_from("postgres://localhost/x"),
-            "postgres://manbitna_app@localhost/x"
-        );
+        assert_eq!(app_url_from("postgres://owner:secret@db:5432/x"), "postgres://manbitna_app@db:5432/x");
+        assert_eq!(app_url_from("postgres://localhost/x"), "postgres://manbitna_app@localhost/x");
     }
 }

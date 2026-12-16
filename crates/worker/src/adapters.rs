@@ -11,7 +11,7 @@ use app::services::{LogoStore, StoreError, StoredObject};
 use worker::send::{SendFuture, SendWrapper};
 use worker::wasm_bindgen::JsValue;
 use worker::{
-    Bucket, Fetch, Headers, HttpMetadata, MessageBuilder, Method, Queue, Request, RequestInit,
+    Bucket, Fetch, Headers, HttpMetadata, Method, MessageBuilder, Queue, Request, RequestInit,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -31,19 +31,14 @@ impl HttpClient for FetchClient {
         Box::pin(SendFuture::new(async move {
             let request_headers = Headers::new();
             for (name, value) in headers {
-                request_headers
-                    .set(name, value)
-                    .map_err(|e| e.to_string())?;
+                request_headers.set(name, value).map_err(|e| e.to_string())?;
             }
             let mut init = RequestInit::new();
             init.with_method(Method::Post)
                 .with_headers(request_headers)
                 .with_body(Some(JsValue::from_str(&body)));
             let request = Request::new_with_init(url, &init).map_err(|e| e.to_string())?;
-            let mut response = Fetch::Request(request)
-                .send()
-                .await
-                .map_err(|e| e.to_string())?;
+            let mut response = Fetch::Request(request).send().await.map_err(|e| e.to_string())?;
             let retry_after_secs = response
                 .headers()
                 .get("retry-after")

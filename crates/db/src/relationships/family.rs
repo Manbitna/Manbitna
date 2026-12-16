@@ -36,13 +36,7 @@ use crate::numbers::RevealedNumber;
 /// The condition "this link is current on date `$n`", over the alias `l`.
 macro_rules! current_on {
     ($n:literal) => {
-        concat!(
-            "l.starts_on <= ",
-            $n,
-            " AND (l.ends_on IS NULL OR ",
-            $n,
-            " < l.ends_on)"
-        )
+        concat!("l.starts_on <= ", $n, " AND (l.ends_on IS NULL OR ", $n, " < l.ends_on)")
     };
 }
 
@@ -71,54 +65,23 @@ impl<'a, C: GenericClient> Family<'a, C> {
         );
         let rows = self
             .tx
-            .query_typed(
-                &sql,
-                &[
-                    (&person_id, Type::UUID),
-                    (&student_id, Type::UUID),
-                    (&on, Type::DATE),
-                ],
-            )
+            .query_typed(&sql, &[(&person_id, Type::UUID), (&student_id, Type::UUID), (&on, Type::DATE)])
             .await;
-        rows.ok()
-            .and_then(|r| r.first().map(|row| row.get::<_, bool>(0)))
-            .unwrap_or(false)
+        rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
     }
 }
 
 impl<C: GenericClient> RelationshipProvider for Family<'_, C> {
-    async fn guardian_can_view_child(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn guardian_can_view_child(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         self.linked(person_id, student_id, on, "").await
     }
 
-    async fn guardian_can_see_charges(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
-        self.linked(
-            person_id,
-            student_id,
-            on,
-            "AND (l.is_payer OR l.can_see_charges)",
-        )
-        .await
+    async fn guardian_can_see_charges(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        self.linked(person_id, student_id, on, "AND (l.is_payer OR l.can_see_charges)").await
     }
 
-    async fn guardian_receives_attendance(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
-        self.linked(person_id, student_id, on, "AND l.receives_attendance")
-            .await
+    async fn guardian_receives_attendance(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        self.linked(person_id, student_id, on, "AND l.receives_attendance").await
     }
 
     async fn student_owns_record(&self, person_id: Uuid, student_id: Uuid) -> bool {
@@ -130,17 +93,10 @@ impl<C: GenericClient> RelationshipProvider for Family<'_, C> {
                 &[(&student_id, Type::UUID), (&person_id, Type::UUID)],
             )
             .await;
-        rows.ok()
-            .and_then(|r| r.first().map(|row| row.get::<_, bool>(0)))
-            .unwrap_or(false)
+        rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
     }
 
-    async fn teacher_teaches_student(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn teacher_teaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         super::teacher::reaches_student(self.tx, person_id, student_id, on).await
     }
 
@@ -155,12 +111,7 @@ impl<C: GenericClient> RelationshipProvider for Family<'_, C> {
             || super::cover::covers_group(self.tx, person_id, group_id, on).await
     }
 
-    async fn teacher_reaches_student(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn teacher_reaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         super::teacher::reaches_student(self.tx, person_id, student_id, on).await
             || super::cover::covers_student(self.tx, person_id, student_id, on).await
     }
@@ -170,41 +121,20 @@ impl<C: GenericClient> RelationshipProvider for Family<'_, C> {
         super::cover::is_cover_coordinator(self.tx, membership_id, on).await
     }
 
-    async fn can_write_register(
-        &self,
-        membership_id: Uuid,
-        session_id: Uuid,
-        _on: NaiveDate,
-    ) -> bool {
-        super::cover::register_access(self.tx, membership_id, session_id, None)
-            .await
-            .is_ok_and(|a| a.can_write())
+    async fn can_write_register(&self, membership_id: Uuid, session_id: Uuid, _on: NaiveDate) -> bool {
+        super::cover::register_access(self.tx, membership_id, session_id, None).await.is_ok_and(|a| a.can_write())
     }
 
-    async fn can_read_register(
-        &self,
-        membership_id: Uuid,
-        session_id: Uuid,
-        _on: NaiveDate,
-    ) -> bool {
-        super::cover::register_access(self.tx, membership_id, session_id, None)
-            .await
-            .is_ok_and(|a| a.can_read())
+    async fn can_read_register(&self, membership_id: Uuid, session_id: Uuid, _on: NaiveDate) -> bool {
+        super::cover::register_access(self.tx, membership_id, session_id, None).await.is_ok_and(|a| a.can_read())
     }
 
-    async fn can_convert_to_excused(
-        &self,
-        membership_id: Uuid,
-        role: domain::Role,
-        session_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn can_convert_to_excused(&self, membership_id: Uuid, role: domain::Role, session_id: Uuid, on: NaiveDate) -> bool {
         if !super::cover::excuse_role_listed(self.tx, role.as_str()).await {
             return false;
         }
         // The setting lets an administrator convert; a teacher must also hold the register.
-        role != domain::Role::Teacher
-            || self.can_write_register(membership_id, session_id, on).await
+        role != domain::Role::Teacher || self.can_write_register(membership_id, session_id, on).await
     }
 }
 
@@ -225,11 +155,7 @@ pub struct LinkedChild {
 
 /// The students a guardian person is linked to on `on`, in the order of the link's start and the
 /// child's name. Archived students are included: the guardian still reaches their history.
-pub async fn guardian_children(
-    tx: &impl GenericClient,
-    person_id: Uuid,
-    on: NaiveDate,
-) -> Result<Vec<LinkedChild>> {
+pub async fn guardian_children(tx: &impl GenericClient, person_id: Uuid, on: NaiveDate) -> Result<Vec<LinkedChild>> {
     let sql = format!(
         "SELECT s.id, p.name_ar, p.name_latin, s.status::text, l.relationship::text, l.is_payer, s.sex::text \
            FROM public.guardian_links l \
@@ -240,9 +166,7 @@ pub async fn guardian_children(
           ORDER BY l.starts_on, p.name_search, s.id",
         current_on!("$2")
     );
-    let rows = tx
-        .query_typed(&sql, &[(&person_id, Type::UUID), (&on, Type::DATE)])
-        .await?;
+    let rows = tx.query_typed(&sql, &[(&person_id, Type::UUID), (&on, Type::DATE)]).await?;
     rows.iter()
         .map(|r| {
             Ok(LinkedChild {
@@ -254,8 +178,7 @@ pub async fn guardian_children(
                 is_payer: r.try_get(5)?,
                 sex: {
                     let text: String = r.try_get(6)?;
-                    domain::students::Sex::parse(&text)
-                        .ok_or_else(|| crate::Error::Data(format!("unknown sex `{text}`")))?
+                    domain::students::Sex::parse(&text).ok_or_else(|| crate::Error::Data(format!("unknown sex `{text}`")))?
                 },
             })
         })
@@ -314,11 +237,7 @@ pub struct DeskStamp {
 /// so it is absent for a caller without `contact_visibility` whatever the caller passes. Whether
 /// the caller may see this student at all (a teacher's reach) is for the calling code: this reads
 /// by student id.
-pub async fn guardians_of(
-    tx: &impl GenericClient,
-    student_id: Uuid,
-    on: NaiveDate,
-) -> Result<Vec<GuardianLinkView>> {
+pub async fn guardians_of(tx: &impl GenericClient, student_id: Uuid, on: NaiveDate) -> Result<Vec<GuardianLinkView>> {
     let sql = format!(
         "SELECT l.id, g.id, g.person_id, p.name_ar, p.name_latin, l.relationship::text, l.priority, \
                 l.receives_attendance, l.can_see_charges, l.is_payer, l.starts_on, \
@@ -345,9 +264,7 @@ pub async fn guardians_of(
           ORDER BY l.priority, l.starts_on, l.id",
         current_on!("$2")
     );
-    let rows = tx
-        .query_typed(&sql, &[(&student_id, Type::UUID), (&on, Type::DATE)])
-        .await?;
+    let rows = tx.query_typed(&sql, &[(&student_id, Type::UUID), (&on, Type::DATE)]).await?;
     rows.iter()
         .map(|r| {
             let may_contact: Option<bool> = r.try_get(11)?;
@@ -361,11 +278,7 @@ pub async fn guardians_of(
                     }),
                     None => None,
                 };
-                Some(GuardianContact {
-                    number,
-                    email: r.try_get(12)?,
-                    language: r.try_get(13)?,
-                })
+                Some(GuardianContact { number, email: r.try_get(12)?, language: r.try_get(13)? })
             } else {
                 None
             };
@@ -381,45 +294,21 @@ pub async fn guardians_of(
                 can_see_charges: r.try_get(8)?,
                 is_payer: r.try_get(9)?,
                 starts_on: r.try_get(10)?,
-                link_verification: desk_stamp(
-                    r.try_get(17)?,
-                    r.try_get(18)?,
-                    r.try_get(19)?,
-                    r.try_get(20)?,
-                ),
-                identity_verification: desk_stamp(
-                    r.try_get(21)?,
-                    r.try_get(22)?,
-                    r.try_get(23)?,
-                    r.try_get(24)?,
-                ),
+                link_verification: desk_stamp(r.try_get(17)?, r.try_get(18)?, r.try_get(19)?, r.try_get(20)?),
+                identity_verification: desk_stamp(r.try_get(21)?, r.try_get(22)?, r.try_get(23)?, r.try_get(24)?),
                 contact,
             })
         })
         .collect()
 }
 
-fn desk_stamp(
-    at: Option<DateTime<Utc>>,
-    document: Option<String>,
-    name_ar: Option<String>,
-    name_latin: Option<String>,
-) -> Option<DeskStamp> {
-    Some(DeskStamp {
-        verified_at: at?,
-        document: document?,
-        verified_by_name_ar: name_ar,
-        verified_by_name_latin: name_latin,
-    })
+fn desk_stamp(at: Option<DateTime<Utc>>, document: Option<String>, name_ar: Option<String>, name_latin: Option<String>) -> Option<DeskStamp> {
+    Some(DeskStamp { verified_at: at?, document: document?, verified_by_name_ar: name_ar, verified_by_name_latin: name_latin })
 }
 
 /// The persons accountable for a student's charges on `on`: the guardians whose current link has
 /// `is_payer`, in priority order. 006 derives the payer of a charge with this, at the charge date.
-pub async fn payers_of(
-    tx: &impl GenericClient,
-    student_id: Uuid,
-    on: NaiveDate,
-) -> Result<Vec<Uuid>> {
+pub async fn payers_of(tx: &impl GenericClient, student_id: Uuid, on: NaiveDate) -> Result<Vec<Uuid>> {
     let sql = format!(
         "SELECT g.person_id \
            FROM public.guardian_links l \
@@ -428,9 +317,7 @@ pub async fn payers_of(
           ORDER BY l.priority, l.starts_on, l.id",
         current_on!("$2")
     );
-    let rows = tx
-        .query_typed(&sql, &[(&student_id, Type::UUID), (&on, Type::DATE)])
-        .await?;
+    let rows = tx.query_typed(&sql, &[(&student_id, Type::UUID), (&on, Type::DATE)]).await?;
     let mut people: Vec<Uuid> = Vec::with_capacity(rows.len());
     for row in &rows {
         let person: Uuid = row.try_get(0)?;
@@ -483,16 +370,7 @@ pub async fn scheduled_changes(
           ORDER BY l.student_id, l.guardian_id",
         current_on!("$3")
     );
-    let rows = tx
-        .query_typed(
-            &sql,
-            &[
-                (&student_id, Type::UUID),
-                (&guardian_id, Type::UUID),
-                (&on, Type::DATE),
-            ],
-        )
-        .await?;
+    let rows = tx.query_typed(&sql, &[(&student_id, Type::UUID), (&guardian_id, Type::UUID), (&on, Type::DATE)]).await?;
     rows.iter()
         .map(|r| {
             let pending: Option<NaiveDate> = r.try_get(2)?;
@@ -513,8 +391,7 @@ pub async fn scheduled_changes(
                         ends: false,
                         relationship,
                         priority: Some(priority).filter(|p| *p != r.get::<_, i16>(9)),
-                        receives_attendance: Some(attendance)
-                            .filter(|a| *a != r.get::<_, bool>(10)),
+                        receives_attendance: Some(attendance).filter(|a| *a != r.get::<_, bool>(10)),
                         can_see_charges: Some(charges).filter(|c| *c != r.get::<_, bool>(11)),
                         is_payer: Some(payer).filter(|p| *p != r.get::<_, bool>(12)),
                     })
@@ -558,11 +435,7 @@ pub struct GuardianChildLink {
 }
 
 /// The students a guardian is linked to on `on`, with each current link: the guardian record's list.
-pub async fn guardian_links_of(
-    tx: &impl GenericClient,
-    guardian_id: Uuid,
-    on: NaiveDate,
-) -> Result<Vec<GuardianChildLink>> {
+pub async fn guardian_links_of(tx: &impl GenericClient, guardian_id: Uuid, on: NaiveDate) -> Result<Vec<GuardianChildLink>> {
     let sql = format!(
         "SELECT s.id, s.school_number, p.name_ar, p.name_latin, s.status::text, s.sex::text, \
                 l.id, l.relationship::text, l.priority, l.receives_attendance, l.can_see_charges, l.is_payer, l.starts_on, \
@@ -576,9 +449,7 @@ pub async fn guardian_links_of(
           ORDER BY (s.status IN ('withdrawn', 'graduated')), l.starts_on, p.name_search, s.id",
         current_on!("$2")
     );
-    let rows = tx
-        .query_typed(&sql, &[(&guardian_id, Type::UUID), (&on, Type::DATE)])
-        .await?;
+    let rows = tx.query_typed(&sql, &[(&guardian_id, Type::UUID), (&on, Type::DATE)]).await?;
     rows.iter()
         .map(|r| {
             let sex: String = r.try_get(5)?;
@@ -589,8 +460,7 @@ pub async fn guardian_links_of(
                 name_ar: r.try_get(2)?,
                 name_latin: r.try_get(3)?,
                 status: r.try_get(4)?,
-                sex: domain::students::Sex::parse(&sex)
-                    .ok_or_else(|| crate::Error::Data(format!("unknown sex `{sex}`")))?,
+                sex: domain::students::Sex::parse(&sex).ok_or_else(|| crate::Error::Data(format!("unknown sex `{sex}`")))?,
                 link_id: r.try_get(6)?,
                 relationship: r.try_get(7)?,
                 priority: r.try_get(8)?,
@@ -598,12 +468,7 @@ pub async fn guardian_links_of(
                 can_see_charges: r.try_get(10)?,
                 is_payer: r.try_get(11)?,
                 starts_on: r.try_get(12)?,
-                link_verification: desk_stamp(
-                    r.try_get(13)?,
-                    r.try_get(14)?,
-                    r.try_get(15)?,
-                    r.try_get(16)?,
-                ),
+                link_verification: desk_stamp(r.try_get(13)?, r.try_get(14)?, r.try_get(15)?, r.try_get(16)?),
             })
         })
         .collect()
@@ -623,12 +488,7 @@ pub struct ChildProfileRow {
 
 /// Reads the child's record, the guardian's current link flags and the child's group enrolments in
 /// one statement, guarded by the active guardian link on `on`.
-pub async fn child_profile(
-    tx: &impl GenericClient,
-    person_id: Uuid,
-    student_id: Uuid,
-    on: NaiveDate,
-) -> Result<Option<ChildProfileRow>> {
+pub async fn child_profile(tx: &impl GenericClient, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> Result<Option<ChildProfileRow>> {
     use crate::profile_photos::STUDENT_MEDIA_JOIN;
     let sql = format!(
         "SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.sex::text, s.date_of_birth, \
@@ -655,25 +515,12 @@ pub async fn child_profile(
           ORDER BY l.priority, l.starts_on, l.id LIMIT 1",
         current_on!("$3")
     );
-    let rows = tx
-        .query_typed(
-            &sql,
-            &[
-                (&person_id, Type::UUID),
-                (&student_id, Type::UUID),
-                (&on, Type::DATE),
-            ],
-        )
-        .await?;
-    let Some(r) = rows.first() else {
-        return Ok(None);
-    };
+    let rows = tx.query_typed(&sql, &[(&person_id, Type::UUID), (&student_id, Type::UUID), (&on, Type::DATE)]).await?;
+    let Some(r) = rows.first() else { return Ok(None) };
     let sex_text: String = r.try_get(5)?;
     let status_text: String = r.try_get(8)?;
-    let sex = domain::students::Sex::parse(&sex_text)
-        .ok_or_else(|| crate::Error::Data(format!("unknown sex `{sex_text}`")))?;
-    let status = domain::students::StudentStatus::parse(&status_text)
-        .ok_or_else(|| crate::Error::Data(format!("unknown status `{status_text}`")))?;
+    let sex = domain::students::Sex::parse(&sex_text).ok_or_else(|| crate::Error::Data(format!("unknown sex `{sex_text}`")))?;
+    let status = domain::students::StudentStatus::parse(&status_text).ok_or_else(|| crate::Error::Data(format!("unknown status `{status_text}`")))?;
     let name_ar: Option<String> = r.try_get(3)?;
     let name_latin: Option<String> = r.try_get(4)?;
     let is_payer: bool = r.try_get(12)?;
@@ -722,8 +569,5 @@ pub async fn student_of_person(tx: &impl GenericClient, person_id: Uuid) -> Resu
             &[(&person_id, Type::UUID)],
         )
         .await?;
-    rows.first()
-        .map(|r| r.try_get(0))
-        .transpose()
-        .map_err(Into::into)
+    rows.first().map(|r| r.try_get(0)).transpose().map_err(Into::into)
 }

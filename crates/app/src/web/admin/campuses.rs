@@ -23,13 +23,13 @@ use domain::settings::campus_name;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, layout_for_actor, may, translator_for_actor};
-use crate::school_host::school_path;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::admin::settings::admin_tabs;
 use crate::web::{no_store, render, see_other};
@@ -85,26 +85,14 @@ struct View {
 }
 
 fn base(actor: &Actor) -> String {
-    school_path(
-        &actor.school.slug,
-        format_args!("/{}/admin/campuses", actor.role.as_str()),
-    )
+    school_path(&actor.school.slug, format_args!("/{}/admin/campuses", actor.role.as_str()))
 }
 
 fn allow(auth: &Auth, actor: &Actor) -> Result<(), Problem> {
-    if may(actor, Action::ManageCampuses) {
-        Ok(())
-    } else {
-        Err(auth.problem(ProblemCode::Forbidden))
-    }
+    if may(actor, Action::ManageCampuses) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
 }
 
-async fn respond(
-    req: &Request<'_>,
-    auth: &Auth,
-    view: View,
-    status: StatusCode,
-) -> Result<Response, Problem> {
+async fn respond(req: &Request<'_>, auth: &Auth, view: View, status: StatusCode) -> Result<Response, Problem> {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
@@ -117,18 +105,11 @@ async fn respond(
         tr,
         shell: Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: tr.t("campuses-title"),
-        no_actions: vec![HeaderAction {
-            href: "#new-campus".into(),
-            icon: "plus".into(),
-            label: tr.t("campus-add"),
-        }],
+        no_actions: vec![HeaderAction { href: "#new-campus".into(), icon: "plus".into(), label: tr.t("campus-add") }],
         tabs_label: tr.t("admin-title"),
         tabs: admin_tabs(actor, tr, "campuses"),
         notice: view.notice.map(|k| tr.t(k)),
-        problem: view
-            .archive_error
-            .map(|key| tr.t(key))
-            .or_else(|| (!view.name_error.is_empty()).then(|| tr.t("problem-validation-failed"))),
+        problem: view.archive_error.map(|key| tr.t(key)).or_else(|| (!view.name_error.is_empty()).then(|| tr.t("problem-validation-failed"))),
         close_label: tr.t("action-close"),
         empty_text: tr.t("campuses-empty"),
         campuses: campuses
@@ -138,10 +119,7 @@ async fn respond(
                 archived: c.archived_at.is_some(),
                 archive_action: format!("{b}/{}/archive", c.id),
                 dialog_id: format!("archive-{}", c.id),
-                confirm_title: tr.t_args(
-                    "campus-archive-confirm",
-                    &Args::new().str("name", c.name.clone()),
-                ),
+                confirm_title: tr.t_args("campus-archive-confirm", &Args::new().str("name", c.name.clone())),
             })
             .collect(),
         archived_label: tr.t("campus-archived-badge"),
@@ -169,16 +147,7 @@ async fn list(
         Some("campus-archived") => Some("campus-archived"),
         _ => None,
     };
-    respond(
-        &req,
-        &auth,
-        View {
-            notice,
-            ..View::default()
-        },
-        StatusCode::OK,
-    )
-    .await
+    respond(&req, &auth, View { notice, ..View::default() }, StatusCode::OK).await
 }
 
 async fn add(
@@ -192,16 +161,10 @@ async fn add(
     allow(&auth, &req.actor)?;
     let tr = translator_for_actor(&req.actor);
     let typed = Form::parse(&body).text("name");
-    let refuse = |key: &str| View {
-        name_value: typed.clone(),
-        name_error: tr.t(key),
-        ..View::default()
-    };
+    let refuse = |key: &str| View { name_value: typed.clone(), name_error: tr.t(key), ..View::default() };
     let name = match campus_name(&typed) {
         Ok(name) => name,
-        Err(key) => {
-            return respond(&req, &auth, refuse(key), StatusCode::UNPROCESSABLE_ENTITY).await;
-        }
+        Err(key) => return respond(&req, &auth, refuse(key), StatusCode::UNPROCESSABLE_ENTITY).await,
     };
     match add_campus(&req, uuid_v7((config.now_ms)()), &name).await {
         Ok(_) => {
@@ -210,13 +173,7 @@ async fn add(
             Ok(see_other(&format!("{}?notice=campus-added", base(&actor))))
         }
         Err(CampusError::NameTaken) => {
-            respond(
-                &req,
-                &auth,
-                refuse("campus-name-taken"),
-                StatusCode::UNPROCESSABLE_ENTITY,
-            )
-            .await
+            respond(&req, &auth, refuse("campus-name-taken"), StatusCode::UNPROCESSABLE_ENTITY).await
         }
         Err(CampusError::NotFound) => Err(auth.problem(ProblemCode::NotFound)),
         Err(CampusError::InvalidReason(key)) => Err(auth.internal(key)),
@@ -241,26 +198,10 @@ async fn archive(
         Ok(_) => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&format!(
-                "{}?notice=campus-archived",
-                base(&actor)
-            )))
+            Ok(see_other(&format!("{}?notice=campus-archived", base(&actor))))
         }
-        Err(CampusError::NotFound | CampusError::NameTaken) => {
-            Err(auth.problem(ProblemCode::NotFound))
-        }
-        Err(CampusError::InvalidReason(key)) => {
-            respond(
-                &req,
-                &auth,
-                View {
-                    archive_error: Some(key),
-                    ..View::default()
-                },
-                StatusCode::UNPROCESSABLE_ENTITY,
-            )
-            .await
-        }
+        Err(CampusError::NotFound | CampusError::NameTaken) => Err(auth.problem(ProblemCode::NotFound)),
+        Err(CampusError::InvalidReason(key)) => respond(&req, &auth, View { archive_error: Some(key), ..View::default() }, StatusCode::UNPROCESSABLE_ENTITY).await,
         Err(CampusError::Db(e)) => Err(auth.internal(e)),
     }
 }

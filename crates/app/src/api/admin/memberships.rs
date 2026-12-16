@@ -36,11 +36,7 @@ pub fn routes() -> Router<Config> {
 }
 
 fn allow(auth: &Auth, actor: &Actor, action: Action) -> Result<(), Problem> {
-    if may(actor, action) {
-        Ok(())
-    } else {
-        Err(auth.problem(ProblemCode::Forbidden))
-    }
+    if may(actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
 }
 
 fn target(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
@@ -87,16 +83,9 @@ fn problem_of(auth: &Auth, tr: i18n::Translator, refusal: EndRefusal) -> Problem
 }
 
 /// openapi `PersonMembership` of the membership just ended.
-async fn membership_json(
-    req: &db::context::Request<'_>,
-    person_id: Uuid,
-    membership_id: Uuid,
-) -> Option<Value> {
+async fn membership_json(req: &db::context::Request<'_>, person_id: Uuid, membership_id: Uuid) -> Option<Value> {
     let person = db::persons::get_person(&req.tx, person_id).await.ok()??;
-    let m = person
-        .memberships
-        .iter()
-        .find(|m| m.membership_id == membership_id)?;
+    let m = person.memberships.iter().find(|m| m.membership_id == membership_id)?;
     Some(json!({
         "membership_id": m.membership_id,
         "role": m.role.as_str(),
@@ -129,13 +118,7 @@ async fn end_role(
     let membership_id = target(&auth, &params)?;
     let ends_on = match parse_day(request.ends_on.as_deref().unwrap_or_default()) {
         Ok(day) => day,
-        Err(_) => {
-            return Err(problem_of(
-                &auth,
-                tr,
-                EndRefusal::Field("ends_on", "validation-end-date-invalid"),
-            ));
-        }
+        Err(_) => return Err(problem_of(&auth, tr, EndRefusal::Field("ends_on", "validation-end-date-invalid"))),
     };
     let ended = match end(&req, membership_id, ends_on, &request.reason).await {
         Ok(ended) => ended,
@@ -148,10 +131,7 @@ async fn end_role(
     };
     let body = membership_json(&req, ended.person_id, membership_id).await;
     match req.commit().await {
-        Ok(()) => Ok(reply(
-            StatusCode::OK,
-            &body.unwrap_or_else(|| json!({ "membership_id": membership_id, "status": "ended" })),
-        )),
+        Ok(()) => Ok(reply(StatusCode::OK, &body.unwrap_or_else(|| json!({ "membership_id": membership_id, "status": "ended" })))),
         Err(e) if is_last_manager(&e) => Err(problem_of(&auth, tr, EndRefusal::LastManager)),
         Err(e) => Err(auth.internal(e)),
     }

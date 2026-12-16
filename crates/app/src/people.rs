@@ -25,9 +25,7 @@ use crate::auth::Token;
 use crate::code::normalise_email;
 use crate::http::{Db, Lease, uuid_v7};
 use crate::jobs::{JobError, submit_invitation};
-use crate::mail::{
-    InvitationContent, InvitationSender, QueuedInvitation, SchoolIdentity, Submitted,
-};
+use crate::mail::{InvitationContent, InvitationSender, QueuedInvitation, SchoolIdentity, Submitted};
 use crate::page::display_name;
 
 /// A message key per field name: what is wrong with a submitted form. The pages and the API turn the
@@ -52,11 +50,7 @@ pub struct ValidPerson {
 }
 
 fn blank(value: &Option<String>) -> Option<String> {
-    value
-        .as_deref()
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
-        .map(str::to_string)
+    value.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)
 }
 
 /// A person needs an Arabic or a Latin name; an email, if given, must look like one (FR-006,
@@ -79,11 +73,7 @@ pub fn validate_person(input: &PersonInput) -> Result<ValidPerson, FieldErrors> 
         },
     };
     if errors.is_empty() {
-        Ok(ValidPerson {
-            name_ar,
-            name_latin,
-            email,
-        })
+        Ok(ValidPerson { name_ar, name_latin, email })
     } else {
         Err(errors)
     }
@@ -127,24 +117,10 @@ pub async fn create_person(
     .await
     .map_err(internal)?;
     let event = db::audit::AuditEvent::new("person.created", "person", id)
-        .change(
-            "person.name_ar",
-            serde_json::Value::Null,
-            serde_json::json!(person.name_ar),
-        )
-        .change(
-            "person.name_latin",
-            serde_json::Value::Null,
-            serde_json::json!(person.name_latin),
-        )
-        .change(
-            "person.has_email",
-            serde_json::Value::Null,
-            serde_json::json!(person.email.is_some()),
-        );
-    db::audit::audit(&req.tx, req, req.request_id, &event)
-        .await
-        .map_err(internal)?;
+        .change("person.name_ar", serde_json::Value::Null, serde_json::json!(person.name_ar))
+        .change("person.name_latin", serde_json::Value::Null, serde_json::json!(person.name_latin))
+        .change("person.has_email", serde_json::Value::Null, serde_json::json!(person.email.is_some()));
+    db::audit::audit(&req.tx, req, req.request_id, &event).await.map_err(internal)?;
     db::persons::get_person(&req.tx, id)
         .await
         .map_err(internal)?
@@ -163,11 +139,7 @@ pub enum EmailOutcome {
 
 /// Adds or corrects a person's email address before an invitation is sent (and audits it,
 /// `person.updated`). A blank address removes it.
-pub async fn set_email(
-    req: &Request<'_>,
-    person_id: Uuid,
-    email: Option<&str>,
-) -> Result<EmailOutcome, db::Error> {
+pub async fn set_email(req: &Request<'_>, person_id: Uuid, email: Option<&str>) -> Result<EmailOutcome, db::Error> {
     if !crate::page::may(&req.actor, domain::Action::ManagePeople) {
         return Ok(EmailOutcome::Refused("problem-forbidden"));
     }
@@ -180,11 +152,7 @@ pub async fn set_email(
     write_email(req, person_id, email).await
 }
 
-async fn write_email(
-    req: &Request<'_>,
-    person_id: Uuid,
-    email: Option<&str>,
-) -> Result<EmailOutcome, db::Error> {
+async fn write_email(req: &Request<'_>, person_id: Uuid, email: Option<&str>) -> Result<EmailOutcome, db::Error> {
     let email = match email.map(str::trim).filter(|e| !e.is_empty()) {
         None => None,
         Some(raw) => match normalise_email(raw) {
@@ -217,48 +185,29 @@ pub enum ContactOutcome {
 
 /// FR-034: the caller commits only Saved; every other outcome must roll back the request.
 /// An omitted email is unchanged, so someone without contact visibility can edit the address form.
-pub async fn update_contact(
-    req: &Request<'_>,
-    person_id: Uuid,
-    email: Option<&str>,
-    form_of_address: Option<&str>,
-) -> Result<ContactOutcome, db::Error> {
+pub async fn update_contact(req: &Request<'_>, person_id: Uuid, email: Option<&str>, form_of_address: Option<&str>) -> Result<ContactOutcome, db::Error> {
     if !crate::page::may(&req.actor, domain::Action::ManagePeople) {
         return Ok(ContactOutcome::Forbidden);
     }
     let mut errors = FieldErrors::new();
     let address = match parse_form_of_address(form_of_address.unwrap_or_default()) {
         Ok(value) => value,
-        Err(key) => {
-            errors.insert("form_of_address", key);
-            None
-        }
+        Err(key) => { errors.insert("form_of_address", key); None }
     };
-    if let Some(email) = email.filter(|e| !e.trim().is_empty())
-        && normalise_email(email.trim()).is_none()
-    {
+    if let Some(email) = email.filter(|e| !e.trim().is_empty()) && normalise_email(email.trim()).is_none() {
         errors.insert("email", "validation-email-invalid");
     }
-    if !errors.is_empty() {
-        return Ok(ContactOutcome::Invalid(errors));
-    }
-    let Some(person) = db::persons::get_person(&req.tx, person_id).await? else {
-        return Ok(ContactOutcome::NoSuchPerson);
-    };
-    if email.is_some()
-        && person.is_guardian()
-        && !req.actor.has_permission(Permission::ContactVisibility)
-    {
+    if !errors.is_empty() { return Ok(ContactOutcome::Invalid(errors)); }
+    let Some(person) = db::persons::get_person(&req.tx, person_id).await? else { return Ok(ContactOutcome::NoSuchPerson); };
+    if email.is_some() && person.is_guardian() && !req.actor.has_permission(Permission::ContactVisibility) {
         return Ok(ContactOutcome::Forbidden);
     }
     if let Some(email) = email {
         match write_email(req, person_id, Some(email)).await? {
-            EmailOutcome::Saved => {}
+            EmailOutcome::Saved => {},
             EmailOutcome::NoSuchPerson => return Ok(ContactOutcome::NoSuchPerson),
             EmailOutcome::Refused("problem-forbidden") => return Ok(ContactOutcome::Forbidden),
-            EmailOutcome::Refused(key) => {
-                return Ok(ContactOutcome::Invalid(FieldErrors::from([("email", key)])));
-            }
+            EmailOutcome::Refused(key) => return Ok(ContactOutcome::Invalid(FieldErrors::from([("email", key)]))),
         }
     }
     match set_form_of_address(req, person_id, address).await? {
@@ -298,14 +247,8 @@ pub enum FormOfAddressOutcome {
 
 /// Sets a person's grammatical form of address (`f`, `m`, or `None`; 012 FR-019) and audits it
 /// (`person.updated`). Only a role that may already edit people or staff records may change it.
-pub async fn set_form_of_address(
-    req: &Request<'_>,
-    person_id: Uuid,
-    value: Option<&str>,
-) -> Result<FormOfAddressOutcome, db::Error> {
-    if !crate::page::may(&req.actor, domain::Action::ManagePeople)
-        && !crate::page::may(&req.actor, domain::Action::ManageStaff)
-    {
+pub async fn set_form_of_address(req: &Request<'_>, person_id: Uuid, value: Option<&str>) -> Result<FormOfAddressOutcome, db::Error> {
+    if !crate::page::may(&req.actor, domain::Action::ManagePeople) && !crate::page::may(&req.actor, domain::Action::ManageStaff) {
         return Ok(FormOfAddressOutcome::Refused);
     }
     match db::persons::set_form_of_address(&req.tx, person_id, value).await? {
@@ -453,12 +396,9 @@ pub async fn dispatch(
     now_ms: u64,
 ) -> Result<InvitationRecord, JobError> {
     drop(request_conn);
-    if let Submitted::Held { until_ms } =
-        submit_invitation(db, sender, sent.message, now_ms).await?
-    {
+    if let Submitted::Held { until_ms } = submit_invitation(db, sender, sent.message, now_ms).await? {
         sent.record.state = InvitationState::Queued;
-        sent.record.queued_until =
-            DateTime::from_timestamp_millis(i64::try_from(until_ms).unwrap_or(0));
+        sent.record.queued_until = DateTime::from_timestamp_millis(i64::try_from(until_ms).unwrap_or(0));
     }
     Ok(sent.record)
 }
@@ -502,12 +442,6 @@ mod tests {
         assert_eq!(bad.get("email"), Some(&"validation-email-invalid"));
         assert!(!bad.contains_key("name_ar"));
         // No email is allowed: the person just cannot be invited yet.
-        assert!(
-            validate_person(&PersonInput {
-                name_latin: Some("Hala".into()),
-                ..PersonInput::default()
-            })
-            .is_ok()
-        );
+        assert!(validate_person(&PersonInput { name_latin: Some("Hala".into()), ..PersonInput::default() }).is_ok());
     }
 }

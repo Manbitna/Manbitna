@@ -30,6 +30,7 @@ use domain::calendar::{exclusive_end, inclusive_end, week_order};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Target};
 use crate::calendar::{self, ExceptionForm, ProgrammeForm, RangeInput, Refused, RoomForm};
@@ -38,7 +39,6 @@ use crate::http::{Db, Lease, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
-use crate::school_host::school_path;
 use crate::ui::{HeaderAction, Tab};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::students::common::{allow, chrome, date_cfg};
@@ -52,34 +52,16 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{cal}/years"), post(create_year))
         .route(&format!("{cal}/years/{{id}}"), post(update_year))
         .route(&format!("{cal}/years/{{id}}/terms"), post(create_term))
-        .route(
-            &format!("{cal}/years/{{id}}/terms/{{term_id}}"),
-            post(update_term),
-        )
+        .route(&format!("{cal}/years/{{id}}/terms/{{term_id}}"), post(update_term))
         .route(&format!("{cal}/exceptions"), post(draft_exception))
         .route(&format!("{cal}/exceptions/{{id}}"), post(update_exception))
-        .route(
-            &format!("{cal}/exceptions/{{id}}/discard"),
-            post(discard_exception),
-        )
-        .route(
-            &format!("{cal}/exceptions/{{id}}/withdraw"),
-            post(withdraw_exception),
-        )
+        .route(&format!("{cal}/exceptions/{{id}}/discard"), post(discard_exception))
+        .route(&format!("{cal}/exceptions/{{id}}/withdraw"), post(withdraw_exception))
         .route(&format!("{office}/programmes"), post(create_programme))
-        .route(
-            &format!("{office}/programmes/{{id}}"),
-            post(update_programme),
-        )
+        .route(&format!("{office}/programmes/{{id}}"), post(update_programme))
         .route(&format!("{office}/rooms"), post(create_room))
-        .route(
-            &format!("{office}/rooms/{{id}}"),
-            get(crate::web::subject_week::room_week).post(update_room),
-        )
-        .route(
-            &format!("{office}/rooms/{{id}}/archive"),
-            post(archive_room),
-        )
+        .route(&format!("{office}/rooms/{{id}}"), get(crate::web::subject_week::room_week).post(update_room))
+        .route(&format!("{office}/rooms/{{id}}/archive"), post(archive_room))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -102,10 +84,7 @@ impl FormState {
         FormState {
             prefix: prefix.into(),
             action,
-            values: defaults
-                .iter()
-                .map(|(k, v)| ((*k).to_string(), v.clone()))
-                .collect(),
+            values: defaults.iter().map(|(k, v)| ((*k).to_string(), v.clone())).collect(),
             ..FormState::default()
         }
     }
@@ -127,9 +106,7 @@ impl FormState {
 
     /// Whether `value` is one of the comma-separated values of `field` (a group of checkboxes).
     pub fn has(&self, field: &str, value: &str) -> bool {
-        self.values
-            .get(field)
-            .is_some_and(|v| v.split(',').any(|x| x == value))
+        self.values.get(field).is_some_and(|v| v.split(',').any(|x| x == value))
     }
 
     /// Whether `field` holds a value that is not empty (a single checkbox).
@@ -147,13 +124,7 @@ impl FormState {
         for key in keys {
             let value = match key.as_str() {
                 "days" => form.all("days").join(","),
-                "enabled" => {
-                    if form.get("enabled").is_some() {
-                        "1".to_string()
-                    } else {
-                        String::new()
-                    }
-                }
+                "enabled" => if form.get("enabled").is_some() { "1".to_string() } else { String::new() },
                 _ => form.text(&key),
             };
             self.values.insert(key, value);
@@ -280,10 +251,7 @@ const TABS: [(&str, &str); 4] = [
 ];
 
 fn tab_of(value: Option<&str>) -> &'static str {
-    TABS.iter()
-        .map(|(id, _)| *id)
-        .find(|id| Some(*id) == value)
-        .unwrap_or("years")
+    TABS.iter().map(|(id, _)| *id).find(|id| Some(*id) == value).unwrap_or("years")
 }
 
 fn notice_key(value: &str) -> Option<&'static str> {
@@ -306,23 +274,13 @@ fn notice_key(value: &str) -> Option<&'static str> {
 }
 
 fn office(actor: &Actor) -> String {
-    school_path(
-        &actor.school.slug,
-        format_args!("/{}/office", actor.role.as_str()),
-    )
+    school_path(&actor.school.slug, format_args!("/{}/office", actor.role.as_str()))
 }
 
-fn range_text(
-    tr: Translator,
-    fmt: &SchoolFormat,
-    from: chrono::NaiveDate,
-    ends_on: chrono::NaiveDate,
-) -> String {
+fn range_text(tr: Translator, fmt: &SchoolFormat, from: chrono::NaiveDate, ends_on: chrono::NaiveDate) -> String {
     tr.t_args(
         "calendar-range",
-        &Args::new()
-            .str("from", fmt.date(from))
-            .str("to", fmt.date(inclusive_end(ends_on))),
+        &Args::new().str("from", fmt.date(from)).str("to", fmt.date(inclusive_end(ends_on))),
     )
 }
 
@@ -344,47 +302,25 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
 
     let tabs = TABS
         .iter()
-        .map(|(id, key)| Tab {
-            label: tr.t(key),
-            href: format!("{cal}?tab={id}"),
-            selected: *id == view.tab,
-            badge: String::new(),
-        })
+        .map(|(id, key)| Tab { label: tr.t(key), href: format!("{cal}?tab={id}"), selected: *id == view.tab, badge: String::new() })
         .collect();
 
     let tx = &req.tx;
-    let programmes = db::calendar::programmes::list(tx, true)
-        .await
-        .map_err(internal)?;
+    let programmes = db::calendar::programmes::list(tx, true).await.map_err(internal)?;
     let programme_name = |id: Option<Uuid>| match id {
         None => tr.t("calendar-all-programmes"),
-        Some(id) => programmes
-            .iter()
-            .find(|p| p.id == id)
-            .map(|p| p.name.clone())
-            .unwrap_or_default(),
+        Some(id) => programmes.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default(),
     };
 
     let today = db::calendar::today(req).await.map_err(internal)?;
-    let state_of = |from: chrono::NaiveDate, to: chrono::NaiveDate| {
-        if today < from {
-            "upcoming"
-        } else if today >= to {
-            "past"
-        } else {
-            "current"
-        }
-    };
+    let state_of = |from: chrono::NaiveDate, to: chrono::NaiveDate| if today < from { "upcoming" } else if today >= to { "past" } else { "current" };
     // Years and their terms.
     let mut years_view = Vec::new();
     if view.tab == "years" {
         let years = db::calendar::years::list(tx).await.map_err(internal)?;
         let terms = db::calendar::terms::list(tx).await.map_err(internal)?;
         for y in &years {
-            let own: Vec<_> = terms
-                .iter()
-                .filter(|t| t.academic_year_id == y.id)
-                .collect();
+            let own: Vec<_> = terms.iter().filter(|t| t.academic_year_id == y.id).collect();
             let key = format!("year-{}", y.id);
             let edit = FormState::new(
                 &key,
@@ -400,20 +336,13 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
             let add_term = FormState::new(
                 &add_key,
                 format!("{cal}/years/{}/terms", y.id),
-                &[
-                    ("label", String::new()),
-                    ("starts_on", String::new()),
-                    ("ends_on", String::new()),
-                ],
+                &[("label", String::new()), ("starts_on", String::new()), ("ends_on", String::new())],
             )
             .overlay(view);
             years_view.push(YearView {
                 label: y.label.clone(),
                 range: range_text(tr, &fmt, y.starts_on, y.ends_on),
-                state_label: tr.t(&format!(
-                    "calendar-state-{}",
-                    state_of(y.starts_on, y.ends_on)
-                )),
+                state_label: tr.t(&format!("calendar-state-{}", state_of(y.starts_on, y.ends_on))),
                 current: state_of(y.starts_on, y.ends_on) == "current",
                 term_sheet: format!("new-term-{}", years_view.len()),
                 edit,
@@ -425,10 +354,7 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
                         start: fmt.date(t.starts_on),
                         end: fmt.date(inclusive_end(t.ends_on)),
                         state: state_of(t.starts_on, t.ends_on),
-                        state_label: tr.t(&format!(
-                            "calendar-state-{}",
-                            state_of(t.starts_on, t.ends_on)
-                        )),
+                        state_label: tr.t(&format!("calendar-state-{}", state_of(t.starts_on, t.ends_on))),
                         edit: FormState::new(
                             format!("term-{}", t.id),
                             format!("{cal}/years/{}/terms/{}", y.id, t.id),
@@ -448,11 +374,7 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
     let new_year = FormState::new(
         "year-new",
         format!("{cal}/years"),
-        &[
-            ("label", String::new()),
-            ("starts_on", String::new()),
-            ("ends_on", String::new()),
-        ],
+        &[("label", String::new()), ("starts_on", String::new()), ("ends_on", String::new())],
     )
     .overlay(view);
 
@@ -460,24 +382,10 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
     let mut exceptions_view = Vec::new();
     if view.tab == "exceptions" {
         // Drafts are the office's: anyone else reads the published holidays and closures only.
-        let shown = if may(actor, Action::ViewDraftTimetable) {
-            None
-        } else {
-            Some("published")
-        };
-        let list = db::calendar::exceptions::list(tx, shown, None, None)
-            .await
-            .map_err(internal)?;
+        let shown = if may(actor, Action::ViewDraftTimetable) { None } else { Some("published") };
+        let list = db::calendar::exceptions::list(tx, shown, None, None).await.map_err(internal)?;
         for e in &list {
-            exceptions_view.push(exception_view(
-                e,
-                view,
-                &cal,
-                tr,
-                &fmt,
-                manage,
-                &programme_name(e.programme_id),
-            ));
+            exceptions_view.push(exception_view(e, view, &cal, tr, &fmt, manage, &programme_name(e.programme_id)));
         }
     }
     let new_exception = FormState::new(
@@ -497,19 +405,11 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
         .map(|k| Choice::new(*k, tr.t(&format!("calendar-kind-{k}"))))
         .collect();
     let mut programme_choices = vec![Choice::new("", tr.t("calendar-all-programmes"))];
-    programme_choices.extend(
-        programmes
-            .iter()
-            .filter(|p| p.enabled)
-            .map(|p| Choice::new(p.id.to_string(), p.name.clone())),
-    );
+    programme_choices.extend(programmes.iter().filter(|p| p.enabled).map(|p| Choice::new(p.id.to_string(), p.name.clone())));
 
     // Programmes.
     let programmes_view = if view.tab == "programmes" {
-        programmes
-            .iter()
-            .map(|p| programme_view(p, view, &b, tr, actor))
-            .collect()
+        programmes.iter().map(|p| programme_view(p, view, &b, tr, actor)).collect()
     } else {
         Vec::new()
     };
@@ -521,29 +421,17 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
     .overlay(view);
     let day_options = week_days(actor)
         .into_iter()
-        .map(|d| DayOption {
-            value: d.to_string(),
-            label: tr.t(&format!("weekday-{d}")),
-        })
+        .map(|d| DayOption { value: d.to_string(), label: tr.t(&format!("weekday-{d}")) })
         .collect();
 
     // Rooms.
     let campuses = db::settings::list_campuses(tx).await.map_err(internal)?;
-    let active_campuses: Vec<_> = campuses
-        .iter()
-        .filter(|c| c.archived_at.is_none())
-        .collect();
+    let active_campuses: Vec<_> = campuses.iter().filter(|c| c.archived_at.is_none()).collect();
     let mut rooms_view = Vec::new();
     if view.tab == "rooms" {
-        let rooms = db::calendar::rooms::list(tx, None, true)
-            .await
-            .map_err(internal)?;
+        let rooms = db::calendar::rooms::list(tx, None, true).await.map_err(internal)?;
         for r in &rooms {
-            let campus = r
-                .campus_id
-                .and_then(|id| campuses.iter().find(|c| c.id == id))
-                .map(|c| c.name.clone())
-                .unwrap_or_default();
+            let campus = r.campus_id.and_then(|id| campuses.iter().find(|c| c.id == id)).map(|c| c.name.clone()).unwrap_or_default();
             let mut row = room_view(r, view, &b, manage, campus);
             // 019 FR-001: a room's page is its week, for whoever may read every session.
             if may(actor, Action::ViewSchedule) {
@@ -552,18 +440,9 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
             rooms_view.push(row);
         }
     }
-    let new_room = FormState::new(
-        "room-new",
-        format!("{b}/rooms"),
-        &[("name", String::new()), ("campus_id", String::new())],
-    )
-    .overlay(view);
+    let new_room = FormState::new("room-new", format!("{b}/rooms"), &[("name", String::new()), ("campus_id", String::new())]).overlay(view);
     let mut campus_choices = vec![Choice::new("", tr.t("calendar-room-no-campus"))];
-    campus_choices.extend(
-        active_campuses
-            .iter()
-            .map(|c| Choice::new(c.id.to_string(), c.name.clone())),
-    );
+    campus_choices.extend(active_campuses.iter().map(|c| Choice::new(c.id.to_string(), c.name.clone())));
 
     Ok(CalendarPage {
         sheet_close_href: format!("{cal}?tab={}", view.tab),
@@ -575,24 +454,13 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
             // The header names the tab: a term on the years tab (of the current year), a holiday on closures, a programme, a room.
             let (id, key) = match view.tab {
                 "years" if years_view.is_empty() => ("new-year".to_string(), "calendar-year-add"),
-                "years" => (
-                    years_view[years_view.iter().position(|y| y.current).unwrap_or(0)]
-                        .term_sheet
-                        .clone(),
-                    "calendar-term-add",
-                ),
+                "years" => (years_view[years_view.iter().position(|y| y.current).unwrap_or(0)].term_sheet.clone(), "calendar-term-add"),
                 "exceptions" => ("new-exception".to_string(), "calendar-exception-add"),
                 "programmes" => ("new-programme".to_string(), "calendar-programme-add"),
                 _ => ("new-room".to_string(), "calendar-room-add"),
             };
-            vec![HeaderAction {
-                href: format!("#{id}"),
-                icon: "plus".into(),
-                label: tr.t(key),
-            }]
-        } else {
-            Vec::new()
-        },
+            vec![HeaderAction { href: format!("#{id}"), icon: "plus".into(), label: tr.t(key) }]
+        } else { Vec::new() },
         back_href: String::new(),
         tabs,
         notice: view.notice.map(|k| tr.t(&format!("calendar-notice-{k}"))),
@@ -635,10 +503,7 @@ fn exception_view(
                 ("label", e.label.clone()),
                 ("starts_on", e.starts_on.to_string()),
                 ("ends_on", inclusive_end(e.ends_on).to_string()),
-                (
-                    "programme_id",
-                    e.programme_id.map(|p| p.to_string()).unwrap_or_default(),
-                ),
+                ("programme_id", e.programme_id.map(|p| p.to_string()).unwrap_or_default()),
             ],
         )
         .overlay(view)
@@ -661,13 +526,7 @@ fn exception_view(
     }
 }
 
-fn programme_view(
-    p: &Programme,
-    view: &View,
-    b: &str,
-    tr: Translator,
-    actor: &Actor,
-) -> ProgrammeView {
+fn programme_view(p: &Programme, view: &View, b: &str, tr: Translator, actor: &Actor) -> ProgrammeView {
     let taught = p.effective_days(&actor.school.weekend_days);
     let days = week_days(actor)
         .into_iter()
@@ -675,11 +534,7 @@ fn programme_view(
         .map(|d| tr.t(&format!("weekday-{d}")))
         .collect::<Vec<_>>()
         .join("، ");
-    let ticked = p
-        .teaching_days
-        .as_ref()
-        .map(|d| d.iter().map(i16::to_string).collect::<Vec<_>>().join(","))
-        .unwrap_or_default();
+    let ticked = p.teaching_days.as_ref().map(|d| d.iter().map(i16::to_string).collect::<Vec<_>>().join(",")).unwrap_or_default();
     ProgrammeView {
         name: p.name.clone(),
         days,
@@ -688,18 +543,7 @@ fn programme_view(
         edit: FormState::new(
             format!("programme-{}", p.id),
             format!("{b}/programmes/{}", p.id),
-            &[
-                ("name", p.name.clone()),
-                ("days", ticked),
-                (
-                    "enabled",
-                    if p.enabled {
-                        "1".to_string()
-                    } else {
-                        String::new()
-                    },
-                ),
-            ],
+            &[("name", p.name.clone()), ("days", ticked), ("enabled", if p.enabled { "1".to_string() } else { String::new() })],
         )
         .overlay(view),
     }
@@ -715,13 +559,7 @@ fn room_view(r: &Room, view: &View, b: &str, manage: bool, campus: String) -> Ro
             FormState::new(
                 format!("room-{}", r.id),
                 format!("{b}/rooms/{}", r.id),
-                &[
-                    ("name", r.name.clone()),
-                    (
-                        "campus_id",
-                        r.campus_id.map(|c| c.to_string()).unwrap_or_default(),
-                    ),
-                ],
+                &[("name", r.name.clone()), ("campus_id", r.campus_id.map(|c| c.to_string()).unwrap_or_default())],
             )
             .overlay(view)
         }),
@@ -765,22 +603,12 @@ struct Spec {
 
 fn spec(tab: &'static str, key: impl Into<String>, notice: &'static str, form: &Form) -> Spec {
     let key = key.into();
-    Spec {
-        tab,
-        form: form.scoped(&format!("{key}_")),
-        key,
-        notice,
-        banner_only: false,
-    }
+    Spec { tab, form: form.scoped(&format!("{key}_")), key, notice, banner_only: false }
 }
 
 /// Commits a request whose write succeeded; a refused write is rolled back (dropping the request),
 /// so a constraint violation does not leave the page's own reads in an aborted transaction.
-async fn settle<T>(
-    auth: &Auth,
-    req: Request<'_>,
-    result: calendar::Result<T>,
-) -> Result<Result<(), Refused>, Problem> {
+async fn settle<T>(auth: &Auth, req: Request<'_>, result: calendar::Result<T>) -> Result<Result<(), Refused>, Problem> {
     match result {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
@@ -795,33 +623,18 @@ async fn settle<T>(
 
 fn url_after(auth: &Auth, tab: &str, notice: &str) -> String {
     match &auth.target {
-        Target::Role { slug, role } => school_path(
-            slug,
-            format_args!(
-                "/{}/office/calendar?tab={tab}&notice={notice}",
-                role.as_str()
-            ),
-        ),
+        Target::Role { slug, role } => school_path(slug, format_args!("/{}/office/calendar?tab={tab}&notice={notice}", role.as_str())),
         Target::Membership(_) => String::new(),
     }
 }
 
 /// Redirects after a write, or shows the page again with what was refused.
-async fn respond(
-    auth: &Auth,
-    conn: &mut Lease,
-    outcome: Result<(), Refused>,
-    spec: Spec,
-) -> Result<Response, Problem> {
+async fn respond(auth: &Auth, conn: &mut Lease, outcome: Result<(), Refused>, spec: Spec) -> Result<Response, Problem> {
     let refused = match outcome {
         Ok(()) => return Ok(see_other(&url_after(auth, spec.tab, spec.notice))),
         Err(r) => r,
     };
-    let (status, errors, banner): (
-        StatusCode,
-        BTreeMap<&'static str, &'static str>,
-        Option<&'static str>,
-    ) = match refused {
+    let (status, errors, banner): (StatusCode, BTreeMap<&'static str, &'static str>, Option<&'static str>) = match refused {
         Refused::NotFound => return Err(auth.problem(ProblemCode::NotFound)),
         Refused::Internal(cause) => return Err(auth.internal(cause)),
         Refused::Invalid(errors) => (StatusCode::UNPROCESSABLE_ENTITY, errors, None),
@@ -830,11 +643,7 @@ async fn respond(
             if let Some(field) = field {
                 errors.insert(field, code.title_key());
             }
-            (
-                code.status(),
-                errors,
-                field.is_none().then(|| code.title_key()),
-            )
+            (code.status(), errors, field.is_none().then(|| code.title_key()))
         }
     };
     let req = auth.begin(conn).await?;
@@ -849,10 +658,7 @@ async fn respond(
         }),
         target: spec.key.clone(),
         form: Some(spec.form),
-        errors: errors
-            .iter()
-            .map(|(field, key)| ((*field).to_string(), tr.t(key)))
-            .collect(),
+        errors: errors.iter().map(|(field, key)| ((*field).to_string(), tr.t(key))).collect(),
         ..View::default()
     };
     let page = build(&req, auth, &view).await?;
@@ -862,13 +668,8 @@ async fn respond(
 fn range_of(form: &Form) -> RangeInput {
     // The page asks for the last covered day; the rules take the exclusive end.
     let last = form.text("ends_on");
-    let ends_on =
-        domain::calendar::parse_date(&last).map_or(last, |d| exclusive_end(d).to_string());
-    RangeInput {
-        label: form.text("label"),
-        starts_on: form.text("starts_on"),
-        ends_on,
-    }
+    let ends_on = domain::calendar::parse_date(&last).map_or(last, |d| exclusive_end(d).to_string());
+    RangeInput { label: form.text("label"), starts_on: form.text("starts_on"), ends_on }
 }
 
 fn programme_of(form: &Form, creating: bool) -> ProgrammeForm {
@@ -879,25 +680,14 @@ fn programme_of(form: &Form, creating: bool) -> ProgrammeForm {
         teaching_days: if days.is_empty() {
             None
         } else {
-            Some(
-                days.iter()
-                    .filter_map(|d| d.trim().parse::<i16>().ok().or(Some(0)))
-                    .collect(),
-            )
+            Some(days.iter().filter_map(|d| d.trim().parse::<i16>().ok().or(Some(0))).collect())
         },
-        enabled: if creating {
-            None
-        } else {
-            Some(form.get("enabled").is_some())
-        },
+        enabled: if creating { None } else { Some(form.get("enabled").is_some()) },
     }
 }
 
 fn id_of(params: &HashMap<String, String>, name: &str, auth: &Auth) -> Result<Uuid, Problem> {
-    params
-        .get(name)
-        .and_then(|p| Uuid::parse_str(p).ok())
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
+    params.get(name).and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 macro_rules! begin {
@@ -908,12 +698,7 @@ macro_rules! begin {
     };
 }
 
-async fn create_year(
-    auth: Auth,
-    State(config): State<Config>,
-    Extension(db): Extension<Db>,
-    body: Bytes,
-) -> Result<Response, Problem> {
+async fn create_year(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ManageCalendar);
     let s = spec("years", "year-new", "year-added", &Form::parse(&body));
     let result = calendar::create_year(&req, uuid_v7((config.now_ms)()), &range_of(&s.form)).await;
@@ -929,12 +714,7 @@ async fn update_year(
 ) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageCalendar);
-    let s = spec(
-        "years",
-        format!("year-{id}"),
-        "year-saved",
-        &Form::parse(&body),
-    );
+    let s = spec("years", format!("year-{id}"), "year-saved", &Form::parse(&body));
     let result = calendar::update_year(&req, id, &range_of(&s.form)).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
@@ -949,19 +729,8 @@ async fn create_term(
 ) -> Result<Response, Problem> {
     let year_id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageCalendar);
-    let s = spec(
-        "years",
-        format!("term-new-{year_id}"),
-        "term-added",
-        &Form::parse(&body),
-    );
-    let result = calendar::create_term(
-        &req,
-        uuid_v7((config.now_ms)()),
-        year_id,
-        &range_of(&s.form),
-    )
-    .await;
+    let s = spec("years", format!("term-new-{year_id}"), "term-added", &Form::parse(&body));
+    let result = calendar::create_term(&req, uuid_v7((config.now_ms)()), year_id, &range_of(&s.form)).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
 }
@@ -974,23 +743,14 @@ async fn update_term(
 ) -> Result<Response, Problem> {
     let term_id = id_of(&params, "term_id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageCalendar);
-    let s = spec(
-        "years",
-        format!("term-{term_id}"),
-        "term-saved",
-        &Form::parse(&body),
-    );
+    let s = spec("years", format!("term-{term_id}"), "term-saved", &Form::parse(&body));
     let result = calendar::update_term(&req, term_id, &range_of(&s.form)).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
 }
 
 fn exception_of(form: &Form) -> ExceptionForm {
-    ExceptionForm {
-        kind: form.text("kind"),
-        range: range_of(form),
-        programme_id: form.text("programme_id"),
-    }
+    ExceptionForm { kind: form.text("kind"), range: range_of(form), programme_id: form.text("programme_id") }
 }
 
 async fn draft_exception(
@@ -1000,14 +760,8 @@ async fn draft_exception(
     body: Bytes,
 ) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ManageCalendarExceptions);
-    let s = spec(
-        "exceptions",
-        "exception-new",
-        "exception-drafted",
-        &Form::parse(&body),
-    );
-    let result =
-        calendar::draft_exception(&req, uuid_v7((config.now_ms)()), &exception_of(&s.form)).await;
+    let s = spec("exceptions", "exception-new", "exception-drafted", &Form::parse(&body));
+    let result = calendar::draft_exception(&req, uuid_v7((config.now_ms)()), &exception_of(&s.form)).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
 }
@@ -1020,12 +774,7 @@ async fn update_exception(
 ) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageCalendarExceptions);
-    let s = spec(
-        "exceptions",
-        format!("exception-{id}"),
-        "exception-saved",
-        &Form::parse(&body),
-    );
+    let s = spec("exceptions", format!("exception-{id}"), "exception-saved", &Form::parse(&body));
     let result = calendar::update_exception(&req, id, &exception_of(&s.form)).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
@@ -1040,13 +789,7 @@ async fn discard_exception(
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageCalendarExceptions);
     let form = Form::parse(&body);
-    let s = Spec {
-        tab: "exceptions",
-        key: format!("discard-{id}"),
-        notice: "exception-discarded",
-        form: form.clone(),
-        banner_only: true,
-    };
+    let s = Spec { tab: "exceptions", key: format!("discard-{id}"), notice: "exception-discarded", form: form.clone(), banner_only: true };
     let result = calendar::discard_exception(&req, id, &form.text("reason")).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
@@ -1064,27 +807,9 @@ async fn withdraw_exception(
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::PublishChanges);
     let form = Form::parse(&body);
-    let s = Spec {
-        tab: "exceptions",
-        key: format!("withdraw-{id}"),
-        notice: "exception-withdrawn",
-        form: form.clone(),
-        banner_only: true,
-    };
-    match crate::changes::withdraw_exception(
-        req,
-        queue.as_ref(),
-        uuid_v7((config.now_ms)()),
-        id,
-        &form.text("reason"),
-    )
-    .await
-    {
-        Ok(done) => Ok(see_other(&format!(
-            "{}/publications/{}?notice=changes-published",
-            office_of(&auth),
-            done.publication.id
-        ))),
+    let s = Spec { tab: "exceptions", key: format!("withdraw-{id}"), notice: "exception-withdrawn", form: form.clone(), banner_only: true };
+    match crate::changes::withdraw_exception(req, queue.as_ref(), uuid_v7((config.now_ms)()), id, &form.text("reason")).await {
+        Ok(done) => Ok(see_other(&format!("{}/publications/{}?notice=changes-published", office_of(&auth), done.publication.id))),
         Err(failed) => {
             let refused = match failed {
                 crate::timetable::Failed::Refused(r) => r,
@@ -1109,18 +834,8 @@ async fn create_programme(
     body: Bytes,
 ) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ManageProgrammes);
-    let s = spec(
-        "programmes",
-        "programme-new",
-        "programme-added",
-        &Form::parse(&body),
-    );
-    let result = calendar::create_programme(
-        &req,
-        uuid_v7((config.now_ms)()),
-        &programme_of(&s.form, true),
-    )
-    .await;
+    let s = spec("programmes", "programme-new", "programme-added", &Form::parse(&body));
+    let result = calendar::create_programme(&req, uuid_v7((config.now_ms)()), &programme_of(&s.form, true)).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
 }
@@ -1133,30 +848,17 @@ async fn update_programme(
 ) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageProgrammes);
-    let s = spec(
-        "programmes",
-        format!("programme-{id}"),
-        "programme-saved",
-        &Form::parse(&body),
-    );
+    let s = spec("programmes", format!("programme-{id}"), "programme-saved", &Form::parse(&body));
     let result = calendar::update_programme(&req, id, &programme_of(&s.form, false)).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
 }
 
 fn room_of(form: &Form) -> RoomForm {
-    RoomForm {
-        name: form.text("name"),
-        campus_id: form.text("campus_id"),
-    }
+    RoomForm { name: form.text("name"), campus_id: form.text("campus_id") }
 }
 
-async fn create_room(
-    auth: Auth,
-    State(config): State<Config>,
-    Extension(db): Extension<Db>,
-    body: Bytes,
-) -> Result<Response, Problem> {
+async fn create_room(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ManageRooms);
     let s = spec("rooms", "room-new", "room-added", &Form::parse(&body));
     let result = calendar::create_room(&req, uuid_v7((config.now_ms)()), &room_of(&s.form)).await;
@@ -1172,12 +874,7 @@ async fn update_room(
 ) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageRooms);
-    let s = spec(
-        "rooms",
-        format!("room-{id}"),
-        "room-saved",
-        &Form::parse(&body),
-    );
+    let s = spec("rooms", format!("room-{id}"), "room-saved", &Form::parse(&body));
     let result = calendar::update_room(&req, id, &room_of(&s.form)).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
@@ -1190,13 +887,7 @@ async fn archive_room(
 ) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageRooms);
-    let s = Spec {
-        tab: "rooms",
-        key: format!("room-{id}"),
-        notice: "room-archived",
-        form: Form::default(),
-        banner_only: true,
-    };
+    let s = Spec { tab: "rooms", key: format!("room-{id}"), notice: "room-archived", form: Form::default(), banner_only: true };
     let result = calendar::archive_room(&req, id).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
@@ -1208,11 +899,7 @@ mod tests {
 
     #[test]
     fn a_form_state_names_its_fields_by_prefix_and_shows_typed_values_after_a_refusal() {
-        let state = FormState::new(
-            "year-new",
-            "/x".into(),
-            &[("label", String::new()), ("days", String::new())],
-        );
+        let state = FormState::new("year-new", "/x".into(), &[("label", String::new()), ("days", String::new())]);
         assert_eq!(state.name("label"), "year-new_label");
         assert_eq!(state.v("label"), "");
         assert!(!state.open);
@@ -1231,8 +918,7 @@ mod tests {
         assert!(refused.has("days", "6") && refused.has("days", "1") && !refused.has("days", "3"));
 
         // Another form of the page is untouched.
-        let other =
-            FormState::new("year-7", "/y".into(), &[("label", "saved".into())]).overlay(&view);
+        let other = FormState::new("year-7", "/y".into(), &[("label", "saved".into())]).overlay(&view);
         assert!(!other.open);
         assert_eq!(other.v("label"), "saved");
         assert_eq!(other.e("label"), "");
@@ -1250,26 +936,11 @@ mod tests {
 
     #[test]
     fn a_programme_with_no_day_ticked_uses_the_school_default() {
-        assert_eq!(
-            programme_of(&Form::parse(b"name=x"), true).teaching_days,
-            None
-        );
-        assert_eq!(
-            programme_of(&Form::parse(b"name=x&days=6&days=1"), true).teaching_days,
-            Some(vec![6, 1])
-        );
-        assert_eq!(
-            programme_of(&Form::parse(b"name=x&days=nope"), true).teaching_days,
-            Some(vec![0])
-        );
-        assert_eq!(
-            programme_of(&Form::parse(b"name=x"), false).enabled,
-            Some(false)
-        );
-        assert_eq!(
-            programme_of(&Form::parse(b"name=x&enabled=1"), false).enabled,
-            Some(true)
-        );
+        assert_eq!(programme_of(&Form::parse(b"name=x"), true).teaching_days, None);
+        assert_eq!(programme_of(&Form::parse(b"name=x&days=6&days=1"), true).teaching_days, Some(vec![6, 1]));
+        assert_eq!(programme_of(&Form::parse(b"name=x&days=nope"), true).teaching_days, Some(vec![0]));
+        assert_eq!(programme_of(&Form::parse(b"name=x"), false).enabled, Some(false));
+        assert_eq!(programme_of(&Form::parse(b"name=x&enabled=1"), false).enabled, Some(true));
         assert_eq!(programme_of(&Form::parse(b"name=x"), true).enabled, None);
     }
 

@@ -10,11 +10,7 @@ pub use generated::*;
 fn channel(hex: &str, i: usize) -> Option<f64> {
     let v = u8::from_str_radix(hex.get(i..i + 2)?, 16).ok()?;
     let c = f64::from(v) / 255.0;
-    Some(if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    })
+    Some(if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) })
 }
 
 fn luminance(hex: &str) -> Option<f64> {
@@ -54,11 +50,7 @@ mod tests {
     fn every_palette_holds_white_text_in_both_modes() {
         for p in PALETTES.iter() {
             for c in [&p.light, &p.dark] {
-                assert!(
-                    contrast_ratio(c.on_main, c.main).unwrap() >= 4.5,
-                    "{}",
-                    p.id
-                );
+                assert!(contrast_ratio(c.on_main, c.main).unwrap() >= 4.5, "{}", p.id);
             }
         }
     }

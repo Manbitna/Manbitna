@@ -15,9 +15,7 @@ use db::timetable::reads::{Mark, SessionView};
 use i18n::{Args, Translator};
 
 use crate::render::SchoolFormat;
-use crate::ui::{
-    DayShade, GridDay, GridSlot, GridTick, SessionMark, SlotSubject, WeekGrid, WeekNav, grid_hours,
-};
+use crate::ui::{DayShade, GridDay, GridSlot, GridTick, SessionMark, SlotSubject, WeekGrid, WeekNav, grid_hours};
 
 /// How one subject's name shows on a cell (feature 019 data-model.md "Cell").
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -51,20 +49,13 @@ pub struct CellLinks {
 
 impl From<String> for CellLinks {
     fn from(primary: String) -> Self {
-        Self {
-            primary,
-            subjects: None,
-            overlap: false,
-        }
+        Self { primary, subjects: None, overlap: false }
     }
 }
 
 /// The sessions that overlap another of the same day in time; holidays and cancelled sessions do not count.
 pub fn overlaps(views: &[SessionView]) -> std::collections::HashSet<uuid::Uuid> {
-    let live: Vec<_> = views
-        .iter()
-        .filter(|v| !v.is_holiday() && v.status != "cancelled")
-        .collect();
+    let live: Vec<_> = views.iter().filter(|v| !v.is_holiday() && v.status != "cancelled").collect();
     let mut out = std::collections::HashSet::new();
     for (i, a) in live.iter().enumerate() {
         for b in &live[i + 1..] {
@@ -95,61 +86,29 @@ pub fn week_grid(
     fmt: &SchoolFormat,
     links: impl Fn(&SessionView) -> CellLinks,
 ) -> WeekGrid {
-    week_grid_with_holidays(
-        views, calendar, from, today, selected, base, tr, fmt, links, false,
-    )
+    week_grid_with_holidays(views, calendar, from, today, selected, base, tr, fmt, links, false)
 }
 
 /// Office calendars can show the cancelled sessions on holidays as well as the day shading.
 #[allow(clippy::too_many_arguments)]
 pub fn week_grid_with_holidays(
-    views: &[SessionView],
-    calendar: &[db::timetable::reads::CalendarDay],
-    from: NaiveDate,
-    today: NaiveDate,
-    selected: Option<&str>,
-    base: &str,
-    tr: Translator,
-    fmt: &SchoolFormat,
-    links: impl Fn(&SessionView) -> CellLinks,
-    include_holidays: bool,
+    views: &[SessionView], calendar: &[db::timetable::reads::CalendarDay], from: NaiveDate,
+    today: NaiveDate, selected: Option<&str>, base: &str, tr: Translator, fmt: &SchoolFormat,
+    links: impl Fn(&SessionView) -> CellLinks, include_holidays: bool,
 ) -> WeekGrid {
     use chrono::Timelike;
     let mins = |t: chrono::NaiveTime| t.hour() * 60 + t.minute();
-    let visible: Vec<_> = views
-        .iter()
-        .filter(|v| {
-            v.date >= from
-                && v.date < from + chrono::Duration::days(7)
-                && (include_holidays || !v.is_holiday())
-        })
-        .collect();
-    let (from_hour, hours) = grid_hours(
-        visible.iter().map(|v| mins(v.start)).min(),
-        visible.iter().map(|v| mins(v.end)).max(),
-    );
+    let visible: Vec<_> = views.iter().filter(|v| v.date >= from && v.date < from + chrono::Duration::days(7) && (include_holidays || !v.is_holiday())).collect();
+    let (from_hour, hours) = grid_hours(visible.iter().map(|v| mins(v.start)).min(), visible.iter().map(|v| mins(v.end)).max());
     let mut grid = WeekGrid {
         label: tr.t("timetable-grid-label"),
         from_hour,
         hours,
         selected_day: WeekGrid::selected(selected, today.weekday().number_from_monday() as i16),
         week: Some(WeekNav {
-            label: tr.t_args(
-                "schedule-week-label",
-                &Args::new()
-                    .str("from", fmt.date(from))
-                    .str("to", fmt.date(from + chrono::Duration::days(6))),
-            ),
-            previous: format!(
-                "{base}{}week={}",
-                query_sep(base),
-                from - chrono::Duration::days(7)
-            ),
-            next: format!(
-                "{base}{}week={}",
-                query_sep(base),
-                from + chrono::Duration::days(7)
-            ),
+            label: tr.t_args("schedule-week-label", &Args::new().str("from", fmt.date(from)).str("to", fmt.date(from + chrono::Duration::days(6)))),
+            previous: format!("{base}{}week={}", query_sep(base), from - chrono::Duration::days(7)),
+            next: format!("{base}{}week={}", query_sep(base), from + chrono::Duration::days(7)),
             current: base.to_string(),
         }),
         ..WeekGrid::default()
@@ -159,11 +118,7 @@ pub fn week_grid_with_holidays(
             let date = from + chrono::Duration::days(offset);
             let weekday = date.weekday().number_from_monday() as i16;
             let date_label = fmt.date(date);
-            let date_day = date_label
-                .split_whitespace()
-                .next()
-                .unwrap_or_default()
-                .to_string();
+            let date_day = date_label.split_whitespace().next().unwrap_or_default().to_string();
             let mut day = GridDay {
                 weekday,
                 name: tr.t(&format!("weekday-{weekday}")),
@@ -181,39 +136,24 @@ pub fn week_grid_with_holidays(
                 }
                 for exception in &meta.exceptions {
                     let label = match &exception.programme {
-                        Some(p) => tr.t_args(
-                            "wg-partial-closure",
-                            &Args::new()
-                                .str("name", exception.name.clone())
-                                .str("programme", p.clone()),
-                        ),
+                        Some(p) => tr.t_args("wg-partial-closure", &Args::new().str("name", exception.name.clone()).str("programme", p.clone())),
                         None => exception.name.clone(),
                     };
                     if !day.reason.is_empty() {
                         day.reason.push_str(" · ");
                     }
                     day.reason.push_str(&label);
-                    day.shade = Some(
-                        if exception.kind == "holiday" && exception.programme.is_none() {
-                            DayShade::Holiday {
-                                name: exception.name.clone(),
-                            }
-                        } else {
-                            DayShade::Closure {
-                                name: exception.name.clone(),
-                                programmes: exception.programme.clone().into_iter().collect(),
-                            }
-                        },
-                    );
+                    day.shade = Some(if exception.kind == "holiday" && exception.programme.is_none() {
+                        DayShade::Holiday { name: exception.name.clone() }
+                    } else {
+                        DayShade::Closure { name: exception.name.clone(), programmes: exception.programme.clone().into_iter().collect() }
+                    });
                 }
             }
             // Older fixtures may represent a published holiday only by its cancelled session.
             for v in views.iter().filter(|v| v.date == date && v.is_holiday()) {
                 if day.reason.is_empty() {
-                    let name = v
-                        .holiday_label
-                        .clone()
-                        .unwrap_or_else(|| tr.t("wg-day-empty"));
+                    let name = v.holiday_label.clone().unwrap_or_else(|| tr.t("wg-day-empty"));
                     day.reason = name.clone();
                     day.shade = Some(DayShade::Holiday { name });
                 }
@@ -224,46 +164,25 @@ pub fn week_grid_with_holidays(
                 .map(|v| {
                     let r = row(v, tr, fmt, "");
                     let mut marks = session_marks(v);
-                    let CellLinks {
-                        primary,
-                        subjects,
-                        overlap,
-                    } = links(v);
+                    let CellLinks { primary, subjects, overlap } = links(v);
                     if overlap {
                         marks.push(SessionMark::Overlap);
                     }
                     let (title, sub, subjects) = match subjects {
                         None => {
                             let sub = if include_holidays {
-                                [v.teacher_name.as_deref().unwrap_or(""), r.room.as_str()]
-                                    .into_iter()
-                                    .filter(|s| !s.is_empty())
-                                    .collect::<Vec<_>>()
-                                    .join(" · ")
-                            } else {
-                                r.room
-                            };
+                                [v.teacher_name.as_deref().unwrap_or(""), r.room.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
+                            } else { r.room };
                             (r.group, sub, Vec::new())
                         }
                         Some(l) => {
-                            let names = [
-                                (l.group, Some(r.group)),
-                                (l.teacher, v.teacher_name.clone()),
-                                (l.room, v.room_name.clone()),
-                            ];
+                            let names = [(l.group, Some(r.group)), (l.teacher, v.teacher_name.clone()), (l.room, v.room_name.clone())];
                             let shown = names
                                 .into_iter()
-                                .filter_map(|(name, label)| {
-                                    match (name, label.filter(|l| !l.is_empty())) {
-                                        (Name::Hidden, _) | (_, None) => None,
-                                        (Name::Plain, Some(label)) => Some(SlotSubject {
-                                            label,
-                                            href: String::new(),
-                                        }),
-                                        (Name::Link(href), Some(label)) => {
-                                            Some(SlotSubject { label, href })
-                                        }
-                                    }
+                                .filter_map(|(name, label)| match (name, label.filter(|l| !l.is_empty())) {
+                                    (Name::Hidden, _) | (_, None) => None,
+                                    (Name::Plain, Some(label)) => Some(SlotSubject { label, href: String::new() }),
+                                    (Name::Link(href), Some(label)) => Some(SlotSubject { label, href }),
                                 })
                                 .collect();
                             (String::new(), String::new(), shown)
@@ -290,12 +209,7 @@ pub fn week_grid_with_holidays(
             day
         })
         .collect();
-    grid.ticks = (from_hour..from_hour + hours)
-        .map(|h| GridTick {
-            label: fmt.digits(&format!("{h:02}:00")),
-            classes: format!("wg-h{h} wg-m0"),
-        })
-        .collect();
+    grid.ticks = (from_hour..from_hour + hours).map(|h| GridTick { label: fmt.digits(&format!("{h:02}:00")), classes: format!("wg-h{h} wg-m0") }).collect();
     grid.assign_lanes();
     grid
 }
@@ -345,20 +259,12 @@ pub struct Day {
 
 /// `8:00–9:00` in the school's digits.
 pub fn span(fmt: &SchoolFormat, start: chrono::NaiveTime, end: chrono::NaiveTime) -> String {
-    format!(
-        "{}–{}",
-        fmt.digits(&domain::timetable::format_time(start)),
-        fmt.digits(&domain::timetable::format_time(end))
-    )
+    format!("{}–{}", fmt.digits(&domain::timetable::format_time(start)), fmt.digits(&domain::timetable::format_time(end)))
 }
 
 /// The banner of a holiday or a closure day.
 pub fn holiday_banner(tr: Translator, kind: &str, label: &str) -> String {
-    let key = if kind == "closure" {
-        "schedule-banner-closure"
-    } else {
-        "schedule-banner-holiday"
-    };
+    let key = if kind == "closure" { "schedule-banner-closure" } else { "schedule-banner-holiday" };
     tr.t_args(key, &Args::new().str("label", label.to_string()))
 }
 
@@ -378,10 +284,7 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
     let (chip_kind, chip_label) = match view.status.as_str() {
         "cancelled" => {
             match (view.cancel_reason.as_deref(), view.cancel_note.as_deref()) {
-                (Some("office"), Some(note)) => notes.push(tr.t_args(
-                    "schedule-cancel-note",
-                    &Args::new().str("note", note.to_string()),
-                )),
+                (Some("office"), Some(note)) => notes.push(tr.t_args("schedule-cancel-note", &Args::new().str("note", note.to_string()))),
                 (Some("teacher_absence"), _) => notes.push(tr.t("schedule-cancel-absence")),
                 _ => {}
             }
@@ -392,46 +295,16 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
             for mark in &marks {
                 notes.push(match mark {
                     Mark::Room { usual } => match (&view.room_name, usual) {
-                        (Some(now), Some(usual)) => tr.t_args(
-                            "schedule-mark-room",
-                            &Args::new()
-                                .str("room", now.clone())
-                                .str("usual", usual.clone()),
-                        ),
-                        (Some(now), None) => tr.t_args(
-                            "schedule-mark-room-new",
-                            &Args::new().str("room", now.clone()),
-                        ),
-                        (None, Some(usual)) => tr.t_args(
-                            "schedule-mark-room-removed",
-                            &Args::new().str("usual", usual.clone()),
-                        ),
+                        (Some(now), Some(usual)) => tr.t_args("schedule-mark-room", &Args::new().str("room", now.clone()).str("usual", usual.clone())),
+                        (Some(now), None) => tr.t_args("schedule-mark-room-new", &Args::new().str("room", now.clone())),
+                        (None, Some(usual)) => tr.t_args("schedule-mark-room-removed", &Args::new().str("usual", usual.clone())),
                         (None, None) => tr.t("schedule-no-room"),
                     },
-                    Mark::Time {
-                        usual_start,
-                        usual_end,
-                    } => tr.t_args(
-                        "schedule-mark-time",
-                        &Args::new()
-                            .str("time", span(fmt, view.start, view.end))
-                            .str("usual", span(fmt, *usual_start, *usual_end)),
-                    ),
+                    Mark::Time { usual_start, usual_end } => tr.t_args("schedule-mark-time", &Args::new().str("time", span(fmt, view.start, view.end)).str("usual", span(fmt, *usual_start, *usual_end))),
                     Mark::Teacher { usual } => match (&view.teacher_name, usual) {
-                        (Some(now), Some(usual)) => tr.t_args(
-                            "schedule-mark-teacher",
-                            &Args::new()
-                                .str("name", now.clone())
-                                .str("usual", usual.clone()),
-                        ),
-                        (Some(now), None) => tr.t_args(
-                            "schedule-mark-teacher-new",
-                            &Args::new().str("name", now.clone()),
-                        ),
-                        (None, Some(usual)) => tr.t_args(
-                            "schedule-mark-teacher-removed",
-                            &Args::new().str("usual", usual.clone()),
-                        ),
+                        (Some(now), Some(usual)) => tr.t_args("schedule-mark-teacher", &Args::new().str("name", now.clone()).str("usual", usual.clone())),
+                        (Some(now), None) => tr.t_args("schedule-mark-teacher-new", &Args::new().str("name", now.clone())),
+                        (None, Some(usual)) => tr.t_args("schedule-mark-teacher-removed", &Args::new().str("usual", usual.clone())),
                         (None, None) => tr.t("schedule-no-teacher"),
                     },
                 });
@@ -502,10 +375,7 @@ impl RegisterIndex {
     pub fn new(states: &[db::registers::DayRegisterState]) -> Self {
         let mut index = Self::default();
         for s in states {
-            let info = RegisterInfo {
-                state: s.state,
-                overdue: s.overdue,
-            };
+            let info = RegisterInfo { state: s.state, overdue: s.overdue };
             index.by_session.insert(s.session_id, info);
             if s.scope == domain::attendance::Scope::Day {
                 index.by_day.insert((s.group_id, s.date), info);
@@ -515,10 +385,7 @@ impl RegisterIndex {
     }
 
     pub fn of(&self, view: &SessionView) -> Option<RegisterInfo> {
-        self.by_session
-            .get(&view.id)
-            .or_else(|| self.by_day.get(&(view.group_id, view.date)))
-            .copied()
+        self.by_session.get(&view.id).or_else(|| self.by_day.get(&(view.group_id, view.date))).copied()
     }
 }
 
@@ -526,40 +393,17 @@ impl RegisterIndex {
 /// links to its dated page and its group's week, each with `here` (the page's own address, query
 /// included) as the return. `root` is `/s/{slug}/{role}`; `now_local` is the school's clock, which
 /// tells a lesson still to come from a register nobody has opened.
-pub fn office_row(
-    view: &SessionView,
-    tr: Translator,
-    fmt: &SchoolFormat,
-    root: &str,
-    here: &str,
-    register: Option<RegisterInfo>,
-    now_local: chrono::NaiveDateTime,
-) -> Row {
+pub fn office_row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, root: &str, here: &str, register: Option<RegisterInfo>, now_local: chrono::NaiveDateTime) -> Row {
     use domain::attendance::RegisterState;
-    let mut row = row(
-        view,
-        tr,
-        fmt,
-        &format!("{root}/office/sessions/{}/change", view.id),
-    );
-    row.open_href =
-        crate::page::with_return(&format!("{root}/sessions/{}/register", view.id), here);
-    row.group_href = crate::page::with_return(
-        &format!(
-            "{root}/office/groups/{}/timetable?week={}",
-            view.group_id, view.date
-        ),
-        here,
-    );
+    let mut row = row(view, tr, fmt, &format!("{root}/office/sessions/{}/change", view.id));
+    row.open_href = crate::page::with_return(&format!("{root}/sessions/{}/register", view.id), here);
+    row.group_href = crate::page::with_return(&format!("{root}/office/groups/{}/timetable?week={}", view.group_id, view.date), here);
     if view.status == "cancelled" {
         return row;
     }
     let started = view.date.and_time(view.start) <= now_local;
     match register {
-        Some(RegisterInfo {
-            state: RegisterState::Untouched,
-            overdue,
-        }) if !started && !overdue => {
+        Some(RegisterInfo { state: RegisterState::Untouched, overdue }) if !started && !overdue => {
             (row.register_kind, row.register_label) = ("neutral", tr.t("office-register-upcoming"));
         }
         Some(RegisterInfo { state, overdue }) => {
@@ -580,36 +424,19 @@ pub fn office_row(
 
 /// The days of `[from, to)` that have something to show (a session or a holiday), in date order, each with
 /// its holiday banner and its rows in time order. A day with nothing is left out.
-pub fn days(
-    views: &[SessionView],
-    from: NaiveDate,
-    to: NaiveDate,
-    today: NaiveDate,
-    tr: Translator,
-    fmt: &SchoolFormat,
-    change_href: impl Fn(&SessionView) -> String,
-) -> Vec<Day> {
+pub fn days(views: &[SessionView], from: NaiveDate, to: NaiveDate, today: NaiveDate, tr: Translator, fmt: &SchoolFormat, change_href: impl Fn(&SessionView) -> String) -> Vec<Day> {
     let mut by_date: BTreeMap<NaiveDate, Day> = BTreeMap::new();
     for v in views.iter().filter(|v| v.date >= from && v.date < to) {
         let day = by_date.entry(v.date).or_insert_with(|| Day {
             date: v.date.to_string(),
-            label: format!(
-                "{} {}",
-                tr.t(&format!(
-                    "weekday-{}",
-                    v.date.weekday().number_from_monday()
-                )),
-                fmt.date(v.date)
-            ),
+            label: format!("{} {}", tr.t(&format!("weekday-{}", v.date.weekday().number_from_monday())), fmt.date(v.date)),
             banner: None,
             today: v.date == today,
             rows: Vec::new(),
         });
         if v.is_holiday() {
             let kind = v.cancel_reason.clone().unwrap_or_default();
-            day.banner.get_or_insert_with(|| {
-                holiday_banner(tr, &kind, v.holiday_label.as_deref().unwrap_or_default())
-            });
+            day.banner.get_or_insert_with(|| holiday_banner(tr, &kind, v.holiday_label.as_deref().unwrap_or_default()));
         } else {
             day.rows.push(row(v, tr, fmt, &change_href(v)));
         }
@@ -619,23 +446,14 @@ pub fn days(
 
 /// The week a `?week=` parameter names: any date in it works; the week starts on `week_start` (an ISO
 /// weekday, the school's first teaching day). No or a bad value means the week of `today`.
-pub fn week_window(
-    param: Option<&str>,
-    today: NaiveDate,
-    week_start: i16,
-) -> (NaiveDate, NaiveDate) {
-    let date = param
-        .and_then(|p| domain::calendar::parse_date(p).ok())
-        .unwrap_or(today);
+pub fn week_window(param: Option<&str>, today: NaiveDate, week_start: i16) -> (NaiveDate, NaiveDate) {
+    let date = param.and_then(|p| domain::calendar::parse_date(p).ok()).unwrap_or(today);
     crate::changes::week_of(date, week_start)
 }
 
 /// The first day of the school's week: its first teaching day.
 pub fn week_start(weekend_days: &[i16]) -> i16 {
-    domain::calendar::week_order(weekend_days, &[])
-        .first()
-        .copied()
-        .unwrap_or(1)
+    domain::calendar::week_order(weekend_days, &[]).first().copied().unwrap_or(1)
 }
 
 /// openapi `SessionView`. No phone number and no pay field is ever in it (FR-005, FR-007).
@@ -683,27 +501,17 @@ pub struct Overdue {
 /// The window the office counts overdue registers in: the six days before `date` and `date` itself,
 /// as the half-open range the register queries take (research R10).
 pub fn overdue_window(date: NaiveDate) -> (NaiveDate, NaiveDate) {
-    (
-        date - chrono::Duration::days(db::registers::OVERDUE_LOOKBACK_DAYS),
-        date + chrono::Duration::days(1),
-    )
+    (date - chrono::Duration::days(db::registers::OVERDUE_LOOKBACK_DAYS), date + chrono::Duration::days(1))
 }
 
 /// `schedule::overdue_registers(date, now)` of 027 T008: reads the count through the same SQL
 /// definition (`db::registers::overdue_clause`) the office home's one statement embeds. Grace, daily
 /// cutoff and the exclusion of cancelled and withdrawn sessions live in `app.expected_registers`; the
 /// access suite `overdue_registers` covers them against a database.
-pub async fn overdue_registers(
-    tx: &impl db::tokio_postgres::GenericClient,
-    date: NaiveDate,
-    now: chrono::DateTime<chrono::Utc>,
-) -> db::Result<Overdue> {
+pub async fn overdue_registers(tx: &impl db::tokio_postgres::GenericClient, date: NaiveDate, now: chrono::DateTime<chrono::Utc>) -> db::Result<Overdue> {
     let (from, to) = overdue_window(date);
     let page = db::registers::overdue(tx, from, to, None, None, now, 1, 0).await?;
-    Ok(Overdue {
-        count: page.overdue_total,
-        reminded: page.reminded_total,
-    })
+    Ok(Overdue { count: page.overdue_total, reminded: page.reminded_total })
 }
 
 /// What the role homes show of the schedule (T115): one read per role.
@@ -714,16 +522,9 @@ pub enum Home {
     /// The teacher's upcoming sessions (cancelled ones marked), the next first.
     Teacher(Vec<SessionView>),
     /// A student's classes today, and the holiday of the day when there is one.
-    Student {
-        sessions: Vec<SessionView>,
-        holiday: Option<(String, String)>,
-    },
+    Student { sessions: Vec<SessionView>, holiday: Option<(String, String)> },
     /// The office's today and the drafts waiting to be published.
-    Office {
-        date: NaiveDate,
-        today: Today,
-        drafts: i64,
-    },
+    Office { date: NaiveDate, today: Today, drafts: i64 },
 }
 
 /// Reads what the home of the request's role shows of the schedule.
@@ -731,30 +532,16 @@ pub async fn home_data(req: &db::context::Request<'_>) -> db::Result<Home> {
     use domain::Role;
     let person = req.actor.person_id;
     match req.actor.role {
-        Role::Teacher => Ok(Home::Teacher(
-            db::timetable::reads::teacher_upcoming(&req.tx, person, 8).await?,
-        )),
+        Role::Teacher => Ok(Home::Teacher(db::timetable::reads::teacher_upcoming(&req.tx, person, 8).await?)),
         Role::Student => {
             let today = db::timetable::today(req).await?;
             let Some(student) = db::relationships::student_of_person(&req.tx, person).await? else {
                 return Ok(Home::Nothing);
             };
             let next = today.succ_opt().unwrap_or(today);
-            let week = db::timetable::reads::family_week(
-                &req.tx,
-                person,
-                db::timetable::reads::Reach::Student,
-                student,
-                today,
-                today,
-                next,
-            )
-            .await?;
+            let week = db::timetable::reads::family_week(&req.tx, person, db::timetable::reads::Reach::Student, student, today, today, next).await?;
             Ok(match week {
-                Some(w) => Home::Student {
-                    sessions: w.sessions,
-                    holiday: w.holidays.first().map(|(k, l, _)| (k.clone(), l.clone())),
-                },
+                Some(w) => Home::Student { sessions: w.sessions, holiday: w.holidays.first().map(|(k, l, _)| (k.clone(), l.clone())) },
                 None => Home::Nothing,
             })
         }
@@ -762,11 +549,7 @@ pub async fn home_data(req: &db::context::Request<'_>) -> db::Result<Home> {
             let date = db::timetable::today(req).await?;
             let views = db::timetable::reads::office_today(&req.tx, date).await?;
             let (a, b) = db::changes::drafts::draft_counts(&req.tx).await?;
-            Ok(Home::Office {
-                date,
-                today: today_of(&views),
-                drafts: a + b,
-            })
+            Ok(Home::Office { date, today: today_of(&views), drafts: a + b })
         }
         _ => Ok(Home::Nothing),
     }
@@ -792,15 +575,11 @@ use uuid::Uuid;
 /// Builds [`Today`] from the sessions of one date (holiday cancellations included).
 pub fn today_of(views: &[SessionView]) -> Today {
     let mut today = Today::default();
-    let mut by_group: BTreeMap<(chrono::NaiveTime, String, Uuid), Vec<SessionView>> =
-        BTreeMap::new();
+    let mut by_group: BTreeMap<(chrono::NaiveTime, String, Uuid), Vec<SessionView>> = BTreeMap::new();
     for v in views {
         if v.is_holiday() {
             if today.closure.is_none() {
-                today.closure = Some((
-                    v.cancel_reason.clone().unwrap_or_default(),
-                    v.holiday_label.clone().unwrap_or_default(),
-                ));
+                today.closure = Some((v.cancel_reason.clone().unwrap_or_default(), v.holiday_label.clone().unwrap_or_default()));
             }
             continue;
         }
@@ -812,10 +591,7 @@ pub fn today_of(views: &[SessionView]) -> Today {
         if v.needs_teacher != "none" {
             today.needs_teacher.push(v.clone());
         }
-        by_group
-            .entry((v.start, v.group_label.clone(), v.group_id))
-            .or_default()
-            .push(v.clone());
+        by_group.entry((v.start, v.group_label.clone(), v.group_id)).or_default().push(v.clone());
     }
     // A group appears once, at its first session; a second session of the group joins it.
     let mut groups: Vec<(Uuid, String, Vec<SessionView>)> = Vec::new();
@@ -910,11 +686,7 @@ mod tests {
         assert_eq!(r.chip_label, tr.t("schedule-chip-changed"));
         assert_eq!(r.chip_kind, "neutral");
         assert_eq!(r.notes.len(), 1);
-        assert!(
-            r.notes[0].contains("غرفة ٣") && r.notes[0].contains("غرفة ٢"),
-            "{:?}",
-            r.notes
-        );
+        assert!(r.notes[0].contains("غرفة ٣") && r.notes[0].contains("غرفة ٢"), "{:?}", r.notes);
     }
 
     #[test]
@@ -946,23 +718,10 @@ mod tests {
         v.status = "cancelled".into();
         v.cancel_reason = Some("holiday".into());
         v.holiday_label = Some("عطلة الربيع".into());
-        let d = days(
-            &[v.clone()],
-            v.date,
-            v.date.succ_opt().unwrap(),
-            v.date,
-            tr,
-            &fmt,
-            |_| String::new(),
-        );
+        let d = days(&[v.clone()], v.date, v.date.succ_opt().unwrap(), v.date, tr, &fmt, |_| String::new());
         assert_eq!(d.len(), 1);
         assert!(d[0].rows.is_empty());
-        assert!(
-            d[0].banner
-                .as_deref()
-                .unwrap_or_default()
-                .contains("عطلة الربيع")
-        );
+        assert!(d[0].banner.as_deref().unwrap_or_default().contains("عطلة الربيع"));
     }
 
     #[test]
@@ -980,46 +739,15 @@ mod tests {
         let from = v.date - chrono::Duration::days(3);
         let calendar = vec![
             CalendarDay {
-                date: v.date,
-                rest: false,
-                teaching: true,
-                exceptions: vec![CalendarShade {
-                    kind: "closure".into(),
-                    name: "إغلاق جزئي".into(),
-                    programme: Some("حلقة القرآن".into()),
-                    programme_id: Some(Uuid::from_u128(99)),
-                }],
+                date: v.date, rest: false, teaching: true, exceptions: vec![CalendarShade { kind: "closure".into(), name: "إغلاق جزئي".into(), programme: Some("حلقة القرآن".into()), programme_id: Some(Uuid::from_u128(99)) }]
             },
-            CalendarDay {
-                date: from + chrono::Duration::days(5),
-                rest: true,
-                teaching: false,
-                exceptions: Vec::new(),
-            },
+            CalendarDay { date: from + chrono::Duration::days(5), rest: true, teaching: false, exceptions: Vec::new() },
         ];
-        let grid = week_grid(
-            &[v.clone()],
-            &calendar,
-            from,
-            v.date,
-            Some("6"),
-            "/week",
-            tr,
-            &fmt,
-            |_| String::from("/session").into(),
-        );
+        let grid = week_grid(&[v.clone()], &calendar, from, v.date, Some("6"), "/week", tr, &fmt, |_| String::from("/session").into());
         assert_eq!(grid.days.len(), 7);
-        let day = grid
-            .days
-            .iter()
-            .find(|d| d.date_iso == v.date.to_string())
-            .unwrap();
+        let day = grid.days.iter().find(|d| d.date_iso == v.date.to_string()).unwrap();
         assert!(day.is_today && day.shade.is_some());
-        assert_eq!(
-            day.slots.len(),
-            1,
-            "a partial closure cannot hide an unaffected session"
-        );
+        assert_eq!(day.slots.len(), 1, "a partial closure cannot hide an unaffected session");
         assert!(day.reason.contains("حلقة القرآن"));
         assert_eq!(grid.selected_day, 6);
         assert!(grid.days[5].reason.contains("عطلة أسبوعية"));
@@ -1027,41 +755,12 @@ mod tests {
         holiday.status = "cancelled".into();
         holiday.cancel_reason = Some("holiday".into());
         holiday.holiday_label = Some("عطلة الشتاء".into());
-        let grid = week_grid(
-            &[holiday.clone()],
-            &[],
-            from,
-            holiday.date,
-            None,
-            "/week",
-            tr,
-            &fmt,
-            |_| CellLinks::default(),
-        );
+        let grid = week_grid(&[holiday.clone()], &[], from, holiday.date, None, "/week", tr, &fmt, |_| CellLinks::default());
         assert!(grid.days[3].slots.is_empty());
         assert!(grid.days[3].reason.contains("عطلة الشتاء"));
-        let office = week_grid_with_holidays(
-            &[holiday.clone()],
-            &[],
-            from,
-            holiday.date,
-            None,
-            "/week",
-            tr,
-            &fmt,
-            |_| "/session".to_string().into(),
-            true,
-        );
-        let entries = office.days[3]
-            .slots
-            .iter()
-            .chain(office.days[3].overflow.iter().flat_map(|o| &o.slots))
-            .collect::<Vec<_>>();
-        assert_eq!(
-            entries.len(),
-            1,
-            "the office calendar keeps the cancelled dated session selectable"
-        );
+        let office = week_grid_with_holidays(&[holiday.clone()], &[], from, holiday.date, None, "/week", tr, &fmt, |_| "/session".to_string().into(), true);
+        let entries = office.days[3].slots.iter().chain(office.days[3].overflow.iter().flat_map(|o| &o.slots)).collect::<Vec<_>>();
+        assert_eq!(entries.len(), 1, "the office calendar keeps the cancelled dated session selectable");
         assert_eq!(entries[0].href, "/session");
         assert!(entries[0].cancelled);
     }
@@ -1072,71 +771,23 @@ mod tests {
         let v = view();
         let here = "/s/sidr/director/office/today";
         let now = v.date.and_time(v.start) - chrono::Duration::hours(1);
-        let upcoming = office_row(
-            &v,
-            tr,
-            &fmt,
-            "/s/sidr/director",
-            here,
-            Some(RegisterInfo {
-                state: domain::attendance::RegisterState::Untouched,
-                overdue: false,
-            }),
-            now,
-        );
-        assert!(
-            upcoming.open_href.starts_with(&format!(
-                "/s/sidr/director/sessions/{}/register?ret=%2Fs%2Fsidr%2Fdirector%2Foffice%2Ftoday",
-                v.id
-            )),
-            "{}",
-            upcoming.open_href
-        );
-        assert_eq!(
-            upcoming.register_label,
-            tr.t("office-register-upcoming"),
-            "a lesson to come is not an untouched register"
-        );
-        let late = office_row(
-            &v,
-            tr,
-            &fmt,
-            "/s/sidr/director",
-            here,
-            Some(RegisterInfo {
-                state: domain::attendance::RegisterState::Untouched,
-                overdue: true,
-            }),
-            now,
-        );
-        assert_eq!(
-            (late.register_kind, late.register_overdue.as_str()),
-            ("unmarked", tr.t("outstanding-overdue").as_str())
-        );
+        let upcoming = office_row(&v, tr, &fmt, "/s/sidr/director", here, Some(RegisterInfo { state: domain::attendance::RegisterState::Untouched, overdue: false }), now);
+        assert!(upcoming.open_href.starts_with(&format!("/s/sidr/director/sessions/{}/register?ret=%2Fs%2Fsidr%2Fdirector%2Foffice%2Ftoday", v.id)), "{}", upcoming.open_href);
+        assert_eq!(upcoming.register_label, tr.t("office-register-upcoming"), "a lesson to come is not an untouched register");
+        let late = office_row(&v, tr, &fmt, "/s/sidr/director", here, Some(RegisterInfo { state: domain::attendance::RegisterState::Untouched, overdue: true }), now);
+        assert_eq!((late.register_kind, late.register_overdue.as_str()), ("unmarked", tr.t("outstanding-overdue").as_str()));
         let mut cancelled = v.clone();
         cancelled.status = "cancelled".into();
         let c = office_row(&cancelled, tr, &fmt, "/s/sidr/director", here, None, now);
-        assert!(
-            c.register_label.is_empty() && !c.open_href.is_empty(),
-            "a cancelled lesson still opens its page, with no register chip"
-        );
+        assert!(c.register_label.is_empty() && !c.open_href.is_empty(), "a cancelled lesson still opens its page, with no register chip");
     }
 
     #[test]
     fn the_overdue_window_is_the_six_days_before_and_the_day() {
         let day = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
-        assert_eq!(
-            overdue_window(day),
-            (
-                NaiveDate::from_ymd_opt(2026, 12, 9).unwrap(),
-                NaiveDate::from_ymd_opt(2026, 12, 16).unwrap()
-            )
-        );
+        assert_eq!(overdue_window(day), (NaiveDate::from_ymd_opt(2026, 12, 9).unwrap(), NaiveDate::from_ymd_opt(2026, 12, 16).unwrap()));
         let clause = db::registers::overdue_clause("$2");
-        assert!(
-            clause.contains("e.due_at < $2") && !clause.contains("<="),
-            "strictly past the deadline: {clause}"
-        );
+        assert!(clause.contains("e.due_at < $2") && !clause.contains("<="), "strictly past the deadline: {clause}");
         assert!(clause.contains("<> 'submitted'"));
     }
 
@@ -1155,16 +806,9 @@ mod tests {
         d.id = Uuid::from_u128(4);
         d.date = a.date.succ_opt().unwrap();
         let found = overlaps(&[a.clone(), b.clone(), c.clone(), d]);
-        assert_eq!(
-            found,
-            [a.id, b.id].into_iter().collect(),
-            "back to back is not a clash, nor another day"
-        );
+        assert_eq!(found, [a.id, b.id].into_iter().collect(), "back to back is not a clash, nor another day");
         b.status = "cancelled".into();
-        assert!(
-            overlaps(&[a, b]).is_empty(),
-            "a cancelled session clashes with nothing"
-        );
+        assert!(overlaps(&[a, b]).is_empty(), "a cancelled session clashes with nothing");
     }
 
     #[test]
@@ -1174,53 +818,15 @@ mod tests {
         v.teacher_name = Some("أمينة".into());
         v.room_name = Some("الغرفة ٢".into());
         let from = v.date - chrono::Duration::days(3);
-        let links = SubjectLinks {
-            group: Name::Hidden,
-            teacher: Name::Link("/t".into()),
-            room: Name::Plain,
-        };
-        let grid = week_grid(
-            &[v.clone()],
-            &[],
-            from,
-            v.date,
-            None,
-            "/week",
-            tr,
-            &fmt,
-            |_| CellLinks {
-                primary: "/change".into(),
-                subjects: Some(links.clone()),
-                overlap: true,
-            },
-        );
-        let day = grid
-            .days
-            .iter()
-            .find(|d| d.date_iso == v.date.to_string())
-            .unwrap();
+        let links = SubjectLinks { group: Name::Hidden, teacher: Name::Link("/t".into()), room: Name::Plain };
+        let grid = week_grid(&[v.clone()], &[], from, v.date, None, "/week", tr, &fmt, |_| CellLinks { primary: "/change".into(), subjects: Some(links.clone()), overlap: true });
+        let day = grid.days.iter().find(|d| d.date_iso == v.date.to_string()).unwrap();
         // Two marks make the cell a count to open (015 FR-005): look there too.
-        let slot = day
-            .slots
-            .iter()
-            .chain(day.overflow.iter().flat_map(|o| &o.slots))
-            .next()
-            .unwrap();
-        assert!(
-            slot.title.is_empty() && slot.sub.is_empty(),
-            "the group page does not repeat the group"
-        );
-        let names: Vec<_> = slot
-            .subjects
-            .iter()
-            .map(|s| (s.label.as_str(), s.href.as_str()))
-            .collect();
+        let slot = day.slots.iter().chain(day.overflow.iter().flat_map(|o| &o.slots)).next().unwrap();
+        assert!(slot.title.is_empty() && slot.sub.is_empty(), "the group page does not repeat the group");
+        let names: Vec<_> = slot.subjects.iter().map(|s| (s.label.as_str(), s.href.as_str())).collect();
         assert_eq!(names, [("أمينة", "/t"), ("الغرفة ٢", "")]);
         assert_eq!(slot.href, "/change");
-        assert!(
-            slot.session_marks
-                .iter()
-                .any(|m| m.key() == "subject-week-overlap")
-        );
+        assert!(slot.session_marks.iter().any(|m| m.key() == "subject-week-overlap"));
     }
 }

@@ -37,17 +37,20 @@ pub mod calendar;
 pub mod changes;
 pub mod check_in;
 pub mod code;
-#[cfg(feature = "demo")]
-pub mod demo;
-pub mod design;
-pub mod design_forms;
 pub mod family;
 pub mod forms;
 pub mod grants;
 pub mod groups;
 pub mod homes;
-pub mod http;
 pub mod imports;
+pub mod page;
+pub mod people;
+pub mod search;
+#[cfg(feature = "demo")]
+pub mod demo;
+pub mod design;
+pub mod design_forms;
+pub mod http;
 pub mod inbox;
 pub mod jobs;
 pub mod layout;
@@ -57,16 +60,13 @@ pub mod mail;
 pub mod mcp;
 pub mod memberships;
 pub mod multipart;
+mod profile_photos;
 pub mod nav;
 pub mod ops;
-pub mod page;
-pub mod people;
-mod profile_photos;
 pub mod render;
 pub mod schedule;
 pub mod school;
 pub mod school_host;
-pub mod search;
 pub mod services;
 pub mod staff;
 pub mod students;
@@ -127,10 +127,7 @@ impl Default for Config {
     }
 }
 
-async fn not_found(
-    uri: axum::http::Uri,
-    headers: axum::http::HeaderMap,
-) -> axum::response::Response {
+async fn not_found(uri: axum::http::Uri, headers: axum::http::HeaderMap) -> axum::response::Response {
     use axum::response::IntoResponse;
     http::Problem::for_request(http::ProblemCode::NotFound, uri.path(), &headers).into_response()
 }
@@ -163,19 +160,14 @@ fn build_router(config: Config, school_zone: Option<(&str, bool)>) -> Router {
     // compiled only with the `demo` feature. Inside `secure`, so even a redirect carries the headers.
     #[cfg(feature = "demo")]
     {
-        app = app
-            .merge(demo::routes())
-            .layer(axum::middleware::from_fn(demo::intercept));
+        app = app.merge(demo::routes()).layer(axum::middleware::from_fn(demo::intercept));
     }
     if let Some((zone, enabled)) = school_zone {
         // A Router's own layers run after it matches the path. Dispatch school addresses
         // before the inner router matches role routes and extracts their slug.
         app = Router::new()
             .fallback_service(app.with_state(config))
-            .layer(from_fn_with_state(
-                (zone.to_owned(), enabled),
-                school_host::route,
-            ));
+            .layer(from_fn_with_state((zone.to_owned(), enabled), school_host::route));
     }
     app.layer(from_fn_with_state(config, http::secure))
         .with_state(config)

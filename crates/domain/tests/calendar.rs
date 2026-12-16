@@ -14,11 +14,7 @@ fn d(y: i32, m: u32, day: u32) -> NaiveDate {
 /// Every valid `schools.weekend_days`: at most three distinct days of 1 to 7.
 fn every_weekend() -> Vec<Vec<i16>> {
     (0u32..128)
-        .map(|mask| {
-            (1i16..=7)
-                .filter(|day| mask & (1 << (day - 1)) != 0)
-                .collect::<Vec<_>>()
-        })
+        .map(|mask| (1i16..=7).filter(|day| mask & (1 << (day - 1)) != 0).collect::<Vec<_>>())
         .filter(|days| days.len() <= 3)
         .collect()
 }
@@ -80,18 +76,12 @@ fn week_order_holds_its_invariants_for_every_weekend() {
     for weekend in every_weekend() {
         let start = week_start(&weekend);
         assert!((1..=7).contains(&start), "{weekend:?}");
-        assert!(
-            !weekend.contains(&start),
-            "{weekend:?}: the week starts on a weekend day"
-        );
+        assert!(!weekend.contains(&start), "{weekend:?}: the week starts on a weekend day");
 
         // Nothing taught: exactly the non-weekend days, each once, from the start.
         let order = week_order(&weekend, &[]);
         assert_eq!(order.len(), 7 - weekend.len(), "{weekend:?}");
-        assert!(
-            order.iter().all(|day| !weekend.contains(day)),
-            "{weekend:?}"
-        );
+        assert!(order.iter().all(|day| !weekend.contains(day)), "{weekend:?}");
         assert_eq!(order[0], start, "{weekend:?}");
         let mut sorted = order.clone();
         sorted.sort_unstable();
@@ -108,10 +98,7 @@ fn week_order_holds_its_invariants_for_every_weekend() {
         }
         // The visible days are a subsequence of the full week (order preserved).
         let mut rest = full.iter();
-        assert!(
-            order.iter().all(|day| rest.any(|f| f == day)),
-            "{weekend:?}"
-        );
+        assert!(order.iter().all(|day| rest.any(|f| f == day)), "{weekend:?}");
     }
 }
 
@@ -125,26 +112,16 @@ fn teaching_days_default_to_every_day_except_the_weekend() {
 #[test]
 fn an_explicit_programme_set_replaces_the_default_and_may_use_weekend_days() {
     assert_eq!(teaching_days_for(Some(&[6, 1]), &[5, 6]), vec![1, 6]);
-    assert_eq!(
-        teaching_days_for(Some(&[3, 6, 3, 9, 0]), &[5, 6]),
-        vec![3, 6]
-    );
+    assert_eq!(teaching_days_for(Some(&[3, 6, 3, 9, 0]), &[5, 6]), vec![3, 6]);
     assert_eq!(teaching_days_for(Some(&[]), &[5, 6]), Vec::<i16>::new());
 }
 
 #[test]
 fn teaching_days_never_depend_on_the_weekend_when_the_programme_names_its_own() {
     for weekend in every_weekend() {
-        assert_eq!(
-            teaching_days_for(Some(&[2, 6]), &weekend),
-            vec![2, 6],
-            "{weekend:?}"
-        );
+        assert_eq!(teaching_days_for(Some(&[2, 6]), &weekend), vec![2, 6], "{weekend:?}");
         let default = teaching_days_for(None, &weekend);
-        assert!(
-            default.iter().all(|day| !weekend.contains(day)),
-            "{weekend:?}"
-        );
+        assert!(default.iter().all(|day| !weekend.contains(day)), "{weekend:?}");
         assert_eq!(default.len(), 7 - weekend.len(), "{weekend:?}");
     }
 }
@@ -244,10 +221,7 @@ fn a_label_is_trimmed_collapsed_and_bounded() {
     assert_eq!(label("الفصل   الأول"), Ok("الفصل الأول".to_string()));
     assert_eq!(label("   "), Err("validation-required"));
     assert_eq!(label(&"ا".repeat(LABEL_MAX)), Ok("ا".repeat(LABEL_MAX)));
-    assert_eq!(
-        label(&"ا".repeat(LABEL_MAX + 1)),
-        Err("validation-too-long")
-    );
+    assert_eq!(label(&"ا".repeat(LABEL_MAX + 1)), Err("validation-too-long"));
 }
 
 #[test]
@@ -262,42 +236,14 @@ fn a_date_is_read_as_iso_and_blank_or_nonsense_is_refused() {
 #[test]
 fn a_range_covers_at_least_one_day_and_nests_inside_another() {
     assert_eq!(check_range(d(2027, 3, 10), d(2027, 3, 15)), Ok(()));
-    assert_eq!(
-        check_range(d(2027, 3, 10), d(2027, 3, 11)),
-        Ok(()),
-        "one day"
-    );
-    assert_eq!(
-        check_range(d(2027, 3, 10), d(2027, 3, 10)),
-        Err("calendar-error-range-order")
-    );
-    assert_eq!(
-        check_range(d(2027, 3, 10), d(2027, 3, 1)),
-        Err("calendar-error-range-order")
-    );
+    assert_eq!(check_range(d(2027, 3, 10), d(2027, 3, 11)), Ok(()), "one day");
+    assert_eq!(check_range(d(2027, 3, 10), d(2027, 3, 10)), Err("calendar-error-range-order"));
+    assert_eq!(check_range(d(2027, 3, 10), d(2027, 3, 1)), Err("calendar-error-range-order"));
     let (year_from, year_to) = (d(2026, 9, 1), d(2027, 7, 1));
-    assert!(range_inside(
-        d(2026, 9, 1),
-        d(2026, 12, 20),
-        year_from,
-        year_to
-    ));
-    assert!(
-        range_inside(d(2027, 1, 5), year_to, year_from, year_to),
-        "touching the end is inside"
-    );
-    assert!(!range_inside(
-        d(2026, 8, 31),
-        d(2026, 12, 20),
-        year_from,
-        year_to
-    ));
-    assert!(!range_inside(
-        d(2027, 1, 5),
-        d(2027, 7, 2),
-        year_from,
-        year_to
-    ));
+    assert!(range_inside(d(2026, 9, 1), d(2026, 12, 20), year_from, year_to));
+    assert!(range_inside(d(2027, 1, 5), year_to, year_from, year_to), "touching the end is inside");
+    assert!(!range_inside(d(2026, 8, 31), d(2026, 12, 20), year_from, year_to));
+    assert!(!range_inside(d(2027, 1, 5), d(2027, 7, 2), year_from, year_to));
 }
 
 #[test]
@@ -306,10 +252,6 @@ fn programme_days_none_ticked_is_the_school_default() {
     assert_eq!(parse_teaching_days(&["6", "1"]), Ok(Some(vec![1, 6])));
     assert_eq!(parse_teaching_days(&["3", "3", "6"]), Ok(Some(vec![3, 6])));
     for bad in [["0"], ["8"], ["x"], [""]] {
-        assert_eq!(
-            parse_teaching_days(&bad),
-            Err("calendar-error-days-invalid"),
-            "{bad:?}"
-        );
+        assert_eq!(parse_teaching_days(&bad), Err("calendar-error-days-invalid"), "{bad:?}");
     }
 }

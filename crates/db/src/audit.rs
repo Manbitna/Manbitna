@@ -237,30 +237,21 @@ fn clear_contact_data(changes: &Value) -> Option<String> {
             _ => false,
         }
     }
-    let Value::Object(map) = changes else {
-        return None;
-    };
-    map.iter()
-        .find(|(k, v)| clear(k, v))
-        .map(|(k, _)| k.clone())
+    let Value::Object(map) = changes else { return None };
+    map.iter().find(|(k, v)| clear(k, v)).map(|(k, _)| k.clone())
 }
 
 fn looks_like_email(s: &str) -> bool {
     match s.split_once('@') {
         Some((local, domain)) => {
-            !local.is_empty()
-                && !local.starts_with('…')
-                && domain.contains('.')
-                && !domain.starts_with('.')
+            !local.is_empty() && !local.starts_with('…') && domain.contains('.') && !domain.starts_with('.')
         }
         None => false,
     }
 }
 
 fn looks_like_international_number(s: &str) -> bool {
-    let Some(rest) = s.strip_prefix('+') else {
-        return false;
-    };
+    let Some(rest) = s.strip_prefix('+') else { return false };
     let digits = rest
         .chars()
         .filter(|c| !matches!(c, ' ' | '-' | '.'))
@@ -348,11 +339,7 @@ mod tests {
     fn a_redacted_number_or_email_is_accepted() {
         let ok = event(actions::CONTACT_NUMBER_ADDED)
             .change("number", Value::Null, json!(redact_number("+213555123456")))
-            .change(
-                "email",
-                json!(redact_email("old@example.test")),
-                json!(redact_email("new@example.test")),
-            );
+            .change("email", json!(redact_email("old@example.test")), json!(redact_email("new@example.test")));
         assert!(ok.validate().is_ok());
     }
 
@@ -366,10 +353,7 @@ mod tests {
             json!({"note": "fatima@example.test"}),
             json!({"contact": {"number": "+٢١٣٥٥٥١٢٣٤٥٦"}}),
         ] {
-            let e = AuditEvent {
-                changes: changes.clone(),
-                ..event(actions::GUARDIAN_UPDATED)
-            };
+            let e = AuditEvent { changes: changes.clone(), ..event(actions::GUARDIAN_UPDATED) };
             assert!(e.validate().is_err(), "{changes}");
         }
     }
@@ -379,11 +363,7 @@ mod tests {
         let e = event(actions::STUDENT_UPDATED)
             .reason("تصحيح الرقم المدرسي")
             .change("school_number", json!("0555123456"), json!("20260001"))
-            .change(
-                "guardian_id",
-                Value::Null,
-                json!(Uuid::from_u128(0x1234_5678_9012).to_string()),
-            )
+            .change("guardian_id", Value::Null, json!(Uuid::from_u128(0x1234_5678_9012).to_string()))
             .change("date_of_birth", json!("2015-03-02"), json!("2015-03-03"));
         assert!(e.validate().is_ok());
     }
@@ -397,18 +377,9 @@ mod tests {
             actions::CONTACT_NUMBER_CHANGED,
             actions::DUPLICATE_RESOLVED,
         ] {
-            assert!(
-                event(action).validate().is_err(),
-                "{action} without a reason"
-            );
-            assert!(
-                event(action).reason("   ").validate().is_err(),
-                "{action} with a blank reason"
-            );
-            assert!(
-                event(action).reason("سبب").validate().is_ok(),
-                "{action} with a reason"
-            );
+            assert!(event(action).validate().is_err(), "{action} without a reason");
+            assert!(event(action).reason("   ").validate().is_err(), "{action} with a blank reason");
+            assert!(event(action).reason("سبب").validate().is_ok(), "{action} with a reason");
         }
         for action in [
             actions::STUDENT_CREATED,
@@ -433,11 +404,7 @@ mod tests {
             .change("name_ar", json!("أمين"), json!("محمد أمين"))
             .change("name_latin", Value::Null, json!("Mohamed Amine"));
         assert!(names.validate().is_ok());
-        let birth = event(actions::STUDENT_UPDATED).change(
-            "date_of_birth",
-            json!("2015-03-02"),
-            json!("2015-03-03"),
-        );
+        let birth = event(actions::STUDENT_UPDATED).change("date_of_birth", json!("2015-03-02"), json!("2015-03-03"));
         assert!(birth.validate().is_err());
         assert!(birth.reason("خطأ في الإدخال").validate().is_ok());
     }
@@ -447,11 +414,7 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         for a in actions::ALL_002 {
             assert!(seen.insert(a), "{a} listed twice");
-            assert!(
-                a.split_once('.')
-                    .is_some_and(|(e, v)| !e.is_empty() && !v.is_empty()),
-                "{a}"
-            );
+            assert!(a.split_once('.').is_some_and(|(e, v)| !e.is_empty() && !v.is_empty()), "{a}");
         }
     }
 }

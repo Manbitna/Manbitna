@@ -33,11 +33,8 @@ pub fn routes() -> Router<Config> {
 /// openapi `AuditEvent`. `actor_name` is null for the platform and the system.
 pub fn event_json(row: &AuditRow) -> Value {
     let actor_name = match row.actor_kind.as_str() {
-        "user" => Some(display_name(
-            row.actor_name_ar.as_deref(),
-            row.actor_name_latin.as_deref(),
-        ))
-        .filter(|n| !n.is_empty()),
+        "user" => Some(display_name(row.actor_name_ar.as_deref(), row.actor_name_latin.as_deref()))
+            .filter(|n| !n.is_empty()),
         _ => None,
     };
     json!({
@@ -66,30 +63,21 @@ async fn audit(
     let invalid = |field: &str| {
         let mut problem = auth.problem(ProblemCode::ValidationFailed);
         problem.translator = tr;
-        problem
-            .errors
-            .insert(field.to_string(), tr.t("validation-date-invalid"));
+        problem.errors.insert(field.to_string(), tr.t("validation-date-invalid"));
         problem
     };
     let person_id = match query.get("person_id").filter(|p| !p.is_empty()) {
         Some(p) => Some(Uuid::parse_str(p).map_err(|_| {
             let mut problem = auth.problem(ProblemCode::ValidationFailed);
             problem.translator = tr;
-            problem
-                .errors
-                .insert("person_id".to_string(), tr.t("validation-required"));
+            problem.errors.insert("person_id".to_string(), tr.t("validation-required"));
             problem
         })?),
         None => None,
     };
-    let from =
-        parse_day(query.get("from").map_or("", String::as_str)).map_err(|_| invalid("from"))?;
+    let from = parse_day(query.get("from").map_or("", String::as_str)).map_err(|_| invalid("from"))?;
     let to = parse_day(query.get("to").map_or("", String::as_str)).map_err(|_| invalid("to"))?;
-    let offset = query
-        .get("cursor")
-        .and_then(|c| c.parse::<i64>().ok())
-        .unwrap_or(0)
-        .max(0);
+    let offset = query.get("cursor").and_then(|c| c.parse::<i64>().ok()).unwrap_or(0).max(0);
 
     let mut events = list(
         &req.tx,

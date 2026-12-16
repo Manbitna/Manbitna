@@ -49,45 +49,20 @@ pub struct CallSheet {
 
 /// The sheet of one linked guardian, or `None` when the caller got no contact data or the guardian
 /// has no number.
-pub fn call_sheet(
-    tr: Translator,
-    sex: Sex,
-    region: &str,
-    g: &GuardianLinkView,
-) -> Option<CallSheet> {
+pub fn call_sheet(tr: Translator, sex: Sex, region: &str, g: &GuardianLinkView) -> Option<CallSheet> {
     let number = g.contact.as_ref()?.number.as_ref()?;
     let name = display_name(g.name_ar.as_deref(), g.name_latin.as_deref());
-    let gender = if sex.is_female() {
-        i18n::Gender::Female
-    } else {
-        i18n::Gender::Male
-    };
-    let relationship = tr.t_args(
-        Relationship::parse(&g.relationship)
-            .map_or("relationship-other", Relationship::message_key),
-        &Args::new().gender(gender),
-    );
+    let gender = if sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
+    let relationship = tr.t_args(Relationship::parse(&g.relationship).map_or("relationship-other", Relationship::message_key), &Args::new().gender(gender));
     let verified = number.verified_at.is_some();
     Some(CallSheet {
         id: format!("call-{}", g.guardian_id),
         title: tr.t("call-sheet-title"),
-        who: tr.t_args(
-            "call-sheet-who",
-            &Args::new()
-                .str("relationship", relationship)
-                .str("name", name.clone()),
-        ),
-        number: arabic::digits::localise_digits(
-            &domain::phone::display(&number.number_e164, region),
-            tr.digits,
-        ),
+        who: tr.t_args("call-sheet-who", &Args::new().str("relationship", relationship).str("name", name.clone())),
+        number: arabic::digits::localise_digits(&domain::phone::display(&number.number_e164, region), tr.digits),
         tel: number.number_e164.clone(),
         verified,
-        verified_label: tr.t(if verified {
-            "verified-chip-verified"
-        } else {
-            "verified-chip-unverified"
-        }),
+        verified_label: tr.t(if verified { "verified-chip-verified" } else { "verified-chip-unverified" }),
         call_label: tr.t("call-action"),
         open_aria: tr.t_args("call-action-aria", &Args::new().str("name", name)),
         close_label: tr.t("call-sheet-close"),

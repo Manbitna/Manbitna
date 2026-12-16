@@ -59,13 +59,7 @@ pub fn step_start(step: i64) -> Option<DateTime<Utc>> {
 
 /// What the phone key is derived from: `"phone" ‖ school ‖ session ‖ teacher membership` (16-byte uuids).
 pub fn phone_key_input(school: Uuid, session: Uuid, teacher: Uuid) -> Vec<u8> {
-    [
-        b"phone".as_slice(),
-        school.as_bytes(),
-        session.as_bytes(),
-        teacher.as_bytes(),
-    ]
-    .concat()
+    [b"phone".as_slice(), school.as_bytes(), session.as_bytes(), teacher.as_bytes()].concat()
 }
 
 /// What the printed key is derived from: `"print" ‖ school ‖ session`.
@@ -87,12 +81,7 @@ pub fn format_code(code: &Code) -> String {
     let b64 = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
     match (code.kind, code.teacher, code.step) {
         (CodeKind::Phone, Some(teacher), Some(step)) => {
-            format!(
-                "MB1.T.{}.{}.{step}.{}",
-                b64(code.session.as_bytes()),
-                b64(teacher.as_bytes()),
-                b64(&code.mac)
-            )
+            format!("MB1.T.{}.{}.{step}.{}", b64(code.session.as_bytes()), b64(teacher.as_bytes()), b64(&code.mac))
         }
         _ => format!("MB1.P.{}.{}", b64(code.session.as_bytes()), b64(&code.mac)),
     }
@@ -100,39 +89,15 @@ pub fn format_code(code: &Code) -> String {
 
 /// Reads a code's text, or `None` for anything that is not exactly one of the two shapes (`invalid`).
 pub fn parse_code(text: &str) -> Option<Code> {
-    let uuid = |part: &str| {
-        URL_SAFE_NO_PAD
-            .decode(part)
-            .ok()
-            .and_then(|b| Uuid::from_slice(&b).ok())
-    };
-    let mac = |part: &str| {
-        URL_SAFE_NO_PAD
-            .decode(part)
-            .ok()
-            .and_then(|b| <[u8; MAC_BYTES]>::try_from(b.as_slice()).ok())
-    };
+    let uuid = |part: &str| URL_SAFE_NO_PAD.decode(part).ok().and_then(|b| Uuid::from_slice(&b).ok());
+    let mac = |part: &str| URL_SAFE_NO_PAD.decode(part).ok().and_then(|b| <[u8; MAC_BYTES]>::try_from(b.as_slice()).ok());
     let parts: Vec<&str> = text.trim().split('.').collect();
     match parts.as_slice() {
         ["MB1", "T", session, teacher, step, m] => {
-            let step = (!step.starts_with(['+', '-']) && step.len() <= 12)
-                .then(|| step.parse::<i64>().ok())
-                .flatten()?;
-            Some(Code {
-                kind: CodeKind::Phone,
-                session: uuid(session)?,
-                teacher: Some(uuid(teacher)?),
-                step: Some(step),
-                mac: mac(m)?,
-            })
+            let step = (!step.starts_with(['+', '-']) && step.len() <= 12).then(|| step.parse::<i64>().ok()).flatten()?;
+            Some(Code { kind: CodeKind::Phone, session: uuid(session)?, teacher: Some(uuid(teacher)?), step: Some(step), mac: mac(m)? })
         }
-        ["MB1", "P", session, m] => Some(Code {
-            kind: CodeKind::Print,
-            session: uuid(session)?,
-            teacher: None,
-            step: None,
-            mac: mac(m)?,
-        }),
+        ["MB1", "P", session, m] => Some(Code { kind: CodeKind::Print, session: uuid(session)?, teacher: None, step: None, mac: mac(m)? }),
         _ => None,
     }
 }
@@ -150,10 +115,7 @@ pub fn window(
         return None;
     }
     let closes = submitted_at.map_or(ends_at, |s| s.min(ends_at));
-    Some((
-        starts_at - Duration::minutes(i64::from(lead_minutes)),
-        closes,
-    ))
+    Some((starts_at - Duration::minutes(i64::from(lead_minutes)), closes))
 }
 
 /// Whether a register takes card scans at `now`: from `lead_minutes` before the session starts to its end,
@@ -167,22 +129,13 @@ pub fn scan_open(
     lead_minutes: u8,
     now: DateTime<Utc>,
 ) -> bool {
-    let end = if day_scope {
-        due_at.max(ends_at)
-    } else {
-        ends_at
-    };
-    window(starts_at, end, lead_minutes, None, false)
-        .is_some_and(|(opens, closes)| opens <= now && now < closes)
+    let end = if day_scope { due_at.max(ends_at) } else { ends_at };
+    window(starts_at, end, lead_minutes, None, false).is_some_and(|(opens, closes)| opens <= now && now < closes)
 }
 
 /// The end of the offline grace: the end of the session's school day, in the school's time (FR-010).
 pub fn grace_ends_at(session_date: NaiveDate, timezone: Tz) -> Option<DateTime<Utc>> {
-    Some(local_instant(
-        session_date.checked_add_days(Days::new(1))?,
-        NaiveTime::MIN,
-        timezone,
-    ))
+    Some(local_instant(session_date.checked_add_days(Days::new(1))?, NaiveTime::MIN, timezone))
 }
 
 /// The outcome of a scan (data-model.md `check_in_attempts.outcome`), in the order the server checks
@@ -249,9 +202,7 @@ pub fn check_time(
     grace_ends_at: DateTime<Utc>,
 ) -> Result<(), Outcome> {
     let fresh = Duration::seconds(FRESHNESS_SECONDS);
-    let Some((opens, closes)) = window else {
-        return Err(Outcome::Closed);
-    };
+    let Some((opens, closes)) = window else { return Err(Outcome::Closed) };
     if submitted {
         return Err(Outcome::Closed);
     }
@@ -355,14 +306,7 @@ pub fn resolve(
             reachable(c)
                 && !c.cancelled
                 && !c.submitted
-                && scan_open(
-                    c.day_scope,
-                    c.starts_at,
-                    c.ends_at,
-                    c.due_at,
-                    lead_minutes,
-                    now,
-                )
+                && scan_open(c.day_scope, c.starts_at, c.ends_at, c.due_at, lead_minutes, now)
         })
         .map(|(i, _)| i)
         .collect();
@@ -380,10 +324,7 @@ pub fn resolve(
             [] => {}
         }
     }
-    if candidates
-        .iter()
-        .any(|c| reachable(c) && (c.cancelled || c.submitted))
-    {
+    if candidates.iter().any(|c| reachable(c) && (c.cancelled || c.submitted)) {
         Resolution::Closed
     } else {
         Resolution::NoSession
@@ -412,64 +353,30 @@ mod entrance_tests {
         }
     }
 
-    const OFFICE: Operator = Operator {
-        office: true,
-        teacher: false,
-        grant: false,
-    };
-    const GRANT: Operator = Operator {
-        office: false,
-        teacher: false,
-        grant: true,
-    };
-    const TEACHER: Operator = Operator {
-        office: false,
-        teacher: true,
-        grant: false,
-    };
-    const NOBODY: Operator = Operator {
-        office: false,
-        teacher: false,
-        grant: false,
-    };
+    const OFFICE: Operator = Operator { office: true, teacher: false, grant: false };
+    const GRANT: Operator = Operator { office: false, teacher: false, grant: true };
+    const TEACHER: Operator = Operator { office: false, teacher: true, grant: false };
+    const NOBODY: Operator = Operator { office: false, teacher: false, grant: false };
 
     #[test]
     fn one_eligible_register_resolves_by_itself() {
         let c = [cand(1, (14, 0), (16, 0))];
-        assert_eq!(
-            resolve(OFFICE, &c, None, 10, at(14, 5)),
-            Resolution::Target(0)
-        );
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(14, 5)), Resolution::Target(0));
     }
 
     #[test]
     fn several_eligible_registers_wait_for_a_choice_and_a_choice_picks_only_its_own() {
         let c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 30), (16, 0))];
-        assert_eq!(
-            resolve(OFFICE, &c, None, 10, at(14, 40)),
-            Resolution::Choose(vec![0, 1])
-        );
-        assert_eq!(
-            resolve(OFFICE, &c, Some(Uuid::from_u128(2)), 10, at(14, 40)),
-            Resolution::Target(1)
-        );
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(14, 40)), Resolution::Choose(vec![0, 1]));
+        assert_eq!(resolve(OFFICE, &c, Some(Uuid::from_u128(2)), 10, at(14, 40)), Resolution::Target(1));
     }
 
     #[test]
     fn the_lead_minutes_open_the_window_early_and_the_end_closes_it() {
         let c = [cand(1, (14, 0), (16, 0))];
-        assert_eq!(
-            resolve(OFFICE, &c, None, 10, at(13, 50)),
-            Resolution::Target(0)
-        );
-        assert_eq!(
-            resolve(OFFICE, &c, None, 10, at(13, 49)),
-            Resolution::NoSession
-        );
-        assert_eq!(
-            resolve(OFFICE, &c, None, 10, at(16, 0)),
-            Resolution::NoSession
-        );
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(13, 50)), Resolution::Target(0));
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(13, 49)), Resolution::NoSession);
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(16, 0)), Resolution::NoSession);
     }
 
     #[test]
@@ -477,14 +384,8 @@ mod entrance_tests {
         let mut c = [cand(1, (14, 0), (16, 0))];
         c[0].day_scope = true;
         c[0].due_at = at(18, 0);
-        assert_eq!(
-            resolve(OFFICE, &c, None, 10, at(17, 59)),
-            Resolution::Target(0)
-        );
-        assert_eq!(
-            resolve(OFFICE, &c, None, 10, at(18, 0)),
-            Resolution::NoSession
-        );
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(17, 59)), Resolution::Target(0));
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(18, 0)), Resolution::NoSession);
     }
 
     #[test]
@@ -492,21 +393,12 @@ mod entrance_tests {
         let mut c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 0), (16, 0))];
         c[1].submitted = true;
         // The chosen register closed while the other is still open: refresh, do not mark the other.
-        assert_eq!(
-            resolve(OFFICE, &c, Some(Uuid::from_u128(2)), 10, at(14, 5)),
-            Resolution::StaleChoice(vec![0])
-        );
+        assert_eq!(resolve(OFFICE, &c, Some(Uuid::from_u128(2)), 10, at(14, 5)), Resolution::StaleChoice(vec![0]));
         // Nothing else is open: the closure is explained.
         c[0].cancelled = true;
-        assert_eq!(
-            resolve(OFFICE, &c, Some(Uuid::from_u128(2)), 10, at(14, 5)),
-            Resolution::Closed
-        );
+        assert_eq!(resolve(OFFICE, &c, Some(Uuid::from_u128(2)), 10, at(14, 5)), Resolution::Closed);
         // A session the pupil never had is no choice at all.
-        assert_eq!(
-            resolve(OFFICE, &c, Some(Uuid::from_u128(9)), 10, at(14, 5)),
-            Resolution::Closed
-        );
+        assert_eq!(resolve(OFFICE, &c, Some(Uuid::from_u128(9)), 10, at(14, 5)), Resolution::Closed);
     }
 
     #[test]
@@ -517,57 +409,36 @@ mod entrance_tests {
         c[0].cancelled = false;
         c[0].submitted = true;
         assert_eq!(resolve(OFFICE, &c, None, 10, at(14, 5)), Resolution::Closed);
-        assert_eq!(
-            resolve(OFFICE, &[], None, 10, at(14, 5)),
-            Resolution::NoSession
-        );
+        assert_eq!(resolve(OFFICE, &[], None, 10, at(14, 5)), Resolution::NoSession);
         // Not yet open is not a closed register.
         let later = [cand(1, (18, 0), (19, 30))];
-        assert_eq!(
-            resolve(OFFICE, &later, None, 10, at(14, 5)),
-            Resolution::NoSession
-        );
+        assert_eq!(resolve(OFFICE, &later, None, 10, at(14, 5)), Resolution::NoSession);
     }
 
     #[test]
     fn a_submitted_register_does_not_hide_an_open_one() {
         let mut c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 0), (16, 0))];
         c[0].submitted = true;
-        assert_eq!(
-            resolve(OFFICE, &c, None, 10, at(14, 5)),
-            Resolution::Target(1)
-        );
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(14, 5)), Resolution::Target(1));
     }
 
     #[test]
     fn a_teacher_reaches_only_the_registers_they_teach_and_learns_nothing_of_the_others() {
         let mut c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 0), (16, 0))];
         c[1].taught = true;
-        assert_eq!(
-            resolve(TEACHER, &c, None, 10, at(14, 5)),
-            Resolution::Target(1)
-        );
+        assert_eq!(resolve(TEACHER, &c, None, 10, at(14, 5)), Resolution::Target(1));
         // A cancelled register of someone else's is not even `closed`.
         c[1].taught = false;
         c[0].cancelled = true;
-        assert_eq!(
-            resolve(TEACHER, &c, None, 10, at(14, 5)),
-            Resolution::NoSession
-        );
+        assert_eq!(resolve(TEACHER, &c, None, 10, at(14, 5)), Resolution::NoSession);
         // Choosing one they do not teach is not a stale choice but nothing.
-        assert_eq!(
-            resolve(TEACHER, &c, Some(Uuid::from_u128(2)), 10, at(14, 5)),
-            Resolution::NoSession
-        );
+        assert_eq!(resolve(TEACHER, &c, Some(Uuid::from_u128(2)), 10, at(14, 5)), Resolution::NoSession);
     }
 
     #[test]
     fn a_grant_reaches_every_register() {
         let c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 0), (16, 0))];
-        assert_eq!(
-            resolve(GRANT, &c, None, 10, at(14, 5)),
-            Resolution::Choose(vec![0, 1])
-        );
+        assert_eq!(resolve(GRANT, &c, None, 10, at(14, 5)), Resolution::Choose(vec![0, 1]));
     }
 
     #[test]
@@ -579,13 +450,7 @@ mod entrance_tests {
         c[0].taught = true;
         c[1].taught = true;
         assert!(TEACHER.sees_name(&c, &[0, 1]));
-        assert!(
-            !Operator {
-                teacher: false,
-                ..TEACHER
-            }
-            .sees_name(&c, &[0, 1])
-        );
+        assert!(!Operator { teacher: false, ..TEACHER }.sees_name(&c, &[0, 1]));
     }
 
     #[test]
@@ -599,19 +464,9 @@ mod entrance_tests {
     #[test]
     fn outcomes_have_distinct_texts() {
         let all = [
-            Outcome::Disabled,
-            Outcome::Invalid,
-            Outcome::Closed,
-            Outcome::Expired,
-            Outcome::NotInCharge,
-            Outcome::NotOnRoster,
-            Outcome::AlreadyRecorded,
-            Outcome::AlreadyTaken,
-            Outcome::Accepted,
-            Outcome::NoSession,
-            Outcome::Choose,
-            Outcome::StaleChoice,
-            Outcome::NotAuthorised,
+            Outcome::Disabled, Outcome::Invalid, Outcome::Closed, Outcome::Expired, Outcome::NotInCharge,
+            Outcome::NotOnRoster, Outcome::AlreadyRecorded, Outcome::AlreadyTaken, Outcome::Accepted,
+            Outcome::NoSession, Outcome::Choose, Outcome::StaleChoice, Outcome::NotAuthorised,
         ];
         let mut texts: Vec<_> = all.iter().map(|o| o.as_str()).collect();
         texts.sort_unstable();

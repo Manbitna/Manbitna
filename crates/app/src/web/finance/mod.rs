@@ -31,22 +31,14 @@ use crate::ui::{HeaderAction, Tab};
 
 /// 403 unless the actor's role and grants allow `action` (re-read from the database by `Auth::begin`).
 pub(crate) fn guard(auth: &Auth, actor: &Actor, action: Action) -> Result<(), Problem> {
-    if may(actor, action) {
-        Ok(())
-    } else {
-        Err(auth.problem(ProblemCode::Forbidden))
-    }
+    if may(actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
 }
 
 /// The finance sub-navigation: the path below [`base`] and its label.
 pub const SUB_NAV: [(&str, &str, &str); 3] = [
     ("followup", "", "tuition-followup-title"),
     ("schedules", "/schedules", "tuition-schedules-title"),
-    (
-        "reconciliation",
-        "/reconciliation",
-        "tuition-reconciliation-title",
-    ),
+    ("reconciliation", "/reconciliation", "tuition-reconciliation-title"),
 ];
 
 pub fn routes() -> Router<Config> {
@@ -63,10 +55,7 @@ pub fn routes() -> Router<Config> {
 
 /// `/s/{slug}/{role}/finance/tuition`.
 pub(crate) fn base(actor: &Actor) -> String {
-    school_path(
-        &actor.school.slug,
-        format_args!("/{}/finance/tuition", actor.role.as_str()),
-    )
+    school_path(&actor.school.slug, format_args!("/{}/finance/tuition", actor.role.as_str()))
 }
 
 /// Amounts in the school's currency: shown and typed.
@@ -79,21 +68,11 @@ pub(crate) struct Money<'a> {
 
 impl<'a> Money<'a> {
     pub fn of(actor: &'a Actor, tr: Translator) -> Self {
-        Money {
-            minor_units: actor.school.currency_minor_units.try_into().unwrap_or(2),
-            actor,
-            tr,
-        }
+        Money { minor_units: actor.school.currency_minor_units.try_into().unwrap_or(2), actor, tr }
     }
 
     pub fn show(&self, minor: i64) -> String {
-        amount_text(
-            minor,
-            self.minor_units,
-            self.tr.digits,
-            &self.actor.school.currency,
-            &self.tr,
-        )
+        amount_text(minor, self.minor_units, self.tr.digits, &self.actor.school.currency, &self.tr)
     }
 
     /// A minor amount as the form shows it back for editing (`12000.50`).
@@ -102,12 +81,7 @@ impl<'a> Money<'a> {
             return minor.to_string();
         }
         let scale = 10_i64.pow(self.minor_units.into());
-        format!(
-            "{}.{:0w$}",
-            minor / scale,
-            minor % scale,
-            w = usize::from(self.minor_units)
-        )
+        format!("{}.{:0w$}", minor / scale, minor % scale, w = usize::from(self.minor_units))
     }
 }
 
@@ -127,80 +101,40 @@ pub(crate) struct Frame {
 
 /// The frame of a finance page titled `title_key`, with the sub-navigation on `tab` (empty for a
 /// page below one of them, which then gets a back link to `back`).
-pub(crate) async fn frame(
-    req: &Request<'_>,
-    auth: &Auth,
-    title_key: &str,
-    tab: &str,
-    back: Option<String>,
-) -> Result<(Layout, Shell, Frame), Problem> {
+pub(crate) async fn frame(req: &Request<'_>, auth: &Auth, title_key: &str, tab: &str, back: Option<String>) -> Result<(Layout, Shell, Frame), Problem> {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
-    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     let b = base(actor);
     let mut actions = Vec::new();
     if may(actor, Action::RecordTuition) {
-        actions.push(HeaderAction {
-            icon: "banknote".into(),
-            label: tr.t("tuition-record-payment"),
-            href: format!("{b}/payers"),
-        });
-        actions.push(HeaderAction {
-            icon: "plus".into(),
-            label: tr.t("tuition-new-charge-title"),
-            href: format!("{b}/charges/new"),
-        });
-        actions.push(HeaderAction {
-            icon: "calendar".into(),
-            label: tr.t("tuition-generate-title"),
-            href: format!("{b}/generate"),
-        });
+        actions.push(HeaderAction { icon: "banknote".into(), label: tr.t("tuition-record-payment"), href: format!("{b}/payers") });
+        actions.push(HeaderAction { icon: "plus".into(), label: tr.t("tuition-new-charge-title"), href: format!("{b}/charges/new") });
+        actions.push(HeaderAction { icon: "calendar".into(), label: tr.t("tuition-generate-title"), href: format!("{b}/generate") });
     }
     // The approval limit lives under the school administration tabs; the finance officer reaches it here.
     if may(actor, Action::ManageTuitionSettings) {
-        let href = school_path(
-            &actor.school.slug,
-            format_args!("/{}/admin/settings/tuition", actor.role.as_str()),
-        );
-        actions.push(HeaderAction {
-            icon: "settings".into(),
-            label: tr.t("tuition-settings-title"),
-            href,
-        });
+        let href = school_path(&actor.school.slug, format_args!("/{}/admin/settings/tuition", actor.role.as_str()));
+        actions.push(HeaderAction { icon: "settings".into(), label: tr.t("tuition-settings-title"), href });
     }
     let tabs = SUB_NAV
         .iter()
-        .map(|(id, path, key)| Tab {
-            label: tr.t(key),
-            href: format!("{b}{path}"),
-            selected: *id == tab,
-            badge: String::new(),
-        })
+        .map(|(id, path, key)| Tab { label: tr.t(key), href: format!("{b}{path}"), selected: *id == tab, badge: String::new() })
         .collect();
     let layout = layout_for_actor(actor, tr, tr.t(title_key));
     let shell = Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
-    Ok((
-        layout,
-        shell,
-        Frame {
-            title: tr.t(title_key),
-            actions,
-            tabs_label: tr.t("finance-nav-label"),
-            tabs,
-            notice: None,
-            problem: None,
-            close_label: tr.t("action-close"),
-            back_label: if back.is_some() {
-                tr.t("area-back")
-            } else {
-                String::new()
-            },
-            back_href: back.unwrap_or_default(),
-            tr,
-        },
-    ))
+    Ok((layout, shell, Frame {
+        title: tr.t(title_key),
+        actions,
+        tabs_label: tr.t("finance-nav-label"),
+        tabs,
+        notice: None,
+        problem: None,
+        close_label: tr.t("action-close"),
+        back_label: if back.is_some() { tr.t("area-back") } else { String::new() },
+        back_href: back.unwrap_or_default(),
+        tr,
+    }))
 }
 
 /// The month input's value (`2026-10`) of a month's first day.

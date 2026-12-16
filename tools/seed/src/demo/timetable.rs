@@ -106,10 +106,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     // the published timetable with the Qur'an circle's Monday class moved to Thursday and the first
     // class's Sunday class in the hall, so the office's draft switch shows a difference. Its ids come from
     // the database: the generator's fixed ids stay as they are.
-    let exams = (
-        ANCHOR + chrono::Duration::days(14),
-        ANCHOR + chrono::Duration::days(21),
-    );
+    let exams = (ANCHOR + chrono::Duration::days(14), ANCHOR + chrono::Duration::days(21));
     tx.execute(
         "WITH t AS ( \
              INSERT INTO public.timetables (id, school_id, kind, label, status, effective_from, effective_to, based_on_id, created_by) \

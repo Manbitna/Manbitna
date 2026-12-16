@@ -39,50 +39,21 @@ pub const PENDING_TOKEN: &str = "demo-template-pending-invitation-token";
 pub const PENDING_EMAIL: &str = "youssef.mourad@demo.manbitna.invalid";
 
 pub fn build(r: &mut Rows, ids: &mut Ids) {
-    let person_of_student = |r: &Rows, student: uuid::Uuid| {
-        r.students
-            .iter()
-            .find(|s| s.id == student)
-            .map(|s| s.person)
-    };
+    let person_of_student = |r: &Rows, student: uuid::Uuid| r.students.iter().find(|s| s.id == student).map(|s| s.person);
     let people = [
         r.staff[DIRECTOR].person,
         r.staff[ADMINISTRATOR].person,
         r.staff[FINANCE_OFFICER].person,
         r.staff[TEACHER_1].person,
-        r.guardian_persona
-            .as_ref()
-            .map(|g| g.0)
-            .expect("the guardian persona is built with the families"),
-        person_of_student(
-            r,
-            r.student_persona
-                .expect("the student persona is built with the groups"),
-        )
-        .expect("a student"),
-        person_of_student(
-            r,
-            r.adult_persona
-                .expect("the adult learner is built with the families"),
-        )
-        .expect("a student"),
+        r.guardian_persona.as_ref().map(|g| g.0).expect("the guardian persona is built with the families"),
+        person_of_student(r, r.student_persona.expect("the student persona is built with the groups")).expect("a student"),
+        person_of_student(r, r.adult_persona.expect("the adult learner is built with the families")).expect("a student"),
     ];
-    let roles = [
-        "director",
-        "administrator",
-        "finance_officer",
-        "teacher",
-        "guardian",
-        "student",
-        "student",
-    ];
+    let roles = ["director", "administrator", "finance_officer", "teacher", "guardian", "student", "student"];
 
     let mut director = None;
     for (i, key) in KEYS.iter().enumerate() {
-        let account = Account {
-            id: ids.id(),
-            email: format!("template.persona.{key}@demo.manbitna.invalid"),
-        };
+        let account = Account { id: ids.id(), email: format!("template.persona.{key}@demo.manbitna.invalid") };
         let membership = Membership {
             id: ids.id(),
             person: people[i],
@@ -100,8 +71,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
             "finance_officer" => r.finance_officer = membership.id,
             _ => {}
         }
-        r.personas
-            .push((key, membership.id, i16::try_from(i + 1).unwrap_or(1)));
+        r.personas.push((key, membership.id, i16::try_from(i + 1).unwrap_or(1)));
         r.accounts.push(account);
         r.memberships.push(membership);
     }
@@ -119,18 +89,9 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         .take(2)
         .collect();
     for (n, (student, person)) in classmates.into_iter().enumerate() {
-        let account = Account {
-            id: ids.id(),
-            email: format!("template.classmate.{}@demo.manbitna.invalid", n + 1),
-        };
-        let membership = Membership {
-            id: ids.id(),
-            person,
-            account: Some(account.id),
-            role: "student",
-            status: "active",
-            created_by: director,
-        };
+        let account = Account { id: ids.id(), email: format!("template.classmate.{}@demo.manbitna.invalid", n + 1) };
+        let membership =
+            Membership { id: ids.id(), person, account: Some(account.id), role: "student", status: "active", created_by: director };
         r.classmates.push((student, membership.id));
         r.accounts.push(account);
         r.memberships.push(membership);
@@ -138,32 +99,12 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
 
     // The director's role defaults (data-model.md of 001): salary_visibility is never a default.
     for permission in ["manage_roles", "tuition", "contact_visibility"] {
-        r.grants.push(Grant {
-            membership: r.director,
-            permission,
-            granted_by: None,
-            reason: "role default",
-        });
+        r.grants.push(Grant { membership: r.director, permission, granted_by: None, reason: "role default" });
     }
-    r.grants.push(Grant {
-        membership: r.administrator,
-        permission: "contact_visibility",
-        granted_by: Some(r.director),
-        reason: "desk administrator",
-    });
-    r.grants.push(Grant {
-        membership: r.finance_officer,
-        permission: "tuition",
-        granted_by: Some(r.director),
-        reason: "finance officer",
-    });
+    r.grants.push(Grant { membership: r.administrator, permission: "contact_visibility", granted_by: Some(r.director), reason: "desk administrator" });
+    r.grants.push(Grant { membership: r.finance_officer, permission: "tuition", granted_by: Some(r.director), reason: "finance officer" });
     // 027: `Role` has no reception role, so the desk is a staff membership holding the scanning grant.
-    r.grants.push(Grant {
-        membership: r.finance_officer,
-        permission: "card_scanning",
-        granted_by: Some(r.director),
-        reason: "reception desk",
-    });
+    r.grants.push(Grant { membership: r.finance_officer, permission: "card_scanning", granted_by: Some(r.director), reason: "reception desk" });
 
     // A teacher invited but not yet arrived.
     let invited = Membership {
@@ -174,54 +115,23 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         status: "invited",
         created_by: Some(r.director),
     };
-    r.invitation = Some((
-        ids.id(),
-        invited.id,
-        PENDING_EMAIL.to_string(),
-        PENDING_TOKEN,
-    ));
+    r.invitation = Some((ids.id(), invited.id, PENDING_EMAIL.to_string(), PENDING_TOKEN));
     let invitation_id = r.invitation.as_ref().map(|i| i.0).unwrap_or_default();
     r.memberships.push(invited);
 
     // The template's own history, for the audit page.
-    let enrolled: Vec<uuid::Uuid> = r
-        .students
-        .iter()
-        .filter(|s| s.status == "enrolled")
-        .take(3)
-        .map(|s| s.id)
-        .collect();
-    let withdrawn = r
-        .students
-        .iter()
-        .find(|s| s.status == "withdrawn")
-        .map(|s| s.id);
+    let enrolled: Vec<uuid::Uuid> = r.students.iter().filter(|s| s.status == "enrolled").take(3).map(|s| s.id).collect();
+    let withdrawn = r.students.iter().find(|s| s.status == "withdrawn").map(|s| s.id);
     let mut audit = vec![
         (88, "school.provisioned", "school", SCHOOL),
         (20, "invitation.created", "invitation", invitation_id),
         (14, "timetable.published", "timetable", r.timetable),
-        (
-            14,
-            "calendar_exception.published",
-            "calendar_exception",
-            r.exceptions[0].id,
-        ),
+        (14, "calendar_exception.published", "calendar_exception", r.exceptions[0].id),
     ];
-    audit.extend(
-        enrolled
-            .iter()
-            .enumerate()
-            .map(|(i, s)| (80 - i as i64, "student.enrolled", "student", *s)),
-    );
+    audit.extend(enrolled.iter().enumerate().map(|(i, s)| (80 - i as i64, "student.enrolled", "student", *s)));
     audit.extend(withdrawn.map(|s| (45, "student.withdrawn", "student", s)));
     for (days_before, action, entity_type, entity_id) in audit {
-        r.audit.push(Audit {
-            id: ids.id(),
-            days_before,
-            action,
-            entity_type,
-            entity_id,
-        });
+        r.audit.push(Audit { id: ids.id(), days_before, action, entity_type, entity_id });
     }
 }
 

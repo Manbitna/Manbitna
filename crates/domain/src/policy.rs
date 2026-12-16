@@ -52,25 +52,13 @@ pub enum Resource {
     Platform,
     /// A school as a whole (its settings, people, homes, audit).
     School(Uuid),
-    Student {
-        school_id: Uuid,
-        student_id: Uuid,
-    },
-    Group {
-        school_id: Uuid,
-        group_id: Uuid,
-    },
+    Student { school_id: Uuid, student_id: Uuid },
+    Group { school_id: Uuid, group_id: Uuid },
     /// A staff member's record (feature 003), named by the person it belongs to: the own-record
     /// rule compares it with the actor's person and needs no database fact.
-    Staff {
-        school_id: Uuid,
-        person_id: Uuid,
-    },
+    Staff { school_id: Uuid, person_id: Uuid },
     /// A session, whose register feature 004 acts on (named by the session, the key of its register).
-    Session {
-        school_id: Uuid,
-        session_id: Uuid,
-    },
+    Session { school_id: Uuid, session_id: Uuid },
 }
 
 impl Resource {
@@ -290,16 +278,8 @@ impl Action {
         use Action::*;
         matches!(
             self,
-            ViewPeople
-                | ManagePeople
-                | ManageInvitations
-                | ManageSettings
-                | ManageCampuses
-                | ManageMemberships
-                | EndSessions
-                | ManageGrants
-                | ViewAudit
-                | ManageSupportGrants
+            ViewPeople | ManagePeople | ManageInvitations | ManageSettings | ManageCampuses
+                | ManageMemberships | EndSessions | ManageGrants | ViewAudit | ManageSupportGrants
         )
     }
 
@@ -349,20 +329,15 @@ impl GrantRoute {
 /// feature 004's [`RelationshipProvider`]; always false until 004 exists).
 ///
 /// An operator never creates a grant, with or without a support grant.
-pub fn grant_route(
-    actor: &Actor,
-    request: &GrantRequest,
-    is_cover_coordinator: bool,
-) -> Result<GrantRoute, DenyReason> {
+pub fn grant_route(actor: &Actor, request: &GrantRequest, is_cover_coordinator: bool) -> Result<GrantRoute, DenyReason> {
     let Actor::Member(m) = actor else {
         return Err(DenyReason::WrongResource);
     };
     if m.role.is_office() && m.has(Permission::ManageRoles) {
         return Ok(GrantRoute::ManageRoles);
     }
-    let cover_shaped = request.permission == Permission::CoverAnnouncements
-        && request.scoped_to_group
-        && request.has_end;
+    let cover_shaped =
+        request.permission == Permission::CoverAnnouncements && request.scoped_to_group && request.has_end;
     let cover_desk = m.role.is_office() || is_cover_coordinator;
     if cover_shaped && cover_desk {
         return Ok(GrantRoute::CoverDesk);
@@ -377,110 +352,57 @@ pub fn grant_route(
 /// A relationship fact to confirm before allowing (implemented by features 002-004).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelationshipCheck {
-    GuardianCanViewChild {
-        person_id: Uuid,
-        student_id: Uuid,
-    },
-    GuardianCanSeeCharges {
-        person_id: Uuid,
-        student_id: Uuid,
-    },
-    StudentOwnsRecord {
-        person_id: Uuid,
-        student_id: Uuid,
-    },
-    TeacherReachesGroup {
-        person_id: Uuid,
-        group_id: Uuid,
-    },
-    TeacherReachesStudent {
-        person_id: Uuid,
-        student_id: Uuid,
-    },
+    GuardianCanViewChild { person_id: Uuid, student_id: Uuid },
+    GuardianCanSeeCharges { person_id: Uuid, student_id: Uuid },
+    StudentOwnsRecord { person_id: Uuid, student_id: Uuid },
+    TeacherReachesGroup { person_id: Uuid, group_id: Uuid },
+    TeacherReachesStudent { person_id: Uuid, student_id: Uuid },
     /// The student is in a group the person teaches: a teaching assignment, never cover (feature 029).
-    TeacherTeachesStudent {
-        person_id: Uuid,
-        student_id: Uuid,
-    },
+    TeacherTeachesStudent { person_id: Uuid, student_id: Uuid },
     /// The person has a teaching assignment to the group, never cover (feature 029).
-    TeacherTeachesGroup {
-        person_id: Uuid,
-        group_id: Uuid,
-    },
+    TeacherTeachesGroup { person_id: Uuid, group_id: Uuid },
     /// The membership may write the register of the session now (feature 004): it is the teacher of
     /// record while the correction window is open, or the person who submitted it, until the window closes.
-    RegisterWriter {
-        membership_id: Uuid,
-        session_id: Uuid,
-    },
+    RegisterWriter { membership_id: Uuid, session_id: Uuid },
     /// The membership may read the register of the session: a writer, or a teacher with a teaching
     /// assignment to its group.
-    RegisterReader {
-        membership_id: Uuid,
-        session_id: Uuid,
-    },
+    RegisterReader { membership_id: Uuid, session_id: Uuid },
     /// The membership is the cover coordinator now.
-    CoverCoordinator {
-        membership_id: Uuid,
-    },
+    CoverCoordinator { membership_id: Uuid },
     /// The role may convert `absent` to `excused` in this school (the setting), and, for a teacher, is a
     /// writer of this register.
-    ExcuseConversion {
-        membership_id: Uuid,
-        session_id: Uuid,
-        role: Role,
-    },
+    ExcuseConversion { membership_id: Uuid, session_id: Uuid, role: Role },
 }
 
 impl RelationshipCheck {
     pub async fn evaluate<P: RelationshipProvider>(self, p: &P, on: NaiveDate) -> bool {
         match self {
-            Self::GuardianCanViewChild {
-                person_id,
-                student_id,
-            } => p.guardian_can_view_child(person_id, student_id, on).await,
-            Self::GuardianCanSeeCharges {
-                person_id,
-                student_id,
-            } => p.guardian_can_see_charges(person_id, student_id, on).await,
-            Self::StudentOwnsRecord {
-                person_id,
-                student_id,
-            } => p.student_owns_record(person_id, student_id).await,
-            Self::TeacherReachesGroup {
-                person_id,
-                group_id,
-            } => p.teacher_reaches_group(person_id, group_id, on).await,
-            Self::TeacherReachesStudent {
-                person_id,
-                student_id,
-            } => p.teacher_reaches_student(person_id, student_id, on).await,
-            Self::TeacherTeachesStudent {
-                person_id,
-                student_id,
-            } => p.teacher_teaches_student(person_id, student_id, on).await,
-            Self::TeacherTeachesGroup {
-                person_id,
-                group_id,
-            } => p.teacher_teaches_group(person_id, group_id, on).await,
-            Self::RegisterWriter {
-                membership_id,
-                session_id,
-            } => p.can_write_register(membership_id, session_id, on).await,
-            Self::RegisterReader {
-                membership_id,
-                session_id,
-            } => p.can_read_register(membership_id, session_id, on).await,
-            Self::CoverCoordinator { membership_id } => {
-                p.is_cover_coordinator(membership_id, on).await
+            Self::GuardianCanViewChild { person_id, student_id } => {
+                p.guardian_can_view_child(person_id, student_id, on).await
             }
-            Self::ExcuseConversion {
-                membership_id,
-                session_id,
-                role,
-            } => {
-                p.can_convert_to_excused(membership_id, role, session_id, on)
-                    .await
+            Self::GuardianCanSeeCharges { person_id, student_id } => {
+                p.guardian_can_see_charges(person_id, student_id, on).await
+            }
+            Self::StudentOwnsRecord { person_id, student_id } => {
+                p.student_owns_record(person_id, student_id).await
+            }
+            Self::TeacherReachesGroup { person_id, group_id } => {
+                p.teacher_reaches_group(person_id, group_id, on).await
+            }
+            Self::TeacherReachesStudent { person_id, student_id } => {
+                p.teacher_reaches_student(person_id, student_id, on).await
+            }
+            Self::TeacherTeachesStudent { person_id, student_id } => {
+                p.teacher_teaches_student(person_id, student_id, on).await
+            }
+            Self::TeacherTeachesGroup { person_id, group_id } => {
+                p.teacher_teaches_group(person_id, group_id, on).await
+            }
+            Self::RegisterWriter { membership_id, session_id } => p.can_write_register(membership_id, session_id, on).await,
+            Self::RegisterReader { membership_id, session_id } => p.can_read_register(membership_id, session_id, on).await,
+            Self::CoverCoordinator { membership_id } => p.is_cover_coordinator(membership_id, on).await,
+            Self::ExcuseConversion { membership_id, session_id, role } => {
+                p.can_convert_to_excused(membership_id, role, session_id, on).await
             }
         }
     }
@@ -526,30 +448,15 @@ impl Decision {
 #[allow(async_fn_in_trait, unused_variables)]
 pub trait RelationshipProvider {
     /// Guardian to child: the guardian is linked to the student on `on`.
-    async fn guardian_can_view_child(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn guardian_can_view_child(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         false
     }
     /// Whether that guardian is a payer who can see the student's charges.
-    async fn guardian_can_see_charges(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn guardian_can_see_charges(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         false
     }
     /// Whether that guardian receives the student's attendance.
-    async fn guardian_receives_attendance(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn guardian_receives_attendance(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         false
     }
     /// Student to own record.
@@ -561,21 +468,11 @@ pub trait RelationshipProvider {
         false
     }
     /// Teacher to student: the student is in a group the teacher reaches.
-    async fn teacher_reaches_student(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn teacher_reaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         false
     }
     /// Teacher to student through a teaching assignment only (feature 029 FR-021): cover does not count.
-    async fn teacher_teaches_student(
-        &self,
-        person_id: Uuid,
-        student_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn teacher_teaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         false
     }
     /// Teacher to group through a teaching assignment only (feature 029 FR-021): cover does not count.
@@ -590,33 +487,17 @@ pub trait RelationshipProvider {
     /// Whether the membership may write the register of a session (feature 004, research R7): it is the
     /// teacher of record (the planned teacher, or the substitute while the assignment is active) while
     /// the correction window is open, or the person who submitted the register, until the window closes.
-    async fn can_write_register(
-        &self,
-        membership_id: Uuid,
-        session_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn can_write_register(&self, membership_id: Uuid, session_id: Uuid, on: NaiveDate) -> bool {
         false
     }
     /// Whether the membership may read the register of a session: a writer, or a teacher with a current
     /// teaching assignment to its group.
-    async fn can_read_register(
-        &self,
-        membership_id: Uuid,
-        session_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn can_read_register(&self, membership_id: Uuid, session_id: Uuid, on: NaiveDate) -> bool {
         false
     }
     /// Whether `role` may convert `absent` to `excused` here: the role is in the school's
     /// `excuse_conversion_roles`, and a teacher is also a writer of this register.
-    async fn can_convert_to_excused(
-        &self,
-        membership_id: Uuid,
-        role: Role,
-        session_id: Uuid,
-        on: NaiveDate,
-    ) -> bool {
+    async fn can_convert_to_excused(&self, membership_id: Uuid, role: Role, session_id: Uuid, on: NaiveDate) -> bool {
         false
     }
 }
@@ -663,14 +544,8 @@ fn can_operator(op: &Operator, action: Action, resource: &Resource) -> Decision 
         (ViewSchoolMetadata, Resource::School(_)) => Decision::Allow,
         (ViewOpsConsole, _) | (ViewSchoolMetadata, _) => Decision::Deny(DenyReason::WrongResource),
         (a, r) => match r.school_id() {
-            Some(school)
-                if op.support_grant_school == Some(school) && a.operator_read_under_grant() =>
-            {
-                Decision::Allow
-            }
-            Some(school) if op.support_grant_school == Some(school) => {
-                Decision::Deny(DenyReason::RoleNotAllowed)
-            }
+            Some(school) if op.support_grant_school == Some(school) && a.operator_read_under_grant() => Decision::Allow,
+            Some(school) if op.support_grant_school == Some(school) => Decision::Deny(DenyReason::RoleNotAllowed),
             _ => Decision::Deny(DenyReason::NoSupportGrant),
         },
     }
@@ -686,20 +561,8 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
         return Deny(DenyReason::OtherSchool);
     }
     let role = m.role;
-    let need = |p: Permission| {
-        if m.has(p) {
-            Allow
-        } else {
-            Deny(DenyReason::MissingGrant(p))
-        }
-    };
-    let role_only = |ok: bool| {
-        if ok {
-            Allow
-        } else {
-            Deny(DenyReason::RoleNotAllowed)
-        }
-    };
+    let need = |p: Permission| if m.has(p) { Allow } else { Deny(DenyReason::MissingGrant(p)) };
+    let role_only = |ok: bool| if ok { Allow } else { Deny(DenyReason::RoleNotAllowed) };
     let wrong = Deny(DenyReason::WrongResource);
 
     match (action, resource) {
@@ -716,53 +579,25 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
 
         (ViewFinanceHome, Resource::School(_)) => role_only(role == Role::FinanceOfficer),
         (ViewTuition, Resource::School(_)) => {
-            if role.is_finance_capable() {
-                need(Permission::Tuition)
-            } else {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
         }
         (ViewReceipt, Resource::School(_)) => {
-            if role.is_finance_capable() {
-                need(Permission::Tuition)
-            } else {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
         }
         (RecordTuition, Resource::School(_)) => {
-            if role.is_finance_capable() {
-                need(Permission::Tuition)
-            } else {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
         }
         (AdjustCharges, Resource::School(_)) => {
-            if role.is_finance_capable() {
-                need(Permission::Tuition)
-            } else {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
         }
         (ApproveAboveLimit, Resource::School(_)) => {
-            if role == Role::Director {
-                need(Permission::Tuition)
-            } else {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            if role == Role::Director { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
         }
         (ManageTuitionSettings, Resource::School(_)) => {
-            if matches!(role, Role::Director | Role::FinanceOfficer) {
-                need(Permission::Tuition)
-            } else {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            if matches!(role, Role::Director | Role::FinanceOfficer) { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
         }
         (ViewSalary, Resource::School(_)) => {
-            if role.is_finance_capable() {
-                need(Permission::SalaryVisibility)
-            } else {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            if role.is_finance_capable() { need(Permission::SalaryVisibility) } else { Deny(DenyReason::RoleNotAllowed) }
         }
         (ViewContacts, Resource::School(_)) => {
             if matches!(role, Role::Student | Role::Guardian) {
@@ -772,53 +607,31 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             }
         }
         (AnnounceCover, Resource::School(_)) => {
-            if role == Role::Teacher {
-                need(Permission::CoverAnnouncements)
-            } else {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            if role == Role::Teacher { need(Permission::CoverAnnouncements) } else { Deny(DenyReason::RoleNotAllowed) }
         }
 
         (ViewChild, Resource::Student { student_id, .. }) => match role {
-            Role::Guardian => Decision::Defer(RelationshipCheck::GuardianCanViewChild {
-                person_id: m.person_id,
-                student_id: *student_id,
-            }),
+            Role::Guardian => Decision::Defer(RelationshipCheck::GuardianCanViewChild { person_id: m.person_id, student_id: *student_id }),
             _ => Deny(DenyReason::RoleNotAllowed),
         },
         (ViewChildCharges, Resource::Student { student_id, .. }) => match role {
-            Role::Guardian => Decision::Defer(RelationshipCheck::GuardianCanSeeCharges {
-                person_id: m.person_id,
-                student_id: *student_id,
-            }),
+            Role::Guardian => Decision::Defer(RelationshipCheck::GuardianCanSeeCharges { person_id: m.person_id, student_id: *student_id }),
             _ => Deny(DenyReason::RoleNotAllowed),
         },
         (ViewOwnRecord, Resource::Student { student_id, .. }) => match role {
-            Role::Student => Decision::Defer(RelationshipCheck::StudentOwnsRecord {
-                person_id: m.person_id,
-                student_id: *student_id,
-            }),
+            Role::Student => Decision::Defer(RelationshipCheck::StudentOwnsRecord { person_id: m.person_id, student_id: *student_id }),
             _ => Deny(DenyReason::RoleNotAllowed),
         },
         (ViewStudent, Resource::Student { student_id, .. }) => match role {
             Role::Director | Role::Administrator => Allow,
-            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherReachesStudent {
-                person_id: m.person_id,
-                student_id: *student_id,
-            }),
-            Role::Student => Decision::Defer(RelationshipCheck::StudentOwnsRecord {
-                person_id: m.person_id,
-                student_id: *student_id,
-            }),
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherReachesStudent { person_id: m.person_id, student_id: *student_id }),
+            Role::Student => Decision::Defer(RelationshipCheck::StudentOwnsRecord { person_id: m.person_id, student_id: *student_id }),
             // Guardians reach a child only through ViewChild; finance has no student records.
             Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
         (ViewRoster, Resource::Group { group_id, .. }) => match role {
             Role::Director | Role::Administrator => Allow,
-            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherReachesGroup {
-                person_id: m.person_id,
-                group_id: *group_id,
-            }),
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherReachesGroup { person_id: m.person_id, group_id: *group_id }),
             _ => Deny(DenyReason::RoleNotAllowed),
         },
 
@@ -854,49 +667,26 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             Role::Teacher | Role::Guardian | Role::Student => Deny(DenyReason::RoleNotAllowed),
         },
         (ViewGuardianContact | CallGuardian, Resource::Student { student_id, .. }) => match role {
-            Role::Director | Role::Administrator | Role::FinanceOfficer => {
-                need(Permission::ContactVisibility)
-            }
+            Role::Director | Role::Administrator | Role::FinanceOfficer => need(Permission::ContactVisibility),
             // The grant is not enough for a teacher: the student must also be in reach.
-            Role::Teacher if !m.has(Permission::ContactVisibility) => {
-                Deny(DenyReason::MissingGrant(Permission::ContactVisibility))
-            }
+            Role::Teacher if !m.has(Permission::ContactVisibility) => Deny(DenyReason::MissingGrant(Permission::ContactVisibility)),
             Role::Teacher => teacher_reach(m, *student_id),
             Role::Guardian | Role::Student => Deny(DenyReason::RoleNotAllowed),
         },
-        (
-            WriteStudents | VerifyDeskIdentity | ImportStudents | ReviewDuplicates
-            | SearchGuardians,
-            Resource::School(_),
-        ) => role_only(role.is_office()),
+        (WriteStudents | VerifyDeskIdentity | ImportStudents | ReviewDuplicates | SearchGuardians, Resource::School(_)) => {
+            role_only(role.is_office())
+        }
         // Someone who cannot see numbers must not type or confirm them.
         (ChangeContactNumber, Resource::School(_)) => {
-            if role.is_office() {
-                need(Permission::ContactVisibility)
-            } else {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            if role.is_office() { need(Permission::ContactVisibility) } else { Deny(DenyReason::RoleNotAllowed) }
         }
 
         // Feature 003: staff, groups and the weekly timetable (research R8).
         (ViewCalendar, Resource::School(_)) => role_only(role.is_office() || role == Role::Teacher),
         (
-            ManageCalendar
-            | ManageProgrammes
-            | ManageRooms
-            | ManageInventory
-            | ManageCalendarExceptions
-            | ManageTimetable
-            | ViewDraftTimetable
-            | PublishTimetable
-            | ManageSessionChanges
-            | PublishChanges
-            | ViewStaffDirectory
-            | ManageStaff
-            | ViewGroups
-            | ManageGroups
-            | ManageEnrolments
-            | ViewSchedule,
+            ManageCalendar | ManageProgrammes | ManageRooms | ManageInventory | ManageCalendarExceptions | ManageTimetable
+            | ViewDraftTimetable | PublishTimetable | ManageSessionChanges | PublishChanges
+            | ViewStaffDirectory | ManageStaff | ViewGroups | ManageGroups | ManageEnrolments | ViewSchedule,
             Resource::School(_),
         ) => role_only(role.is_office()),
         (ViewOwnSchedule, Resource::School(_)) => role_only(role == Role::Teacher),
@@ -916,77 +706,47 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             Role::Director | Role::Administrator => Allow,
             Role::Guardian => guardian_view(m, *student_id),
             Role::Student => student_own(m, *student_id),
-            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherReachesStudent {
-                person_id: m.person_id,
-                student_id: *student_id,
-            }),
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherReachesStudent { person_id: m.person_id, student_id: *student_id }),
             Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
         (ViewGroupSchedule, Resource::Group { group_id, .. }) => match role {
             Role::Director | Role::Administrator => Allow,
-            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherReachesGroup {
-                person_id: m.person_id,
-                group_id: *group_id,
-            }),
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherReachesGroup { person_id: m.person_id, group_id: *group_id }),
             _ => Deny(DenyReason::RoleNotAllowed),
         },
 
         // Feature 004: teacher absence, cover and student attendance (research R7, R10).
         (OpenRoster, Resource::Session { session_id, .. }) => match role {
             Role::Director | Role::Administrator => Allow,
-            Role::Teacher => Decision::Defer(RelationshipCheck::RegisterReader {
-                membership_id: m.membership_id,
-                session_id: *session_id,
-            }),
-            Role::Student | Role::Guardian | Role::FinanceOfficer => {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            Role::Teacher => Decision::Defer(RelationshipCheck::RegisterReader { membership_id: m.membership_id, session_id: *session_id }),
+            Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
         (WriteRegister | CorrectMark, Resource::Session { session_id, .. }) => match role {
             Role::Director | Role::Administrator => Allow,
             // A teacher with a teaching assignment but not of record reads, never writes.
-            Role::Teacher => Decision::Defer(RelationshipCheck::RegisterWriter {
-                membership_id: m.membership_id,
-                session_id: *session_id,
-            }),
-            Role::Student | Role::Guardian | Role::FinanceOfficer => {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            Role::Teacher => Decision::Defer(RelationshipCheck::RegisterWriter { membership_id: m.membership_id, session_id: *session_id }),
+            Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
         (ConvertToExcused, Resource::Session { session_id, .. }) => match role {
             // The director is always allowed (FR-025).
             Role::Director => Allow,
-            Role::Administrator | Role::Teacher => {
-                Decision::Defer(RelationshipCheck::ExcuseConversion {
-                    membership_id: m.membership_id,
-                    session_id: *session_id,
-                    role,
-                })
-            }
-            Role::Student | Role::Guardian | Role::FinanceOfficer => {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            Role::Administrator | Role::Teacher => Decision::Defer(RelationshipCheck::ExcuseConversion {
+                membership_id: m.membership_id,
+                session_id: *session_id,
+                role,
+            }),
+            Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
-        (SubmitLate | ReleaseRegister | RemindTeacher, Resource::Session { .. }) => {
-            role_only(role.is_office())
-        }
-        (ReportAbsence, Resource::School(_)) => {
-            role_only(role.is_office() || role == Role::Teacher)
-        }
+        (SubmitLate | ReleaseRegister | RemindTeacher, Resource::Session { .. }) => role_only(role.is_office()),
+        (ReportAbsence, Resource::School(_)) => role_only(role.is_office() || role == Role::Teacher),
         // The cover desk is the director, an administrator or the coordinator, who is a teacher-role
         // membership and gets the desk and nothing else.
         (ConfirmAbsence | CoverDesk | DecideCover, Resource::School(_)) => match role {
             Role::Director | Role::Administrator => Allow,
-            Role::Teacher => Decision::Defer(RelationshipCheck::CoverCoordinator {
-                membership_id: m.membership_id,
-            }),
-            Role::Student | Role::Guardian | Role::FinanceOfficer => {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            Role::Teacher => Decision::Defer(RelationshipCheck::CoverCoordinator { membership_id: m.membership_id }),
+            Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
-        (AmendAbsence | ManageAttendanceSettings, Resource::School(_)) => {
-            role_only(role.is_office())
-        }
+        (AmendAbsence | ManageAttendanceSettings, Resource::School(_)) => role_only(role.is_office()),
         (ViewChildAttendance, Resource::Student { student_id, .. }) => match role {
             Role::Director | Role::Administrator => Allow,
             // In the teacher's own context a pupil is in reach only through a teaching assignment or cover.
@@ -997,9 +757,7 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
         },
         (StartContactAttempt, Resource::Student { .. }) => match role {
             Role::Director | Role::Administrator => need(Permission::ContactVisibility),
-            Role::Teacher | Role::Student | Role::Guardian | Role::FinanceOfficer => {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            Role::Teacher | Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
 
         // Feature 029: learning records.
@@ -1012,13 +770,8 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
         },
         (ViewProgress, Resource::Group { group_id, .. }) => match role {
             Role::Director | Role::Administrator => Allow,
-            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherTeachesGroup {
-                person_id: m.person_id,
-                group_id: *group_id,
-            }),
-            Role::Guardian | Role::Student | Role::FinanceOfficer => {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherTeachesGroup { person_id: m.person_id, group_id: *group_id }),
+            Role::Guardian | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
         (ManageProgressSettings, Resource::School(_)) => role_only(role.is_office()),
         (RecordProgress, Resource::Student { student_id, .. }) => match role {
@@ -1027,19 +780,14 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
         },
 
         (RecordProgress, Resource::Group { group_id, .. }) => match role {
-            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherTeachesGroup {
-                person_id: m.person_id,
-                group_id: *group_id,
-            }),
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherTeachesGroup { person_id: m.person_id, group_id: *group_id }),
             _ => Deny(DenyReason::RoleNotAllowed),
         },
 
         (SetLearningUnit | SetProgressGoals, Resource::Student { student_id, .. }) => match role {
             Role::Director | Role::Administrator => Allow,
             Role::Teacher => teaches(m, *student_id),
-            Role::Guardian | Role::Student | Role::FinanceOfficer => {
-                Deny(DenyReason::RoleNotAllowed)
-            }
+            Role::Guardian | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
 
         // Console actions and mismatched resource kinds.
@@ -1048,31 +796,19 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
 }
 
 fn teacher_reach(m: &Member, student_id: Uuid) -> Decision {
-    Decision::Defer(RelationshipCheck::TeacherReachesStudent {
-        person_id: m.person_id,
-        student_id,
-    })
+    Decision::Defer(RelationshipCheck::TeacherReachesStudent { person_id: m.person_id, student_id })
 }
 
 fn teaches(m: &Member, student_id: Uuid) -> Decision {
-    Decision::Defer(RelationshipCheck::TeacherTeachesStudent {
-        person_id: m.person_id,
-        student_id,
-    })
+    Decision::Defer(RelationshipCheck::TeacherTeachesStudent { person_id: m.person_id, student_id })
 }
 
 fn guardian_view(m: &Member, student_id: Uuid) -> Decision {
-    Decision::Defer(RelationshipCheck::GuardianCanViewChild {
-        person_id: m.person_id,
-        student_id,
-    })
+    Decision::Defer(RelationshipCheck::GuardianCanViewChild { person_id: m.person_id, student_id })
 }
 
 fn student_own(m: &Member, student_id: Uuid) -> Decision {
-    Decision::Defer(RelationshipCheck::StudentOwnsRecord {
-        person_id: m.person_id,
-        student_id,
-    })
+    Decision::Defer(RelationshipCheck::StudentOwnsRecord { person_id: m.person_id, student_id })
 }
 
 #[cfg(test)]
@@ -1160,96 +896,30 @@ mod tests {
                 self.own
             }
         }
-        let child = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
+        let child = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
         let check = |role, act, facts: &Facts| {
-            block_on(can_with(
-                &member(role, &Permission::ALL),
-                act,
-                &child,
-                facts,
-                today(),
-            ))
-            .is_allowed()
+            block_on(can_with(&member(role, &Permission::ALL), act, &child, facts, today())).is_allowed()
         };
-        let all = Facts {
-            teaches: true,
-            linked: true,
-            own: true,
-        };
-        let none = Facts {
-            teaches: false,
-            linked: false,
-            own: false,
-        };
+        let all = Facts { teaches: true, linked: true, own: true };
+        let none = Facts { teaches: false, linked: false, own: false };
         for role in Role::ALL {
             let office = matches!(role, Role::Director | Role::Administrator);
-            assert_eq!(
-                check(role, Action::ViewProgress, &all),
-                role != Role::FinanceOfficer,
-                "{role:?}"
-            );
-            assert_eq!(
-                check(role, Action::RecordProgress, &all),
-                role == Role::Teacher,
-                "{role:?}"
-            );
+            assert_eq!(check(role, Action::ViewProgress, &all), role != Role::FinanceOfficer, "{role:?}");
+            assert_eq!(check(role, Action::RecordProgress, &all), role == Role::Teacher, "{role:?}");
             assert_eq!(check(role, Action::ViewProgress, &none), office, "{role:?}");
             assert!(!check(role, Action::RecordProgress, &none), "{role:?}");
-            assert_eq!(
-                check(role, Action::SetLearningUnit, &all),
-                office || role == Role::Teacher,
-                "{role:?}"
-            );
-            assert_eq!(
-                check(role, Action::SetLearningUnit, &none),
-                office,
-                "{role:?}"
-            );
-            assert_eq!(
-                check(role, Action::SetProgressGoals, &none),
-                office,
-                "{role:?}"
-            );
-            let on = |resource: &Resource, act| {
-                block_on(can_with(
-                    &member(role, &Permission::ALL),
-                    act,
-                    resource,
-                    &none,
-                    today(),
-                ))
-                .is_allowed()
-            };
-            assert_eq!(
-                on(&Resource::School(SCHOOL_A), Action::ManageProgressSettings),
-                office,
-                "{role:?}"
-            );
+            assert_eq!(check(role, Action::SetLearningUnit, &all), office || role == Role::Teacher, "{role:?}");
+            assert_eq!(check(role, Action::SetLearningUnit, &none), office, "{role:?}");
+            assert_eq!(check(role, Action::SetProgressGoals, &none), office, "{role:?}");
+            let on = |resource: &Resource, act| block_on(can_with(&member(role, &Permission::ALL), act, resource, &none, today())).is_allowed();
+            assert_eq!(on(&Resource::School(SCHOOL_A), Action::ManageProgressSettings), office, "{role:?}");
             // A group's roster: the office, or a teaching assignment; nothing else reaches it.
-            let group = Resource::Group {
-                school_id: SCHOOL_A,
-                group_id: GROUP,
-            };
+            let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
             assert_eq!(on(&group, Action::ViewProgress), office, "{role:?}");
             assert!(!on(&group, Action::RecordProgress), "{role:?}");
         }
-        let elsewhere = Resource::Student {
-            school_id: SCHOOL_B,
-            student_id: CHILD,
-        };
-        assert!(
-            !block_on(can_with(
-                &with_defaults(Role::Director),
-                Action::ViewProgress,
-                &elsewhere,
-                &all,
-                today()
-            ))
-            .is_allowed()
-        );
+        let elsewhere = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };
+        assert!(!block_on(can_with(&with_defaults(Role::Director), Action::ViewProgress, &elsewhere, &all, today())).is_allowed());
     }
 
     #[test]
@@ -1257,11 +927,7 @@ mod tests {
         for r in Role::ALL {
             let a = with_defaults(r);
             for other in Role::ALL {
-                assert_eq!(
-                    allowed(&a, Action::ViewHome(other), school()),
-                    r == other,
-                    "{r:?} -> {other:?}"
-                );
+                assert_eq!(allowed(&a, Action::ViewHome(other), school()), r == other, "{r:?} -> {other:?}");
             }
         }
     }
@@ -1279,10 +945,7 @@ mod tests {
         let plain = with_defaults(Role::Administrator);
         let delegated = member(Role::Administrator, &[Permission::ManageRoles]);
         for act in ADMIN_ACTIONS {
-            assert_eq!(
-                can(&plain, act, &school()),
-                Decision::Deny(DenyReason::MissingGrant(Permission::ManageRoles))
-            );
+            assert_eq!(can(&plain, act, &school()), Decision::Deny(DenyReason::MissingGrant(Permission::ManageRoles)));
             assert!(allowed(&delegated, act, school()));
         }
     }
@@ -1293,18 +956,10 @@ mod tests {
         for act in ADMIN_ACTIONS {
             assert!(!allowed(&teacher, act, school()), "{act:?}");
         }
-        for act in [
-            Action::ViewFinanceHome,
-            Action::ViewTuition,
-            Action::ViewSalary,
-        ] {
+        for act in [Action::ViewFinanceHome, Action::ViewTuition, Action::ViewSalary] {
             assert!(!allowed(&teacher, act, school()), "{act:?}");
         }
-        assert!(!allowed(
-            &with_defaults(Role::Teacher),
-            Action::ManageSettings,
-            school()
-        ));
+        assert!(!allowed(&with_defaults(Role::Teacher), Action::ManageSettings, school()));
     }
 
     #[test]
@@ -1314,12 +969,7 @@ mod tests {
             for act in ADMIN_ACTIONS {
                 assert!(!allowed(&a, act, school()));
             }
-            for act in [
-                Action::ViewTuition,
-                Action::ViewSalary,
-                Action::ViewContacts,
-                Action::ViewFinanceHome,
-            ] {
+            for act in [Action::ViewTuition, Action::ViewSalary, Action::ViewContacts, Action::ViewFinanceHome] {
                 assert!(!allowed(&a, act, school()), "{r:?} {act:?}");
             }
         }
@@ -1328,15 +978,9 @@ mod tests {
     #[test]
     fn salary_never_by_default_even_for_directors() {
         let director = with_defaults(Role::Director);
-        assert_eq!(
-            can(&director, Action::ViewSalary, &school()),
-            Decision::Deny(DenyReason::MissingGrant(Permission::SalaryVisibility))
-        );
+        assert_eq!(can(&director, Action::ViewSalary, &school()), Decision::Deny(DenyReason::MissingGrant(Permission::SalaryVisibility)));
         for r in Role::ALL {
-            assert!(
-                !allowed(&with_defaults(r), Action::ViewSalary, school()),
-                "{r:?}"
-            );
+            assert!(!allowed(&with_defaults(r), Action::ViewSalary, school()), "{r:?}");
         }
         let granted = member(Role::Director, &[Permission::SalaryVisibility]);
         assert!(allowed(&granted, Action::ViewSalary, school()));
@@ -1357,46 +1001,19 @@ mod tests {
         assert!(!allowed(&plain, Action::ViewTuition, school()));
         assert!(!allowed(&plain, Action::ViewSalary, school()));
         assert!(!allowed(&plain, Action::ManageSettings, school()));
-        let granted = member(
-            Role::FinanceOfficer,
-            &[Permission::Tuition, Permission::SalaryVisibility],
-        );
+        let granted = member(Role::FinanceOfficer, &[Permission::Tuition, Permission::SalaryVisibility]);
         assert!(allowed(&granted, Action::ViewTuition, school()));
         assert!(allowed(&granted, Action::ViewSalary, school()));
     }
 
     #[test]
     fn contact_numbers_and_cover_announcements_need_grants() {
-        assert!(!allowed(
-            &with_defaults(Role::Administrator),
-            Action::ViewContacts,
-            school()
-        ));
-        assert!(!allowed(
-            &with_defaults(Role::Teacher),
-            Action::ViewContacts,
-            school()
-        ));
-        assert!(allowed(
-            &with_defaults(Role::Director),
-            Action::ViewContacts,
-            school()
-        ));
-        assert!(allowed(
-            &member(Role::Teacher, &[Permission::ContactVisibility]),
-            Action::ViewContacts,
-            school()
-        ));
-        assert!(!allowed(
-            &with_defaults(Role::Teacher),
-            Action::AnnounceCover,
-            school()
-        ));
-        assert!(allowed(
-            &member(Role::Teacher, &[Permission::CoverAnnouncements]),
-            Action::AnnounceCover,
-            school()
-        ));
+        assert!(!allowed(&with_defaults(Role::Administrator), Action::ViewContacts, school()));
+        assert!(!allowed(&with_defaults(Role::Teacher), Action::ViewContacts, school()));
+        assert!(allowed(&with_defaults(Role::Director), Action::ViewContacts, school()));
+        assert!(allowed(&member(Role::Teacher, &[Permission::ContactVisibility]), Action::ViewContacts, school()));
+        assert!(!allowed(&with_defaults(Role::Teacher), Action::AnnounceCover, school()));
+        assert!(allowed(&member(Role::Teacher, &[Permission::CoverAnnouncements]), Action::AnnounceCover, school()));
     }
 
     #[test]
@@ -1404,48 +1021,25 @@ mod tests {
         let a = with_defaults(Role::Director);
         let other = Resource::School(SCHOOL_B);
         for act in ADMIN_ACTIONS {
-            assert_eq!(
-                can(&a, act, &other),
-                Decision::Deny(DenyReason::OtherSchool)
-            );
+            assert_eq!(can(&a, act, &other), Decision::Deny(DenyReason::OtherSchool));
         }
-        assert_eq!(
-            can(&a, Action::ViewHome(Role::Director), &other),
-            Decision::Deny(DenyReason::OtherSchool)
-        );
-        let student = Resource::Student {
-            school_id: SCHOOL_B,
-            student_id: CHILD,
-        };
-        assert_eq!(
-            can(&a, Action::ViewStudent, &student),
-            Decision::Deny(DenyReason::OtherSchool)
-        );
+        assert_eq!(can(&a, Action::ViewHome(Role::Director), &other), Decision::Deny(DenyReason::OtherSchool));
+        let student = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };
+        assert_eq!(can(&a, Action::ViewStudent, &student), Decision::Deny(DenyReason::OtherSchool));
     }
 
     #[test]
     fn operator_reaches_nothing_without_support_grant() {
-        let op = Actor::Operator(Operator {
-            support_grant_school: None,
-        });
+        let op = Actor::Operator(Operator { support_grant_school: None });
         for act in ADMIN_ACTIONS {
-            assert_eq!(
-                can(&op, act, &school()),
-                Decision::Deny(DenyReason::NoSupportGrant)
-            );
+            assert_eq!(can(&op, act, &school()), Decision::Deny(DenyReason::NoSupportGrant));
         }
         for r in Role::ALL {
             assert!(!allowed(&op, Action::ViewHome(r), school()));
         }
-        let student = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
+        let student = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
         assert!(!allowed(&op, Action::ViewStudent, student));
-        let group = Resource::Group {
-            school_id: SCHOOL_A,
-            group_id: GROUP,
-        };
+        let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
         assert!(!allowed(&op, Action::ViewRoster, group));
         // Console and school metadata only.
         assert!(allowed(&op, Action::ViewOpsConsole, Resource::Platform));
@@ -1454,13 +1048,8 @@ mod tests {
 
     #[test]
     fn operator_with_support_grant_reads_only_that_school() {
-        let op = Actor::Operator(Operator {
-            support_grant_school: Some(SCHOOL_A),
-        });
-        let student = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
+        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
+        let student = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
         assert!(allowed(&op, Action::ViewStudent, student));
         assert!(allowed(&op, Action::ViewPeople, school()));
         // Never writes, grants, salary, tuition or phone numbers.
@@ -1476,19 +1065,11 @@ mod tests {
             assert!(!allowed(&op, act, school()), "{act:?}");
         }
         // Another school stays closed.
-        assert!(!allowed(
-            &op,
-            Action::ViewPeople,
-            Resource::School(SCHOOL_B)
-        ));
+        assert!(!allowed(&op, Action::ViewPeople, Resource::School(SCHOOL_B)));
     }
 
     fn cover_grant() -> GrantRequest {
-        GrantRequest {
-            permission: Permission::CoverAnnouncements,
-            scoped_to_group: true,
-            has_end: true,
-        }
+        GrantRequest { permission: Permission::CoverAnnouncements, scoped_to_group: true, has_end: true }
     }
 
     #[test]
@@ -1498,37 +1079,17 @@ mod tests {
         let plain_admin = with_defaults(Role::Administrator);
         let teacher = with_defaults(Role::Teacher);
         for p in Permission::ALL {
-            let request = GrantRequest {
-                permission: p,
-                scoped_to_group: false,
-                has_end: false,
-            };
-            assert_eq!(
-                grant_route(&director, &request, false),
-                Ok(GrantRoute::ManageRoles),
-                "{p:?}"
-            );
-            assert_eq!(
-                grant_route(&delegated, &request, false),
-                Ok(GrantRoute::ManageRoles),
-                "{p:?}"
-            );
+            let request = GrantRequest { permission: p, scoped_to_group: false, has_end: false };
+            assert_eq!(grant_route(&director, &request, false), Ok(GrantRoute::ManageRoles), "{p:?}");
+            assert_eq!(grant_route(&delegated, &request, false), Ok(GrantRoute::ManageRoles), "{p:?}");
             assert_eq!(
                 grant_route(&plain_admin, &request, false),
                 Err(DenyReason::MissingGrant(Permission::ManageRoles)),
                 "{p:?}"
             );
-            assert_eq!(
-                grant_route(&teacher, &request, false),
-                Err(DenyReason::RoleNotAllowed),
-                "{p:?}"
-            );
+            assert_eq!(grant_route(&teacher, &request, false), Err(DenyReason::RoleNotAllowed), "{p:?}");
             // A cover coordinator is not a manager: no unscoped cover grant, no other permission.
-            assert_eq!(
-                grant_route(&teacher, &request, true),
-                Err(DenyReason::RoleNotAllowed),
-                "{p:?}"
-            );
+            assert_eq!(grant_route(&teacher, &request, true), Err(DenyReason::RoleNotAllowed), "{p:?}");
         }
     }
 
@@ -1538,68 +1099,32 @@ mod tests {
         let teacher = with_defaults(Role::Teacher);
         let guardian = with_defaults(Role::Guardian);
         // The director and an administrator are the cover desk; a teacher only as the coordinator.
-        assert_eq!(
-            grant_route(&plain_admin, &cover_grant(), false),
-            Ok(GrantRoute::CoverDesk)
-        );
-        assert_eq!(
-            grant_route(&teacher, &cover_grant(), true),
-            Ok(GrantRoute::CoverDesk)
-        );
-        assert_eq!(
-            grant_route(&teacher, &cover_grant(), false),
-            Err(DenyReason::RoleNotAllowed)
-        );
-        assert_eq!(
-            grant_route(&guardian, &cover_grant(), false),
-            Err(DenyReason::RoleNotAllowed)
-        );
+        assert_eq!(grant_route(&plain_admin, &cover_grant(), false), Ok(GrantRoute::CoverDesk));
+        assert_eq!(grant_route(&teacher, &cover_grant(), true), Ok(GrantRoute::CoverDesk));
+        assert_eq!(grant_route(&teacher, &cover_grant(), false), Err(DenyReason::RoleNotAllowed));
+        assert_eq!(grant_route(&guardian, &cover_grant(), false), Err(DenyReason::RoleNotAllowed));
         // The exception is exactly this shape: another permission, no group or no end is not it.
         for request in [
-            GrantRequest {
-                permission: Permission::ContactVisibility,
-                ..cover_grant()
-            },
-            GrantRequest {
-                permission: Permission::Tuition,
-                ..cover_grant()
-            },
-            GrantRequest {
-                scoped_to_group: false,
-                ..cover_grant()
-            },
-            GrantRequest {
-                has_end: false,
-                ..cover_grant()
-            },
+            GrantRequest { permission: Permission::ContactVisibility, ..cover_grant() },
+            GrantRequest { permission: Permission::Tuition, ..cover_grant() },
+            GrantRequest { scoped_to_group: false, ..cover_grant() },
+            GrantRequest { has_end: false, ..cover_grant() },
         ] {
             assert_eq!(
                 grant_route(&plain_admin, &request, false),
                 Err(DenyReason::MissingGrant(Permission::ManageRoles)),
                 "{request:?}"
             );
-            assert_eq!(
-                grant_route(&teacher, &request, true),
-                Err(DenyReason::RoleNotAllowed),
-                "{request:?}"
-            );
+            assert_eq!(grant_route(&teacher, &request, true), Err(DenyReason::RoleNotAllowed), "{request:?}");
         }
         // A manager takes the ordinary route even for a cover grant.
-        assert_eq!(
-            grant_route(&with_defaults(Role::Director), &cover_grant(), false),
-            Ok(GrantRoute::ManageRoles)
-        );
+        assert_eq!(grant_route(&with_defaults(Role::Director), &cover_grant(), false), Ok(GrantRoute::ManageRoles));
     }
 
     #[test]
     fn an_operator_never_creates_a_grant() {
-        let op = Actor::Operator(Operator {
-            support_grant_school: Some(SCHOOL_A),
-        });
-        assert_eq!(
-            grant_route(&op, &cover_grant(), true),
-            Err(DenyReason::WrongResource)
-        );
+        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
+        assert_eq!(grant_route(&op, &cover_grant(), true), Err(DenyReason::WrongResource));
     }
 
     #[test]
@@ -1614,11 +1139,7 @@ mod tests {
                 (Permission::ContactVisibility, [false, false]),
             ] {
                 let a = member(role, &[grant]);
-                assert_eq!(
-                    areas.map(|act| allowed(&a, act, school())),
-                    opens,
-                    "{role:?} {grant:?}"
-                );
+                assert_eq!(areas.map(|act| allowed(&a, act, school())), opens, "{role:?} {grant:?}");
             }
         }
     }
@@ -1626,12 +1147,7 @@ mod tests {
     #[test]
     fn tuition_writes_follow_the_role_and_the_tuition_grant() {
         // 006 research R8: [RecordTuition, AdjustCharges, ApproveAboveLimit, ManageTuitionSettings].
-        let acts = [
-            Action::RecordTuition,
-            Action::AdjustCharges,
-            Action::ApproveAboveLimit,
-            Action::ManageTuitionSettings,
-        ];
+        let acts = [Action::RecordTuition, Action::AdjustCharges, Action::ApproveAboveLimit, Action::ManageTuitionSettings];
         for (role, with_grant) in [
             (Role::Director, [true, true, true, true]),
             (Role::Administrator, [true, true, false, false]),
@@ -1640,21 +1156,9 @@ mod tests {
             (Role::Guardian, [false; 4]),
             (Role::Student, [false; 4]),
         ] {
-            assert_eq!(
-                acts.map(|act| allowed(&member(role, &[Permission::Tuition]), act, school())),
-                with_grant,
-                "{role:?}"
-            );
-            let others = [
-                Permission::ManageRoles,
-                Permission::SalaryVisibility,
-                Permission::ContactVisibility,
-            ];
-            assert_eq!(
-                acts.map(|act| allowed(&member(role, &others), act, school())),
-                [false; 4],
-                "{role:?} without tuition"
-            );
+            assert_eq!(acts.map(|act| allowed(&member(role, &[Permission::Tuition]), act, school())), with_grant, "{role:?}");
+            let others = [Permission::ManageRoles, Permission::SalaryVisibility, Permission::ContactVisibility];
+            assert_eq!(acts.map(|act| allowed(&member(role, &others), act, school())), [false; 4], "{role:?} without tuition");
         }
     }
 
@@ -1668,31 +1172,13 @@ mod tests {
             (Role::Guardian, false),
             (Role::Student, false),
         ] {
-            assert_eq!(
-                allowed(
-                    &member(role, &[Permission::Tuition]),
-                    Action::ViewReceipt,
-                    school()
-                ),
-                expected,
-                "{role:?}"
-            );
-            assert!(
-                !allowed(
-                    &member(role, &[Permission::ManageRoles]),
-                    Action::ViewReceipt,
-                    school()
-                ),
-                "{role:?} without tuition"
-            );
+            assert_eq!(allowed(&member(role, &[Permission::Tuition]), Action::ViewReceipt, school()), expected, "{role:?}");
+            assert!(!allowed(&member(role, &[Permission::ManageRoles]), Action::ViewReceipt, school()), "{role:?} without tuition");
         }
         // Seeing a child's charges opens no receipt: the guardian is denied outright, the payer reads
         // theirs through row-level security.
         let guardian = with_defaults(Role::Guardian);
-        let child = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
+        let child = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
         assert!(!allowed(&guardian, Action::ViewReceipt, child));
     }
 
@@ -1704,21 +1190,12 @@ mod tests {
 
     #[test]
     fn relationships_deny_by_default() {
-        let student = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
-        let group = Resource::Group {
-            school_id: SCHOOL_A,
-            group_id: GROUP,
-        };
+        let student = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
         let guardian = with_defaults(Role::Guardian);
         let teacher = with_defaults(Role::Teacher);
         let pupil = with_defaults(Role::Student);
-        assert!(matches!(
-            can(&guardian, Action::ViewChild, &student),
-            Decision::Defer(_)
-        ));
+        assert!(matches!(can(&guardian, Action::ViewChild, &student), Decision::Defer(_)));
         assert!(!allowed(&guardian, Action::ViewChild, student));
         assert!(!allowed(&guardian, Action::ViewChildCharges, student));
         assert!(!allowed(&pupil, Action::ViewOwnRecord, student));
@@ -1741,126 +1218,33 @@ mod tests {
 
     #[test]
     fn verified_relationships_allow_exactly_that_link() {
-        let child = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
-        let sibling = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: Uuid::from_u128(101),
-        };
+        let child = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        let sibling = Resource::Student { school_id: SCHOOL_A, student_id: Uuid::from_u128(101) };
         let guardian = with_defaults(Role::Guardian);
-        assert!(
-            block_on(can_with(
-                &guardian,
-                Action::ViewChild,
-                &child,
-                &Linked,
-                today()
-            ))
-            .is_allowed()
-        );
+        assert!(block_on(can_with(&guardian, Action::ViewChild, &child, &Linked, today())).is_allowed());
         assert_eq!(
-            block_on(can_with(
-                &guardian,
-                Action::ViewChild,
-                &sibling,
-                &Linked,
-                today()
-            )),
+            block_on(can_with(&guardian, Action::ViewChild, &sibling, &Linked, today())),
             Decision::Deny(DenyReason::NoRelationship)
         );
         // Seeing the child does not imply seeing charges.
-        assert!(
-            !block_on(can_with(
-                &guardian,
-                Action::ViewChildCharges,
-                &child,
-                &Linked,
-                today()
-            ))
-            .is_allowed()
-        );
+        assert!(!block_on(can_with(&guardian, Action::ViewChildCharges, &child, &Linked, today())).is_allowed());
         // The teacher-who-is-a-parent: the guardian link grants nothing in the teacher context.
         let teacher = with_defaults(Role::Teacher);
-        assert!(
-            !block_on(can_with(
-                &teacher,
-                Action::ViewChild,
-                &child,
-                &Linked,
-                today()
-            ))
-            .is_allowed()
-        );
-        assert!(
-            !block_on(can_with(
-                &teacher,
-                Action::ViewStudent,
-                &child,
-                &Linked,
-                today()
-            ))
-            .is_allowed()
-        );
-        let group = Resource::Group {
-            school_id: SCHOOL_A,
-            group_id: GROUP,
-        };
-        assert!(
-            block_on(can_with(
-                &teacher,
-                Action::ViewRoster,
-                &group,
-                &Linked,
-                today()
-            ))
-            .is_allowed()
-        );
+        assert!(!block_on(can_with(&teacher, Action::ViewChild, &child, &Linked, today())).is_allowed());
+        assert!(!block_on(can_with(&teacher, Action::ViewStudent, &child, &Linked, today())).is_allowed());
+        let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
+        assert!(block_on(can_with(&teacher, Action::ViewRoster, &group, &Linked, today())).is_allowed());
         // A guardian cannot use ViewStudent or ViewRoster.
-        assert!(
-            !block_on(can_with(
-                &guardian,
-                Action::ViewStudent,
-                &child,
-                &Linked,
-                today()
-            ))
-            .is_allowed()
-        );
-        assert!(
-            !block_on(can_with(
-                &guardian,
-                Action::ViewRoster,
-                &group,
-                &Linked,
-                today()
-            ))
-            .is_allowed()
-        );
+        assert!(!block_on(can_with(&guardian, Action::ViewStudent, &child, &Linked, today())).is_allowed());
+        assert!(!block_on(can_with(&guardian, Action::ViewRoster, &group, &Linked, today())).is_allowed());
         let pupil = with_defaults(Role::Student);
-        assert!(
-            block_on(can_with(
-                &pupil,
-                Action::ViewOwnRecord,
-                &child,
-                &Linked,
-                today()
-            ))
-            .is_allowed()
-        );
+        assert!(block_on(can_with(&pupil, Action::ViewOwnRecord, &child, &Linked, today())).is_allowed());
     }
 
     #[test]
     fn office_reaches_students_and_groups_without_provider() {
-        let student = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
-        let group = Resource::Group {
-            school_id: SCHOOL_A,
-            group_id: GROUP,
-        };
+        let student = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
         for r in [Role::Director, Role::Administrator] {
             let a = with_defaults(r);
             assert!(allowed(&a, Action::ViewStudent, student));
@@ -1874,14 +1258,8 @@ mod tests {
     #[test]
     fn mismatched_resource_is_denied() {
         let a = with_defaults(Role::Director);
-        assert_eq!(
-            can(&a, Action::ViewStudent, &school()),
-            Decision::Deny(DenyReason::WrongResource)
-        );
-        assert_eq!(
-            can(&a, Action::ManageSettings, &Resource::Platform),
-            Decision::Deny(DenyReason::WrongResource)
-        );
+        assert_eq!(can(&a, Action::ViewStudent, &school()), Decision::Deny(DenyReason::WrongResource));
+        assert_eq!(can(&a, Action::ManageSettings, &Resource::Platform), Decision::Deny(DenyReason::WrongResource));
     }
 
     // -----------------------------------------------------------------------------------------
@@ -1931,73 +1309,30 @@ mod tests {
     /// Columns: director, administrator, finance officer, teacher, guardian, student.
     fn matrix() -> Vec<(Action, Resource, [Cell; 6])> {
         let school = Resource::School(SCHOOL_A);
-        let student = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
+        let student = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
         vec![
             // Search and list students: all / all / with tuition: all / in reach (the query) / the
             // family app / own. The directory itself is closed to guardians and students.
-            (
-                Action::ListStudents,
-                school,
-                [Yes, Yes, TUITION, Yes, No, No],
-            ),
+            (Action::ListStudents, school, [Yes, Yes, TUITION, Yes, No, No]),
             // Student fields: name, school number, status.
-            (
-                Action::ViewStudentIdentity,
-                student,
-                [Yes, Yes, TUITION, TEACHER, GUARDIAN, OWN],
-            ),
+            (Action::ViewStudentIdentity, student, [Yes, Yes, TUITION, TEACHER, GUARDIAN, OWN]),
             // Student fields: date of birth, sex.
-            (
-                Action::ViewStudentBirthSex,
-                student,
-                [Yes, Yes, No, No, GUARDIAN, OWN],
-            ),
+            (Action::ViewStudentBirthSex, student, [Yes, Yes, No, No, GUARDIAN, OWN]),
             // Guardian name, relationship, priority.
-            (
-                Action::ViewGuardianNames,
-                student,
-                [Yes, Yes, TUITION, TEACHER, GUARDIAN, No],
-            ),
+            (Action::ViewGuardianNames, student, [Yes, Yes, TUITION, TEACHER, GUARDIAN, No]),
             // Link flags.
-            (
-                Action::ViewLinkFlags,
-                student,
-                [Yes, Yes, TUITION, No, No, No],
-            ),
+            (Action::ViewLinkFlags, student, [Yes, Yes, TUITION, No, No, No]),
             // A student's week (feature 019).
-            (
-                Action::ViewChildSchedule,
-                student,
-                [Yes, Yes, No, TEACHER, GUARDIAN, OWN],
-            ),
+            (Action::ViewChildSchedule, student, [Yes, Yes, No, TEACHER, GUARDIAN, OWN]),
             // Guardian number, email, verified state; and calling.
-            (
-                Action::ViewGuardianContact,
-                student,
-                [CONTACT, CONTACT, CONTACT, TEACHER_CONTACT, No, No],
-            ),
-            (
-                Action::CallGuardian,
-                student,
-                [CONTACT, CONTACT, CONTACT, TEACHER_CONTACT, No, No],
-            ),
+            (Action::ViewGuardianContact, student, [CONTACT, CONTACT, CONTACT, TEACHER_CONTACT, No, No]),
+            (Action::CallGuardian, student, [CONTACT, CONTACT, CONTACT, TEACHER_CONTACT, No, No]),
             // Enrol, edit, change status, links.
             (Action::WriteStudents, school, [Yes, Yes, No, No, No, No]),
             // Enter or change a number; stamp it as verified.
-            (
-                Action::ChangeContactNumber,
-                school,
-                [CONTACT, CONTACT, No, No, No, No],
-            ),
+            (Action::ChangeContactNumber, school, [CONTACT, CONTACT, No, No, No, No]),
             // Verify identity, relationship and payer role.
-            (
-                Action::VerifyDeskIdentity,
-                school,
-                [Yes, Yes, No, No, No, No],
-            ),
+            (Action::VerifyDeskIdentity, school, [Yes, Yes, No, No, No, No]),
             // Import; review and resolve duplicates; search guardians.
             (Action::ImportStudents, school, [Yes, Yes, No, No, No, No]),
             (Action::ReviewDuplicates, school, [Yes, Yes, No, No, No, No]),
@@ -2030,31 +1365,21 @@ mod tests {
                     }
                     Cell::No => {
                         assert_eq!(bare, Decision::Deny(DenyReason::RoleNotAllowed), "{what}");
-                        assert_eq!(
-                            full,
-                            Decision::Deny(DenyReason::RoleNotAllowed),
-                            "{what}: with every grant"
-                        );
+                        assert_eq!(full, Decision::Deny(DenyReason::RoleNotAllowed), "{what}: with every grant");
                     }
                     Cell::Grant(p) => {
                         assert_eq!(bare, Decision::Deny(DenyReason::MissingGrant(p)), "{what}");
                         assert_eq!(full, Decision::Allow, "{what}");
                     }
                     Cell::Link(rel) => {
-                        let Decision::Defer(check) = bare else {
-                            panic!("{what}: {bare:?}")
-                        };
+                        let Decision::Defer(check) = bare else { panic!("{what}: {bare:?}") };
                         assert_eq!(rel_of(check), rel, "{what}");
-                        let Decision::Defer(check) = full else {
-                            panic!("{what}: {full:?}")
-                        };
+                        let Decision::Defer(check) = full else { panic!("{what}: {full:?}") };
                         assert_eq!(rel_of(check), rel, "{what}");
                     }
                     Cell::GrantThenLink(p, rel) => {
                         assert_eq!(bare, Decision::Deny(DenyReason::MissingGrant(p)), "{what}");
-                        let Decision::Defer(check) = full else {
-                            panic!("{what}: {full:?}")
-                        };
+                        let Decision::Defer(check) = full else { panic!("{what}: {full:?}") };
                         assert_eq!(rel_of(check), rel, "{what}");
                     }
                 }
@@ -2080,10 +1405,7 @@ mod tests {
             Action::ReviewDuplicates,
             Action::SearchGuardians,
         ] {
-            assert!(
-                in_matrix.contains(&action),
-                "{action:?} has no row in the matrix"
-            );
+            assert!(in_matrix.contains(&action), "{action:?} has no row in the matrix");
         }
     }
 
@@ -2104,36 +1426,17 @@ mod tests {
 
     #[test]
     fn a_relationship_row_allows_exactly_the_related_student() {
-        let linked = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
-        let unrelated = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: Uuid::from_u128(101),
-        };
+        let linked = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        let unrelated = Resource::Student { school_id: SCHOOL_A, student_id: Uuid::from_u128(101) };
         let decide = |role: Role, grants: &[Permission], action: Action, r: &Resource| {
             block_on(can_with(&member(role, grants), action, r, &Reach, today()))
         };
         let contact = [Permission::ContactVisibility];
         // A teacher with contact_visibility and reach sees the contact; without reach, nothing.
-        assert!(
-            decide(
-                Role::Teacher,
-                &contact,
-                Action::ViewGuardianContact,
-                &linked
-            )
-            .is_allowed()
-        );
+        assert!(decide(Role::Teacher, &contact, Action::ViewGuardianContact, &linked).is_allowed());
         assert!(decide(Role::Teacher, &contact, Action::CallGuardian, &linked).is_allowed());
         assert_eq!(
-            decide(
-                Role::Teacher,
-                &contact,
-                Action::ViewGuardianContact,
-                &unrelated
-            ),
+            decide(Role::Teacher, &contact, Action::ViewGuardianContact, &unrelated),
             Decision::Deny(DenyReason::NoRelationship)
         );
         // Reach without the grant shows names but no contact.
@@ -2143,95 +1446,32 @@ mod tests {
             Decision::Deny(DenyReason::MissingGrant(Permission::ContactVisibility))
         );
         // A teacher never sees date of birth or sex, even in reach.
-        assert!(
-            !decide(
-                Role::Teacher,
-                &Permission::ALL,
-                Action::ViewStudentBirthSex,
-                &linked
-            )
-            .is_allowed()
-        );
+        assert!(!decide(Role::Teacher, &Permission::ALL, Action::ViewStudentBirthSex, &linked).is_allowed());
         // A guardian: the linked child only, and never the contact or the flags.
         assert!(decide(Role::Guardian, &[], Action::ViewStudentBirthSex, &linked).is_allowed());
-        assert_eq!(
-            decide(Role::Guardian, &[], Action::ViewStudentIdentity, &unrelated),
-            Decision::Deny(DenyReason::NoRelationship)
-        );
-        assert!(
-            !decide(
-                Role::Guardian,
-                &Permission::ALL,
-                Action::ViewGuardianContact,
-                &linked
-            )
-            .is_allowed()
-        );
-        assert!(
-            !decide(
-                Role::Guardian,
-                &Permission::ALL,
-                Action::ViewLinkFlags,
-                &linked
-            )
-            .is_allowed()
-        );
+        assert_eq!(decide(Role::Guardian, &[], Action::ViewStudentIdentity, &unrelated), Decision::Deny(DenyReason::NoRelationship));
+        assert!(!decide(Role::Guardian, &Permission::ALL, Action::ViewGuardianContact, &linked).is_allowed());
+        assert!(!decide(Role::Guardian, &Permission::ALL, Action::ViewLinkFlags, &linked).is_allowed());
         // A student: their own record only, and no guardian names.
         assert!(decide(Role::Student, &[], Action::ViewStudentIdentity, &linked).is_allowed());
-        assert_eq!(
-            decide(Role::Student, &[], Action::ViewStudentIdentity, &unrelated),
-            Decision::Deny(DenyReason::NoRelationship)
-        );
+        assert_eq!(decide(Role::Student, &[], Action::ViewStudentIdentity, &unrelated), Decision::Deny(DenyReason::NoRelationship));
         assert!(!decide(Role::Student, &[], Action::ViewGuardianNames, &linked).is_allowed());
         // The finance officer needs tuition for the identity and the payer flags, never for birth or sex.
-        assert!(
-            decide(
-                Role::FinanceOfficer,
-                &[Permission::Tuition],
-                Action::ViewLinkFlags,
-                &linked
-            )
-            .is_allowed()
-        );
-        assert!(
-            !decide(
-                Role::FinanceOfficer,
-                &[],
-                Action::ViewStudentIdentity,
-                &linked
-            )
-            .is_allowed()
-        );
-        assert!(
-            !decide(
-                Role::FinanceOfficer,
-                &Permission::ALL,
-                Action::ViewStudentBirthSex,
-                &linked
-            )
-            .is_allowed()
-        );
+        assert!(decide(Role::FinanceOfficer, &[Permission::Tuition], Action::ViewLinkFlags, &linked).is_allowed());
+        assert!(!decide(Role::FinanceOfficer, &[], Action::ViewStudentIdentity, &linked).is_allowed());
+        assert!(!decide(Role::FinanceOfficer, &Permission::ALL, Action::ViewStudentBirthSex, &linked).is_allowed());
     }
 
     #[test]
     fn the_student_actions_are_closed_to_other_schools_and_to_operators() {
         let director = with_defaults(Role::Director);
-        let op = Actor::Operator(Operator {
-            support_grant_school: Some(SCHOOL_A),
-        });
+        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
         for (action, resource, _) in matrix() {
             let foreign = match resource {
                 Resource::School(_) => Resource::School(SCHOOL_B),
-                _ => Resource::Student {
-                    school_id: SCHOOL_B,
-                    student_id: CHILD,
-                },
+                _ => Resource::Student { school_id: SCHOOL_B, student_id: CHILD },
             };
-            assert_eq!(
-                can(&director, action, &foreign),
-                Decision::Deny(DenyReason::OtherSchool),
-                "{action:?}"
-            );
+            assert_eq!(can(&director, action, &foreign), Decision::Deny(DenyReason::OtherSchool), "{action:?}");
             // An operator under a support grant reads no 002 field and never writes.
             assert!(!allowed(&op, action, resource), "{action:?}");
         }
@@ -2241,16 +1481,8 @@ mod tests {
     fn the_default_director_and_the_default_administrator() {
         let director = with_defaults(Role::Director);
         let school = Resource::School(SCHOOL_A);
-        let student = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
-        for action in [
-            Action::WriteStudents,
-            Action::ChangeContactNumber,
-            Action::ImportStudents,
-            Action::ReviewDuplicates,
-        ] {
+        let student = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        for action in [Action::WriteStudents, Action::ChangeContactNumber, Action::ImportStudents, Action::ReviewDuplicates] {
             assert!(allowed(&director, action, school), "{action:?}");
         }
         assert!(allowed(&director, Action::CallGuardian, student));
@@ -2258,11 +1490,7 @@ mod tests {
         let administrator = with_defaults(Role::Administrator);
         assert!(allowed(&administrator, Action::WriteStudents, school));
         assert!(allowed(&administrator, Action::VerifyDeskIdentity, school));
-        assert!(!allowed(
-            &administrator,
-            Action::ChangeContactNumber,
-            school
-        ));
+        assert!(!allowed(&administrator, Action::ChangeContactNumber, school));
         assert!(!allowed(&administrator, Action::CallGuardian, student));
     }
 }
@@ -2308,14 +1536,8 @@ mod timetable_matrix {
     }
 
     /// Columns: director, administrator, finance officer, teacher, guardian, student.
-    const ROLES: [Role; 6] = [
-        Role::Director,
-        Role::Administrator,
-        Role::FinanceOfficer,
-        Role::Teacher,
-        Role::Guardian,
-        Role::Student,
-    ];
+    const ROLES: [Role; 6] =
+        [Role::Director, Role::Administrator, Role::FinanceOfficer, Role::Teacher, Role::Guardian, Role::Student];
 
     fn school() -> Resource {
         Resource::School(SCHOOL_A)
@@ -2325,10 +1547,7 @@ mod timetable_matrix {
     fn school_rows() -> Vec<(Action, [bool; 6])> {
         const OFFICE: [bool; 6] = [true, true, false, false, false, false];
         vec![
-            (
-                Action::ViewCalendar,
-                [true, true, false, true, false, false],
-            ),
+            (Action::ViewCalendar, [true, true, false, true, false, false]),
             (Action::ManageCalendar, OFFICE),
             (Action::ManageProgrammes, OFFICE),
             (Action::ManageRooms, OFFICE),
@@ -2345,10 +1564,7 @@ mod timetable_matrix {
             (Action::ManageGroups, OFFICE),
             (Action::ManageEnrolments, OFFICE),
             (Action::ViewSchedule, OFFICE),
-            (
-                Action::ViewOwnSchedule,
-                [false, false, false, true, false, false],
-            ),
+            (Action::ViewOwnSchedule, [false, false, false, true, false, false]),
         ]
     }
 
@@ -2362,11 +1578,7 @@ mod timetable_matrix {
                     if yes {
                         assert_eq!(decision, Decision::Allow, "{what}");
                     } else {
-                        assert_eq!(
-                            decision,
-                            Decision::Deny(DenyReason::RoleNotAllowed),
-                            "{what}"
-                        );
+                        assert_eq!(decision, Decision::Deny(DenyReason::RoleNotAllowed), "{what}");
                     }
                 }
             }
@@ -2375,112 +1587,45 @@ mod timetable_matrix {
 
     #[test]
     fn a_draft_is_for_the_office_only() {
-        for role in [
-            Role::Teacher,
-            Role::Student,
-            Role::Guardian,
-            Role::FinanceOfficer,
-        ] {
-            assert!(
-                !can(
-                    &member(role, &Permission::ALL),
-                    Action::ViewDraftTimetable,
-                    &school()
-                )
-                .is_allowed(),
-                "{role:?}"
-            );
+        for role in [Role::Teacher, Role::Student, Role::Guardian, Role::FinanceOfficer] {
+            assert!(!can(&member(role, &Permission::ALL), Action::ViewDraftTimetable, &school()).is_allowed(), "{role:?}");
         }
-        assert!(
-            can(
-                &member(Role::Administrator, &[]),
-                Action::ViewDraftTimetable,
-                &school()
-            )
-            .is_allowed()
-        );
+        assert!(can(&member(Role::Administrator, &[]), Action::ViewDraftTimetable, &school()).is_allowed());
     }
 
     #[test]
     fn the_office_needs_no_delegated_grant_to_run_the_timetable() {
         for (action, expected) in school_rows() {
             if expected[1] {
-                assert!(
-                    can(&member(Role::Administrator, &[]), action, &school()).is_allowed(),
-                    "{action:?}"
-                );
+                assert!(can(&member(Role::Administrator, &[]), action, &school()).is_allowed(), "{action:?}");
             }
         }
     }
 
     #[test]
     fn a_teacher_reads_only_their_own_staff_record() {
-        let own = Resource::Staff {
-            school_id: SCHOOL_A,
-            person_id: ME,
-        };
-        let colleague = Resource::Staff {
-            school_id: SCHOOL_A,
-            person_id: COLLEAGUE,
-        };
+        let own = Resource::Staff { school_id: SCHOOL_A, person_id: ME };
+        let colleague = Resource::Staff { school_id: SCHOOL_A, person_id: COLLEAGUE };
         let teacher = member(Role::Teacher, &[]);
-        assert_eq!(
-            can(&teacher, Action::ViewStaffRecord, &own),
-            Decision::Allow
-        );
-        assert_eq!(
-            can(&teacher, Action::ViewStaffRecord, &colleague),
-            Decision::Deny(DenyReason::RoleNotAllowed)
-        );
+        assert_eq!(can(&teacher, Action::ViewStaffRecord, &own), Decision::Allow);
+        assert_eq!(can(&teacher, Action::ViewStaffRecord, &colleague), Decision::Deny(DenyReason::RoleNotAllowed));
         let granted = member(Role::Teacher, &Permission::ALL);
         assert!(!can(&granted, Action::ViewStaffRecord, &colleague).is_allowed());
         assert!(!can(&granted, Action::ViewStaffDirectory, &school()).is_allowed());
         for role in [Role::Director, Role::Administrator] {
-            assert!(
-                can(&member(role, &[]), Action::ViewStaffRecord, &colleague).is_allowed(),
-                "{role:?}"
-            );
+            assert!(can(&member(role, &[]), Action::ViewStaffRecord, &colleague).is_allowed(), "{role:?}");
         }
         for role in [Role::Student, Role::Guardian] {
-            assert!(
-                !can(
-                    &member(role, &Permission::ALL),
-                    Action::ViewStaffRecord,
-                    &own
-                )
-                .is_allowed(),
-                "{role:?}"
-            );
-            assert!(
-                !can(
-                    &member(role, &Permission::ALL),
-                    Action::ViewStaffRecord,
-                    &colleague
-                )
-                .is_allowed(),
-                "{role:?}"
-            );
+            assert!(!can(&member(role, &Permission::ALL), Action::ViewStaffRecord, &own).is_allowed(), "{role:?}");
+            assert!(!can(&member(role, &Permission::ALL), Action::ViewStaffRecord, &colleague).is_allowed(), "{role:?}");
         }
-        assert!(
-            !can(
-                &member(Role::FinanceOfficer, &Permission::ALL),
-                Action::ViewStaffRecord,
-                &colleague
-            )
-            .is_allowed()
-        );
+        assert!(!can(&member(Role::FinanceOfficer, &Permission::ALL), Action::ViewStaffRecord, &colleague).is_allowed());
     }
 
     #[test]
     fn a_staff_phone_number_needs_contact_visibility_or_is_your_own() {
-        let own = Resource::Staff {
-            school_id: SCHOOL_A,
-            person_id: ME,
-        };
-        let colleague = Resource::Staff {
-            school_id: SCHOOL_A,
-            person_id: COLLEAGUE,
-        };
+        let own = Resource::Staff { school_id: SCHOOL_A, person_id: ME };
+        let colleague = Resource::Staff { school_id: SCHOOL_A, person_id: COLLEAGUE };
         for role in [Role::Director, Role::Administrator] {
             let bare = member(role, &[]);
             let granted = member(role, &[Permission::ContactVisibility]);
@@ -2489,45 +1634,14 @@ mod timetable_matrix {
                 Decision::Deny(DenyReason::MissingGrant(Permission::ContactVisibility)),
                 "{role:?}"
             );
-            assert_eq!(
-                can(&granted, Action::ViewStaffContact, &colleague),
-                Decision::Allow,
-                "{role:?}"
-            );
-            assert_eq!(
-                can(&bare, Action::ViewStaffContact, &own),
-                Decision::Allow,
-                "{role:?}"
-            );
+            assert_eq!(can(&granted, Action::ViewStaffContact, &colleague), Decision::Allow, "{role:?}");
+            assert_eq!(can(&bare, Action::ViewStaffContact, &own), Decision::Allow, "{role:?}");
         }
         assert!(can(&member(Role::Teacher, &[]), Action::ViewStaffContact, &own).is_allowed());
-        assert!(
-            !can(
-                &member(Role::Teacher, &Permission::ALL),
-                Action::ViewStaffContact,
-                &colleague
-            )
-            .is_allowed()
-        );
+        assert!(!can(&member(Role::Teacher, &Permission::ALL), Action::ViewStaffContact, &colleague).is_allowed());
         for role in [Role::Student, Role::Guardian] {
-            assert!(
-                !can(
-                    &member(role, &Permission::ALL),
-                    Action::ViewStaffContact,
-                    &own
-                )
-                .is_allowed(),
-                "{role:?}"
-            );
-            assert!(
-                !can(
-                    &member(role, &Permission::ALL),
-                    Action::ViewStaffContact,
-                    &colleague
-                )
-                .is_allowed(),
-                "{role:?}"
-            );
+            assert!(!can(&member(role, &Permission::ALL), Action::ViewStaffContact, &own).is_allowed(), "{role:?}");
+            assert!(!can(&member(role, &Permission::ALL), Action::ViewStaffContact, &colleague).is_allowed(), "{role:?}");
         }
     }
 
@@ -2548,121 +1662,52 @@ mod timetable_matrix {
 
     #[test]
     fn a_child_schedule_follows_the_family_link() {
-        let child = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: CHILD,
-        };
-        let other = Resource::Student {
-            school_id: SCHOOL_A,
-            student_id: Uuid::from_u128(101),
-        };
+        let child = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        let other = Resource::Student { school_id: SCHOOL_A, student_id: Uuid::from_u128(101) };
         let ask = |role: Role, resource: Resource| {
-            block_on(can_with(
-                &member(role, &[]),
-                Action::ViewChildSchedule,
-                &resource,
-                &Linked,
-                today(),
-            ))
+            block_on(can_with(&member(role, &[]), Action::ViewChildSchedule, &resource, &Linked, today()))
         };
         for role in [Role::Director, Role::Administrator] {
-            assert!(
-                ask(role, child).is_allowed() && ask(role, other).is_allowed(),
-                "{role:?}"
-            );
+            assert!(ask(role, child).is_allowed() && ask(role, other).is_allowed(), "{role:?}");
         }
         for role in [Role::Guardian, Role::Student] {
             assert!(ask(role, child).is_allowed(), "{role:?}");
-            assert_eq!(
-                ask(role, other),
-                Decision::Deny(DenyReason::NoRelationship),
-                "{role:?}"
-            );
+            assert_eq!(ask(role, other), Decision::Deny(DenyReason::NoRelationship), "{role:?}");
         }
         // Feature 019: a teacher reaches a pupil of a group they teach (Linked holds no such pupil).
+        assert_eq!(ask(Role::Teacher, child), Decision::Deny(DenyReason::NoRelationship));
+        assert_eq!(ask(Role::FinanceOfficer, child), Decision::Deny(DenyReason::RoleNotAllowed));
         assert_eq!(
-            ask(Role::Teacher, child),
-            Decision::Deny(DenyReason::NoRelationship)
-        );
-        assert_eq!(
-            ask(Role::FinanceOfficer, child),
-            Decision::Deny(DenyReason::RoleNotAllowed)
-        );
-        assert_eq!(
-            block_on(can_with(
-                &member(Role::Guardian, &[]),
-                Action::ViewChildSchedule,
-                &child,
-                &DenyAll,
-                today()
-            )),
+            block_on(can_with(&member(Role::Guardian, &[]), Action::ViewChildSchedule, &child, &DenyAll, today())),
             Decision::Deny(DenyReason::NoRelationship)
         );
     }
 
     #[test]
     fn a_group_week_is_the_assigned_teachers_and_the_offices() {
-        let group = Resource::Group {
-            school_id: SCHOOL_A,
-            group_id: GROUP,
-        };
-        let other = Resource::Group {
-            school_id: SCHOOL_A,
-            group_id: Uuid::from_u128(201),
-        };
+        let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
+        let other = Resource::Group { school_id: SCHOOL_A, group_id: Uuid::from_u128(201) };
         let ask = |role: Role, resource: Resource| {
-            block_on(can_with(
-                &member(role, &[]),
-                Action::ViewGroupSchedule,
-                &resource,
-                &Linked,
-                today(),
-            ))
+            block_on(can_with(&member(role, &[]), Action::ViewGroupSchedule, &resource, &Linked, today()))
         };
         assert!(ask(Role::Teacher, group).is_allowed());
-        assert_eq!(
-            ask(Role::Teacher, other),
-            Decision::Deny(DenyReason::NoRelationship)
-        );
-        assert!(
-            ask(Role::Director, other).is_allowed() && ask(Role::Administrator, other).is_allowed()
-        );
+        assert_eq!(ask(Role::Teacher, other), Decision::Deny(DenyReason::NoRelationship));
+        assert!(ask(Role::Director, other).is_allowed() && ask(Role::Administrator, other).is_allowed());
         for role in [Role::Guardian, Role::Student, Role::FinanceOfficer] {
-            assert_eq!(
-                ask(role, group),
-                Decision::Deny(DenyReason::RoleNotAllowed),
-                "{role:?}"
-            );
+            assert_eq!(ask(role, group), Decision::Deny(DenyReason::RoleNotAllowed), "{role:?}");
         }
     }
 
     #[test]
     fn a_roster_is_the_assigned_teachers_and_the_offices() {
-        let group = Resource::Group {
-            school_id: SCHOOL_A,
-            group_id: GROUP,
-        };
-        let other = Resource::Group {
-            school_id: SCHOOL_A,
-            group_id: Uuid::from_u128(201),
-        };
+        let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
+        let other = Resource::Group { school_id: SCHOOL_A, group_id: Uuid::from_u128(201) };
         let ask = |role: Role, resource: Resource| {
-            block_on(can_with(
-                &member(role, &[]),
-                Action::ViewRoster,
-                &resource,
-                &Linked,
-                today(),
-            ))
+            block_on(can_with(&member(role, &[]), Action::ViewRoster, &resource, &Linked, today()))
         };
         assert!(ask(Role::Teacher, group).is_allowed());
-        assert_eq!(
-            ask(Role::Teacher, other),
-            Decision::Deny(DenyReason::NoRelationship)
-        );
-        assert!(
-            ask(Role::Director, other).is_allowed() && ask(Role::Administrator, other).is_allowed()
-        );
+        assert_eq!(ask(Role::Teacher, other), Decision::Deny(DenyReason::NoRelationship));
+        assert!(ask(Role::Director, other).is_allowed() && ask(Role::Administrator, other).is_allowed());
         for role in [Role::Guardian, Role::Student, Role::FinanceOfficer] {
             assert!(!ask(role, group).is_allowed(), "{role:?}");
         }
@@ -2674,95 +1719,36 @@ mod timetable_matrix {
         let salary_only = [Permission::SalaryVisibility];
         for (action, expected) in school_rows() {
             for (role, yes) in ROLES.into_iter().zip(expected) {
-                assert_eq!(
-                    can(&member(role, &salary_only), action, &school()).is_allowed(),
-                    yes,
-                    "{action:?} {role:?}"
-                );
+                assert_eq!(can(&member(role, &salary_only), action, &school()).is_allowed(), yes, "{action:?} {role:?}");
             }
         }
-        let colleague = Resource::Staff {
-            school_id: SCHOOL_A,
-            person_id: COLLEAGUE,
-        };
-        assert!(
-            !can(
-                &member(Role::Administrator, &salary_only),
-                Action::ViewStaffContact,
-                &colleague
-            )
-            .is_allowed()
-        );
+        let colleague = Resource::Staff { school_id: SCHOOL_A, person_id: COLLEAGUE };
+        assert!(!can(&member(Role::Administrator, &salary_only), Action::ViewStaffContact, &colleague).is_allowed());
     }
 
     #[test]
     fn the_003_actions_are_closed_to_other_schools_and_to_operators() {
         let director = member(Role::Director, &Permission::ALL);
-        let op = Actor::Operator(Operator {
-            support_grant_school: Some(SCHOOL_A),
-        });
+        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
         for (action, _) in school_rows() {
-            assert_eq!(
-                can(&director, action, &Resource::School(SCHOOL_B)),
-                Decision::Deny(DenyReason::OtherSchool),
-                "{action:?}"
-            );
-            assert!(
-                !can(&op, action, &school()).is_allowed(),
-                "{action:?}: an operator reads no timetable record"
-            );
+            assert_eq!(can(&director, action, &Resource::School(SCHOOL_B)), Decision::Deny(DenyReason::OtherSchool), "{action:?}");
+            assert!(!can(&op, action, &school()).is_allowed(), "{action:?}: an operator reads no timetable record");
         }
-        let foreign_staff = Resource::Staff {
-            school_id: SCHOOL_B,
-            person_id: ME,
-        };
+        let foreign_staff = Resource::Staff { school_id: SCHOOL_B, person_id: ME };
         for action in [Action::ViewStaffRecord, Action::ViewStaffContact] {
-            assert_eq!(
-                can(&director, action, &foreign_staff),
-                Decision::Deny(DenyReason::OtherSchool),
-                "{action:?}"
-            );
-            assert!(
-                !can(
-                    &op,
-                    action,
-                    &Resource::Staff {
-                        school_id: SCHOOL_A,
-                        person_id: ME
-                    }
-                )
-                .is_allowed(),
-                "{action:?}"
-            );
+            assert_eq!(can(&director, action, &foreign_staff), Decision::Deny(DenyReason::OtherSchool), "{action:?}");
+            assert!(!can(&op, action, &Resource::Staff { school_id: SCHOOL_A, person_id: ME }).is_allowed(), "{action:?}");
         }
-        let foreign_child = Resource::Student {
-            school_id: SCHOOL_B,
-            student_id: CHILD,
-        };
-        assert_eq!(
-            can(&director, Action::ViewChildSchedule, &foreign_child),
-            Decision::Deny(DenyReason::OtherSchool)
-        );
+        let foreign_child = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };
+        assert_eq!(can(&director, Action::ViewChildSchedule, &foreign_child), Decision::Deny(DenyReason::OtherSchool));
     }
 
     #[test]
     fn a_mismatched_resource_is_denied() {
         let director = member(Role::Director, &Permission::ALL);
-        let staff = Resource::Staff {
-            school_id: SCHOOL_A,
-            person_id: ME,
-        };
-        assert_eq!(
-            can(&director, Action::ManageTimetable, &staff),
-            Decision::Deny(DenyReason::WrongResource)
-        );
-        assert_eq!(
-            can(&director, Action::ViewStaffRecord, &school()),
-            Decision::Deny(DenyReason::WrongResource)
-        );
-        assert_eq!(
-            can(&director, Action::ViewChildSchedule, &school()),
-            Decision::Deny(DenyReason::WrongResource)
-        );
+        let staff = Resource::Staff { school_id: SCHOOL_A, person_id: ME };
+        assert_eq!(can(&director, Action::ManageTimetable, &staff), Decision::Deny(DenyReason::WrongResource));
+        assert_eq!(can(&director, Action::ViewStaffRecord, &school()), Decision::Deny(DenyReason::WrongResource));
+        assert_eq!(can(&director, Action::ViewChildSchedule, &school()), Decision::Deny(DenyReason::WrongResource));
     }
 }

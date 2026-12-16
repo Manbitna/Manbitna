@@ -86,9 +86,9 @@ use domain::{Permission, Role, default_permissions};
 use serde_json::{Value, json};
 use tokio_postgres::error::SqlState;
 
-use crate::Error;
 use crate::audit::{AuditEvent, audit_many};
 use crate::context::Request;
+use crate::Error;
 
 /// Why an invitation could not be made, revoked or resent. The first four are answers a person can
 /// act on; `Db` is a failure.
@@ -112,9 +112,7 @@ impl std::fmt::Display for InviteError {
         match self {
             InviteError::NoEmail => f.write_str("the person has no email address"),
             InviteError::MembershipExists => f.write_str("the person already holds this role"),
-            InviteError::InvalidWindow => {
-                f.write_str("the membership window ends before it starts")
-            }
+            InviteError::InvalidWindow => f.write_str("the membership window ends before it starts"),
             InviteError::NotFound => f.write_str("no such invitation or person"),
             InviteError::NotOpen => f.write_str("the invitation is not open"),
             InviteError::Db(e) => write!(f, "{e}"),
@@ -171,9 +169,7 @@ impl InvitationState {
         now: DateTime<Utc>,
     ) -> InvitationState {
         match effective_invitation_status(status, expires_at, now) {
-            InvitationStatus::Pending
-                if sent_at.is_none() && queued_until.is_some_and(|q| q > now) =>
-            {
+            InvitationStatus::Pending if sent_at.is_none() && queued_until.is_some_and(|q| q > now) => {
                 InvitationState::Queued
             }
             InvitationStatus::Pending => InvitationState::Pending,
@@ -215,8 +211,7 @@ fn record_of(row: &tokio_postgres::Row) -> std::result::Result<InvitationRecord,
         membership_id: row.try_get(1)?,
         person_id: row.try_get(2)?,
         email: row.try_get(3)?,
-        role: Role::parse(&role_text)
-            .ok_or_else(|| Error::Data(format!("unknown role `{role_text}`")))?,
+        role: Role::parse(&role_text).ok_or_else(|| Error::Data(format!("unknown role `{role_text}`")))?,
         state: InvitationState::of(status, expires_at, queued_until, sent_at, now),
         expires_at,
         queued_until,
@@ -226,10 +221,7 @@ fn record_of(row: &tokio_postgres::Row) -> std::result::Result<InvitationRecord,
 /// One invitation of the actor's school, or `None`.
 pub async fn get(tx: &impl GenericClient, invitation_id: Uuid) -> Result<Option<InvitationRecord>> {
     let rows = tx
-        .query_typed(
-            &format!("{RECORD_SELECT} WHERE i.id = $1"),
-            &[(&invitation_id, Type::UUID)],
-        )
+        .query_typed(&format!("{RECORD_SELECT} WHERE i.id = $1"), &[(&invitation_id, Type::UUID)])
         .await?;
     rows.first().map(record_of).transpose()
 }
@@ -323,15 +315,7 @@ pub async fn create(
             ],
         )
         .await?;
-    insert_invitation(
-        req,
-        new.invitation_id,
-        new.membership_id,
-        &email,
-        &new.token_hash,
-        new.expires_at,
-    )
-    .await?;
+    insert_invitation(req, new.invitation_id, new.membership_id, &email, &new.token_hash, new.expires_at).await?;
 
     // Grants: the role's defaults first, then the extra ones, each permission once.
     let mut permissions: Vec<(Permission, &str)> = default_permissions(new.role)
@@ -347,16 +331,8 @@ pub async fn create(
         AuditEvent::new("invitation.created", "invitation", new.invitation_id)
             .change("invitation.status", Value::Null, json!("pending"))
             .change("membership.role", Value::Null, json!(new.role.as_str()))
-            .change(
-                "membership.starts_on",
-                Value::Null,
-                json!(starts_on.to_string()),
-            )
-            .change(
-                "membership.ends_on",
-                Value::Null,
-                json!(new.ends_on.map(|d| d.to_string())),
-            ),
+            .change("membership.starts_on", Value::Null, json!(starts_on.to_string()))
+            .change("membership.ends_on", Value::Null, json!(new.ends_on.map(|d| d.to_string()))),
     ];
     for (permission, reason) in &permissions {
         let grant_id = new_grant(req, new.membership_id, *permission, reason).await?;
@@ -364,18 +340,12 @@ pub async fn create(
             AuditEvent::new("grant.created", "permission_grant", grant_id)
                 .reason(reason)
                 .change("permission", Value::Null, json!(permission.as_str()))
-                .change(
-                    "membership_id",
-                    Value::Null,
-                    json!(new.membership_id.to_string()),
-                ),
+                .change("membership_id", Value::Null, json!(new.membership_id.to_string())),
         );
     }
     audit_many(&req.tx, req, req.request_id, &events).await?;
 
-    get(&req.tx, new.invitation_id)
-        .await?
-        .ok_or(InviteError::NotFound)
+    get(&req.tx, new.invitation_id).await?.ok_or(InviteError::NotFound)
 }
 
 async fn insert_invitation(
@@ -405,12 +375,7 @@ async fn insert_invitation(
     Ok(())
 }
 
-async fn new_grant(
-    req: &Request<'_>,
-    membership_id: Uuid,
-    permission: Permission,
-    reason: &str,
-) -> Result<Uuid> {
+async fn new_grant(req: &Request<'_>, membership_id: Uuid, permission: Permission, reason: &str) -> Result<Uuid> {
     let rows = req
         .tx
         .query_typed(
@@ -501,9 +466,7 @@ pub async fn revoke(
         .reason(reason)
         .change("invitation.status", json!("pending"), json!("revoked"));
     audit_many(&req.tx, req, req.request_id, std::slice::from_ref(&event)).await?;
-    get(&req.tx, invitation_id)
-        .await?
-        .ok_or(InviteError::NotFound)
+    get(&req.tx, invitation_id).await?.ok_or(InviteError::NotFound)
 }
 
 /// A new link for the same pending membership (`invitation_id`'s), with a new token: the old
@@ -518,10 +481,8 @@ pub async fn resend(
     expires_at: DateTime<Utc>,
 ) -> std::result::Result<InvitationRecord, InviteError> {
     let locked = lock(req, invitation_id).await?;
-    if !matches!(
-        locked.status,
-        InvitationStatus::Pending | InvitationStatus::Expired
-    ) || locked.membership_status != "invited"
+    if !matches!(locked.status, InvitationStatus::Pending | InvitationStatus::Expired)
+        || locked.membership_status != "invited"
     {
         return Err(InviteError::NotOpen);
     }
@@ -544,28 +505,10 @@ pub async fn resend(
     if locked.status == InvitationStatus::Pending {
         mark_revoked(req, invitation_id).await?;
     }
-    insert_invitation(
-        req,
-        new_invitation_id,
-        locked.membership_id,
-        &email,
-        &token_hash,
-        expires_at,
-    )
-    .await?;
+    insert_invitation(req, new_invitation_id, locked.membership_id, &email, &token_hash, expires_at).await?;
     let event = AuditEvent::new("invitation.resent", "invitation", new_invitation_id)
-        .change(
-            "invitation.replaces",
-            Value::Null,
-            json!(invitation_id.to_string()),
-        )
-        .change(
-            "invitation.previous_status",
-            json!(locked.status.as_str()),
-            json!("revoked"),
-        );
+        .change("invitation.replaces", Value::Null, json!(invitation_id.to_string()))
+        .change("invitation.previous_status", json!(locked.status.as_str()), json!("revoked"));
     audit_many(&req.tx, req, req.request_id, std::slice::from_ref(&event)).await?;
-    get(&req.tx, new_invitation_id)
-        .await?
-        .ok_or(InviteError::NotFound)
+    get(&req.tx, new_invitation_id).await?.ok_or(InviteError::NotFound)
 }

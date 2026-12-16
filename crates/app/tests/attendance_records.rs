@@ -126,28 +126,16 @@ async fn teacher_roster_offline_window_is_bounded_and_cover_is_online_only_on_bo
         &[&session, &school, &group, &teacher],
     ).await.unwrap();
     let base = format!("/sessions/{session}/register");
-    let view: Value = serde_json::from_str(
-        &site
-            .request(Who::Amina, Method::GET, &base, None, false)
-            .await,
-    )
-    .unwrap();
-    let cutoff =
-        chrono::DateTime::parse_from_rfc3339(view["correction_window_ends_at"].as_str().unwrap())
-            .unwrap();
+    let view: Value = serde_json::from_str(&site.request(Who::Amina, Method::GET, &base, None, false).await).unwrap();
+    let cutoff = chrono::DateTime::parse_from_rfc3339(view["correction_window_ends_at"].as_str().unwrap()).unwrap();
 
     let origin = app::school_host::WebOrigin::production("https://manbitna.com", true).unwrap();
     let app = app::router_for_origin(app::Config::default(), &origin)
         .layer(axum::Extension(Db::new(TestSource(site.db.clone()))));
     let addresses = [("manbitna.com", "/s/sidr"), ("sidr.manbitna.com", "")];
     let get = |host, prefix, cookie| {
-        app.clone().oneshot(
-            Request::get(format!("https://{host}{prefix}/teacher{base}"))
-                .header(header::HOST, host)
-                .header(header::COOKIE, cookie)
-                .body(Body::empty())
-                .unwrap(),
-        )
+        app.clone().oneshot(Request::get(format!("https://{host}{prefix}/teacher{base}"))
+            .header(header::HOST, host).header(header::COOKIE, cookie).body(Body::empty()).unwrap())
     };
     let owner = &site.db.owner;
     let cookie_for = |who: Who| async move {
@@ -164,44 +152,26 @@ async fn teacher_roster_offline_window_is_bounded_and_cover_is_online_only_on_bo
     for (host, prefix) in addresses {
         let response = get(host, prefix, amina.clone()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(
-            response.headers()[header::CACHE_CONTROL],
-            "private, no-store"
-        );
-        let expiry: i64 = response.headers()["x-mb-register-offline-until"]
-            .to_str()
-            .unwrap()
-            .parse()
-            .unwrap();
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "private, no-store");
+        let expiry: i64 = response.headers()["x-mb-register-offline-until"].to_str().unwrap().parse().unwrap();
         assert_eq!(expiry, cutoff.timestamp_millis());
-        let issued: i64 = response.headers()["x-mb-register-offline-at"]
-            .to_str()
-            .unwrap()
-            .parse()
-            .unwrap();
+        let issued: i64 = response.headers()["x-mb-register-offline-at"].to_str().unwrap().parse().unwrap();
         assert!(issued < expiry);
         let html = response.into_body().collect().await.unwrap().to_bytes();
         let sync = format!("data-sync-url=\"{prefix}/teacher{base}/sync\"");
         assert!(String::from_utf8_lossy(&html).contains(&sync));
     }
 
-    let membership_end: chrono::DateTime<Utc> = owner
-        .query_one(
-            "UPDATE memberships SET ends_on = (now() AT TIME ZONE 'Africa/Algiers')::date + 1 \
+    let membership_end: chrono::DateTime<Utc> = owner.query_one(
+        "UPDATE memberships SET ends_on = (now() AT TIME ZONE 'Africa/Algiers')::date + 1 \
           WHERE id = $1 RETURNING ends_on::timestamp AT TIME ZONE 'Africa/Algiers'",
-            &[&Who::Amina.membership()],
-        )
-        .await
-        .unwrap()
-        .get(0);
+        &[&Who::Amina.membership()],
+    ).await.unwrap().get(0);
     assert!(membership_end < cutoff);
     for (host, prefix) in addresses {
         let response = get(host, prefix, amina.clone()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(
-            response.headers()["x-mb-register-offline-until"],
-            membership_end.timestamp_millis().to_string()
-        );
+        assert_eq!(response.headers()["x-mb-register-offline-until"], membership_end.timestamp_millis().to_string());
     }
 
     site.db.owner.execute(
@@ -214,15 +184,11 @@ async fn teacher_roster_offline_window_is_bounded_and_cover_is_online_only_on_bo
         "UPDATE teacher_absences SET status = 'confirmed', confirmed_at = now(), confirmed_by = $2 WHERE id = $1",
         &[&absence, &director],
     ).await.unwrap();
-    site.db
-        .owner
-        .execute(
-            "INSERT INTO cover_decisions (id, school_id, session_id, absence_id, kind, decided_by) \
+    site.db.owner.execute(
+        "INSERT INTO cover_decisions (id, school_id, session_id, absence_id, kind, decided_by) \
          VALUES ($1, $2, $3, $4, 'assigned', $5)",
-            &[&decision, &school, &session, &absence, &director],
-        )
-        .await
-        .unwrap();
+        &[&decision, &school, &session, &absence, &director],
+    ).await.unwrap();
     site.db.owner.execute(
         "INSERT INTO cover_assignments (id, school_id, decision_id, session_id, substitute_staff_id) \
          VALUES ($1, $2, $3, $4, $5)",
@@ -230,110 +196,46 @@ async fn teacher_roster_offline_window_is_bounded_and_cover_is_online_only_on_bo
     ).await.unwrap();
     for (host, prefix) in addresses {
         let response = get(host, prefix, khaled.clone()).await.unwrap();
-        assert_eq!(
-            response.status(),
-            StatusCode::OK,
-            "cover is still usable online"
-        );
-        assert!(
-            !response
-                .headers()
-                .contains_key("x-mb-register-offline-until")
-        );
-        let index = app
-            .clone()
-            .oneshot(
-                Request::get(format!("https://{host}{prefix}/teacher/registers"))
-                    .header(header::HOST, host)
-                    .header(header::COOKIE, &khaled)
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "cover is still usable online");
+        assert!(!response.headers().contains_key("x-mb-register-offline-until"));
+        let index = app.clone().oneshot(Request::get(format!("https://{host}{prefix}/teacher/registers"))
+            .header(header::HOST, host).header(header::COOKIE, &khaled)
+            .body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(index.status(), StatusCode::OK);
         assert!(!index.headers().contains_key("x-mb-register-offline-until"));
     }
 
-    let view: Value = serde_json::from_str(
-        &site
-            .request(Who::Morning, Method::GET, &base, None, false)
-            .await,
-    )
-    .unwrap();
+    let view: Value = serde_json::from_str(&site.request(Who::Morning, Method::GET, &base, None, false).await).unwrap();
     assert_eq!(view["teacher_of_record"]["source"], "cover");
-    let pupils: Vec<_> = view["roster"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|p| &p["student_id"])
-        .collect();
+    let pupils: Vec<_> = view["roster"].as_array().unwrap().iter().map(|p| &p["student_id"]).collect();
     let now = Utc::now().to_rfc3339();
-    let ops: Vec<_> = pupils
-        .iter()
-        .map(|id| {
-            json!({
-                "op_id": new_id(), "student_id": id, "mark": "present", "marked_at": now
-            })
-        })
-        .collect();
-    site.request(
-        Who::Morning,
-        Method::POST,
-        &format!("{base}/sync"),
-        Some(json!({
-            "batch_id": new_id(), "ops": ops, "submit": {"submitted_at": now, "student_ids": pupils}
-        })),
-        false,
-    )
-    .await;
+    let ops: Vec<_> = pupils.iter().map(|id| json!({
+        "op_id": new_id(), "student_id": id, "mark": "present", "marked_at": now
+    })).collect();
+    site.request(Who::Morning, Method::POST, &format!("{base}/sync"), Some(json!({
+        "batch_id": new_id(), "ops": ops, "submit": {"submitted_at": now, "student_ids": pupils}
+    })), false).await;
     site.db.owner.execute(
         "UPDATE cover_assignments SET ended_at = now(), ended_by = $2, ended_cause = 'replaced' WHERE id = $1",
         &[&assignment, &director],
     ).await.unwrap();
     for (host, prefix) in addresses {
         let response = get(host, prefix, khaled.clone()).await.unwrap();
-        assert_eq!(
-            response.status(),
-            StatusCode::OK,
-            "the former submitter can still correct online"
-        );
-        assert!(
-            !response
-                .headers()
-                .contains_key("x-mb-register-offline-until")
-        );
+        assert_eq!(response.status(), StatusCode::OK, "the former submitter can still correct online");
+        assert!(!response.headers().contains_key("x-mb-register-offline-until"));
     }
 
     fn after_correction_window() -> u64 {
         u64::try_from((Utc::now() + chrono::Duration::days(10)).timestamp_millis()).unwrap()
     }
-    let expired = app::router_for_origin(
-        app::Config {
-            now_ms: after_correction_window,
-            ..app::Config::default()
-        },
-        &origin,
-    )
-    .layer(axum::Extension(Db::new(TestSource(site.db.clone()))));
+    let expired = app::router_for_origin(app::Config { now_ms: after_correction_window, ..app::Config::default() }, &origin)
+        .layer(axum::Extension(Db::new(TestSource(site.db.clone()))));
     for (host, prefix) in addresses {
-        let response = expired
-            .clone()
-            .oneshot(
-                Request::get(format!("https://{host}{prefix}/teacher{base}"))
-                    .header(header::HOST, host)
-                    .header(header::COOKIE, &khaled)
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        let response = expired.clone().oneshot(Request::get(format!("https://{host}{prefix}/teacher{base}"))
+            .header(header::HOST, host).header(header::COOKIE, &khaled)
+            .body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
-        assert!(
-            !response
-                .headers()
-                .contains_key("x-mb-register-offline-until")
-        );
+        assert!(!response.headers().contains_key("x-mb-register-offline-until"));
     }
 }
 
@@ -369,9 +271,7 @@ async fn office_register_states_counts_submitter_and_corrections() {
     assert!(!pupils.is_empty());
     let untouched = site.page(session).await;
     assert!(untouched.contains("data-register-state=\"untouched\""));
-    assert!(
-        untouched.contains("dir=\"ltr\" data-testid=\"register-session-time\">08:00-09:00</bdi>")
-    );
+    assert!(untouched.contains("dir=\"ltr\" data-testid=\"register-session-time\">08:00-09:00</bdi>"));
     assert!(untouched.contains("data-provisional=\"true\""));
     assert!(untouched.contains("data-count=\"absent\" data-value=\"0\""));
     assert_eq!(

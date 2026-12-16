@@ -18,11 +18,7 @@ pub struct Goals {
 pub fn passages<'a>(lessons: impl Iterator<Item = &'a Lesson>, range: Range) -> (u32, u32) {
     let (mut new, mut revision) = (HashSet::new(), HashSet::new());
     for l in lessons.filter(|l| range.contains(l.taught_on)) {
-        let into = if l.kind == Kind::New {
-            &mut new
-        } else {
-            &mut revision
-        };
+        let into = if l.kind == Kind::New { &mut new } else { &mut revision };
         into.insert((l.passage.from, l.passage.to));
     }
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
@@ -39,13 +35,7 @@ pub enum Award {
 }
 
 impl Award {
-    pub const ALL: [Award; 5] = [
-        Award::Attendance,
-        Award::Juz,
-        Award::Revision,
-        Award::Flawless,
-        Award::Progress,
-    ];
+    pub const ALL: [Award; 5] = [Award::Attendance, Award::Juz, Award::Revision, Award::Flawless, Award::Progress];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -77,36 +67,25 @@ pub struct Record<'a> {
 /// The juz whose every passage is memorized or mastered by the lessons before `end`.
 fn known_juz(lessons: &[&Lesson], end: chrono::NaiveDate) -> Vec<u32> {
     let coverage = Coverage::new(lessons.iter().copied().filter(|l| l.taught_on < end));
-    (1..=30)
-        .filter(|n| juz(*n).is_some_and(|j| coverage.state(j) >= State::Memorized))
-        .collect()
+    (1..=30).filter(|n| juz(*n).is_some_and(|j| coverage.state(j) >= State::Memorized)).collect()
 }
 
 /// The awards earned in the period (FR-030).
 pub fn awards(r: &Record<'_>) -> Vec<Award> {
     let (new, revision) = passages(r.lessons.iter().copied(), r.range);
     let earned = |a: &Award| match a {
-        Award::Attendance => {
-            r.recorded_days > 0
-                && r.recorded_days.saturating_sub(r.missed_days) * 10 >= r.recorded_days * 9
-        }
+        Award::Attendance => r.recorded_days > 0 && r.recorded_days.saturating_sub(r.missed_days) * 10 >= r.recorded_days * 9,
         // A juz counts in the period that completed it.
         Award::Juz => {
             let before = known_juz(r.lessons, r.range.from);
-            known_juz(r.lessons, r.range.to)
-                .iter()
-                .any(|j| !before.contains(j))
+            known_juz(r.lessons, r.range.to).iter().any(|j| !before.contains(j))
         }
         Award::Revision => r.goals.revision > 0 && revision >= r.goals.revision,
-        Award::Flawless => r.lessons.iter().any(|l| {
-            r.range.contains(l.taught_on)
-                && l.mark.is_some_and(|m| m >= 18)
-                && l.errors == 0
-                && l.prompts == 0
-        }),
-        Award::Progress => r
-            .previous
-            .is_some_and(|p| new > passages(r.lessons.iter().copied(), p).0),
+        Award::Flawless => r
+            .lessons
+            .iter()
+            .any(|l| r.range.contains(l.taught_on) && l.mark.is_some_and(|m| m >= 18) && l.errors == 0 && l.prompts == 0),
+        Award::Progress => r.previous.is_some_and(|p| new > passages(r.lessons.iter().copied(), p).0),
     };
     Award::ALL.into_iter().filter(earned).collect()
 }
@@ -123,34 +102,13 @@ mod tests {
     }
 
     fn lesson(passage: Interval, on: NaiveDate, kind: Kind, mark: u32, errors: u32) -> Lesson {
-        Lesson {
-            passage,
-            taught_on: on,
-            kind,
-            mark: Some(mark),
-            errors,
-            prompts: 0,
-            target: 0,
-        }
+        Lesson { passage, taught_on: on, kind, mark: Some(mark), errors, prompts: 0, target: 0 }
     }
 
     fn december(lessons: &[&Lesson], recorded: u32, missed: u32, goals: Goals) -> Vec<Award> {
-        let range = Range {
-            from: day(12, 1),
-            to: day(12, 31),
-        };
-        let previous = Some(Range {
-            from: day(11, 1),
-            to: day(12, 1),
-        });
-        awards(&Record {
-            lessons,
-            range,
-            previous,
-            recorded_days: recorded,
-            missed_days: missed,
-            goals,
-        })
+        let range = Range { from: day(12, 1), to: day(12, 31) };
+        let previous = Some(Range { from: day(11, 1), to: day(12, 1) });
+        awards(&Record { lessons, range, previous, recorded_days: recorded, missed_days: missed, goals })
     }
 
     #[test]
@@ -164,35 +122,10 @@ mod tests {
         assert_eq!(december(&[], 10, 1, Goals::default()), [Award::Attendance]);
         assert_eq!(december(&[], 10, 2, Goals::default()), []);
         let revised = lesson(p(3), day(12, 2), Kind::Recent, 15, 0);
-        assert_eq!(
-            december(
-                &[&revised],
-                0,
-                0,
-                Goals {
-                    new: 0,
-                    revision: 1
-                }
-            ),
-            [Award::Revision]
-        );
-        assert_eq!(
-            december(
-                &[&revised],
-                0,
-                0,
-                Goals {
-                    new: 0,
-                    revision: 2
-                }
-            ),
-            []
-        );
+        assert_eq!(december(&[&revised], 0, 0, Goals { new: 0, revision: 1 }), [Award::Revision]);
+        assert_eq!(december(&[&revised], 0, 0, Goals { new: 0, revision: 2 }), []);
         let clean = lesson(p(4), day(12, 3), Kind::Recent, 18, 0);
-        assert_eq!(
-            december(&[&clean], 0, 0, Goals::default()),
-            [Award::Flawless]
-        );
+        assert_eq!(december(&[&clean], 0, 0, Goals::default()), [Award::Flawless]);
         let slip = lesson(p(4), day(12, 3), Kind::Recent, 20, 1);
         assert_eq!(december(&[&slip], 0, 0, Goals::default()), []);
         let new = lesson(p(5), day(12, 4), Kind::New, 15, 0);

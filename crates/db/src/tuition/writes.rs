@@ -10,9 +10,7 @@ use crate::audit::{AuditEvent, audit};
 use crate::context::Request;
 
 async fn record(req: &Request<'_>, event: AuditEvent) -> TuitionResult<()> {
-    audit(&req.tx, req, req.request_id, &event)
-        .await
-        .map_err(TuitionError::from)
+    audit(&req.tx, req, req.request_id, &event).await.map_err(TuitionError::from)
 }
 
 /// An instalment of a new charge.
@@ -51,14 +49,9 @@ pub async fn add_charge(req: &Request<'_>, charge: &NewCharge<'_>) -> TuitionRes
         "instalments": charge.instalments.iter().map(|i| json!({"amount": i.amount, "dueOn": i.due_on.to_string()})).collect::<Vec<_>>(),
         "sourceReference": charge.source_reference,
     });
-    let id: Uuid = req
-        .tx
-        .query_typed("SELECT app.tuition_add_charge($1)", &[(&body, Type::JSONB)])
-        .await?[0]
-        .get(0);
+    let id: Uuid = req.tx.query_typed("SELECT app.tuition_add_charge($1)", &[(&body, Type::JSONB)]).await?[0].get(0);
     let mut event = AuditEvent::new(actions::CHARGE_ADDED, "charge", id);
-    event.changes =
-        json!({"amount": [Value::Null, charge.amount], "kind": [Value::Null, charge.kind]});
+    event.changes = json!({"amount": [Value::Null, charge.amount], "kind": [Value::Null, charge.kind]});
     record(req, event).await?;
     Ok(id)
 }
@@ -97,13 +90,7 @@ impl Adjustment {
 /// Adjusts a charge (FR-004). `amount` is the reduction (positive) for discount, waiver and
 /// cancellation, and the signed change for a correction; it is stored signed (data-model.md
 /// `charge_adjustments.amount`).
-pub async fn adjust_charge(
-    req: &Request<'_>,
-    charge: Uuid,
-    kind: Adjustment,
-    amount: i64,
-    reason: &str,
-) -> TuitionResult<Uuid> {
+pub async fn adjust_charge(req: &Request<'_>, charge: Uuid, kind: Adjustment, amount: i64, reason: &str) -> TuitionResult<Uuid> {
     let stored = match kind {
         Adjustment::Correction => amount,
         _ => -amount,
@@ -115,12 +102,7 @@ pub async fn adjust_charge(
         .tx
         .query_typed(
             "SELECT app.tuition_adjust_charge($1, $2, $3, $4)",
-            &[
-                (&charge, Type::UUID),
-                (&kind.as_str(), Type::TEXT),
-                (&stored, Type::INT8),
-                (&reason, Type::TEXT),
-            ],
+            &[(&charge, Type::UUID), (&kind.as_str(), Type::TEXT), (&stored, Type::INT8), (&reason, Type::TEXT)],
         )
         .await?[0]
         .get(0);
@@ -138,11 +120,7 @@ pub struct Allocation {
 }
 
 fn allocations_json(list: &[Allocation]) -> Value {
-    Value::Array(
-        list.iter()
-            .map(|a| json!({"chargeId": a.charge_id, "amount": a.amount}))
-            .collect(),
-    )
+    Value::Array(list.iter().map(|a| json!({"chargeId": a.charge_id, "amount": a.amount})).collect())
 }
 
 /// A payment received at the desk (FR-006, FR-007).
@@ -170,14 +148,7 @@ pub async fn record_payment(req: &Request<'_>, payment: &NewPayment<'_>) -> Tuit
         "allocations": allocations_json(&payment.allocations),
         "replacesId": payment.replaces_id,
     });
-    let id: Uuid = req
-        .tx
-        .query_typed(
-            "SELECT app.tuition_record_payment($1)",
-            &[(&body, Type::JSONB)],
-        )
-        .await?[0]
-        .get(0);
+    let id: Uuid = req.tx.query_typed("SELECT app.tuition_record_payment($1)", &[(&body, Type::JSONB)]).await?[0].get(0);
     let mut event = AuditEvent::new(actions::PAYMENT_RECORDED, "payment", id);
     event.changes = json!({
         "amount": [Value::Null, payment.amount],
@@ -191,17 +162,10 @@ pub async fn record_payment(req: &Request<'_>, payment: &NewPayment<'_>) -> Tuit
 }
 
 /// Allocates part of a payment's unapplied credit (FR-007).
-pub async fn allocate(
-    req: &Request<'_>,
-    payment: Uuid,
-    allocations: &[Allocation],
-) -> TuitionResult<()> {
+pub async fn allocate(req: &Request<'_>, payment: Uuid, allocations: &[Allocation]) -> TuitionResult<()> {
     let body = allocations_json(allocations);
     req.tx
-        .query_typed(
-            "SELECT app.tuition_allocate($1, $2)",
-            &[(&payment, Type::UUID), (&body, Type::JSONB)],
-        )
+        .query_typed("SELECT app.tuition_allocate($1, $2)", &[(&payment, Type::UUID), (&body, Type::JSONB)])
         .await?;
     let mut event = AuditEvent::new(actions::PAYMENT_ALLOCATED, "payment", payment);
     event.changes = json!({"allocations": [Value::Null, body]});
@@ -209,17 +173,10 @@ pub async fn allocate(
 }
 
 /// Reverses a payment or a refund with a reason (FR-010) and returns the reversal's id.
-pub async fn reverse_payment(
-    req: &Request<'_>,
-    payment: Uuid,
-    reason: &str,
-) -> TuitionResult<Uuid> {
+pub async fn reverse_payment(req: &Request<'_>, payment: Uuid, reason: &str) -> TuitionResult<Uuid> {
     let id: Uuid = req
         .tx
-        .query_typed(
-            "SELECT app.tuition_reverse_payment($1, $2)",
-            &[(&payment, Type::UUID), (&reason, Type::TEXT)],
-        )
+        .query_typed("SELECT app.tuition_reverse_payment($1, $2)", &[(&payment, Type::UUID), (&reason, Type::TEXT)])
         .await?[0]
         .get(0);
     let mut event = AuditEvent::new(actions::PAYMENT_REVERSED, "payment", payment).reason(reason);
@@ -229,25 +186,12 @@ pub async fn reverse_payment(
 }
 
 /// Pays money back from the payer's credit, with a reason (FR-010). Returns the refund's id.
-pub async fn refund(
-    req: &Request<'_>,
-    payer: Uuid,
-    amount: i64,
-    method: &str,
-    reason: &str,
-    on: NaiveDate,
-) -> TuitionResult<Uuid> {
+pub async fn refund(req: &Request<'_>, payer: Uuid, amount: i64, method: &str, reason: &str, on: NaiveDate) -> TuitionResult<Uuid> {
     let id: Uuid = req
         .tx
         .query_typed(
             "SELECT app.tuition_refund($1, $2, $3, $4, $5)",
-            &[
-                (&payer, Type::UUID),
-                (&amount, Type::INT8),
-                (&method, Type::TEXT),
-                (&reason, Type::TEXT),
-                (&on, Type::DATE),
-            ],
+            &[(&payer, Type::UUID), (&amount, Type::INT8), (&method, Type::TEXT), (&reason, Type::TEXT), (&on, Type::DATE)],
         )
         .await?[0]
         .get(0);
@@ -258,27 +202,17 @@ pub async fn refund(
 }
 
 /// Posts a previewed month (FR-003) and returns how many charges were created.
-pub async fn post_charges(
-    req: &Request<'_>,
-    schedule: Uuid,
-    month: NaiveDate,
-    hash: &str,
-) -> TuitionResult<i32> {
+pub async fn post_charges(req: &Request<'_>, schedule: Uuid, month: NaiveDate, hash: &str) -> TuitionResult<i32> {
     let posted: i32 = req
         .tx
         .query_typed(
             "SELECT app.tuition_post_charges($1, $2, $3)",
-            &[
-                (&schedule, Type::UUID),
-                (&month, Type::DATE),
-                (&hash, Type::TEXT),
-            ],
+            &[(&schedule, Type::UUID), (&month, Type::DATE), (&hash, Type::TEXT)],
         )
         .await?[0]
         .get(0);
     let mut event = AuditEvent::new(actions::CHARGES_POSTED, "fee_schedule", schedule);
-    event.changes =
-        json!({"month": [Value::Null, month.to_string()], "posted": [Value::Null, posted]});
+    event.changes = json!({"month": [Value::Null, month.to_string()], "posted": [Value::Null, posted]});
     record(req, event).await?;
     Ok(posted)
 }
@@ -332,11 +266,7 @@ pub async fn archive_schedule(req: &Request<'_>, schedule: Uuid) -> TuitionResul
     if rows.is_empty() {
         return Err(TuitionError::NotFound);
     }
-    record(
-        req,
-        AuditEvent::new(actions::SCHEDULE_ARCHIVED, "fee_schedule", schedule),
-    )
-    .await
+    record(req, AuditEvent::new(actions::SCHEDULE_ARCHIVED, "fee_schedule", schedule)).await
 }
 
 /// Sets the approval limit (FR-004). Row-level security admits the director only: another role

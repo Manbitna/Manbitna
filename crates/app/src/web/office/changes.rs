@@ -76,19 +76,7 @@ struct Names {
 
 async fn load_names(req: &Request<'_>, today: chrono::NaiveDate) -> db::Result<Names> {
     let rooms = db::calendar::rooms::list(&req.tx, None, true).await?;
-    let staff = db::staff::directory::list(
-        &req.tx,
-        &db::staff::Query {
-            q: None,
-            kind: None,
-            directory: None,
-            active_on: None,
-            limit: 500,
-            offset: 0,
-        },
-        today,
-    )
-    .await?;
+    let staff = db::staff::directory::list(&req.tx, &db::staff::Query { q: None, kind: None, directory: None, active_on: None, limit: 500, offset: 0 }, today).await?;
     Ok(Names {
         rooms: rooms.into_iter().map(|r| (r.id, r.name)).collect(),
         staff: staff.into_iter().map(|s| (s.id, s.name())).collect(),
@@ -97,16 +85,8 @@ async fn load_names(req: &Request<'_>, today: chrono::NaiveDate) -> db::Result<N
 
 /// What a change asks for, in words.
 fn summary_of(c: &ChangeRow, tr: Translator, fmt: &SchoolFormat, names: &Names) -> String {
-    let room = |key: &str| {
-        c.after_uuid(key)
-            .and_then(|id| names.rooms.get(&id))
-            .cloned()
-    };
-    let teacher = |key: &str| {
-        c.after_uuid(key)
-            .and_then(|id| names.staff.get(&id))
-            .cloned()
-    };
+    let room = |key: &str| c.after_uuid(key).and_then(|id| names.rooms.get(&id)).cloned();
+    let teacher = |key: &str| c.after_uuid(key).and_then(|id| names.staff.get(&id)).cloned();
     let times = match (c.after_time("start_time"), c.after_time("end_time")) {
         (Some(s), Some(e)) => crate::schedule::span(fmt, s, e),
         _ => String::new(),
@@ -116,9 +96,7 @@ fn summary_of(c: &ChangeRow, tr: Translator, fmt: &SchoolFormat, names: &Names) 
             Some(r) => tr.t_args("changes-summary-room", &Args::new().str("room", r)),
             None => tr.t("changes-summary-room-none"),
         },
-        db::changes::Kind::Time => {
-            tr.t_args("changes-summary-time", &Args::new().str("time", times))
-        }
+        db::changes::Kind::Time => tr.t_args("changes-summary-time", &Args::new().str("time", times)),
         db::changes::Kind::Teacher => match teacher("teacher_id") {
             Some(t) => tr.t_args("changes-summary-teacher", &Args::new().str("name", t)),
             None => tr.t("changes-summary-teacher-none"),
@@ -129,25 +107,13 @@ fn summary_of(c: &ChangeRow, tr: Translator, fmt: &SchoolFormat, names: &Names) 
             "changes-summary-add",
             &Args::new()
                 .str("time", times)
-                .str(
-                    "room",
-                    room("room_id").unwrap_or_else(|| tr.t("schedule-no-room")),
-                )
-                .str(
-                    "name",
-                    teacher("teacher_id").unwrap_or_else(|| tr.t("schedule-no-teacher")),
-                ),
+                .str("room", room("room_id").unwrap_or_else(|| tr.t("schedule-no-room")))
+                .str("name", teacher("teacher_id").unwrap_or_else(|| tr.t("schedule-no-teacher"))),
         ),
     }
 }
 
-fn change_view(
-    c: &ChangeRow,
-    tr: Translator,
-    fmt: &SchoolFormat,
-    names: &Names,
-    root: &str,
-) -> ChangeView {
+fn change_view(c: &ChangeRow, tr: Translator, fmt: &SchoolFormat, names: &Names, root: &str) -> ChangeView {
     ChangeView {
         id: c.id.to_string(),
         label: match c.date {
@@ -155,10 +121,7 @@ fn change_view(
             None => c.group_label.clone(),
         },
         summary: summary_of(c, tr, fmt, names),
-        reason: tr.t_args(
-            "changes-reason-line",
-            &Args::new().str("reason", c.reason.clone()),
-        ),
+        reason: tr.t_args("changes-reason-line", &Args::new().str("reason", c.reason.clone())),
         kind: c.kind.as_str().to_string(),
         kind_label: tr.t(&format!("changes-kind-{}", c.kind.as_str())),
         discard_action: format!("{root}/changes/{}/discard", c.id),
@@ -191,12 +154,7 @@ struct ListPage {
     can_publish: bool,
 }
 
-async fn build_list(
-    req: &Request<'_>,
-    auth: &Auth,
-    notice: Option<String>,
-    problem: Option<String>,
-) -> Result<ListPage, Problem> {
+async fn build_list(req: &Request<'_>, auth: &Auth, notice: Option<String>, problem: Option<String>) -> Result<ListPage, Problem> {
     let actor = &req.actor;
     let title = crate::page::translator_for_actor(actor).t("changes-title");
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
@@ -205,40 +163,21 @@ async fn build_list(
     let today = db::timetable::today(req).await.map_err(internal)?;
     let names = load_names(req, today).await.map_err(internal)?;
     let root = office_root(actor);
-    let drafts = db::changes::drafts::list(&req.tx, Some("draft"), 200, 0)
-        .await
-        .map_err(internal)?;
-    let mut changes: Vec<ChangeView> = drafts
-        .iter()
-        .map(|c| change_view(c, tr, &fmt, &names, &root))
-        .collect();
+    let drafts = db::changes::drafts::list(&req.tx, Some("draft"), 200, 0).await.map_err(internal)?;
+    let mut changes: Vec<ChangeView> = drafts.iter().map(|c| change_view(c, tr, &fmt, &names, &root)).collect();
     changes.reverse();
-    let programmes = db::calendar::programmes::list(&req.tx, true)
-        .await
-        .map_err(internal)?;
-    let exception_rows = db::calendar::exceptions::list(&req.tx, Some("draft"), None, None)
-        .await
-        .map_err(internal)?;
+    let programmes = db::calendar::programmes::list(&req.tx, true).await.map_err(internal)?;
+    let exception_rows = db::calendar::exceptions::list(&req.tx, Some("draft"), None, None).await.map_err(internal)?;
     let exceptions: Vec<ExceptionDraftView> = exception_rows
         .iter()
         .map(|e| ExceptionDraftView {
             id: e.id.to_string(),
             label: e.label.clone(),
-            range: tr.t_args(
-                "calendar-range",
-                &Args::new()
-                    .str("from", fmt.date(e.starts_on))
-                    .str("to", fmt.date(inclusive_end(e.ends_on))),
-            ),
+            range: tr.t_args("calendar-range", &Args::new().str("from", fmt.date(e.starts_on)).str("to", fmt.date(inclusive_end(e.ends_on)))),
             kind: tr.t(&format!("calendar-kind-{}", e.kind)),
             programme: e
                 .programme_id
-                .and_then(|p| {
-                    programmes
-                        .iter()
-                        .find(|q| q.id == p)
-                        .map(|q| q.name.clone())
-                })
+                .and_then(|p| programmes.iter().find(|q| q.id == p).map(|q| q.name.clone()))
                 .unwrap_or_else(|| tr.t("calendar-all-programmes")),
             status_label: tr.t(&format!("calendar-status-{}", e.status)),
         })
@@ -264,11 +203,7 @@ async fn build_list(
     })
 }
 
-async fn list(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>,
-) -> Result<Response, Problem> {
+async fn list(auth: Auth, Extension(db): Extension<Db>, axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewDraftTimetable);
     let tr = crate::page::translator_for_actor(&req.actor);
     let notice = match query.get("notice").map(String::as_str) {
@@ -280,11 +215,7 @@ async fn list(
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
-async fn discard(
-    auth: Auth,
-    Path(params): Path<HashMap<String, String>>,
-    Extension(db): Extension<Db>,
-) -> Result<Response, Problem> {
+async fn discard(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageSessionChanges);
     let root = office_root(&req.actor);
@@ -337,24 +268,12 @@ pub struct PreviewItem {
 
 fn set_of(form: &Form) -> SetForm {
     SetForm {
-        session_change_ids: form
-            .all("session_change_ids")
-            .iter()
-            .map(|s| s.to_string())
-            .collect(),
-        calendar_exception_ids: form
-            .all("calendar_exception_ids")
-            .iter()
-            .map(|s| s.to_string())
-            .collect(),
+        session_change_ids: form.all("session_change_ids").iter().map(|s| s.to_string()).collect(),
+        calendar_exception_ids: form.all("calendar_exception_ids").iter().map(|s| s.to_string()).collect(),
     }
 }
 
-async fn preview(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    RawQuery(raw): RawQuery,
-) -> Result<Response, Problem> {
+async fn preview(auth: Auth, Extension(db): Extension<Db>, RawQuery(raw): RawQuery) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::PublishChanges);
     let actor = req.actor.clone();
     let tr = crate::page::translator_for_actor(&actor);
@@ -364,12 +283,8 @@ async fn preview(
     let set = set_of(&form);
     match changes::preview(&req, &set).await {
         Ok(applied) => {
-            let today = db::timetable::today(&req)
-                .await
-                .map_err(|e| auth.internal(e))?;
-            let names = load_names(&req, today)
-                .await
-                .map_err(|e| auth.internal(e))?;
+            let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
+            let names = load_names(&req, today).await.map_err(|e| auth.internal(e))?;
             let (tr, layout, shell) = chrome(&req, &auth, &tr.t("changes-preview-title")).await?;
             let count = |n: i64| fmt.digits(&n.to_string());
             let mut items: Vec<PreviewItem> = applied
@@ -377,23 +292,13 @@ async fn preview(
                 .iter()
                 .map(|c| {
                     let v = change_view(c, tr, &fmt, &names, &root);
-                    PreviewItem {
-                        label: v.label,
-                        summary: v.summary,
-                        reason: v.reason,
-                        kind_label: v.kind_label,
-                    }
+                    PreviewItem { label: v.label, summary: v.summary, reason: v.reason, kind_label: v.kind_label }
                 })
                 .collect();
             for e in &applied.exceptions {
                 items.push(PreviewItem {
                     label: e.label.clone(),
-                    summary: tr.t_args(
-                        "calendar-range",
-                        &Args::new()
-                            .str("from", fmt.date(e.starts_on))
-                            .str("to", fmt.date(inclusive_end(e.ends_on))),
-                    ),
+                    summary: tr.t_args("calendar-range", &Args::new().str("from", fmt.date(e.starts_on)).str("to", fmt.date(inclusive_end(e.ends_on)))),
                     reason: String::new(),
                     kind_label: tr.t(&format!("calendar-kind-{}", e.kind)),
                 });
@@ -409,44 +314,19 @@ async fn preview(
                 facts: vec![
                     Fact {
                         label: tr.t("changes-preview-period"),
-                        value: tr.t_args(
-                            "calendar-range",
-                            &Args::new()
-                                .str("from", fmt.date(applied.affected_from))
-                                .str("to", fmt.date(inclusive_end(applied.affected_to))),
-                        ),
+                        value: tr.t_args("calendar-range", &Args::new().str("from", fmt.date(applied.affected_from)).str("to", fmt.date(inclusive_end(applied.affected_to)))),
                         ltr: false,
                     },
-                    Fact {
-                        label: tr.t("timetable-preview-students"),
-                        value: count(applied.students),
-                        ltr: false,
-                    },
-                    Fact {
-                        label: tr.t("timetable-preview-guardians"),
-                        value: count(applied.guardians),
-                        ltr: false,
-                    },
+                    Fact { label: tr.t("timetable-preview-students"), value: count(applied.students), ltr: false },
+                    Fact { label: tr.t("timetable-preview-guardians"), value: count(applied.guardians), ltr: false },
                 ],
                 teachers: applied.teachers.iter().map(|t| t.name.clone()).collect(),
                 groups: applied.groups.iter().map(|g| g.name.clone()).collect(),
                 items,
                 sessions: vec![
-                    Fact {
-                        label: tr.t("changes-preview-updated"),
-                        value: count(applied.sessions.updated),
-                        ltr: false,
-                    },
-                    Fact {
-                        label: tr.t("changes-preview-cancelled"),
-                        value: count(applied.sessions.cancelled),
-                        ltr: false,
-                    },
-                    Fact {
-                        label: tr.t("changes-preview-created"),
-                        value: count(applied.sessions.created),
-                        ltr: false,
-                    },
+                    Fact { label: tr.t("changes-preview-updated"), value: count(applied.sessions.updated), ltr: false },
+                    Fact { label: tr.t("changes-preview-cancelled"), value: count(applied.sessions.cancelled), ltr: false },
+                    Fact { label: tr.t("changes-preview-created"), value: count(applied.sessions.created), ltr: false },
                 ],
                 publish_action: format!("{root}/changes/publish"),
                 session_change_ids: set.session_change_ids.clone(),
@@ -477,10 +357,7 @@ async fn publish(
     let form = Form::parse(&body);
     let set = set_of(&form);
     match changes::publish(req, queue.as_ref(), uuid_v7((config.now_ms)()), &set).await {
-        Ok(done) => Ok(see_other(&format!(
-            "{root}/publications/{}?notice=changes-published",
-            done.publication.id
-        ))),
+        Ok(done) => Ok(see_other(&format!("{root}/publications/{}?notice=changes-published", done.publication.id))),
         Err(failed) => {
             let s = shown(failed, tr, &auth)?;
             let req = auth.begin(&mut conn).await?;

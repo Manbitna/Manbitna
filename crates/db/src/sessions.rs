@@ -73,11 +73,7 @@ impl SessionState {
 }
 
 /// Reads a session, locking its row when `lock` (the writes of a publish do).
-pub async fn state(
-    tx: &impl GenericClient,
-    id: Uuid,
-    lock: bool,
-) -> crate::Result<Option<SessionState>> {
+pub async fn state(tx: &impl GenericClient, id: Uuid, lock: bool) -> crate::Result<Option<SessionState>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -111,16 +107,8 @@ pub async fn state(
 
 /// Cancels a session for `reason` (`session.cancelled`, with the note as the audit reason). Refuses a
 /// session that has register marks (`session_has_marks`) or is otherwise not editable (`session_not_editable`).
-pub async fn cancel(
-    req: &Request<'_>,
-    marks: &impl RegisterMarksPort,
-    session_id: Uuid,
-    reason: CancelReason,
-    note: Option<&str>,
-) -> Outcome<()> {
-    let before = state(&req.tx, session_id, true)
-        .await?
-        .ok_or(Refusal::NotFound)?;
+pub async fn cancel(req: &Request<'_>, marks: &impl RegisterMarksPort, session_id: Uuid, reason: CancelReason, note: Option<&str>) -> Outcome<()> {
+    let before = state(&req.tx, session_id, true).await?.ok_or(Refusal::NotFound)?;
     if matches!(before.status.as_str(), "scheduled" | "changed" | "taught") {
         match marks.has_marks(session_id).await {
             Ok(false) => {}
@@ -141,11 +129,7 @@ pub async fn cancel(
     let mut event = AuditEvent::new(actions::CANCELLED, "session", session_id)
         .change("status", json!(before.status), json!("cancelled"))
         .change("cancel_reason", json!(null), json!(reason_text))
-        .change(
-            "session_date",
-            json!(null),
-            json!(before.session_date.to_string()),
-        );
+        .change("session_date", json!(null), json!(before.session_date.to_string()));
     if let Some(note) = note {
         event = event.reason(note);
     }
@@ -157,14 +141,8 @@ pub async fn cancel(
 /// `expected` returns, to `changed` when a published change pinned a field and to `scheduled` otherwise.
 /// A holiday or closure cancel is lifted by withdrawing the exception, never here.
 pub async fn reinstate(req: &Request<'_>, session_id: Uuid, expected: CancelReason) -> Outcome<()> {
-    let before = state(&req.tx, session_id, true)
-        .await?
-        .ok_or(Refusal::NotFound)?;
-    if before.status != "cancelled"
-        || before.locked
-        || before.taught
-        || before.cancel_reason.as_deref() != Some(expected.as_str())
-    {
+    let before = state(&req.tx, session_id, true).await?.ok_or(Refusal::NotFound)?;
+    if before.status != "cancelled" || before.locked || before.taught || before.cancel_reason.as_deref() != Some(expected.as_str()) {
         return Err(Refusal::SessionNotEditable);
     }
     req.tx
@@ -201,36 +179,11 @@ mod tests {
             not_started: true,
         };
         assert!(base.editable());
-        assert!(
-            SessionState {
-                status: "changed".into(),
-                ..base.clone()
-            }
-            .editable()
-        );
+        assert!(SessionState { status: "changed".into(), ..base.clone() }.editable());
         for status in ["cancelled", "taught", "withdrawn"] {
-            assert!(
-                !SessionState {
-                    status: status.into(),
-                    ..base.clone()
-                }
-                .editable(),
-                "{status}"
-            );
+            assert!(!SessionState { status: status.into(), ..base.clone() }.editable(), "{status}");
         }
-        assert!(
-            !SessionState {
-                locked: true,
-                ..base.clone()
-            }
-            .editable()
-        );
-        assert!(
-            !SessionState {
-                taught: true,
-                ..base
-            }
-            .editable()
-        );
+        assert!(!SessionState { locked: true, ..base.clone() }.editable());
+        assert!(!SessionState { taught: true, ..base }.editable());
     }
 }

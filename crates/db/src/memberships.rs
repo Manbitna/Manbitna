@@ -10,9 +10,9 @@ use serde_json::json;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
-use crate::Error;
 use crate::audit::{AuditEvent, audit};
 use crate::context::Request;
+use crate::Error;
 
 /// The audit action of an ended role.
 pub const MEMBERSHIP_ENDED: &str = "membership.ended";
@@ -149,19 +149,10 @@ pub async fn end(
     let event = AuditEvent::new(MEMBERSHIP_ENDED, "membership", membership_id)
         .reason(reason)
         .change("status", json!("active"), json!("ended"))
-        .change(
-            "ends_on",
-            serde_json::Value::Null,
-            json!(ends_on.to_string()),
-        )
+        .change("ends_on", serde_json::Value::Null, json!(ends_on.to_string()))
         .change("role", json!(role), serde_json::Value::Null);
     audit(&req.tx, req, req.request_id, &event).await?;
-    Ok(EndedMembership {
-        membership_id,
-        person_id,
-        role,
-        ends_on,
-    })
+    Ok(EndedMembership { membership_id, person_id, role, ends_on })
 }
 
 /// Why a person's sessions could not be ended.

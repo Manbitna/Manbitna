@@ -88,13 +88,7 @@ pub async fn handle<T>(batch: MessageBatch<T>, env: Env) -> worker::Result<()> {
             Err(_) => {
                 match serde_wasm_bindgen::from_value::<EventsMessage>(message.body()) {
                     // Feature 004's events become inbox notices (005 FR-028).
-                    Ok(events) => match app::inbox::attendance::project(
-                        &db,
-                        &events,
-                        crate::runtime::now_ms(),
-                    )
-                    .await
-                    {
+                    Ok(events) => match app::inbox::attendance::project(&db, &events, crate::runtime::now_ms()).await {
                         Ok(next) if next.is_empty() => message.ack(),
                         Ok(next) if producer.send_inbox(&next).await.is_ok() => message.ack(),
                         _ => {

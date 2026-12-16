@@ -222,49 +222,33 @@ pub fn summary_json(
     out
 }
 
-async fn summary(
-    auth: Auth,
-    State(config): State<Config>,
-    Extension(db): Extension<Db>,
-) -> Result<Response, Problem> {
+async fn summary(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = req.actor.clone();
-    if !matches!(
-        actor.role,
-        Role::Director | Role::Administrator | Role::FinanceOfficer
-    ) {
+    if !matches!(actor.role, Role::Director | Role::Administrator | Role::FinanceOfficer) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let now = now_utc(&config);
     let today = school_today(&actor, now);
     let access = OfficeAccess::of(&actor);
     let data = if actor.role.is_office() {
-        db::homes::office(&req, today, now)
-            .await
-            .map_err(|e| auth.internal(e))?
+        db::homes::office(&req, today, now).await.map_err(|e| auth.internal(e))?
     } else {
         OfficeHome::default()
     };
     // 006 US5: the fee figures for whoever may view tuition, as on the web home.
     let fees = if may(&actor, Action::ViewTuition) {
         Some(Fees {
-            summary: reads::summary(&req.tx, actor.school.today)
-                .await
-                .map_err(|e| auth.internal(e))?,
-            recent: reads::recent_payments(&req.tx, 5)
-                .await
-                .map_err(|e| auth.internal(e))?,
+            summary: reads::summary(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?,
+            recent: reads::recent_payments(&req.tx, 5).await.map_err(|e| auth.internal(e))?,
         })
     } else {
         None
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     let fmt = SchoolFormat::new(&actor.school, crate::page::translator_for_actor(&actor));
-    Ok(reply(
-        StatusCode::OK,
-        &summary_json(&actor, &data, access, fees.as_ref(), today, now, &fmt),
-    ))
+    Ok(reply(StatusCode::OK, &summary_json(&actor, &data, access, fees.as_ref(), today, now, &fmt)))
 }
 
 /// openapi `SearchResults`.
@@ -309,20 +293,11 @@ pub fn search_json(actor: &Actor, q: &str, groups: &[crate::search::Group]) -> V
     json!({ "q": q, "minChars": crate::search::MIN_CHARS, "groups": groups })
 }
 
-async fn search(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    Query(query): Query<std::collections::HashMap<String, String>>,
-) -> Result<Response, Problem> {
-    let q: String = query
-        .get("q")
-        .map(|s| s.trim().chars().take(80).collect())
-        .unwrap_or_default();
+async fn search(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<std::collections::HashMap<String, String>>) -> Result<Response, Problem> {
+    let q: String = query.get("q").map(|s| s.trim().chars().take(80).collect()).unwrap_or_default();
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let groups = crate::search::run(&req, &q)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let groups = crate::search::run(&req, &q).await.map_err(|e| auth.internal(e))?;
     let actor = req.actor.clone();
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &search_json(&actor, &q, &groups)))
@@ -389,55 +364,20 @@ mod tests {
     fn busy() -> OfficeHome {
         OfficeHome {
             outstanding: 2,
-            oldest_outstanding: Some(RegisterRef {
-                session_id: Uuid::from_u128(7),
-                group: "A1".into(),
-                date: NaiveDate::from_ymd_opt(2026, 12, 8).unwrap(),
-                start: "09:00".into(),
-                end: "10:00".into(),
-            }),
+            oldest_outstanding: Some(RegisterRef { session_id: Uuid::from_u128(7), group: "A1".into(), date: NaiveDate::from_ymd_opt(2026, 12, 8).unwrap(), start: "09:00".into(), end: "10:00".into() }),
             applicants: 3,
             applicant_names: vec!["بلال".into()],
             applicants_unverified: 1,
             uncovered: 1,
-            first_uncovered: Some(SessionRef {
-                group: "B2".into(),
-                start: "14:00".into(),
-                end: "15:00".into(),
-            }),
-            reach: Some(NoticeReach {
-                notice_id: Uuid::from_u128(9),
-                published_at: Utc::now(),
-                archived: false,
-                body: Some("نص".into()),
-                families: 10,
-                opened: 4,
-            }),
-            contracts: vec![ContractEnd {
-                staff_id: Uuid::nil(),
-                name: "سمير".into(),
-                kind: "regular".into(),
-                ends_on: NaiveDate::from_ymd_opt(2027, 1, 5).unwrap(),
-            }],
+            first_uncovered: Some(SessionRef { group: "B2".into(), start: "14:00".into(), end: "15:00".into() }),
+            reach: Some(NoticeReach { notice_id: Uuid::from_u128(9), published_at: Utc::now(), archived: false, body: Some("نص".into()), families: 10, opened: 4 }),
+            contracts: vec![ContractEnd { staff_id: Uuid::nil(), name: "سمير".into(), kind: "regular".into(), ends_on: NaiveDate::from_ymd_opt(2027, 1, 5).unwrap() }],
             contracts_total: 1,
-            upcoming: vec![DaySession {
-                id: Uuid::from_u128(7),
-                start: "16:00".into(),
-                end: "17:00".into(),
-                group: "C3".into(),
-                room: None,
-                teacher: None,
-            }],
+            upcoming: vec![DaySession { id: Uuid::from_u128(7), start: "16:00".into(), end: "17:00".into(), group: "C3".into(), room: None, teacher: None }],
             upcoming_total: 1,
             day: vec![],
             day_total: 0,
-            groups: vec![GroupTile {
-                id: Uuid::from_u128(5),
-                label: "C3".into(),
-                teacher: None,
-                enrolled: 12,
-                capacity: Some(12),
-            }],
+            groups: vec![GroupTile { id: Uuid::from_u128(5), label: "C3".into(), teacher: None, enrolled: 12, capacity: Some(12) }],
             groups_total: 1,
             ..OfficeHome::default()
         }
@@ -446,15 +386,7 @@ mod tests {
     fn both(role: Role, home: &OfficeHome) -> (crate::homes::OfficeHomeView, Value) {
         let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
         let a = actor(role);
-        let access = OfficeAccess {
-            registers: true,
-            enrolment: true,
-            cover: true,
-            groups: true,
-            staff: true,
-            inbox: true,
-            timetable: true,
-        };
+        let access = OfficeAccess { registers: true, enrolment: true, cover: true, groups: true, staff: true, inbox: true, timetable: true };
         let fmt = SchoolFormat::new(&a.school, tr);
         let today = a.school.today;
         let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
@@ -463,60 +395,26 @@ mod tests {
     }
 
     fn ids(v: &Value, key: &str) -> Vec<String> {
-        v.as_array()
-            .unwrap()
-            .iter()
-            .map(|d| d[key].as_str().unwrap().to_string())
-            .collect()
+        v.as_array().unwrap().iter().map(|d| d[key].as_str().unwrap().to_string()).collect()
     }
 
     #[test]
     fn the_summary_lists_the_web_decisions_in_the_web_order() {
         // FR-045, FR-052: one builder decides rows, order, the filled action and the calm state.
-        for home in [
-            busy(),
-            OfficeHome::default(),
-            OfficeHome {
-                applicants: 1,
-                ..OfficeHome::default()
-            },
-        ] {
+        for home in [busy(), OfficeHome::default(), OfficeHome { applicants: 1, ..OfficeHome::default() }] {
             let (view, json) = both(Role::Director, &home);
-            let web: Vec<_> = view
-                .decisions
-                .iter()
-                .map(|d| (d.id.to_string(), d.primary))
-                .collect();
-            let api: Vec<_> = json["decisions"]["items"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|d| {
-                    (
-                        d["id"].as_str().unwrap().to_string(),
-                        d["primary"].as_bool().unwrap(),
-                    )
-                })
-                .collect();
+            let web: Vec<_> = view.decisions.iter().map(|d| (d.id.to_string(), d.primary)).collect();
+            let api: Vec<_> = json["decisions"]["items"].as_array().unwrap().iter().map(|d| (d["id"].as_str().unwrap().to_string(), d["primary"].as_bool().unwrap())).collect();
             assert_eq!(web, api);
-            assert_eq!(
-                json["decisions"]["calm"].as_bool().unwrap(),
-                !view.calm.is_empty()
-            );
+            assert_eq!(json["decisions"]["calm"].as_bool().unwrap(), !view.calm.is_empty());
             let web_info: Vec<_> = view.info.iter().map(|i| i.id.to_string()).collect();
             assert_eq!(web_info, ids(&json["info"], "id"));
         }
         let (_, json) = both(Role::Director, &busy());
-        assert_eq!(
-            ids(&json["decisions"]["items"], "id"),
-            ["uncovered", "registers", "enrolment"]
-        );
+        assert_eq!(ids(&json["decisions"]["items"], "id"), ["uncovered", "registers", "enrolment"]);
         assert_eq!(json["decisions"]["items"][0]["primary"], true);
         assert_eq!(json["decisions"]["items"][1]["primary"], false);
-        assert_eq!(
-            json["decisions"]["items"][1]["remindSessionId"],
-            json!(Uuid::from_u128(7))
-        );
+        assert_eq!(json["decisions"]["items"][1]["remindSessionId"], json!(Uuid::from_u128(7)));
         assert_eq!(json["info"][0]["unread"], 6);
         assert_eq!(json["groups"]["tiles"][0]["full"], true);
         assert_eq!(json["quickActions"][1]["variant"], "primary");
@@ -530,45 +428,13 @@ mod tests {
         let today = a.school.today;
         let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
         let fees = Fees {
-            summary: reads::Summary {
-                outstanding: 5,
-                overdue: 3,
-                overdue_charges: 2,
-                overdue_payers: 1,
-                collected_month: 9,
-            },
+            summary: reads::Summary { outstanding: 5, overdue: 3, overdue_charges: 2, overdue_payers: 1, collected_month: 9 },
             recent: Vec::new(),
         };
-        let json = summary_json(
-            &a,
-            &OfficeHome::default(),
-            OfficeAccess::default(),
-            Some(&fees),
-            today,
-            now,
-            &fmt,
-        );
-        let keys: std::collections::BTreeSet<_> = json
-            .as_object()
-            .unwrap()
-            .keys()
-            .map(String::as_str)
-            .collect();
-        let expected = [
-            "role",
-            "date",
-            "weekday",
-            "now",
-            "refreshSeconds",
-            "quickActions",
-            "fees",
-        ]
-        .into_iter()
-        .collect();
-        assert_eq!(
-            keys, expected,
-            "no decision, info, attendance, timeline, group or notice key: {json}"
-        );
+        let json = summary_json(&a, &OfficeHome::default(), OfficeAccess::default(), Some(&fees), today, now, &fmt);
+        let keys: std::collections::BTreeSet<_> = json.as_object().unwrap().keys().map(String::as_str).collect();
+        let expected = ["role", "date", "weekday", "now", "refreshSeconds", "quickActions", "fees"].into_iter().collect();
+        assert_eq!(keys, expected, "no decision, info, attendance, timeline, group or notice key: {json}");
         assert_eq!(json["fees"]["overdueCharges"], 2);
         assert_eq!(json["quickActions"], json!([]));
     }

@@ -27,10 +27,7 @@ pub fn generate_code() -> String {
 /// What a person typed in the code field: six digits, Arabic-Indic or Western, with spaces
 /// ignored. `None` when it is not a code (the page says so without asking the database).
 pub fn normalise_code(input: &str) -> Option<String> {
-    let folded: String = fold_digits(input)
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect();
+    let folded: String = fold_digits(input).chars().filter(|c| !c.is_whitespace()).collect();
     (folded.len() == CODE_LENGTH && folded.chars().all(|c| c.is_ascii_digit())).then_some(folded)
 }
 
@@ -124,8 +121,7 @@ mod tests {
             assert_eq!(code.len(), 6);
             assert!(code.chars().all(|c| c.is_ascii_digit()), "{code}");
         }
-        let distinct: std::collections::HashSet<String> =
-            (0..50).map(|_| generate_code()).collect();
+        let distinct: std::collections::HashSet<String> = (0..50).map(|_| generate_code()).collect();
         assert!(distinct.len() > 40);
     }
 
@@ -142,25 +138,10 @@ mod tests {
 
     #[test]
     fn addresses_are_trimmed_lower_cased_and_checked() {
-        assert_eq!(
-            normalise_email("  Amina@Example.TEST ").as_deref(),
-            Some("amina@example.test")
-        );
-        for bad in [
-            "",
-            "amina",
-            "@example.test",
-            "amina@",
-            "a@b",
-            "a b@example.test",
-            "a@@example.test",
-            "a@example.",
-        ] {
+        assert_eq!(normalise_email("  Amina@Example.TEST ").as_deref(), Some("amina@example.test"));
+        for bad in ["", "amina", "@example.test", "amina@", "a@b", "a b@example.test", "a@@example.test", "a@example."] {
             assert_eq!(normalise_email(bad), None, "{bad}");
         }
-        assert_eq!(
-            normalise_email(&format!("a@{}.test", "x".repeat(260))),
-            None
-        );
+        assert_eq!(normalise_email(&format!("a@{}.test", "x".repeat(260))), None);
     }
 }

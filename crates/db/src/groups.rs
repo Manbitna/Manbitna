@@ -133,25 +133,17 @@ fn classify(e: tokio_postgres::Error) -> Refusal {
     if let Some(db) = e.as_db_error() {
         let constraint = db.constraint().unwrap_or_default();
         match (db.code().code(), constraint) {
-            ("23505", "groups_label_active" | "groups_year_label_active") => {
-                return Refusal::DuplicateLabel;
-            }
+            ("23505", "groups_label_active" | "groups_year_label_active") => return Refusal::DuplicateLabel,
             ("23514", "groups_activity_period") => return Refusal::InvalidActivityPeriod,
             ("23514", "groups_programme_enabled") => return Refusal::ProgrammeDisabled,
             ("23514", "teaching_assignments_staff_active") => return Refusal::TeacherInactive,
             ("23P01", "teaching_assignments_no_overlap") => return Refusal::AssignmentOverlap,
             ("23P01", "group_enrolments_no_overlap") => return Refusal::EnrolmentOverlap,
-            ("23503", c) if c.contains("programme") => {
-                return Refusal::UnknownReference("programme_id");
-            }
-            ("23503", c) if c.contains("academic_year") => {
-                return Refusal::UnknownReference("academic_year_id");
-            }
+            ("23503", c) if c.contains("programme") => return Refusal::UnknownReference("programme_id"),
+            ("23503", c) if c.contains("academic_year") => return Refusal::UnknownReference("academic_year_id"),
             ("23503", c) if c.contains("term") => return Refusal::UnknownReference("term_id"),
             ("23503", c) if c.contains("staff") => return Refusal::UnknownReference("staff_id"),
-            ("23503", c) if c.contains("student") => {
-                return Refusal::UnknownReference("student_id");
-            }
+            ("23503", c) if c.contains("student") => return Refusal::UnknownReference("student_id"),
             ("23503", c) if c.contains("group") => return Refusal::UnknownReference("group_id"),
             _ => {}
         }
@@ -165,9 +157,7 @@ pub async fn today(req: &Request<'_>) -> Result<NaiveDate> {
 }
 
 fn name_of(ar: Option<String>, latin: Option<String>) -> String {
-    ar.filter(|n| !n.trim().is_empty())
-        .or(latin)
-        .unwrap_or_default()
+    ar.filter(|n| !n.trim().is_empty()).or(latin).unwrap_or_default()
 }
 
 fn date_json(d: Option<NaiveDate>) -> Value {
@@ -257,17 +247,8 @@ fn group_of(r: &tokio_postgres::Row) -> Result<GroupRow> {
 
 /// The groups of the school, by term (newest first), programme and label; `today` is the date the
 /// student counts are read for.
-pub async fn list(
-    tx: &impl GenericClient,
-    query: &GroupQuery,
-    today: NaiveDate,
-) -> Result<Vec<GroupRow>> {
-    let pattern = query
-        .q
-        .as_deref()
-        .map(str::trim)
-        .filter(|q| !q.is_empty())
-        .map(|q| format!("%{}%", q.replace(['%', '_'], "")));
+pub async fn list(tx: &impl GenericClient, query: &GroupQuery, today: NaiveDate) -> Result<Vec<GroupRow>> {
+    let pattern = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty()).map(|q| format!("%{}%", q.replace(['%', '_'], "")));
     let rows = tx
         .query_typed(
             &format!(
@@ -305,10 +286,7 @@ pub async fn list(
 /// One group of the school with its roster size on `today`.
 pub async fn get(tx: &impl GenericClient, id: Uuid, today: NaiveDate) -> Result<Option<GroupRow>> {
     let rows = tx
-        .query_typed(
-            &format!("SELECT {GROUP_COLUMNS} {GROUP_FROM} WHERE g.id = $2"),
-            &[(&today, Type::DATE), (&id, Type::UUID)],
-        )
+        .query_typed(&format!("SELECT {GROUP_COLUMNS} {GROUP_FROM} WHERE g.id = $2"), &[(&today, Type::DATE), (&id, Type::UUID)])
         .await?;
     rows.first().map(group_of).transpose()
 }
@@ -332,13 +310,7 @@ pub struct NewGroup {
 pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewGroup) -> Outcome<GroupRow> {
     // The programme's trigger answers "disabled" for a programme it cannot find; an id that is not one
     // of this school's is a reference error instead.
-    let programme = req
-        .tx
-        .query_typed(
-            "SELECT 1 FROM programmes WHERE id = $1",
-            &[(&new.programme_id, Type::UUID)],
-        )
-        .await?;
+    let programme = req.tx.query_typed("SELECT 1 FROM programmes WHERE id = $1", &[(&new.programme_id, Type::UUID)]).await?;
     if programme.is_empty() {
         return Err(Refusal::UnknownReference("programme_id"));
     }
@@ -361,31 +333,13 @@ pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewGroup) -> Outc
         )
         .await
         .map_err(classify)?;
-    let group = get(&req.tx, new.id, today)
-        .await?
-        .ok_or(Refusal::NotFound)?;
+    let group = get(&req.tx, new.id, today).await?.ok_or(Refusal::NotFound)?;
     let event = AuditEvent::new(actions::GROUP_CREATED, "group", new.id)
-        .change(
-            "programme_id",
-            Value::Null,
-            json!(new.programme_id.to_string()),
-        )
+        .change("programme_id", Value::Null, json!(new.programme_id.to_string()))
         .change("term_id", Value::Null, json!(new.term_id))
-        .change(
-            "academic_year_id",
-            Value::Null,
-            json!(group.academic_year_id),
-        )
-        .change(
-            "active_from",
-            Value::Null,
-            json!(group.active_from.to_string()),
-        )
-        .change(
-            "active_until",
-            Value::Null,
-            json!(group.active_until.to_string()),
-        )
+        .change("academic_year_id", Value::Null, json!(group.academic_year_id))
+        .change("active_from", Value::Null, json!(group.active_from.to_string()))
+        .change("active_until", Value::Null, json!(group.active_until.to_string()))
         .change("label", Value::Null, json!(new.label))
         .change("capacity", Value::Null, json!(new.capacity));
     audit(&req.tx, req, req.request_id, &event).await?;
@@ -401,12 +355,7 @@ pub struct GroupChange {
 
 /// Changes a group's label or capacity (`group.updated`). Nothing is written, and nothing audited,
 /// when nothing changes.
-pub async fn update(
-    req: &Request<'_>,
-    id: Uuid,
-    today: NaiveDate,
-    change: &GroupChange,
-) -> Outcome<GroupRow> {
+pub async fn update(req: &Request<'_>, id: Uuid, today: NaiveDate, change: &GroupChange) -> Outcome<GroupRow> {
     let old = get(&req.tx, id, today).await?.ok_or(Refusal::NotFound)?;
     let label = change.label.clone().unwrap_or_else(|| old.label.clone());
     let capacity = change.capacity.unwrap_or(old.capacity);
@@ -416,11 +365,7 @@ pub async fn update(
     req.tx
         .execute_typed(
             "UPDATE groups SET label = $2, capacity = $3 WHERE id = $1",
-            &[
-                (&id, Type::UUID),
-                (&label, Type::TEXT),
-                (&capacity, Type::INT4),
-            ],
+            &[(&id, Type::UUID), (&label, Type::TEXT), (&capacity, Type::INT4)],
         )
         .await
         .map_err(classify)?;
@@ -449,12 +394,7 @@ pub async fn sessions_in_use(tx: &impl GenericClient, id: Uuid, today: NaiveDate
 
 /// Archives a group (`group.archived`, with the reason). Refused with [`Refusal::GroupInUse`] while it
 /// has sessions on or after today that are not withdrawn. Archiving an archived group changes nothing.
-pub async fn archive(
-    req: &Request<'_>,
-    id: Uuid,
-    today: NaiveDate,
-    reason: &str,
-) -> Outcome<GroupRow> {
+pub async fn archive(req: &Request<'_>, id: Uuid, today: NaiveDate, reason: &str) -> Outcome<GroupRow> {
     let old = get(&req.tx, id, today).await?.ok_or(Refusal::NotFound)?;
     if old.archived {
         return Ok(old);
@@ -462,15 +402,8 @@ pub async fn archive(
     if sessions_in_use(&req.tx, id, today).await? > 0 {
         return Err(Refusal::GroupInUse);
     }
-    req.tx
-        .execute_typed(
-            "UPDATE groups SET archived_at = now() WHERE id = $1 AND archived_at IS NULL",
-            &[(&id, Type::UUID)],
-        )
-        .await?;
-    let event = AuditEvent::new(actions::GROUP_ARCHIVED, "group", id)
-        .reason(reason)
-        .change("archived", json!(false), json!(true));
+    req.tx.execute_typed("UPDATE groups SET archived_at = now() WHERE id = $1 AND archived_at IS NULL", &[(&id, Type::UUID)]).await?;
+    let event = AuditEvent::new(actions::GROUP_ARCHIVED, "group", id).reason(reason).change("archived", json!(false), json!(true));
     audit(&req.tx, req, req.request_id, &event).await?;
     get(&req.tx, id, today).await?.ok_or(Refusal::NotFound)
 }
@@ -498,10 +431,7 @@ fn assignment_of(r: &tokio_postgres::Row) -> Result<Assignment> {
 }
 
 /// The teaching assignments of a group, current and future first, then past ones.
-pub async fn assignments_of_group(
-    tx: &impl GenericClient,
-    group_id: Uuid,
-) -> Result<Vec<Assignment>> {
+pub async fn assignments_of_group(tx: &impl GenericClient, group_id: Uuid) -> Result<Vec<Assignment>> {
     let rows = tx
         .query_typed(
             &format!("{ASSIGNMENT_SELECT} WHERE a.group_id = $1 ORDER BY (a.ends_on IS NOT NULL), a.starts_on DESC, p.name_search, a.id"),
@@ -513,12 +443,7 @@ pub async fn assignments_of_group(
 
 /// One assignment.
 pub async fn assignment(tx: &impl GenericClient, id: Uuid) -> Result<Option<Assignment>> {
-    let rows = tx
-        .query_typed(
-            &format!("{ASSIGNMENT_SELECT} WHERE a.id = $1"),
-            &[(&id, Type::UUID)],
-        )
-        .await?;
+    let rows = tx.query_typed(&format!("{ASSIGNMENT_SELECT} WHERE a.id = $1"), &[(&id, Type::UUID)]).await?;
     rows.first().map(assignment_of).transpose()
 }
 
@@ -530,11 +455,7 @@ pub struct TeacherRef {
 }
 
 /// The teachers each of `group_ids` has on `on` (assignments current that day), by name.
-pub async fn teachers_on(
-    tx: &impl GenericClient,
-    group_ids: &[Uuid],
-    on: NaiveDate,
-) -> Result<HashMap<Uuid, Vec<TeacherRef>>> {
+pub async fn teachers_on(tx: &impl GenericClient, group_ids: &[Uuid], on: NaiveDate) -> Result<HashMap<Uuid, Vec<TeacherRef>>> {
     let mut map: HashMap<Uuid, Vec<TeacherRef>> = HashMap::new();
     if group_ids.is_empty() {
         return Ok(map);
@@ -550,10 +471,7 @@ pub async fn teachers_on(
         )
         .await?;
     for r in &rows {
-        map.entry(r.try_get(0)?).or_default().push(TeacherRef {
-            staff_id: r.try_get(1)?,
-            name: name_of(r.try_get(2)?, r.try_get(3)?),
-        });
+        map.entry(r.try_get(0)?).or_default().push(TeacherRef { staff_id: r.try_get(1)?, name: name_of(r.try_get(2)?, r.try_get(3)?) });
     }
     Ok(map)
 }
@@ -570,17 +488,10 @@ pub struct NewAssignment {
 /// Assigns a teacher to a group from a date (`teaching_assignment.created`). The staff stint must
 /// cover the start date and must still be active today for a past start (FR-008c).
 /// Assignments for the same teacher and group cannot overlap.
-pub async fn assign(
-    req: &Request<'_>,
-    today: NaiveDate,
-    new: &NewAssignment,
-) -> Outcome<Assignment> {
+pub async fn assign(req: &Request<'_>, today: NaiveDate, new: &NewAssignment) -> Outcome<Assignment> {
     let group = req
         .tx
-        .query_typed(
-            "SELECT archived_at IS NOT NULL FROM groups WHERE id = $1",
-            &[(&new.group_id, Type::UUID)],
-        )
+        .query_typed("SELECT archived_at IS NOT NULL FROM groups WHERE id = $1", &[(&new.group_id, Type::UUID)])
         .await?;
     match group.first() {
         None => return Err(Refusal::NotFound),
@@ -588,12 +499,8 @@ pub async fn assign(
         Some(_) => {}
     }
     // Lock the stint against concurrent ending. The insert trigger checks the effective start.
-    let staff = req
-        .tx
-        .query_typed(
-            "SELECT ends_on IS NULL OR ends_on > $2 FROM staff WHERE id = $1 FOR SHARE",
-            &[(&new.staff_id, Type::UUID), (&today, Type::DATE)],
-        )
+    let staff = req.tx
+        .query_typed("SELECT ends_on IS NULL OR ends_on > $2 FROM staff WHERE id = $1 FOR SHARE", &[(&new.staff_id, Type::UUID), (&today, Type::DATE)])
         .await?;
     let staff = staff.first().ok_or(Refusal::UnknownReference("staff_id"))?;
     if !staff.try_get::<_, bool>(0)? {
@@ -624,20 +531,11 @@ pub async fn assign(
 /// Ends a teaching assignment from `effective_on` (exclusive: the teacher no longer reaches the group
 /// that day), with a reason (`teaching_assignment.ended`). Today or later; not before the assignment
 /// starts; never later than an end already set. Reach follows at once: it is read against the date asked.
-pub async fn end_assignment(
-    req: &Request<'_>,
-    id: Uuid,
-    today: NaiveDate,
-    effective_on: NaiveDate,
-    reason: &str,
-) -> Outcome<Assignment> {
+pub async fn end_assignment(req: &Request<'_>, id: Uuid, today: NaiveDate, effective_on: NaiveDate, reason: &str) -> Outcome<Assignment> {
     check_effective_date(effective_on, today).map_err(|_| Refusal::EffectiveDateInPast)?;
     let rows = req
         .tx
-        .query_typed(
-            "SELECT starts_on, ends_on FROM teaching_assignments WHERE id = $1 FOR UPDATE",
-            &[(&id, Type::UUID)],
-        )
+        .query_typed("SELECT starts_on, ends_on FROM teaching_assignments WHERE id = $1 FOR UPDATE", &[(&id, Type::UUID)])
         .await?;
     let row = rows.first().ok_or(Refusal::NotFound)?;
     let (starts_on, current): (NaiveDate, Option<NaiveDate>) = (row.try_get(0)?, row.try_get(1)?);
@@ -650,20 +548,12 @@ pub async fn end_assignment(
     req.tx
         .execute_typed(
             "UPDATE teaching_assignments SET ends_on = $2, ended_reason = $3 WHERE id = $1",
-            &[
-                (&id, Type::UUID),
-                (&effective_on, Type::DATE),
-                (&reason, Type::TEXT),
-            ],
+            &[(&id, Type::UUID), (&effective_on, Type::DATE), (&reason, Type::TEXT)],
         )
         .await?;
     let event = AuditEvent::new(actions::ASSIGNMENT_ENDED, "teaching_assignment", id)
         .reason(reason)
-        .change(
-            "ends_on",
-            date_json(current),
-            json!(effective_on.to_string()),
-        );
+        .change("ends_on", date_json(current), json!(effective_on.to_string()));
     audit(&req.tx, req, req.request_id, &event).await?;
     assignment(&req.tx, id).await?.ok_or(Refusal::NotFound)
 }
@@ -721,23 +611,13 @@ fn enrolment_of(r: &tokio_postgres::Row) -> Result<EnrolmentRow> {
 
 /// One membership.
 pub async fn enrolment(tx: &impl GenericClient, id: Uuid) -> Result<Option<EnrolmentRow>> {
-    let rows = tx
-        .query_typed(
-            &format!("{ENROLMENT_SELECT} WHERE e.id = $1"),
-            &[(&id, Type::UUID)],
-        )
-        .await?;
+    let rows = tx.query_typed(&format!("{ENROLMENT_SELECT} WHERE e.id = $1"), &[(&id, Type::UUID)]).await?;
     rows.first().map(enrolment_of).transpose()
 }
 
 /// The memberships of a group, by student name. Without `include_ended`, only those that have not
 /// ended by `today`.
-pub async fn enrolments_of_group(
-    tx: &impl GenericClient,
-    group_id: Uuid,
-    include_ended: bool,
-    today: NaiveDate,
-) -> Result<Vec<EnrolmentRow>> {
+pub async fn enrolments_of_group(tx: &impl GenericClient, group_id: Uuid, include_ended: bool, today: NaiveDate) -> Result<Vec<EnrolmentRow>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -751,10 +631,7 @@ pub async fn enrolments_of_group(
 }
 
 /// A student's group history, newest first: what the Groups tab of the student record shows.
-pub async fn enrolments_for_student(
-    tx: &impl GenericClient,
-    student_id: Uuid,
-) -> Result<Vec<EnrolmentRow>> {
+pub async fn enrolments_for_student(tx: &impl GenericClient, student_id: Uuid) -> Result<Vec<EnrolmentRow>> {
     let rows = tx
         .query_typed(&format!("{ENROLMENT_SELECT} WHERE e.student_id = $1 ORDER BY e.starts_on DESC, g.label, e.id"), &[(&student_id, Type::UUID)])
         .await?;
@@ -770,11 +647,7 @@ pub struct RosterEntry {
 
 /// The roster of a group on `on`: the students whose membership covers that date and whose 002 status
 /// is `enrolled`, by name. Names only.
-pub async fn roster(
-    tx: &impl GenericClient,
-    group_id: Uuid,
-    on: NaiveDate,
-) -> Result<Vec<RosterEntry>> {
+pub async fn roster(tx: &impl GenericClient, group_id: Uuid, on: NaiveDate) -> Result<Vec<RosterEntry>> {
     let rows = tx
         .query_typed(
             "SELECT s.id, p.name_ar, p.name_latin FROM group_enrolments e \
@@ -785,22 +658,12 @@ pub async fn roster(
             &[(&group_id, Type::UUID), (&on, Type::DATE)],
         )
         .await?;
-    rows.iter()
-        .map(|r| {
-            Ok(RosterEntry {
-                student_id: r.try_get(0)?,
-                name: name_of(r.try_get(1)?, r.try_get(2)?),
-            })
-        })
-        .collect()
+    rows.iter().map(|r| Ok(RosterEntry { student_id: r.try_get(0)?, name: name_of(r.try_get(1)?, r.try_get(2)?) })).collect()
 }
 
 /// The roster size of a group on `on` (the capacity is counted on the start date).
 pub async fn roster_count(tx: &impl GenericClient, group_id: Uuid, on: NaiveDate) -> Result<i64> {
-    Ok(tx
-        .query_typed(ROSTER_COUNT, &[(&group_id, Type::UUID), (&on, Type::DATE)])
-        .await?[0]
-        .try_get(0)?)
+    Ok(tx.query_typed(ROSTER_COUNT, &[(&group_id, Type::UUID), (&on, Type::DATE)]).await?[0].try_get(0)?)
 }
 
 /// A membership to add. `capacity_override_reason` is what the person typed when asked to confirm an
@@ -817,52 +680,25 @@ pub struct NewEnrolment {
 /// Inserts a membership, locking the group first so two concurrent adds cannot both take the last
 /// place, then counting the roster on the start date and inserting in **one statement**. Returns
 /// whether the capacity was overridden.
-async fn insert_enrolment(
-    req: &Request<'_>,
-    new: &NewEnrolment,
-    transferred_from: Option<Uuid>,
-) -> Outcome<bool> {
+async fn insert_enrolment(req: &Request<'_>, new: &NewEnrolment, transferred_from: Option<Uuid>) -> Outcome<bool> {
     let group = req
         .tx
-        .query_typed(
-            "SELECT capacity, archived_at IS NOT NULL FROM groups WHERE id = $1 FOR UPDATE",
-            &[(&new.group_id, Type::UUID)],
-        )
+        .query_typed("SELECT capacity, archived_at IS NOT NULL FROM groups WHERE id = $1 FOR UPDATE", &[(&new.group_id, Type::UUID)])
         .await?;
-    let Some(group) = group.first() else {
-        return Err(Refusal::NotFound);
-    };
+    let Some(group) = group.first() else { return Err(Refusal::NotFound) };
     let capacity: Option<i32> = group.try_get(0)?;
     if group.try_get::<_, bool>(1)? {
         return Err(Refusal::GroupArchived);
     }
-    let student = req
-        .tx
-        .query_typed(
-            "SELECT status::text FROM students WHERE id = $1",
-            &[(&new.student_id, Type::UUID)],
-        )
-        .await?;
-    match student
-        .first()
-        .map(|r| r.try_get::<_, String>(0))
-        .transpose()?
-        .as_deref()
-    {
+    let student = req.tx.query_typed("SELECT status::text FROM students WHERE id = $1", &[(&new.student_id, Type::UUID)]).await?;
+    match student.first().map(|r| r.try_get::<_, String>(0)).transpose()?.as_deref() {
         None => return Err(Refusal::UnknownReference("student_id")),
         Some("withdrawn" | "graduated") => return Err(Refusal::StudentNotActive),
         Some(_) => {}
     }
     // A reason that was typed must be a valid one, even when the group has room (then it is dropped).
-    let typed = new
-        .capacity_override_reason
-        .as_deref()
-        .map(str::trim)
-        .filter(|r| !r.is_empty());
-    let typed = typed
-        .map(rules::reason)
-        .transpose()
-        .map_err(Refusal::Reason)?;
+    let typed = new.capacity_override_reason.as_deref().map(str::trim).filter(|r| !r.is_empty());
+    let typed = typed.map(rules::reason).transpose().map_err(Refusal::Reason)?;
 
     let rows = req
         .tx
@@ -892,10 +728,7 @@ async fn insert_enrolment(
     let Some(inserted) = rows.first() else {
         let count = roster_count(&req.tx, new.group_id, new.starts_on).await?;
         let capacity = capacity.unwrap_or(i32::MAX);
-        return Err(Refusal::CapacityExceeded(CapacityExceeded {
-            capacity,
-            count,
-        }));
+        return Err(Refusal::CapacityExceeded(CapacityExceeded { capacity, count }));
     };
     let stored: Option<String> = inserted.try_get(0)?;
     Ok(stored.is_some())
@@ -925,11 +758,7 @@ pub async fn add(req: &Request<'_>, today: NaiveDate, new: &NewEnrolment) -> Out
     let overridden = insert_enrolment(req, new, None).await?;
     let mut events = vec![created_event(new)];
     if overridden {
-        let reason = new
-            .capacity_override_reason
-            .as_deref()
-            .map(str::trim)
-            .unwrap_or_default();
+        let reason = new.capacity_override_reason.as_deref().map(str::trim).unwrap_or_default();
         events.push(override_event(new, reason));
     }
     audit_many(&req.tx, req, req.request_id, &events).await?;
@@ -939,21 +768,9 @@ pub async fn add(req: &Request<'_>, today: NaiveDate, new: &NewEnrolment) -> Out
 /// Ends a membership from `effective_on` (exclusive), with a reason (`group_enrolment.ended`). Today or
 /// later; not before the membership starts (end a membership that has not begun on its own start day);
 /// never later than an end already set. The roster of an earlier date is unchanged.
-pub async fn end(
-    req: &Request<'_>,
-    id: Uuid,
-    today: NaiveDate,
-    effective_on: NaiveDate,
-    reason: &str,
-) -> Outcome<EnrolmentRow> {
+pub async fn end(req: &Request<'_>, id: Uuid, today: NaiveDate, effective_on: NaiveDate, reason: &str) -> Outcome<EnrolmentRow> {
     check_effective_date(effective_on, today).map_err(|_| Refusal::EffectiveDateInPast)?;
-    let rows = req
-        .tx
-        .query_typed(
-            "SELECT starts_on, ends_on FROM group_enrolments WHERE id = $1 FOR UPDATE",
-            &[(&id, Type::UUID)],
-        )
-        .await?;
+    let rows = req.tx.query_typed("SELECT starts_on, ends_on FROM group_enrolments WHERE id = $1 FOR UPDATE", &[(&id, Type::UUID)]).await?;
     let row = rows.first().ok_or(Refusal::NotFound)?;
     let (starts_on, current): (NaiveDate, Option<NaiveDate>) = (row.try_get(0)?, row.try_get(1)?);
     if effective_on < starts_on {
@@ -965,20 +782,12 @@ pub async fn end(
     req.tx
         .execute_typed(
             "UPDATE group_enrolments SET ends_on = $2, ended_reason = $3 WHERE id = $1",
-            &[
-                (&id, Type::UUID),
-                (&effective_on, Type::DATE),
-                (&reason, Type::TEXT),
-            ],
+            &[(&id, Type::UUID), (&effective_on, Type::DATE), (&reason, Type::TEXT)],
         )
         .await?;
     let event = AuditEvent::new(actions::ENROLMENT_ENDED, "group_enrolment", id)
         .reason(reason)
-        .change(
-            "ends_on",
-            date_json(current),
-            json!(effective_on.to_string()),
-        );
+        .change("ends_on", date_json(current), json!(effective_on.to_string()));
     audit(&req.tx, req, req.request_id, &event).await?;
     enrolment(&req.tx, id).await?.ok_or(Refusal::NotFound)
 }
@@ -1003,12 +812,10 @@ pub struct Transfer {
 /// charges stay with the old group (SC-004). The date is today or later. The target's capacity is
 /// counted on the transfer date, as for an add. The student's other groups are untouched.
 pub async fn transfer(req: &Request<'_>, today: NaiveDate, t: &Transfer) -> Outcome<EnrolmentRow> {
-    rules::check_transfer(&t.from_group_id, &t.to_group_id, t.effective_on, today).map_err(
-        |e| match e {
-            TransferError::SameGroup => Refusal::SameGroup,
-            TransferError::InPast => Refusal::EffectiveDateInPast,
-        },
-    )?;
+    rules::check_transfer(&t.from_group_id, &t.to_group_id, t.effective_on, today).map_err(|e| match e {
+        TransferError::SameGroup => Refusal::SameGroup,
+        TransferError::InPast => Refusal::EffectiveDateInPast,
+    })?;
     let old = req
         .tx
         .query_typed(
@@ -1033,40 +840,20 @@ pub async fn transfer(req: &Request<'_>, today: NaiveDate, t: &Transfer) -> Outc
     req.tx
         .execute_typed(
             "UPDATE group_enrolments SET ends_on = $2, ended_reason = $3 WHERE id = $1",
-            &[
-                (&old_id, Type::UUID),
-                (&t.effective_on, Type::DATE),
-                (&t.reason, Type::TEXT),
-            ],
+            &[(&old_id, Type::UUID), (&t.effective_on, Type::DATE), (&t.reason, Type::TEXT)],
         )
         .await?;
     let mut events = vec![
         AuditEvent::new(actions::ENROLMENT_TRANSFERRED, "group_enrolment", t.new_id)
             .reason(&t.reason)
             .change("student_id", Value::Null, json!(t.student_id.to_string()))
-            .change(
-                "group_id",
-                json!(t.from_group_id.to_string()),
-                json!(t.to_group_id.to_string()),
-            )
-            .change(
-                "effective_on",
-                Value::Null,
-                json!(t.effective_on.to_string()),
-            )
+            .change("group_id", json!(t.from_group_id.to_string()), json!(t.to_group_id.to_string()))
+            .change("effective_on", Value::Null, json!(t.effective_on.to_string()))
             .change("ended_enrolment_id", Value::Null, json!(old_id.to_string()))
-            .change(
-                "ends_on",
-                date_json(old_end),
-                json!(t.effective_on.to_string()),
-            ),
+            .change("ends_on", date_json(old_end), json!(t.effective_on.to_string())),
     ];
     if overridden {
-        let reason = t
-            .capacity_override_reason
-            .as_deref()
-            .map(str::trim)
-            .unwrap_or_default();
+        let reason = t.capacity_override_reason.as_deref().map(str::trim).unwrap_or_default();
         events.push(override_event(&new, reason));
     }
     audit_many(&req.tx, req, req.request_id, &events).await?;
@@ -1078,12 +865,7 @@ pub async fn transfer(req: &Request<'_>, today: NaiveDate, t: &Transfer) -> Outc
 /// membership that has not started by then is ended at its own start (an empty period kept for
 /// history). A membership that ends earlier already is left alone. Audited as `group_enrolment.ended`,
 /// one event per membership, with the reason. Returns the memberships ended.
-pub async fn end_enrolments_for_student(
-    req: &Request<'_>,
-    student_id: Uuid,
-    effective_on: NaiveDate,
-    reason: &str,
-) -> Outcome<Vec<Uuid>> {
+pub async fn end_enrolments_for_student(req: &Request<'_>, student_id: Uuid, effective_on: NaiveDate, reason: &str) -> Outcome<Vec<Uuid>> {
     let today = today(req).await?;
     let end = rules::withdrawal_end(effective_on, today);
     let rows = req
@@ -1092,11 +874,7 @@ pub async fn end_enrolments_for_student(
             "UPDATE group_enrolments SET ends_on = greatest(starts_on, $2), ended_reason = $3 \
               WHERE student_id = $1 AND (ends_on IS NULL OR ends_on > greatest(starts_on, $2)) \
              RETURNING id, ends_on",
-            &[
-                (&student_id, Type::UUID),
-                (&end, Type::DATE),
-                (&reason, Type::TEXT),
-            ],
+            &[(&student_id, Type::UUID), (&end, Type::DATE), (&reason, Type::TEXT)],
         )
         .await?;
     let mut ids = Vec::with_capacity(rows.len());
@@ -1136,13 +914,8 @@ fn port_error(e: impl std::fmt::Display) -> PortError {
 }
 
 impl EnrolmentPort for Enrolments<'_, '_> {
-    async fn list_for_student(
-        &self,
-        student_id: Uuid,
-    ) -> std::result::Result<Vec<EnrolmentSummary>, PortError> {
-        let rows = enrolments_for_student(&self.req.tx, student_id)
-            .await
-            .map_err(port_error)?;
+    async fn list_for_student(&self, student_id: Uuid) -> std::result::Result<Vec<EnrolmentSummary>, PortError> {
+        let rows = enrolments_for_student(&self.req.tx, student_id).await.map_err(port_error)?;
         Ok(rows
             .into_iter()
             .map(|e| EnrolmentSummary {
@@ -1157,18 +930,10 @@ impl EnrolmentPort for Enrolments<'_, '_> {
             .collect())
     }
 
-    async fn end_enrolments_for_student(
-        &self,
-        student_id: Uuid,
-        effective_on: NaiveDate,
-        reason: &str,
-    ) -> std::result::Result<(), PortError> {
-        end_enrolments_for_student(self.req, student_id, effective_on, reason)
-            .await
-            .map(|_| ())
-            .map_err(|r| match r {
-                Refusal::Db(e) => port_error(e),
-                other => port_error(format!("{other:?}")),
-            })
+    async fn end_enrolments_for_student(&self, student_id: Uuid, effective_on: NaiveDate, reason: &str) -> std::result::Result<(), PortError> {
+        end_enrolments_for_student(self.req, student_id, effective_on, reason).await.map(|_| ()).map_err(|r| match r {
+            Refusal::Db(e) => port_error(e),
+            other => port_error(format!("{other:?}")),
+        })
     }
 }

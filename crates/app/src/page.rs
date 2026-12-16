@@ -11,10 +11,10 @@ use design::PALETTES;
 use domain::{Action, Decision, Member, Resource, Role};
 use i18n::{Args, Gender, Lang, Translator};
 
+use crate::school_host::school_path;
 use crate::http::request_nonce;
 use crate::layout::Layout;
 use crate::nav::{self, NavView};
-use crate::school_host::school_path;
 use crate::ui::{FormFailure, Membership, Switcher};
 
 /// The language and digits of a signed-in person: their own language preference, else the
@@ -26,10 +26,7 @@ pub fn translator_for_actor(actor: &Actor) -> Translator {
         .and_then(Lang::parse)
         .or_else(|| Lang::parse(&actor.school.default_language))
         .unwrap_or(Lang::DEFAULT);
-    Translator::new(
-        lang,
-        DigitSystem::from_code(&actor.school.digit_system).unwrap_or(DigitSystem::Latn),
-    )
+    Translator::new(lang, DigitSystem::from_code(&actor.school.digit_system).unwrap_or(DigitSystem::Latn))
 }
 
 /// A validated return destination (027 FR-007, research R2): where "back" goes from a dated session
@@ -60,12 +57,7 @@ pub fn return_to(raw: Option<&str>, slug: &str) -> Option<ReturnTo> {
         return None;
     }
     let lower = raw.to_ascii_lowercase();
-    if lower.contains("%2f")
-        || lower.contains("%5c")
-        || lower.contains("%00")
-        || raw.contains("//")
-        || raw.split(['/', '?', '#']).any(|seg| seg == "..")
-    {
+    if lower.contains("%2f") || lower.contains("%5c") || lower.contains("%00") || raw.contains("//") || raw.split(['/', '?', '#']).any(|seg| seg == "..") {
         return None;
     }
     let path = raw.split(['?', '#']).next().unwrap_or(raw);
@@ -91,16 +83,8 @@ pub fn return_to(raw: Option<&str>, slug: &str) -> Option<ReturnTo> {
         ["office", "groups", _, "timetable"] => "return-group-week",
         _ => "action-back",
     };
-    let nav_path = if path.starts_with("/s/") {
-        path.to_string()
-    } else {
-        format!("/s/{slug}{path}")
-    };
-    Some(ReturnTo {
-        href: raw.to_string(),
-        label_key,
-        nav_path,
-    })
+    let nav_path = if path.starts_with("/s/") { path.to_string() } else { format!("/s/{slug}{path}") };
+    Some(ReturnTo { href: raw.to_string(), label_key, nav_path })
 }
 
 /// `href` with the current page as its `ret` (path and query, so filters survive the round trip).
@@ -119,10 +103,7 @@ pub fn layout_for_actor(actor: &Actor, tr: Translator, title: impl Into<String>)
     let mut layout = Layout::arabic(title, request_nonce(), tr.t("skip-to-content"));
     layout.lang = tr.lang.code();
     layout.dir = tr.lang.dir();
-    layout.palette = PALETTES
-        .iter()
-        .find(|p| p.id == actor.school.palette_id)
-        .map(|p| p.id);
+    layout.palette = PALETTES.iter().find(|p| p.id == actor.school.palette_id).map(|p| p.id);
     layout.theme = match actor.appearance.as_str() {
         "light" => Some("light"),
         "dark" => Some("dark"),
@@ -138,7 +119,11 @@ pub fn layout_for_actor(actor: &Actor, tr: Translator, title: impl Into<String>)
 
 /// The layout of a school's page for someone with no account yet (the invitation landing): the
 /// school's identity and default language, Western or Arabic-Indic digits as the school set them.
-pub fn layout_for_school(palette_id: &str, tr: Translator, title: impl Into<String>) -> Layout {
+pub fn layout_for_school(
+    palette_id: &str,
+    tr: Translator,
+    title: impl Into<String>,
+) -> Layout {
     let mut layout = Layout::arabic(title, request_nonce(), tr.t("skip-to-content"));
     layout.lang = tr.lang.code();
     layout.dir = tr.lang.dir();
@@ -186,11 +171,7 @@ pub fn member(actor: &Actor) -> Member {
 /// that need a relationship (a guardian's child) are not decided here: they are refused.
 pub fn may(actor: &Actor, action: Action) -> bool {
     matches!(
-        domain::can(
-            &domain::Actor::Member(member(actor)),
-            action,
-            &Resource::School(actor.school_id)
-        ),
+        domain::can(&domain::Actor::Member(member(actor)), action, &Resource::School(actor.school_id)),
         Decision::Allow
     )
 }
@@ -198,15 +179,8 @@ pub fn may(actor: &Actor, action: Action) -> bool {
 /// A role's title in agreement with the person's form of address (012 FR-019, research R11): `f`
 /// takes the feminine form, anything else (unset included) the masculine one.
 pub fn role_title(tr: Translator, role: Role, form_of_address: Option<&str>) -> String {
-    let gender = if form_of_address == Some("f") {
-        Gender::Female
-    } else {
-        Gender::Male
-    };
-    tr.t_args(
-        &format!("{}-gendered", role.message_key()),
-        &Args::new().gender(gender),
-    )
+    let gender = if form_of_address == Some("f") { Gender::Female } else { Gender::Male };
+    tr.t_args(&format!("{}-gendered", role.message_key()), &Args::new().gender(gender))
 }
 
 /// The header of a signed-in page: the school, the active role and the person (FR-013), and the
@@ -257,18 +231,9 @@ pub fn home_path(slug: &str, role: Role) -> String {
 
 impl Shell {
     /// `memberships` are the caller's usable memberships (`app.my_memberships`), for the switcher.
-    pub fn new(
-        actor: &Actor,
-        tr: Translator,
-        memberships: &[MembershipChoice],
-        host: Option<&crate::school_host::SchoolHost>,
-    ) -> Shell {
+    pub fn new(actor: &Actor, tr: Translator, memberships: &[MembershipChoice], host: Option<&crate::school_host::SchoolHost>) -> Shell {
         let school = actor.school.name_ar.clone();
-        let person = display_name_for(
-            tr.lang,
-            actor.person_name_ar.as_deref(),
-            actor.person_name_latin.as_deref(),
-        );
+        let person = display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
         let role_name = role_title(tr, actor.role, actor.form_of_address.as_deref());
         let rows = memberships
             .iter()
@@ -278,29 +243,19 @@ impl Shell {
                 Some(Membership {
                     school: m.school_name_ar.clone().unwrap_or_default(),
                     role: tr.t(role.message_key()),
-                    person: display_name_for(
-                        tr.lang,
-                        m.person_name_ar.as_deref(),
-                        m.person_name_latin.as_deref(),
-                    ),
+                    person: display_name_for(tr.lang, m.person_name_ar.as_deref(), m.person_name_latin.as_deref()),
                     href: host.map_or_else(|| home_path(slug, role), |h| h.home(slug, role)),
                     current: m.membership_id == Some(actor.membership_id),
                 })
             })
             .collect();
         let admin_href = if may(actor, Action::ViewPeople) {
-            school_path(
-                &actor.school.slug,
-                format_args!("/{}/admin/people", actor.role.as_str()),
-            )
+            school_path(&actor.school.slug, format_args!("/{}/admin/people", actor.role.as_str()))
         } else {
             String::new()
         };
         let settings_href = if may(actor, Action::ManageSettings) {
-            school_path(
-                &actor.school.slug,
-                format_args!("/{}/admin/settings", actor.role.as_str()),
-            )
+            school_path(&actor.school.slug, format_args!("/{}/admin/settings", actor.role.as_str()))
         } else {
             String::new()
         };
@@ -315,10 +270,7 @@ impl Shell {
             person_name: person,
             role_title: role_name,
             search_href: if crate::web::search::offered(actor) {
-                school_path(
-                    &actor.school.slug,
-                    format_args!("/{}/search", actor.role.as_str()),
-                )
+                school_path(&actor.school.slug, format_args!("/{}/search", actor.role.as_str()))
             } else {
                 String::new()
             },
@@ -373,28 +325,11 @@ mod tests {
     #[test]
     fn a_return_destination_is_a_path_of_this_school_only() {
         let ok = |p: &str| return_to(Some(p), "sidr");
-        assert_eq!(
-            ok("/s/sidr/director/registers/outstanding?from=2026-12-09&to=2026-12-16")
-                .unwrap()
-                .label_key,
-            "return-late-registers"
-        );
-        assert_eq!(
-            ok("/director/office/today").unwrap().label_key,
-            "return-today",
-            "a school's own host has no /s/ prefix"
-        );
+        assert_eq!(ok("/s/sidr/director/registers/outstanding?from=2026-12-09&to=2026-12-16").unwrap().label_key, "return-late-registers");
+        assert_eq!(ok("/director/office/today").unwrap().label_key, "return-today", "a school's own host has no /s/ prefix");
         assert_eq!(ok("/s/sidr/director/").unwrap().label_key, "return-home");
-        assert_eq!(
-            ok("/s/sidr/director/office/groups/7/timetable?week=2026-12-14")
-                .unwrap()
-                .label_key,
-            "return-group-week"
-        );
-        assert_eq!(
-            ok("/s/sidr/director/students").unwrap().label_key,
-            "action-back"
-        );
+        assert_eq!(ok("/s/sidr/director/office/groups/7/timetable?week=2026-12-14").unwrap().label_key, "return-group-week");
+        assert_eq!(ok("/s/sidr/director/students").unwrap().label_key, "action-back");
         for bad in [
             "https://evil.example/s/sidr/director/",
             "//evil.example/s/sidr/director/",
@@ -414,25 +349,15 @@ mod tests {
         }
         assert_eq!(return_to(None, "sidr"), None);
         let long = format!("/s/sidr/director/office/sessions?q={}", "ا".repeat(300));
-        assert!(
-            long.len() > RETURN_MAX && ok(&long).is_none(),
-            "longer than 512 bytes is ignored"
-        );
+        assert!(long.len() > RETURN_MAX && ok(&long).is_none(), "longer than 512 bytes is ignored");
     }
 
     #[test]
     fn a_link_carries_its_page_as_the_return() {
-        let href = with_return(
-            "/s/sidr/director/sessions/5/register",
-            "/s/sidr/director/registers/outstanding?from=2026-12-09&to=2026-12-16",
-        );
+        let href = with_return("/s/sidr/director/sessions/5/register", "/s/sidr/director/registers/outstanding?from=2026-12-09&to=2026-12-16");
         assert!(href.starts_with("/s/sidr/director/sessions/5/register?ret=%2Fs%2Fsidr%2Fdirector%2Fregisters%2Foutstanding%3Ffrom%3D2026-12-09%26to%3D2026-12-16"), "{href}");
         assert_eq!(with_return("/a?x=1", "/b").as_str(), "/a?x=1&ret=%2Fb");
-        assert_eq!(
-            with_return("/a", &"x".repeat(600)),
-            "/a",
-            "too long to carry"
-        );
+        assert_eq!(with_return("/a", &"x".repeat(600)), "/a", "too long to carry");
     }
 
     #[test]
@@ -445,24 +370,15 @@ mod tests {
 
     #[test]
     fn names_prefer_the_readers_language_and_fall_back_to_the_other_script() {
-        assert_eq!(
-            display_name_for(Lang::Ar, Some("أمينة"), Some("Amina")),
-            "أمينة"
-        );
+        assert_eq!(display_name_for(Lang::Ar, Some("أمينة"), Some("Amina")), "أمينة");
         for lang in [Lang::Fr, Lang::En] {
-            assert_eq!(
-                display_name_for(lang, Some("أمينة"), Some("Amina")),
-                "Amina"
-            );
+            assert_eq!(display_name_for(lang, Some("أمينة"), Some("Amina")), "Amina");
             assert_eq!(display_name_for(lang, Some("أمينة"), None), "أمينة");
             assert_eq!(display_name_for(lang, Some("أمينة"), Some("  ")), "أمينة");
             assert_eq!(display_name_for(lang, None, None), "");
         }
         assert_eq!(display_name_for(Lang::Ar, None, Some("Amina")), "Amina");
-        assert_eq!(
-            display_name_for(Lang::Ar, Some("  "), Some("Amina")),
-            "Amina"
-        );
+        assert_eq!(display_name_for(Lang::Ar, Some("  "), Some("Amina")), "Amina");
     }
 
     #[test]
@@ -470,11 +386,7 @@ mod tests {
         let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
         assert_eq!(role_title(tr, Role::Director, Some("f")), "المديرة");
         assert_eq!(role_title(tr, Role::Director, Some("m")), "المدير");
-        assert_eq!(
-            role_title(tr, Role::Director, None),
-            "المدير",
-            "unset reads masculine"
-        );
+        assert_eq!(role_title(tr, Role::Director, None), "المدير", "unset reads masculine");
         assert_eq!(role_title(tr, Role::Teacher, Some("f")), "المعلّمة");
         for role in Role::ALL {
             for f in [Some("f"), None] {
@@ -487,9 +399,6 @@ mod tests {
     #[test]
     fn a_home_path_names_the_school_and_the_role() {
         assert_eq!(home_path("sidr", Role::Teacher), "/s/sidr/teacher/");
-        assert_eq!(
-            home_path("nour", Role::FinanceOfficer),
-            "/s/nour/finance_officer/"
-        );
+        assert_eq!(home_path("nour", Role::FinanceOfficer), "/s/nour/finance_officer/");
     }
 }

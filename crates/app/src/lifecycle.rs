@@ -13,9 +13,7 @@
 
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use db::context::Request;
-use db::students::{
-    DuplicatePage, EnrolmentPeriod, HistoryCursor, HistoryEvent, HistoryScope, Resolution,
-};
+use db::students::{DuplicatePage, EnrolmentPeriod, HistoryCursor, HistoryEvent, HistoryScope, Resolution};
 use domain::Action;
 use domain::ports::EnrolmentPort;
 use domain::students::{Sex, StatusError, StudentStatus};
@@ -51,12 +49,7 @@ pub enum StatusOutcome {
 /// Moves a student along the state diagram (US5), audited as `student.status_changed`. A move to an
 /// archived status ends the open group enrolments in the same transaction. The caller has checked
 /// `WriteStudents`.
-pub async fn change_status(
-    req: &Request<'_>,
-    student_id: Uuid,
-    input: &StatusInput,
-    now_ms: u64,
-) -> db::Result<StatusOutcome> {
+pub async fn change_status(req: &Request<'_>, student_id: Uuid, input: &StatusInput, now_ms: u64) -> db::Result<StatusOutcome> {
     let today = today(req).await?;
     let mut errors = Errors::new();
     let to = match StudentStatus::parse(input.to.trim()) {
@@ -79,27 +72,12 @@ pub async fn change_status(
     if input.reason.trim().chars().count() < 3 {
         errors.push(("reason".into(), "validation-reason-required"));
     }
-    let (Some(to), Some(effective_on)) = (to, effective_on) else {
-        return Ok(StatusOutcome::Invalid(errors));
-    };
+    let (Some(to), Some(effective_on)) = (to, effective_on) else { return Ok(StatusOutcome::Invalid(errors)) };
     if !errors.is_empty() {
         return Ok(StatusOutcome::Invalid(errors));
     }
     let enrolments = crate::Enrolments::new(req);
-    match db::status::change_status(
-        &req.tx,
-        &enrolments,
-        &req.actor,
-        req.request_id,
-        student_id,
-        to,
-        effective_on,
-        &input.reason,
-        today,
-        uuid_v7(now_ms),
-    )
-    .await
-    {
+    match db::status::change_status(&req.tx, &enrolments, &req.actor, req.request_id, student_id, to, effective_on, &input.reason, today, uuid_v7(now_ms)).await {
         Ok(changed) => Ok(StatusOutcome::Changed(changed)),
         Err(e) => refuse(e),
     }
@@ -110,10 +88,7 @@ fn refuse(e: db::status::StatusFailure) -> db::Result<StatusOutcome> {
     match e {
         F::NotFound => Ok(StatusOutcome::NotFound),
         F::Rule(rule) => Ok(StatusOutcome::Problem(status_code(rule))),
-        F::ReasonRequired => Ok(StatusOutcome::Invalid(vec![(
-            "reason".into(),
-            "validation-reason-required",
-        )])),
+        F::ReasonRequired => Ok(StatusOutcome::Invalid(vec![("reason".into(), "validation-reason-required")])),
         F::Port(p) => Err(db::Error::Data(p.to_string())),
         F::Db(e) => Err(e),
     }
@@ -122,11 +97,7 @@ fn refuse(e: db::status::StatusFailure) -> db::Result<StatusOutcome> {
 /// The statuses a student can move to from `from` (the arrows of the state diagram), in the order the
 /// record offers them. Applicants are activated or declined; an archived student is re-enrolled.
 pub fn next_statuses(from: StudentStatus) -> Vec<StudentStatus> {
-    StudentStatus::ALL
-        .iter()
-        .copied()
-        .filter(|to| domain::students::can_move(from, *to))
-        .collect()
+    StudentStatus::ALL.iter().copied().filter(|to| domain::students::can_move(from, *to)).collect()
 }
 
 /// A [`StatusError`] as the code that answers it (kept here so both surfaces name the same one).
@@ -209,10 +180,7 @@ pub async fn history(
     };
     let limit = limit.map_or(HISTORY_PAGE, |n| n.clamp(1, HISTORY_MAX));
     let page = db::students::history(&req.tx, student_id, scope, cursor, limit).await?;
-    let groups = crate::Enrolments::new(req)
-        .list_for_student(student_id)
-        .await
-        .map_err(|e| db::Error::Data(e.to_string()))?;
+    let groups = crate::Enrolments::new(req).list_for_student(student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
 
     // The memberships come from 003 with a date and no time: they are merged by the same key, newest
     // first. When the database has more, only those not older than its last event are in this page,
@@ -236,17 +204,7 @@ pub async fn history(
     let periods = db::students::enrolment_periods(&req.tx, student_id).await?;
     let sex = loaded.record.sex;
     let on = loaded.today;
-    Ok(Ok((
-        loaded,
-        HistoryView {
-            items,
-            next,
-            periods,
-            scope,
-            sex,
-            today: on,
-        },
-    )))
+    Ok(Ok((loaded, HistoryView { items, next, periods, scope, sex, today: on })))
 }
 
 /// A person's name of a history event's actor.
@@ -255,11 +213,7 @@ pub fn actor_name(e: &HistoryEvent) -> String {
 }
 
 fn detail_text(details: &Value, key: &str) -> String {
-    details
-        .get(key)
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_string()
+    details.get(key).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
 fn guardian_name(details: &Value) -> String {
@@ -272,111 +226,39 @@ fn guardian_name(details: &Value) -> String {
 /// with the student's sex (FR-002). Never holds more than the last four digits of a number.
 pub fn summary(tr: i18n::Translator, e: &HistoryEvent, sex: Sex) -> String {
     use i18n::Args;
-    let gender = if sex.is_female() {
-        i18n::Gender::Female
-    } else {
-        i18n::Gender::Male
-    };
+    let gender = if sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
     let status = |key: &str| {
         let value = StudentStatus::parse(&detail_text(&e.details, key));
         value.map_or_else(String::new, |s| crate::students::status_word(tr, s, sex))
     };
     let relationship = || {
-        domain::students::Relationship::parse(&detail_text(&e.details, "relationship")).map_or_else(
-            || tr.t("relationship-other"),
-            |r| tr.t_args(r.message_key(), &Args::new().gender(gender)),
-        )
+        domain::students::Relationship::parse(&detail_text(&e.details, "relationship"))
+            .map_or_else(|| tr.t("relationship-other"), |r| tr.t_args(r.message_key(), &Args::new().gender(gender)))
     };
     let name = guardian_name(&e.details);
     match e.action.as_str() {
-        "student.created" => tr.t_args(
-            "history-student-created",
-            &Args::new().str("status", status("to")).gender(gender),
-        ),
-        "student.status_changed" => tr.t_args(
-            "history-status-changed",
-            &Args::new()
-                .str("from", status("from"))
-                .str("to", status("to"))
-                .gender(gender),
-        ),
-        "guardian_link.created" => tr.t_args(
-            "history-link-created",
-            &Args::new()
-                .str("name", name)
-                .str("relationship", relationship()),
-        ),
-        "guardian_link.changed" => tr.t_args(
-            "history-link-changed",
-            &Args::new()
-                .str("name", name)
-                .str("relationship", relationship())
-                .str("flags", flags_text(tr, &e.details)),
-        ),
-        "guardian_link.reordered" => tr.t_args(
-            "history-link-reordered",
-            &Args::new().str("name", name).num(
-                "priority",
-                e.details
-                    .get("priority")
-                    .and_then(Value::as_i64)
-                    .unwrap_or(0),
-            ),
-        ),
-        "guardian_link.ended" => tr.t_args(
-            "history-link-ended",
-            &Args::new()
-                .str("name", name)
-                .str("relationship", relationship()),
-        ),
-        "contact_number.added" => tr.t_args(
-            "history-number-added",
-            &Args::new()
-                .str("name", name)
-                .str("number", detail_text(&e.details, "number")),
-        ),
-        "contact_number.changed" => tr.t_args(
-            "history-number-changed",
-            &Args::new()
-                .str("name", name)
-                .str("number", detail_text(&e.details, "number")),
-        ),
+        "student.created" => tr.t_args("history-student-created", &Args::new().str("status", status("to")).gender(gender)),
+        "student.status_changed" => tr.t_args("history-status-changed", &Args::new().str("from", status("from")).str("to", status("to")).gender(gender)),
+        "guardian_link.created" => tr.t_args("history-link-created", &Args::new().str("name", name).str("relationship", relationship())),
+        "guardian_link.changed" => {
+            tr.t_args("history-link-changed", &Args::new().str("name", name).str("relationship", relationship()).str("flags", flags_text(tr, &e.details)))
+        }
+        "guardian_link.reordered" => tr.t_args("history-link-reordered", &Args::new().str("name", name).num("priority", e.details.get("priority").and_then(Value::as_i64).unwrap_or(0))),
+        "guardian_link.ended" => tr.t_args("history-link-ended", &Args::new().str("name", name).str("relationship", relationship())),
+        "contact_number.added" => tr.t_args("history-number-added", &Args::new().str("name", name).str("number", detail_text(&e.details, "number"))),
+        "contact_number.changed" => tr.t_args("history-number-changed", &Args::new().str("name", name).str("number", detail_text(&e.details, "number"))),
         "guardian.verified" => {
-            let document =
-                domain::students::VerificationDocument::parse(&detail_text(&e.details, "document"))
-                    .map(|d| tr.t(d.message_key()))
-                    .unwrap_or_default();
+            let document = domain::students::VerificationDocument::parse(&detail_text(&e.details, "document")).map(|d| tr.t(d.message_key())).unwrap_or_default();
             let covers: Vec<String> = e
                 .details
                 .get("covers")
                 .and_then(Value::as_array)
-                .map(|a| {
-                    a.iter()
-                        .filter_map(Value::as_str)
-                        .map(|c| tr.t(&format!("history-covers-{c}")))
-                        .collect()
-                })
+                .map(|a| a.iter().filter_map(Value::as_str).map(|c| tr.t(&format!("history-covers-{c}"))).collect())
                 .unwrap_or_default();
-            tr.t_args(
-                "history-verified",
-                &Args::new()
-                    .str("name", name)
-                    .str("document", document)
-                    .str("covers", covers.join("، ")),
-            )
+            tr.t_args("history-verified", &Args::new().str("name", name).str("document", document).str("covers", covers.join("، ")))
         }
-        "group_enrolment.created" => tr.t_args(
-            "history-group-joined",
-            &Args::new()
-                .str("group", detail_text(&e.details, "group_label"))
-                .gender(gender),
-        ),
-        "group_enrolment.ended" => tr.t_args(
-            "history-group-left",
-            &Args::new()
-                .str("group", detail_text(&e.details, "group_label"))
-                .gender(gender),
-        ),
+        "group_enrolment.created" => tr.t_args("history-group-joined", &Args::new().str("group", detail_text(&e.details, "group_label")).gender(gender)),
+        "group_enrolment.ended" => tr.t_args("history-group-left", &Args::new().str("group", detail_text(&e.details, "group_label")).gender(gender)),
         other => other.to_string(),
     }
 }
@@ -384,17 +266,7 @@ pub fn summary(tr: i18n::Translator, e: &HistoryEvent, sex: Sex) -> String {
 /// The flags of a link period, as words, for the office's history ("الدافع: نعم، …").
 fn flags_text(tr: i18n::Translator, details: &Value) -> String {
     let flag = |key: &str, label: &str| {
-        details.get(key).and_then(Value::as_bool).map(|on| {
-            format!(
-                "{}: {}",
-                tr.t(label),
-                tr.t(if on {
-                    "guardians-flag-yes"
-                } else {
-                    "guardians-flag-no"
-                })
-            )
-        })
+        details.get(key).and_then(Value::as_bool).map(|on| format!("{}: {}", tr.t(label), tr.t(if on { "guardians-flag-yes" } else { "guardians-flag-no" })))
     };
     [
         flag("receives_attendance", "guardians-flag-attendance"),
@@ -411,20 +283,13 @@ fn flags_text(tr: i18n::Translator, details: &Value) -> String {
 // Duplicates
 
 /// A page of unreviewed pairs, for the director and the administrator (`None`: 403).
-pub async fn duplicates(
-    req: &Request<'_>,
-    after: Option<(Uuid, Uuid)>,
-    limit: Option<i64>,
-) -> db::Result<Option<(DuplicatePage, NaiveDate)>> {
+pub async fn duplicates(req: &Request<'_>, after: Option<(Uuid, Uuid)>, limit: Option<i64>) -> db::Result<Option<(DuplicatePage, NaiveDate)>> {
     if !may(&req.actor, Action::ReviewDuplicates) {
         return Ok(None);
     }
     let on = today(req).await?;
     let limit = limit.map_or(20, |n| n.clamp(1, 100));
-    Ok(Some((
-        db::students::duplicate_pairs(&req.tx, after, limit, on).await?,
-        on,
-    )))
+    Ok(Some((db::students::duplicate_pairs(&req.tx, after, limit, on).await?, on)))
 }
 
 /// A review as submitted.
@@ -450,11 +315,7 @@ pub enum ResolveOutcome {
 
 /// Records a review of a pair (FR-014, research R7), audited as `duplicate.resolved`. There is no
 /// merge. The caller has checked `ReviewDuplicates`.
-pub async fn resolve_duplicate(
-    req: &Request<'_>,
-    input: &ResolveInput,
-    now_ms: u64,
-) -> db::Result<ResolveOutcome> {
+pub async fn resolve_duplicate(req: &Request<'_>, input: &ResolveInput, now_ms: u64) -> db::Result<ResolveOutcome> {
     let mut errors = Errors::new();
     if input.reason.trim().chars().count() < 3 {
         errors.push(("reason".into(), "validation-reason-required"));
@@ -477,17 +338,10 @@ pub async fn resolve_duplicate(
             Some(id) => id,
             None => {
                 // The more recently created record is the extra one.
-                let (Some(x), Some(y)) = (
-                    db::students::get(&req.tx, a).await?,
-                    db::students::get(&req.tx, b).await?,
-                ) else {
+                let (Some(x), Some(y)) = (db::students::get(&req.tx, a).await?, db::students::get(&req.tx, b).await?) else {
                     return Ok(ResolveOutcome::NotFound);
                 };
-                if (y.created_at, b) > (x.created_at, a) {
-                    b
-                } else {
-                    a
-                }
+                if (y.created_at, b) > (x.created_at, a) { b } else { a }
             }
         };
         Resolution::DuplicateArchived { archive }
@@ -495,38 +349,16 @@ pub async fn resolve_duplicate(
     let enrolments = crate::Enrolments::new(req);
     let mut new_id = || uuid_v7(now_ms);
     use db::students::DuplicateError as E;
-    match db::students::resolve_pair(
-        &req.tx,
-        &enrolments,
-        &req.actor,
-        req.request_id,
-        a,
-        b,
-        resolution,
-        &input.reason,
-        today,
-        &mut new_id,
-    )
-    .await
-    {
+    match db::students::resolve_pair(&req.tx, &enrolments, &req.actor, req.request_id, a, b, resolution, &input.reason, today, &mut new_id).await {
         Ok(_) => Ok(ResolveOutcome::Resolved),
         Err(E::NotFound) => Ok(ResolveOutcome::NotFound),
-        Err(E::NotAPair) => Ok(ResolveOutcome::Invalid(vec![(
-            "student_b_id".into(),
-            "validation-choice-invalid",
-        )])),
+        Err(E::NotAPair) => Ok(ResolveOutcome::Invalid(vec![("student_b_id".into(), "validation-choice-invalid")])),
         Err(E::AlreadyReviewed) => Ok(ResolveOutcome::Problem(Code::DuplicateReviewed)),
-        Err(E::ReasonRequired) => Ok(ResolveOutcome::Invalid(vec![(
-            "reason".into(),
-            "validation-reason-required",
-        )])),
+        Err(E::ReasonRequired) => Ok(ResolveOutcome::Invalid(vec![("reason".into(), "validation-reason-required")])),
         Err(E::Status(f)) => match refuse(f)? {
             StatusOutcome::Problem(code) => Ok(ResolveOutcome::Problem(code)),
             StatusOutcome::NotFound => Ok(ResolveOutcome::NotFound),
-            _ => Ok(ResolveOutcome::Invalid(vec![(
-                "resolution".into(),
-                "validation-choice-invalid",
-            )])),
+            _ => Ok(ResolveOutcome::Invalid(vec![("resolution".into(), "validation-choice-invalid")])),
         },
         Err(E::Db(e)) => Err(e),
     }
@@ -549,22 +381,10 @@ mod tests {
 
     #[test]
     fn the_record_offers_exactly_the_arrows_of_the_diagram() {
-        assert_eq!(
-            next_statuses(StudentStatus::Applicant),
-            vec![StudentStatus::Enrolled, StudentStatus::Withdrawn]
-        );
-        assert_eq!(
-            next_statuses(StudentStatus::Enrolled),
-            vec![StudentStatus::Withdrawn, StudentStatus::Graduated]
-        );
-        assert_eq!(
-            next_statuses(StudentStatus::Withdrawn),
-            vec![StudentStatus::Enrolled]
-        );
-        assert_eq!(
-            next_statuses(StudentStatus::Graduated),
-            vec![StudentStatus::Enrolled]
-        );
+        assert_eq!(next_statuses(StudentStatus::Applicant), vec![StudentStatus::Enrolled, StudentStatus::Withdrawn]);
+        assert_eq!(next_statuses(StudentStatus::Enrolled), vec![StudentStatus::Withdrawn, StudentStatus::Graduated]);
+        assert_eq!(next_statuses(StudentStatus::Withdrawn), vec![StudentStatus::Enrolled]);
+        assert_eq!(next_statuses(StudentStatus::Graduated), vec![StudentStatus::Enrolled]);
     }
 
     #[test]

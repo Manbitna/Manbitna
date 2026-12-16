@@ -61,20 +61,14 @@ pub const SIDR_KHADIJA_EMAIL: &str = "khadija@sidr.example.test";
 /// included). Returns false when they were already loaded.
 pub async fn load(client: &mut Client) -> Result<bool> {
     let loaded: bool = client
-        .query_one(
-            "SELECT EXISTS (SELECT FROM public.cover_coordinators WHERE school_id = $1)",
-            &[&crate::ids::SIDR],
-        )
+        .query_one("SELECT EXISTS (SELECT FROM public.cover_coordinators WHERE school_id = $1)", &[&crate::ids::SIDR])
         .await?
         .get(0);
     if loaded {
         return Ok(false);
     }
     let staff: i64 = client
-        .query_one(
-            "SELECT count(*) FROM public.staff WHERE school_id = $1",
-            &[&crate::ids::SIDR],
-        )
+        .query_one("SELECT count(*) FROM public.staff WHERE school_id = $1", &[&crate::ids::SIDR])
         .await?
         .get(0);
     if staff == 0 {

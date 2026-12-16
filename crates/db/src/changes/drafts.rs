@@ -26,10 +26,10 @@ use tokio_postgres::types::Type;
 use uuid::Uuid;
 
 use super::Kind;
-use crate::Result;
 use crate::context::Request;
 use crate::sessions;
 use crate::timetable::{Outcome, Refusal, name_of};
+use crate::Result;
 
 /// A drafted or published change, with the session it concerns as a page shows it.
 #[derive(Clone, Debug)]
@@ -55,17 +55,11 @@ pub struct ChangeRow {
 
 impl ChangeRow {
     pub fn after_uuid(&self, key: &str) -> Option<Uuid> {
-        self.after
-            .get(key)
-            .and_then(Value::as_str)
-            .and_then(|s| Uuid::parse_str(s).ok())
+        self.after.get(key).and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok())
     }
 
     pub fn after_time(&self, key: &str) -> Option<NaiveTime> {
-        self.after
-            .get(key)
-            .and_then(Value::as_str)
-            .and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok())
+        self.after.get(key).and_then(Value::as_str).and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok())
     }
 }
 
@@ -128,8 +122,7 @@ fn row_of(r: &tokio_postgres::Row) -> Result<ChangeRow> {
     let kind: String = r.try_get(1)?;
     Ok(ChangeRow {
         id: r.try_get(0)?,
-        kind: Kind::parse(&kind)
-            .ok_or_else(|| crate::Error::Data(format!("an unknown change kind `{kind}`")))?,
+        kind: Kind::parse(&kind).ok_or_else(|| crate::Error::Data(format!("an unknown change kind `{kind}`")))?,
         session_id: r.try_get(2)?,
         after: r.try_get(3)?,
         reason: r.try_get(4)?,
@@ -147,19 +140,12 @@ fn row_of(r: &tokio_postgres::Row) -> Result<ChangeRow> {
 
 /// One change.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<ChangeRow>> {
-    let rows = tx
-        .query_typed(&format!("{SELECT} WHERE c.id = $1"), &[(&id, Type::UUID)])
-        .await?;
+    let rows = tx.query_typed(&format!("{SELECT} WHERE c.id = $1"), &[(&id, Type::UUID)]).await?;
     rows.first().map(row_of).transpose()
 }
 
 /// The changes of a status (`None`: every status), newest first, `limit` of them from `offset`.
-pub async fn list(
-    tx: &impl GenericClient,
-    status: Option<&str>,
-    limit: i64,
-    offset: i64,
-) -> Result<Vec<ChangeRow>> {
+pub async fn list(tx: &impl GenericClient, status: Option<&str>, limit: i64, offset: i64) -> Result<Vec<ChangeRow>> {
     let rows = tx
         .query_typed(
             &format!("{SELECT} WHERE ($1::text IS NULL OR c.status::text = $1) ORDER BY c.created_at DESC, c.id LIMIT $2 OFFSET $3"),
@@ -183,84 +169,51 @@ pub async fn draft_counts(tx: &impl GenericClient) -> Result<(i64, i64)> {
 /// A room that exists in the school and is not archived.
 async fn room_usable(tx: &impl GenericClient, room: Uuid) -> Result<bool> {
     let rows = tx
-        .query_typed(
-            "SELECT EXISTS (SELECT 1 FROM rooms WHERE id = $1 AND archived_at IS NULL)",
-            &[(&room, Type::UUID)],
-        )
+        .query_typed("SELECT EXISTS (SELECT 1 FROM rooms WHERE id = $1 AND archived_at IS NULL)", &[(&room, Type::UUID)])
         .await?;
     Ok(rows[0].try_get(0)?)
 }
 
 /// A staff member active on `date`: `Ok(true)`, a stint that does not cover it: `Ok(false)`; `None` when
 /// there is no such staff member.
-async fn staff_active_on(
-    tx: &impl GenericClient,
-    staff: Uuid,
-    date: NaiveDate,
-) -> Result<Option<bool>> {
+async fn staff_active_on(tx: &impl GenericClient, staff: Uuid, date: NaiveDate) -> Result<Option<bool>> {
     let rows = tx
         .query_typed(
             "SELECT starts_on <= $2 AND (ends_on IS NULL OR $2 < ends_on) FROM staff WHERE id = $1",
             &[(&staff, Type::UUID), (&date, Type::DATE)],
         )
         .await?;
-    rows.first()
-        .map(|r| r.try_get(0))
-        .transpose()
-        .map_err(Into::into)
+    rows.first().map(|r| r.try_get(0)).transpose().map_err(Into::into)
 }
 
 /// The group of an `add`: not archived, with its term's dates.
-async fn group_term(
-    tx: &impl GenericClient,
-    group: Uuid,
-) -> Result<Option<(bool, NaiveDate, NaiveDate)>> {
+async fn group_term(tx: &impl GenericClient, group: Uuid) -> Result<Option<(bool, NaiveDate, NaiveDate)>> {
     let rows = tx
         .query_typed(
             "SELECT g.archived_at IS NOT NULL, g.active_from, g.active_until FROM groups g WHERE g.id = $1",
             &[(&group, Type::UUID)],
         )
         .await?;
-    rows.first()
-        .map(|r| Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?)))
-        .transpose()
+    rows.first().map(|r| Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?))).transpose()
 }
 
 /// Validates a change against the database as it is now: see the module docs. `session` is the id of the
 /// session of a change that has one; `after` the stored object. Returns the first refusal.
-pub async fn check(
-    tx: &impl GenericClient,
-    marks: &impl RegisterMarksPort,
-    kind: Kind,
-    session: Option<Uuid>,
-    after: &Value,
-) -> Outcome<()> {
-    let uuid_of = |key: &str| {
-        after
-            .get(key)
-            .and_then(Value::as_str)
-            .and_then(|s| Uuid::parse_str(s).ok())
-    };
+pub async fn check(tx: &impl GenericClient, marks: &impl RegisterMarksPort, kind: Kind, session: Option<Uuid>, after: &Value) -> Outcome<()> {
+    let uuid_of = |key: &str| after.get(key).and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok());
     let room_of = || -> Option<Uuid> { uuid_of("room_id") };
     if kind == Kind::Add {
-        let group =
-            uuid_of("group_id").ok_or(Refusal::Invalid("group_id", "validation-required"))?;
+        let group = uuid_of("group_id").ok_or(Refusal::Invalid("group_id", "validation-required"))?;
         let date = after
             .get("session_date")
             .and_then(Value::as_str)
             .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
             .ok_or(Refusal::Invalid("session_date", "validation-required"))?;
-        let (Some(start), Some(end)) = (
-            after.get("start_time").and_then(Value::as_str),
-            after.get("end_time").and_then(Value::as_str),
-        ) else {
+        let (Some(start), Some(end)) = (after.get("start_time").and_then(Value::as_str), after.get("end_time").and_then(Value::as_str)) else {
             return Err(Refusal::Invalid("start_time", "validation-required"));
         };
-        domain::timetable::slot_times(start, end)
-            .map_err(|(field, key)| Refusal::Invalid(field, key))?;
-        let (archived, starts, ends) = group_term(tx, group)
-            .await?
-            .ok_or(Refusal::UnknownReference("group_id"))?;
+        domain::timetable::slot_times(start, end).map_err(|(field, key)| Refusal::Invalid(field, key))?;
+        let (archived, starts, ends) = group_term(tx, group).await?.ok_or(Refusal::UnknownReference("group_id"))?;
         if archived {
             return Err(Refusal::GroupArchived);
         }
@@ -269,10 +222,7 @@ pub async fn check(
             return Err(Refusal::EffectiveDateInPast);
         }
         if date < starts || date >= ends {
-            return Err(Refusal::Invalid(
-                "session_date",
-                "changes-error-outside-term",
-            ));
+            return Err(Refusal::Invalid("session_date", "changes-error-outside-term"));
         }
         if let Some(teacher) = uuid_of("teacher_id") {
             match staff_active_on(tx, teacher, date).await? {
@@ -290,9 +240,7 @@ pub async fn check(
     }
 
     let id = session.ok_or(Refusal::NotFound)?;
-    let state = sessions::state(tx, id, false)
-        .await?
-        .ok_or(Refusal::NotFound)?;
+    let state = sessions::state(tx, id, false).await?.ok_or(Refusal::NotFound)?;
     match kind {
         Kind::Room | Kind::Time | Kind::Teacher => {
             if !state.editable() || !state.not_started {
@@ -310,12 +258,7 @@ pub async fn check(
             }
         }
         Kind::Restore => {
-            if state.status != "cancelled"
-                || state.cancel_reason.as_deref() != Some("office")
-                || state.locked
-                || state.taught
-                || !state.not_started
-            {
+            if state.status != "cancelled" || state.cancel_reason.as_deref() != Some("office") || state.locked || state.taught || !state.not_started {
                 return Err(Refusal::SessionNotEditable);
             }
         }
@@ -330,14 +273,10 @@ pub async fn check(
             }
         }
         Kind::Time => {
-            let (Some(start), Some(end)) = (
-                after.get("start_time").and_then(Value::as_str),
-                after.get("end_time").and_then(Value::as_str),
-            ) else {
+            let (Some(start), Some(end)) = (after.get("start_time").and_then(Value::as_str), after.get("end_time").and_then(Value::as_str)) else {
                 return Err(Refusal::Invalid("start_time", "validation-required"));
             };
-            domain::timetable::slot_times(start, end)
-                .map_err(|(field, key)| Refusal::Invalid(field, key))?;
+            domain::timetable::slot_times(start, end).map_err(|(field, key)| Refusal::Invalid(field, key))?;
         }
         Kind::Teacher => {
             if let Some(teacher) = uuid_of("teacher_id") {
@@ -355,11 +294,7 @@ pub async fn check(
 
 /// Drafts a change. The reason is checked by the caller (`domain::groups::reason`); the database repeats
 /// the 3 to 500 characters.
-pub async fn create(
-    req: &Request<'_>,
-    marks: &impl RegisterMarksPort,
-    new: &NewChange,
-) -> Outcome<ChangeRow> {
+pub async fn create(req: &Request<'_>, marks: &impl RegisterMarksPort, new: &NewChange) -> Outcome<ChangeRow> {
     let after = new.after();
     check(&req.tx, marks, new.kind, new.session_id, &after).await?;
     let kind = new.kind.as_str();
@@ -387,11 +322,6 @@ pub async fn discard(req: &Request<'_>, id: Uuid) -> Outcome<ChangeRow> {
     if row.status != "draft" {
         return Err(Refusal::NotADraft);
     }
-    req.tx
-        .execute_typed(
-            "UPDATE session_changes SET status = 'discarded' WHERE id = $1 AND status = 'draft'",
-            &[(&id, Type::UUID)],
-        )
-        .await?;
+    req.tx.execute_typed("UPDATE session_changes SET status = 'discarded' WHERE id = $1 AND status = 'draft'", &[(&id, Type::UUID)]).await?;
     get(&req.tx, id).await?.ok_or(Refusal::NotFound)
 }

@@ -43,16 +43,9 @@ pub(crate) struct Card {
 }
 
 impl Card {
-    pub fn new(
-        name: String,
-        number: String,
-        birth_date: String,
-        code: &str,
-        photo: Option<String>,
-        female: bool,
-    ) -> Result<Self, qrcodegen::DataTooLong> {
-        use base64::{Engine as _, engine::general_purpose::STANDARD};
+    pub fn new(name: String, number: String, birth_date: String, code: &str, photo: Option<String>, female: bool) -> Result<Self, qrcodegen::DataTooLong> {
         use std::fmt::Write as _;
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
         let qr = crate::check_in::card_qr(code)?;
         let dimension = qr.size() + 8;
         let mut svg = format!(
@@ -67,14 +60,7 @@ impl Card {
         }
         svg.push_str("'/></svg>");
         let image = format!("data:image/svg+xml;base64,{}", STANDARD.encode(svg));
-        Ok(Self {
-            name,
-            number,
-            birth_date,
-            image,
-            photo,
-            female,
-        })
+        Ok(Self { name, number, birth_date, image, photo, female })
     }
 }
 
@@ -111,11 +97,7 @@ pub(crate) async fn prepare(
         format!("{}?{filters}", batch.directory)
     };
     let count = batch.cards.as_ref().map_or(batch.rows.len(), Vec::len);
-    let action = if batch.cards.is_some() {
-        "print-cards"
-    } else {
-        "print"
-    };
+    let action = if batch.cards.is_some() { "print-cards" } else { "print" };
     let event = AuditEvent::new("directory.printed", "school", actor.school_id)
         .change("directory", Value::Null, json!(batch.kind))
         .change("rows", Value::Null, json!(count));
@@ -143,6 +125,7 @@ pub(crate) async fn prepare(
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(response))
 }
+
 
 #[cfg(test)]
 mod tests {
@@ -197,6 +180,7 @@ mod tests {
         }
     }
 
+
     #[test]
     fn preview_preserves_shell_brand_and_continuation() {
         let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
@@ -209,14 +193,10 @@ mod tests {
                 shell: Shell::new(&a, tr, &[], None),
                 tr,
                 title: tr.t("teachers-directory-title"),
-                school: "مدرسة السدر".into(),
-                cards: None,
-                back_href: "/staff".into(),
-                action: "/staff/print".into(),
-                filters: vec![("q", "أمينة".into())],
-                next: Some("100".into()),
-                columns: vec![tr.t("ui-col-name")],
-                rows: vec![vec!["أمينة بوزيد".into()]],
+                school: "مدرسة السدر".into(), cards: None,
+                back_href: "/staff".into(), action: "/staff/print".into(),
+                filters: vec![("q", "أمينة".into())], next: Some("100".into()),
+                columns: vec![tr.t("ui-col-name")], rows: vec![vec!["أمينة بوزيد".into()]],
             };
             let html = document.render().unwrap();
             assert!(html.contains("dir=\"rtl\""));
@@ -225,11 +205,8 @@ mod tests {
             assert!(html.contains("<td><bdi>أمينة بوزيد</bdi></td>"));
             assert!(html.contains("name=\"q\" value=\"أمينة\""));
             assert!(html.contains("name=\"cursor\" value=\"100\""));
-            if logo.is_some() {
-                assert!(html.contains("/logos/school-logo"));
-            } else {
-                assert!(html.contains("data-kind=\"school\""));
-            }
+            if logo.is_some() { assert!(html.contains("/logos/school-logo")); }
+            else { assert!(html.contains("data-kind=\"school\"")); }
         }
     }
 
@@ -245,31 +222,11 @@ mod tests {
             title: tr.t("attendance-cards-print"),
             school: "مدرسة النور".into(),
             cards: Some(vec![
-                Card::new(
-                    "عمر".into(),
-                    "S-1".into(),
-                    "2015-01-01".into(),
-                    "code-1",
-                    None,
-                    false,
-                )
-                .unwrap(),
-                Card::new(
-                    "مريم".into(),
-                    "S-2".into(),
-                    "2015-02-02".into(),
-                    "code-2",
-                    None,
-                    true,
-                )
-                .unwrap(),
+                Card::new("عمر".into(), "S-1".into(), "2015-01-01".into(), "code-1", None, false).unwrap(),
+                Card::new("مريم".into(), "S-2".into(), "2015-02-02".into(), "code-2", None, true).unwrap(),
             ]),
-            back_href: "/students".into(),
-            action: "/students/print-cards".into(),
-            filters: vec![],
-            next: None,
-            columns: vec![],
-            rows: vec![],
+            back_href: "/students".into(), action: "/students/print-cards".into(),
+            filters: vec![], next: None, columns: vec![], rows: vec![],
         };
         let html = document.render().unwrap();
         assert!(!html.contains("card-design"));

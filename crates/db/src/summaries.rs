@@ -8,12 +8,7 @@ use tokio_postgres::types::Type;
 
 use crate::Result;
 
-async fn counts(
-    tx: &impl GenericClient,
-    sql: &str,
-    today: NaiveDate,
-    n: usize,
-) -> Result<Vec<i64>> {
+async fn counts(tx: &impl GenericClient, sql: &str, today: NaiveDate, n: usize) -> Result<Vec<i64>> {
     let rows = tx.query_typed(sql, &[(&today, Type::DATE)]).await?;
     (0..n).map(|i| Ok(rows[0].try_get(i)?)).collect()
 }
@@ -33,11 +28,7 @@ pub async fn students(tx: &impl GenericClient, today: NaiveDate) -> Result<Vec<i
 }
 
 /// Staff: active today, of them occasional or external, stints ending within 120 days, starting later.
-pub async fn staff(
-    tx: &impl GenericClient,
-    today: NaiveDate,
-    directory: crate::staff::Directory,
-) -> Result<Vec<i64>> {
+pub async fn staff(tx: &impl GenericClient, today: NaiveDate, directory: crate::staff::Directory) -> Result<Vec<i64>> {
     let teaching = crate::staff::directory::TEACHING;
     let rows = tx.query_typed(
         &format!("SELECT count(*) FILTER (WHERE s.starts_on <= $1 AND (s.ends_on IS NULL OR $1 < s.ends_on)), \

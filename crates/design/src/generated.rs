@@ -223,29 +223,29 @@ pub static PALETTES: [Palette; 8] = [
 
 /// The palette outside a school: every role resolves to ink.
 pub static INK: Palette = Palette {
-    id: "ink",
-    name_ar: "حبر",
-    name_en: "Ink",
-    offered: false,
-    light: Colours {
-        main: "#121417",
-        main_pressed: "#0F1114",
-        main_tint: "#DFDCD5",
-        main_text: "#121417",
-        second: "#C9B48A",
-        second_ui: "#9B875F",
-        on_main: "#F6F2EA",
-    },
-    dark: Colours {
-        main: "#EDEFF1",
-        main_pressed: "#D4D6D8",
-        main_tint: "#2A2827",
-        main_text: "#EDEFF1",
-        second: "#C9B48A",
-        second_ui: "#C9B48A",
-        on_main: "#141210",
-    },
-};
+        id: "ink",
+        name_ar: "حبر",
+        name_en: "Ink",
+        offered: false,
+        light: Colours {
+            main: "#121417",
+            main_pressed: "#0F1114",
+            main_tint: "#DFDCD5",
+            main_text: "#121417",
+            second: "#C9B48A",
+            second_ui: "#9B875F",
+            on_main: "#F6F2EA",
+        },
+        dark: Colours {
+            main: "#EDEFF1",
+            main_pressed: "#D4D6D8",
+            main_tint: "#2A2827",
+            main_text: "#EDEFF1",
+            second: "#C9B48A",
+            second_ui: "#C9B48A",
+            on_main: "#141210",
+        },
+    };
 
 /// Looks a palette up by its stable id.
 pub fn palette(id: &str) -> Option<&'static Palette> {

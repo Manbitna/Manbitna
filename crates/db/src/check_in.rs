@@ -5,30 +5,23 @@ use domain::{Permission, Role, attendance::check_in::Outcome, events::Event};
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
-use crate::Error;
 use crate::context::Request;
 use crate::outbox::{self, NewRow as OutboxNewRow};
 use crate::registers::{self, Refusal as RegisterRefusal};
+use crate::Error;
 
 /// Resolves only the active pupil's own card, in the verified school.
-pub async fn own_card(
-    req: &Request<'_>,
-) -> crate::Result<Option<(Uuid, Option<String>, Option<String>)>> {
-    let rows = req
-        .tx
-        .query_typed(
-            "SELECT st.id, p.name_ar, p.name_latin FROM students st \
+pub async fn own_card(req: &Request<'_>) -> crate::Result<Option<(Uuid, Option<String>, Option<String>)>> {
+    let rows = req.tx.query_typed(
+        "SELECT st.id, p.name_ar, p.name_latin FROM students st \
            JOIN persons p ON p.school_id = st.school_id AND p.id = st.person_id \
            JOIN attendance_settings settings ON settings.school_id = st.school_id \
           WHERE st.school_id = (SELECT app.current_school_id()) \
             AND st.person_id = (SELECT app.current_person_id()) \
             AND st.status = 'enrolled' AND settings.self_check_in",
-            &[],
-        )
-        .await?;
-    rows.first()
-        .map(|row| Ok((row.try_get(0)?, row.try_get(1)?, row.try_get(2)?)))
-        .transpose()
+        &[],
+    ).await?;
+    rows.first().map(|row| Ok((row.try_get(0)?, row.try_get(1)?, row.try_get(2)?))).transpose()
 }
 
 pub struct Scan<'a> {
@@ -70,10 +63,7 @@ enum Kind {
     Session,
     /// At the entrance (027): the operator's authority was decided against the resolver's candidates;
     /// `any_register` is true for the office and for a `card_scanning` grant.
-    Entrance {
-        any_register: bool,
-        chosen: Option<Uuid>,
-    },
+    Entrance { any_register: bool, chosen: Option<Uuid> },
 }
 
 pub async fn scan(req: &Request<'_>, s: &Scan<'_>) -> Result<Receipt, Refusal> {
@@ -96,8 +86,7 @@ async fn record(req: &Request<'_>, s: &Scan<'_>, kind: Kind) -> Result<Receipt, 
         return Err(Refusal::Register(RegisterRefusal::NotFound));
     }
     let ctx = registers::load_context(&req.tx, membership, s.session_id, s.now, false)
-        .await
-        .map_err(Refusal::Register)?;
+        .await.map_err(Refusal::Register)?;
     let allowed = match kind {
         Kind::Session => req.actor.role.is_office(),
         Kind::Entrance { any_register, .. } => any_register,
@@ -107,11 +96,7 @@ async fn record(req: &Request<'_>, s: &Scan<'_>, kind: Kind) -> Result<Receipt, 
             // The operator lost the register between the resolution and the write.
             return Ok(receipt("not_authorised".into(), None, None));
         }
-        let refusal = if ctx.had_ended_cover {
-            RegisterRefusal::CoverAccessEnded
-        } else {
-            RegisterRefusal::Forbidden
-        };
+        let refusal = if ctx.had_ended_cover { RegisterRefusal::CoverAccessEnded } else { RegisterRefusal::Forbidden };
         return Err(Refusal::Register(refusal));
     }
 
@@ -119,17 +104,9 @@ async fn record(req: &Request<'_>, s: &Scan<'_>, kind: Kind) -> Result<Receipt, 
         Kind::Session => format!("card\n{membership}\n{}\n{}", s.session_id, s.code_text),
         // The request's own `session_id` (the confirmed choice), not the register it resolved to: the
         // hash must equal the one the resolver compares for a replay.
-        Kind::Entrance { chosen, .. } => format!(
-            "entrance\n{membership}\n{}\n{}",
-            chosen.map(|c| c.to_string()).unwrap_or_default(),
-            s.code_text
-        ),
-    }
-    .into_bytes();
-    let context = match kind {
-        Kind::Session => "session",
-        Kind::Entrance { .. } => "entrance",
-    };
+        Kind::Entrance { chosen, .. } => format!("entrance\n{membership}\n{}\n{}", chosen.map(|c| c.to_string()).unwrap_or_default(), s.code_text),
+    }.into_bytes();
+    let context = match kind { Kind::Session => "session", Kind::Entrance { .. } => "entrance" };
     let rows = req.tx.query_typed(
         "SELECT sha256($2), a.request_hash, a.outcome::text, st.id, \
                 coalesce(nullif(btrim(p.name_ar), ''), p.name_latin), m.source::text, settings.arrival_notifications \
@@ -214,34 +191,19 @@ async fn record(req: &Request<'_>, s: &Scan<'_>, kind: Kind) -> Result<Receipt, 
     }
 
     let mut event = None;
-    if outcome == Outcome::Accepted
-        && row.try_get::<_, bool>(6)?
+    if outcome == Outcome::Accepted && row.try_get::<_, bool>(6)?
         && let (Some(register), Some(student)) = (register_id, student)
     {
         let arrival = Event::attendance_arrived(register, student);
         event = outbox::write(&req.tx, &[OutboxNewRow::new(s.outbox_id, arrival)])
-            .await
-            .map_err(|e| Refusal::Register(RegisterRefusal::Db(e)))?
-            .first()
-            .map(|w| w.id);
+            .await.map_err(|e| Refusal::Register(RegisterRefusal::Db(e)))?.first().map(|w| w.id);
     }
     Ok(receipt(text.into(), name, event))
 }
 
 fn receipt(outcome: String, name: Option<String>, outbox_id: Option<Uuid>) -> Receipt {
-    let student_name = if matches!(
-        outcome.as_str(),
-        "accepted" | "already_recorded" | "already_taken"
-    ) {
-        name
-    } else {
-        None
-    };
-    Receipt {
-        outcome,
-        student_name,
-        outbox_id,
-    }
+    let student_name = if matches!(outcome.as_str(), "accepted" | "already_recorded" | "already_taken") { name } else { None };
+    Receipt { outcome, student_name, outbox_id }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -291,8 +253,7 @@ pub fn operator_of(actor: &crate::context::Actor) -> domain::attendance::check_i
     domain::attendance::check_in::Operator {
         office: role.is_office(),
         teacher: role == Role::Teacher,
-        grant: !matches!(role, Role::Student | Role::Guardian)
-            && actor.has_permission(Permission::CardScanning),
+        grant: !matches!(role, Role::Student | Role::Guardian) && actor.has_permission(Permission::CardScanning),
     }
 }
 
@@ -302,11 +263,7 @@ pub async fn scan_enabled(req: &Request<'_>) -> crate::Result<bool> {
         "SELECT self_check_in FROM attendance_settings WHERE school_id = (SELECT app.current_school_id())",
         &[],
     ).await?;
-    Ok(rows
-        .first()
-        .map(|r| r.try_get(0))
-        .transpose()?
-        .unwrap_or(false))
+    Ok(rows.first().map(|r| r.try_get(0)).transpose()?.unwrap_or(false))
 }
 
 /// The scheduled registers of the pupil on the school's date, with the replay check and the settings:
@@ -384,19 +341,11 @@ pub async fn entrance(req: &Request<'_>, e: &Entrance<'_>) -> Result<EntranceRec
     let op = operator(req);
     let chosen_text = e.chosen.map(|id| id.to_string()).unwrap_or_default();
     let canonical = format!("entrance\n{membership}\n{chosen_text}\n{}", e.code_text).into_bytes();
-    let rows = req
-        .tx
-        .query_typed(
-            RESOLVE,
-            &[
-                (&e.scan_id, Type::UUID),
-                (&canonical, Type::BYTEA),
-                (&e.student, Type::UUID),
-                (&e.now, Type::TIMESTAMPTZ),
-                (&req.actor.person_id, Type::UUID),
-            ],
-        )
-        .await?;
+    let rows = req.tx.query_typed(
+        RESOLVE,
+        &[(&e.scan_id, Type::UUID), (&canonical, Type::BYTEA), (&e.student, Type::UUID),
+          (&e.now, Type::TIMESTAMPTZ), (&req.actor.person_id, Type::UUID)],
+    ).await?;
     let first = &rows[0];
     let switch: bool = first.try_get(0)?;
     let lead: i16 = first.try_get(1)?;
@@ -409,17 +358,10 @@ pub async fn entrance(req: &Request<'_>, e: &Entrance<'_>) -> Result<EntranceRec
             return Err(Refusal::ScanIdReused);
         }
         let outcome: String = first.try_get(6)?;
-        let target = match (
-            first.try_get::<_, Option<Uuid>>(7)?,
-            first.try_get::<_, Option<String>>(8)?,
-        ) {
+        let target = match (first.try_get::<_, Option<Uuid>>(7)?, first.try_get::<_, Option<String>>(8)?) {
             (Some(session_id), Some(group)) => Some(Place {
-                session_id,
-                group,
-                teacher: None,
-                room: first.try_get(9)?,
-                starts_at: first.try_get(10)?,
-                ends_at: first.try_get(11)?,
+                session_id, group, teacher: None, room: first.try_get(9)?,
+                starts_at: first.try_get(10)?, ends_at: first.try_get(11)?,
             }),
             _ => None,
         };
@@ -429,10 +371,7 @@ pub async fn entrance(req: &Request<'_>, e: &Entrance<'_>) -> Result<EntranceRec
             let (candidates, places) = candidates_of(&rows)?;
             let idx = eligible_indexes(&candidates, op, e.now, lead);
             out.choices = idx.iter().map(|&i| places[i].clone()).collect();
-            out.student_name = op
-                .sees_name(&candidates, &idx)
-                .then(|| name_of(&rows))
-                .flatten();
+            out.student_name = op.sees_name(&candidates, &idx).then(|| name_of(&rows)).flatten();
         }
         return Ok(out);
     }
@@ -458,32 +397,12 @@ pub async fn entrance(req: &Request<'_>, e: &Entrance<'_>) -> Result<EntranceRec
         Resolution::Target(i) => {
             let place = places[i].clone();
             let scan = Scan {
-                scan_id: e.scan_id,
-                session_id: place.session_id,
-                code_text: e.code_text,
-                student: Some(student),
-                available: e.available,
-                now: e.now,
-                register_id: e.register_id,
-                mark_id: e.mark_id,
-                attempt_id: e.attempt_id,
-                outbox_id: e.outbox_id,
+                scan_id: e.scan_id, session_id: place.session_id, code_text: e.code_text, student: Some(student),
+                available: e.available, now: e.now, register_id: e.register_id, mark_id: e.mark_id,
+                attempt_id: e.attempt_id, outbox_id: e.outbox_id,
             };
-            let r = record(
-                req,
-                &scan,
-                Kind::Entrance {
-                    any_register: op.office || op.grant,
-                    chosen: e.chosen,
-                },
-            )
-            .await?;
-            Ok(entrance_receipt(
-                r.outcome,
-                r.student_name,
-                Some(place),
-                r.outbox_id,
-            ))
+            let r = record(req, &scan, Kind::Entrance { any_register: op.office || op.grant, chosen: e.chosen }).await?;
+            Ok(entrance_receipt(r.outcome, r.student_name, Some(place), r.outbox_id))
         }
         Resolution::Choose(idx) | Resolution::StaleChoice(idx) => {
             let stale = e.chosen.is_some();
@@ -506,8 +425,7 @@ pub async fn entrance(req: &Request<'_>, e: &Entrance<'_>) -> Result<EntranceRec
 }
 
 fn name_of(rows: &[tokio_postgres::Row]) -> Option<String> {
-    rows.first()
-        .and_then(|r| r.try_get::<_, Option<String>>(3).ok().flatten())
+    rows.first().and_then(|r| r.try_get::<_, Option<String>>(3).ok().flatten())
 }
 
 fn eligible_indexes(
@@ -526,15 +444,11 @@ fn eligible_indexes(
     }
 }
 
-fn candidates_of(
-    rows: &[tokio_postgres::Row],
-) -> Result<(Vec<domain::attendance::check_in::Candidate>, Vec<Place>), tokio_postgres::Error> {
+fn candidates_of(rows: &[tokio_postgres::Row]) -> Result<(Vec<domain::attendance::check_in::Candidate>, Vec<Place>), tokio_postgres::Error> {
     let mut candidates = Vec::new();
     let mut places = Vec::new();
     for row in rows {
-        let Some(session_id) = row.try_get::<_, Option<Uuid>>(12)? else {
-            continue;
-        };
+        let Some(session_id) = row.try_get::<_, Option<Uuid>>(12)? else { continue };
         let scope: String = row.try_get(16)?;
         candidates.push(domain::attendance::check_in::Candidate {
             session_id,
@@ -558,24 +472,15 @@ fn candidates_of(
     Ok((candidates, places))
 }
 
-fn entrance_receipt(
-    outcome: String,
-    name: Option<String>,
-    target: Option<Place>,
-    outbox_id: Option<Uuid>,
-) -> EntranceReceipt {
+fn entrance_receipt(outcome: String, name: Option<String>, target: Option<Place>, outbox_id: Option<Uuid>) -> EntranceReceipt {
     // Race outcomes of the shared write answer in the entrance vocabulary.
     let outcome = match outcome.as_str() {
         "not_on_roster" | "expired" | "not_in_charge" => "no_session".to_string(),
         _ => outcome,
     };
-    let shown = matches!(
-        outcome.as_str(),
-        "accepted" | "already_recorded" | "already_taken"
-    );
+    let shown = matches!(outcome.as_str(), "accepted" | "already_recorded" | "already_taken");
     EntranceReceipt {
-        student_name: name
-            .filter(|_| shown || matches!(outcome.as_str(), "choose" | "stale_choice")),
+        student_name: name.filter(|_| shown || matches!(outcome.as_str(), "choose" | "stale_choice")),
         target: target.filter(|_| shown),
         choices: Vec::new(),
         outbox_id,
@@ -637,10 +542,7 @@ pub struct ScanOrigin {
 
 /// The accepted scan behind each scanned mark of a register (027 FR-013), newest per pupil. Only the office reads
 /// it: the register page that shows attribution is the office's.
-pub async fn register_origins(
-    req: &Request<'_>,
-    session_id: Uuid,
-) -> crate::Result<std::collections::HashMap<Uuid, ScanOrigin>> {
+pub async fn register_origins(req: &Request<'_>, session_id: Uuid) -> crate::Result<std::collections::HashMap<Uuid, ScanOrigin>> {
     if !req.actor.role.is_office() {
         return Ok(Default::default());
     }
@@ -654,26 +556,12 @@ pub async fn register_origins(
         &[(&session_id, Type::UUID)],
     ).await?;
     rows.iter()
-        .map(|r| {
-            Ok((
-                r.try_get(0)?,
-                ScanOrigin {
-                    operator: r.try_get(1)?,
-                    at: r.try_get(2)?,
-                    context: r.try_get(3)?,
-                },
-            ))
-        })
+        .map(|r| Ok((r.try_get(0)?, ScanOrigin { operator: r.try_get(1)?, at: r.try_get(2)?, context: r.try_get(3)? })))
         .collect()
 }
 
 /// Newest-first accepted scans (FR-023). `None` when the register is not readable by the caller.
-pub async fn recent(
-    req: &Request<'_>,
-    scope: RecentScope,
-    limit: i64,
-    now: DateTime<Utc>,
-) -> crate::Result<Option<Recent>> {
+pub async fn recent(req: &Request<'_>, scope: RecentScope, limit: i64, now: DateTime<Utc>) -> crate::Result<Option<Recent>> {
     let op = operator(req);
     let session = match scope {
         RecentScope::Entrance => None,
@@ -708,23 +596,10 @@ pub async fn recent(
         &[(&now, Type::TIMESTAMPTZ), (&limit, Type::INT8), (&op.office, Type::BOOL), (&session, Type::UUID),
           (&req.actor.person_id, Type::UUID), (&op.grant, Type::BOOL)],
     ).await?;
-    let count = rows
-        .first()
-        .map(|r| r.try_get::<_, i64>(0))
-        .transpose()?
-        .unwrap_or(0);
-    let items = rows
-        .iter()
-        .map(|r| {
-            Ok(RecentItem {
-                student_name: r.try_get(1)?,
-                group: r.try_get(2)?,
-                operator: r.try_get(3)?,
-                at: r.try_get(4)?,
-                session_id: r.try_get(5)?,
-            })
-        })
-        .collect::<crate::Result<Vec<_>>>()?;
+    let count = rows.first().map(|r| r.try_get::<_, i64>(0)).transpose()?.unwrap_or(0);
+    let items = rows.iter().map(|r| Ok(RecentItem {
+        student_name: r.try_get(1)?, group: r.try_get(2)?, operator: r.try_get(3)?, at: r.try_get(4)?, session_id: r.try_get(5)?,
+    })).collect::<crate::Result<Vec<_>>>()?;
     Ok(Some(Recent { count, items }))
 }
 
@@ -769,27 +644,16 @@ pub struct SessionScan {
 
 /// The register a caller may scan into, or `None` when they may not: the office, or the teacher of record
 /// (planned or cover). The same authority the scan itself checks, so the page and the write agree.
-pub async fn session_scan(
-    req: &Request<'_>,
-    session_id: Uuid,
-    now: DateTime<Utc>,
-) -> crate::Result<Option<SessionScan>> {
-    let ctx =
-        match registers::load_context(&req.tx, req.actor.membership_id, session_id, now, false)
-            .await
-        {
-            Ok(ctx) => ctx,
-            Err(RegisterRefusal::NotFound) => return Ok(None),
-            Err(RegisterRefusal::Db(e)) => return Err(e),
-            Err(_) => return Ok(None),
-        };
-    let allowed =
-        req.actor.role.is_office() || (req.actor.role == Role::Teacher && ctx.is_teacher_of_record);
+pub async fn session_scan(req: &Request<'_>, session_id: Uuid, now: DateTime<Utc>) -> crate::Result<Option<SessionScan>> {
+    let ctx = match registers::load_context(&req.tx, req.actor.membership_id, session_id, now, false).await {
+        Ok(ctx) => ctx,
+        Err(RegisterRefusal::NotFound) => return Ok(None),
+        Err(RegisterRefusal::Db(e)) => return Err(e),
+        Err(_) => return Ok(None),
+    };
+    let allowed = req.actor.role.is_office() || (req.actor.role == Role::Teacher && ctx.is_teacher_of_record);
     // In a daily register only the anchor session is scanned (the others answer `closed`).
-    let anchored = !matches!(
-        registers::check_session_openable(&ctx),
-        Err(RegisterRefusal::NoRegisterForSession(_))
-    );
+    let anchored = !matches!(registers::check_session_openable(&ctx), Err(RegisterRefusal::NoRegisterForSession(_)));
     if !allowed || !anchored {
         return Ok(None);
     }
@@ -808,11 +672,7 @@ pub async fn session_scan(
         opens_at: ctx.starts_at - chrono::Duration::minutes(i64::from(ctx.check_in_lead_minutes)),
         cancelled: ctx.session.status == "cancelled",
         submitted: ctx.register_status == Some(domain::attendance::RegisterStatus::Submitted),
-        closes_at: if day {
-            ctx.due_at.max(ctx.ends_at)
-        } else {
-            ctx.ends_at
-        },
+        closes_at: if day { ctx.due_at.max(ctx.ends_at) } else { ctx.ends_at },
     }))
 }
 

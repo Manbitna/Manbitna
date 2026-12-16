@@ -68,48 +68,20 @@ pub struct Data {
     pub allocations: Vec<Allocation>,
 }
 
-fn pay(
-    d: &mut Data,
-    ids: &mut Ids,
-    payer: Uuid,
-    on: NaiveDate,
-    method: &'static str,
-    amount: i64,
-    to: &[(Uuid, i64)],
-) -> Uuid {
+fn pay(d: &mut Data, ids: &mut Ids, payer: Uuid, on: NaiveDate, method: &'static str, amount: i64, to: &[(Uuid, i64)]) -> Uuid {
     let id = ids.id();
-    d.payments.push(Payment {
-        id,
-        payer,
-        kind: "payment",
-        on,
-        method,
-        amount,
-        reverses: None,
-        replaces: None,
-        reason: None,
-    });
+    d.payments.push(Payment { id, payer, kind: "payment", on, method, amount, reverses: None, replaces: None, reason: None });
     for (charge, part) in to {
-        d.allocations.push(Allocation {
-            id: ids.id(),
-            payment: id,
-            charge: *charge,
-            amount: *part,
-            reverses: None,
-        });
+        d.allocations.push(Allocation { id: ids.id(), payment: id, charge: *charge, amount: *part, reverses: None });
     }
     id
 }
 
 pub fn build(r: &Rows, ids: &mut Ids) -> Data {
     let mut d = Data::default();
-    let (Some(first), Some(second)) = (r.programmes.first(), r.programmes.get(1)) else {
-        return d;
-    };
-    d.schedules
-        .push((ids.id(), "الرسوم الشهرية", 800_000, first.id));
-    d.schedules
-        .push((ids.id(), "رسوم البرنامج المسائي", 600_000, second.id));
+    let (Some(first), Some(second)) = (r.programmes.first(), r.programmes.get(1)) else { return d };
+    d.schedules.push((ids.id(), "الرسوم الشهرية", 800_000, first.id));
+    d.schedules.push((ids.id(), "رسوم البرنامج المسائي", 600_000, second.id));
 
     // Each enrolled student is billed to their first current payer; families are grouped by that payer.
     let mut families: BTreeMap<Uuid, Vec<Uuid>> = BTreeMap::new();
@@ -117,12 +89,7 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Data {
         let payer = r
             .links
             .iter()
-            .filter(|l| {
-                l.student == student.id
-                    && l.payer
-                    && l.starts_on <= super::ANCHOR
-                    && l.ends_on.is_none_or(|e| super::ANCHOR < e)
-            })
+            .filter(|l| l.student == student.id && l.payer && l.starts_on <= super::ANCHOR && l.ends_on.is_none_or(|e| super::ANCHOR < e))
             .min_by_key(|l| l.priority);
         if let Some(link) = payer {
             families.entry(link.guardian).or_default().push(student.id);
@@ -132,12 +99,7 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Data {
     for (index, (payer, students)) in families.iter().enumerate() {
         let mut months: [Vec<(Uuid, i64)>; 3] = Default::default();
         for student in students {
-            let programme = r
-                .enrolments
-                .iter()
-                .find(|e| e.student == *student)
-                .and_then(|e| r.groups.iter().find(|g| g.id == e.group))
-                .map(|g| g.programme);
+            let programme = r.enrolments.iter().find(|e| e.student == *student).and_then(|e| r.groups.iter().find(|g| g.id == e.group)).map(|g| g.programme);
             let (schedule, amount) = match d.schedules.iter().find(|s| Some(s.3) == programme) {
                 Some(s) => (Some(s.0), s.2),
                 None => (None, 500_000),
@@ -168,88 +130,34 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Data {
             // A discount within the limit, then paid net.
             1 => {
                 let (charge, amount) = months[0][0];
-                d.adjustments
-                    .push((ids.id(), charge, "discount", -150_000, "خصم الإخوة", false));
+                d.adjustments.push((ids.id(), charge, "discount", -150_000, "خصم الإخوة", false));
                 months[0][0] = (charge, amount - 150_000);
-                pay(
-                    &mut d,
-                    ids,
-                    *payer,
-                    on,
-                    method,
-                    total(&months[0]),
-                    &months[0],
-                );
+                pay(&mut d, ids, *payer, on, method, total(&months[0]), &months[0]);
             }
             // A discount above the limit, approved by the director.
             2 => {
                 let (charge, amount) = months[0][0];
-                d.adjustments
-                    .push((ids.id(), charge, "discount", -400_000, "دعم اجتماعي", true));
+                d.adjustments.push((ids.id(), charge, "discount", -400_000, "دعم اجتماعي", true));
                 months[0][0] = (charge, amount - 400_000);
-                pay(
-                    &mut d,
-                    ids,
-                    *payer,
-                    on,
-                    method,
-                    total(&months[0]),
-                    &months[0],
-                );
+                pay(&mut d, ids, *payer, on, method, total(&months[0]), &months[0]);
             }
             // A waiver of one month, and the next paid.
             3 => {
                 let (charge, amount) = months[0][0];
-                d.adjustments.push((
-                    ids.id(),
-                    charge,
-                    "waiver",
-                    -amount,
-                    "إعفاء بقرار المديرة",
-                    true,
-                ));
+                d.adjustments.push((ids.id(), charge, "waiver", -amount, "إعفاء بقرار المديرة", true));
                 months[0].remove(0);
                 months[0].extend(months[1].clone());
-                pay(
-                    &mut d,
-                    ids,
-                    *payer,
-                    on,
-                    method,
-                    total(&months[0]),
-                    &months[0],
-                );
+                pay(&mut d, ids, *payer, on, method, total(&months[0]), &months[0]);
             }
             // A wrong amount reversed and replaced.
             5 => {
                 let owed = total(&months[0]);
                 let wrong = pay(&mut d, ids, *payer, on, "cash", owed, &months[0]);
                 let reversal = ids.id();
-                d.payments.push(Payment {
-                    id: reversal,
-                    payer: *payer,
-                    kind: "reversal",
-                    on,
-                    method: "cash",
-                    amount: owed,
-                    reverses: Some(wrong),
-                    replaces: None,
-                    reason: Some("خطأ في المبلغ المسجل"),
-                });
-                let undone: Vec<Allocation> = d
-                    .allocations
-                    .iter()
-                    .filter(|a| a.payment == wrong)
-                    .cloned()
-                    .collect();
+                d.payments.push(Payment { id: reversal, payer: *payer, kind: "reversal", on, method: "cash", amount: owed, reverses: Some(wrong), replaces: None, reason: Some("خطأ في المبلغ المسجل") });
+                let undone: Vec<Allocation> = d.allocations.iter().filter(|a| a.payment == wrong).cloned().collect();
                 for a in undone {
-                    d.allocations.push(Allocation {
-                        id: ids.id(),
-                        payment: wrong,
-                        charge: a.charge,
-                        amount: -a.amount,
-                        reverses: Some(a.id),
-                    });
+                    d.allocations.push(Allocation { id: ids.id(), payment: wrong, charge: a.charge, amount: -a.amount, reverses: Some(a.id) });
                 }
                 let mut part = months[0].clone();
                 part[0].1 -= 100_000;
@@ -262,26 +170,8 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Data {
             6 => {
                 let mut both = months[0].clone();
                 both.extend(months[1].clone());
-                pay(
-                    &mut d,
-                    ids,
-                    *payer,
-                    on,
-                    "transfer",
-                    total(&both) + 500_000,
-                    &both,
-                );
-                d.payments.push(Payment {
-                    id: ids.id(),
-                    payer: *payer,
-                    kind: "refund",
-                    on: on + chrono::Duration::days(7),
-                    method: "cash",
-                    amount: 200_000,
-                    reverses: None,
-                    replaces: None,
-                    reason: Some("استرجاع جزء من الرصيد"),
-                });
+                pay(&mut d, ids, *payer, on, "transfer", total(&both) + 500_000, &both);
+                d.payments.push(Payment { id: ids.id(), payer: *payer, kind: "refund", on: on + chrono::Duration::days(7), method: "cash", amount: 200_000, reverses: None, replaces: None, reason: Some("استرجاع جزء من الرصيد") });
             }
             // Paid up to November.
             _ => {
@@ -313,11 +203,7 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Data {
 pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     let d = &r.tuition;
     let finance = r.finance_officer;
-    tx.execute(
-        "UPDATE public.tuition_settings SET approval_limit = $2 WHERE school_id = $1",
-        &[&SCHOOL, &LIMIT],
-    )
-    .await?;
+    tx.execute("UPDATE public.tuition_settings SET approval_limit = $2 WHERE school_id = $1", &[&SCHOOL, &LIMIT]).await?;
     for (id, name, amount, programme) in &d.schedules {
         tx.execute(
             "INSERT INTO public.fee_schedules (id, school_id, name, amount, due_day, programme_id, created_by, created_at) \
@@ -343,11 +229,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         .await?;
     }
     for (id, charge, kind, amount, reason, by_director) in &d.adjustments {
-        let (by, role) = if *by_director {
-            (r.director, "director")
-        } else {
-            (finance, "finance_officer")
-        };
+        let (by, role) = if *by_director { (r.director, "director") } else { (finance, "finance_officer") };
         tx.execute(
             "INSERT INTO public.charge_adjustments (id, school_id, charge_id, kind, amount, reason, approved_by, approver_role, created_at) \
              VALUES ($1, $2, $3, $4::text::charge_adjustment_kind, $5, $6, $7, $8::text::role, $9::date)",
@@ -449,42 +331,22 @@ mod tests {
         for kind in ["payment", "reversal", "refund"] {
             assert!(d.payments.iter().any(|p| p.kind == kind), "{kind}");
         }
-        assert!(
-            d.adjustments.iter().any(|a| a.3 < -LIMIT && a.5),
-            "one above the limit, by the director"
-        );
+        assert!(d.adjustments.iter().any(|a| a.3 < -LIMIT && a.5), "one above the limit, by the director");
         assert!(d.adjustments.iter().any(|a| a.3 >= -LIMIT && !a.5));
         // No charge is paid beyond what it is worth, and no payment gives more than it holds.
         for c in &d.charges {
-            let off: i64 = d
-                .adjustments
-                .iter()
-                .filter(|a| a.1 == c.id)
-                .map(|a| a.3)
-                .sum();
-            let paid: i64 = d
-                .allocations
-                .iter()
-                .filter(|a| a.charge == c.id)
-                .map(|a| a.amount)
-                .sum();
+            let off: i64 = d.adjustments.iter().filter(|a| a.1 == c.id).map(|a| a.3).sum();
+            let paid: i64 = d.allocations.iter().filter(|a| a.charge == c.id).map(|a| a.amount).sum();
             assert!(paid >= 0 && paid <= c.amount + off, "{c:?}");
         }
         for p in &d.payments {
-            let used: i64 = d
-                .allocations
-                .iter()
-                .filter(|a| a.payment == p.id)
-                .map(|a| a.amount)
-                .sum();
+            let used: i64 = d.allocations.iter().filter(|a| a.payment == p.id).map(|a| a.amount).sum();
             assert!(used >= 0 && used <= p.amount, "{p:?}");
         }
         let behind: std::collections::BTreeSet<Uuid> = d
             .charges
             .iter()
-            .filter(|c| {
-                c.month == Some(day(2026, 11, 1)) && !d.allocations.iter().any(|a| a.charge == c.id)
-            })
+            .filter(|c| c.month == Some(day(2026, 11, 1)) && !d.allocations.iter().any(|a| a.charge == c.id))
             .map(|c| c.payer)
             .collect();
         assert!(behind.len() >= 3, "{}", behind.len());

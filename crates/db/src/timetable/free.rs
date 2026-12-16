@@ -29,12 +29,7 @@ pub struct FreeTeacher {
 }
 
 /// The staff free on `on` from `start` to `end`, by name.
-pub async fn free_teachers(
-    tx: &impl GenericClient,
-    on: NaiveDate,
-    start: NaiveTime,
-    end: NaiveTime,
-) -> Result<Vec<FreeTeacher>> {
+pub async fn free_teachers(tx: &impl GenericClient, on: NaiveDate, start: NaiveTime, end: NaiveTime) -> Result<Vec<FreeTeacher>> {
     let weekday = on.weekday().number_from_monday() as i16;
     let rows = tx
         .query_typed(

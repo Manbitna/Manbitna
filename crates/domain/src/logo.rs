@@ -57,13 +57,7 @@ impl LogoKind {
 
     /// The kind of a declared content type, ignoring parameters (`image/png; charset=x`).
     pub fn from_content_type(content_type: &str) -> Option<LogoKind> {
-        match content_type
-            .split(';')
-            .next()?
-            .trim()
-            .to_ascii_lowercase()
-            .as_str()
-        {
+        match content_type.split(';').next()?.trim().to_ascii_lowercase().as_str() {
             "image/png" => Some(LogoKind::Png),
             "image/svg+xml" => Some(LogoKind::Svg),
             "image/webp" => Some(LogoKind::Webp),
@@ -96,15 +90,10 @@ pub fn check(bytes: &[u8]) -> Result<LogoKind, LogoError> {
     }
     // An SVG starts with markup and names an `<svg` element near the top; anything else is no logo.
     let body = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(bytes);
-    let start = body
-        .iter()
-        .position(|b| !b.is_ascii_whitespace())
-        .unwrap_or(body.len());
+    let start = body.iter().position(|b| !b.is_ascii_whitespace()).unwrap_or(body.len());
     let top = &body[start..body.len().min(start + 4096)];
     if top.first() == Some(&b'<') && top.windows(4).any(|w| w == b"<svg") {
-        check_svg(bytes)
-            .map(|()| LogoKind::Svg)
-            .map_err(LogoError::UnsafeSvg)
+        check_svg(bytes).map(|()| LogoKind::Svg).map_err(LogoError::UnsafeSvg)
     } else {
         Err(LogoError::UnsupportedType)
     }
@@ -115,26 +104,8 @@ pub fn check(bytes: &[u8]) -> Result<LogoKind, LogoError> {
 
 /// Elements a logo may contain. Names are exact: a prefixed or differently cased name is refused.
 const ELEMENTS: [&str; 20] = [
-    "svg",
-    "g",
-    "defs",
-    "title",
-    "desc",
-    "path",
-    "rect",
-    "circle",
-    "ellipse",
-    "line",
-    "polyline",
-    "polygon",
-    "text",
-    "tspan",
-    "linearGradient",
-    "radialGradient",
-    "stop",
-    "clipPath",
-    "mask",
-    "use",
+    "svg", "g", "defs", "title", "desc", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
+    "text", "tspan", "linearGradient", "radialGradient", "stop", "clipPath", "mask", "use",
 ];
 
 const MAX_DEPTH: usize = 32;
@@ -147,9 +118,7 @@ fn name_ok(name: &str) -> bool {
 
 /// Whether an `&` at the start of `rest` begins one of the five predefined entities.
 fn predefined_entity(rest: &str) -> bool {
-    ["&amp;", "&lt;", "&gt;", "&quot;", "&apos;"]
-        .iter()
-        .any(|e| rest.starts_with(e))
+    ["&amp;", "&lt;", "&gt;", "&quot;", "&apos;"].iter().any(|e| rest.starts_with(e))
 }
 
 /// Text between tags: only the predefined entities, and nothing but white space outside the root.
@@ -213,10 +182,7 @@ fn attribute_ok(element: &str, name: &str, value: &str) -> Result<(), &'static s
             Err("a link that leaves the document")
         };
     }
-    if matches!(
-        lname.as_str(),
-        "src" | "data" | "action" | "formaction" | "target" | "content" | "contentscripttype"
-    ) {
+    if matches!(lname.as_str(), "src" | "data" | "action" | "formaction" | "target" | "content" | "contentscripttype") {
         return Err("an attribute that loads or runs something");
     }
     if value.contains('<') || value.contains('\\') || value.contains('\0') {
@@ -229,37 +195,17 @@ fn attribute_ok(element: &str, name: &str, value: &str) -> Result<(), &'static s
     while let Some(i) = rest.find('&') {
         decoded.push_str(&rest[..i]);
         let tail = &rest[i..];
-        let (entity, ch) = [
-            ("&amp;", '&'),
-            ("&lt;", '<'),
-            ("&gt;", '>'),
-            ("&quot;", '"'),
-            ("&apos;", '\''),
-        ]
-        .into_iter()
-        .find(|(e, _)| tail.starts_with(e))
-        .ok_or("an entity other than the five predefined ones")?;
+        let (entity, ch) = [("&amp;", '&'), ("&lt;", '<'), ("&gt;", '>'), ("&quot;", '"'), ("&apos;", '\'')]
+            .into_iter()
+            .find(|(e, _)| tail.starts_with(e))
+            .ok_or("an entity other than the five predefined ones")?;
         decoded.push(ch);
         rest = &tail[entity.len()..];
     }
     decoded.push_str(rest);
     let lower = decoded.to_ascii_lowercase();
-    let squashed: String = lower
-        .chars()
-        .filter(|c| !c.is_whitespace() && !c.is_control())
-        .collect();
-    for bad in [
-        "javascript:",
-        "vbscript:",
-        "data:",
-        "http:",
-        "https:",
-        "ftp:",
-        "file:",
-        "expression(",
-        "@import",
-        "behavior:",
-    ] {
+    let squashed: String = lower.chars().filter(|c| !c.is_whitespace() && !c.is_control()).collect();
+    for bad in ["javascript:", "vbscript:", "data:", "http:", "https:", "ftp:", "file:", "expression(", "@import", "behavior:"] {
         if squashed.contains(bad) {
             return Err("a script, a remote reference or an import in a value");
         }
@@ -342,14 +288,8 @@ fn check_svg(bytes: &[u8]) -> Result<(), &'static str> {
                 let eq = trimmed.find('=').ok_or("an attribute without a value")?;
                 let attr = trimmed[..eq].trim();
                 let after = trimmed[eq + 1..].trim_start();
-                let quote = after
-                    .chars()
-                    .next()
-                    .filter(|q| matches!(q, '"' | '\''))
-                    .ok_or("an unquoted attribute value")?;
-                let value_end = after[1..]
-                    .find(quote)
-                    .ok_or("an unterminated attribute value")?;
+                let quote = after.chars().next().filter(|q| matches!(q, '"' | '\'')).ok_or("an unquoted attribute value")?;
+                let value_end = after[1..].find(quote).ok_or("an unterminated attribute value")?;
                 attribute_ok(name, attr, &after[1..1 + value_end])?;
                 // Consumed: the name, `=` and spaces, then the quote, the value and the quote.
                 j += (trimmed.len() - after.len()) + 1 + value_end + 1;
@@ -377,8 +317,7 @@ mod tests {
     use super::*;
 
     const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\nIDAT";
-    const WEBP: &[u8] =
-        b"RIFF\x1a\0\0\0WEBPVP8L\x0d\0\0\0/\0\0\0\x10\x07\x10\x11\x11\x88\x88\xfe\x07\0";
+    const WEBP: &[u8] = b"RIFF\x1a\0\0\0WEBPVP8L\x0d\0\0\0/\0\0\0\x10\x07\x10\x11\x11\x88\x88\xfe\x07\0";
     const SVG: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
 <!-- a plain logo -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
@@ -397,24 +336,11 @@ mod tests {
         assert_eq!(check(PNG), Ok(LogoKind::Png));
         assert_eq!(check(WEBP), Ok(LogoKind::Webp));
         assert_eq!(check(SVG.as_bytes()), Ok(LogoKind::Svg));
-        assert_eq!(
-            check(b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"),
-            Ok(LogoKind::Svg)
-        );
-        for not in [
-            &b""[..],
-            b"GIF89a....",
-            b"\xff\xd8\xff\xe0 jpeg",
-            b"%PDF-1.7",
-            b"plain text",
-            b"<html></html>",
-        ] {
+        assert_eq!(check(b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"), Ok(LogoKind::Svg));
+        for not in [&b""[..], b"GIF89a....", b"\xff\xd8\xff\xe0 jpeg", b"%PDF-1.7", b"plain text", b"<html></html>"] {
             assert_eq!(check(not), Err(LogoError::UnsupportedType), "{not:?}");
         }
-        assert_eq!(
-            LogoKind::from_content_type("image/SVG+xml; charset=utf-8"),
-            Some(LogoKind::Svg)
-        );
+        assert_eq!(LogoKind::from_content_type("image/SVG+xml; charset=utf-8"), Some(LogoKind::Svg));
         assert_eq!(LogoKind::from_content_type("text/html"), None);
         assert_eq!(LogoKind::from_extension("webp"), Some(LogoKind::Webp));
         assert_eq!(LogoKind::Png.content_type(), "image/png");
@@ -438,8 +364,7 @@ mod tests {
 
     #[test]
     fn svg_with_anything_active_or_remote_is_refused() {
-        let wrap =
-            |inner: &str| format!(r#"<svg xmlns="http://www.w3.org/2000/svg">{inner}</svg>"#);
+        let wrap = |inner: &str| format!(r#"<svg xmlns="http://www.w3.org/2000/svg">{inner}</svg>"#);
         for inner in [
             "<script>alert(1)</script>",
             "<script href=\"x.js\"/>",
@@ -481,10 +406,7 @@ mod tests {
             let _ = refused(whole);
         }
         // Not UTF-8.
-        assert!(matches!(
-            check(b"<svg xmlns=\"http://www.w3.org/2000/svg\">\xff</svg>"),
-            Err(LogoError::UnsafeSvg(_))
-        ));
+        assert!(matches!(check(b"<svg xmlns=\"http://www.w3.org/2000/svg\">\xff</svg>"), Err(LogoError::UnsafeSvg(_))));
     }
 
     #[test]

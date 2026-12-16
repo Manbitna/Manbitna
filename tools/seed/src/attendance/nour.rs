@@ -22,17 +22,10 @@ use crate::{Result, ids as base};
 
 pub async fn load(tx: &Transaction<'_>) -> Result<()> {
     let director = base::MEMBERSHIP_NOUR_DIRECTOR;
-    let today: NaiveDate = tx
-        .query_one("SELECT (now() AT TIME ZONE 'Europe/Paris')::date", &[])
-        .await?
-        .get(0);
+    let today: NaiveDate = tx.query_one("SELECT (now() AT TIME ZONE 'Europe/Paris')::date", &[]).await?.get(0);
 
     // Per-session mode. The trigger on `schools` adds a period from tomorrow; the fixtures make it the only one.
-    tx.execute(
-        "UPDATE public.schools SET attendance_mode = 'per_session' WHERE id = $1",
-        &[&base::NOUR],
-    )
-    .await?;
+    tx.execute("UPDATE public.schools SET attendance_mode = 'per_session' WHERE id = $1", &[&base::NOUR]).await?;
     tx.execute(
         "DELETE FROM public.attendance_mode_periods WHERE school_id = $1 AND starts_on = DATE '0001-01-01'",
         &[&base::NOUR],
@@ -51,15 +44,7 @@ pub async fn load(tx: &Transaction<'_>) -> Result<()> {
         &[&base::NOUR, &director],
     )
     .await?;
-    audit(
-        tx,
-        base::NOUR,
-        director,
-        "attendance_settings.updated",
-        "attendance_settings",
-        base::NOUR,
-    )
-    .await?;
+    audit(tx, base::NOUR, director, "attendance_settings.updated", "attendance_settings", base::NOUR).await?;
 
     // Its cover coordinator: يوسف's teacher membership.
     tx.execute(
@@ -67,14 +52,6 @@ pub async fn load(tx: &Transaction<'_>) -> Result<()> {
         &[&ids::COORDINATOR_NOUR, &base::NOUR, &base::MEMBERSHIP_NOUR_YUSUF, &(today - chrono::Duration::days(30)), &director],
     )
     .await?;
-    audit(
-        tx,
-        base::NOUR,
-        director,
-        "cover_coordinator.designated",
-        "cover_coordinator",
-        ids::COORDINATOR_NOUR,
-    )
-    .await?;
+    audit(tx, base::NOUR, director, "cover_coordinator.designated", "cover_coordinator", ids::COORDINATOR_NOUR).await?;
     Ok(())
 }
