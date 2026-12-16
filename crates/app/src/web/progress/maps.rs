@@ -270,6 +270,14 @@ struct Logged {
     facts: Vec<String>,
 }
 
+/// One unit of the hizb strip: a cell for each of its eighths.
+struct Segment {
+    href: String,
+    title: String,
+    state: &'static str,
+    cells: Vec<()>,
+}
+
 struct Passage {
     href: String,
     title: String,
@@ -351,7 +359,8 @@ struct MapPage {
     /// The share of the ring round the seal, out of 100.
     ring: u32,
     /// The listed hizb as a strip of its eighths, for the larger units.
-    strip: Vec<(String, &'static str)>,
+    strip: Vec<Segment>,
+    strip_title: String,
     /// How many passages are due for revision.
     due: String,
     /// The recitations, newest first: a few, then all behind a disclosure.
@@ -669,9 +678,14 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
         let each = (8 / listed.len().max(1)).max(1);
         listed
             .iter()
-            .flat_map(|u| {
-                let state = mark_of(*u).state;
-                std::iter::repeat_n((unit_title(tr, &fmt, shown.unit, *u), state), each)
+            .map(|u| {
+                let mark = mark_of(*u);
+                Segment {
+                    href: address.to(map, hizb, Some(u.from)),
+                    title: format!("{} · {}", unit_title(tr, &fmt, shown.unit, *u), mark.label),
+                    state: mark.state,
+                    cells: vec![(); each],
+                }
             })
             .collect()
     } else {
@@ -687,10 +701,10 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
             .map(|e| {
                 let mut facts = Vec::new();
                 if let Some(mark) = e.lesson.mark {
-                    facts.push(tr.t_args("progress-mark-value", &Args::new().str("mark", digits(mark)).str("max", digits(rules::MAX_MARK))));
+                    facts.push(tr.t_args("progress-log-mark", &Args::new().str("mark", digits(mark)).str("max", digits(rules::MAX_MARK))));
                 }
                 if e.lesson.target > 0 {
-                    facts.push(tr.t_args("progress-repeat-value", &Args::new().str("done", digits(e.done)).str("target", digits(e.lesson.target))));
+                    facts.push(tr.t_args("progress-log-repeat", &Args::new().str("done", digits(e.done)).str("target", digits(e.lesson.target))));
                 }
                 let unit = shown.containing(e.lesson.passage.from);
                 Logged {
@@ -716,6 +730,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
         juz_value: (juz * 2 + 1).to_string(),
         ring: ring.unwrap_or(0).min(100),
         strip,
+        strip_title: tr.t_args("progress-title-hizb", &Args::new().str("hizb", digits(hizb))),
         due,
         page_url: page_url.clone(),
         layout,

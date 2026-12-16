@@ -1,5 +1,5 @@
 <li><a href="{{ p.href }}">
   <span class="progress-text"><b>{{ p.title }}</b><span class="t-small">{{ p.line }}</span></span>
   {% for f in p.facts %}<span class="progress-fact">{{ f }}</span>{% endfor %}
-  <svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg>
+  {% call actions::sym("chevron-right", "sm") %}{% endcall %}
 </a></li>

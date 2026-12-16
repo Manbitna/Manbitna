@@ -13,7 +13,7 @@
 <div class="progress-controls">
   {% if repetition %}{% include "progress/_period.html" %}{% endif %}
   <div class="progress-unit">
-    <a class="progress-unit-button" href="{{ picker.open_href }}"><svg aria-hidden="true"><use href="/icons.svg#i-book-open"/></svg> <span><span class="visually-hidden">{{ change_label }} · </span><b>{{ unit_label }}</b></span></a>
+    <a class="progress-unit-button" href="{{ picker.open_href }}">{% call actions::sym("book-open") %}{% endcall %} <span><span class="visually-hidden">{{ change_label }} · </span><b>{{ unit_label }}</b></span></a>
     {% if !picker.short_href.is_empty() %}<a class="link" href="{{ picker.short_href }}">{{ short_label }}</a>{% endif %}
   </div>
 </div>
@@ -79,7 +79,7 @@
 
 <section class="progress-leaves" aria-labelledby="passages-h">
   <div class="progress-turn">
-    <a class="progress-step" data-to="previous" href="{{ previous_juz }}" aria-label="{{ tr.t("progress-juz-previous") }}"><svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></a>
+    <a class="progress-step" data-to="previous" href="{{ previous_juz }}" aria-label="{{ tr.t("progress-juz-previous") }}">{% call actions::sym("chevron-left", "sm") %}{% endcall %}</a>
     <form method="get" action="{{ page_url }}">
       <input type="hidden" name="period" value="{{ period_kind }}">
       <input type="hidden" name="on" value="{{ period_on }}">
@@ -88,7 +88,7 @@
       </select>
       <noscript><button class="btn" data-variant="secondary">{{ tr.t("progress-juz-choose") }}</button></noscript>
     </form>
-    <a class="progress-step" data-to="next" href="{{ next_juz }}" aria-label="{{ tr.t("progress-juz-next") }}"><svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></a>
+    <a class="progress-step" data-to="next" href="{{ next_juz }}" aria-label="{{ tr.t("progress-juz-next") }}">{% call actions::sym("chevron-right", "sm") %}{% endcall %}</a>
   </div>
   <nav class="progress-halves" aria-label="{{ tr.t("progress-hizb-label") }}">
     {% for t in halves %}<a href="{{ t.href }}"{% if t.selected %} aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
@@ -100,12 +100,18 @@
       <span class="progress-folio" dir="ltr" aria-hidden="true">{{ u.badge }}</span>
       <span class="progress-text">{% if u.range.is_empty() %}<b>{{ u.title }}</b>{% else %}<span class="visually-hidden">{{ u.title }}</span><b>{{ u.range }}</b>{% endif %}</span>
       <span class="progress-word" data-state="{{ u.mark.state }}">{% if let Some(m) = u.meter %}<span class="visually-hidden">{{ u.mark.label }}</span><bdi>{{ u.detail }}</bdi><progress max="{{ m.1 }}" value="{{ m.0 }}"></progress>{% else %}{{ u.mark.label }}{% endif %}</span>
-      <svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg>
+      {% call actions::sym("chevron-right", "sm") %}{% endcall %}
     </a></li>
     {% endfor %}
   </ul>
   {% if !strip.is_empty() %}
-  <div class="progress-strip" aria-hidden="true">{% for p in strip %}<i title="{{ p.0 }}" data-state="{{ p.1 }}"></i>{% endfor %}</div>
+  <div class="progress-division">
+    <p><b>{{ tr.t("progress-division") }}</b> <span>{{ strip_title }}</span></p>
+    <div class="progress-strip">
+      {% for p in strip %}<a href="{{ p.href }}" aria-label="{{ p.title }}" title="{{ p.title }}">{% for c in p.cells %}<i data-state="{{ p.state }}" aria-hidden="true"></i>{% endfor %}</a>{% endfor %}
+    </div>
+    <p class="t-small">{{ tr.t("progress-division-help") }}</p>
+  </div>
   {% endif %}
   <div class="progress-footer">
     {% if repetition %}
@@ -123,7 +129,7 @@
 <section class="progress-card" aria-labelledby="plan-h">
   <h2 class="t-heading" id="plan-h">{{ tr.t("progress-plan") }}</h2>
   <ul class="progress-units">
-    {% for p in plan %}<li><a href="{{ p.href }}"><span class="progress-text"><b>{{ p.label }}</b><span class="t-small">{{ p.title }}</span></span><svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></a></li>{% endfor %}
+    {% for p in plan %}<li><a href="{{ p.href }}"><span class="progress-text"><b>{{ p.label }}</b><span class="t-small">{{ p.title }}</span></span>{% call actions::sym("chevron-right", "sm") %}{% endcall %}</a></li>{% endfor %}
   </ul>
 </section>
 {% endif %}
@@ -131,7 +137,7 @@
 <section class="progress-card" aria-labelledby="revise-h">
   <h2 class="t-heading" id="revise-h">{{ tr.t("progress-revise") }}</h2>
   <ul class="progress-units">
-    {% for p in revise %}<li><a href="{{ p.href }}"><span class="progress-text"><b>{{ p.title }}</b><span class="t-small">{{ p.label }}</span></span><svg aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></a></li>{% endfor %}
+    {% for p in revise %}<li><a href="{{ p.href }}"><span class="progress-text"><b>{{ p.title }}</b><span class="t-small">{{ p.label }}</span></span>{% call actions::sym("chevron-right", "sm") %}{% endcall %}</a></li>{% endfor %}
   </ul>
 </section>
 {% endif %}

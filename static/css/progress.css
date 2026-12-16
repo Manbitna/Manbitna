@@ -23,7 +23,6 @@
 .progress-map { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mb-space-4); }
 .progress-controls { display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: var(--mb-space-3); }
 .progress-unit-button { display: inline-flex; align-items: center; gap: var(--mb-space-2); min-block-size: var(--mb-control); padding-inline: var(--mb-space-4); background-color: var(--mb-main-tint); border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-control); color: var(--mb-main-text); text-decoration: none; }
-.progress-unit-button svg { inline-size: var(--mb-icon-md); block-size: var(--mb-icon-md); flex: none; }
 .progress-map .tabs, .progress-halves { display: flex; gap: var(--mb-space-1); padding: var(--mb-space-1); background-color: var(--mb-sunken); border: 0; border-radius: var(--mb-radius-card); }
 .progress-controls .tabs { flex: 0 1 18rem; }
 .progress-map .tab, .progress-halves a { display: flex; flex: 1 1 0; justify-content: center; align-items: center; min-inline-size: 0; min-block-size: var(--mb-control); padding: var(--mb-space-1); border: 0; border-radius: var(--mb-radius-control); color: var(--mb-fg2); font-weight: 600; text-align: center; text-decoration: none; white-space: normal; }
@@ -71,13 +70,10 @@
 .progress-key i { inline-size: 9px; block-size: 9px; border-radius: 50%; background-color: var(--s); }
 .progress-night > p { margin-block-start: var(--mb-space-2); margin-inline: var(--mb-space-4); color: var(--art-help); font-size: var(--mb-caption-size); }
 
-.progress-leaves { overflow: hidden; padding-block-start: var(--mb-space-4); padding-inline: var(--mb-space-4); background-color: var(--mb-surface); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-panel); box-shadow: var(--mb-shadow-card); color: var(--art-accent); }
+.progress-leaves { overflow: hidden; padding-block-start: var(--mb-space-4); padding-inline: var(--mb-space-4); background-color: var(--mb-surface); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-panel); box-shadow: var(--mb-shadow-card); color: var(--mb-main-text); }
 .progress-turn { display: flex; justify-content: space-between; align-items: center; gap: var(--mb-space-2); }
 .progress-turn select { min-block-size: var(--mb-control); padding-inline: var(--mb-space-2); background-color: transparent; border: 0; color: var(--mb-fg); font: 700 var(--mb-title-size) var(--mb-font-heading); }
 .progress-step { display: grid; place-items: center; flex: none; inline-size: var(--mb-control); block-size: var(--mb-control); border: var(--mb-hair) solid var(--mb-line); border-radius: 50%; color: inherit; }
-.progress-step svg, .progress-rows svg, .progress-card svg { inline-size: var(--mb-icon-sm); block-size: var(--mb-icon-sm); flex: none; }
-/* The sprite's chevron is mirrored in RTL: it points to the next juz, and turned round to the previous. */
-.progress-step[data-to="previous"] svg { rotate: 180deg; }
 .progress-leaves .progress-halves { margin-block: var(--mb-space-3) var(--mb-space-2); }
 .progress-subtotal { padding-block: var(--mb-space-1) var(--mb-space-3); color: var(--mb-fg); font-size: var(--mb-small-size); font-weight: 600; }
 .progress-rows { max-block-size: 26rem; overflow: auto; scrollbar-width: thin; border-block: var(--mb-hair) solid var(--mb-line); }
@@ -96,8 +92,11 @@
 .progress-rows progress::-moz-progress-bar { background-color: var(--mb-late); }
 .progress-rows [data-state="complete"] progress::-webkit-progress-value { background-color: var(--mb-present); }
 .progress-rows [data-state="complete"] progress::-moz-progress-bar { background-color: var(--mb-present); }
-.progress-strip { display: flex; gap: var(--mb-space-1); margin-block: var(--mb-space-3); }
-.progress-strip i { flex: 1; block-size: 1.5rem; border-radius: 4px; background-color: var(--s); }
+.progress-division { margin-block: var(--mb-space-4); }
+.progress-division p:first-child { display: flex; justify-content: space-between; gap: var(--mb-space-3); }
+.progress-strip { display: flex; gap: var(--mb-space-1); margin-block: var(--mb-space-1); }
+.progress-strip a { display: flex; flex: 1; gap: 3px; min-block-size: var(--mb-control); padding: var(--mb-space-1); background-color: var(--art-pale); border-radius: var(--mb-radius-control); }
+.progress-strip i { flex: 1; border-radius: 4px; background-color: var(--s); }
 .progress-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--mb-space-3); margin-inline: calc(-1 * var(--mb-space-4)); padding-block: var(--mb-space-3); padding-inline: var(--mb-space-4); background-color: var(--art-pale); color: var(--mb-fg); font-weight: 600; }
 
 .progress-card { padding: var(--mb-space-4); background-color: var(--mb-surface); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-panel); }
