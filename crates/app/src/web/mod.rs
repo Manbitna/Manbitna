@@ -37,6 +37,7 @@ pub mod ops;
 pub mod logos;
 pub mod students;
 pub mod subject_week;
+pub mod suggestions;
 pub mod teacher;
 pub mod well_known;
 
@@ -63,6 +64,7 @@ pub fn routes() -> Router<Config> {
         .merge(office::routes())
         .merge(teacher::routes())
         .merge(subject_week::routes())
+        .merge(suggestions::routes())
         .merge(progress::routes())
 }
 

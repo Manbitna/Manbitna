@@ -10,6 +10,7 @@ import Students002
 import Tuition006
 import Home012
 import Inventory021
+import Suggestions030
 import Directories018
 import Workspace001
 
@@ -234,6 +235,7 @@ struct API: Sendable {
     let home: Home012.Client
     let inventory: Inventory021.Client
     let directories: Directories018.Client
+    let suggestions: Suggestions030.Client
     private let baseURL: URL
     private let transport: URLSessionTransport
     private let middleware: ManbitnaMiddleware
@@ -266,6 +268,7 @@ struct API: Sendable {
         home = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         inventory = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         directories = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        suggestions = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
     }
 
     enum PortraitSubject: String, Sendable {

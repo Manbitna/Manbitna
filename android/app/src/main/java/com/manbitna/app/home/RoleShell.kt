@@ -111,6 +111,9 @@ internal fun RoleShell(
         MbNavItem(SchoolPage.FamilyWeek.name, stringResource(R.string.nav_week), R.drawable.ic_calendar_days),
         MbNavItem(SchoolPage.Inbox.name, stringResource(R.string.nav_messages), R.drawable.ic_inbox, badgeCount = unread),
     )
+    // 030: beside the inbox when the school offers it. It opens as a framed page, not a shell tab.
+    val tabs = if (!access.suggestionBox) items else items +
+        MbNavItem(SchoolPage.Suggestions.name, stringResource(R.string.suggestions_title), R.drawable.ic_inbox)
     val plain = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)
 
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
@@ -231,7 +234,7 @@ internal fun RoleShell(
                 else -> error("Not a phone shell destination: $page")
             }
         }
-        MbBottomBar(items = items, selectedId = page.name, onSelect = { id ->
+        MbBottomBar(items = tabs, selectedId = page.name, onSelect = { id ->
             val target = SchoolPage.valueOf(id)
             if (target != page) {
                 val studentId = if (isGuardian && target in setOf(SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek)) child?.studentId else null

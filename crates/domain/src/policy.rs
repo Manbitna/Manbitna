@@ -80,6 +80,11 @@ pub enum Action {
     // Homes (resource: School). The home of a role needs that active role.
     ViewHome(Role),
     ViewInbox,
+    /// The suggestion box (feature 030; resource: School). Every role but students; whether this
+    /// person may send is decided by their relationship in the database.
+    ViewSuggestionBox,
+    /// Read the queue, decide and choose who may send (030 FR-005; resource: School). The director.
+    ReviewSuggestions,
     // Family and student homes (resource: Student).
     ViewChild,
     ViewChildCharges,
@@ -568,6 +573,8 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
     match (action, resource) {
         (ViewHome(r), Resource::School(_)) => role_only(role == r),
         (ViewInbox, Resource::School(_)) => Allow,
+        (ViewSuggestionBox, Resource::School(_)) => role_only(role != Role::Student),
+        (ReviewSuggestions, Resource::School(_)) => role_only(role == Role::Director),
 
         (a, Resource::School(_)) if a.is_admin() => {
             if !role.is_office() {
@@ -1552,6 +1559,8 @@ mod timetable_matrix {
             (Action::ManageProgrammes, OFFICE),
             (Action::ManageRooms, OFFICE),
             (Action::ManageInventory, OFFICE),
+            (Action::ViewSuggestionBox, [true, true, true, true, true, false]),
+            (Action::ReviewSuggestions, [true, false, false, false, false, false]),
             (Action::ManageCalendarExceptions, OFFICE),
             (Action::ManageTimetable, OFFICE),
             (Action::ViewDraftTimetable, OFFICE),

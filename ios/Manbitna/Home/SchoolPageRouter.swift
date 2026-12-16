@@ -25,6 +25,7 @@ enum SchoolPageRouter {
         TuitionPages.self,
         SearchPages.self,
         InventoryPages.self,
+        SuggestionsPages.self,
     ]
 
     static func view(_ context: PageContext) -> AnyView? {

@@ -39,6 +39,12 @@ class OfficeNavigationTest {
         assertFalse(SchoolPage.Tuition in pages(financeWithoutGrant))
     }
 
+    @Test fun theSuggestionBoxSitsAfterTheInboxOnlyWhenTheSchoolOffersIt() {
+        assertFalse(SchoolPage.Suggestions in pages(director))
+        val pages = pages(director.copy(suggestionBox = true))
+        assertEquals(pages.indexOf(SchoolPage.Inbox) + 1, pages.indexOf(SchoolPage.Suggestions))
+    }
+
     @Test fun aRecordBelongsToTheListItWasOpenedFrom() {
         assertEquals(SchoolPage.Tuition, drawerOwner(SchoolPage.RecordPayment))
         assertEquals(SchoolPage.Students, drawerOwner(SchoolPage.StudentRecord))

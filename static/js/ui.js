@@ -122,7 +122,8 @@
     true,
   );
   document.addEventListener("htmx:beforeSwap", (e) => {
-    if (e.detail.xhr.status === 422 && e.detail.target.closest("[data-person-editor]")) {
+    if ((e.detail.xhr.status === 422 && (e.detail.target.closest("[data-person-editor]") || e.detail.requestConfig?.elt?.matches("[data-swap-refusal]")))
+        || (e.detail.xhr.status === 409 && e.detail.requestConfig?.elt?.matches("[data-swap-refusal]"))) {
       e.detail.shouldSwap = true;
       e.detail.isError = false;
     }

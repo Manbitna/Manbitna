@@ -80,6 +80,7 @@ pub mod settings;
 pub mod status;
 pub mod support;
 pub mod students;
+pub mod suggestions;
 pub mod summaries;
 pub mod timetable;
 pub mod tuition;

@@ -220,8 +220,9 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
             // Tables with no `id` column to align the template's row with its copy by: the counter has no date;
             // feature 004's settings (one row, keyed by the school) and receipts (keyed by `batch_id`) have only
             // `updated_at` and `received_at`, which the generic copy moves like every timestamp. 006's
-            // `tuition_settings` is the same: one row keyed by the school, with only `updated_at`.
-            if ["student_number_counters", "attendance_settings", "register_syncs", "tuition_settings"].contains(&table.as_str()) {
+            // `tuition_settings` is the same: one row keyed by the school, with only `updated_at`. 030's
+            // `suggestion_events` is keyed by suggestion and version.
+            if ["student_number_counters", "attendance_settings", "register_syncs", "tuition_settings", "suggestion_events"].contains(&table.as_str()) {
                 continue;
             }
             let key = |alias: &str| format!("{alias}.id");

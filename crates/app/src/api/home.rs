@@ -358,6 +358,7 @@ mod tests {
             appearance: "system".into(),
             form_of_address: None,
             school: school(),
+            suggestion_box: false,
         }
     }
 

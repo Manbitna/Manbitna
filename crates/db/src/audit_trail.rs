@@ -74,6 +74,7 @@ pub const KNOWN_ACTIONS: &[&str] = &[
     "inventory_item.updated",
     "inventory_item.retired",
     "inventory_item.restored",
+    "suggestion.participation_changed",
     "calendar_exception.drafted",
     "calendar_exception.updated",
     "calendar_exception.discarded",

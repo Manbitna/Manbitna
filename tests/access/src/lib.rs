@@ -42,7 +42,7 @@ pub mod reach;
 /// Tenant tables and the column that holds the school (`schools` is the tenant root). The fixtures
 /// of `tools/seed` hold rows of both schools in every one of them, feature 002's tables included
 /// (T027), so the isolation suites mean something for each.
-pub const TENANT_TABLES: [(&str, &str); 26] = [
+pub const TENANT_TABLES: [(&str, &str); 27] = [
     ("schools", "id"),
     ("campuses", "school_id"),
     ("persons", "school_id"),
@@ -66,6 +66,8 @@ pub const TENANT_TABLES: [(&str, &str); 26] = [
     ("rooms", "school_id"),
     // Feature 021: filled in both schools by `seed::scheduling::calendar`.
     ("inventory_items", "school_id"),
+    // Feature 030: filled in both schools by `seed::scheduling::calendar`.
+    ("suggestion_participation", "school_id"),
     // The staff directory (T049): `seed::scheduling::staff` fills both schools.
     ("staff", "school_id"),
     ("staff_availability", "school_id"),
@@ -87,6 +89,10 @@ pub const TIMETABLE_TABLES: [(&str, &str); 5] = [
     ("timetable_publications", "school_id"),
     ("session_changes", "school_id"),
 ];
+
+/// Feature 030's tenant tables that are private inside the school too: the author and the directors.
+/// Fixtures fill both schools; who reads what is the suggestion suite's.
+pub const PRIVATE_TABLES: [(&str, &str); 2] = [("suggestions", "school_id"), ("suggestion_events", "school_id")];
 
 /// Feature 029's tenant data. The progress suite supplies its own rows.
 pub const PROGRESS_TABLES: [(&str, &str); 8] = [
@@ -151,10 +157,11 @@ pub const GLOBAL_TABLES: [&str; 7] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 89] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 90] = [
     "accept_invitation",
     "active_school_ids",
     "affected_sessions",
+    "suggestion_facts",
     "analyse_import",
     "apply_import_chunk",
     "begin_invitation_job",

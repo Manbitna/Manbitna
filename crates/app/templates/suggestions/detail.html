@@ -1,0 +1,66 @@
+{% extends "layouts/app.html" %}
+{# One suggestion (030 FR-004 to FR-006): the text as sent, every dated action, and for the director
+   the next action on the version shown. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+<div class="of-page">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = problem %}<div role="alert">{{ fb::banner("warning", text) }}</div>{% endif %}
+<article class="of-panel of-pad of-page">
+  <p class="t-small">{{ meta }}</p>
+  <p><span class="chip" data-kind="neutral" data-testid="state">{{ state }}</span></p>
+  <p class="of-message" dir="auto">{{ text }}</p>
+</article>
+{% if !events.is_empty() %}
+<section class="of-panel of-pad of-page" aria-labelledby="events-h">
+  <h2 class="t-heading" id="events-h">{{ tr.t("suggestions-reply") }}</h2>
+  <ul class="rows" data-testid="events">
+    {% for e in events %}
+    <li class="row"><div class="row-main"><span class="row-text">
+      <span class="row-primary">{{ e.heading }}</span>
+      {% if !e.explanation.is_empty() %}<span class="row-secondary" dir="auto">{{ e.explanation }}</span>{% endif %}
+      {% if !e.reason.is_empty() %}<span class="row-secondary" dir="auto">{{ tr.t("suggestions-correction-reason") }}: {{ e.reason }}</span>{% endif %}
+    </span></div></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if let Some(f) = decide %}
+{% if f.can_review %}
+<form method="post" action="{{ action }}/review">
+  <input type="hidden" name="version" value="{{ f.version }}">
+  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("suggestions-start-review") }}</button>
+</form>
+{% endif %}
+<form class="of-panel of-pad of-page" method="post" action="{{ action }}/decide" hx-boost="true" data-swap-refusal novalidate>
+  <h2 class="t-heading">{% if f.correcting %}{{ tr.t("suggestions-correct") }}{% else %}{{ tr.t("suggestions-decide") }}{% endif %}</h2>
+  <input type="hidden" name="version" value="{{ f.version }}">
+  <div class="field">
+    <label class="field-label" for="state">{{ tr.t("suggestions-decision") }}</label>
+    <div class="field-wrap select-wrap">
+      <select class="field-input" id="state" name="state">
+        {% for c in f.choices %}<option value="{{ c.value }}"{% if c.value == f.chosen %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
+      </select>
+      <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+    </div>
+  </div>
+  <div class="field">
+    <label class="field-label" for="explanation">{{ tr.t("suggestions-explanation") }}</label>
+    <div class="field-wrap"><textarea class="field-input" id="explanation" name="explanation" dir="auto" rows="4" maxlength="1000" required data-max="1000" data-digits-style="{{ digits_style }}">{{ f.explanation }}</textarea></div>
+    <p class="t-small" data-count="explanation" hidden></p>
+    {% if !f.explanation_error.is_empty() %}<p class="fmsg" data-kind="error">{{ f.explanation_error }}</p>{% endif %}
+  </div>
+  {% if f.correcting %}
+  <div class="field">
+    <label class="field-label" for="reason">{{ tr.t("suggestions-correction-reason") }}</label>
+    <div class="field-wrap"><input class="field-input" id="reason" name="reason" dir="auto" maxlength="1000" required value="{{ f.reason }}"></div>
+    {% if !f.reason_error.is_empty() %}<p class="fmsg" data-kind="error">{{ f.reason_error }}</p>{% endif %}
+  </div>
+  {% endif %}
+  <div><button class="btn" data-variant="primary" type="submit">{{ tr.t("suggestions-save") }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

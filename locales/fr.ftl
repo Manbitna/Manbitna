@@ -3594,3 +3594,48 @@ audit-field-memorization-mark = Note
 audit-field-lesson-errors = Erreurs
 audit-field-lesson-prompts = Soufflages
 audit-field-repetitions = Répétitions
+
+# Suggestion box (030).
+suggestions-title = Boîte à idées
+suggestions-col-sender = Expéditeur
+suggestions-one = Suggestion
+suggestions-prompt = { $gender ->
+    [female] Que proposez-vous d’améliorer ?
+   *[male] Que proposez-vous d’améliorer ?
+}
+suggestions-field = Votre suggestion
+suggestions-privacy = Seuls les directeurs de l’école voient votre nom et votre suggestion.
+suggestions-warning = Ne citez pas d’élèves ni d’informations personnelles. Pour une urgence, contactez directement l’école.
+suggestions-send = Envoyer la suggestion
+suggestions-sent = Votre suggestion est arrivée à la direction
+suggestions-mine = Mes suggestions
+suggestions-empty = Aucune suggestion ici
+suggestions-more = Voir plus
+suggestions-unseen = Nouvelle réponse
+suggestions-state-received = Reçue
+suggestions-state-review = À l’étude
+suggestions-state-adopted = Adoptée
+suggestions-state-deferred = Reportée
+suggestions-open = En attente de décision
+suggestions-answered = Répondues
+suggestions-reply = Réponse de la direction
+suggestions-start-review = Commencer l’étude
+suggestions-decide = Décision
+suggestions-correct = Corriger la décision
+suggestions-decision = Décision
+suggestions-explanation = Qu’est-ce qui va changer ? Ou pourquoi reporter ?
+suggestions-correction-reason = Raison de la correction
+suggestions-save = Envoyer la décision
+suggestions-decision-saved = La décision a été envoyée à l’auteur
+suggestions-stale = Cette suggestion a changé depuis son ouverture. Vérifiez son état puis réessayez.
+suggestions-who = Qui peut envoyer une suggestion
+suggestions-who-teachers = Les enseignants affectés à un cours ou à un remplacement le peuvent toujours.
+suggestions-who-staff = Personnel administratif
+suggestions-who-guardians = Responsables légaux
+suggestions-who-save = Enregistrer
+suggestions-who-saved = Choix enregistré
+suggestions-reason = Raison du changement
+suggestions-error-text = Écrivez de 1 à 1000 caractères.
+suggestions-error-explanation = Écrivez une explication de 1 à 1000 caractères.
+suggestions-error-reason = Indiquez la raison.
+audit-action-suggestion-participation-changed = Changement des auteurs de suggestions
