@@ -197,3 +197,17 @@ async fn another_school_sees_and_writes_nothing() {
     assert_eq!(count, 0);
     assert!(progress::record(&nour, new_id(), PUPIL, &lesson(&nour, 1)).await.is_err(), "Sidr's pupil is not Nour's");
 }
+
+/// FR-020: a student account reads its own records and nothing more.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_student_reads_their_own_progress_only_and_records_nothing() {
+    let Some(db) = attendance::start().await else { return };
+    let mut app = db.app().await;
+    let omar = attendance::act_as(&db, &mut app, attendance::Who::Omar).await;
+    let own = db::relationships::student_of_person(&omar.tx, omar.actor.person_id).await.unwrap().unwrap();
+    assert!(may(&omar, Action::ViewProgress, own).await);
+    assert!(!may(&omar, Action::RecordProgress, own).await);
+    assert!(!may(&omar, Action::ViewProgress, PUPIL).await);
+    assert!(db::students::get(&omar.tx, own).await.unwrap().is_some(), "the page reads the pupil's name");
+    progress::lessons(&omar.tx, own).await.unwrap();
+}

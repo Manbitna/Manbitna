@@ -216,6 +216,18 @@ fn reason_ok(reason: &str) -> bool {
     (3..=rules::MAX_REASON).contains(&reason.chars().count())
 }
 
+/// A message with its limits as arguments, so the numbers follow the school's digits.
+fn limited(tr: Translator, key: &str) -> String {
+    let (min, max) = match key {
+        "progress-mark" | "progress-error-mark" => (0, rules::MAX_MARK),
+        "progress-error-slips" => (0, rules::MAX_SLIPS),
+        "progress-error-target" => (0, rules::MAX_REPETITIONS),
+        "progress-error-reason" => (3, u32::try_from(rules::MAX_REASON).unwrap_or(u32::MAX)),
+        _ => return tr.t(key),
+    };
+    tr.t_args(key, &Args::new().num("min", min.into()).num("max", max.into()))
+}
+
 /// The passage in words: «صفحة ٥٦٢ · الملك ١ – ١٢».
 fn passage_text(tr: Translator, fmt: &SchoolFormat, passage: Interval) -> String {
     let (first, last) = rules::ends(passage);
@@ -278,6 +290,7 @@ struct ReportPage {
     date_cfg: DateCfg,
     kinds: Vec<Choice>,
     surahs: Vec<Choice>,
+    mark_label: String,
     errors: Messages,
     open: bool,
 }
@@ -406,7 +419,8 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, lesson: Optio
         date_cfg: date_cfg(actor, tr),
         kinds: Kind::ALL.map(|k| Choice::new(k.as_str(), tr.t(&format!("progress-kind-{}", k.as_str())))).to_vec(),
         surahs,
-        errors: Messages(typed.errors.into_iter().map(|(field, key)| (field, tr.t(key))).collect()),
+        mark_label: limited(tr, "progress-mark"),
+        errors: Messages(typed.errors.into_iter().map(|(field, key)| (field, limited(tr, key))).collect()),
         open,
     };
     Ok(no_store(render(status, &page, &HeaderMap::new())?))

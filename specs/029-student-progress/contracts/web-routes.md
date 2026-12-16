@@ -11,6 +11,7 @@ existing CSRF and redirect-after-post pattern; htmx requests get the fragment.
 | `GET students/{student}/progress/repetition` | same | خريطة التكرار |
 | `GET family/progress`, `family/progress/{student}/…` | guardian | same four views for a linked child |
 | `POST students/{student}/progress/lessons` | assigned teacher | record or correct a lesson |
+| `POST students/{student}/progress/lessons/{lesson}/void` | assigned teacher | void a lesson, with a reason |
 | `POST students/{student}/progress/practice` | assigned teacher | add practice to a lesson |
 | `POST students/{student}/progress/unit` | assigned teacher, office | set وحدة التعلّم |
 | `POST students/{student}/progress/goals` | assigned teacher, office | targets |

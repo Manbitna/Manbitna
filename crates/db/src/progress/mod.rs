@@ -62,8 +62,7 @@ const CURRENT: &str = "SELECT c.root_id, c.from_pos, c.to_pos, c.taught_on, c.ki
    FROM (SELECT DISTINCT ON (root_id) * FROM progress_lessons \
           WHERE student_id = $1 AND ($2::uuid IS NULL OR root_id = $2) \
           ORDER BY root_id, position DESC) c \
-   LEFT JOIN (SELECT lesson_root_id, sum(count)::int AS done FROM progress_practice GROUP BY lesson_root_id) p \
-     ON p.lesson_root_id = c.root_id \
+   LEFT JOIN LATERAL (SELECT sum(count)::int AS done FROM progress_practice WHERE lesson_root_id = c.root_id) p ON true \
   WHERE NOT c.voided \
   ORDER BY c.taught_on DESC, c.position DESC";
 
@@ -176,12 +175,12 @@ fn changes(mut event: AuditEvent, old: &Lesson, new: &Lesson) -> AuditEvent {
         json!(format!("{}:{} – {}:{}", a.surah, a.verse, b.surah, b.verse))
     };
     let fields: [(&str, Value, Value); 7] = [
-        ("passage", passage(old.passage), passage(new.passage)),
-        ("date", json!(old.taught_on.to_string()), json!(new.taught_on.to_string())),
-        ("kind", json!(old.kind.as_str()), json!(new.kind.as_str())),
-        ("mark", json!(old.mark), json!(new.mark)),
-        ("errors", json!(old.errors), json!(new.errors)),
-        ("prompts", json!(old.prompts), json!(new.prompts)),
+        ("lesson_passage", passage(old.passage), passage(new.passage)),
+        ("lesson_date", json!(old.taught_on.to_string()), json!(new.taught_on.to_string())),
+        ("lesson_kind", json!(old.kind.as_str()), json!(new.kind.as_str())),
+        ("memorization_mark", json!(old.mark), json!(new.mark)),
+        ("lesson_errors", json!(old.errors), json!(new.errors)),
+        ("lesson_prompts", json!(old.prompts), json!(new.prompts)),
         ("repetitions", json!(old.target), json!(new.target)),
     ];
     for (field, before, after) in fields {

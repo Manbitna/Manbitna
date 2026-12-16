@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use access_tests::seed::ids;
 use access_tests::seed::students::ids as sids;
-use access_tests::TestDb;
+use access_tests::{TestDb, new_id};
 use app::auth::Token;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
 use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
@@ -135,6 +135,21 @@ impl Site {
         format!("__Host-mb_session={}", self.token_for(membership).await)
     }
 
+    /// A membership of `role` in Sidr for the matrix (the fixtures hold no finance officer or student).
+    async fn member(&self, role: &str, email: &str) -> Uuid {
+        let (account, person, membership) = (new_id(), new_id(), new_id());
+        let o = &self.db.owner;
+        o.execute("INSERT INTO accounts (id, email) VALUES ($1, $2::text::citext)", &[&account, &email]).await.unwrap();
+        db::persons::insert_person(o, ids::SIDR, &db::persons::NewPerson { id: person, name_ar: Some("عضو"), name_latin: None, email: None }).await.unwrap();
+        o.execute(
+            "INSERT INTO memberships (id, school_id, person_id, account_id, role, status, starts_on, created_by) \
+             VALUES ($1, $2, $3, $4, $5::text::role, 'active', DATE '2025-09-01', $6)",
+            &[&membership, &ids::SIDR, &person, &account, &role, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+        membership
+    }
 }
 
 fn enc(s: &str) -> String {
@@ -211,4 +226,22 @@ async fn a_teacher_records_and_the_family_and_office_read_the_same_page() {
     let group = access_tests::seed::scheduling::groups::ids::SIDR_SECOND_B;
     let roster = site.get(&format!("/s/sidr/teacher/groups/{group}"), &teacher).await;
     assert!(roster.body.contains(&staff), "{}", roster.body);
+}
+
+#[tokio::test]
+async fn a_student_opens_their_own_page_read_only() {
+    let Some(site) = site().await else { return };
+    let student = site.member("student", "pupil.progress@example.invalid").await;
+    site.db
+        .owner
+        .execute("UPDATE memberships SET person_id = (SELECT person_id FROM students WHERE id = $2) WHERE id = $1", &[&student, &PUPIL])
+        .await
+        .unwrap();
+    let cookie = site.cookie_for(student).await;
+    let page = site.get(&format!("/s/sidr/student/students/{PUPIL}/progress"), &cookie).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(!page.body.contains("id=\"add-lesson\""));
+    let other = sids::STUDENT_AMINE;
+    assert_eq!(site.get(&format!("/s/sidr/student/students/{other}/progress"), &cookie).await.status, StatusCode::FORBIDDEN);
+    assert!(site.get("/s/sidr/student/", &cookie).await.body.contains(&format!("/s/sidr/student/students/{PUPIL}/progress")));
 }
