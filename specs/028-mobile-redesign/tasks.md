@@ -21,7 +21,7 @@
 - [ ] T004 Use it in `SessionContext::card_scan_open` in `crates/db/src/registers.rs`, passing whether this actor may still mark by hand (office: not submitted; teacher of record or cover: also `now < window_end`); `can_scan_cards` follows.
 - [ ] T005 In the session-scope write path in `crates/db/src/check_in.rs`, keep the mark and attempt but write `attendance.arrived` only when the decision says so.
 - [ ] T006 Add access tests for every row of the quickstart.md late-scan table, including the other-school and `card_scanning`-only refusals, in `tests/access/tests/check_in.rs`; confirm the entrance case in `tests/access/tests/entrance_scan.rs`.
-- [ ] T007 Show the late context on the web scan control and scan page for office and teacher (`crates/app/src/web/office/attendance/registers.rs`, `crates/app/src/web/teacher/attendance/registers.rs`, `crates/app/src/web/office/scan/`), with strings in `locales/ar.ftl`, `fr.ftl`, `en.ftl`.
+- [ ] T007 Show the late context on the web scan control and scan page for office and teacher (`crates/app/src/web/office/attendance/registers.rs`, `crates/app/src/web/teacher/attendance/registers.rs`, `crates/app/src/web/office/scan.rs`), with strings in `locales/ar.ftl`, `fr.ftl`, `en.ftl`.
 - [ ] T008 [P] Update the `/check-ins` description in `specs/004-attendance-and-cover/contracts/openapi.yaml`, then run `ios/ManbitnaAPI/sync-contracts.sh`.
 
 **Checkpoint**: `cargo test -p domain check_in` and `cargo test -p access-tests --test access -- check_in::` pass.
