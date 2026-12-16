@@ -6,7 +6,7 @@ use access_tests::{TestDb, attendance, new_id, sqlstate};
 use db::context::Request;
 use db::progress::{self, Refusal};
 use db::relationships::Family;
-use domain::progress::{Kind, Lesson, page};
+use domain::progress::{Kind, Lesson, Preference, Unit, page};
 use domain::{Action, Actor, Member, RelationshipProvider, Resource};
 use seed::ids;
 use seed::scheduling::groups::ids as gid;
@@ -210,4 +210,51 @@ async fn a_student_reads_their_own_progress_only_and_records_nothing() {
     assert!(!may(&omar, Action::ViewProgress, PUPIL).await);
     assert!(db::students::get(&omar.tx, own).await.unwrap().is_some(), "the page reads the pupil's name");
     progress::lessons(&omar.tx, own).await.unwrap();
+}
+
+/// 029 FR-017 and FR-025: who sets the learning unit, that the newest one wins, that it is audited and
+/// never leaves its school.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_learning_unit_is_set_by_staff_audited_and_kept_in_its_school() {
+    let Some(db) = TestDb::start().await else { return };
+    let cases = [
+        (sids::MEMBERSHIP_SIDR_TEACHER2, true),
+        (ids::MEMBERSHIP_SIDR_DIRECTOR, true),
+        (ids::MEMBERSHIP_SIDR_YUSUF, true),
+        (ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, false),
+        (ids::MEMBERSHIP_SIDR_AMINA_TEACHER, false),
+    ];
+    for (membership, allowed) in cases {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, membership).await;
+        assert_eq!(may(&request, Action::SetLearningUnit, PUPIL).await, allowed, "{membership}");
+    }
+
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    assert_eq!(progress::preference(&teacher.tx, PUPIL).await.unwrap(), Preference::default());
+    let quarter = Preference { unit: Unit::Quarter, size: 3 };
+    progress::set_preference(&teacher, new_id(), PUPIL, Preference { unit: Unit::Verses, size: 4 }).await.unwrap();
+    progress::set_preference(&teacher, new_id(), PUPIL, quarter).await.unwrap();
+    // Setting the same again adds nothing.
+    progress::set_preference(&teacher, new_id(), PUPIL, quarter).await.unwrap();
+    assert_eq!(progress::preference(&teacher.tx, PUPIL).await.unwrap(), quarter);
+    teacher.commit().await.unwrap();
+    let rows: i64 = db.owner.query_one("SELECT count(*) FROM progress_preferences", &[]).await.unwrap().get(0);
+    let audited: i64 =
+        db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'progress_unit.changed'", &[]).await.unwrap().get(0);
+    assert_eq!((rows, audited), (2, 2));
+
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert_eq!(progress::preference(&nour.tx, PUPIL).await.unwrap(), Preference::default());
+    assert!(progress::set_preference(&nour, new_id(), PUPIL, quarter).await.is_err(), "Sidr's pupil is not Nour's");
+    drop(nour);
+
+    for statement in ["UPDATE progress_preferences SET unit = 0", "DELETE FROM progress_preferences"] {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+        let error = request.tx.batch_execute(statement).await.expect_err(statement);
+        assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
+    }
 }

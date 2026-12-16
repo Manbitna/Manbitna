@@ -300,6 +300,7 @@ pub struct Rows {
     pub inventory: Vec<inventory::Item>,
     /// Feature 029: recitations and practice (`progress`).
     pub progress: Vec<progress::Lesson>,
+    pub progress_settings: Vec<progress::Setting>,
     /// (key, membership id, sort).
     pub personas: Vec<(&'static str, Uuid, i16)>,
     /// A pending invitation: (id, membership, email, token).
@@ -355,6 +356,7 @@ pub fn build() -> Rows {
     rows.inventory = inventory::build(&rows, &mut ids);
     // Feature 029: last, for the same reason.
     rows.progress = progress::build(&rows, &mut ids);
+    rows.progress_settings = progress::settings(&rows, &mut ids);
     rows
 }
 

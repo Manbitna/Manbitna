@@ -263,6 +263,9 @@ pub enum Action {
     /// Record and correct lessons and practice (resource: Student): assigned teachers only, never cover
     /// and never the office by its role.
     RecordProgress,
+    /// Set a pupil's learning unit (resource: Student): assigned teachers, the director and the
+    /// administrator (FR-017, FR-022).
+    SetLearningUnit,
 }
 
 impl Action {
@@ -756,6 +759,12 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             _ => Deny(DenyReason::RoleNotAllowed),
         },
 
+        (SetLearningUnit, Resource::Student { student_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Teacher => teaches(m, *student_id),
+            Role::Guardian | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+
         // Console actions and mismatched resource kinds.
         _ => wrong,
     }
@@ -874,6 +883,8 @@ mod tests {
             assert_eq!(check(role, Action::RecordProgress, &all), role == Role::Teacher, "{role:?}");
             assert_eq!(check(role, Action::ViewProgress, &none), office, "{role:?}");
             assert!(!check(role, Action::RecordProgress, &none), "{role:?}");
+            assert_eq!(check(role, Action::SetLearningUnit, &all), office || role == Role::Teacher, "{role:?}");
+            assert_eq!(check(role, Action::SetLearningUnit, &none), office, "{role:?}");
         }
         let elsewhere = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };
         assert!(!block_on(can_with(&with_defaults(Role::Director), Action::ViewProgress, &elsewhere, &all, today())).is_allowed());

@@ -21,6 +21,18 @@ pub enum Unit {
 impl Unit {
     pub const ALL: [Unit; 7] = [Unit::Surah, Unit::Verses, Unit::Page, Unit::Eighth, Unit::Quarter, Unit::Half, Unit::Hizb];
 
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Unit::Surah => "surah",
+            Unit::Verses => "verses",
+            Unit::Page => "page",
+            Unit::Eighth => "eighth",
+            Unit::Quarter => "quarter",
+            Unit::Half => "half",
+            Unit::Hizb => "hizb",
+        }
+    }
+
     pub fn number(self) -> u8 {
         self as u8
     }

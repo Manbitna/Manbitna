@@ -3,7 +3,7 @@
 //! transaction; corrections audit in it (FR-025). The caller has already asked the policy.
 
 use chrono::NaiveDate;
-use domain::progress::{Interval, Kind, Lesson, MAX_REPETITIONS, ends};
+use domain::progress::{Interval, Kind, Lesson, MAX_GROUP, MAX_REPETITIONS, Preference, Unit, ends};
 use serde_json::{Value, json};
 use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
@@ -21,6 +21,7 @@ pub mod actions {
     pub const VOIDED: &str = "progress_lesson.voided";
     /// Needs a reason.
     pub const PRACTICE_REVERSED: &str = "progress_practice.reversed";
+    pub const UNIT_CHANGED: &str = "progress_unit.changed";
 }
 
 /// The current version of one lesson.
@@ -247,5 +248,50 @@ pub async fn practise(
             .reason(reason);
         audit(&req.tx, req, req.request_id, &event).await?;
     }
+    Ok(())
+}
+
+/// The pupil's learning unit; a page when none was ever set (FR-017).
+pub async fn preference(tx: &impl GenericClient, student: Uuid) -> Result<Preference> {
+    let rows = tx
+        .query_typed(
+            "SELECT unit::int, verse_group_size::int FROM progress_preferences WHERE student_id = $1 ORDER BY position DESC LIMIT 1",
+            &[(&student, Type::UUID)],
+        )
+        .await?;
+    let Some(row) = rows.first() else { return Ok(Preference::default()) };
+    let unit = Unit::from_number(number(row.try_get(0)?)).unwrap_or_default();
+    Ok(Preference { unit, size: number(row.try_get(1)?) })
+}
+
+/// Sets the pupil's learning unit and audits the change (FR-025). Nothing recorded moves (FR-019).
+pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Preference) -> Result<()> {
+    let old = preference(&req.tx, student).await?;
+    if old == new {
+        return Ok(());
+    }
+    let small = |n: u32| i16::try_from(n).unwrap_or(i16::MAX);
+    req.tx
+        .execute_typed(
+            "INSERT INTO progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id) \
+             VALUES ($1, $2, $3, $4, $5, $6)",
+            &[
+                (&req.actor.school_id, Type::UUID),
+                (&id, Type::UUID),
+                (&student, Type::UUID),
+                (&i16::from(new.unit.number()), Type::INT2),
+                (&small(new.size.clamp(1, MAX_GROUP)), Type::INT2),
+                (&req.actor.membership_id, Type::UUID),
+            ],
+        )
+        .await?;
+    let mut event = AuditEvent::new(actions::UNIT_CHANGED, "progress_preference", student);
+    if old.unit != new.unit {
+        event = event.change("learning_unit", json!(old.unit.as_str()), json!(new.unit.as_str()));
+    }
+    if old.size != new.size {
+        event = event.change("verse_group_size", json!(old.size), json!(new.size));
+    }
+    audit(&req.tx, req, req.request_id, &event).await?;
     Ok(())
 }

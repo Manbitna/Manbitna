@@ -1,7 +1,7 @@
 //! The learning records of the demo school (feature 029): recitations, repetition assignments and their
 //! practice for the pupils the teacher, guardian and student personas see.
 
-use domain::progress::{Interval, page, verses};
+use domain::progress::{Interval, Preference, Unit, page, verses};
 use tokio_postgres::Transaction;
 use uuid::Uuid;
 
@@ -23,6 +23,25 @@ pub struct Lesson {
     /// The repetitions done, and the id of their row.
     pub practice: Option<(Uuid, i16)>,
     pub actor: Uuid,
+}
+
+/// The learning unit of the first pupils; the others keep the default page (029 FR-017).
+pub struct Setting {
+    pub id: Uuid,
+    pub student: Uuid,
+    pub preference: Preference,
+    pub actor: Uuid,
+}
+
+pub fn settings(r: &Rows, ids: &mut Ids) -> Vec<Setting> {
+    let units = [Preference { unit: Unit::Eighth, size: 3 }, Preference { unit: Unit::Verses, size: 4 }];
+    let mut seen = std::collections::HashSet::new();
+    r.progress
+        .iter()
+        .filter(|l| seen.insert(l.student))
+        .zip(units)
+        .map(|(l, preference)| Setting { id: ids.id(), student: l.student, preference, actor: l.actor })
+        .collect()
 }
 
 /// Whether every mark recorded for the pupil that day is an absence (spec: no recitation then).
@@ -114,6 +133,15 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             )
             .await?;
         }
+    }
+    for s in &r.progress_settings {
+        let (unit, size) = (i16::from(s.preference.unit.number()), i16::try_from(s.preference.size)?);
+        tx.execute(
+            "INSERT INTO public.progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id, recorded_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7::text::timestamptz)",
+            &[&SCHOOL, &s.id, &s.student, &unit, &size, &s.actor, &ts(ANCHOR - chrono::Duration::days(30), "10:00:00")],
+        )
+        .await?;
     }
     Ok(())
 }
