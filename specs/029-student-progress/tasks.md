@@ -1,26 +1,43 @@
 # Tasks — 029
 
-Complete in order in design/mockups/029-student-progress/index.html unless specified.
+T001–T022 built the design walkthrough (done, see git history). Production tasks follow. Run the
+slices in order; inside a slice, run tasks in order. Tests come with the code they check.
 
-- [x] T001 Set up offline Waha shell, Arabic catalog and scoped fixtures (FR-005).
-- [x] T002 [US1] Build responsive period report and dated details (FR-001, FR-002).
-- [x] T003 [US2] Append simulated receipts and recompute totals (FR-003).
-- [x] T004 [US3] Add roster filters and print styles (FR-004).
-- [x] T005 Verify SC-001 through SC-003 using specs/029-student-progress/quickstart.md and record results there.
-- [x] T006 [US4] Add offline map, states and recommended review (FR-006).
-- [x] T007 [US5] Retired initial grading model (FR-007, replaced by T011).
-- [x] T008 [US6] Retired initial points model (FR-008, replaced by T011–T013).
-- [x] T009 [US4] Add comparisons, goals and recognition printout (FR-009).
-- [x] T010 Verify independence, passage coverage, responsive layout and print in quickstart.md.
-- [x] T011 [US5] Replace ratings and habits with passage marks and repetitions (FR-012–013).
-- [x] T012 [US4] Align report, history, printout and comparisons to three criteria (FR-010).
-- [x] T013 [US6] Align office roster and absence policy (FR-011).
-- [x] T014 Verify SC-006 and document results in quickstart.md.
-- [x] T015 [US7] Group existing features under four destinations (FR-014).
-- [x] T016 [US7] Build paired responsive maps with shared passage selection (FR-015).
-- [x] T017 [US7] Add teacher repetitions, completion states and next outstanding page (FR-016).
-- [x] T018 Verify SC-007 and update quickstart.md.
-- [x] T019 [US8] Add Warsh ranges and pupil settings (FR-017).
-- [x] T020 [US8] Adapt the paired maps, register and report (FR-018).
-- [x] T021 [US8] Verify historical references and display conversion (FR-019).
-- [x] T022 Verify SC-008 and document in quickstart.md.
+## Slice 1 · Recitations and repetitions (US5)
+
+- [ ] T023 Domain: position and interval types, lesson validation, mark average, capped repetitions, with unit tests, in `crates/domain/src/progress/` (FR-012, FR-013).
+- [ ] T024 Migration `migrations/0075_progress_lessons.sql`: `progress_lessons`, `progress_practice`; add them to the access suite's tenant table lists (FR-023, FR-024).
+- [ ] T025 Policy: `ViewProgress` and `RecordProgress` in `crates/domain/src/policy.rs`; recording uses teaching assignments only, no cover; unit tests for every role (FR-020–FR-022).
+- [ ] T026 Data: record, correct, void, practice and period reads with audit actions in `crates/db/src/progress/` (FR-003, FR-024, FR-025).
+- [ ] T027 Web: teacher lesson entry, correction and practice (passage chosen by page or surah and verses), read-only view for guardian, student and office, three-result header for the current month; Fluent ar/en/fr; links from the pupil record, teacher group and family home (FR-005, FR-010, FR-014, FR-016).
+- [ ] T028 Demo data `tools/seed/src/demo/progress.rs` for both tables.
+- [ ] T029 Access tests `tests/access/tests/progress.rs`: isolation, SC-009 negatives, append-only, correction audit.
+
+## Slice 2 · Maps and learning units (US8, US7)
+
+- [ ] T030 Generate `crates/domain/src/progress/warsh.rs` from the walkthrough tables with a script in `tools/`; invariant tests (FR-006, research).
+- [ ] T031 Domain: seven unit partitions, verse groups, display grouping, passage state; tests for gap-free coverage 1–6214 (FR-017–FR-019, FR-006).
+- [ ] T032 Migration `0076_progress_preferences.sql`, `SetLearningUnit` action, data layer, audit, demo data, access tests (FR-017, FR-025).
+- [ ] T033 Web: memorization and repetition maps as server-side SVG with juz and hizb selection, passage dialog, next incomplete passage, unit picker with worked example, guardian preview, licence page; check Worker bundle size (FR-014–FR-018).
+
+## Slice 3 · Report, roster and absences (US1, US3, US6)
+
+- [ ] T034 Domain: month, term and year periods with previous period; FR-011 day counting and deduction; tests for daily and per-session modes (FR-001, FR-011).
+- [ ] T035 Migration `0077_progress_report.sql`: `progress_settings`, `progress_notes`; data layer, audit, demo data, access tests (FR-011, FR-028).
+- [ ] T036 Web: الحصيلة with comparison, dated absences, teacher note and home activity, deduction setting (FR-001, FR-002, FR-028).
+- [ ] T037 Web: filterable group roster and one-pupil A4 printout; roster within 5 round trips (FR-004, SC-003).
+
+## Slice 4 · Homework (US2)
+
+- [ ] T038 Migration `0078_progress_homework.sql`: `progress_exercises`, `progress_handins`; domain outstanding rule; data layer, audit, demo data, access tests (FR-026, FR-027).
+- [ ] T039 Web: teacher creates and withdraws exercises and records hand-ins; outstanding list and subject counts on the report; roster filter (FR-002, FR-026, FR-027).
+
+## Slice 5 · Goals and recognition (US4)
+
+- [ ] T040 Migration `0079_progress_goals.sql`; domain revision suggestion and five awards with tests; data layer, demo data, access tests (FR-029, FR-030).
+- [ ] T041 Web: goals, recommended revision, achievements and certificate printout (FR-009, FR-029, FR-030).
+
+## Close
+
+- [ ] T042 Second-school test for the slice 1, 3 and 4 journeys (SC-010).
+- [ ] T043 RTL, phone widths, keyboard juz selector, hard-coded strings and JS budget checks; run `quickstart.md`; update `checklists/` and `specs/README.md` status (SC-001, SC-007).
