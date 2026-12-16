@@ -17,9 +17,16 @@ return through the pupil name. Back restores the caller, including a filtered ro
 ## Paired screen inventory
 
 Every row applies to both Compose and SwiftUI. Reuse 017 navigation and the Waha type,
-colour and spacing tokens. The local four-item bar sits above the safe area while inside a
-pupil record. It yields to the app navigation on exit. Keep each label visible and indicate
-selection by shape and accessible state. The bar is absent on the roster.
+colour and spacing tokens. Keep the native role shell in place, including the bottom safe area.
+Guardians and students retain الرئيسية، الحضور، الأسبوع، الرسائل. Teachers retain
+الرئيسية، السجلات، الرسائل. Append suggestions only when permitted. Office roles retain the
+navigation drawer. Preserve the unread badge and the entry destination while viewing progress.
+
+Immediately below the pupil selector, show الحصيلة، الغياب، خريطة الحفظ، خريطة التكرار
+in a single RTL row. Use a raised selected tab and announce selection. Scroll the row horizontally
+when required, keeping the active tab in view. Pin it above the content during vertical scroll.
+Keep period and unit controls below it. The roster has no pupil tabs. A global destination
+opens in the role shell. Back restores the authorized progress view and scroll position.
 
 | Surface | Reading order and action | Operations to cover in the native contract |
 | --- | --- | --- |

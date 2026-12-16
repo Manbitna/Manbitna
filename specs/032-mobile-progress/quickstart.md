@@ -21,13 +21,20 @@ alternative starting points.
 5. As الإدارة filter by unfinished practice, open a pupil and return through the name.
    Check the deduction control and absence of teaching actions. As التلميذ check the single
    read-only record. Print a report and earned certificate separately.
+6. At 320 and 390 CSS pixels, use the four tabs below the pupil selector. Scroll to a
+   passage. Open الرسائل in the global bar and choose العودة إلى المتابعة. Check that the
+   same pupil, tab, period and row are visible. Try the teacher roster and the office menu.
+   Global destinations are short previews. This example enables suggestions for teachers
+   and office staff and shows two fictional unread messages.
 
 ## Verification
 
 Desktop Chromium and WebKit walkthroughs exercised the four destinations at 320, 360, 390
 and 430 CSS pixels, all seven unit choices, role switching, a failed save and retry, the
 ten-repetition example, map switching, corrections, exercise and feedback actions, goals
-and roster navigation. Chromium generated one A4 page each for a sample report and
+and roster navigation. Both engines also verified the selected tab stays visible, the
+global bar stays at the bottom, Messages returns to the same scroll position, and the office
+menu works without a second bottom bar (SC-006). Chromium generated one A4 page each for a sample report and
 certificate. These checks cover the prototype portions of SC-001–005.
 
 The demo uses generated history and illustrative goals, awards and mastery. It simulates a

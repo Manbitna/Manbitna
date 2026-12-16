@@ -44,8 +44,14 @@ and earned recognition from the report. None of these actions changes a grade.
 
 - **FR-001** Both phone apps expose the same destinations and actions as 029 FR-001–005,
   FR-009 and FR-014. Use one Arabic-first RTL header with school, role and pupil context.
-  Preserve the caller, group, period, filter and scroll position on return. Keep the four
-  progress destinations local to this pupil. Do not replace the app-wide navigation.
+  Preserve the caller, group, period, filter and scroll position on return. Keep the
+  existing role shell visible on the roster and every pupil screen.
+  Preserve the global bottom bar for guardians, students and teachers,
+  including permitted suggestions and unread counts. Office users keep their drawer.
+  Place the four local text tabs directly below the pupil selector and above the period or
+  unit controls, in web order. Keep the row visible on vertical scroll. Allow horizontal
+  scrolling on narrow screens and reveal the selected tab. Changing a local tab leaves
+  the global selection unchanged. Hide local tabs on the roster.
 - **FR-002** Apply 029 FR-020–023 to every read, link and write. Guardians select only linked
   children. Students see themselves. Assigned teachers alone record. No substitute, payer-only,
   unrelated family, former teacher or cross-school access. An office role never inherits the
@@ -95,6 +101,9 @@ learning preference. No additional pupil data is collected.
   to the same passage after closing a sheet and can print only the selected pupil’s document.
 - **SC-005** School, role and pupil changes leave no previous pupil’s data on screen. Office
   and family roles never receive unauthorized actions. A withdrawn relationship blocks rereads.
+- **SC-006** At 320 and 390 logical pixels, switch among all four local tabs, scroll to a
+  passage, open Messages from the global bar and return. The pupil, local tab, period and
+  passage are restored. The office drawer remains available throughout office views.
 
 ## Assumptions
 

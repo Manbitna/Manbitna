@@ -3,7 +3,9 @@
 ## Design milestone
 Create a self-contained offline HTML phone walkthrough under design/mockups/032-mobile-progress.
 Reuse 029’s Waha assets, Arabic catalog, Warsh intervals and fictional sessions. Show both
-phone sizes, role journeys, four local destinations, controls and sheets. Use existing browser
+phone sizes, role journeys, four local tabs below the pupil selector, controls and sheets.
+Reuse the native role shell around progress. Verify independent global and local selection,
+horizontal tab overflow, role changes and scroll restoration after leaving progress. Use existing browser
 tests and a visual review. No shipped app, schema, external interface or dependency changes.
 
 ## Constitution check

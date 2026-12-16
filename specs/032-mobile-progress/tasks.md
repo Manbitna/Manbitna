@@ -7,3 +7,4 @@
 - [x] T005 [US4] Add homework, goals, feedback and recognition to design/mockups/032-mobile-progress/index.html (FR-007).
 - [x] T006 Record walkthrough verification and native-only checks in specs/032-mobile-progress/quickstart.md (SC-001–005).
 - [x] T007 Link the mobile design in specs/README.md and specs/029-student-progress/spec.md (FR-001).
+- [x] T008 [US1] Restore role navigation and move local tabs above the content in design/mockups/032-mobile-progress/index.html. Align screens.md and verify SC-006 in quickstart.md (FR-001, FR-008).
