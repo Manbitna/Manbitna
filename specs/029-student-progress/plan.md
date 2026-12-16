@@ -1,32 +1,68 @@
-# Implementation plan — 029
+# Implementation plan — 029 student progress and Qur’an learning
 
-## Summary and technical context
-Static, offline browser walkthrough in design/mockups/029-student-progress/index.html.
-Use native controls, inline vector art, local Waha fonts and Arabic copy catalog.
-No server, API contract, external service, install or build step. Test with existing Playwright.
+Spec: [spec.md](spec.md) (amended 2026-12-16). Design reference:
+[walkthrough](../../design/mockups/029-student-progress/index.html).
 
-## Constitution check
-Pass for design review under 1.8 and 2.0. Fictional single-school examples only.
-No product, real school data, schema, native screens, production translations or senders change.
-Role switching illustrates visibility and cannot enforce access. Before any production work,
-specify and test unrelated children, siblings under another payer, expired substitutes,
-other schools, access revocation, audit history, second-school configuration, Fluent and parity.
-School review of Arabic remains a prerequisite for rollout.
+## Summary
+
+Add memorization marks, repetitions, learning units, two Qur’an maps, homework, a progress
+report, a group roster and certificates to the web app, for teachers, guardians, students and
+office staff.
+
+## Technical context
+
+- Rust on Cloudflare Workers, Askama pages with htmx, Postgres. No new dependency and no new
+  JavaScript beyond htmx attributes; a few lines only if the repetition counter needs them.
+- The Warsh reference is static Rust data in `crates/domain/src/progress/warsh.rs`, generated once
+  from the walkthrough’s tables. Maps are server-rendered SVG and swapped with htmx.
+- Domain rules in `crates/domain/src/progress/`, SQL in `crates/db/src/progress/`, pages in
+  `crates/app/src/web/{teacher,family,office}/progress*`, templates in
+  `crates/app/templates/progress/`.
+- Budgets: at most 10 ms CPU and 50 subrequests per request, target 5 database round trips. The
+  roster computes every pupil in one query per source, never one per pupil.
+
+## Constitution check (1.9.0)
+
+| Principle | How this plan meets it |
+|---|---|
+| I Arabic first | All copy in Fluent (ar, en, fr). Maps and tables are RTL, numbers bidi-isolated, digit style per school. |
+| II One school | `app.enable_tenant_rls` on every new table; isolation tests. |
+| III Relationships | Guardian and student reads use existing relationships. Teacher reads and writes use `relationships::teacher::reaches_student`, which excludes cover. Negative tests in SC-009. |
+| IV History | New tables grant only SELECT and INSERT. Corrections are new rows with actor, time and reason, and are audited. |
+| V Money | Not touched. |
+| VI Per school | Deduction is a school setting; terms, calendar, attendance mode and branding are read from the school. Second-school test (SC-010). |
+| VII Phone first | Teacher recording and family pages work one-handed at 320 px. |
+| VIII Simplicity | Allowed since 1.9.0. No new layer or dependency. |
+
+**Web only (parity rule).** Android and iPhone screens are deferred by the owner’s decision of
+2026-12-16: the school tries the grading rules on the web before they are built three times. A
+later feature adds both apps and the JSON API. `tokens parity` compares components only, so new
+web pages do not fail it; no new catalogue component is added.
+
+**MCP (026).** Director progress actions are not added to the MCP server in this release.
+
+**Gate:** passes. Arabic copy review and school review of the grading rules remain rollout gates,
+as does Law 18-07 before real data.
 
 ## Complexity tracking
-No dependencies. Static HTML follows the mockup convention and can be opened locally.
 
-## Reports and paired maps
+No new dependency. One large static table (480 eighth boundaries, 604 page starts) is compiled
+into the Worker; check the bundle size in the maps slice.
 
-Use shared calculations for all three roles. Keep the memorization mean,
-capped repetitions and unexcused absence deduction independent. Missing
-assessments and unassigned repetitions are excluded. Homework is informational.
+## Slices
 
-Use local SVG geometry, keyboard controls and a compact selector. Preserve
-selection across maps. Index Warsh passages by verse order and within-verse
-offsets. Retain the 604-page table and use the attributed Muhammadi eighth
-boundaries in [research.md](research.md). Keep the original range and identity
-of each assignment. Group by the starting position in the selected display unit.
+Each slice ends with its tests, demo data and Fluent copy, and is demonstrable alone.
 
-Verify all seven unit partitions, exact verse entry, history across unit changes,
-guardian preview isolation, mobile RTL and print using [quickstart.md](quickstart.md).
+1. **Recitations and repetitions** (US5): tables, policy actions, teacher entry and correction,
+   read-only family and office lists, three results for the current month.
+2. **Maps and learning units** (US8, US7): Warsh data, unit partitions, preference, two maps,
+   passage dialog, extra practice.
+3. **Report, roster and absences** (US1, US3, US6): periods and comparison, FR-011 day counting,
+   deduction setting, roster filters, feedback note, printout.
+4. **Homework** (US2): exercises, hand-ins, outstanding list, subject counts.
+5. **Goals and recognition** (US4): targets, revision suggestion, five awards, certificate.
+
+## Structure
+
+See [data-model.md](data-model.md), [contracts/web-routes.md](contracts/web-routes.md),
+[research.md](research.md) and [quickstart.md](quickstart.md).

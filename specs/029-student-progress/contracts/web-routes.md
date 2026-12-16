@@ -1,0 +1,24 @@
+# Web routes — 029
+
+All under `/s/{slug}/{role}`. Each handler re-checks access on read and write. POSTs use the
+existing CSRF and redirect-after-post pattern; htmx requests get the fragment.
+
+| Route | Roles | Does |
+|---|---|---|
+| `GET students/{student}/progress` | teacher, office, student | الحصيلة (`?period=month|term|year&on=`) |
+| `GET students/{student}/progress/absences` | same | الغياب |
+| `GET students/{student}/progress/memorization` | same | خريطة الحفظ (`?juz=&hizb=&unit=`), lesson plan |
+| `GET students/{student}/progress/repetition` | same | خريطة التكرار |
+| `GET family/progress`, `family/progress/{student}/…` | guardian | same four views for a linked child |
+| `POST students/{student}/progress/lessons` | assigned teacher | record or correct a lesson |
+| `POST students/{student}/progress/practice` | assigned teacher | add practice to a lesson |
+| `POST students/{student}/progress/unit` | assigned teacher, office | set وحدة التعلّم |
+| `POST students/{student}/progress/goals` | assigned teacher, office | targets |
+| `POST students/{student}/progress/note` | assigned teacher | feedback and home activity |
+| `GET groups/{group}/progress` | assigned teacher, office | roster (`?filter=&period=`) |
+| `GET groups/{group}/exercises`, `POST …` | assigned teacher (read: office) | exercises and hand-ins |
+| `GET students/{student}/progress/print` | all readers | one-pupil A4 report |
+| `GET students/{student}/progress/certificates/{award}` | all readers | certificate, only if earned |
+| `GET/POST office/progress-settings` | director, administrator | deduction |
+
+A guardian’s display preview is the `unit` query parameter; it is never stored.
