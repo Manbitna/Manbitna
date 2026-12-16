@@ -484,6 +484,10 @@ fn hhmm(fmt: &SchoolFormat, t: &str) -> String {
     fmt.digits(t)
 }
 
+/// The office home's late-registers strip is hidden until the pilot school is onboarded (the user's
+/// decision, 027 FR-004). `true` brings it back; the late registers stay under "المزيد" meanwhile.
+const SHOW_OVERDUE_STRIP: bool = false;
+
 /// `names` joined, then how many of `total` are not shown (FR-049).
 fn names_and_more(names: &[String], total: i64, sep: &str, key: &str, tr: Translator) -> String {
     let mut line = names.join(sep);
@@ -713,7 +717,7 @@ pub fn office_view(
         })
     });
 
-    let alert = access.registers.then(|| {
+    let alert = (SHOW_OVERDUE_STRIP && access.registers).then(|| {
         if home.outstanding == 0 {
             return HomeAlert { clear: true, text: tr.t("home-alert-clear"), ..HomeAlert::default() };
         }

@@ -17,13 +17,13 @@ At 1440 px the right rail occupies 250 px. The work area has 24 px above, 3% vie
 
 At phone size retain the 013 day switcher and time axis for schedules. Keep visible field names on stacked records, a two-by-two attendance choice group and a reachable review action. At large text sizes allow wrapping rather than reducing text. Move focus to the new heading on navigation, into an opened dialog, and back to the trigger on dismissal. Announce results without requiring staff to find the changed row.
 
-Rail order in this study is المكتب → الرئيسية, المتابعة اليومية → حصص اليوم / سجلات الحضور / البحث في الحصص, التخطيط → الجدول الأسبوعي / المجموعات / جدول المجموعة, التواصل والإدارة → رسائل المدرسة / التقويم الدراسي. The school is above these and the operator and role below. Keep the parent selected during a session. Without a selected group, ask which group before opening its week. Other authorised destinations omitted from this study remain reachable.
+Rail order in this study is المكتب → الرئيسية, المتابعة اليومية → حصص اليوم / البحث في الحصص, التخطيط → الجدول الأسبوعي / المجموعات / جدول المجموعة, التواصل والإدارة → رسائل المدرسة / التقويم الدراسي. The school is above these and the operator and role below. سجلات الحضور المتأخرة is not in the primary run: it opens المزيد, ahead of the school community and administration (the user's decision, a departure from the reference; the home warning that led there is hidden for now, FR-004). Keep the parent selected during a session. Without a selected group, ask which group before opening its week. Other authorised destinations omitted from this study remain reachable.
 
 ## Screen inventory
 
 ### 1 · الرئيسية · FR-003–004, FR-007, FR-014
 
-Greeting, school date and time, مسح بطاقات الطلاب and كتابة إعلان. Follow with the amber count and مراجعة السجلات, then right-hand حصص اليوم (time, linked group, teacher) and left-hand مهام سريعة (تسجيل طالب, فتح مجموعة, جدول الأسبوع). Include fees only for authorised readers. Replace the warning with a short success line when clear. The quick registration preview begins with name, birth date and group and continues into the existing enrolment flow.
+Greeting, school date and time, مسح بطاقات الطلاب and كتابة إعلان. Follow with the amber count and مراجعة السجلات (hidden for now, FR-004), then right-hand حصص اليوم (time, linked group, teacher) and left-hand مهام سريعة (تسجيل طالب, فتح مجموعة, جدول الأسبوع). Include fees only for authorised readers. Replace the warning with a short success line when clear. The quick registration preview begins with name, birth date and group and continues into the existing enrolment flow.
 
 ### 2 · حصص اليوم · FR-003, FR-007, FR-023
 

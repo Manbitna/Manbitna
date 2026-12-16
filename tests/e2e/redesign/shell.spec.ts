@@ -31,9 +31,14 @@ test.describe('027: the office shell', () => {
     await page.goto('/s/sidr/director/');
     const nav = page.locator('.side-nav');
     await expect(nav.locator('.side-h')).not.toHaveCount(0);
-    for (const tail of ['/office/today', '/registers/outstanding', '/office/sessions', '/office/timetables', '/office/groups', '/inbox']) {
+    for (const tail of ['/office/today', '/office/sessions', '/office/timetables', '/office/groups', '/inbox']) {
       await expect(nav.locator(`a[href$="${tail}"]`).first(), tail).toBeVisible();
     }
+    // The late registers sit behind المزيد (screens.md "Shared layout").
+    const late = nav.locator('a[href$="/registers/outstanding"]');
+    await expect(late).toBeHidden();
+    await nav.locator('summary').click();
+    await expect(late).toBeVisible();
   });
 
   test('keyboard focus reaches the main heading area before the page content', async ({ browser, baseURL }) => {

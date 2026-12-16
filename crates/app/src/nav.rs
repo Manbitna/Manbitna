@@ -33,6 +33,8 @@ pub enum Section {
     Daily,
     Planning,
     Comms,
+    /// The first run behind the office rail's "المزيد": no heading of its own.
+    More,
 }
 
 impl Section {
@@ -45,6 +47,7 @@ impl Section {
             Section::Daily => "nav-section-daily",
             Section::Planning => "nav-section-planning",
             Section::Comms => "nav-section-comms",
+            Section::More => "nav-more",
         }
     }
 }
@@ -83,7 +86,7 @@ struct Def {
     section: Option<Section>,
 }
 
-use Section::{Admin, Community, Comms, Daily, Planning, Today};
+use Section::{Admin, Community, Comms, Daily, More, Planning, Today};
 
 /// The roles whose navigation is the office's rail (027 FR-001); the others keep their own.
 const OFFICE: &[Role] = &[Role::Director, Role::Administrator];
@@ -99,7 +102,6 @@ const DEFS: &[Def] = &[
     // earlier rail had stays: the cover desk, absences and release stay one tab away on these pages
     // (`daily_ops_tabs`), the directories and settings keep their sections below (FR-002).
     Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/changes", "cover", "attendance", "office/attendance"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Daily) },
-    Def { id: "late-registers", label: "outstanding-title", icon: "clipboard-check", path: "registers/outstanding", also: &["registers"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Daily) },
     Def { id: "sessions", label: "nav-sessions-search", icon: "search", path: "office/sessions", also: &[], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Daily) },
     Def { id: "timetable", label: "timetable-title", icon: "calendar-days", path: "office/timetables", also: &["office/publications"], action: Action::ViewDraftTimetable, hide_from: &[], section: Some(Planning) },
     Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
@@ -107,6 +109,8 @@ const DEFS: &[Def] = &[
     Def { id: "group-week", label: "nav-group-week", icon: "calendar-days", path: "office/groups?pick=week", also: &[], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &["office/rooms"], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Comms) },
+    // Less important than the daily run, so it opens the fold (the user's call, 027 screens.md).
+    Def { id: "late-registers", label: "outstanding-title", icon: "clipboard-check", path: "registers/outstanding", also: &["registers"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(More) },
     Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &["registers", "sessions", "absences"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Today) },
     Def { id: "my-week", label: "schedule-family-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: Some(Today) },
     // 019 US4: one entry to the children's weeks; the children themselves stay a switcher (012 FR-017).
@@ -246,13 +250,13 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
     let mut last: Option<Option<Section>> = None;
     for (e, item) in list.iter().zip(&flat) {
         if last != Some(e.section) {
-            side.push(NavGroup { label: e.section.map(|s| tr.t(s.label_key())).unwrap_or_default(), items: Vec::new(), ..NavGroup::default() });
+            side.push(NavGroup { label: e.section.filter(|s| *s != More).map(|s| tr.t(s.label_key())).unwrap_or_default(), items: Vec::new(), ..NavGroup::default() });
             last = Some(e.section);
         }
         side.last_mut().expect("pushed above").items.push(item.clone());
     }
     if list.iter().any(|e| e.section == Some(Section::Office)) {
-        let folded = |e: &&Entry| matches!(e.section, Some(Community | Admin));
+        let folded = |e: &&Entry| matches!(e.section, Some(More | Community | Admin));
         let count = list.iter().filter(folded).filter_map(|e| e.section.map(|s| s.label_key())).collect::<std::collections::HashSet<_>>().len();
         if count > 0 {
             let first = side.len() - count;
@@ -330,12 +334,12 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "today", "late-registers", "sessions", "timetable", "groups", "group-week", "inbox", "calendar", "students", "staff", "employees", "inventory"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "today", "late-registers", "sessions", "timetable", "groups", "group-week", "inbox", "calendar", "students", "staff", "people", "employees", "inventory", "settings"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
         );
         // Both office roles get Employees and the inventory. Settings and People still need their own grant.
         assert_eq!(ids(Role::Administrator, &[]), ids(Role::Director, &[]));
@@ -474,9 +478,10 @@ mod tests {
             groups,
             [
                 (tr.t("nav-section-office"), 1),
-                (tr.t("nav-section-daily"), 3),
+                (tr.t("nav-section-daily"), 2),
                 (tr.t("nav-section-planning"), 3),
                 (tr.t("nav-section-comms"), 2),
+                (String::new(), 1),
                 (tr.t("nav-section-community"), 3),
                 (tr.t("nav-section-admin"), 4),
             ]
