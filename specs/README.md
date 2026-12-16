@@ -36,7 +36,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 025 | [Interactive search](025-interactive-search/spec.md) | Automatically update school search results and action pickers as users type | 001–024 | 0 |
 | 026 | [Manbitna MCP server (director role)](026-mcp-server/spec.md) | Remote hosted MCP server with director web-app parity, authenticated via revocable per-membership personal access tokens | 001–006, 010, 012–014, 018–021, 025 | 0 |
 | 027 | [Office redesign and student card attendance](027-office-redesign/spec.md) | In progress (web office pages first: shell, Home, Today, late registers, search, session page) · Arabic office screens, dated session attendance and entrance or class scanning on web, Android and iPhone | 001–006, 009–015, 017–020, 024, 025 | 0 |
-| 029 | [Student progress prototype](029-student-progress/spec.md) | Three grading criteria, paired Qur’an maps and per-pupil learning units for family, teacher and office reports | 002, 004, 012 | 0 |
+| 029 | [Student progress and Qur’an learning](029-student-progress/spec.md) | Memorization marks, repetitions, paired maps, learning units, homework, reports and certificates; web first (amended 2026-12-16) | 002, 003, 004, 012 | 0 |
 
 **023 status (2026-12-12).** Implemented school-specific desktop installation for the existing
 web app, with an invitation note, first-home setup and sidebar retry. Android and iPhone

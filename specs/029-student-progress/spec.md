@@ -1,86 +1,217 @@
-# Feature 029 — Student progress and Qur’an learning
+# Feature 029: Student progress and Qur’an learning
 
-Draft · 15 December 2026 · [Interactive walkthrough](../../design/mockups/029-student-progress/index.html)
+Production specification · first drafted 15 December 2026, amended 16 December 2026 ·
+[Design walkthrough](../../design/mockups/029-student-progress/index.html)
 
 Teachers choose a learning unit for each pupil. Families can follow the same
 passage across memorization and repetition, even after the pupil moves from
-short surahs to longer portions. This specification covers a fictional design
-walkthrough. Production access controls, storage and rollout remain out of scope.
+short surahs to longer portions. The walkthrough is the design reference for the
+screens. This specification governs the product, and where the two differ this
+document wins.
+
+The first release is on the web, on phone and desktop widths. The Android and
+iPhone apps follow in a later feature.
+
+## Clarifications
+
+### Session 2026-12-16
+
+- Q: Is Qur’an progress tracking still deferred by the constitution? → A: No. Amended in 1.9.0.
+- Q: What goes in the first release? → A: Everything in the walkthrough, homework included.
+- Q: Which apps? → A: Web first. Android and iPhone later, with the reason recorded in the plan.
+- Q: Build the grading rules before school review? → A: Yes. Each school sets its own deduction. School review happens before rollout.
+- Q: When does a family see a new mark or repetition? → A: Immediately on save.
+- Q: Who records and who configures? → A: Only teachers assigned to the pupil’s group record. Directors and administrators set the deduction and learning units and read reports.
+- Q: What is one day of unexcused absence with per-session registers? → A: A day on which the pupil missed every recorded session.
+- Q: What is homework here? → A: A teacher creates an exercise for a group and ticks who handed it in. No file uploads.
 
 ## User scenarios and testing
 
 | Story | Priority | Acceptance scenario |
 |---|---|---|
-| US1 · Family report | P1 | A guardian selects a linked child and a month, term or year, then opens the absences and sees what to practise at home. |
-| US2 · Late homework | P2 | An assigned teacher records one late exercise. The family sees one fewer missing item and unchanged grades. |
-| US3 · Office follow-up | P2 | Staff filter the group for incomplete practice, open a pupil and print that pupil’s report. |
-| US4 · Personal progress | P1 | A family compares periods, finds a passage due for revision and opens an earned certificate. |
-| US5 · Daily recitation | P1 | A teacher assesses a passage or records repetitions alone. The family sees the corresponding results. |
-| US6 · Absence policy | P2 | Staff change the deduction for unexcused days. Only the absence deduction changes. |
-| US7 · Paired maps | P1 | A family switches maps on the same passage. A teacher records outstanding repetitions against the original assignment. |
+| US5 · Daily recitation | P1 | An assigned teacher assesses a passage or records repetitions alone. The guardian sees the result at once. |
 | US8 · Individual learning units | P1 | A teacher assigns a few verses to one pupil and an eighth of a hizb to another. Each family sees the correct default and can preview another grouping. |
+| US7 · Paired maps | P1 | A family switches maps on the same passage. A teacher records outstanding repetitions against the original assignment. |
+| US1 · Family report | P1 | A guardian selects a linked child and a month, term or year, then opens the absences and sees what to practise at home. |
+| US3 · Office follow-up | P2 | Staff filter a group for incomplete practice, open a pupil and print that pupil’s report. |
+| US6 · Absence policy | P2 | The director or an administrator changes the deduction for unexcused days. Only the absence deduction changes. |
+| US2 · Homework | P2 | A teacher creates an exercise and later records one late hand-in. The family sees one fewer missing item and unchanged grades. |
+| US4 · Personal progress | P3 | A family compares periods, finds a passage due for revision, follows the pupil’s goals and prints an earned certificate. |
+
+Stories are listed in build order. Each is demonstrable on its own with the demo school.
 
 ## Functional requirements
 
 ### Access, reports and navigation
 
-- **FR-001** Show Arabic RTL school and role context. Support monthly, academic-term and annual reports with comparable prior periods.
-- **FR-002** Show dated absences, outstanding exercises, subject progress, teacher feedback and a suggested activity at home.
-- **FR-003** Simulate teacher receipts across roles and all containing periods. Reload restores the original fictional data.
-- **FR-004** Provide a filterable staff roster and a printable single-pupil report.
-- **FR-005** Limit the guardian view to the linked child, the teacher view to the currently assigned group and office staff to their school. Clear out-of-scope selections when switching roles. Use fictional data only, with no live access or outbound messages.
-- **FR-009** Show personal goals, milestones and printable recognition. Do not rank pupils publicly.
-- **FR-014** Keep four main destinations — الحصيلة، الغياب، خريطة الحفظ، خريطة التكرار. Keep achievements and schoolwork under الحصيلة and the recitation plan under خريطة الحفظ.
+- **FR-001** Show Arabic RTL school and role context. Support monthly, academic-term and annual
+  reports, each compared with the previous period of the same kind. Months follow the school’s
+  calendar settings; terms and years are the school’s own.
+- **FR-002** Show dated absences, outstanding exercises, homework counts per subject, teacher
+  feedback and a suggested activity at home.
+- **FR-003** A teacher’s entry appears in every period that contains its date, for every role
+  allowed to see it, as soon as it is saved.
+- **FR-004** Provide a filterable group roster and a printable single-pupil report.
+- **FR-005** Limit access as set out in [Access](#access). No new messages, emails or push
+  notifications are sent by this feature.
+- **FR-009** Show personal goals, milestones and printable recognition. Do not rank pupils.
+- **FR-014** Keep four main destinations: الحصيلة، الغياب، خريطة الحفظ، خريطة التكرار. Keep
+  achievements and schoolwork under الحصيلة and the recitation plan under خريطة الحفظ.
+
+### Access
+
+- **FR-020** A guardian sees the progress of each linked child, and only those. A payer who is not
+  a guardian, or a shared surname, phone or household, gives no access. A student account sees its
+  own progress, read only.
+- **FR-021** A teacher sees and records progress only for pupils of groups they are assigned to on
+  the date of the action. A cover teacher or substitute cannot record. Access ends when the
+  assignment ends, checked at every read and write.
+- **FR-022** Directors and administrators read reports and rosters in their school, set learning
+  units and goals, and set the deduction. They do not record marks, repetitions or hand-ins unless
+  they are also assigned as the pupil’s teacher.
+- **FR-023** Nothing in this feature is readable or writable from another school.
 
 ### Three independent results
 
-- **FR-010** Show only the following three grading criteria on the report, staff roster and printout. Never combine them into a single grade. Homework, study skills, behaviour and awards do not contribute.
-- **FR-011 · الغياب** Count excused and unexcused days separately. Only unexcused days incur the office-configurable deduction. The example starts at one point per day. Absence never generates a zero for memorization or repetition.
-- **FR-012 · الحفظ** Teachers may enter one mark out of 20 per assessed passage or leave it unassessed. Average the entered marks, including actual zeroes. Show no mark when none were entered. Errors and prompts provide context only.
-- **FR-013 · التكرار** Record completed and assigned repetitions per passage. Show actual counts and credit the lesser of completed and assigned for each assignment before summing. A zero target means unassigned. Extra repetitions on one assignment cannot cover another.
+- **FR-010** Show only the following three grading criteria on the report, roster and printout.
+  Never combine them into one grade. Homework, study skills, behaviour and awards do not contribute.
+- **FR-011 · الغياب** Count excused and unexcused days from submitted registers, after corrections
+  and only once visible to families under the school’s attendance setting (004 FR-022). With a
+  daily register, the day’s mark decides. With per-session registers, a day counts only when the
+  pupil was absent or excused in every recorded session, and it is excused if any of those sessions
+  was excused. Late counts as attendance. Cancelled sessions and unsubmitted registers never count.
+  Only unexcused days incur the deduction, set per school in whole points from 0 to 20 per day,
+  default 1. Absence never produces a zero for memorization or repetition.
+- **FR-012 · الحفظ** A teacher may enter one whole mark from 0 to 20 per assessed passage, or leave
+  it unassessed. The result is the average of the entered marks in the period, including real
+  zeroes. Show no mark when none were entered. Errors and prompts are context only.
+- **FR-013 · التكرار** Record assigned and completed repetitions per passage, each from 0 to 999.
+  Show actual counts. Credit the lesser of completed and assigned for each assignment before
+  summing. A zero target means unassigned. Extra repetitions on one assignment cannot cover another.
+  An assignment belongs to the period of the date it was assigned, including practice added later.
 
 ### Maps and passage selection
 
-- **FR-006** Let users select any of the 30 juz and 60 hizb and inspect the relevant surahs and verse ranges. Distinguish untouched, learning, needs revision, memorized and mastered. Recommend revision using past performance and time since recitation.
-- **FR-015** Keep the same juz, hizb and passage when switching maps. Memorization shows current mastery. Repetition uses the selected period and distinguishes unassigned, pending, partial and complete work. Show the selected hizb subtotal and the overall total separately.
-- **FR-016** Offer the next incomplete passage. Only an assigned teacher may credit further practice against an existing assignment. Preserve its target and memorization mark.
+- **FR-006** Let users select any of the 30 juz and 60 hizb and inspect the surahs and verse ranges.
+  Distinguish untouched, learning, needs revision, memorized and mastered. A recorded passage is
+  *needs revision* when its latest mark is under 14 or its latest entry has more than one error,
+  *mastered* when the mark is 18 or more, and otherwise *memorized*. A larger interval with some
+  untouched and some assessed parts is *learning*. Recommend revision from errors, prompts and time
+  since the last recitation.
+- **FR-015** Keep the same juz, hizb and passage when switching maps. Memorization shows current
+  mastery over the whole history. Repetition uses the selected period and distinguishes unassigned,
+  pending, partial and complete. Show the hizb subtotal and the period total separately.
+- **FR-016** Offer the next incomplete passage. Only an assigned teacher may credit more practice
+  against an existing assignment, preserving its target and mark, and never beyond its target.
 
 ### Learning units per pupil
 
-- **FR-017** Teachers and office staff may set وحدة التعلّم from either map for the selected pupil. Show a worked example before applying. Age never determines the default. Guardians may change وحدة العرض locally and return to the teacher’s setting. Their preview cannot alter assignments or another person’s view.
+- **FR-017** An assigned teacher, director or administrator may set وحدة التعلّم from either map for
+  a pupil. Show a worked example before applying. Age never sets the default; a pupil with no
+  setting uses صفحة. A guardian may change وحدة العرض for their own view and return to the
+  teacher’s setting. That preview changes no assignment and no one else’s view, and is not stored.
 
 | Choice | Passage boundaries |
 |---|---|
-| سورة كاملة | One complete surah. Offer a shortcut to short surahs in hizb 60. |
-| مقطع من سورة | Group a configurable number of consecutive verses within one surah. End the last group at the surah boundary. The teacher can specify a surah and exact inclusive first and last verses for a lesson. |
-| صفحة | One page of the walkthrough’s 604-page Warsh reference. |
-| ثُمن حزب | One of eight designated portions of a hizb. |
-| رُبع حزب | Two consecutive eighths starting at a quarter boundary. |
-| نصف حزب | Four consecutive eighths starting at a half boundary. |
+| سورة كاملة | One complete surah. Offer a shortcut to the short surahs of hizb 60. |
+| مقطع من سورة | A chosen number of consecutive verses within one surah, the last group ending at the surah boundary. A lesson may name a surah and exact inclusive first and last verses. |
+| صفحة | One page of the 604-page Warsh reference. |
+| ثُمن حزب | One of the eight portions of a hizb. |
+| رُبع حزب | Two consecutive eighths from a quarter boundary. |
+| نصف حزب | Four consecutive eighths from a half boundary. |
 | حزب كامل | All eight eighths of one hizb. |
 
-- **FR-018** Apply the unit to both maps, the passage list, teacher plan and new assessments and assignments. Identify the unit in the report. Keep the original passage references in history and practice details.
-- **FR-019** Preserve the location and all historical marks, targets and counts when regrouping. Group an assignment where its original passage begins. Count its identity once in overall totals, even if accessible from two hizb. A mark covers only the assessed interval. A larger unit requires coverage of its entire range for full mastery. Label partial-verse boundaries and the division scheme. Use the [Warsh reference tables](research.md) and fictional pupils with different starting units.
+- **FR-018** Apply the unit to both maps, the passage list, the teacher plan and new assessments and
+  assignments. Name the unit in the report. Keep the original passage references in history.
+- **FR-019** Keep location, marks, targets and counts when regrouping. Group an assignment where its
+  original passage begins. Count it once in totals, even when reachable from two hizb. A mark covers
+  only the assessed interval, and a larger unit needs its whole range covered for full mastery.
+  Label partial-verse boundaries and the division scheme, using the
+  [Warsh reference tables](research.md). Show the attribution their licences require.
+
+### History and corrections
+
+- **FR-024** Recitations, repetition assignments, practice additions, homework hand-ins and unit,
+  goal and deduction changes are recorded with who and when, and are never edited or deleted in
+  place. A correction is a new record linked to the old one with a reason. The newest correction
+  is what reports use. Only an assigned teacher corrects a teaching record.
+- **FR-025** Corrections, unit changes and deduction changes appear in the school’s audit trail.
+
+### Homework
+
+- **FR-026** An assigned teacher creates an exercise for a group with a title, a subject label and a
+  due date, and may withdraw it with a reason. It applies to pupils enrolled in the group on the due
+  date. The teacher records each hand-in, which may be late.
+- **FR-027** An exercise is outstanding for a pupil when its due date has passed and no hand-in is
+  recorded. Hand-ins change completion only and never a grade.
+
+### Feedback, goals and recognition
+
+- **FR-028** An assigned teacher may write one short feedback note and one suggested home activity
+  per pupil and term, each up to 280 characters, with the same hint as other free text not to write
+  health details. A newer note replaces the shown one and the earlier one stays in history.
+- **FR-029** An assigned teacher, director or administrator may set, per pupil and period kind,
+  target numbers of new passages and revision passages. Each recitation is marked as new
+  memorization, recent review or distant review, and progress is counted from these.
+- **FR-030** Recognition is earned per pupil and period, and recomputed from the records: نجم
+  المواظبة (attended at least 90% of recorded days), حافظ الجزء (every passage of a juz memorized or
+  mastered), بطل المراجعة (revision target reached), إتقان بلا أخطاء (a mark of 18 or more with no
+  errors or prompts), تقدّم ملحوظ (more new passages than the previous period). An earned one prints
+  a certificate carrying the school’s identity and naming only that pupil.
 
 ### Edge cases
 
-- Show explicit empty states for full attendance and complete homework. Late arrival counts as attendance.
-- Allow a single verse. Reject reversed ranges, out-of-range verses and groups that would continue into another surah. Shorten the final generated group as needed.
-- Allow repetition without a memorization mark. Changing a unit, recording homework or adjusting a deduction must never create a new assessment.
+- Show explicit empty states for no registers, full attendance, no homework, no recitations and no
+  goals. A new school has no invented history.
+- Allow a single verse. Reject reversed ranges, out-of-range verses and groups that would continue
+  into another surah. Shorten the final generated group as needed.
+- Allow repetition without a memorization mark. Changing a unit, recording homework or changing the
+  deduction never creates an assessment.
+- A recitation cannot be dated in the future, or on a day the pupil is recorded absent.
+- A pupil who changes group keeps their history. The new teacher reads it; the former one loses access.
+
+## Key entities
+
+- **Learning preference**: a pupil’s learning unit and verse-group size, effective from a date.
+- **Recitation**: pupil, passage interval, date, kind, optional mark, errors, prompts, teacher.
+- **Repetition assignment**: pupil, original passage interval, target, and its practice additions.
+- **Exercise and hand-in**: a group’s exercise and each pupil’s completion of it.
+- **Teacher note**: feedback and home activity for a pupil and term.
+- **Goal**: a pupil’s targets per period kind.
+- **Progress settings**: the school’s deduction per unexcused day.
+
+No new personal-data fields are collected beyond these learning records about pupils. They are
+needed to produce the report each story describes.
 
 ## Success criteria
 
-- **SC-001** All nine role and period combinations work at phone and desktop widths without horizontal scrolling.
-- **SC-002** A late receipt removes one missing item in every containing report.
-- **SC-003** Each printout contains one pupil and no walkthrough controls.
-- **SC-005** All 60 hizb open and an earned certificate identifies only the selected pupil.
-- **SC-006** Teacher, family and office results agree after recording a passage. Homework affects none of the three results. Only the deduction changes with the absence policy.
-- **SC-007** All 30 juz are selectable by phone, desktop and keyboard. Completing an assignment updates the map, report and roster without changing another pupil or the mastery mark.
-- **SC-008** Assign الملك 4–7, record five of ten repetitions, switch to quarters and complete the original assignment. June moves from 102/120 to 112/130 and stays at 16.83/20. Verify guardian preview isolation and gap-free coverage for all seven choices, including short final groups.
+- **SC-001** Every role and period combination works at phone and desktop widths without horizontal
+  scrolling.
+- **SC-002** A late hand-in removes one missing item in every report that contains the exercise.
+- **SC-003** Each printout contains one pupil and no navigation or controls, on A4.
+- **SC-005** All 60 hizb open, and a certificate identifies only the selected pupil.
+- **SC-006** Teacher, family and office results agree after recording a passage. Homework affects
+  none of the three results. Only the deduction changes with the absence policy.
+- **SC-007** All 30 juz are selectable by phone, desktop and keyboard. Completing an assignment
+  updates the map, report and roster without changing another pupil or the mark.
+- **SC-008** Assign الملك 4–7, record five of ten repetitions, switch to quarters and complete the
+  original assignment. Totals rise by ten assigned and ten credited, and the average mark is
+  unchanged. A guardian preview changes nothing for anyone else. All seven choices cover verses 1 to
+  6214 without gaps, including short final groups.
+- **SC-009** An unrelated guardian, a payer who is not a guardian, an unassigned or formerly assigned
+  teacher, a substitute and any user of another school can neither read nor write a pupil’s progress.
+- **SC-010** The same journeys pass in a second school with different weekend days, terms, attendance
+  mode, deduction and branding.
 
-## Assumptions and traceability
+## Assumptions and scope
 
-Season means academic term. The example uses released marks and completed
-periods. The grading rules are proposals for school review. FR-007, FR-008 and
-SC-004 are retired. FR-010–013 and SC-006 replace them. See the
+Out of scope for this release: Android and iPhone screens, notifications, file uploads, importing
+past Qur’an history, MCP tools (026), readings other than Warsh, and whole-school statistics. Season
+means academic term.
+
+The grading rules remain proposals until the school reviews them, and an Arabic speaker from a
+school reviews the copy before rollout. Real pupil data is not entered until the constitution’s
+Law 18-07 gate is settled.
+
+FR-007, FR-008 and SC-004 are retired; FR-010–013 and SC-006 replace them. See the
 [data model](data-model.md) and [validation walkthrough](quickstart.md).
