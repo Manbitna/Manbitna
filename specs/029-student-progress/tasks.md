@@ -40,5 +40,6 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 
 ## Close
 
-- [ ] T042 Second-school test for the slice 1, 3 and 4 journeys (SC-010).
-- [ ] T043 RTL, phone widths, keyboard juz selector, hard-coded strings and JS budget checks; run `quickstart.md`; update `checklists/` and `specs/README.md` status (SC-001, SC-007).
+- [x] T042 Second-school test for the slice 1, 3 and 4 journeys (SC-010).
+- [x] T043 RTL, phone widths, keyboard juz selector, hard-coded strings and JS budget checks; run `quickstart.md`; update `checklists/` and `specs/README.md` status (SC-001, SC-007).
+  - Checked in the browser on a local demo school: RTL and no sideways scroll at 320 and 390 px and desktop on the new pages. A4 pagination of the certificate and printout was not checked on paper.

@@ -38,6 +38,9 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 027 | [Office redesign and student card attendance](027-office-redesign/spec.md) | In progress (web office pages first: shell, Home, Today, late registers, search, session page) · Arabic office screens, dated session attendance and entrance or class scanning on web, Android and iPhone | 001–006, 009–015, 017–020, 024, 025 | 0 |
 | 029 | [Student progress and Qur’an learning](029-student-progress/spec.md) | Memorization marks, repetitions, paired maps, learning units, homework, reports and certificates; web first (amended 2026-12-16) | 002, 003, 004, 012 | 0 |
 
+**029 status (2026-12-16).** Built for the web (T001–T043). Before rollout: school review of the
+Arabic copy and grading rules, the Worker bundle size and A4 printing.
+
 **023 status (2026-12-12).** Implemented school-specific desktop installation for the existing
 web app, with an invitation note, first-home setup and sidebar retry. Android and iPhone
 show a coming-soon preview until each [store listing is enabled](023-install-school-app/quickstart.md#activate-a-published-app).
