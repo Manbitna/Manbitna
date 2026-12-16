@@ -13,7 +13,6 @@
     {% endif %}
     <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
   </div>
-  {% if print_action.is_some() %}<p class="no-print receipt-hint">{{ tr.t("receipt-print-original-hint") }}</p>{% endif %}
   <div class="receipt-sheets" data-receipt-document data-testid="receipt"{% if auto_print %} data-auto-print{% endif %}>
   {% for v in views %}{% call rc::receipt(v) %}{% endcall %}{% endfor %}
   </div>

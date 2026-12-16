@@ -85,9 +85,10 @@ test('single-month payment prints on one A5 landscape page and payer reads a cop
   await expect(page).toHaveURL(/\/receipts\/[0-9a-f-]{36}/);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('[data-testid="receipt"]')).toBeVisible();
-  await expect(page.locator('[data-testid="receipt-charge"]')).toContainText('حقوق التمدرس لشهر نوفمبر');
+  await expect(page.locator('[data-testid="receipt-sheet"]')).toContainText('حقوق التمدرس لشهر');
+  await expect(page.locator('[data-testid="receipt-charge"]')).toContainText('نوفمبر');
   await expect(page.locator('[data-testid="receipt-words"]')).toContainText('ثمانية آلاف وخمسمائة دينار جزائري');
-  await expect(page.locator('[data-testid="receipt-mark"]')).toContainText('نسخة');
+  await expect(page.locator('[data-testid="receipt-mark"]')).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 
@@ -153,7 +154,7 @@ test('single-month payment prints on one A5 landscape page and payer reads a cop
   await statement.goto('/s/sidr/guardian/statement');
   await statement.locator('a[href*="/statement/receipts/"]:visible').first().click();
   await expect(statement.locator('[data-testid="receipt"]')).toBeVisible();
-  await expect(statement.locator('[data-testid="receipt-mark"]').first()).toContainText('نسخة');
+  await expect(statement.locator('[data-testid="receipt-mark"]')).toHaveCount(0);
   const familyOverflow = await statement.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(familyOverflow).toBeLessThanOrEqual(0);
 
