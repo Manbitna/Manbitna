@@ -1,7 +1,12 @@
 openapi: 3.0.3
 info: { title: Manbitna suggestion box API, version: "1.0" }
+servers:
+- url: https://manbitna.com/api/v1
+- url: http://localhost:8787/api/v1
+security:
+- bearer: []
 paths:
-  /api/v1/m/{membershipId}/suggestions:
+  /m/{membershipId}/suggestions:
     parameters: [ { $ref: "#/components/parameters/membershipId" } ]
     get:
       operationId: listSuggestions
@@ -26,13 +31,13 @@ paths:
         "201": { description: Sent (or already sent), content: { application/json: { schema: { $ref: "#/components/schemas/Suggestion" } } } }
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
-  /api/v1/m/{membershipId}/suggestions/access:
+  /m/{membershipId}/suggestions/access:
     parameters: [ { $ref: "#/components/parameters/membershipId" } ]
     get:
       operationId: getSuggestionAccess
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Access" } } } }
-  /api/v1/m/{membershipId}/suggestions/participation:
+  /m/{membershipId}/suggestions/participation:
     parameters: [ { $ref: "#/components/parameters/membershipId" } ]
     put:
       operationId: setSuggestionParticipation
@@ -47,7 +52,7 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Access" } } } }
         "403": { $ref: "#/components/responses/Problem" }
-  /api/v1/m/{membershipId}/suggestions/{suggestionId}:
+  /m/{membershipId}/suggestions/{suggestionId}:
     parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/suggestionId" } ]
     get:
       operationId: getSuggestion
@@ -55,7 +60,7 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Suggestion" } } } }
         "404": { $ref: "#/components/responses/Problem" }
-  /api/v1/m/{membershipId}/suggestions/{suggestionId}/events:
+  /m/{membershipId}/suggestions/{suggestionId}/events:
     parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/suggestionId" } ]
     post:
       operationId: actOnSuggestion
@@ -76,6 +81,8 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
 components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
   parameters:
     membershipId: { name: membershipId, in: path, required: true, schema: { type: string, format: uuid } }
     suggestionId: { name: suggestionId, in: path, required: true, schema: { type: string, format: uuid } }

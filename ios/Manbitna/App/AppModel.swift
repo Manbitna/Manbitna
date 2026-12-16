@@ -172,6 +172,8 @@ final class AppModel {
     var pendingInvitationToken: String?
     /// The teacher is a verified cover coordinator (set by the cover desk once the school confirmed it).
     var verifiedCoverCoordinator = false
+    /// Set once the school says the suggestion box exists for this person (030 FR-001).
+    var suggestionBox = false
 
     /// Called by sign-out before anything is removed. Returns whether to go on: US1's offline work
     /// sets it to offer sending or discarding unsent marks (004 R4); false cancels the sign-out.
@@ -294,7 +296,9 @@ final class AppModel {
 
     var access: SchoolAccess? {
         context.map {
-            SchoolAccess(role: $0.role, permissions: Set($0.permissions), verifiedCoverCoordinator: verifiedCoverCoordinator && !isOffline)
+            SchoolAccess(role: $0.role, permissions: Set($0.permissions), verifiedCoverCoordinator: verifiedCoverCoordinator && !isOffline,
+                // Kept offline: hiding the page would drop an unsent suggestion (030 FR-003).
+                suggestionBox: suggestionBox)
         }
     }
 
@@ -361,6 +365,7 @@ final class AppModel {
             self.sessionExpired = false
             self.denied = nil
             self.verifiedCoverCoordinator = false
+            self.suggestionBox = false
             self.refused.removeAll()
             self.preferredMembershipId = membershipId
             self.lastContext.value = nil
@@ -395,6 +400,7 @@ final class AppModel {
             self.personName = nil
             self.formOfAddress = nil
             self.verifiedCoverCoordinator = false
+            self.suggestionBox = false
             self.phase = .launching
             self.commit()
             await self.loadContext(membershipId)
@@ -518,6 +524,7 @@ final class AppModel {
         connectionIssue = nil
         denied = nil
         verifiedCoverCoordinator = false
+        suggestionBox = false
         refused.removeAll()
         sessionExpired = true
         phase = .signedOut
@@ -539,6 +546,7 @@ final class AppModel {
         sessionExpired = false
         denied = nil
         verifiedCoverCoordinator = false
+        suggestionBox = false
         refused.removeAll()
         preferredMembershipId = nil
         phase = .signedOut

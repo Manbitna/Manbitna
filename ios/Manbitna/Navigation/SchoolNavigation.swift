@@ -16,6 +16,7 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek
     // 017 FR-034 to FR-039 (UX audit 2026-12-12; parity P42 to P48).
     case Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory, Search
+    case Suggestions
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -53,6 +54,7 @@ struct SchoolAccess: Sendable, Equatable {
     var role: String
     var permissions: Set<String>
     var verifiedCoverCoordinator = false
+    var suggestionBox = false
 
     var office: Bool { role == "director" || role == "administrator" }
     var contacts: Bool { permissions.contains("contact_visibility") }
@@ -70,6 +72,8 @@ struct SchoolAccess: Sendable, Equatable {
         switch page {
         case .Home, .Account, .DemoMailbox: true
         case .Inbox: role != "operator"
+        // 030 FR-001: the school decides per person; never a student.
+        case .Suggestions: suggestionBox && role != "student" && role != "operator"
         case .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support, .MembershipManage:
             office && permissions.contains("manage_roles")
         case .Students, .StudentRecord: directory

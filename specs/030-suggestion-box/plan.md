@@ -4,7 +4,7 @@
 
 ## Summary
 
-Three tenant tables, one policy per action, one web page per side, a JSON API, and the same screens on
+Three tenant tables, one rule per action in Rust, one web page per side, a JSON API, and the same screens on
 Android and iPhone. Every state change is an append-only event row, and a version on the suggestion
 rejects stale actions. Built in two milestones: M1 database, domain, web, API and demo; M2 Android and
 iPhone. All three clients ship (founder decision in this session, 2026-12-16).

@@ -46,7 +46,6 @@ values.
 
 ## Row-level security
 
-`suggestions` and `suggestion_events`: the current school, and either the director role, or rows whose
-author is the request's person and role. Authors insert their own suggestion and update only
-`seen_version`; directors update `state`, `version`, `decided_version`, `activity_at`.
-`suggestion_participation`: read by the school, written by the director.
+Tenant isolation on all three tables. `suggestions` also restricts reads to the director or to rows
+whose author is the request's person and role; `suggestion_events` follows it. Everything else (who
+may send, decide or set participation) is checked in Rust.

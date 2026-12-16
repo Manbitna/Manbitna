@@ -8,7 +8,7 @@ extension SchoolPage {
     var icon: String {
         switch self {
         case .Home: "house"
-        case .Inbox: "inbox"
+        case .Inbox, .Suggestions: "inbox"
         case .Account: "user"
         case .Registers, .FamilyAttendance, .Outstanding: "clipboard-check"
         case .FamilyWeek, .Calendar, .Timetables: "calendar-days"
@@ -161,6 +161,7 @@ private struct ShellContent: View {
         }
         // The Messages tab refreshes whenever the page changes, as on Android.
         .task(id: navigation.current.route.page) { await loadUnread() }
+        .task(id: navigation.current.route.page) { await SuggestionAccessCheck.verify(app: app) }
     }
 
     // MARK: - Alerts
@@ -282,11 +283,13 @@ private struct ShellContent: View {
     // MARK: - Bottom bar and drawer
 
     private var bottomBar: some View {
-        let items: [MbNavItem] = if access.role == "teacher" {
+        var items: [MbNavItem] = if access.role == "teacher" {
             [navItem(.Home), navItem(.Registers), navItem(.Inbox, label: "nav-messages", badge: unread)]
         } else {
             [navItem(.Home), navItem(.FamilyAttendance), navItem(.FamilyWeek), navItem(.Inbox, label: "nav-messages", badge: unread)]
         }
+        // 030 FR-001: beside the inbox.
+        if access.allows(.Suggestions) { items.append(navItem(.Suggestions)) }
         return MbBottomBar(items: items, selectedId: navigation.current.route.page.rawValue) { id in
             if let page = SchoolPage(rawValue: id), page != navigation.current.route.page { go(to: page) }
         }

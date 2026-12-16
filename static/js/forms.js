@@ -106,7 +106,7 @@
     const max = Number(area.dataset.max);
     if (!out || !max) return;
     const n = area.value.length;
-    out.hidden = n < max * 0.8;
+    out.hidden = !('countAlways' in area.dataset) && n < max * 0.8;
     // An LTR isolate, so "94 / 100" does not flip inside right-to-left text.
     out.textContent = '⁦' + fmt(n, area.dataset.digitsStyle) + ' / ' + fmt(max, area.dataset.digitsStyle) + '⁩';
   };

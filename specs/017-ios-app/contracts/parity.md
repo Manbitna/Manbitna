@@ -128,7 +128,8 @@ feeds it (`NNN:identifier` must appear in that feature's `contracts/openapi.yaml
 type is not found on either app, or when only one app names its type. The session that builds a block fills in
 its two types and sets `built` in the same change (012 FR-055).
 
-Contract identifiers: `012:` is the home summary and search, `021:` the inventory, `006:` tuition.
+Contract identifiers: `012:` is the home summary and search, `021:` the inventory, `006:` tuition, `030:` the
+suggestion box.
 
 | # | Block | Contract | Android type | iPhone type | Status |
 |---|---|---|---|---|---|
@@ -151,6 +152,9 @@ Contract identifiers: `012:` is the home summary and search, `021:` the inventor
 | I02 | Inventory item with history (021 FR-007) | `021:getInventoryItem` | `InventoryScreen` | `InventoryItemView` | built |
 | I03 | Inventory add sheet, batch of up to 50 (021 FR-003) | `021:addInventoryItems`, `021:getInventoryOptions` | `InventoryScreen` | `InventoryFormView` | built |
 | I04 | Inventory change, move, retire and restore (021 FR-005, FR-006) | `021:updateInventoryItem`, `021:retireInventoryItem`, `021:restoreInventoryItem` | `InventoryScreen` | `InventoryItemView` | built |
+| U01 | Suggestion box: send and own entries, or the director's queue (030 FR-002 to FR-005) | `030:getSuggestionAccess`, `030:sendSuggestion`, `030:listSuggestions` | `SuggestionsScreen` | `SuggestionsView` | built |
+| U02 | One suggestion: dated answers, review, decision, correction (030 FR-004, FR-006) | `030:getSuggestion`, `030:actOnSuggestion` | `SuggestionsScreen` | `SuggestionDetailView` | built |
+| U03 | Who may send a suggestion (030 FR-001) | `030:setSuggestionParticipation` | `SuggestionsScreen` | `SuggestionsView` | built |
 
 ## Shared building blocks
 

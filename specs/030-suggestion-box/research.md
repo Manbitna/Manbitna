@@ -16,12 +16,18 @@
 - Guardian: a current, verified `guardian_links` row; sending needs `guardians_enabled`.
 - Students never. Reading own history needs the relationship, not the switch.
 
+## Where the rules live
+
+- Decision: eligibility in Rust (`domain::suggestions::access` over facts `db::suggestions` reads).
+  The database keeps tenant isolation and one row policy: the author and the directors (founder
+  review, 2026-12-16).
+- Rejected: SQL functions and a trigger, harder to read and test.
+
 ## Entry in the navigation
 
-- Decision: `Actor.suggestion_box`, filled after `begin_request` by one query for every role but
-  director (always) and student (never). No relationship and no history means no entry, so an expired
-  substitute and office staff with the switch off see nothing.
-- Rejected: changing `app.actor` and `begin_request`, a larger change for one flag.
+- Decision: `Actor.suggestion_box`, filled when a request begins. `app.suggestion_facts()` returns
+  the records in the same statement as `app.begin_request`, so there is no extra round trip (the
+  teacher home is at its budget); Rust decides.
 
 ## Stale actions and repeated sends
 

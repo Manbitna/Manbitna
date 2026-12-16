@@ -1,0 +1,75 @@
+{% extends "layouts/app.html" %}
+{# The suggestion box (030). A sender sees who reads it, one field and their own entries; the director
+   sees the open or answered queue and who may send. Sending works without JavaScript (the "who may send"
+   dialog needs it); htmx keeps the typed text on the page when a send is interrupted. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+<div class="of-page">
+{{ nav::page_header(title, actions, "", "", "", false, true) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = problem %}<div role="alert">{{ fb::banner("warning", text) }}</div>{% endif %}
+{% if can_send %}
+<section class="of-panel of-pad of-page" aria-labelledby="suggest-h">
+  <h2 class="t-heading" id="suggest-h">{{ prompt }}</h2>
+  <p class="t-small" data-testid="sender">{{ sender }}</p>
+  <p class="t-small" data-testid="privacy">{{ tr.t("suggestions-privacy") }}</p>
+  <p class="t-small" id="suggest-note">{{ tr.t("suggestions-warning") }}</p>
+  <form class="of-page" method="post" action="{{ base }}" hx-boost="true" data-swap-refusal novalidate>
+    <input type="hidden" name="id" value="{{ send_id }}">
+    <div class="field">
+      <label class="field-label" for="suggest-body">{{ tr.t("suggestions-field") }}</label>
+      <div class="field-wrap"><textarea class="field-input" id="suggest-body" name="body" dir="auto" rows="5" maxlength="1000" required data-max="1000" data-count-always data-digits-style="{{ digits_style }}" aria-describedby="suggest-note{% if !error.is_empty() %} suggest-error{% endif %}">{{ body }}</textarea></div>
+      <p class="t-small" data-count="body">{{ count }}</p>
+      {% if !error.is_empty() %}<p class="fmsg" id="suggest-error" data-kind="error">{{ error }}</p>{% endif %}
+    </div>
+    <div><button class="btn" data-variant="primary" type="submit">{{ tr.t("suggestions-send") }}</button></div>
+  </form>
+</section>
+{% endif %}
+{% if tabs.is_empty() %}<h2 class="t-heading">{{ list_title }}</h2>{% else %}
+<nav class="filter-bar" aria-label="{{ list_title }}">
+  {% for t in tabs %}<a class="btn" data-variant="{% if t.selected %}secondary{% else %}quiet{% endif %}" href="{{ t.href }}"{% if t.selected %} aria-current="true"{% endif %}>{{ t.label }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% if rows.is_empty() %}<div class="of-panel">{{ fb::empty(empty) }}</div>{% else %}
+<div class="table-responsive-wrap" data-testid="suggestions"><table class="table table-responsive" data-record-layout="state" role="table">
+  <caption class="visually-hidden">{{ list_title }}</caption>
+  <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("suggestions-one") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th>{% if !tabs.is_empty() %}<th scope="col">{{ tr.t("suggestions-col-sender") }}</th>{% endif %}<th scope="col">{{ tr.t("ui-col-date") }}</th></tr></thead>
+  <tbody role="rowgroup">
+  {% for r in rows %}
+  <tr role="row">
+    <td role="cell"><a class="cell-link link" href="{{ r.href }}"><bdi>{{ r.text }}</bdi></a></td>
+    <td role="cell"><div class="cluster">
+      <span class="chip" data-kind="neutral"><span>{{ r.state }}</span></span>
+      {% if r.unseen %}<span class="chip" data-kind="late"><span>{{ tr.t("suggestions-unseen") }}</span></span>{% endif %}
+    </div></td>
+    {% if !tabs.is_empty() %}<td role="cell" data-label="{{ tr.t("suggestions-col-sender") }}"><bdi>{{ r.author }}</bdi></td>{% endif %}
+    <td role="cell" data-label="{{ tr.t("ui-col-date") }}"><bdi>{{ r.date }}</bdi></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% if let Some(href) = next_href %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("suggestions-more") }}</a>{% endif %}
+{% if let Some(p) = participation %}
+<dialog class="dialog" id="who" aria-labelledby="who-title"{% if !p.error.is_empty() %} open{% endif %}>
+<form class="dialog-form" method="post" action="{{ base }}/participation" novalidate>
+  <h2 class="dialog-title t-title" id="who-title">{{ tr.t("suggestions-who") }}</h2>
+  <p class="t-small">{{ tr.t("suggestions-who-teachers") }}</p>
+    <label class="check"><input class="check-input" type="checkbox" name="staff" value="1"{% if p.staff %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("suggestions-who-staff") }}</span></label>
+    <label class="check"><input class="check-input" type="checkbox" name="guardians" value="1"{% if p.guardians %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("suggestions-who-guardians") }}</span></label>
+    <div class="field">
+      <label class="field-label" for="who-reason">{{ tr.t("suggestions-reason") }}</label>
+      <div class="field-wrap"><input class="field-input" id="who-reason" name="reason" dir="auto" maxlength="1000" required></div>
+      {% if !p.error.is_empty() %}<p class="fmsg" data-kind="error">{{ p.error }}</p>{% endif %}
+    </div>
+    <div class="dialog-actions">
+      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+      <button type="submit" class="btn" data-variant="primary">{{ tr.t("suggestions-who-save") }}</button>
+    </div>
+</form>
+</dialog>
+{% endif %}
+</div>
+{% endblock %}
