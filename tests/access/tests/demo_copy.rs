@@ -125,7 +125,7 @@ async fn a_copy_has_as_many_rows_as_the_template_in_every_table() {
     assert!(row.get::<_, String>(1).starts_with("demo-") && row.get::<_, String>(1).len() == 13);
     assert_eq!(row.get::<_, String>(2), "provisioning");
     // Academic year label recomputed from the moved dates; the persona accounts rewritten.
-    let label: String = db.owner.query_one("SELECT label FROM academic_years WHERE school_id = $1", &[&copy]).await.unwrap().get(0);
+    let label: String = db.owner.query_one("SELECT label FROM academic_years WHERE school_id = $1 ORDER BY starts_on DESC LIMIT 1", &[&copy]).await.unwrap().get(0);
     assert_eq!(label, "2026/2027");
     let emails: Vec<String> = db
         .owner

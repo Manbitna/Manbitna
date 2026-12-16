@@ -159,7 +159,7 @@ dialog.sheet:is(#unit-picker, #passage, #add-lesson, #edit-goals, #edit-note, #a
 /* The period between the arrows that move it. */
 .progress-period { display: flex; justify-content: center; align-items: center; gap: var(--mb-space-4); }
 .progress-period h2 { min-inline-size: 10rem; text-align: center; }
-span.progress-step { opacity: 0.35; }
+span.progress-step { opacity: 0.35; cursor: not-allowed; }
 
 /* The other progress pages (design/mockups/029): the same controls, cards and centred dialogs. */
 .progress-page .tabs { display: flex; gap: var(--mb-space-1); padding: var(--mb-space-1); background-color: var(--mb-sunken); border: 0; border-radius: var(--mb-radius-card); }

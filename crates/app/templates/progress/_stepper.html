@@ -1,5 +1,5 @@
 <div class="progress-period">
-  {% if period.earlier.is_empty() %}<span class="progress-step" aria-hidden="true"></span>{% else %}<a class="progress-step" href="{{ period.earlier }}" aria-label="{{ tr.t("progress-period-earlier") }}">{% call actions::sym("chevron-left", "sm") %}{% endcall %}</a>{% endif %}
+  {% if period.earlier.is_empty() %}<span class="progress-step" role="link" aria-disabled="true" aria-label="{{ tr.t("progress-period-earlier") }}">{% call actions::sym("chevron-left", "sm") %}{% endcall %}</span>{% else %}<a class="progress-step" href="{{ period.earlier }}" aria-label="{{ tr.t("progress-period-earlier") }}">{% call actions::sym("chevron-left", "sm") %}{% endcall %}</a>{% endif %}
   <h2 class="t-heading">{% if period.label.is_empty() %}{{ tr.t("progress-no-period") }}{% else %}{{ period.label }}{% endif %}</h2>
-  {% if period.later.is_empty() %}<span class="progress-step" aria-hidden="true"></span>{% else %}<a class="progress-step" href="{{ period.later }}" aria-label="{{ tr.t("progress-period-later") }}">{% call actions::sym("chevron-right", "sm") %}{% endcall %}</a>{% endif %}
+  {% if period.later.is_empty() %}<span class="progress-step" role="link" aria-disabled="true" aria-label="{{ tr.t("progress-period-later") }}">{% call actions::sym("chevron-right", "sm") %}{% endcall %}</span>{% else %}<a class="progress-step" href="{{ period.later }}" aria-label="{{ tr.t("progress-period-later") }}">{% call actions::sym("chevron-right", "sm") %}{% endcall %}</a>{% endif %}
 </div>

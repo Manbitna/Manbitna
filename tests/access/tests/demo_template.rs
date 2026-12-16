@@ -172,7 +172,7 @@ async fn the_template_holds_the_content_of_the_data_model() {
         async move { c.query_one(&format!("SELECT count(*) FROM public.{table} WHERE school_id = $1 {filter}"), &[&TEMPLATE]).await.unwrap().get::<_, i64>(0) }
     };
     // data-model.md "Template content".
-    assert_eq!(n("terms", "").await, 3, "three terms");
+    assert_eq!(n("terms", "").await, 6, "three terms this year and three the year before");
     assert_eq!(n("programmes", "").await, 3, "full-time, Arabic and Qur'an");
     assert_eq!(n("rooms", "").await, 6, "six rooms");
     assert_eq!(n("staff", "").await, 12, "twelve staff");
