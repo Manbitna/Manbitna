@@ -259,7 +259,8 @@ impl Shell {
         } else {
             String::new()
         };
-        let entries = nav::items(&member(actor), &actor.school.slug);
+        let mut entries = nav::items(&member(actor), &actor.school.slug);
+        entries.retain(|e| e.id != "suggestions" || actor.suggestion_box);
         Shell {
             nav: nav::view(&entries, tr),
             entries,

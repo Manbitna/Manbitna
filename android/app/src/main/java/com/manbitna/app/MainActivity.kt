@@ -96,6 +96,8 @@ import com.manbitna.app.home.OfficeWorkShortcuts
 import com.manbitna.app.home.RoleShell
 import com.manbitna.app.home.SHELL_ROLES
 import com.manbitna.app.home.InventoryScreen
+import com.manbitna.app.suggestions.SuggestionIdentity
+import com.manbitna.app.suggestions.SuggestionsScreen
 import com.manbitna.app.home.RecordPaymentScreen
 import com.manbitna.app.home.StatementScreen
 import com.manbitna.app.home.TuitionChargeScreen
@@ -500,6 +502,7 @@ private fun SignedInSchool(
     }
     var today by remember(zone) { mutableStateOf(LocalDate.now(zone)) }
     var coordinator by remember(stateKey) { mutableStateOf<Boolean?>(null) }
+    var suggestionBox by remember(stateKey) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(zone, clients, state.offline) {
         today = LocalDate.now(zone)
@@ -515,9 +518,18 @@ private fun SignedInSchool(
                 false
             }
         } else null
-        onPauseOrDispose { verify?.cancel() }
+        val box = if (context.role != "student" && !state.offline) scope.launch {
+            try {
+                suggestionBox = clients.suggestions.access().visible
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep the last answer: a dropped request is not a withdrawn box.
+            }
+        } else null
+        onPauseOrDispose { verify?.cancel(); box?.cancel() }
     }
-    val access = SchoolAccess(context.role, context.permissions, coordinator == true && !state.offline)
+    val access = SchoolAccess(context.role, context.permissions, coordinator == true && !state.offline, suggestionBox)
     val draftScope = "$stateKey/${context.permissions.sorted().joinToString(",")}"
     SideEffect { drafts.entries.selectScope(draftScope) }
     val registerVm = if (access.allows(SchoolPage.Register)) {
@@ -682,6 +694,14 @@ private fun SignedInSchool(
                                 { tuitionVersion++; back() }, modifier,
                             )
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier)
+                            SchoolPage.Suggestions -> SuggestionsScreen(
+                                clients.suggestions,
+                                SuggestionIdentity(
+                                    context.school.nameAr, context.role, context.personName, context.person?.formOfAddress,
+                                    context.settings.timezone, context.settings.monthNames,
+                                ),
+                                modifier,
+                            )
                             SchoolPage.Statement -> StatementScreen(clients.tuition, context.settings.currency, modifier)
                             SchoolPage.Search -> SearchScreen(
                                 clients.office,

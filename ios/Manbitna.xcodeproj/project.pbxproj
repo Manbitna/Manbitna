@@ -16,6 +16,7 @@
 		B10000000000000000000106 /* Tuition006 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000206 /* Tuition006 */; };
 		B10000000000000000000109 /* Directories018 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000209 /* Directories018 */; };
 		B10000000000000000000108 /* Inventory021 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000208 /* Inventory021 */; };
+		B1000000000000000000010A /* Suggestions030 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020A /* Suggestions030 */; };
 		B10000000000000000000107 /* Home012 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000207 /* Home012 */; };
 /* End PBXBuildFile section */
 
@@ -92,6 +93,7 @@
 				B10000000000000000000106 /* Tuition006 in Frameworks */,
 				B10000000000000000000109 /* Directories018 in Frameworks */,
 				B10000000000000000000108 /* Inventory021 in Frameworks */,
+				B1000000000000000000010A /* Suggestions030 in Frameworks */,
 				B10000000000000000000107 /* Home012 in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -174,6 +176,7 @@
 				B10000000000000000000206 /* Tuition006 */,
 				B10000000000000000000209 /* Directories018 */,
 				B10000000000000000000208 /* Inventory021 */,
+				B1000000000000000000020A /* Suggestions030 */,
 				B10000000000000000000207 /* Home012 */,
 			);
 			productName = Manbitna;
@@ -591,6 +594,10 @@
 		B10000000000000000000207 /* Home012 */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Home012;
+		};
+		B1000000000000000000020A /* Suggestions030 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Suggestions030;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

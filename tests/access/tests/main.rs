@@ -103,6 +103,7 @@ mod students_read_matrix;
 mod students_relationships;
 mod students_search;
 mod students_write_matrix;
+mod suggestions;
 mod support;
 mod teacher_reach;
 mod tenant_isolation;

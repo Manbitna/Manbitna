@@ -1,0 +1,128 @@
+openapi: 3.0.3
+info: { title: Manbitna suggestion box API, version: "1.0" }
+servers:
+- url: https://manbitna.com/api/v1
+- url: http://localhost:8787/api/v1
+security:
+- bearer: []
+paths:
+  /m/{membershipId}/suggestions:
+    parameters: [ { $ref: "#/components/parameters/membershipId" } ]
+    get:
+      operationId: listSuggestions
+      description: The director gets the queue; anyone else gets their own entries.
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [open, answered] } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SuggestionPage" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: sendSuggestion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, text]
+              properties: { id: { type: string, format: uuid }, text: { type: string } }
+      responses:
+        "201": { description: Sent (or already sent), content: { application/json: { schema: { $ref: "#/components/schemas/Suggestion" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/suggestions/access:
+    parameters: [ { $ref: "#/components/parameters/membershipId" } ]
+    get:
+      operationId: getSuggestionAccess
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Access" } } } }
+  /m/{membershipId}/suggestions/participation:
+    parameters: [ { $ref: "#/components/parameters/membershipId" } ]
+    put:
+      operationId: setSuggestionParticipation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [staff, guardians, reason]
+              properties: { staff: { type: boolean }, guardians: { type: boolean }, reason: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Access" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/suggestions/{suggestionId}:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/suggestionId" } ]
+    get:
+      operationId: getSuggestion
+      description: Marks an author's answer as seen. Writes nothing for a director.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Suggestion" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/suggestions/{suggestionId}/events:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/suggestionId" } ]
+    post:
+      operationId: actOnSuggestion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, state]
+              properties:
+                version: { type: integer }
+                state: { type: string, enum: [review, adopted, deferred] }
+                explanation: { type: string }
+                correctionReason: { type: string }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Suggestion" } } } }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    membershipId: { name: membershipId, in: path, required: true, schema: { type: string, format: uuid } }
+    suggestionId: { name: suggestionId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Problem: { description: Problem, content: { application/problem+json: { schema: { type: object } } } }
+  schemas:
+    Access:
+      type: object
+      required: [visible, canSend, canReview, staffEnabled, guardiansEnabled]
+      properties:
+        visible: { type: boolean }
+        canSend: { type: boolean }
+        canReview: { type: boolean }
+        staffEnabled: { type: boolean }
+        guardiansEnabled: { type: boolean }
+    Suggestion:
+      type: object
+      required: [id, text, sentAt, state, version, unseen]
+      properties:
+        id: { type: string, format: uuid }
+        text: { type: string }
+        sentAt: { type: string, format: date-time }
+        state: { type: string, enum: [received, review, adopted, deferred] }
+        version: { type: integer }
+        unseen: { type: boolean }
+        authorName: { type: string, description: director only }
+        authorRole: { type: string }
+        events:
+          type: array
+          items:
+            type: object
+            required: [state, at]
+            properties:
+              state: { type: string }
+              at: { type: string, format: date-time }
+              explanation: { type: string }
+              correctionReason: { type: string }
+    SuggestionPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Suggestion" } }
+        nextCursor: { type: string }

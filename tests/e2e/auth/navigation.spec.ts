@@ -134,9 +134,11 @@ test('the teacher: only their own pages, current page marked, a click reaches th
   await expect(shown).toBeVisible();
   await expect(hidden).toBeHidden();
 
-  // Home, inbox, my week, my groups, my details (012 FR-015 order): nothing of the office.
+  // Home, inbox, my week, my groups, my details (012 FR-015 order), then suggestions (030): nothing of
+  // the office. The phone bar folds what follows the fourth into المزيد.
   const hrefs = await shown.locator('a[href^="/s/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  expect(hrefs).toEqual(['/s/sidr/teacher/', '/s/sidr/teacher/inbox', '/s/sidr/teacher/schedule', '/s/sidr/teacher/groups', '/s/sidr/teacher/me']);
+  const all = ['/s/sidr/teacher/', '/s/sidr/teacher/inbox', '/s/sidr/teacher/schedule', '/s/sidr/teacher/groups', '/s/sidr/teacher/me', '/s/sidr/teacher/suggestions'];
+  expect(hrefs).toEqual(phone(info) ? all.slice(0, 4) : all);
   await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/teacher/');
 
   await shown.getByRole('link', { name: 'مجموعاتي' }).click();

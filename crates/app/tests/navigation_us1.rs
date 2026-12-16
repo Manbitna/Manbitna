@@ -293,7 +293,7 @@ async fn the_items_of_each_role_and_the_current_page() {
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let home = site.get("/s/sidr/teacher/", &teacher).await;
     let teacher_side = ids_of(&home.body);
-    assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/groups", "/s/sidr/teacher/inbox", "/s/sidr/teacher/me", "/s/sidr/teacher/schedule"]);
+    assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/groups", "/s/sidr/teacher/inbox", "/s/sidr/teacher/me", "/s/sidr/teacher/schedule", "/s/sidr/teacher/suggestions"]);
 
     // A guardian: home, inbox and the children's timetable (019 US4); the children themselves are a switcher,
     // never entries (012 FR-017).

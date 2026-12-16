@@ -54,6 +54,7 @@ internal fun officeDrawer(access: SchoolAccess): List<DrawerSection> {
             listOf(
                 e(SchoolPage.Home, R.string.nav_home, R.drawable.ic_house),
                 e(SchoolPage.Inbox, R.string.inbox_title, R.drawable.ic_inbox),
+                e(SchoolPage.Suggestions, R.string.suggestions_title, R.drawable.ic_inbox),
             ),
         ),
         DrawerSection(
@@ -101,7 +102,8 @@ internal fun officeDrawer(access: SchoolAccess): List<DrawerSection> {
             ),
         ),
     )
-    return all.map { s -> s.copy(entries = s.entries.filter { access.allows(it.page) }) }.filter { it.entries.isNotEmpty() }
+    fun shown(page: SchoolPage) = access.allows(page) && (page != SchoolPage.Suggestions || access.suggestionBox)
+    return all.map { s -> s.copy(entries = s.entries.filter { shown(it.page) }) }.filter { it.entries.isNotEmpty() }
 }
 
 /** The page of the drawer a screen belongs to: a record belongs to the list it was opened from. */

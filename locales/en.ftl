@@ -3594,3 +3594,48 @@ audit-field-memorization-mark = Mark
 audit-field-lesson-errors = Errors
 audit-field-lesson-prompts = Prompts
 audit-field-repetitions = Repetitions
+
+# Suggestion box (030).
+suggestions-title = Suggestion box
+suggestions-col-sender = Sender
+suggestions-one = Suggestion
+suggestions-prompt = { $gender ->
+    [female] What would you improve?
+   *[male] What would you improve?
+}
+suggestions-field = Your suggestion
+suggestions-privacy = Only the school’s directors see your name and suggestion.
+suggestions-warning = Do not name pupils or give personal details. For urgent matters, contact the school directly.
+suggestions-send = Send suggestion
+suggestions-sent = Your suggestion reached the directors
+suggestions-mine = My suggestions
+suggestions-empty = No suggestions here
+suggestions-more = More
+suggestions-unseen = New answer
+suggestions-state-received = Received
+suggestions-state-review = Under review
+suggestions-state-adopted = Adopted
+suggestions-state-deferred = Deferred
+suggestions-open = Awaiting a decision
+suggestions-answered = Answered
+suggestions-reply = The school’s answer
+suggestions-start-review = Start review
+suggestions-decide = Decision
+suggestions-correct = Correct the decision
+suggestions-decision = Decision
+suggestions-explanation = What will change? Or why is it deferred?
+suggestions-correction-reason = Reason for the correction
+suggestions-save = Send decision
+suggestions-decision-saved = The decision was sent to the author
+suggestions-stale = This suggestion changed since you opened it. Check its current state and try again.
+suggestions-who = Who can send a suggestion
+suggestions-who-teachers = Teachers with a teaching or cover assignment always can.
+suggestions-who-staff = Office staff
+suggestions-who-guardians = Guardians
+suggestions-who-save = Save
+suggestions-who-saved = Choice saved
+suggestions-reason = Reason for the change
+suggestions-error-text = Write 1 to 1000 characters.
+suggestions-error-explanation = Write an explanation of 1 to 1000 characters.
+suggestions-error-reason = Give the reason.
+audit-action-suggestion-participation-changed = Changed who can send suggestions

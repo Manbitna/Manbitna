@@ -3667,3 +3667,48 @@ audit-field-memorization-mark = العلامة
 audit-field-lesson-errors = الأخطاء
 audit-field-lesson-prompts = التلقين
 audit-field-repetitions = التكرار
+
+# Suggestion box (030). Arabic is the source.
+suggestions-title = صندوق الاقتراحات
+suggestions-col-sender = المرسِل
+suggestions-one = اقتراح
+suggestions-prompt = { $gender ->
+    [female] ما الذي تقترحين تحسينه؟
+   *[male] ما الذي تقترح تحسينه؟
+}
+suggestions-field = اقتراحك
+suggestions-privacy = يظهر اسمك واقتراحك لمديري المدرسة فقط.
+suggestions-warning = تجنّب ذكر أسماء التلاميذ أو أي معلومات شخصية. للأمور العاجلة، تواصل مع الإدارة مباشرة.
+suggestions-send = إرسال الاقتراح
+suggestions-sent = وصل اقتراحك إلى الإدارة
+suggestions-mine = اقتراحاتي
+suggestions-empty = لا توجد اقتراحات هنا
+suggestions-more = المزيد
+suggestions-unseen = ردّ جديد
+suggestions-state-received = تم الاستلام
+suggestions-state-review = قيد الدراسة
+suggestions-state-adopted = تم الاعتماد
+suggestions-state-deferred = مؤجّل
+suggestions-open = بانتظار القرار
+suggestions-answered = تم الرد
+suggestions-reply = ردّ الإدارة
+suggestions-start-review = بدء الدراسة
+suggestions-decide = القرار
+suggestions-correct = تصحيح القرار
+suggestions-decision = القرار
+suggestions-explanation = ما الذي سيتغيّر؟ أو ما سبب التأجيل؟
+suggestions-correction-reason = سبب التصحيح
+suggestions-save = إرسال القرار
+suggestions-decision-saved = أُرسل القرار إلى صاحب الاقتراح
+suggestions-stale = تغيّر هذا الاقتراح منذ فتحته. راجع حالته الحالية ثم أعد المحاولة.
+suggestions-who = من يمكنه إرسال اقتراح
+suggestions-who-teachers = المعلّمون المكلّفون بالتدريس أو بالتعويض يمكنهم دائمًا.
+suggestions-who-staff = موظفو الإدارة
+suggestions-who-guardians = أولياء الأمور
+suggestions-who-save = حفظ
+suggestions-who-saved = حُفظ الاختيار
+suggestions-reason = سبب التغيير
+suggestions-error-text = اكتب نصًا من 1 إلى 1000 حرف.
+suggestions-error-explanation = اكتب توضيحًا من 1 إلى 1000 حرف.
+suggestions-error-reason = اكتب السبب.
+audit-action-suggestion-participation-changed = تغيير من يمكنه إرسال اقتراح

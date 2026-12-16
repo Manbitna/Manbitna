@@ -67,6 +67,8 @@ pub struct Actor {
     /// renders masculine wording.
     pub form_of_address: Option<String>,
     pub school: SchoolContext,
+    /// Whether the suggestion box exists for this person (030 FR-001), filled when a request begins.
+    pub suggestion_box: bool,
 }
 
 impl Actor {
@@ -99,6 +101,7 @@ impl Actor {
             preferred_language: row.try_get("preferred_language")?,
             appearance: row.try_get("appearance")?,
             form_of_address: row.try_get("form_of_address")?,
+            suggestion_box: false,
             school: SchoolContext {
                 slug: row.try_get("school_slug")?,
                 status: row.try_get("school_status")?,
@@ -160,32 +163,41 @@ pub async fn begin_request<'a>(
     enter(tx, token_hash, membership_id, request_id).await
 }
 
-/// `app.begin_request` inside an open transaction; rolls it back when the function returns no row.
+/// `app.begin_request` inside an open transaction: the actor, or `None` when the session or
+/// membership is not valid. Every entry point reads the context here.
+async fn read_actor(tx: &Transaction<'_>, token_hash: &[u8], membership_id: Uuid) -> Result<Option<Actor>> {
+    let rows = tx
+        .query_typed(
+            &format!(
+                "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {} \
+                   FROM app.begin_request($1, $2) b, LATERAL app.suggestion_facts() f",
+                crate::suggestions::FACTS
+            ),
+            &[(&token_hash, Type::BYTEA), (&membership_id, Type::UUID)],
+        )
+        .await?;
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
+    let mut actor = Actor::from_row(row)?;
+    // The navigation on every page needs it, so its facts come with the context (030 FR-001).
+    actor.suggestion_box = domain::suggestions::access(actor.role, crate::suggestions::facts(row)?).visible;
+    Ok(Some(actor))
+}
+
+/// [`read_actor`] as a request; rolls the transaction back when there is none.
 async fn enter<'a>(
     tx: Transaction<'a>,
     token_hash: &[u8],
     membership_id: Uuid,
     request_id: Uuid,
 ) -> Result<Option<Request<'a>>> {
-    let rows = tx
-        .query_typed(
-            "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today FROM app.begin_request($1, $2) b",
-            &[(&token_hash, Type::BYTEA), (&membership_id, Type::UUID)],
-        )
-        .await?;
-    match rows.first() {
+    match read_actor(&tx, token_hash, membership_id).await? {
         None => {
             tx.rollback().await?;
             Ok(None)
         }
-        Some(row) => {
-            let actor = Actor::from_row(row)?;
-            Ok(Some(Request {
-                tx,
-                actor,
-                request_id,
-            }))
-        }
+        Some(actor) => Ok(Some(Request { tx, actor, request_id })),
     }
 }
 
@@ -309,19 +321,8 @@ pub async fn begin_request_diagnosed<'a>(
     request_id: Uuid,
 ) -> Result<Entry<'a>> {
     let tx = client.transaction().await?;
-    let rows = tx
-        .query_typed(
-            "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today FROM app.begin_request($1, $2) b",
-            &[(&token_hash, Type::BYTEA), (&membership_id, Type::UUID)],
-        )
-        .await?;
-    if let Some(row) = rows.first() {
-        let actor = Actor::from_row(row)?;
-        return Ok(Entry::Ready(Request {
-            tx,
-            actor,
-            request_id,
-        }));
+    if let Some(actor) = read_actor(&tx, token_hash, membership_id).await? {
+        return Ok(Entry::Ready(Request { tx, actor, request_id }));
     }
     let known = my_memberships(&tx, token_hash).await?;
     tx.rollback().await?;

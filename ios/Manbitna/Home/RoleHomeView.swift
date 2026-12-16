@@ -8,6 +8,7 @@ extension SchoolPage {
         case .Home: "nav-home"
         case .Account: "nav-account"
         case .Inbox: "inbox-title"
+        case .Suggestions: "suggestions-title"
         case .Registers: "nav-registers"
         case .FamilyAttendance: "nav-attendance"
         case .FamilyWeek: "nav-week"
@@ -73,7 +74,7 @@ enum HomeLinks {
             candidates = [Group(titleKey: nil, pages: [.FamilyAttendance, .FamilyWeek, .OwnStudentProfile, .Enquiry])]
         default:
             candidates = [
-                Group(titleKey: nil, pages: [.Inbox]),
+                Group(titleKey: nil, pages: [.Inbox, .Suggestions]),
                 Group(titleKey: "daily-ops-nav-label", pages: [
                     .Today, .OfficeAbsences, .CoverDesk, .AbsentPupils, .Outstanding, .ReleaseQueue,
                 ]),

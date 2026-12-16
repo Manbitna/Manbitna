@@ -160,6 +160,22 @@ async fn write(tx: &Transaction<'_>, c: &Calendar) -> Result<()> {
         )
         .await?;
     }
+    // One answered suggestion per school (030), so the isolation suites have rows in every table.
+    let suggestion = Uuid::from_u128(c.year.0.as_u128() + 0x2000);
+    tx.execute("INSERT INTO public.suggestion_participation (school_id) VALUES ($1)", &[&c.school]).await?;
+    tx.execute(
+        "INSERT INTO public.suggestions (id, school_id, author_person_id, author_role, body, state, version, decided_version) \
+         SELECT $1, $2, m.person_id, 'teacher', 'فتح المكتبة في استراحة الظهر يوما في الأسبوع.', 'adopted', 2, 2 \
+           FROM public.memberships m WHERE m.id = $3",
+        &[&suggestion, &c.school, &c.created_by],
+    )
+    .await?;
+    tx.execute(
+        "INSERT INTO public.suggestion_events (school_id, suggestion_id, version, state, explanation, actor_membership_id) \
+         VALUES ($1, $2, 2, 'adopted', 'سنفتحها كل ثلاثاء.', $3)",
+        &[&c.school, &suggestion, &c.created_by],
+    )
+    .await?;
     // A draft in the future: publishing it needs the changes story.
     let (id, kind, label, from, days) = c.exception;
     tx.execute(

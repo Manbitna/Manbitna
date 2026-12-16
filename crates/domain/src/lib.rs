@@ -29,6 +29,7 @@ pub mod roles;
 pub mod staff;
 pub mod settings;
 pub mod students;
+pub mod suggestions;
 pub mod timetable;
 
 pub use policy::{
