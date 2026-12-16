@@ -94,14 +94,14 @@
 - [ ] T040 [P] [US4] Pupil search and M08 profile (header once, attendance and timetable first, tabs, إدارة with named confirmation for graduation and withdrawal) in `A/students/StudentDirectoryScreen.kt`, `A/students/StudentRecordScreen.kt`, `A/students/StatusSheet.kt` and `I/Pages/Student/`. Includes the pupil timetable and attendance sheets.
 - [ ] T041 [P] [US4] Calendar sections and separate programme form of M09 (school days or seven toggles, restore mode, validation) in `A/calendar/` and `I/Pages/Staff/CalendarViews.swift`, with tests in `AT/calendar/` and `IT/Pages/`.
 - [ ] T042 [P] [US4] Fee follow-up of M10 (remaining, overdue subset, collected, status plus name filter, distinct empty states) in `A/home/FinanceScreens.kt` and `I/Pages/Tuition/`, with filter tests in `AT/home/` and `IT/Tuition/`.
-- [ ] T043 [US4] The same comparison for المزيد, groups, pupils, calendar, programmes and fees (SC-006).
+- [ ] T043 [US4] The same comparison for المزيد, groups, pupils, calendar, programmes and fees (SC-006, SC-009).
 
 ## Phase 7: Polish (S5)
 
 - [ ] T044 Empty, loading, stale, retry, focus-return and identity-switch behaviour (FR-022) checked screen by screen; fix in place.
 - [ ] T045 [P] Remove every simulated control and keep preview-only destinations wired to the existing workflows (FR-023); check demo builds still send only to the demo mailbox.
 - [ ] T046 Run `cargo run -p tokens -- parity`, both platforms' test suites and `ios/ManbitnaAPI/sync-contracts.sh --check`.
-- [ ] T047 Run the M11 matrix on emulator and simulator (320, 390, 440 widths, large text, screen reader, denied camera, offline, revoked grant) and record results in `specs/028-mobile-redesign/validation.md`, including a second fixture school with other school days, digits and palette (constitution VI). Write the SC-001, SC-002 and SC-004 staff trial script there; mark physical cameras and staff trials as not run.
+- [ ] T047 Run the M11 matrix (SC-007) on emulator and simulator (320, 390, 440 widths, large text, screen reader, denied camera, offline, revoked grant) and record results in `specs/028-mobile-redesign/validation.md`, including a second fixture school with other school days, digits and palette (constitution VI). Write the SC-001, SC-002 and SC-004 staff trial script there; mark physical cameras and staff trials as not run.
 - [ ] T048 Arabic copy review by an Arabic-speaking school user; record in `specs/028-mobile-redesign/checklists/requirements.md`. Update `specs/README.md` status.
 
 ## Phase 8: Design v2 additions
