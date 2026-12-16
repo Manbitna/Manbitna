@@ -10,7 +10,7 @@ types. The following are a transient presentation of 001/014 and local UI state.
 | `SchoolInstall.origin` | Validated 014 HTTPS school host only. One school per origin. Identity, start and scope resolve to its root, without a query or fragment. |
 | `SchoolInstall.name` | Current public Arabic school name unchanged, JSON escaped and isolated in HTML. No account or role suffix. |
 | `SchoolInstall.palette` | Existing curated palette with the design system default on an unrecognised value. Only catalog colours and asset paths. |
-| `SchoolInstall.logo` | Optional current public key from that host's projection. Require school ID prefix, valid parsed PNG key, existing upload limit and a PNG signature with a well-formed 512 × 512 IHDR header. Otherwise omit it and use the palette assets. |
+| `SchoolInstall.logo` | Optional current public key from that host's projection, any accepted 001 format and shape. Require the school ID prefix, a valid parsed key and a stored object. Otherwise use the palette assets. |
 
 The browser binds a local installation to one origin. A name, palette or logo update
 changes the next response without changing that binding. Removal of the installation

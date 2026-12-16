@@ -22,12 +22,13 @@ manifest fetches. Keep the existing service worker for registers and push untouc
 
 ## Artwork
 
-`crates/domain/src/logo.rs` accepts several image types up to 512 KiB without guaranteeing
-dimensions. Use a matching current square 512 px PNG as the preferred large icon when
-its header qualifies. Generate guaranteed PNG alternatives per palette at build time
-with the existing renderer in `tools/brand/src/lib.rs`. Include valid 192 and 512 px
-entries even if an uploaded image fails to decode. Browsers choose the final image.
-Avoid per-request rasterisation and new logo writes. A later icon change can require
+`crates/domain/src/logo.rs` accepts PNG, SVG and WebP of any shape up to 512 KiB. To use
+all of them without rasterising on the Worker, `/school-icon.svg` embeds the logo as a data
+URL centred on a square and the browser rasterises it. When a logo exists the manifest lists
+only that entry, because browsers prefer an exact-size Manbitna tile over an `any` icon.
+Without a logo, PNG alternatives per palette are generated at build time with the renderer in
+`tools/brand/src/lib.rs`. Safari's touch icon cannot be SVG, so it uses the logo only when it
+is already a square 512 px PNG. A later icon change can require
 [user confirmation](https://support.google.com/chrome/answer/9658361?hl=en).
 See [Chromium install criteria](https://web.dev/articles/install-criteria).
 
