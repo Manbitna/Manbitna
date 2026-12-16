@@ -24,6 +24,7 @@ pub mod money;
 pub mod phone;
 pub mod policy;
 pub mod ports;
+pub mod progress;
 pub mod roles;
 pub mod staff;
 pub mod settings;

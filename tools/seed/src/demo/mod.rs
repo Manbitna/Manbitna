@@ -46,9 +46,10 @@ pub mod school;
 pub mod timetable;
 pub mod tuition;
 pub mod inventory;
+pub mod progress;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 14;
+pub const VERSION: i32 = 15;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -297,6 +298,12 @@ pub struct Rows {
     pub tuition: tuition::Data,
     /// Feature 021: the equipment (`inventory`).
     pub inventory: Vec<inventory::Item>,
+    /// Feature 029: recitations and practice (`progress`).
+    pub progress: Vec<progress::Lesson>,
+    pub progress_settings: Vec<progress::Setting>,
+    pub progress_report: progress::Report,
+    pub progress_homework: Vec<progress::Exercise>,
+    pub progress_goals: Vec<(Uuid, Uuid, i16, i16, Uuid)>,
     /// (key, membership id, sort).
     pub personas: Vec<(&'static str, Uuid, i16)>,
     /// A pending invitation: (id, membership, email, token).
@@ -350,6 +357,12 @@ pub fn build() -> Rows {
     rows.tuition = tuition::build(&rows, &mut ids);
     // Feature 021: last, for the same reason.
     rows.inventory = inventory::build(&rows, &mut ids);
+    // Feature 029: last, for the same reason.
+    rows.progress = progress::build(&rows, &mut ids);
+    rows.progress_settings = progress::settings(&rows, &mut ids);
+    rows.progress_report = progress::report(&rows, &mut ids);
+    rows.progress_homework = progress::homework(&rows, &mut ids);
+    rows.progress_goals = progress::goals(&rows.progress_report, &mut ids);
     rows
 }
 
@@ -478,6 +491,7 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     inbox::write(tx, r).await?;
     tuition::write(tx, r).await?;
     inventory::write(tx, r).await?;
+    progress::write(tx, r).await?;
     write_audit(tx, r).await?;
 
     tx.execute(

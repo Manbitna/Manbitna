@@ -32,6 +32,7 @@ pub mod inbox;
 mod install;
 pub mod invitations;
 pub mod office;
+pub mod progress;
 pub mod ops;
 pub mod logos;
 pub mod students;
@@ -62,6 +63,7 @@ pub fn routes() -> Router<Config> {
         .merge(office::routes())
         .merge(teacher::routes())
         .merge(subject_week::routes())
+        .merge(progress::routes())
 }
 
 /// A web error for a request that has no signed-in person: in the language of its

@@ -1,0 +1,142 @@
+{% extends "layouts/app.html" %}
+{# A pupil's progress (029, FR-001, FR-010, FR-014): the period's three results, never combined, beside the
+   previous period's, the teacher's note and the recitations. An assigned teacher records here and opens one lesson to practise, correct or void it. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% import "components/date.html" as dates %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css"><link rel="stylesheet" href="/css/progress-art.css">{% if can_record %}<script src="/js/date-picker.js" defer></script>{% endif %}{% endblock %}
+{% block page %}
+<div class="progress-page stack">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% if selected.is_none() %}{{ nav::tabs(tr.t("progress-destinations"), tabs) }}{% endif %}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(s) = selected %}
+<section class="stack" aria-labelledby="lesson-h">
+  <h2 class="t-heading" id="lesson-h">{{ s.passage }}</h2>
+  {% if s.assigned %}
+  <p>{{ tr.t("progress-repetition") }}: {{ s.done }}</p>
+  <form method="post" action="{{ practice_action }}" class="stack" novalidate>
+    <input type="hidden" name="lesson" value="{{ s.id }}">
+    {% call inputs::field("count", tr.t("progress-count"), "ltr", s.practice_count, tr.t("progress-count-help"), errors.get("count"), true, false, false, "", "", "off", false, "practice-") %}{% endcall %}
+    {% call dates::date("date", tr.t("progress-date"), date_cfg, s.practice_date, false, "", "", errors.get("practice-date"), true, false, "practice-") %}{% endcall %}
+    {% call inputs::field("reason", tr.t("progress-reason"), "text", s.practice_reason, "", errors.get("practice-reason"), false, false, false, "", "", "", false, "practice-") %}{% endcall %}
+    <div>{% call actions::button(tr.t("progress-add-practice"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+  {% endif %}
+  <h3 class="t-heading">{{ tr.t("progress-correct") }}</h3>
+  <form method="post" action="{{ lessons_action }}" class="stack" novalidate>
+    <input type="hidden" name="lesson" value="{{ s.id }}">
+    {% include "progress/_lesson_fields.html" %}
+    {% call inputs::field("reason", tr.t("progress-reason"), "text", form.reason, "", errors.get("reason"), true) %}{% endcall %}
+    <div>{% call actions::button(tr.t("progress-save"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+  <div>{{ fb::dialog_open("void-lesson", tr.t("progress-void"), "secondary") }}</div>
+  {{ fb::dialog("void-lesson", tr.t("progress-void"), tr.t("progress-void-effect"), tr.t("progress-void"), tr.t("action-cancel"), s.void_action, true, tr.t("progress-reason"), "", true) }}
+</section>
+{% else %}
+<div class="progress-controls">
+  {{ nav::tabs(tr.t("progress-period-label"), period.tabs) }}
+  {% if !period.label.is_empty() %}<a class="btn" data-variant="secondary" href="{{ print_href }}">{% call actions::sym("printer") %}{% endcall %} {{ tr.t("progress-print") }}</a>{% endif %}
+</div>
+{% include "progress/_stepper.html" %}
+<section class="progress-hero" aria-labelledby="results-h">
+  {% include "progress/_hero_art.html" %}
+  <div class="progress-who">
+    <span class="progress-avatar" aria-hidden="true">{{ initial }}</span>
+    <div><h2 id="results-h">{{ title }}</h2><p class="t-small">{{ unit_label }}</p></div>
+  </div>
+  {% if !period.label.is_empty() %}
+  <ul class="progress-results">
+    {% for r in hero %}<li><a href="{{ r.2 }}"><span>{{ r.0 }}</span><bdi>{{ r.1 }}</bdi></a></li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+<div class="progress-grid">
+<section class="progress-card" aria-labelledby="goals-h">
+  <h2 class="t-heading" id="goals-h">{{ tr.t("progress-goals") }}</h2>
+  {% if goals.bars.is_empty() %}
+    {{ fb::empty(tr.t("progress-goals-empty")) }}
+  {% else %}
+    <ul class="progress-facts">{% for g in goals.bars %}<li class="progress-assignment">{{ g.0 }}<progress max="{{ g.2 }}" value="{{ g.1 }}" aria-hidden="true"></progress></li>{% endfor %}</ul>
+  {% endif %}
+  {% if goals.can_set %}<div>{{ fb::dialog_open("edit-goals", tr.t("progress-goals-set"), "secondary") }}</div>{% endif %}
+</section>
+<section class="progress-card" aria-labelledby="note-h">
+  <h2 class="t-heading" id="note-h">{{ tr.t("progress-note") }}</h2>
+  {% if let Some(n) = note %}
+    {% if !n.feedback.is_empty() %}<p dir="auto">{{ n.feedback }}</p>{% endif %}
+    {% if !n.home_activity.is_empty() %}<div class="progress-tip"><h3>{% call actions::sym("house", "sm") %}{% endcall %} {{ tr.t("progress-home-activity") }}</h3><p dir="auto">{{ n.home_activity }}</p></div>{% endif %}
+  {% else %}
+    {{ fb::empty(tr.t("progress-note-empty")) }}
+  {% endif %}
+  {% if can_write_note %}<div>{{ fb::dialog_open("edit-note", tr.t("progress-note-write"), "secondary") }}</div>{% endif %}
+</section>
+</div>
+{% if !compare.is_empty() %}
+<section class="progress-card" aria-labelledby="previous-h">
+  <h2 class="t-heading" id="previous-h">{{ previous_label }}</h2>
+  <table class="progress-compare">
+    <thead><tr><th scope="col">{{ tr.t("progress-result") }}</th><th scope="col">{{ period.label }}</th><th scope="col">{{ previous_label }}</th></tr></thead>
+    <tbody>{% for c in compare %}<tr><th scope="row">{{ c.0 }}</th><td><bdi>{{ c.1 }}</bdi></td><td><bdi>{{ c.2 }}</bdi></td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+<details class="progress-card">
+  <summary>{{ tr.t("progress-awards") }}</summary>
+  {% if goals.awards.is_empty() %}
+    {{ fb::empty(tr.t("progress-awards-empty")) }}
+  {% else %}
+    <ul class="progress-awards">{% for a in goals.awards %}<li><span class="progress-medal" aria-hidden="true">{% call actions::sym("circle-check") %}{% endcall %}</span><b>{{ a.0 }}</b><a class="btn" data-variant="secondary" href="{{ a.1 }}" aria-label="{{ a.0 }}">{{ tr.t("progress-certificate") }}</a></li>{% endfor %}</ul>
+  {% endif %}
+</details>
+<details class="progress-card">
+  <summary>{{ tr.t("progress-homework") }}</summary>
+  {% if subjects.is_empty() %}
+    {{ fb::empty(tr.t("progress-homework-empty")) }}
+  {% else %}
+    <ul class="progress-facts">{% for line in subjects %}<li dir="auto">{{ line }}</li>{% endfor %}</ul>
+    {% if !owed.is_empty() %}<h3 class="t-heading">{{ tr.t("progress-outstanding") }}</h3><ul class="progress-facts">{% for line in owed %}<li dir="auto">{{ line }}</li>{% endfor %}</ul>{% endif %}
+  {% endif %}
+</details>
+{% if goals.can_set %}
+{% call fb::sheet("edit-goals", tr.t("progress-goals-set"), tr.t("action-close"), "action", false, page_href) %}
+  <form method="post" action="{{ goals.action }}" class="stack" novalidate>
+    <input type="hidden" name="period" value="{{ goals.period }}">
+    {% call inputs::field("new", tr.t("progress-goal-new"), "number", goals.new, "", "", false) %}{% endcall %}
+    {% call inputs::field("revision", tr.t("progress-goal-revision"), "number", goals.revision, "", "", false) %}{% endcall %}
+    <div class="sheet-actions">{% call actions::button(tr.t("progress-save"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+{% endcall %}
+{% endif %}
+<section class="progress-card stack" aria-labelledby="lessons-h">
+  <h2 class="t-heading" id="lessons-h">{{ tr.t("progress-lessons") }}</h2>
+  {% if can_record %}<div>{{ fb::dialog_open("add-lesson", tr.t("progress-add"), "primary") }}</div>{% endif %}
+  {% if rows.is_empty() %}
+    {{ fb::empty(tr.t("progress-empty")) }}
+  {% else %}
+    {{ content::table(tr.t("progress-lessons"), columns, rows, "", true) }}
+  {% endif %}
+</section>
+{% if can_record %}
+{% call fb::sheet("add-lesson", tr.t("progress-add"), tr.t("action-close"), "action", open, page_href) %}
+  <form method="post" action="{{ lessons_action }}" class="stack" novalidate>
+    {% include "progress/_lesson_fields.html" %}
+    <div class="sheet-actions">{% call actions::button(tr.t("progress-save"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+{% endcall %}
+{% endif %}
+{% if can_write_note %}
+{% call fb::sheet("edit-note", tr.t("progress-note-write"), tr.t("action-close"), "action", note_open, page_href) %}
+  <form method="post" action="{{ note_action }}" class="stack" novalidate>
+    {% call inputs::textarea("feedback", tr.t("progress-feedback"), 280, note_typed.0, tr.t("absence-reason-hint"), errors.get("feedback"), false, false, digits_style) %}{% endcall %}
+    {% call inputs::textarea("home_activity", tr.t("progress-home-activity"), 280, note_typed.1, tr.t("absence-reason-hint"), errors.get("home_activity"), false, false, digits_style) %}{% endcall %}
+    <div class="sheet-actions">{% call actions::button(tr.t("progress-save"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+{% endcall %}
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

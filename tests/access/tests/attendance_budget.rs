@@ -3,7 +3,7 @@
 //! Asserts each fits within the Workers Free target and hard limits (<= 10 ms CPU, <= 50 subrequests).
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
 use access_tests::attendance::{Who, act_as, start};
@@ -22,19 +22,26 @@ use seed::scheduling::staff::ids as staff;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-struct WireCounter {
-    client: Client,
-    trips: Arc<AtomicUsize>,
+pub(crate) struct WireCounter {
+    pub(crate) client: Client,
+    pub(crate) trips: Arc<AtomicUsize>,
+    /// Round trips on the wire: statements sent together (pipelined) count once.
+    pub(crate) flights: Arc<AtomicUsize>,
     _task: tokio::task::JoinHandle<()>,
 }
 
 impl WireCounter {
-    async fn connect(base: &Config) -> Self {
+    pub(crate) async fn connect(base: &Config) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let trips = Arc::new(AtomicUsize::new(0));
         let upstream = base.clone();
         let counter = trips.clone();
+        let flights = Arc::new(AtomicUsize::new(0));
+        let flown = flights.clone();
+        // Whether the server has answered since the last statement was sent.
+        let answered = Arc::new(AtomicBool::new(true));
+        let heard = answered.clone();
         let task = tokio::spawn(async move {
             let Ok((inbound, _)) = listener.accept().await else { return };
             let host = match upstream.get_hosts().first() {
@@ -67,6 +74,9 @@ impl WireCounter {
                             if pending.len() < 1 + len { break; }
                             if tag == b'Q' || tag == b'S' {
                                 counter.fetch_add(1, Ordering::Relaxed);
+                                if heard.swap(false, Ordering::SeqCst) {
+                                    flown.fetch_add(1, Ordering::SeqCst);
+                                }
                             }
                             pending.drain(..1 + len);
                         }
@@ -74,7 +84,12 @@ impl WireCounter {
                 }
             });
             let s2c = tokio::spawn(async move {
-                let _ = tokio::io::copy(&mut or, &mut iw).await;
+                let mut buf = [0u8; 8192];
+                while let Ok(n) = or.read(&mut buf).await {
+                    // Set before the client can see the answer and send the next statement.
+                    answered.store(true, Ordering::SeqCst);
+                    if n == 0 || iw.write_all(&buf[..n]).await.is_err() { break; }
+                }
             });
             let _ = tokio::join!(c2s, s2c);
         });
@@ -92,7 +107,7 @@ impl WireCounter {
         }
         let (client, conn) = cfg.connect(NoTls).await.unwrap();
         tokio::spawn(async move { let _ = conn.await; });
-        Self { client, trips, _task: task }
+        Self { client, trips, flights, _task: task }
     }
 }
 

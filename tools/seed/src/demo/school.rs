@@ -90,6 +90,23 @@ pub async fn write_calendar(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         )
         .await?;
     }
+    // The year before, so a report can be stepped back through its terms and years (029 FR-001).
+    let past = tx
+        .query_one(
+            "INSERT INTO public.academic_years (id, school_id, label, starts_on, ends_on, created_by) \
+             SELECT md5(id::text || 'past')::uuid, school_id, '2025/2026', (starts_on - interval '1 year')::date, \
+                    (ends_on - interval '1 year')::date, created_by FROM public.academic_years WHERE id = $1 RETURNING id",
+            &[&r.year],
+        )
+        .await?
+        .get::<_, uuid::Uuid>(0);
+    tx.execute(
+        "INSERT INTO public.terms (id, school_id, academic_year_id, label, starts_on, ends_on) \
+         SELECT md5(id::text || 'past')::uuid, school_id, $2, label, (starts_on - interval '1 year')::date, \
+                (ends_on - interval '1 year')::date FROM public.terms WHERE academic_year_id = $1",
+        &[&r.year, &past],
+    )
+    .await?;
     for p in &r.programmes {
         tx.execute(
             "INSERT INTO public.programmes (id, school_id, name, teaching_days) VALUES ($1, $2, $3, $4)",

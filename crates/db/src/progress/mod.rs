@@ -1,0 +1,342 @@
+//! Recitations, repetition assignments and practice (feature 029; data-model.md). Nothing is updated or
+//! deleted: a correction is a new row and the newest one wins. Every write runs in the request's
+//! transaction; corrections audit in it (FR-025). The caller has already asked the policy.
+
+mod goals;
+mod homework;
+mod report;
+
+pub use goals::*;
+pub use homework::*;
+pub use report::*;
+
+use chrono::NaiveDate;
+use domain::attendance::Mark;
+use domain::progress::{Interval, Kind, Lesson, MAX_GROUP, MAX_REPETITIONS, Preference, Unit, ends, missed_day};
+use serde_json::{Value, json};
+use tokio_postgres::GenericClient;
+use tokio_postgres::types::Type;
+use uuid::Uuid;
+
+use crate::audit::{AuditEvent, audit};
+use crate::context::Request;
+use crate::{Error, Result};
+
+const ENTITY: &str = "progress_lesson";
+
+pub mod actions {
+    pub const CORRECTED: &str = "progress_lesson.corrected";
+    /// Needs a reason (`audit::REASON_REQUIRED`).
+    pub const VOIDED: &str = "progress_lesson.voided";
+    /// Needs a reason.
+    pub const PRACTICE_REVERSED: &str = "progress_practice.reversed";
+    pub const UNIT_CHANGED: &str = "progress_unit.changed";
+    pub const SETTINGS_CHANGED: &str = "progress_settings.changed";
+    /// Needs a reason.
+    pub const EXERCISE_WITHDRAWN: &str = "progress_exercise.withdrawn";
+    /// Needs a reason.
+    pub const HANDIN_REVERSED: &str = "progress_handin.reversed";
+    pub const GOALS_CHANGED: &str = "progress_goals.changed";
+}
+
+/// The current version of one lesson.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub root_id: Uuid,
+    pub lesson: Lesson,
+    /// The sum of its practice.
+    pub done: u32,
+    pub corrected: bool,
+}
+
+#[derive(Debug)]
+pub enum Refusal {
+    /// No such lesson of this pupil, or a voided one.
+    NotFound,
+    /// The pupil missed that day (spec, edge cases).
+    Absent,
+    /// More than the assignment asks, or fewer than none.
+    OutOfTarget,
+    Db(Error),
+}
+
+impl From<Error> for Refusal {
+    fn from(e: Error) -> Self {
+        Refusal::Db(e)
+    }
+}
+
+impl From<tokio_postgres::Error> for Refusal {
+    fn from(e: tokio_postgres::Error) -> Self {
+        Refusal::Db(Error::Postgres(e))
+    }
+}
+
+// $1 = the pupils, $2 = one root or null. The newest version of each lesson is picked before anything is
+// filtered on it: a correction can move a lesson to another date.
+const CURRENT: &str = "SELECT c.root_id, c.from_pos, c.to_pos, c.taught_on, c.kind, c.mark::int, c.errors::int, \
+        c.prompts::int, c.target::int, c.id <> c.root_id, coalesce(p.done, 0), c.student_id \
+   FROM (SELECT DISTINCT ON (root_id) * FROM progress_lessons \
+          WHERE student_id = ANY($1) AND ($2::uuid IS NULL OR root_id = $2) \
+          ORDER BY root_id, position DESC) c \
+   LEFT JOIN LATERAL (SELECT sum(count)::int AS done FROM progress_practice WHERE lesson_root_id = c.root_id) p ON true \
+  WHERE NOT c.voided \
+  ORDER BY c.taught_on DESC, c.position DESC";
+
+fn number(n: i32) -> u32 {
+    u32::try_from(n).unwrap_or(0)
+}
+
+async fn current(tx: &impl GenericClient, students: &[Uuid], root: Option<Uuid>) -> Result<Vec<(Uuid, Entry)>> {
+    let rows = tx.query_typed(CURRENT, &[(&students, Type::UUID_ARRAY), (&root, Type::UUID)]).await?;
+    rows.iter()
+        .map(|r| {
+            let lesson = Lesson {
+                passage: Interval { from: number(r.try_get(1)?), to: number(r.try_get(2)?) },
+                taught_on: r.try_get(3)?,
+                kind: Kind::parse(r.try_get(4)?).unwrap_or(Kind::New),
+                mark: r.try_get::<_, Option<i32>>(5)?.map(number),
+                errors: number(r.try_get(6)?),
+                prompts: number(r.try_get(7)?),
+                target: number(r.try_get(8)?),
+            };
+            let entry = Entry { root_id: r.try_get(0)?, lesson, corrected: r.try_get(9)?, done: number(r.try_get(10)?) };
+            Ok((r.try_get(11)?, entry))
+        })
+        .collect()
+}
+
+/// Every current lesson of the pupil, newest first. One query: the list and the results both come from
+/// it.
+pub async fn lessons(tx: &impl GenericClient, student: Uuid) -> Result<Vec<Entry>> {
+    Ok(current(tx, &[student], None).await?.into_iter().map(|(_, e)| e).collect())
+}
+
+/// The same for several pupils at once (the roster, one query), each with its pupil.
+pub async fn lessons_of(tx: &impl GenericClient, students: &[Uuid]) -> Result<Vec<(Uuid, Entry)>> {
+    current(tx, students, None).await
+}
+
+/// The days of `[from, to)` each pupil missed, oldest first, with whether each is excused (FR-011,
+/// `domain::progress::missed_day`). The rule is asked of every submitted mark of a day, and the day counts
+/// only once families can see all of them (004 FR-022). Cancelled sessions and unsubmitted registers are
+/// not in the view.
+pub async fn absences_of(tx: &impl GenericClient, students: &[Uuid], from: NaiveDate, to: NaiveDate) -> Result<Vec<(Uuid, NaiveDate, bool)>> {
+    let rows = tx
+        .query_typed(
+            // Only days with an absence at all can count; the rule itself is applied below.
+            "SELECT student_id, register_date, array_agg(effective_mark::text) FROM student_attendance_effective \
+              WHERE student_id = ANY($1) AND register_date >= $2 AND register_date < $3 \
+              GROUP BY student_id, register_date \
+             HAVING bool_or(effective_mark IN ('absent', 'excused')) AND bool_and(released_at IS NOT NULL) \
+              ORDER BY register_date",
+            &[(&students, Type::UUID_ARRAY), (&from, Type::DATE), (&to, Type::DATE)],
+        )
+        .await?;
+    let mut days = Vec::new();
+    for r in &rows {
+        let marks: Vec<String> = r.try_get(2)?;
+        let marks: Vec<Mark> = marks.iter().filter_map(|m| Mark::ALL.into_iter().find(|k| k.as_str() == m)).collect();
+        if let Some(excused) = missed_day(&marks) {
+            days.push((r.try_get(0)?, r.try_get(1)?, excused));
+        }
+    }
+    Ok(days)
+}
+
+/// One pupil's missed days.
+pub async fn absences(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<Vec<(NaiveDate, bool)>> {
+    Ok(absences_of(tx, &[student], from, to).await?.into_iter().map(|(_, day, excused)| (day, excused)).collect())
+}
+
+/// The same days counted, as `(excused, unexcused)`.
+pub async fn absence_days(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<(u32, u32)> {
+    let days = absences(tx, student, from, to).await?;
+    let excused = days.iter().filter(|(_, e)| *e).count();
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    Ok((count(excused), count(days.len() - excused)))
+}
+
+/// Serialises the writes on one lesson, so two corrections or two additions cannot both pass the checks.
+async fn locked(req: &Request<'_>, student: Uuid, root: Uuid) -> std::result::Result<Entry, Refusal> {
+    req.tx
+        .query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6290))", &[(&root, Type::UUID)])
+        .await?;
+    current(&req.tx, &[student], Some(root)).await?.pop().map(|(_, e)| e).ok_or(Refusal::NotFound)
+}
+
+/// Inserts one version of a lesson, unless the pupil missed `taught_on`: every mark recorded that day is
+/// absent or excused.
+async fn insert(
+    req: &Request<'_>,
+    id: Uuid,
+    root: Uuid,
+    student: Uuid,
+    lesson: &Lesson,
+    reason: Option<&str>,
+    voided: bool,
+) -> std::result::Result<(), Refusal> {
+    let small = |n: u32| i16::try_from(n).unwrap_or(i16::MAX);
+    let position = |n: u32| i32::try_from(n).unwrap_or(i32::MAX);
+    let done = req
+        .tx
+        .execute_typed(
+            "INSERT INTO progress_lessons (school_id, id, root_id, student_id, from_pos, to_pos, taught_on, kind, mark, \
+                    errors, prompts, target, voided, reason, actor_membership_id) \
+             SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15 \
+              WHERE $13 OR NOT EXISTS (SELECT 1 FROM student_attendance_effective a \
+                     WHERE a.student_id = $4 AND a.register_date = $7 \
+                    HAVING bool_and(a.effective_mark IN ('absent', 'excused')))",
+            &[
+                (&req.actor.school_id, Type::UUID),
+                (&id, Type::UUID),
+                (&root, Type::UUID),
+                (&student, Type::UUID),
+                (&position(lesson.passage.from), Type::INT4),
+                (&position(lesson.passage.to), Type::INT4),
+                (&lesson.taught_on, Type::DATE),
+                (&lesson.kind.as_str(), Type::TEXT),
+                (&lesson.mark.map(small), Type::INT2),
+                (&small(lesson.errors), Type::INT2),
+                (&small(lesson.prompts), Type::INT2),
+                (&small(lesson.target), Type::INT2),
+                (&voided, Type::BOOL),
+                (&reason, Type::TEXT),
+                (&req.actor.membership_id, Type::UUID),
+            ],
+        )
+        .await?;
+    if done == 0 { Err(Refusal::Absent) } else { Ok(()) }
+}
+
+/// A new recitation or assignment. `lesson` is already validated. Its id is its root.
+pub async fn record(req: &Request<'_>, id: Uuid, student: Uuid, lesson: &Lesson) -> std::result::Result<(), Refusal> {
+    insert(req, id, id, student, lesson, None, false).await
+}
+
+fn changes(mut event: AuditEvent, old: &Lesson, new: &Lesson) -> AuditEvent {
+    // Surah:verse, which a person can read in the trail.
+    let passage = |i: Interval| {
+        let (a, b) = ends(i);
+        json!(format!("{}:{} – {}:{}", a.surah, a.verse, b.surah, b.verse))
+    };
+    let fields: [(&str, Value, Value); 7] = [
+        ("lesson_passage", passage(old.passage), passage(new.passage)),
+        ("lesson_date", json!(old.taught_on.to_string()), json!(new.taught_on.to_string())),
+        ("lesson_kind", json!(old.kind.as_str()), json!(new.kind.as_str())),
+        ("memorization_mark", json!(old.mark), json!(new.mark)),
+        ("lesson_errors", json!(old.errors), json!(new.errors)),
+        ("lesson_prompts", json!(old.prompts), json!(new.prompts)),
+        ("repetitions", json!(old.target), json!(new.target)),
+    ];
+    for (field, before, after) in fields {
+        if before != after {
+            event = event.change(field, before, after);
+        }
+    }
+    event
+}
+
+/// Replaces what the lesson says, with a reason. The earlier row stays.
+pub async fn correct(req: &Request<'_>, id: Uuid, student: Uuid, root: Uuid, lesson: &Lesson, reason: &str) -> std::result::Result<(), Refusal> {
+    let old = locked(req, student, root).await?;
+    insert(req, id, root, student, lesson, Some(reason), false).await?;
+    let event = changes(AuditEvent::new(actions::CORRECTED, ENTITY, root), &old.lesson, lesson).reason(reason);
+    audit(&req.tx, req, req.request_id, &event).await?;
+    Ok(())
+}
+
+/// Takes a lesson out of every result, with a reason. The earlier rows stay.
+pub async fn void(req: &Request<'_>, id: Uuid, student: Uuid, root: Uuid, reason: &str) -> std::result::Result<(), Refusal> {
+    let old = locked(req, student, root).await?;
+    insert(req, id, root, student, &old.lesson, Some(reason), true).await?;
+    audit(&req.tx, req, req.request_id, &AuditEvent::new(actions::VOIDED, ENTITY, root).reason(reason)).await?;
+    Ok(())
+}
+
+/// Credits `count` more repetitions to an assignment, never beyond its target (FR-016); a negative
+/// count takes some back and needs a reason.
+pub async fn practise(
+    req: &Request<'_>,
+    id: Uuid,
+    student: Uuid,
+    root: Uuid,
+    count: i32,
+    practised_on: NaiveDate,
+    reason: Option<&str>,
+) -> std::result::Result<(), Refusal> {
+    let entry = locked(req, student, root).await?;
+    let limit = i64::from(entry.lesson.target.min(MAX_REPETITIONS));
+    let after = i64::from(entry.done) + i64::from(count);
+    if count == 0 || after < 0 || (count > 0 && after > limit) || (count < 0 && reason.is_none()) {
+        return Err(Refusal::OutOfTarget);
+    }
+    let amount = i16::try_from(count).map_err(|_| Refusal::OutOfTarget)?;
+    req.tx
+        .execute_typed(
+            "INSERT INTO progress_practice (school_id, id, lesson_root_id, count, practised_on, reason, actor_membership_id) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+            &[
+                (&req.actor.school_id, Type::UUID),
+                (&id, Type::UUID),
+                (&root, Type::UUID),
+                (&amount, Type::INT2),
+                (&practised_on, Type::DATE),
+                (&reason, Type::TEXT),
+                (&req.actor.membership_id, Type::UUID),
+            ],
+        )
+        .await?;
+    if let Some(reason) = reason.filter(|_| count < 0) {
+        let event = AuditEvent::new(actions::PRACTICE_REVERSED, ENTITY, root)
+            .change("repetitions", json!(entry.done), json!(after))
+            .reason(reason);
+        audit(&req.tx, req, req.request_id, &event).await?;
+    }
+    Ok(())
+}
+
+/// The pupil's learning unit; a page when none was ever set (FR-017).
+pub async fn preference(tx: &impl GenericClient, student: Uuid) -> Result<Preference> {
+    let rows = tx
+        .query_typed(
+            "SELECT unit::int, verse_group_size::int FROM progress_preferences WHERE student_id = $1 ORDER BY position DESC LIMIT 1",
+            &[(&student, Type::UUID)],
+        )
+        .await?;
+    let Some(row) = rows.first() else { return Ok(Preference::default()) };
+    let unit = Unit::from_number(number(row.try_get(0)?)).unwrap_or_default();
+    Ok(Preference { unit, size: number(row.try_get(1)?) })
+}
+
+/// Sets the pupil's learning unit and audits the change (FR-025). Nothing recorded moves (FR-019).
+pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Preference) -> Result<()> {
+    let old = preference(&req.tx, student).await?;
+    if old == new {
+        return Ok(());
+    }
+    let small = |n: u32| i16::try_from(n).unwrap_or(i16::MAX);
+    req.tx
+        .execute_typed(
+            "INSERT INTO progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id) \
+             VALUES ($1, $2, $3, $4, $5, $6)",
+            &[
+                (&req.actor.school_id, Type::UUID),
+                (&id, Type::UUID),
+                (&student, Type::UUID),
+                (&i16::from(new.unit.number()), Type::INT2),
+                (&small(new.size.clamp(1, MAX_GROUP)), Type::INT2),
+                (&req.actor.membership_id, Type::UUID),
+            ],
+        )
+        .await?;
+    let mut event = AuditEvent::new(actions::UNIT_CHANGED, "progress_preference", student);
+    if old.unit != new.unit {
+        event = event.change("learning_unit", json!(old.unit.as_str()), json!(new.unit.as_str()));
+    }
+    if old.size != new.size {
+        event = event.change("verse_group_size", json!(old.size), json!(new.size));
+    }
+    audit(&req.tx, req, req.request_id, &event).await?;
+    Ok(())
+}

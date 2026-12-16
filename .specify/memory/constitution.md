@@ -133,8 +133,9 @@ founder help, and families mostly use phones.
   an independently demonstrable slice.
 - Prefer entered-and-approved values over automatic calculations until the school's rules are
   confirmed (e.g. teacher pay basis, fee instalment rules).
-- Deferred until observed demand: online payments, statutory payroll, course content and Qur'an
-  progress tracking, moderated class discussions, SMS, multi-campus consolidated reporting.
+- Deferred until observed demand: online payments, statutory payroll, course content, moderated
+  class discussions, SMS, multi-campus consolidated reporting. Qur'an progress tracking is in
+  scope through feature 029 (owner decision, 2026-12-16).
 - New dependencies, services or architectural layers MUST be justified in the plan's
   Complexity Tracking section.
 
@@ -293,4 +294,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.8.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-09
+**Version**: 1.9.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-16
