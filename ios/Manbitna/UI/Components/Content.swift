@@ -88,6 +88,67 @@ func mbLTRIsolate(_ value: String) -> String {
     "\u{2066}\(value)\u{2069}"
 }
 
+private struct MbSurfaceFillKey: EnvironmentKey {
+    static let defaultValue: Color? = nil
+}
+
+private struct MbRowWrapsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// A row whose second line is content, not a hint, shows all of it.
+    var mbRowWraps: Bool {
+        get { self[MbRowWrapsKey.self] }
+        set { self[MbRowWrapsKey.self] = newValue }
+    }
+
+    /// The ground a row or header sits on when it is not the page's `bg` (a list card, a white top bar).
+    var mbSurfaceFill: Color? {
+        get { self[MbSurfaceFillKey.self] }
+        set { self[MbSurfaceFillKey.self] = newValue }
+    }
+}
+
+/// The white rounded card that holds a run of list rows (028 M01). The rows draw their own dividers.
+struct MbListCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: theme.radius.card)
+        VStack(spacing: 0, content: content)
+            .environment(\.mbSurfaceFill, theme.colors.raised)
+            .background(theme.colors.raised)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(theme.colors.line, lineWidth: Tokens.Size.hair))
+    }
+}
+
+/// The tinted square that leads a list row.
+struct MbIconTile: View {
+    let icon: String
+    @Environment(\.mbTheme) private var theme
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 42
+
+    var body: some View {
+        MbIconImage(name: icon, size: Tokens.Size.iconLg, color: theme.colors.mainText)
+            .frame(width: side, height: side)
+            .background(theme.colors.mainTint, in: RoundedRectangle(cornerRadius: theme.radius.control))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A chevron that points to the end of the line in either direction.
+struct MbChevron: View {
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        MbIconImage(name: direction == .rightToLeft ? "chevron-left" : "chevron-right", size: 18, color: theme.colors.fg2)
+    }
+}
+
 // MARK: - 22 List row
 
 /// A list row's own press feedback: `surface` while pressed.
@@ -117,6 +178,9 @@ struct MbListRow<Leading: View, Trailing: View>: View {
     let trailing: Trailing
 
     @Environment(\.mbTheme) private var theme
+    @Environment(\.mbSurfaceFill) private var surfaceFill
+    @Environment(\.mbRowWraps) private var wraps
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var oneLine: CGFloat = 56
     @ScaledMetric(relativeTo: .body) private var twoLines: CGFloat = 72
 
@@ -142,7 +206,7 @@ struct MbListRow<Leading: View, Trailing: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             row
-                .background(selected ? colors.mainTint : colors.bg)
+                .background(selected ? colors.mainTint : surfaceFill ?? colors.bg)
             if showDivider { MbHairline(inset: Tokens.Space.s4) }
         }
     }
@@ -183,7 +247,7 @@ struct MbListRow<Leading: View, Trailing: View>: View {
                     Text(verbatim: secondary)
                         .mbText(theme.type.small)
                         .foregroundStyle(enabled ? colors.fg2 : colors.stone)
-                        .mbLineLimit(2)
+                        .lineLimit(wraps || typeSize.isAccessibilitySize ? nil : 2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -259,8 +323,8 @@ struct MbSectionHeader: View {
     var body: some View {
         HStack {
             Text(verbatim: title)
-                .mbText(theme.type.caption)
-                .foregroundStyle(theme.colors.fg2)
+                .mbText(theme.type.heading)
+                .foregroundStyle(theme.colors.fg)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Tokens.Space.s2)
             if let actionLabel, !actionLabel.isEmpty, let onAction {
@@ -321,6 +385,8 @@ enum MbStatusKind: Sendable, CaseIterable {
 struct MbStatusChip: View {
     let kind: MbStatusKind
     let label: String
+    /// Off for a plain tag (a count, "now"), whose words alone carry the meaning.
+    var showsIcon = true
 
     @Environment(\.mbTheme) private var theme
 
@@ -331,20 +397,20 @@ struct MbStatusChip: View {
         let colors = theme.colors
         let color = kind.color(in: colors)
         HStack(spacing: 5) {
-            MbIconImage(name: kind.iconName, size: 15, color: color)
+            if showsIcon { MbIconImage(name: kind.iconName, size: 15, color: color) }
             Text(verbatim: label)
                 .mbText(theme.type.small).fontWeight(.semibold)
                 .foregroundStyle(kind.textColor(in: colors))
                 .mbLineLimit(1)
         }
-        .padding(.leading, 8)
-        .padding(.trailing, 11)
+        .padding(.leading, showsIcon ? 8 : 9)
+        .padding(.trailing, 9)
         .padding(.vertical, 3)
         .frame(minHeight: 28)
         .background {
             ZStack {
-                Capsule().fill(colors.raised)
-                Capsule().fill(color.opacity(Self.tint))
+                RoundedRectangle(cornerRadius: theme.radius.control).fill(colors.raised)
+                RoundedRectangle(cornerRadius: theme.radius.control).fill(color.opacity(Self.tint))
             }
         }
         .accessibilityElement(children: .ignore)

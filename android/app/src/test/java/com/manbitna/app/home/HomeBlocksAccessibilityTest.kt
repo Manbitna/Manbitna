@@ -1,5 +1,6 @@
 package com.manbitna.app.home
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The director's home blocks and the office drawer, composed as the app draws them (022 FR-016): every control
+ * The director's home, المزيد and the office side menu, composed as the app draws them (022 FR-016): every control
  * can be pressed with a 48 dp target, says what it does, and still does at 200% text size.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -67,14 +68,17 @@ class HomeBlocksAccessibilityTest {
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
                 MbTheme(reducedMotion = true) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        MbDecisionList(summary.decisions!!, false, {}, {})
-                        summary.info.forEach { MbInfoLine(it, {}) }
-                        MbTodayMarks(summary.attendance!!, {})
-                        MbTimeline(summary.timeline!!, {})
-                        MbGroupTiles(summary.groups!!, {})
-                        MbLastNotice(summary.lastNotice!!, {})
+                        Box(Modifier.height(900.dp)) {
+                            OfficeHomeContent(
+                                context = OfficeFixtures.context, summary = OfficeFixtures.summary, sessions = OfficeFixtures.sessions,
+                                registers = RegisterCount(0, 6), failure = null, logo = {},
+                                allows = SchoolAccess("director", listOf("contact_visibility"))::allows,
+                                onRetry = {}, onAccount = {}, onAbsentees = {}, onOpen = {}, onTarget = {},
+                            )
+                        }
+                        Box(Modifier.height(1200.dp)) { MoreScreen(moreSections(SchoolAccess("director", listOf("tuition"))), {}, {}) }
                         MbFeesBlock(summary.fees!!, "DZD", {})
-                        androidx.compose.foundation.layout.Box(Modifier.height(1200.dp)) {
+                        Box(Modifier.height(1200.dp)) {
                             OfficeDrawerSheet(officeDrawer(SchoolAccess("director", listOf("tuition"))), SchoolPage.Home, "x · y", {}, {})
                         }
                     }

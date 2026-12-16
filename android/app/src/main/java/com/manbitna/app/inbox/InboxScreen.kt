@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.ui.components.LocalMbShell
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -123,7 +124,8 @@ fun InboxScreen(
     val openThread: (String) -> Unit = { route = InboxRoute.Thread(it, false) }
     key(route) {
         when (val current = route) {
-            InboxRoute.List -> InboxPage(R.string.inbox_title, modifier, back) {
+            // As a bottom-bar root the list hands the header the navigator's own back, which it hides (028 M01).
+            InboxRoute.List -> InboxPage(R.string.inbox_title, modifier, if (onExit === LocalMbShell.current.rootBack) onExit else back) {
                 InboxButton(R.string.inbox_threads) { route = InboxRoute.Threads }
                 InboxButton(R.string.inbox_alert_preferences) { route = InboxRoute.Preferences }
                 if (office && (context.role == "director" || "manage_roles" in context.permissions)) {

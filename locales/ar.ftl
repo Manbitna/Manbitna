@@ -3667,3 +3667,28 @@ audit-field-memorization-mark = العلامة
 audit-field-lesson-errors = الأخطاء
 audit-field-lesson-prompts = التلقين
 audit-field-repetitions = التكرار
+
+## 028 mobile redesign
+nav-timetable = الجدول
+more-search-hint = ابحث في الخدمات
+more-no-results = لا توجد نتائج
+more-clear-search = مسح البحث
+today-sessions-title = حصص اليوم
+fees-follow-up-title = متابعة الرسوم
+week-schedule-title = الجدول الأسبوعي
+school-messages-title = رسائل المدرسة
+absent-today-title = الغائبون اليوم
+home-running-title = تجري الآن
+home-running-tag = الآن
+home-running-until = حتى { $time }
+home-registers-done = سجلات مكتملة
+home-registers-done-count = { $done } من { $expected }
+home-running-count =
+    { $count ->
+        [zero] لا حصص الآن
+        [one] حصة واحدة الآن
+        [two] حصتان الآن
+        [few] { $count } حصص الآن
+        [many] { $count } حصة الآن
+       *[other] { $count } حصة الآن
+    }

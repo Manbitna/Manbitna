@@ -2776,4 +2776,23 @@
     <string name="scan_class_progress">Attendance recorded for %1$s of %2$s</string>
     <string name="scan_next_ready">Ready for the next card</string>
     <string name="scan_choose_body">Nothing is recorded yet. Choose one session.</string>
+    <string name="absent_today_title">Absent today</string>
+    <string name="fees_follow_up_title">Fee follow-up</string>
+    <string name="home_registers_done">Completed registers</string>
+    <string name="home_registers_done_count">%1$s of %2$s</string>
+    <plurals name="home_running_count">
+        <item quantity="one">%1$d class now</item>
+        <item quantity="other">%1$d classes now</item>
+    </plurals>
+    <string name="home_running_tag">Now</string>
+    <string name="home_running_title">Happening now</string>
+    <string name="home_running_until">Until %1$s</string>
+    <string name="more_clear_search">Clear search</string>
+    <string name="more_no_results">No results</string>
+    <string name="more_search_hint">Search services</string>
+    <string name="nav_timetable">Timetable</string>
+    <string name="school_messages_title">School messages</string>
+    <string name="today_sessions_title">Today\'s classes</string>
+    <string name="today_summary">Summary of the day</string>
+    <string name="week_schedule_title">Weekly timetable</string>
 </resources>

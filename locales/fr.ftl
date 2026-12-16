@@ -3594,3 +3594,24 @@ audit-field-memorization-mark = Note
 audit-field-lesson-errors = Erreurs
 audit-field-lesson-prompts = Soufflages
 audit-field-repetitions = Répétitions
+
+## 028 mobile redesign
+nav-timetable = Emploi du temps
+more-search-hint = Rechercher un service
+more-no-results = Aucun résultat
+more-clear-search = Effacer la recherche
+today-sessions-title = Séances du jour
+fees-follow-up-title = Suivi des frais
+week-schedule-title = Emploi du temps hebdomadaire
+school-messages-title = Messages de l'école
+absent-today-title = Absents aujourd'hui
+home-running-title = En cours
+home-running-tag = En cours
+home-running-until = Jusqu'à { $time }
+home-registers-done = Registres complétés
+home-registers-done-count = { $done } sur { $expected }
+home-running-count =
+    { $count ->
+        [one] { $count } séance en cours
+       *[other] { $count } séances en cours
+    }

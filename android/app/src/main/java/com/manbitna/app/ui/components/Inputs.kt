@@ -392,6 +392,8 @@ fun MbSearchField(
     modifier: Modifier = Modifier,
     loading: Boolean = false,
     clearLabel: String = "مسح البحث",
+    /** False shows [label] inside the box instead of above it (028 المزيد). */
+    showsLabel: Boolean = true,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -403,7 +405,7 @@ fun MbSearchField(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(space.s1),
     ) {
-        BasicText(text = label, style = type.caption.copy(color = colors.fg))
+        if (showsLabel) BasicText(text = label, style = type.caption.copy(color = colors.fg))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -433,8 +435,16 @@ fun MbSearchField(
                 cursorBrush = SolidColor(colors.main),
                 modifier = Modifier
                     .weight(1f)
+                    // The whole box takes the tap, not only the line of text.
+                    .defaultMinSize(minHeight = space.control)
                     .onFocusChanged { focused = it.isFocused }
                     .semantics { contentDescription = label },
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (!showsLabel && query.isEmpty()) BasicText(label, style = type.body.copy(color = colors.fg2))
+                        field()
+                    }
+                },
             )
             if (query.isNotEmpty()) {
                 MbIconButton(

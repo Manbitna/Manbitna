@@ -76,13 +76,13 @@ final class AccessibilityTests: ManbitnaUITestCase {
     }
 
     /// 017 FR-041: the office roles, which the guardian and teacher walks above never reached: the director's home
-    /// blocks, the drawer and the search, then the finance officer's home and follow-up list. Largest text, dark, Arabic.
-    func testOfficeHomeDrawerSearchAndFinanceInArabicLargestTextDark() async throws {
+    /// blocks, المزيد and the search, then the finance officer's home and follow-up list. Largest text, dark, Arabic.
+    func testOfficeHomeMoreSearchAndFinanceInArabicLargestTextDark() async throws {
         try requireDemo()
         try start(.ar, dark: true)
         try enterOffice("نبيلة حداد")
-        let drawerButton = app.buttons[labels.t("nav-label")].firstMatch
-        XCTAssertTrue(drawerButton.waitForExistence(timeout: 40), "the director's menu button")
+        let moreTab = app.buttons[labels.t("nav-more")].firstMatch
+        XCTAssertTrue(moreTab.waitForExistence(timeout: 40), "the director's More tab")
         try steps.wait("the home blocks load", timeout: 40) {
             self.app.descendants(matching: .any).matching(identifier: "home.decision.registers").firstMatch.exists
                 || self.app.descendants(matching: .any).matching(identifier: "home.calm").firstMatch.exists
@@ -91,34 +91,33 @@ final class AccessibilityTests: ManbitnaUITestCase {
         swipeUp()
         check("director home scrolled")
         swipeDown()
-        drawerButton.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "drawer.search").firstMatch.waitForExistence(timeout: 20), "the drawer's search entry")
-        check("drawer")
-        app.descendants(matching: .any).matching(identifier: "drawer.search").firstMatch.tap()
+        moreTab.tap()
+        check("more")
+        try steps.tap(app.buttons["more.Search"], "the people search row", aboveBars: false)
         XCTAssertTrue(steps.backButton().waitForExistence(timeout: 20), "the search page has a back button")
         check("search")
         try goBack()
         try enterOffice("حورية خليفي")
-        XCTAssertTrue(app.buttons[labels.t("nav-label")].firstMatch.waitForExistence(timeout: 40), "the finance officer's menu button")
+        XCTAssertTrue(app.buttons[labels.t("nav-more")].firstMatch.waitForExistence(timeout: 40), "the finance officer's More tab")
         check("finance home")
-        try openFromDrawer("tuition-followup-title")
+        try openFromMore("tuition-followup-title")
         check("tuition follow-up")
         try goBack()
         try enterOffice("نبيلة حداد")
-        try openFromDrawer("inventory-title")
+        try openFromMore("inventory-title")
         check("inventory")
         try goBack()
-        try openFromDrawer("students-directory-title")
+        try openFromMore("students-directory-title")
         check("students directory")
         try goBack()
-        try enterOffice("أمينة بوزيد", drawer: false)
+        try enterOffice("أمينة بوزيد", office: false)
         check("teacher home")
         swipeUp()
         check("teacher home scrolled")
     }
 
-    private func openFromDrawer(_ key: String) throws {
-        app.buttons[labels.t("nav-label")].firstMatch.tap()
+    private func openFromMore(_ key: String) throws {
+        app.buttons[labels.t("nav-more")].firstMatch.tap()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", labels.t(key))).firstMatch
         try steps.tap(row, labels.t(key), aboveBars: false)
         XCTAssertTrue(steps.backButton().waitForExistence(timeout: 30), "\(key): the page has a back button")
@@ -134,9 +133,9 @@ final class AccessibilityTests: ManbitnaUITestCase {
             ("نبيلة حداد", true), ("سمير بوشامة", true), ("حورية خليفي", true), ("أمينة بوزيد", false),
             ("لينا عمراني", false), ("زكرياء قادري", false),
         ]
-        for (name, drawer) in roles {
+        for (name, office) in roles {
             XCUIDevice.shared.orientation = .portrait
-            try enterOffice(name, drawer: drawer)
+            try enterOffice(name, office: office)
             try await Task.sleep(for: .seconds(3))
             check("\(name) home")
             XCUIDevice.shared.orientation = .landscapeLeft
@@ -145,14 +144,14 @@ final class AccessibilityTests: ManbitnaUITestCase {
         }
     }
 
-    /// The demo entrance, or the demo bar's role sheet, then the office shell (its drawer button, not a bottom bar).
-    private func enterOffice(_ name: String, drawer: Bool = true) throws {
+    /// The demo entrance, or the demo bar's role sheet, then the office shell (its More tab).
+    private func enterOffice(_ name: String, office: Bool = true) throws {
         let role = app.buttons["demo-bar.role"]
         try steps.wait("the demo entrance or the demo bar", timeout: 40) { self.steps.entrance.exists || role.exists }
         let viaSheet = role.exists
         if viaSheet { role.tap() }
         try steps.tap(viaSheet ? steps.roleRow(name) : steps.persona(name), name, aboveBars: !viaSheet)
-        let shell = drawer ? app.buttons[labels.t("nav-label")].firstMatch : app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", labels.t("nav-home"), labels.t("nav-messages"))).firstMatch
+        let shell = office ? app.buttons[labels.t("nav-more")].firstMatch : app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", labels.t("nav-home"), labels.t("nav-messages"))).firstMatch
         XCTAssertTrue(shell.waitForExistence(timeout: 90), "\(name)'s shell")
     }
 

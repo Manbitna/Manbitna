@@ -45,4 +45,18 @@ enum NavSections {
     static func pages(for access: SchoolAccess) -> [SchoolPage] {
         sections(for: access).flatMap(\.pages)
     }
+
+    /// المزيد (028 M01): the prototype's services first and in its order, then every other page the drawer
+    /// offered, under its section, then people search and the account. Home is in the bottom bar.
+    static func directory(for access: SchoolAccess) -> [Section] {
+        guard access.allows(.More) else { return [] }
+        let first: [SchoolPage] = [
+            .Today, .Outstanding, .Students, .Groups, .Calendar, .Tuition, .Timetables, .Inbox,
+            .AbsentPupils, .OfficeAbsences, .CoverDesk, .AttendanceSettings,
+        ]
+        let rest = sections(for: access).map { Section(titleKey: $0.titleKey, pages: $0.pages.filter { !first.contains($0) }) }
+        return ([Section(titleKey: nil, pages: first.filter(access.allows))] + rest
+            + [Section(titleKey: nil, pages: [.Search, .Account].filter(access.allows))])
+            .filter { !$0.pages.isEmpty }
+    }
 }

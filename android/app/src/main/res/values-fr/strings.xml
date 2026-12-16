@@ -2776,4 +2776,23 @@
     <string name="scan_class_progress">Présence enregistrée pour %1$s sur %2$s</string>
     <string name="scan_next_ready">Prêt pour la carte suivante</string>
     <string name="scan_choose_body">Rien n’est encore enregistré. Choisissez une séance.</string>
+    <string name="absent_today_title">Absents aujourd\'hui</string>
+    <string name="fees_follow_up_title">Suivi des frais</string>
+    <string name="home_registers_done">Registres complétés</string>
+    <string name="home_registers_done_count">%1$s sur %2$s</string>
+    <plurals name="home_running_count">
+        <item quantity="one">%1$d séance en cours</item>
+        <item quantity="other">%1$d séances en cours</item>
+    </plurals>
+    <string name="home_running_tag">En cours</string>
+    <string name="home_running_title">En cours</string>
+    <string name="home_running_until">Jusqu\'à %1$s</string>
+    <string name="more_clear_search">Effacer la recherche</string>
+    <string name="more_no_results">Aucun résultat</string>
+    <string name="more_search_hint">Rechercher un service</string>
+    <string name="nav_timetable">Emploi du temps</string>
+    <string name="school_messages_title">Messages de l\'école</string>
+    <string name="today_sessions_title">Séances du jour</string>
+    <string name="today_summary">Résumé du jour</string>
+    <string name="week_schedule_title">Emploi du temps hebdomadaire</string>
 </resources>

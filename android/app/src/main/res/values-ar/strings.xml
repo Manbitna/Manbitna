@@ -2832,4 +2832,27 @@
     <string name="scan_class_progress">سُجّل الحضور لـ %1$s من %2$s</string>
     <string name="scan_next_ready">جاهز للبطاقة التالية</string>
     <string name="scan_choose_body">لم يُسجّل الحضور بعد. اختر حصة واحدة.</string>
+    <string name="absent_today_title">الغائبون اليوم</string>
+    <string name="fees_follow_up_title">متابعة الرسوم</string>
+    <string name="home_registers_done">سجلات مكتملة</string>
+    <string name="home_registers_done_count">%1$s من %2$s</string>
+    <plurals name="home_running_count">
+        <item quantity="zero">لا حصص الآن</item>
+        <item quantity="one">حصة واحدة الآن</item>
+        <item quantity="two">حصتان الآن</item>
+        <item quantity="few">%1$d حصص الآن</item>
+        <item quantity="many">%1$d حصة الآن</item>
+        <item quantity="other">%1$d حصة الآن</item>
+    </plurals>
+    <string name="home_running_tag">الآن</string>
+    <string name="home_running_title">تجري الآن</string>
+    <string name="home_running_until">حتى %1$s</string>
+    <string name="more_clear_search">مسح البحث</string>
+    <string name="more_no_results">لا توجد نتائج</string>
+    <string name="more_search_hint">ابحث في الخدمات</string>
+    <string name="nav_timetable">الجدول</string>
+    <string name="school_messages_title">رسائل المدرسة</string>
+    <string name="today_sessions_title">حصص اليوم</string>
+    <string name="today_summary">ملخص اليوم</string>
+    <string name="week_schedule_title">الجدول الأسبوعي</string>
 </resources>

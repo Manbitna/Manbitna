@@ -49,7 +49,7 @@ struct OfficeSteps {
         }
         persona.tap()
         XCTAssertTrue(
-            button("التنقل الرئيس").waitForExistence(timeout: 40), "the office shell opens", file: file, line: line
+            button("المزيد").waitForExistence(timeout: 40), "the office shell opens", file: file, line: line
         )
     }
 
@@ -123,12 +123,12 @@ struct OfficeSteps {
         if bar.buttons.firstMatch.waitForExistence(timeout: 5) { bar.buttons.firstMatch.tap() }
     }
 
-    /// Back to Home through the drawer.
+    /// Back to Home through the bottom bar (a dated register has none: step back first).
     func home(file: StaticString = #filePath, line: UInt = #line) {
-        let menu = button("التنقل الرئيس")
-        XCTAssertTrue(menu.waitForExistence(timeout: 10), "the drawer button", file: file, line: line)
-        menu.tap()
-        tap(button("الرئيسية"), "the Home item of the drawer", file: file, line: line)
+        let tab = button("الرئيسية")
+        for _ in 0..<3 where !tab.waitForExistence(timeout: 3) { back() }
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "the Home tab", file: file, line: line)
+        tab.tap()
     }
 
     /// Opens a Home shortcut (its label may carry more than its name) and waits for its page name.
@@ -140,12 +140,12 @@ struct OfficeSteps {
             tap(exact, "Home shortcut \(shortcut)", file: file, line: line)
             return
         }
-        // The office home shows the school's blocks, not a link menu (017 FR-036): every area is one hop from the drawer.
-        let menu = button("التنقل الرئيس")
-        if menu.exists {
-            menu.tap()
+        // The office home shows the school's blocks, not a link menu (017 FR-036): every area is one hop from المزيد.
+        let more = button("المزيد")
+        if more.exists {
+            more.tap()
             let row = button(shortcut).exists ? button(shortcut) : button(startingWith: shortcut)
-            tap(row, "drawer entry \(shortcut)", file: file, line: line)
+            tap(row, "More entry \(shortcut)", file: file, line: line)
             return
         }
         tap(button(startingWith: shortcut), "Home shortcut \(shortcut)", file: file, line: line)

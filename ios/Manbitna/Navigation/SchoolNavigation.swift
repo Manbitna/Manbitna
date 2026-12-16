@@ -16,6 +16,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek
     // 017 FR-034 to FR-039 (UX audit 2026-12-12; parity P42 to P48).
     case Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory, Search
+    // 028 M01: the office roles' full directory.
+    case More
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -69,6 +71,7 @@ struct SchoolAccess: Sendable, Equatable {
     func allows(_ page: SchoolPage) -> Bool {
         switch page {
         case .Home, .Account, .DemoMailbox: true
+        case .More: ["director", "administrator", "finance_officer"].contains(role)
         case .Inbox: role != "operator"
         case .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support, .MembershipManage:
             office && permissions.contains("manage_roles")

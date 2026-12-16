@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DrawerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.runtime.Composable
@@ -192,8 +191,44 @@ private fun DrawerRow(@StringRes label: Int, @DrawableRes icon: Int, current: Bo
     }
 }
 
-/** Close the drawer, then go (the drawer is modal: it must be gone before the page changes under it). */
-internal suspend fun DrawerState.closeThen(go: () -> Unit) {
-    close()
-    go()
+/** The office's bottom bar (028 M01), first item on the right in Arabic. The scanner joins with T028. */
+internal fun officeTabs(access: SchoolAccess): List<DrawerEntry> = listOf(
+    DrawerEntry(SchoolPage.Home, R.string.nav_home, R.drawable.ic_house),
+    DrawerEntry(SchoolPage.Timetables, R.string.nav_timetable, R.drawable.ic_calendar_days),
+    DrawerEntry(SchoolPage.Inbox, R.string.nav_messages, R.drawable.ic_inbox),
+    DrawerEntry(SchoolPage.More, R.string.nav_more, R.drawable.ic_layout_grid),
+).filter { access.allows(it.page) }
+
+/**
+ * المزيد (028 FR-002): the prototype's rows in its order, then every other entry of [officeDrawer] under
+ * its section, so nothing the menu offered is lost. Home is the bar's own item.
+ */
+internal fun moreSections(access: SchoolAccess): List<DrawerSection> {
+    val first = listOf(
+        DrawerEntry(SchoolPage.Today, R.string.today_sessions_title, R.drawable.ic_sun),
+        DrawerEntry(SchoolPage.Outstanding, R.string.outstanding_title, R.drawable.ic_clipboard_check),
+        DrawerEntry(SchoolPage.Students, R.string.students_directory_title, R.drawable.ic_graduation_cap),
+        DrawerEntry(SchoolPage.Groups, R.string.groups_title, R.drawable.ic_users),
+        DrawerEntry(SchoolPage.Calendar, R.string.calendar_title, R.drawable.ic_calendar),
+        DrawerEntry(SchoolPage.Tuition, R.string.fees_follow_up_title, R.drawable.ic_wallet),
+        DrawerEntry(SchoolPage.Timetables, R.string.week_schedule_title, R.drawable.ic_calendar_days),
+        DrawerEntry(SchoolPage.Inbox, R.string.school_messages_title, R.drawable.ic_inbox),
+        DrawerEntry(SchoolPage.AbsentPupils, R.string.absent_today_title, R.drawable.ic_user),
+        DrawerEntry(SchoolPage.OfficeAbsences, R.string.absence_office_title, R.drawable.ic_calendar),
+        DrawerEntry(SchoolPage.CoverDesk, R.string.cover_desk_title, R.drawable.ic_users),
+        DrawerEntry(SchoolPage.AttendanceSettings, R.string.attendance_settings_title, R.drawable.ic_settings),
+    )
+    val menu = officeDrawer(access)
+    val offered = menu.flatMap { it.entries }.map { it.page }.toSet()
+    val top = first.filter { it.page in offered }
+    val shown = top.map { it.page }.toSet() + SchoolPage.Home
+    val rest = menu.map { s -> s.copy(entries = s.entries.filter { it.page !in shown }) }.filter { it.entries.isNotEmpty() }
+    val people = DrawerSection(
+        null,
+        listOf(
+            DrawerEntry(SchoolPage.Search, R.string.search_label, R.drawable.ic_search),
+            DrawerEntry(SchoolPage.Account, R.string.nav_account, R.drawable.ic_user),
+        ).filter { access.allows(it.page) },
+    )
+    return (listOf(DrawerSection(null, top)) + rest + people).filter { it.entries.isNotEmpty() }
 }

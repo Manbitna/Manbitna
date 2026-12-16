@@ -42,4 +42,23 @@ import Testing
         let pages = flat(access)
         #expect(Set(pages).count == pages.count)
     }
+
+    /// 028 T012: everything the drawer offered an office role is in المزيد (Home is in the bar), once, and
+    /// nothing the role may not open.
+    @Test func moreKeepsEveryDrawerDestinationAndNothingUnauthorised() {
+        let permissions: [Set<String>] = [[], ["manage_roles"], ["contact_visibility"], ["tuition"], ["manage_roles", "contact_visibility", "tuition"]]
+        for role in ["director", "administrator", "finance_officer"] {
+            for held in permissions {
+                let access = SchoolAccess(role: role, permissions: held)
+                let more = NavSections.directory(for: access).flatMap(\.pages)
+                let drawer = flat(access) + [SchoolPage.Search, .Account].filter(access.allows)
+                #expect(Set(more) == Set(drawer), "\(role) \(held)")
+                #expect(more.count == Set(more).count, "\(role) \(held): a page twice")
+                #expect(more.allSatisfy(access.allows))
+            }
+        }
+        for role in ["teacher", "guardian", "student", "operator"] {
+            #expect(NavSections.directory(for: SchoolAccess(role: role, permissions: [])).isEmpty)
+        }
+    }
 }

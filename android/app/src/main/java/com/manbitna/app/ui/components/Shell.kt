@@ -72,6 +72,8 @@ private const val BAND_FILL_ALPHA = 0.12f
 fun MbHeaderBand(
     modifier: Modifier = Modifier,
     bottomPadding: Dp = LocalMbSpacing.current.s5,
+    /** The hero card of a home (028): inset and rounded, below a page header. */
+    card: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalMbColors.current
@@ -81,7 +83,8 @@ fun MbHeaderBand(
     val tile = rememberVectorPainter(ImageVector.vectorResource(R.drawable.lattice))
     val tint = ColorFilter.tint(colors.second)
 
-    Box(modifier = modifier.fillMaxWidth().background(colors.main)) {
+    val shape = RoundedCornerShape(if (card) space.radiusCard else 0.dp)
+    Box(modifier = modifier.fillMaxWidth().clip(shape).background(colors.main)) {
         if (alpha > 0f) {
             Canvas(
                 Modifier
@@ -110,8 +113,8 @@ fun MbHeaderBand(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(start = space.s4, end = space.s4, top = space.s2, bottom = bottomPadding),
+                .then(if (card) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars))
+                .padding(start = space.s4, end = space.s4, top = if (card) space.s4 else space.s2, bottom = if (card) space.s4 else bottomPadding),
             content = content,
         )
     }

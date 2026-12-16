@@ -102,14 +102,14 @@ import com.manbitna.app.home.TuitionChargeScreen
 import com.manbitna.app.home.ReversePaymentScreen
 import com.manbitna.app.home.TuitionPayerScreen
 import com.manbitna.app.home.TuitionScreen
-import androidx.compose.material3.DrawerValue
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.rememberDrawerState
 import com.manbitna.app.home.DRAWER_ROLES
 import com.manbitna.app.home.OfficeDrawerSheet
 import com.manbitna.app.home.OfficeHomeScreen
@@ -118,6 +118,11 @@ import com.manbitna.app.home.directoryWebPath
 import com.manbitna.app.home.printHtml
 import com.manbitna.app.home.SearchScreen
 import com.manbitna.app.home.officeDrawer
+import com.manbitna.app.home.officeTabs
+import com.manbitna.app.home.moreSections
+import com.manbitna.app.home.MoreScreen
+import com.manbitna.app.ui.components.MbBottomBar
+import com.manbitna.app.ui.components.MbNavItem
 import com.manbitna.app.home.routeFor
 import com.manbitna.app.home.SchedulingDestination
 import com.manbitna.app.home.SchoolAccess
@@ -536,18 +541,12 @@ private fun SignedInSchool(
 
     var tuitionVersion by remember(stateKey) { mutableIntStateOf(0) }
     val identity = "${context.school.nameAr} · ${roleLabel(context.role, context.person?.formOfAddress)}"
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
     val hasDrawer = context.role in DRAWER_ROLES
     // Tablets, unfolded foldables and landscape tablets: the drawer stays open beside the page (022 FR-014).
     val twoPane = hasDrawer && LocalConfiguration.current.screenWidthDp >= TWO_PANE_DP
-    val menuLabel = stringResource(R.string.nav_label)
-    val shell = remember(identity, hasDrawer, twoPane, menuLabel) {
-        MbShell(
-            identity = identity,
-            onMenu = if (hasDrawer && !twoPane) ({ scope.launch { drawerState.open() } }) else null,
-            menuLabel = menuLabel,
-        )
-    }
+    // Phones have the bottom bar and المزيد (028 M01); a wide screen keeps the menu beside the page (022 FR-014).
+    val hasBar = hasDrawer && !twoPane
+    val shell = MbShell(identity = identity, rootBack = back.takeIf { navigation.current.root })
     // The directories print from the web page, in the system browser (018 plan, 022 FR-009).
     val androidContext = LocalContext.current
     val printLabel = stringResource(R.string.directory_print_action)
@@ -608,9 +607,10 @@ private fun SignedInSchool(
                     )
                     hasDrawer && route.page == SchoolPage.Home -> OfficeHomeScreen(
                         office = clients.office,
+                        scheduling = clients.scheduling,
+                        attendance = clients.attendance,
                         context = context,
                         logo = { SchoolLogo(api, context.school) },
-                        onMenu = shell.onMenu,
                         onSwitch = onSwitchContext.takeIf { state.memberships.size > 1 },
                         onOpen = open,
                         allows = access::allows,
@@ -620,7 +620,12 @@ private fun SignedInSchool(
                         val listPage = requireNotNull(masterOf(route.page))
                         val master = if (listPage == route.page) route else SchoolRoute(listPage)
                         Row(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(0.4f).fillMaxHeight()) { pageFor(master, Modifier) }
+                            Box(Modifier.weight(0.4f).fillMaxHeight()) {
+                                // The list keeps its filters while rows open beside it: its drafts are the list's, not the row's.
+                                CompositionLocalProvider(
+                                    LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, -1 - listPage.ordinal),
+                                ) { pageFor(master, Modifier) }
+                            }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LocalMbColors.current.line))
                             Box(Modifier.weight(0.6f).fillMaxHeight()) {
                                 if (listPage == route.page) {
@@ -683,6 +688,12 @@ private fun SignedInSchool(
                             )
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier)
                             SchoolPage.Statement -> StatementScreen(clients.tuition, context.settings.currency, modifier)
+                            SchoolPage.More -> MoreScreen(
+                                remember(access) { moreSections(access) },
+                                { open(SchoolRoute(it)) },
+                                onSwitchContext.takeIf { state.memberships.size > 1 },
+                                modifier,
+                            )
                             SchoolPage.Search -> SearchScreen(
                                 clients.office,
                                 { target -> routeFor(target)?.takeIf { access.allows(it.page) }?.let(open) },
@@ -798,25 +809,24 @@ private fun SignedInSchool(
             )
             Box(Modifier.weight(1f).fillMaxHeight()) { adaptive() }
         }
-    } else if (hasDrawer) {
-        val sections = remember(access) { officeDrawer(access) }
-        ModalNavigationDrawer(
-            drawerState = drawerState,
-            drawerContent = {
-                OfficeDrawerSheet(
-                    sections, route.page, identity,
-                    onSelect = { page ->
-                        scope.launch { drawerState.close() }
-                        navigator.top(SchoolRoute(page))
-                    },
-                    onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 }?.let { switch ->
-                        { scope.launch { drawerState.close() }; switch() }
-                    },
+    } else if (hasBar) {
+        // The register keeps its own progress footer (028 M01).
+        // It also steps aside for the keyboard, so forms get the whole height.
+        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val showBar = route.page != SchoolPage.Register && route.page != SchoolPage.Correction && !typing
+        Column(Modifier.fillMaxSize()) {
+            val above = if (showBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier
+            Box(Modifier.weight(1f).then(above)) { adaptive() }
+            if (showBar) {
+                val tabs = officeTabs(access)
+                MbBottomBar(
+                    items = tabs.map { MbNavItem(it.page.name, stringResource(it.label), it.icon) },
+                    // A tab is current on its own root page only, not on the pages pushed above it.
+                    selectedId = route.page.name.takeIf { navigation.current.root || route.page == SchoolPage.Home }.orEmpty(),
+                    onSelect = { navigator.top(SchoolRoute(SchoolPage.valueOf(it))) },
                 )
-            },
-            gesturesEnabled = drawerState.isOpen,
-            content = adaptive,
-        )
+            }
+        }
     } else {
         adaptive()
     }

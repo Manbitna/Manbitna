@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -26,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +63,8 @@ fun MbListRow(
     selected: Boolean = false,
     enabled: Boolean = true,
     showDivider: Boolean = true,
+    @DrawableRes icon: Int? = null,
+    chevron: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
@@ -69,9 +73,11 @@ fun MbListRow(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 
+    val inCard = LocalMbInCard.current
     val bg = when {
         selected -> colors.mainTint
         pressed && onClick != null && enabled -> colors.surface
+        inCard -> colors.raised
         else -> colors.bg
     }
     val minHeight = if (secondary.isNullOrEmpty()) 56.dp else 72.dp
@@ -101,6 +107,7 @@ fun MbListRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(space.s3),
         ) {
+            if (icon != null) MbIconTile(icon)
             if (leading != null) {
                 leading()
             }
@@ -118,7 +125,7 @@ fun MbListRow(
                     BasicText(
                         text = secondary,
                         style = type.small.copy(color = if (enabled) colors.fg2 else colors.stone),
-                        maxLines = 2,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -126,16 +133,52 @@ fun MbListRow(
             if (trailing != null) {
                 trailing()
             }
+            if (chevron) {
+                // ic_chevron_right mirrors in RTL, so it points onward in both directions.
+                Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = colors.fg2, modifier = Modifier.size(MbTokens.Size.iconMd))
+            }
         }
         if (showDivider) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = space.s4)
+                    .padding(start = space.s4, end = if (inCard) space.s4 else 0.dp)
                     .height(space.hair)
                     .background(colors.line),
             )
         }
+    }
+}
+
+/** True inside [MbListCard]: rows sit on the card's raised ground with inset separators. */
+private val LocalMbInCard = staticCompositionLocalOf { false }
+
+/** A white card of list rows (028 M01). */
+@Composable
+fun MbListCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val space = LocalMbSpacing.current
+    CompositionLocalProvider(LocalMbInCard provides true) {
+        val shape = RoundedCornerShape(space.radiusCard)
+        Column(
+            modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(LocalMbColors.current.raised)
+                .border(space.hair, LocalMbColors.current.line, shape),
+            content = content,
+        )
+    }
+}
+
+/** The tinted square behind a row's icon. */
+@Composable
+fun MbIconTile(@DrawableRes icon: Int, modifier: Modifier = Modifier) {
+    val colors = LocalMbColors.current
+    Box(
+        modifier.size(42.dp).clip(RoundedCornerShape(LocalMbSpacing.current.radiusControl)).background(colors.mainTint),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -156,21 +199,25 @@ fun MbSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = space.s4, vertical = space.s2),
+            .defaultMinSize(minHeight = space.touchTarget)
+            .padding(horizontal = space.s4),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(space.s2),
     ) {
         BasicText(
             text = title,
-            style = type.caption.copy(color = colors.fg2),
-            modifier = Modifier.semantics { heading() },
+            style = type.heading.copy(color = colors.fg),
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         if (!actionLabel.isNullOrEmpty() && onAction != null) {
-            MbButton(
-                text = actionLabel,
-                onClick = onAction,
-                variant = MbButtonVariant.Quiet,
-            )
+            Row(
+                Modifier.defaultMinSize(minWidth = space.touchTarget, minHeight = space.touchTarget).clickable(role = Role.Button, onClick = onAction),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(space.s1),
+            ) {
+                BasicText(actionLabel, style = type.bodyStrong.copy(color = colors.mainText))
+                Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(MbTokens.Size.iconSm))
+            }
         }
     }
 }
@@ -200,10 +247,11 @@ fun MbStatusChip(
     kind: MbStatusKind,
     label: String,
     modifier: Modifier = Modifier,
+    showIcon: Boolean = true,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
-    val shape = RoundedCornerShape(MbTokens.Radius.pill)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
     val statusColor = when (kind) {
         MbStatusKind.Present -> colors.present
@@ -224,12 +272,15 @@ fun MbStatusChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Icon(
-            painter = painterResource(statusIconRes(kind)),
-            contentDescription = null,
-            tint = statusColor,
-            modifier = Modifier.size(15.dp),
-        )
+        // A plain tag (028) says its meaning in words; the icon is for statuses that need telling apart.
+        if (showIcon) {
+            Icon(
+                painter = painterResource(statusIconRes(kind)),
+                contentDescription = null,
+                tint = statusColor,
+                modifier = Modifier.size(15.dp),
+            )
+        }
         BasicText(
             text = label,
             style = type.small.copy(color = textColor, fontWeight = FontWeight(600)),

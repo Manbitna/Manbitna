@@ -3594,3 +3594,24 @@ audit-field-memorization-mark = Mark
 audit-field-lesson-errors = Errors
 audit-field-lesson-prompts = Prompts
 audit-field-repetitions = Repetitions
+
+## 028 mobile redesign
+nav-timetable = Timetable
+more-search-hint = Search services
+more-no-results = No results
+more-clear-search = Clear search
+today-sessions-title = Today's classes
+fees-follow-up-title = Fee follow-up
+week-schedule-title = Weekly timetable
+school-messages-title = School messages
+absent-today-title = Absent today
+home-running-title = Happening now
+home-running-tag = Now
+home-running-until = Until { $time }
+home-registers-done = Completed registers
+home-registers-done-count = { $done } of { $expected }
+home-running-count =
+    { $count ->
+        [one] { $count } class now
+       *[other] { $count } classes now
+    }

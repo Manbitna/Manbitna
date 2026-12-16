@@ -186,7 +186,7 @@ internal fun SchedulingDestination(
         }
         SchoolPage.Staff, SchoolPage.Employees -> {
             val directory = if (route.page == SchoolPage.Staff) StaffDirectory.Teachers else StaffDirectory.Employees
-            val vm = remember(api, directory) { StaffViewModel(api, directory) }
+            val vm = rememberScreenDraft("staff-$directory") { StaffViewModel(api, directory) }
             StaffDirectoryScreen(vm, { open(SchoolRoute(SchoolPage.StaffDetail, it)) }, back, modifier)
         }
         SchoolPage.StaffDetail, SchoolPage.OwnStaff -> {
@@ -199,7 +199,7 @@ internal fun SchedulingDestination(
             )
         }
         SchoolPage.Groups -> {
-            val vm = remember(api) { GroupsViewModel(api) }
+            val vm = rememberScreenDraft("groups") { GroupsViewModel(api) }
             GroupsListScreen(vm, !access.office, { open(SchoolRoute(SchoolPage.GroupDetail, it)) }, back, modifier)
         }
         SchoolPage.GroupDetail -> {
@@ -389,7 +389,7 @@ internal fun AttendanceWorkDestination(
             CoverHistoryScreen(vm, route.requiredId, modifier)
         }
         SchoolPage.Outstanding -> {
-            val vm = remember(api) { OutstandingRegistersViewModel(api) }
+            val vm = rememberScreenDraft("outstanding") { OutstandingRegistersViewModel(api) }
             OutstandingRegistersScreen(vm, { open(SchoolRoute(SchoolPage.Register, it)) }, modifier)
         }
         SchoolPage.ReleaseQueue -> {
