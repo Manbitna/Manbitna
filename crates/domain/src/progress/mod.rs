@@ -79,7 +79,7 @@ pub fn ends(passage: Interval) -> (Verse, Verse) {
         let start = warsh::SURAH_STARTS.get(surah.saturating_sub(1)).map_or(1, |s| u32::from(*s));
         Verse { surah: u32::try_from(surah).unwrap_or(1), verse: verse + 1 - start, partial }
     };
-    (at(passage.from, passage.from % SCALE != 0), at(passage.to - 1, passage.to % SCALE != 0))
+    (at(passage.from, !passage.from.is_multiple_of(SCALE)), at(passage.to - 1, !passage.to.is_multiple_of(SCALE)))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
