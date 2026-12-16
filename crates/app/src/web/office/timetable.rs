@@ -747,7 +747,7 @@ fn day_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, 
     DayView { name: day_name(tr, weekday), rows, add_href: format!("{me}?day={weekday}&new=1#slot-sheet"), can_edit }
 }
 
-fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, selected: Option<Uuid>, island: bool) -> WeekGrid {
+fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, selected: Option<Uuid>, island: bool, live: &HashMap<Uuid, Uuid>) -> WeekGrid {
     let me = tt_path(actor, editor.row.id);
     let can_edit = editor.row.status == "draft" && may(actor, Action::ManageTimetable);
     let first = editor.slots.iter().map(|s| minutes(s.start_time)).min();
@@ -767,7 +767,10 @@ fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, s
                     let marks = slot_marks(tr, editor, s.id);
                     GridSlot {
                         id: s.id.to_string(),
-                        href: format!("{}?day={d}&slot={}#slot-sheet", tt_path(actor, s.timetable_id), s.id),
+                        href: match live.get(&s.id) {
+                            Some(session) => crate::page::with_return(&school_path(&actor.school.slug, format_args!("/{}/sessions/{session}/register", actor.role.as_str())), &format!("{me}?day={d}")),
+                            None => format!("{}?day={d}&slot={}#slot-sheet", tt_path(actor, s.timetable_id), s.id),
+                        },
                         weekday: s.weekday,
                         title: s.group_label.clone(),
                         sub: slot_sub(s),
@@ -886,6 +889,17 @@ fn choice_days(tr: Translator, editor: &Editor) -> Vec<Choice> {
     choices
 }
 
+/// This week's session of each slot of a published timetable; a draft never links to a register.
+async fn live_sessions(req: &Request<'_>, editor: &Editor) -> db::Result<HashMap<Uuid, Uuid>> {
+    if editor.row.status != "published" {
+        return Ok(HashMap::new());
+    }
+    let school = &req.actor.school;
+    let (from, to) = crate::schedule::week_window(None, school.today, domain::calendar::week_start(&school.weekend_days));
+    let slots: Vec<Uuid> = editor.slots.iter().map(|s| s.id).collect();
+    db::timetable::reads::slot_sessions(&req.tx, from, to, &slots).await
+}
+
 async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<String, String>, view: &View) -> Result<EditorPage, Problem> {
     let actor = &req.actor;
     let editor = service::load_editor(req, id).await.map_err(|e| load_problem(e, auth))?;
@@ -979,6 +993,7 @@ async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<
         &[("label", editor.row.label.clone()), ("effective_from", editor.row.effective_from.to_string()), ("effective_to", editor.row.effective_to.map(|d| inclusive_end(d).to_string()).unwrap_or_default())],
     )
     .overlay(typed);
+    let live = live_sessions(req, &editor).await.map_err(db_problem(auth))?;
     Ok(EditorPage {
         layout,
         tr,
@@ -998,7 +1013,7 @@ async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<
         blocking,
         warnings,
         grid: {
-            let mut g = grid_of(tr, &fmt, actor, &editor, selected, true);
+            let mut g = grid_of(tr, &fmt, actor, &editor, selected, true, &live);
             g.selected_day = weekday;
             g
         },
@@ -1046,7 +1061,8 @@ async fn day_response(req: &Request<'_>, auth: &Auth, id: Uuid, weekday: Option<
     let editor = service::load_editor(req, id).await.map_err(|e| load_problem(e, auth))?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let mut grid = grid_of(tr, &fmt, &req.actor, &editor, None, true);
+    let live = live_sessions(req, &editor).await.map_err(db_problem(auth))?;
+    let mut grid = grid_of(tr, &fmt, &req.actor, &editor, None, true, &live);
     grid.selected_day = weekday.filter(|d| (1..=7).contains(d)).unwrap_or(grid.selected_day);
     let page = DayFragment { tr, grid };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
@@ -1199,7 +1215,7 @@ async fn grid_response(auth: &Auth, conn: &mut crate::http::Lease, timetable: Uu
     let editor = service::load_editor(&req, timetable).await.map_err(|e| load_problem(e, auth))?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let page = GridFragment { grid: grid_of(tr, &fmt, &req.actor, &editor, None, true), tr };
+    let page = GridFragment { grid: grid_of(tr, &fmt, &req.actor, &editor, None, true, &HashMap::new()), tr };
     let mut response = no_store(render(StatusCode::OK, &page, &HeaderMap::new())?);
     if let Some(value) = trigger {
         response.headers_mut().insert("hx-trigger", value);
@@ -1397,7 +1413,7 @@ async fn build_preview(req: &Request<'_>, auth: &Auth, id: Uuid, plan: &Plan, pr
                 rooms: Vec::new(),
                 week_order: WeekGrid::weekdays(&actor.school.weekend_days),
             };
-            grid_of(tr, &fmt, actor, &editor, None, false)
+            grid_of(tr, &fmt, actor, &editor, None, false, &HashMap::new())
         },
     })
 }

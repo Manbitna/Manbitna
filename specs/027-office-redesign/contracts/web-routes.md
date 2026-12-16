@@ -11,6 +11,7 @@ Prefix `/s/{slug}/{role}/`. All pages server-rendered (Askama), htmx fragments f
 | 3 Late registers | `registers/outstanding` | `?from&to` range (`to` exclusive today, shown inclusive), `group`, `teacher`; reminder review dialog (`register/remind`) |
 | 4 Session search | `office/sessions` | `?from&to&q&room&status` inclusive 1–31 days; extra session form |
 | 5 Weekly overview | `office/timetables` | `?cell=day,interval` reveals simultaneous table fragment |
+| 5 Published timetable | `office/timetables/{id}` | A slot links to this week's session page with `ret` back to the same day; with no session this week (holiday, closure, outside the dates, another version) it opens the read-only details. A draft slot opens its edit sheet and never a register (FR-007) |
 | 6 Groups | `office/groups/{id}` | `?as_of=date`; transfer and end dialogs |
 | 7 Group week | `office/groups/{id}/timetable` (019, served by `subject_week`) | `?week=date&ret=…` |
 | 8 Messages | `inbox`, `inbox/drafts`, `inbox/drafts/{id}` (+`/preview`, `/publish`) | folders extend `inbox`; compose, save draft, review exist today |
