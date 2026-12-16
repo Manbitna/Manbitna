@@ -6,7 +6,7 @@
 
 **Paths**: `A/` = `android/app/src/main/java/com/manbitna/app/`, `AT/` = `android/app/src/test/java/com/manbitna/app/`, `I/` = `ios/Manbitna/`, `IT/` = `ios/ManbitnaTests/`. Strings go in `android/app/src/main/res/values{,-ar,-fr}/strings.xml` and `I/Resources/Localizable.xcstrings`, Arabic first.
 
-**Slices** are one pull request each (plan.md): S0 = Phase 2, S1 = US1 screens, S2 = attendance and scanning (end of US1 and US2), S3 = US3, S4 = US4, S5 = polish.
+**Slices** are one pull request each (plan.md): S0 = Phase 2, S1 = T009–T022, S2 = register states, comparison and scanning (T023, T024 and US2), S3 = US3, S4 = US4, S5 = polish.
 
 ## Phase 1: Setup
 
@@ -48,10 +48,13 @@
 - [ ] T019 [US1] Week agenda of M03: seven-day strip, occupied intervals only, one row per occurrence, publication line, closures, planning warnings, one tap to the dated session, in `A/schedule/ScheduleScreens.kt`, `A/schedule/ScheduleViewModel.kt` and `I/Pages/Schedule/`. Includes the planning warnings sheet.
 - [ ] T020 [US1] Point every dated-lesson link (Home, Today, week, group, pupil timetable, outstanding, search) at the one session screen in `A/home/SchoolNavigation.kt` and `I/Home/SchoolPageRouter.swift`.
 
-### Dated session and register (S2)
+### Dated session, upcoming state (S1)
 
 - [ ] T021 [P] [US1] Tests for the M04 state mapping (upcoming, open, ended editable, submitted, unavailable) and bulk fill, undo and review in `AT/attendance/` and `IT/Pages/`.
 - [ ] T022 [US1] Upcoming state: lesson details from the occurrence plus `GET /groups/{groupId}/roster?on=`, details without names when the roster is refused (research.md R3), in `A/attendance/RegisterScreens.kt`, `A/attendance/RegisterViewModel.kt` and `I/Pages/Register/`.
+
+### Dated session and register (S2)
+
 - [ ] T023 [US1] Open, ended, submitted and unavailable states, four statuses, footer with remaining count, تسجيل الباقين حاضرين, تراجع, review sheet, keeping the 004 offline store and conflict reconciliation, in the same files.
 - [ ] T024 [US1] Compare US1 screens on both apps with `reference/`, fix differences, record accepted ones in `specs/028-mobile-redesign/validation.md` (SC-006).
 
