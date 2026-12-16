@@ -10,6 +10,7 @@
 {% block page_head %}{% if can_record %}<script src="/js/date-picker.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% if selected.is_none() %}{{ nav::tabs(tr.t("progress-destinations"), tabs) }}{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(s) = selected %}
 <section class="stack" aria-labelledby="lesson-h">
@@ -37,6 +38,7 @@
 {% else %}
 <section class="stack" aria-labelledby="results-h">
   <h2 class="t-heading" id="results-h">{{ month }}</h2>
+  <p class="t-small">{{ unit_label }}</p>
   {{ content::stat_row(stats) }}
 </section>
 <section class="stack" aria-labelledby="lessons-h">

@@ -4,6 +4,8 @@
 //! reach a child through `…/family/progress/{student}`, everyone else through
 //! `…/students/{student}/progress`. Forms work without JavaScript.
 
+mod maps;
+
 use std::collections::{BTreeMap, HashMap};
 
 use askama::Template;
@@ -29,7 +31,7 @@ use crate::layout::Layout;
 use crate::page::{Shell, display_name, home_path};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
-use crate::ui::{Cell, Column, Stat, TableRow};
+use crate::ui::{Cell, Column, Stat, Tab, TableRow};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::attendance_ui::allow_action;
 use crate::web::students::common::{chrome, date_cfg};
@@ -43,6 +45,32 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{staff}/lessons"), post(save_lesson))
         .route(&format!("{staff}/lessons/{{lesson_id}}/void"), post(void_lesson))
         .route(&format!("{staff}/practice"), post(add_practice))
+        .route(&format!("{staff}/absences"), get(staff_absences))
+        .route("/s/{slug}/{role}/family/progress/{student_id}/absences", get(family_absences))
+        .merge(maps::routes())
+}
+
+/// The four destinations of a pupil's progress (FR-014). `map` builds the address of a map, so the maps
+/// keep their place when switching.
+fn destinations(tr: Translator, base: &str, attendance: bool, current: &str, map: impl Fn(maps::Map) -> String) -> Vec<Tab> {
+    [
+        ("", "progress-report", base.to_string()),
+        ("absences", "progress-absence", format!("{base}/absences")),
+        ("memorization", "progress-map-memorization", map(maps::Map::Memorization)),
+        ("repetition", "progress-map-repetition", map(maps::Map::Repetition)),
+    ]
+    .into_iter()
+    .filter(|(path, _, _)| attendance || *path != "absences")
+    .map(|(path, key, href)| Tab { label: tr.t(key), href, selected: path == current, badge: String::new() })
+    .collect()
+}
+
+fn map_links(base: &str) -> impl Fn(maps::Map) -> String + '_ {
+    move |m| format!("{base}/{}", m.path())
+}
+
+fn surah_name(surah: u32) -> &'static str {
+    warsh::SURAH_NAMES.get(surah.saturating_sub(1) as usize).copied().unwrap_or_default()
 }
 
 /// The page of a pupil's progress for this role.
@@ -104,6 +132,8 @@ struct Values {
     prompts: String,
     target: String,
     reason: String,
+    /// `from-to` in positions: a passage picked from a map, or one the other fields cannot say.
+    passage: String,
 }
 
 type Errors = BTreeMap<&'static str, &'static str>;
@@ -122,6 +152,7 @@ impl Values {
             prompts: form.text("prompts"),
             target: form.text("target"),
             reason: form.text("reason"),
+            passage: form.text("passage"),
         }
     }
 
@@ -132,7 +163,9 @@ impl Values {
     fn saved(l: &Lesson) -> Values {
         let (first, last) = rules::ends(l.passage);
         let page = rules::as_page(l.passage);
-        let verse = |v: u32| if page.is_some() { String::new() } else { v.to_string() };
+        // A page, or whole verses of one surah, have fields; anything else keeps its positions.
+        let typed = page.is_some() || (first.surah == last.surah && !first.partial && !last.partial);
+        let verse = |v: u32| if page.is_some() || !typed { String::new() } else { v.to_string() };
         Values {
             date: l.taught_on.to_string(),
             kind: l.kind.as_str().into(),
@@ -145,6 +178,7 @@ impl Values {
             prompts: l.prompts.to_string(),
             target: l.target.to_string(),
             reason: String::new(),
+            passage: if typed { String::new() } else { format!("{}-{}", l.passage.from, l.passage.to) },
         }
     }
 
@@ -177,6 +211,7 @@ impl Values {
         // A page or a surah with its verses, never both.
         let by_verses = !(self.surah.is_empty() && self.from.is_empty() && self.to.is_empty());
         let passage = match (self.page.is_empty(), by_verses) {
+            _ if !self.passage.is_empty() => picked(&self.passage).filter(|_| self.page.is_empty() && !by_verses),
             (false, false) => number(&self.page).and_then(rules::page),
             (true, true) => match (number(&self.surah), number(&self.from), number(&self.to)) {
                 (Some(s), Some(a), Some(b)) => rules::verses(s, a, b),
@@ -212,6 +247,13 @@ impl Values {
     }
 }
 
+/// A passage sent as `from-to`: cut only where the reference cuts.
+fn picked(raw: &str) -> Option<Interval> {
+    let (from, to) = raw.split_once('-')?;
+    let passage = Interval { from: from.parse().ok()?, to: to.parse().ok()? };
+    rules::on_boundaries(passage).then_some(passage)
+}
+
 fn reason_ok(reason: &str) -> bool {
     (3..=rules::MAX_REASON).contains(&reason.chars().count())
 }
@@ -231,10 +273,16 @@ fn limited(tr: Translator, key: &str) -> String {
 /// The passage in words: «صفحة ٥٦٢ · الملك ١ – ١٢».
 fn passage_text(tr: Translator, fmt: &SchoolFormat, passage: Interval) -> String {
     let (first, last) = rules::ends(passage);
-    let name = |surah: u32| warsh::SURAH_NAMES.get((surah - 1) as usize).copied().unwrap_or_default();
+    let name = surah_name;
     let verse = |v: u32| fmt.digits(&v.to_string());
-    let args = Args::new().str("surah", name(first.surah)).str("from", verse(first.verse)).str("to", verse(last.verse));
-    let range = match (first.surah == last.surah, first.verse == last.verse) {
+    // A boundary inside a verse is labelled (FR-019).
+    let end = |v: rules::Verse, key: &str| match v.partial {
+        true => tr.t_args(key, &Args::new().str("verse", verse(v.verse))),
+        false => verse(v.verse),
+    };
+    let args = Args::new().str("surah", name(first.surah)).str("from", end(first, "progress-verse-rest")).str("to", end(last, "progress-verse-start"));
+    let one = first.verse == last.verse && !first.partial && !last.partial;
+    let range = match (first.surah == last.surah, one) {
         (true, true) => tr.t_args("progress-verse-one", &args),
         (true, false) => tr.t_args("progress-verse-range", &args),
         (false, _) => tr.t_args("progress-verse-across", &args.str("other", name(last.surah))),
@@ -293,6 +341,10 @@ struct ReportPage {
     mark_label: String,
     errors: Messages,
     open: bool,
+    tabs: Vec<Tab>,
+    unit_label: String,
+    /// The passage of the open form, when it was picked rather than typed.
+    picked: String,
 }
 
 /// What a refused POST gives back to the page.
@@ -389,9 +441,11 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, lesson: Optio
         assigned: e.lesson.target > 0,
         done: tr.t_args("progress-repeat-value", &Args::new().str("done", digits(e.done)).str("target", digits(e.lesson.target))),
     });
+    let preference = progress::preference(&req.tx, subject.id).await.map_err(|e| auth.internal(e))?;
     let open = typed.form.is_some() && selected.is_none();
     let status = if typed.errors.is_empty() { StatusCode::OK } else { StatusCode::UNPROCESSABLE_ENTITY };
     let form = typed.form.unwrap_or_else(|| selected_entry.map_or_else(|| Values::blank(today), |e| Values::saved(&e.lesson)));
+    let picked_passage = picked(&form.passage).map(|p| passage_text(tr, &fmt, p)).unwrap_or_default();
     let mut surahs = vec![Choice::new("", tr.t("progress-surah-none"))];
     if can_record {
         surahs.extend((1..=rules::SURAHS).zip(warsh::SURAH_NAMES).map(|(n, name)| Choice::new(n.to_string(), format!("{} · {name}", digits(n)))));
@@ -403,6 +457,9 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, lesson: Optio
         title: subject.name.clone(),
         actions: Vec::new(),
         back_href: if selected.is_some() { page_href.clone() } else { home_path(&actor.school.slug, actor.role) },
+        tabs: destinations(tr, &page_href, subject.attendance, "", map_links(&page_href)),
+        unit_label: tr.t_args("progress-unit-current", &Args::new().str("unit", maps::unit_name(tr, &fmt, preference))),
+        picked: picked_passage,
         month: tr.t_args("progress-month", &Args::new().str("month", fmt.month_name(today.month())).str("year", fmt.digits(&today.year().to_string()))),
         notice: notice.map(|key| tr.t(key)),
         stats,
@@ -442,7 +499,73 @@ async fn show(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMa
         Some("practised") => Some("progress-notice-practised"),
         _ => None,
     };
-    respond(&req, &auth, subject, lesson, notice, Typed::default()).await
+    // «Record» on a map opens the form with its passage (FR-018).
+    let form = query.get("passage").filter(|p| picked(p).is_some()).map(|p| {
+        let mut values = Values::blank(req.actor.school.today);
+        values.passage.clone_from(p);
+        values
+    });
+    respond(&req, &auth, subject, lesson, notice, Typed { form, ..Typed::default() }).await
+}
+
+async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
+    let student = student_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if family != (req.actor.role == Role::Guardian) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let subject = subject(&req, &auth, student).await?;
+    if !subject.attendance {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let actor = &req.actor;
+    let today = actor.school.today;
+    let (tr, layout, shell) = chrome(&req, &auth, &subject.name).await?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let from = today.with_day(1).unwrap_or(today);
+    let to = from.checked_add_months(Months::new(1)).unwrap_or(from);
+    let days = progress::absences(&req.tx, subject.id, from, to).await.map_err(|e| auth.internal(e))?;
+    let base = href(&actor.school.slug, actor.role, subject.id);
+    let page = AbsencesPage {
+        layout,
+        tr,
+        shell,
+        title: subject.name.clone(),
+        actions: Vec::new(),
+        back_href: home_path(&actor.school.slug, actor.role),
+        tabs: destinations(tr, &base, true, "absences", map_links(&base)),
+        month: tr.t_args("progress-month", &Args::new().str("month", fmt.month_name(today.month())).str("year", fmt.digits(&today.year().to_string()))),
+        days: days
+            .into_iter()
+            .rev()
+            .map(|(day, excused)| (fmt.date(day), tr.t(if excused { "progress-excused" } else { "progress-unexcused" })))
+            .collect(),
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+#[derive(Template)]
+#[template(path = "progress/absences.html")]
+#[allow(dead_code)]
+struct AbsencesPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    actions: Vec<crate::ui::HeaderAction>,
+    back_href: String,
+    tabs: Vec<Tab>,
+    month: String,
+    days: Vec<(String, String)>,
+}
+
+async fn staff_absences(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+    absences(auth, db, params, false).await
+}
+
+async fn family_absences(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+    absences(auth, db, params, true).await
 }
 
 async fn staff_page(
@@ -584,7 +707,14 @@ async fn add_practice(
         let why = Some(reason.as_str()).filter(|r| !r.is_empty());
         match progress::practise(&req, uuid_v7((config.now_ms)()), student, root, count, date, why).await {
             Ok(()) => {
-                let to = done(&req, student, "practised");
+                // From the repetition map, go back to it; only a number is taken from the form.
+                let to = match form.text("back").as_str() {
+                    "repetition" => {
+                        let hizb = form.text("hizb").parse::<u32>().ok().filter(|h| (1..=60).contains(h)).unwrap_or(1);
+                        format!("{}/repetition?hizb={hizb}&notice=practised", href(&req.actor.school.slug, req.actor.role, student))
+                    }
+                    _ => done(&req, student, "practised"),
+                };
                 req.commit().await.map_err(|e| auth.internal(e))?;
                 return Ok(see_other(&to));
             }

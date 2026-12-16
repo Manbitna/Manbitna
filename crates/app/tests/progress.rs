@@ -245,3 +245,94 @@ async fn a_student_opens_their_own_page_read_only() {
     assert_eq!(site.get(&format!("/s/sidr/student/students/{other}/progress"), &cookie).await.status, StatusCode::FORBIDDEN);
     assert!(site.get("/s/sidr/student/", &cookie).await.body.contains(&format!("/s/sidr/student/students/{PUPIL}/progress")));
 }
+
+/// US8 and US7: the unit is previewed before it is set, a guardian's preview stores nothing, every juz
+/// and hizb opens, and SC-008 (الملك 4–7, five of ten, switch to quarters, finish).
+#[tokio::test]
+async fn the_maps_follow_the_pupils_unit_and_a_preview_changes_nothing() {
+    let Some(site) = site().await else { return };
+    let teacher = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    let outsider = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let staff = format!("/s/sidr/teacher/students/{PUPIL}/progress");
+    let family = format!("/s/sidr/guardian/family/progress/{PUPIL}");
+    let today: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date", &[]).await.unwrap().get(0);
+    let today = today.to_string();
+    let count = async |sql: &str| -> i64 { site.db.owner.query_one(sql, &[]).await.unwrap().get(0) };
+
+    // All 30 juz are links and all 60 hizb open, for the family and the teacher, on both maps.
+    for (base, cookie) in [(&family, &guardian), (&staff, &teacher)] {
+        for map in ["memorization", "repetition"] {
+            let first = site.get(&format!("{base}/{map}"), cookie).await;
+            assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+            for juz in 0..30 {
+                assert!(first.body.contains(&format!("{map}?hizb={}\"", juz * 2 + 1)), "{map}: juz {}", juz + 1);
+            }
+        }
+        for hizb in 1..=60 {
+            let page = site.get(&format!("{base}/memorization?hizb={hizb}"), cookie).await;
+            assert_eq!(page.status, StatusCode::OK, "hizb {hizb}: {}", page.body);
+        }
+    }
+    // Nonsense in the address falls back to a page, never an error.
+    let odd = site.get(&format!("{family}/memorization?hizb=99&p=abc&unit=9&size=0"), &guardian).await;
+    assert_eq!(odd.status, StatusCode::OK, "{}", odd.body);
+    assert_eq!(site.get(&format!("{staff}/memorization"), &outsider).await.status, StatusCode::FORBIDDEN);
+
+    // A guardian previews every unit; nothing is stored and they cannot set it.
+    for unit in 0..7 {
+        for map in ["memorization", "repetition"] {
+            let page = site.get(&format!("{family}/{map}?hizb=58&unit={unit}&size=4"), &guardian).await;
+            assert_eq!(page.status, StatusCode::OK, "unit {unit}: {}", page.body);
+            assert!(!page.body.contains("/progress/unit\""), "no way to apply");
+        }
+    }
+    let set = format!("{staff}/unit");
+    let refused = site.form(&format!("/s/sidr/guardian/students/{PUPIL}/progress/unit"), &guardian, &[("unit", "3"), ("size", "3")]).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+    assert_eq!(count("SELECT count(*) FROM progress_preferences").await, 0);
+
+    // The teacher sees an example with an apply button, then sets a group of four verses.
+    let preview = site.get(&format!("{staff}/memorization?hizb=58&unit=1&size=4"), &teacher).await;
+    assert!(preview.body.contains(&format!("action=\"{set}\"")), "{}", preview.body);
+    assert_eq!(site.form(&set, &teacher, &[("unit", "7"), ("size", "4")]).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(site.form(&set, &teacher, &[("unit", "1"), ("size", "4")]).await.status, StatusCode::SEE_OTHER);
+
+    // الملك 4–7, picked as a passage from the map.
+    let mulk = domain::progress::verses(67, 4, 7).unwrap();
+    let passage = format!("{}-{}", mulk.from, mulk.to);
+    let sheet = site.get(&format!("{staff}/memorization?hizb=57&p={}", mulk.from + 1000), &teacher).await;
+    assert!(sheet.body.contains(&format!("{staff}?passage=")), "the sheet offers to record: {}", sheet.body);
+    let form = site.get(&format!("{staff}?passage={passage}"), &teacher).await;
+    assert!(form.body.contains(&format!("name=\"passage\" value=\"{passage}\"")), "{}", form.body);
+    let cut = site.form(&format!("{staff}/lessons"), &teacher, &[("date", &today), ("kind", "new"), ("passage", "1500-2500")]).await;
+    assert_eq!(cut.status, StatusCode::UNPROCESSABLE_ENTITY, "not a boundary of the reference");
+    let lesson = [("date", today.as_str()), ("kind", "new"), ("passage", passage.as_str()), ("mark", "17"), ("target", "10")];
+    let recorded = site.form(&format!("{staff}/lessons"), &teacher, &lesson).await;
+    assert_eq!(recorded.status, StatusCode::SEE_OTHER, "{}", recorded.body);
+    let root: Uuid = site.db.owner.query_one("SELECT root_id FROM progress_lessons", &[]).await.unwrap().get(0);
+    let root = root.to_string();
+    let practice = format!("{staff}/practice");
+    let half = site.form(&practice, &teacher, &[("lesson", &root), ("count", "5"), ("date", &today), ("back", "repetition"), ("hizb", "57")]).await;
+    assert!(half.header("location").ends_with("/progress/repetition?hizb=57&notice=practised"), "{}", half.header("location"));
+
+    // Quarters now: the assignment stays where its passage begins and is finished there.
+    assert_eq!(site.form(&set, &teacher, &[("unit", "4"), ("size", "4")]).await.status, StatusCode::SEE_OTHER);
+    let quarter = domain::progress::Preference { unit: domain::progress::Unit::Quarter, size: 4 }.containing(mulk.from);
+    let at = format!("{staff}/repetition?hizb={}&p={}", domain::progress::hizb_of(quarter.from), quarter.from);
+    let open = site.get(&at, &teacher).await;
+    assert!(open.body.contains("name=\"count\"") && open.body.contains(&root), "{}", open.body);
+    assert_eq!(site.form(&practice, &teacher, &[("lesson", &root), ("count", "5"), ("date", &today)]).await.status, StatusCode::SEE_OTHER);
+    let done = site.get(&at, &teacher).await;
+    assert!(!done.body.contains("name=\"count\""), "nothing left to practise: {}", done.body);
+    assert_eq!(count("SELECT sum(count)::bigint FROM progress_practice").await, 10);
+    assert_eq!(count("SELECT mark::bigint FROM progress_lessons").await, 17);
+
+    // The licences are reachable from both maps, and the absences have their own page.
+    for map in ["memorization", "repetition"] {
+        assert!(site.get(&format!("{family}/{map}"), &guardian).await.body.contains("/s/sidr/guardian/progress/sources"));
+    }
+    let sources = site.get("/s/sidr/guardian/progress/sources", &guardian).await;
+    assert!(sources.body.contains("Copyright (c) 2020 Quran-Center") && sources.body.contains("by/4.0"), "{}", sources.body);
+    assert_eq!(site.get(&format!("{family}/absences"), &guardian).await.status, StatusCode::OK);
+}

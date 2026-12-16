@@ -1,0 +1,30 @@
+/* Student progress (029): the ring of juz, the legend and the passage lists. A state has a shape and a
+   word; the tint only repeats them. */
+.progress-unit, .progress-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-3); }
+
+.progress-ring { max-width: 30rem; width: 100%; margin-inline: auto; }
+.progress-ring svg { display: block; width: 100%; height: auto; }
+.progress-ring path { fill: var(--mb-surface); stroke: var(--mb-line-strong); stroke-width: 1; }
+.progress-ring text { fill: var(--mb-fg); font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+.progress-ring .progress-figure { font-family: var(--mb-font-heading); font-size: 30px; font-weight: 700; }
+.progress-ring a[aria-current] path { stroke: var(--mb-fg); stroke-width: 3; }
+.progress-ring a:focus-visible path { stroke: var(--mb-focus); stroke-width: 4; }
+.progress-ring a:hover text { text-decoration: underline; }
+
+:is([data-state="learning"], [data-state="partial"]) { --t: var(--mb-late) 18%; }
+:is([data-state="revision"], [data-state="pending"]) { --t: var(--mb-absent) 18%; }
+:is([data-state="memorized"], [data-state="complete"]) { --t: var(--mb-present) 18%; }
+[data-state="mastered"] { --t: var(--mb-present) 34%; }
+.progress-ring a[data-state] path { fill: color-mix(in srgb, var(--t, transparent), var(--mb-surface)); }
+.progress-state { background-color: color-mix(in srgb, var(--t, transparent), var(--mb-surface)); }
+
+.progress-state { display: inline-grid; place-items: center; flex: none; inline-size: 1.75rem; block-size: 1.75rem; border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-control); }
+
+.progress-units { display: grid; gap: var(--mb-space-2); }
+.progress-units li > a, .progress-units li > .progress-text { padding: var(--mb-space-3); background-color: var(--mb-surface); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-control); }
+.progress-units li > a { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-3); min-block-size: var(--mb-control); color: inherit; text-decoration: none; }
+.progress-units a[aria-current] { border: 2px solid var(--mb-fg); }
+.progress-text { display: grid; flex: 1 1 9rem; min-inline-size: 0; }
+.progress-word { margin-inline-start: auto; }
+
+.progress-notice { overflow-wrap: anywhere; font-family: var(--mb-font-mono); font-size: var(--mb-caption-size); }

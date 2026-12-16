@@ -230,6 +230,13 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("range", "3")
         .str("errors", "3")
         .str("prompts", "3")
+        .str("unit", "3")
+        .str("shown", "3")
+        .str("number", "3")
+        .str("hizb", "3")
+        .str("state", "3")
+        .str("value", "3")
+        .str("verse", "3")
         // Attendance notices in the inbox (feature 005 FR-028).
         .str("child", "سارة")
         .str("mark", "غائب")

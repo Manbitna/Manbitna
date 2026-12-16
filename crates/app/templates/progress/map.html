@@ -1,0 +1,130 @@
+{% extends "layouts/app.html" %}
+{# The memorization and repetition maps (029 FR-014 to FR-018): a ring of the 30 juz, the two hizb of the
+   chosen one and their units. Everything is a link or a plain form, and every state has a shape and a
+   word, never colour alone. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% endblock %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{{ nav::tabs(tr.t("progress-destinations"), tabs) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+<div class="progress-unit">
+  <p>{{ unit_label }}</p>
+  <a class="btn" data-variant="secondary" href="{{ picker.open_href }}">{{ tr.t("progress-unit-change") }}</a>
+  {% if !picker.short_href.is_empty() %}<a class="link" href="{{ picker.short_href }}">{{ tr.t("progress-short-surahs") }}</a>{% endif %}
+</div>
+{% if let Some(p) = preview %}
+<section class="card stack" aria-labelledby="preview-h">
+  <h2 class="t-heading" id="preview-h">{{ tr.t("progress-preview") }}: {{ p.title }}</h2>
+  <p>{{ tr.t("progress-example") }}: {{ p.example }}</p>
+  {% if !p.apply_action.is_empty() %}
+  <form method="post" action="{{ p.apply_action }}">
+    <input type="hidden" name="unit" value="{{ p.unit }}">
+    <input type="hidden" name="size" value="{{ p.size }}">
+    <input type="hidden" name="hizb" value="{{ hizb }}">
+    <input type="hidden" name="back" value="{% if repetition %}repetition{% else %}memorization{% endif %}">
+    {% call actions::button(tr.t("progress-unit-apply"), "primary", "submit") %}{% endcall %}
+  </form>
+  {% else %}
+  <p class="t-small">{{ tr.t("progress-preview-only") }}</p>
+  {% endif %}
+  <p><a class="link" href="{{ p.back_href }}">{{ tr.t("progress-preview-back") }}</a></p>
+</section>
+{% endif %}
+
+<div class="progress-ring">
+  <svg viewBox="-158 -158 316 316" role="group" aria-label="{{ tr.t("progress-juz-label") }}">
+    {% for s in sectors %}
+    <a href="{{ s.href }}" aria-label="{{ s.name }}"{% if s.selected %} aria-current="true"{% endif %} data-state="{{ s.mark.state }}">
+      <title>{{ s.name }}</title>
+      <path d="{{ s.path }}"/>
+      <text x="{{ s.number_at.0 }}" y="{{ s.number_at.1 }}">{{ s.number }}</text>
+      <text x="{{ s.glyph_at.0 }}" y="{{ s.glyph_at.1 }}">{{ s.mark.glyph }}</text>
+    </a>
+    {% endfor %}
+    <g class="progress-center" aria-hidden="true">
+      <text y="-24">{{ center_title }}</text>
+      <text y="6" class="progress-figure">{{ center_value }}</text>
+      <text y="36">{{ center_detail }}</text>
+    </g>
+  </svg>
+  <p class="visually-hidden">{{ center_title }}: {{ center_value }} · {{ center_detail }}</p>
+</div>
+<ul class="progress-legend">
+  {% for m in legend %}<li><span class="progress-state" data-state="{{ m.state }}" aria-hidden="true">{{ m.glyph }}</span> {{ m.label }}</li>{% endfor %}
+</ul>
+
+{{ nav::tabs(tr.t("progress-hizb-label"), halves) }}
+<section class="stack" aria-labelledby="passages-h">
+  <h2 class="t-heading" id="passages-h">{{ subtotal }}</h2>
+  {% if !total.is_empty() %}<p>{{ total }}</p>{% endif %}
+  {% if let Some(n) = next %}<p><a class="btn" data-variant="primary" href="{{ n.href }}">{{ n.label }}: {{ n.title }}</a></p>{% endif %}
+  <ul class="progress-units">
+    {% for u in units %}
+    <li><a href="{{ u.href }}"{% if u.selected %} aria-current="true"{% endif %}>
+      <span class="progress-state" data-state="{{ u.mark.state }}" aria-hidden="true">{{ u.mark.glyph }}</span>
+      <span class="progress-text"><b>{{ u.title }}</b>{% if !u.range.is_empty() %}<span class="t-small">{{ u.range }}</span>{% endif %}</span>
+      <span class="progress-word">{{ u.mark.label }}{% if !u.detail.is_empty() %} <bdi>{{ u.detail }}</bdi>{% endif %}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if !plan.is_empty() %}
+<section class="stack" aria-labelledby="plan-h">
+  <h2 class="t-heading" id="plan-h">{{ tr.t("progress-plan") }}</h2>
+  <ul class="progress-units">
+    {% for p in plan %}<li><a href="{{ p.href }}"><span class="progress-text"><b>{{ p.label }}</b><span class="t-small">{{ p.title }}</span></span></a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if !revise.is_empty() %}
+<section class="stack" aria-labelledby="revise-h">
+  <h2 class="t-heading" id="revise-h">{{ tr.t("progress-revise") }}</h2>
+  <ul class="progress-units">
+    {% for p in revise %}<li><a href="{{ p.href }}"><span class="progress-text"><b>{{ p.title }}</b><span class="t-small">{{ p.label }}</span></span></a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+<p><a class="link" href="{{ sources_href }}">{{ tr.t("progress-sources") }}</a></p>
+
+{% if picker.open %}
+{% call fb::sheet("unit-picker", tr.t("progress-unit-change"), tr.t("action-close"), "action", true, picker.close_href) %}
+  <form method="get" action="{{ page_url }}" class="stack">
+    <input type="hidden" name="hizb" value="{{ hizb }}">
+    {% call inputs::select("unit", tr.t("progress-unit"), picker.units, picker.unit) %}{% endcall %}
+    {% call inputs::field("size", tr.t("progress-unit-size"), "number", picker.size, tr.t("progress-unit-size-help")) %}{% endcall %}
+    <div class="sheet-actions">{% call actions::button(tr.t("progress-unit-preview"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+{% endcall %}
+{% else if let Some(s) = sheet %}
+{% call fb::sheet("passage", s.title, tr.t("action-close"), "action", true, s.close_href) %}
+  <div class="stack">
+    <p>{{ s.range }}</p>
+    <p><span class="progress-state" data-state="{{ s.mark.state }}" aria-hidden="true">{{ s.mark.glyph }}</span> {{ s.mark.label }}</p>
+    {% for f in s.facts %}<p>{{ f }}</p>{% endfor %}
+    {% for a in s.assignments %}
+    <div class="stack">
+      <p>{{ a.line }}</p>
+      <p><bdi>{{ a.done }}</bdi></p>
+      {% if a.remaining %}
+      <form method="post" action="{{ practice_action }}" class="stack" novalidate>
+        <input type="hidden" name="lesson" value="{{ a.id }}">
+        <input type="hidden" name="date" value="{{ today }}">
+        <input type="hidden" name="back" value="repetition">
+        <input type="hidden" name="hizb" value="{{ hizb }}">
+        {% call inputs::field("count", tr.t("progress-count"), "number", "", "", "", true, false, false, "", "", "off", false, a.prefix) %}{% endcall %}
+        <div>{% call actions::button(tr.t("progress-add-practice"), "primary", "submit") %}{% endcall %}</div>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% if !s.record_href.is_empty() %}<p><a class="btn" data-variant="primary" href="{{ s.record_href }}">{{ tr.t("progress-add") }}</a></p>{% endif %}
+    <p><a class="link" href="{{ s.other_href }}">{{ s.other_label }}</a></p>
+  </div>
+{% endcall %}
+{% endif %}
+{% endblock %}

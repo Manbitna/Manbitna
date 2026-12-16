@@ -1,10 +1,16 @@
 {# The fields of one recitation or assignment (029 FR-012, FR-013): a page, or a surah with verses. #}
 {% call dates::date("date", tr.t("progress-date"), date_cfg, form.date, false, "", "", errors.get("date"), true) %}{% endcall %}
 {% call inputs::select("kind", tr.t("progress-kind"), kinds, form.kind, "", errors.get("kind")) %}{% endcall %}
+{% if picked.is_empty() %}
 {% call inputs::field("page", tr.t("progress-page"), "number", form.page, tr.t("progress-page-help"), errors.get("page")) %}{% endcall %}
 {% call inputs::select("surah", tr.t("progress-surah"), surahs, form.surah) %}{% endcall %}
 {% call inputs::field("from", tr.t("progress-from"), "number", form.from) %}{% endcall %}
 {% call inputs::field("to", tr.t("progress-to"), "number", form.to) %}{% endcall %}
+{% else %}
+<input type="hidden" name="passage" value="{{ form.passage }}">
+<p><b>{{ tr.t("progress-passage") }}:</b> {{ picked }} {% if selected.is_none() %}<a class="link" href="{{ page_href }}">{{ tr.t("progress-passage-other") }}</a>{% endif %}</p>
+{% if !errors.get("page").is_empty() %}<p role="alert">{{ errors.get("page") }}</p>{% endif %}
+{% endif %}
 {% call inputs::field("mark", mark_label, "number", form.mark, tr.t("progress-mark-help"), errors.get("mark")) %}{% endcall %}
 {% call inputs::field("errors", tr.t("progress-errors"), "number", form.errors, "", errors.get("errors")) %}{% endcall %}
 {% call inputs::field("prompts", tr.t("progress-prompts"), "number", form.prompts, "", errors.get("prompts")) %}{% endcall %}

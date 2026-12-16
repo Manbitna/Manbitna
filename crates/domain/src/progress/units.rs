@@ -132,6 +132,11 @@ pub fn hizb_of(position: u32) -> u32 {
     u32::try_from(cover(&warsh::HIZB_STARTS, position / SCALE) + 1).unwrap_or(1).min(60)
 }
 
+/// The index (0 to 479) of the eighth that holds `position`.
+pub fn eighth_of(position: u32) -> usize {
+    cover(&warsh::EIGHTH_STARTS, position).min(warsh::EIGHTH_STARTS.len() - 2)
+}
+
 /// Both ends are a verse start or a boundary between eighths: the only places a passage is cut.
 pub fn on_boundaries(passage: Interval) -> bool {
     let ok = |p: u32| p.is_multiple_of(SCALE) || warsh::EIGHTH_STARTS.binary_search(&p).is_ok();

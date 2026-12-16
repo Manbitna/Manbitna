@@ -39,6 +39,8 @@ pub fn settings(r: &Rows, ids: &mut Ids) -> Vec<Setting> {
     r.progress
         .iter()
         .filter(|l| seen.insert(l.student))
+        // The guardian's and the student's own pupils keep the page, so their maps have something to show.
+        .skip(2)
         .zip(units)
         .map(|(l, preference)| Setting { id: ids.id(), student: l.student, preference, actor: l.actor })
         .collect()

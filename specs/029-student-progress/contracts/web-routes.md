@@ -10,6 +10,7 @@ existing CSRF and redirect-after-post pattern; htmx requests get the fragment.
 | `GET students/{student}/progress/memorization` | same | خريطة الحفظ (`?juz=&hizb=&unit=`), lesson plan |
 | `GET students/{student}/progress/repetition` | same | خريطة التكرار |
 | `GET family/progress`, `family/progress/{student}/…` | guardian | same four views for a linked child |
+| `GET progress/sources` | any signed-in role | partial eighths and the licences of the two tables, linked from both maps |
 | `POST students/{student}/progress/lessons` | assigned teacher | record or correct a lesson |
 | `POST students/{student}/progress/lessons/{lesson}/void` | assigned teacher | void a lesson, with a reason |
 | `POST students/{student}/progress/practice` | assigned teacher | add practice to a lesson |
@@ -22,4 +23,6 @@ existing CSRF and redirect-after-post pattern; htmx requests get the fragment.
 | `GET students/{student}/progress/certificates/{award}` | all readers | certificate, only if earned |
 | `GET/POST office/progress-settings` | director, administrator | deduction |
 
-A guardian’s display preview is the `unit` query parameter; it is never stored.
+A guardian’s display preview is the `unit` and `size` query parameters; they are never stored. Staff use the
+same preview as the worked example before applying a unit. The maps take `hizb` (1 to 60) and `p`, a position
+inside the selected passage. `progress?passage=from-to` opens the lesson form with a passage picked on a map.

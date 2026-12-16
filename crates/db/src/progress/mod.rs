@@ -95,21 +95,28 @@ pub async fn lessons(tx: &impl GenericClient, student: Uuid) -> Result<Vec<Entry
     current(tx, student, None).await
 }
 
-/// The days of `[from, to)` the pupil missed, as `(excused, unexcused)` (FR-011): a day counts when
-/// every mark recorded that day is absent or excused, and is excused if any of them is. Only registers
-/// families can see (004 FR-022) count; cancelled sessions and unsubmitted registers are not in the view.
-pub async fn absence_days(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<(u32, u32)> {
+/// The days of `[from, to)` the pupil missed, oldest first, with whether each is excused (FR-011): a day
+/// counts when every mark recorded that day is absent or excused, and is excused if any of them is. Only
+/// registers families can see (004 FR-022) count; cancelled sessions and unsubmitted registers are not in
+/// the view.
+pub async fn absences(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<Vec<(NaiveDate, bool)>> {
     let rows = tx
         .query_typed(
-            "SELECT count(*) FILTER (WHERE excused)::int, count(*) FILTER (WHERE NOT excused)::int FROM ( \
-               SELECT bool_or(effective_mark = 'excused') AS excused FROM student_attendance_effective \
-                WHERE student_id = $1 AND register_date >= $2 AND register_date < $3 AND released_at IS NOT NULL \
-                GROUP BY register_date HAVING bool_and(effective_mark IN ('absent', 'excused'))) d",
+            "SELECT register_date, bool_or(effective_mark = 'excused') FROM student_attendance_effective \
+              WHERE student_id = $1 AND register_date >= $2 AND register_date < $3 AND released_at IS NOT NULL \
+              GROUP BY register_date HAVING bool_and(effective_mark IN ('absent', 'excused')) ORDER BY register_date",
             &[(&student, Type::UUID), (&from, Type::DATE), (&to, Type::DATE)],
         )
         .await?;
-    let row = rows.first().ok_or_else(|| Error::Data("no absence count".into()))?;
-    Ok((number(row.try_get(0)?), number(row.try_get(1)?)))
+    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).collect()
+}
+
+/// The same days counted, as `(excused, unexcused)`.
+pub async fn absence_days(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<(u32, u32)> {
+    let days = absences(tx, student, from, to).await?;
+    let excused = days.iter().filter(|(_, e)| *e).count();
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    Ok((count(excused), count(days.len() - excused)))
 }
 
 /// Serialises the writes on one lesson, so two corrections or two additions cannot both pass the checks.

@@ -1,0 +1,22 @@
+{% extends "layouts/app.html" %}
+{# The Warsh division tables: partial verses and the licences they ask us to show (029 FR-019). #}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% endblock %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+<section class="stack" aria-labelledby="scheme-h">
+  <h2 class="t-heading" id="scheme-h">{{ tr.t("progress-scheme") }}</h2>
+  <p>{{ tr.t("progress-scheme-help") }}</p>
+  <ul class="progress-units">
+    {% for p in partials %}<li><span class="progress-text"><b>{{ p.title }}</b><span class="t-small">{{ p.at }}</span></span></li>{% endfor %}
+  </ul>
+</section>
+<section class="stack" aria-labelledby="licences-h">
+  <h2 class="t-heading" id="licences-h">{{ tr.t("progress-licences") }}</h2>
+  <p>{{ tr.t("progress-credit-eighths") }}</p>
+  <p><a class="link" href="https://github.com/ELAHMADI/ma-mushaf-muhammadi-data" rel="noreferrer" dir="ltr">ELAHMADI/ma-mushaf-muhammadi-data</a> · <a class="link" href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer" dir="ltr">CC BY 4.0</a></p>
+  <p>{{ tr.t("progress-credit-pages") }}</p>
+  <p><a class="link" href="https://github.com/quran-center/quran-meta" rel="noreferrer" dir="ltr">quran-center/quran-meta</a></p>
+  <p class="progress-notice" lang="en" dir="ltr">{{ notice }}</p>
+</section>
+{% endblock %}

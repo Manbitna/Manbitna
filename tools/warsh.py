@@ -53,4 +53,7 @@ out += array("HIZB_STARTS", "The first verse of each of the 60 hizb.", "u16", ha
 out += array("EIGHTH_STARTS", "The position (verse × 1000 + offset) of each of the 480 eighths.", "u32", eighths) + "\n"
 out += array("SURAH_STARTS", "The first verse of each of the 114 surahs.", "u16", [int(n) for n, _ in suras]) + "\n"
 out += array("SURAH_NAMES", "The surah names.", "&str", [json.dumps(n, ensure_ascii=False) for _, n in suras[:-1]])
+# The same notice as above, for the sources page (MIT asks every copy to carry it).
+notice = out.split("MIT License, ", 1)[1].split("\n//!\n//! Eighth")[0].replace("\n//! ", " ")
+out += "\n/// The quran-meta licence, shown verbatim.\n#[rustfmt::skip]\npub const QURAN_META_NOTICE: &str = %s;\n" % json.dumps("MIT License, " + notice)
 (ROOT / "crates/domain/src/progress/warsh.rs").write_text(out, encoding="utf-8")
