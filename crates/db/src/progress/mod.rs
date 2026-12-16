@@ -3,7 +3,8 @@
 //! transaction; corrections audit in it (FR-025). The caller has already asked the policy.
 
 use chrono::NaiveDate;
-use domain::progress::{Interval, Kind, Lesson, MAX_GROUP, MAX_REPETITIONS, Preference, Unit, ends};
+use domain::attendance::Mark;
+use domain::progress::{Interval, Kind, Lesson, MAX_GROUP, MAX_REPETITIONS, Preference, Unit, ends, missed_day};
 use serde_json::{Value, json};
 use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
@@ -57,11 +58,12 @@ impl From<tokio_postgres::Error> for Refusal {
     }
 }
 
-// $1 = the pupil, $2 = one root or null.
+// $1 = the pupils, $2 = one root or null. The newest version of each lesson is picked before anything is
+// filtered on it: a correction can move a lesson to another date.
 const CURRENT: &str = "SELECT c.root_id, c.from_pos, c.to_pos, c.taught_on, c.kind, c.mark::int, c.errors::int, \
-        c.prompts::int, c.target::int, c.id <> c.root_id, coalesce(p.done, 0) \
+        c.prompts::int, c.target::int, c.id <> c.root_id, coalesce(p.done, 0), c.student_id \
    FROM (SELECT DISTINCT ON (root_id) * FROM progress_lessons \
-          WHERE student_id = $1 AND ($2::uuid IS NULL OR root_id = $2) \
+          WHERE student_id = ANY($1) AND ($2::uuid IS NULL OR root_id = $2) \
           ORDER BY root_id, position DESC) c \
    LEFT JOIN LATERAL (SELECT sum(count)::int AS done FROM progress_practice WHERE lesson_root_id = c.root_id) p ON true \
   WHERE NOT c.voided \
@@ -71,8 +73,8 @@ fn number(n: i32) -> u32 {
     u32::try_from(n).unwrap_or(0)
 }
 
-async fn current(tx: &impl GenericClient, student: Uuid, root: Option<Uuid>) -> Result<Vec<Entry>> {
-    let rows = tx.query_typed(CURRENT, &[(&student, Type::UUID), (&root, Type::UUID)]).await?;
+async fn current(tx: &impl GenericClient, students: &[Uuid], root: Option<Uuid>) -> Result<Vec<(Uuid, Entry)>> {
+    let rows = tx.query_typed(CURRENT, &[(&students, Type::UUID_ARRAY), (&root, Type::UUID)]).await?;
     rows.iter()
         .map(|r| {
             let lesson = Lesson {
@@ -84,31 +86,53 @@ async fn current(tx: &impl GenericClient, student: Uuid, root: Option<Uuid>) -> 
                 prompts: number(r.try_get(7)?),
                 target: number(r.try_get(8)?),
             };
-            Ok(Entry { root_id: r.try_get(0)?, lesson, corrected: r.try_get(9)?, done: number(r.try_get(10)?) })
+            let entry = Entry { root_id: r.try_get(0)?, lesson, corrected: r.try_get(9)?, done: number(r.try_get(10)?) };
+            Ok((r.try_get(11)?, entry))
         })
         .collect()
 }
 
-/// Every current lesson of the pupil, newest first. One query: the list and the month's results both
-/// come from it.
+/// Every current lesson of the pupil, newest first. One query: the list and the results both come from
+/// it.
 pub async fn lessons(tx: &impl GenericClient, student: Uuid) -> Result<Vec<Entry>> {
-    current(tx, student, None).await
+    Ok(current(tx, &[student], None).await?.into_iter().map(|(_, e)| e).collect())
 }
 
-/// The days of `[from, to)` the pupil missed, oldest first, with whether each is excused (FR-011): a day
-/// counts when every mark recorded that day is absent or excused, and is excused if any of them is. Only
-/// registers families can see (004 FR-022) count; cancelled sessions and unsubmitted registers are not in
-/// the view.
-pub async fn absences(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<Vec<(NaiveDate, bool)>> {
+/// The same for several pupils at once (the roster, one query), each with its pupil.
+pub async fn lessons_of(tx: &impl GenericClient, students: &[Uuid]) -> Result<Vec<(Uuid, Entry)>> {
+    current(tx, students, None).await
+}
+
+/// The days of `[from, to)` each pupil missed, oldest first, with whether each is excused (FR-011,
+/// `domain::progress::missed_day`). The rule is asked of every submitted mark of a day, and the day counts
+/// only once families can see all of them (004 FR-022). Cancelled sessions and unsubmitted registers are
+/// not in the view.
+pub async fn absences_of(tx: &impl GenericClient, students: &[Uuid], from: NaiveDate, to: NaiveDate) -> Result<Vec<(Uuid, NaiveDate, bool)>> {
     let rows = tx
         .query_typed(
-            "SELECT register_date, bool_or(effective_mark = 'excused') FROM student_attendance_effective \
-              WHERE student_id = $1 AND register_date >= $2 AND register_date < $3 AND released_at IS NOT NULL \
-              GROUP BY register_date HAVING bool_and(effective_mark IN ('absent', 'excused')) ORDER BY register_date",
-            &[(&student, Type::UUID), (&from, Type::DATE), (&to, Type::DATE)],
+            // Only days with an absence at all can count; the rule itself is applied below.
+            "SELECT student_id, register_date, array_agg(effective_mark::text) FROM student_attendance_effective \
+              WHERE student_id = ANY($1) AND register_date >= $2 AND register_date < $3 \
+              GROUP BY student_id, register_date \
+             HAVING bool_or(effective_mark IN ('absent', 'excused')) AND bool_and(released_at IS NOT NULL) \
+              ORDER BY register_date",
+            &[(&students, Type::UUID_ARRAY), (&from, Type::DATE), (&to, Type::DATE)],
         )
         .await?;
-    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).collect()
+    let mut days = Vec::new();
+    for r in &rows {
+        let marks: Vec<String> = r.try_get(2)?;
+        let marks: Vec<Mark> = marks.iter().filter_map(|m| Mark::ALL.into_iter().find(|k| k.as_str() == m)).collect();
+        if let Some(excused) = missed_day(&marks) {
+            days.push((r.try_get(0)?, r.try_get(1)?, excused));
+        }
+    }
+    Ok(days)
+}
+
+/// One pupil's missed days.
+pub async fn absences(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<Vec<(NaiveDate, bool)>> {
+    Ok(absences_of(tx, &[student], from, to).await?.into_iter().map(|(_, day, excused)| (day, excused)).collect())
 }
 
 /// The same days counted, as `(excused, unexcused)`.
@@ -124,7 +148,7 @@ async fn locked(req: &Request<'_>, student: Uuid, root: Uuid) -> std::result::Re
     req.tx
         .query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6290))", &[(&root, Type::UUID)])
         .await?;
-    current(&req.tx, student, Some(root)).await?.pop().ok_or(Refusal::NotFound)
+    current(&req.tx, &[student], Some(root)).await?.pop().map(|(_, e)| e).ok_or(Refusal::NotFound)
 }
 
 /// Inserts one version of a lesson, unless the pupil missed `taught_on`: every mark recorded that day is
