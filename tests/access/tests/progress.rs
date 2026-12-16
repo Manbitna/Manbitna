@@ -336,3 +336,60 @@ async fn a_group_roster_stays_within_five_round_trips() {
     assert!(pupils.len() > 1, "a roster of one proves nothing");
     assert!(trips > 0 && trips <= 5, "roster round trips {trips} out of (0, 5]");
 }
+
+/// 029 FR-026 and FR-027: exercises and hand-ins are append-only, reversal and withdrawal are audited,
+/// only pupils of the group on the due date have the exercise, and nothing leaves the school.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn homework_is_append_only_audited_and_kept_in_its_group_and_school() {
+    let Some(db) = TestDb::start().await else { return };
+    let group = gid::SIDR_SECOND_B;
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let today = teacher.actor.school.today;
+    let (_, pupils) = progress::group_roster(&teacher.tx, group, today).await.unwrap().unwrap();
+    let pupil = pupils[0].student_id;
+    let exercise = new_id();
+    progress::create(&teacher, exercise, group, "تمرين", "الرياضيات", today).await.unwrap();
+    let of = |rows: Vec<progress::Homework>| rows.iter().map(|h| h.received).collect::<Vec<_>>();
+    let span = (today, today + chrono::Duration::days(1));
+    assert_eq!(of(progress::homework_of(&teacher.tx, &[pupil], span.0, span.1).await.unwrap()), [false]);
+
+    assert!(progress::hand_in(&teacher, new_id(), group, exercise, pupil, None).await.unwrap());
+    assert!(!progress::hand_in(&teacher, new_id(), group, exercise, pupil, None).await.unwrap(), "the same again adds nothing");
+    assert!(!progress::hand_in(&teacher, new_id(), group, exercise, new_id(), None).await.unwrap(), "no pupil of the group");
+    assert!(!progress::hand_in(&teacher, new_id(), new_id(), exercise, pupil, None).await.unwrap(), "no exercise of that group");
+    assert_eq!(progress::received(&teacher.tx, exercise).await.unwrap(), [pupil]);
+    assert!(progress::hand_in(&teacher, new_id(), group, exercise, pupil, Some("خطأ")).await.unwrap());
+    assert_eq!(progress::received(&teacher.tx, exercise).await.unwrap(), Vec::<Uuid>::new());
+    teacher.commit().await.unwrap();
+
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert!(progress::exercises(&nour.tx, group).await.unwrap().is_empty());
+    assert!(progress::homework_of(&nour.tx, &[pupil], span.0, span.1).await.unwrap().is_empty());
+    assert!(!progress::hand_in(&nour, new_id(), group, exercise, pupil, None).await.unwrap());
+    drop(nour);
+
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    assert!(progress::withdraw(&teacher, new_id(), group, exercise, "مكرّر").await.unwrap());
+    assert!(!progress::withdraw(&teacher, new_id(), group, exercise, "مكرّر").await.unwrap());
+    assert!(progress::exercises(&teacher.tx, group).await.unwrap().is_empty());
+    assert!(progress::homework_of(&teacher.tx, &[pupil], span.0, span.1).await.unwrap().is_empty());
+    assert!(!progress::hand_in(&teacher, new_id(), group, exercise, pupil, None).await.unwrap(), "withdrawn");
+    teacher.commit().await.unwrap();
+
+    let audited: i64 = db
+        .owner
+        .query_one("SELECT count(*) FROM audit_events WHERE action IN ('progress_exercise.withdrawn', 'progress_handin.reversed')", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(audited, 2);
+    for statement in ["UPDATE progress_exercises SET title = 'x'", "DELETE FROM progress_exercises", "UPDATE progress_handins SET received = true", "DELETE FROM progress_handins"] {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+        let error = request.tx.batch_execute(statement).await.expect_err(statement);
+        assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
+    }
+}

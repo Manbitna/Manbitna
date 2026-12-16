@@ -302,6 +302,7 @@ pub struct Rows {
     pub progress: Vec<progress::Lesson>,
     pub progress_settings: Vec<progress::Setting>,
     pub progress_report: progress::Report,
+    pub progress_homework: Vec<progress::Exercise>,
     /// (key, membership id, sort).
     pub personas: Vec<(&'static str, Uuid, i16)>,
     /// A pending invitation: (id, membership, email, token).
@@ -359,6 +360,7 @@ pub fn build() -> Rows {
     rows.progress = progress::build(&rows, &mut ids);
     rows.progress_settings = progress::settings(&rows, &mut ids);
     rows.progress_report = progress::report(&rows, &mut ids);
+    rows.progress_homework = progress::homework(&rows, &mut ids);
     rows
 }
 

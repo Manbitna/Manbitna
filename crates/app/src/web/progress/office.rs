@@ -41,7 +41,7 @@ pub(super) fn routes() -> Router<Config> {
 }
 
 /// The roster filters.
-const FILTERS: [&str; 3] = ["all", "incomplete", "absent"];
+const FILTERS: [&str; 4] = ["all", "incomplete", "homework", "absent"];
 /// Unexcused and excused days from which a pupil counts as repeatedly absent.
 const REPEATED_ABSENCE: u32 = 2;
 
@@ -55,6 +55,7 @@ struct RosterPage {
     title: String,
     actions: Vec<HeaderAction>,
     back_href: String,
+    exercises_href: String,
     period: Nav,
     filters: Vec<Tab>,
     columns: Vec<Column>,
@@ -95,6 +96,9 @@ async fn roster(
         days.entry(*student).or_default().push((*day, *excused));
     }
 
+    let owing: std::collections::HashSet<Uuid> =
+        records.homework.iter().filter(|h| domain::progress::outstanding(h.due_on, today, h.received)).map(|h| h.student).collect();
+
     let asked = query.get("filter").and_then(|f| FILTERS.into_iter().find(|k| k == f)).unwrap_or(FILTERS[0]);
     let path = school_path(&actor.school.slug, format_args!("/{}/groups/{group}/progress", actor.role.as_str()));
     let kept = periods.query();
@@ -109,6 +113,7 @@ async fn roster(
             );
             let shown = match asked {
                 "incomplete" => results.totals.credited < results.totals.assigned,
+                "homework" => owing.contains(&p.student_id),
                 "absent" => results.unexcused + results.excused >= REPEATED_ABSENCE,
                 _ => true,
             };
@@ -138,6 +143,7 @@ async fn roster(
         shell,
         title,
         actions: Vec::new(),
+        exercises_href: school_path(&actor.school.slug, format_args!("/{}/groups/{group}/exercises", actor.role.as_str())),
         back_href: match actor.role {
             Role::Teacher => school_path(&actor.school.slug, format_args!("/{}/groups/{group}", actor.role.as_str())),
             _ => school_path(&actor.school.slug, format_args!("/{}/office/groups/{group}", actor.role.as_str())),

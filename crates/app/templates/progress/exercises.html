@@ -1,0 +1,71 @@
+{% extends "layouts/app.html" %}
+{# A group's exercises and who handed each in (029 FR-026, FR-027). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% import "components/date.html" as dates %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% if can_record %}<script src="/js/date-picker.js" defer></script>{% endif %}{% endblock %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(e) = selected %}
+<section class="stack" aria-labelledby="exercise-h">
+  <h2 class="t-heading" id="exercise-h" dir="auto">{{ e.title }}</h2>
+  <p class="t-small"><bdi>{{ e.subject }}</bdi> · {{ tr.t("progress-due") }}: {{ e.due }}</p>
+  <h3 class="t-heading">{{ tr.t("progress-not-handed-in") }}</h3>
+  {% if e.missing.is_empty() %}
+  {{ fb::empty(tr.t("progress-all-handed-in")) }}
+  {% elif can_record %}
+  <form method="post" action="{{ e.handins_action }}" class="stack">
+    {% for p in e.missing %}
+    <label class="check"><input class="check-input" type="checkbox" name="student" value="{{ p.id }}"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label"><bdi>{{ p.name }}</bdi></span></label>
+    {% endfor %}
+    <div>{% call actions::button(tr.t("progress-record-handins"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+  {% else %}
+  <ul>{% for p in e.missing %}<li><bdi>{{ p.name }}</bdi></li>{% endfor %}</ul>
+  {% endif %}
+  <h3 class="t-heading">{{ tr.t("progress-handed-in") }}</h3>
+  {% if e.received.is_empty() %}
+  {{ fb::empty(tr.t("progress-none-handed-in")) }}
+  {% else %}
+  <ul class="stack">
+    {% for p in e.received %}
+    <li><bdi>{{ p.name }}</bdi>
+      {% if can_record %}
+      {{ fb::dialog_open("undo-" ~ p.id, tr.t("progress-undo-handin"), "secondary") }}
+      {{ fb::dialog("undo-" ~ p.id, tr.t("progress-undo-handin"), p.name, tr.t("progress-undo-handin"), tr.t("action-cancel"), e.handins_action ~ "/" ~ p.id ~ "/undo", true, tr.t("progress-reason"), "", true) }}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if can_record %}
+  <div>{{ fb::dialog_open("withdraw-exercise", tr.t("progress-withdraw"), "secondary") }}</div>
+  {{ fb::dialog("withdraw-exercise", tr.t("progress-withdraw"), tr.t("progress-withdraw-effect"), tr.t("progress-withdraw"), tr.t("action-cancel"), e.withdraw_action, true, tr.t("progress-reason"), "", true) }}
+  {% endif %}
+</section>
+{% else %}
+<section class="stack" aria-labelledby="exercises-h">
+  <h2 class="t-heading" id="exercises-h">{{ tr.t("progress-exercises") }}</h2>
+  {% if can_record %}<div>{{ fb::dialog_open("add-exercise", tr.t("progress-exercise-add"), "primary") }}</div>{% endif %}
+  {% if rows.is_empty() %}
+    {{ fb::empty(tr.t("progress-exercises-empty")) }}
+  {% else %}
+    {{ content::table(tr.t("progress-exercises"), columns, rows, "", true) }}
+  {% endif %}
+</section>
+{% if can_record %}
+{% call fb::sheet("add-exercise", tr.t("progress-exercise-add"), tr.t("action-close"), "action", open, page_href) %}
+  <form method="post" action="{{ page_href }}" class="stack" novalidate>
+    {% call inputs::field("title", tr.t("progress-exercise"), "text", typed.title, "", title_error, true) %}{% endcall %}
+    {% call inputs::field("subject", tr.t("progress-subject"), "text", typed.subject, "", subject_error, true) %}{% endcall %}
+    {% call dates::date("due", tr.t("progress-due"), date_cfg, typed.due, false, "", "", due_error, true) %}{% endcall %}
+    <div class="sheet-actions">{% call actions::button(tr.t("progress-save"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+{% endcall %}
+{% endif %}
+{% endif %}
+{% endblock %}

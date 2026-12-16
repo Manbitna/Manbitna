@@ -6,6 +6,7 @@
 {% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% endblock %}
 {% block page %}
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+<p><a class="link" href="{{ exercises_href }}">{{ tr.t("progress-exercises") }}</a></p>
 {% include "progress/_period.html" %}
 {{ nav::tabs(tr.t("progress-filter-label"), filters) }}
 <section class="stack" aria-labelledby="roster-h">

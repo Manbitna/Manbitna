@@ -89,12 +89,14 @@ pub const TIMETABLE_TABLES: [(&str, &str); 5] = [
 ];
 
 /// Feature 029's tenant data. The progress suite supplies its own rows.
-pub const PROGRESS_TABLES: [(&str, &str); 5] = [
+pub const PROGRESS_TABLES: [(&str, &str); 7] = [
     ("progress_lessons", "school_id"),
     ("progress_practice", "school_id"),
     ("progress_preferences", "school_id"),
     ("progress_settings", "school_id"),
     ("progress_notes", "school_id"),
+    ("progress_exercises", "school_id"),
+    ("progress_handins", "school_id"),
 ];
 
 /// Feature 024's tenant data. The photo suite supplies its own revisions.

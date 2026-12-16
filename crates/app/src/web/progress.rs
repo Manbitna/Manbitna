@@ -4,6 +4,7 @@
 //! reach a child through `…/family/progress/{student}`, everyone else through
 //! `…/students/{student}/progress`. Forms work without JavaScript.
 
+mod homework;
 mod maps;
 mod office;
 mod periods;
@@ -54,6 +55,7 @@ pub fn routes() -> Router<Config> {
         .route("/s/{slug}/{role}/family/progress/{student_id}/absences", get(family_absences))
         .merge(maps::routes())
         .merge(office::routes())
+        .merge(homework::routes())
 }
 
 /// The four destinations of a pupil's progress (FR-014). `map` builds the address of a map, so the maps
@@ -360,6 +362,9 @@ struct ReportPage {
     errors: Messages,
     open: bool,
     tabs: Vec<Tab>,
+    /// One line per subject of the period's homework, and what is still owed (029 FR-002).
+    subjects: Vec<String>,
+    owed: Vec<String>,
     unit_label: String,
     /// The passage of the open form, when it was picked rather than typed.
     picked: String,
@@ -406,6 +411,7 @@ async fn respond(
     // A note is written for the term that is running.
     let can_write_note = can_record && periods.term_today().is_some();
 
+    let (subjects, owed) = homework_lines(tr, &fmt, records.homework.iter().filter(|h| shown.contains(h.due_on)), today);
     let page_href = href(&actor.school.slug, actor.role, subject.id);
     // shortcut: the newest 100 of the period are listed; page them when a school records more.
     let rows = entries
@@ -486,6 +492,8 @@ async fn respond(
         unit_label: tr.t_args("progress-unit-current", &Args::new().str("unit", maps::unit_name(tr, &fmt, preference))),
         picked: picked_passage,
         notice: notice.map(|key| tr.t(key)),
+        subjects,
+        owed,
         stats,
         columns: ["progress-passage", "progress-date", "progress-kind", "progress-mark-short", "progress-slips", "progress-repetition"]
             .map(|k| Column { label: tr.t(k), ..Column::default() })
@@ -505,6 +513,33 @@ async fn respond(
         open,
     };
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
+}
+
+/// «subject: handed in N of M» per subject, and one line per outstanding exercise (FR-027).
+fn homework_lines<'a>(
+    tr: Translator,
+    fmt: &SchoolFormat,
+    homework: impl Iterator<Item = &'a progress::Homework>,
+    today: NaiveDate,
+) -> (Vec<String>, Vec<String>) {
+    let digits = |n: u32| fmt.digits(&n.to_string());
+    let mut counts: BTreeMap<&str, (u32, u32)> = BTreeMap::new();
+    let mut owed = Vec::new();
+    for h in homework {
+        let count = counts.entry(&h.subject).or_default();
+        count.1 += 1;
+        count.0 += u32::from(h.received);
+        if rules::outstanding(h.due_on, today, h.received) {
+            owed.push(format!("{} · {} · {}", h.title, h.subject, fmt.date(h.due_on)));
+        }
+    }
+    let subjects = counts
+        .into_iter()
+        .map(|(name, (done, all))| {
+            tr.t_args("progress-subject-count", &Args::new().str("subject", name.to_string()).str("done", digits(done)).str("all", digits(all)))
+        })
+        .collect();
+    (subjects, owed)
 }
 
 async fn show(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: bool) -> Result<Response, Problem> {

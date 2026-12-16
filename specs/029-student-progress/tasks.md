@@ -30,8 +30,8 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 
 ## Slice 4 · Homework (US2)
 
-- [ ] T038 Migration `0078_progress_homework.sql`: `progress_exercises`, `progress_handins`; domain outstanding rule; data layer, audit, demo data, access tests (FR-026, FR-027).
-- [ ] T039 Web: teacher creates and withdraws exercises and records hand-ins; outstanding list and subject counts on the report; roster filter (FR-002, FR-026, FR-027).
+- [x] T038 Migration `0078_progress_homework.sql`: `progress_exercises`, `progress_handins`; domain outstanding rule; data layer, audit, demo data, access tests (FR-026, FR-027).
+- [x] T039 Web: teacher creates and withdraws exercises and records hand-ins; outstanding list and subject counts on the report; roster filter (FR-002, FR-026, FR-027).
 
 ## Slice 5 · Goals and recognition (US4)
 

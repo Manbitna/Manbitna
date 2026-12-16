@@ -82,6 +82,46 @@ pub fn report(r: &Rows, ids: &mut Ids) -> Report {
     Report { deduction: Some((ids.id(), 2)), notes }
 }
 
+/// An exercise of a group, due `days_before` the anchor week's first day, and who handed it in.
+pub struct Exercise {
+    pub id: Uuid,
+    pub group: Uuid,
+    pub title: &'static str,
+    pub subject: &'static str,
+    pub days_before: i64,
+    /// `(row id, pupil, days before)` each handed it in.
+    pub handins: Vec<(Uuid, Uuid, i64)>,
+    pub actor: Uuid,
+}
+
+/// Three exercises for the group of the guardian persona's first child: handed in on time, handed in
+/// late, and one the persona's child still owes.
+pub fn homework(r: &Rows, ids: &mut Ids) -> Vec<Exercise> {
+    let Some(&child) = r.guardian_persona.as_ref().and_then(|g| g.1.first()) else { return Vec::new() };
+    let Some(group) = r.enrolments.iter().find(|e| e.student == child && e.ends_on.is_none()).map(|e| e.group) else {
+        return Vec::new();
+    };
+    let Some(actor) = teacher_of(r, child) else { return Vec::new() };
+    let mates: Vec<Uuid> = r.enrolments.iter().filter(|e| e.group == group && e.ends_on.is_none() && e.student != child).map(|e| e.student).take(6).collect();
+    // (title, subject, due, days before of each hand-in, whether the persona's child handed it in)
+    [
+        ("تمارين الجمع والطرح", "الرياضيات", 12, 13, true),
+        ("إعراب الجملة الاسمية", "اللغة العربية", 7, 5, true),
+        ("تلخيص قصة قصيرة", "اللغة العربية", 2, 2, false),
+    ]
+    .into_iter()
+    .map(|(title, subject, days_before, handed, own)| Exercise {
+        id: ids.id(),
+        group,
+        title,
+        subject,
+        days_before,
+        handins: own.then_some(child).into_iter().chain(mates.iter().copied()).map(|s| (ids.id(), s, handed)).collect(),
+        actor,
+    })
+    .collect()
+}
+
 /// Whether every mark recorded for the pupil that day is an absence (spec: no recitation then).
 fn missed(r: &Rows, student: Uuid, days_before: i64) -> bool {
     let date = ANCHOR - chrono::Duration::days(days_before);
@@ -188,6 +228,23 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             &[&SCHOOL, &id, &points, &r.director, &ts(ANCHOR - chrono::Duration::days(60), "10:00:00")],
         )
         .await?;
+    }
+    for e in &r.progress_homework {
+        let due = ANCHOR - chrono::Duration::days(e.days_before);
+        tx.execute(
+            "INSERT INTO public.progress_exercises (school_id, id, root_id, group_id, title, subject, due_on, actor_membership_id, recorded_at) \
+             VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8::text::timestamptz)",
+            &[&SCHOOL, &e.id, &e.group, &e.title, &e.subject, &due, &e.actor, &ts(due - chrono::Duration::days(5), "10:00:00")],
+        )
+        .await?;
+        for (id, student, days_before) in &e.handins {
+            tx.execute(
+                "INSERT INTO public.progress_handins (school_id, id, exercise_root_id, student_id, received, actor_membership_id, recorded_at) \
+                 VALUES ($1, $2, $3, $4, true, $5, $6::text::timestamptz)",
+                &[&SCHOOL, id, &e.id, student, &e.actor, &ts(ANCHOR - chrono::Duration::days(*days_before), "11:00:00")],
+            )
+            .await?;
+        }
     }
     for n in &r.progress_report.notes {
         tx.execute(

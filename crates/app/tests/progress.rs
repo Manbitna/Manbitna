@@ -414,3 +414,41 @@ async fn periods_the_note_the_roster_the_printout_and_the_deduction() {
     assert_eq!(site.form("/s/sidr/teacher/office/progress-settings", &teacher, &[("deduction", "0")]).await.status, StatusCode::FORBIDDEN);
     assert!(site.get("/s/sidr/director/admin/attendance-settings", &director).await.body.contains(settings));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn homework_is_set_and_ticked_by_the_teacher_and_shown_to_the_family() {
+    let Some(site) = site().await else { return };
+    let teacher = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    let outsider = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let group = access_tests::seed::scheduling::groups::ids::SIDR_SECOND_B;
+    let list = format!("/s/sidr/teacher/groups/{group}/exercises");
+    let office = format!("/s/sidr/director/groups/{group}/exercises");
+    let today: String = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date::text", &[]).await.unwrap().get(0);
+
+    let fields = [("title", "تمرين الكسور"), ("subject", "الرياضيات"), ("due", today.as_str())];
+    assert_eq!(site.form(&list, &director, &fields).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.form(&list, &outsider, &fields).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.form(&list, &teacher, &[("title", ""), ("subject", "x"), ("due", "junk")]).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(site.form(&list, &teacher, &fields).await.status, StatusCode::SEE_OTHER);
+    assert!(site.get(&list, &teacher).await.body.contains("تمرين الكسور"));
+    assert!(site.get(&office, &director).await.body.contains("تمرين الكسور"));
+    assert_eq!(site.get(&list, &outsider).await.status, StatusCode::FORBIDDEN);
+
+    let exercise: Uuid = site.db.owner.query_one("SELECT root_id FROM progress_exercises", &[]).await.unwrap().get(0);
+    let detail = format!("{list}?exercise={exercise}");
+    assert!(site.get(&detail, &teacher).await.body.contains(&format!("value=\"{PUPIL}\"")));
+    let pupil = PUPIL.to_string();
+    let handins = format!("{list}/{exercise}/handins");
+    assert_eq!(site.form(&handins, &teacher, &[("student", &pupil)]).await.status, StatusCode::SEE_OTHER);
+    assert!(!site.get(&detail, &teacher).await.body.contains(&format!("value=\"{PUPIL}\"")));
+    let family = site.get(&format!("/s/sidr/guardian/family/progress/{PUPIL}"), &guardian).await;
+    assert!(family.body.contains("الرياضيات"), "{}", family.body);
+    let undo = format!("{handins}/{pupil}/undo");
+    assert_eq!(site.form(&undo, &teacher, &[("reason", "خطأ في التسجيل")]).await.status, StatusCode::SEE_OTHER);
+    assert_eq!(site.form(&format!("{list}/{exercise}/withdraw"), &teacher, &[("reason", "مكرّر")]).await.status, StatusCode::SEE_OTHER);
+    assert!(!site.get(&list, &teacher).await.body.contains("تمرين الكسور"));
+    let filtered = site.get(&format!("/s/sidr/teacher/groups/{group}/progress?filter=homework"), &teacher).await;
+    assert_eq!(filtered.status, StatusCode::OK);
+}

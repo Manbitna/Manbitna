@@ -51,6 +51,15 @@
   {{ content::stat_row(previous_stats) }}
 </section>
 {% endif %}
+<section class="stack" aria-labelledby="homework-h">
+  <h2 class="t-heading" id="homework-h">{{ tr.t("progress-homework") }}</h2>
+  {% if subjects.is_empty() %}
+    {{ fb::empty(tr.t("progress-homework-empty")) }}
+  {% else %}
+    <ul>{% for line in subjects %}<li dir="auto">{{ line }}</li>{% endfor %}</ul>
+    {% if !owed.is_empty() %}<h3 class="t-heading">{{ tr.t("progress-outstanding") }}</h3><ul>{% for line in owed %}<li dir="auto">{{ line }}</li>{% endfor %}</ul>{% endif %}
+  {% endif %}
+</section>
 <section class="stack" aria-labelledby="note-h">
   <h2 class="t-heading" id="note-h">{{ tr.t("progress-note") }}</h2>
   {% if let Some(n) = note %}

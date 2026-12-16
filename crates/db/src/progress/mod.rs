@@ -2,8 +2,10 @@
 //! deleted: a correction is a new row and the newest one wins. Every write runs in the request's
 //! transaction; corrections audit in it (FR-025). The caller has already asked the policy.
 
+mod homework;
 mod report;
 
+pub use homework::*;
 pub use report::*;
 
 use chrono::NaiveDate;
@@ -28,6 +30,10 @@ pub mod actions {
     pub const PRACTICE_REVERSED: &str = "progress_practice.reversed";
     pub const UNIT_CHANGED: &str = "progress_unit.changed";
     pub const SETTINGS_CHANGED: &str = "progress_settings.changed";
+    /// Needs a reason.
+    pub const EXERCISE_WITHDRAWN: &str = "progress_exercise.withdrawn";
+    /// Needs a reason.
+    pub const HANDIN_REVERSED: &str = "progress_handin.reversed";
 }
 
 /// The current version of one lesson.

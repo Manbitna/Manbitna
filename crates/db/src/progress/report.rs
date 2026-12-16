@@ -8,7 +8,7 @@ use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
-use super::{Entry, absences_of, actions, lessons_of, number};
+use super::{Entry, Homework, absences_of, actions, homework_of, lessons_of, number};
 use crate::Result;
 use crate::audit::{AuditEvent, audit};
 use crate::context::Request;
@@ -83,12 +83,16 @@ pub async fn write_note(req: &Request<'_>, id: Uuid, student: Uuid, term: Uuid, 
     Ok(())
 }
 
-/// What a report or the roster computes its results from: the pupils' lessons, their missed days of
-/// `[from, to)` and the school's deduction, sent together in one round trip.
+/// What a report or the roster computes its results from: the pupils' lessons, their missed days and
+/// homework of `[from, to)` and the school's deduction, sent together in one round trip.
 pub async fn results_of(tx: &impl GenericClient, students: &[Uuid], from: NaiveDate, to: NaiveDate) -> Result<Records> {
-    let (lessons, days, deduction) =
-        tokio::try_join!(lessons_of(tx, students), absences_of(tx, students, from, to), deduction(tx))?;
-    Ok(Records { lessons, days, deduction })
+    let (lessons, days, homework, deduction) = tokio::try_join!(
+        lessons_of(tx, students),
+        absences_of(tx, students, from, to),
+        homework_of(tx, students, from, to),
+        deduction(tx)
+    )?;
+    Ok(Records { lessons, days, homework, deduction })
 }
 
 pub struct Records {
@@ -96,6 +100,7 @@ pub struct Records {
     pub lessons: Vec<(Uuid, Entry)>,
     /// `(pupil, day, excused)`.
     pub days: Vec<(Uuid, NaiveDate, bool)>,
+    pub homework: Vec<Homework>,
     /// Points per unexcused day.
     pub deduction: u32,
 }

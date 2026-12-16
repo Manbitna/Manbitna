@@ -777,6 +777,11 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             _ => Deny(DenyReason::RoleNotAllowed),
         },
 
+        (RecordProgress, Resource::Group { group_id, .. }) => match role {
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherTeachesGroup { person_id: m.person_id, group_id: *group_id }),
+            _ => Deny(DenyReason::RoleNotAllowed),
+        },
+
         (SetLearningUnit, Resource::Student { student_id, .. }) => match role {
             Role::Director | Role::Administrator => Allow,
             Role::Teacher => teaches(m, *student_id),
@@ -908,6 +913,7 @@ mod tests {
             // A group's roster: the office, or a teaching assignment; nothing else reaches it.
             let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
             assert_eq!(on(&group, Action::ViewProgress), office, "{role:?}");
+            assert!(!on(&group, Action::RecordProgress), "{role:?}");
         }
         let elsewhere = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };
         assert!(!block_on(can_with(&with_defaults(Role::Director), Action::ViewProgress, &elsewhere, &all, today())).is_allowed());

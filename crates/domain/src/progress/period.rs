@@ -9,6 +9,11 @@ use crate::attendance::Mark;
 pub const DEFAULT_DEDUCTION: u32 = 1;
 pub const MAX_DEDUCTION: u32 = 20;
 
+/// An exercise is outstanding once its due date has passed with no hand-in (FR-027).
+pub fn outstanding(due_on: NaiveDate, today: NaiveDate, received: bool) -> bool {
+    !received && due_on < today
+}
+
 /// The kind of period a report covers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PeriodKind {
@@ -134,5 +139,13 @@ mod tests {
         assert_eq!(deduction(3, DEFAULT_DEDUCTION), 3);
         assert_eq!(deduction(2, 3), 6);
         assert_eq!(deduction(5, 0), 0);
+    }
+
+    #[test]
+    fn outstanding_only_after_the_due_day_and_without_a_hand_in() {
+        let day = |d| NaiveDate::from_ymd_opt(2026, 12, d).unwrap();
+        assert!(outstanding(day(15), day(16), false));
+        assert!(!outstanding(day(16), day(16), false));
+        assert!(!outstanding(day(15), day(16), true));
     }
 }
