@@ -76,7 +76,8 @@ pub(super) async fn load(
 
 /// What the report page shows of them.
 pub(super) struct Section {
-    pub lines: Vec<String>,
+    /// `(done, target)` of each line, for its bar.
+    pub bars: Vec<(String, u32, u32)>,
     /// `(name, certificate address)`.
     pub awards: Vec<(String, String)>,
     pub can_set: bool,
@@ -96,9 +97,10 @@ pub(super) fn section(tr: Translator, fmt: &SchoolFormat, earned: &Earned, perio
     let kept = periods.query();
     let query = if kept.is_empty() { String::new() } else { format!("?{kept}") };
     Section {
-        lines: [line("progress-goal-new", earned.done.0, earned.goals.new), line("progress-goal-revision", earned.done.1, earned.goals.revision)]
+        bars: [("progress-goal-new", earned.done.0, earned.goals.new), ("progress-goal-revision", earned.done.1, earned.goals.revision)]
             .into_iter()
-            .flatten()
+            .filter(|(_, _, target)| *target > 0)
+            .filter_map(|(key, done, target)| line(key, done, target).map(|text| (text, done, target)))
             .collect(),
         awards: earned.awards.iter().map(|a| (tr.t(&format!("progress-award-{}", a.as_str())), format!("{page_href}/certificates/{}{query}", a.as_str()))).collect(),
         can_set,

@@ -8,10 +8,11 @@
 {% import "components/date.html" as dates %}
 {% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% if can_record %}<script src="/js/date-picker.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
+<div class="progress-page stack">
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(e) = selected %}
-<section class="stack" aria-labelledby="exercise-h">
+<section class="progress-card stack" aria-labelledby="exercise-h">
   <h2 class="t-heading" id="exercise-h" dir="auto">{{ e.title }}</h2>
   <p class="t-small"><bdi>{{ e.subject }}</bdi> · {{ tr.t("progress-due") }}: {{ e.due }}</p>
   <h3 class="t-heading">{{ tr.t("progress-not-handed-in") }}</h3>
@@ -48,7 +49,7 @@
   {% endif %}
 </section>
 {% else %}
-<section class="stack" aria-labelledby="exercises-h">
+<section class="progress-card stack" aria-labelledby="exercises-h">
   <h2 class="t-heading" id="exercises-h">{{ tr.t("progress-exercises") }}</h2>
   {% if can_record %}<div>{{ fb::dialog_open("add-exercise", tr.t("progress-exercise-add"), "primary") }}</div>{% endif %}
   {% if rows.is_empty() %}
@@ -68,4 +69,5 @@
 {% endcall %}
 {% endif %}
 {% endif %}
+</div>
 {% endblock %}

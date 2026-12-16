@@ -2,19 +2,31 @@
 {# A group's three results for a period, filterable (029 FR-004, FR-010). No ranking: by name. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
-{% import "components/content.html" as content %}
-{% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% endblock %}
+{% import "components/actions.html" as actions %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css"><link rel="stylesheet" href="/css/progress-art.css">{% endblock %}
 {% block page %}
+<div class="progress-page stack">
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
-<p><a class="link" href="{{ exercises_href }}">{{ tr.t("progress-exercises") }}</a></p>
-{% include "progress/_period.html" %}
+<div class="progress-controls">
+  {{ nav::tabs(tr.t("progress-period-label"), period.tabs) }}
+  <a class="btn" data-variant="secondary" href="{{ exercises_href }}">{{ tr.t("progress-exercises") }}</a>
+</div>
+{% include "progress/_stepper.html" %}
 {{ nav::tabs(tr.t("progress-filter-label"), filters) }}
-<section class="stack" aria-labelledby="roster-h">
-  <h2 class="t-heading" id="roster-h">{% if period.label.is_empty() %}{{ tr.t("progress-no-period") }}{% else %}{{ period.label }}{% endif %}</h2>
-  {% if rows.is_empty() %}
+<section class="progress-card" aria-labelledby="roster-h">
+  <h2 class="t-heading" id="roster-h">{{ title }}</h2>
+  {% if pupils.is_empty() %}
     {{ fb::empty(tr.t("progress-roster-empty")) }}
   {% else %}
-    {{ content::table(tr.t("progress-open"), columns, rows, "", true) }}
+  <ul class="progress-roster">
+    {% for p in pupils %}<li>
+      <span class="progress-avatar" aria-hidden="true">{{ p.initial }}</span>
+      <b dir="auto">{{ p.name }}</b>
+      <dl>{% for r in p.results %}<div><dt>{{ r.0 }}</dt><dd><bdi>{{ r.1 }}</bdi></dd></div>{% endfor %}</dl>
+      <a class="btn" data-variant="secondary" href="{{ p.href }}" aria-label="{{ tr.t("progress-open-report") }} · {{ p.name }}">{{ tr.t("progress-open-report") }}</a>
+    </li>{% endfor %}
+  </ul>
   {% endif %}
 </section>
+</div>
 {% endblock %}

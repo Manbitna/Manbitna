@@ -344,6 +344,12 @@ struct ReportPage {
     period: Nav,
     notice: Option<String>,
     stats: Vec<Stat>,
+    /// The three results with the page each one opens.
+    hero: Vec<(String, String, String)>,
+    /// `(label, this period, the one before)`.
+    compare: Vec<(String, String, String)>,
+    initial: String,
+    lessons_count: String,
     previous_label: String,
     previous_stats: Vec<Stat>,
     print_href: String,
@@ -425,7 +431,7 @@ async fn respond(
     let (subjects, owed) = homework_lines(tr, &fmt, records.homework.iter().filter(|h| shown.contains(h.due_on)), today);
     let page_href = href(&actor.school.slug, actor.role, subject.id);
     // shortcut: the newest 100 of the period are listed; page them when a school records more.
-    let rows = entries
+    let rows: Vec<TableRow> = entries
         .iter()
         .filter(|e| shown.contains(e.lesson.taught_on))
         .take(100)
@@ -479,14 +485,23 @@ async fn respond(
     if can_record {
         surahs.extend((1..=rules::SURAHS).zip(warsh::SURAH_NAMES).map(|(n, name)| Choice::new(n.to_string(), format!("{} · {name}", digits(n)))));
     }
+    let tabs = destinations(tr, &page_href, subject.attendance, "", &periods.query(), map_links(&page_href));
+    // The destinations after the report are, in order, those of the results.
+    let hero = stats.iter().zip(tabs.iter().skip(1)).map(|(s, t)| (s.label.clone(), s.value.clone(), t.href.clone())).collect();
+    let compare = stats.iter().zip(&previous_stats).map(|(s, p)| (s.label.clone(), s.value.clone(), p.value.clone())).collect();
+    let lessons_count = digits(u32::try_from(rows.len()).unwrap_or(0));
     let page = ReportPage {
+        hero,
+        compare,
+        lessons_count,
+        initial: subject.name.chars().next().map(String::from).unwrap_or_default(),
         layout,
         tr,
         shell,
         title: subject.name.clone(),
         actions: Vec::new(),
         back_href: if selected.is_some() { page_href.clone() } else { home_path(&actor.school.slug, actor.role) },
-        tabs: destinations(tr, &page_href, subject.attendance, "", &periods.query(), map_links(&page_href)),
+        tabs,
         period: Nav::new(&periods, tr, &page_href),
         previous_label,
         previous_stats,
@@ -599,7 +614,12 @@ async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, query: Ha
     let range = periods.range();
     let days = progress::absences(&req.tx, subject.id, range.from, range.to).await.map_err(|e| auth.internal(e))?;
     let base = href(&actor.school.slug, actor.role, subject.id);
+    let per_day = progress::results_of(&req.tx, &[subject.id], range.from, range.to).await.map_err(|e| auth.internal(e))?.deduction;
+    let results = Results::of(std::iter::empty(), days.iter().copied(), per_day, range);
+    let digits = |n: u32| fmt.digits(&n.to_string());
     let page = AbsencesPage {
+        counts: [("progress-excused", results.excused), ("progress-unexcused", results.unexcused), ("progress-deducted", results.deducted)]
+            .map(|(key, n)| (tr.t(key), digits(n))),
         layout,
         tr,
         shell,
@@ -631,6 +651,7 @@ struct AbsencesPage {
     tabs: Vec<Tab>,
     period: Nav,
     days: Vec<(String, String)>,
+    counts: [(String, String); 3],
 }
 
 async fn staff_absences(

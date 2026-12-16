@@ -27,7 +27,7 @@ use crate::layout::Layout;
 use crate::page::{Shell, display_name, home_path};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
-use crate::ui::{Cell, Column, HeaderAction, Tab, TableRow};
+use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::allow_action;
 use crate::web::students::common::chrome;
 use crate::web::{no_store, render, see_other};
@@ -58,8 +58,14 @@ struct RosterPage {
     exercises_href: String,
     period: Nav,
     filters: Vec<Tab>,
-    columns: Vec<Column>,
-    rows: Vec<TableRow>,
+    pupils: Vec<PupilRow>,
+}
+
+struct PupilRow {
+    name: String,
+    href: String,
+    initial: String,
+    results: [(String, String); 3],
 }
 
 async fn roster(
@@ -102,7 +108,7 @@ async fn roster(
     let asked = query.get("filter").and_then(|f| FILTERS.into_iter().find(|k| k == f)).unwrap_or(FILTERS[0]);
     let path = school_path(&actor.school.slug, format_args!("/{}/groups/{group}/progress", actor.role.as_str()));
     let kept = periods.query();
-    let rows = pupils
+    let rows: Vec<PupilRow> = pupils
         .iter()
         .filter_map(|p| {
             let results = Results::of(
@@ -119,14 +125,16 @@ async fn roster(
             };
             let report = href(&actor.school.slug, actor.role, p.student_id);
             let report = if kept.is_empty() { report } else { format!("{report}?{kept}") };
-            shown.then(|| TableRow {
-                cells: vec![
-                    Cell::link(p.name.clone(), report),
-                    Cell::plain(results.absence(tr, &fmt)),
-                    Cell::plain(results.mark(tr, &fmt)),
-                    Cell::plain(results.repetition(tr, &fmt)),
-                ],
-                ..TableRow::default()
+            shown.then(|| PupilRow {
+                initial: p.name.chars().next().map(String::from).unwrap_or_default(),
+                name: p.name.clone(),
+                href: report,
+                results: [
+                    ("progress-absence", results.absence(tr, &fmt)),
+                    ("progress-memorization", results.mark(tr, &fmt)),
+                    ("progress-repetition", results.repetition(tr, &fmt)),
+                ]
+                .map(|(key, value)| (tr.t(key), value)),
             })
         })
         .collect();
@@ -157,10 +165,7 @@ async fn roster(
                 badge: String::new(),
             })
             .to_vec(),
-        columns: ["progress-pupil", "progress-absence", "progress-memorization", "progress-repetition"]
-            .map(|k| Column { label: tr.t(k), ..Column::default() })
-            .to_vec(),
-        rows,
+        pupils: rows,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

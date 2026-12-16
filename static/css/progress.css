@@ -124,7 +124,7 @@
 @media (prefers-reduced-motion: no-preference) { .progress-sector .tile { transition: fill var(--mb-dur-fast); } }
 
 /* The unit chooser is a centred dialog of cards, not a side sheet (design/mockups/029). */
-dialog.sheet:is(#unit-picker, #passage) { position: fixed; inset: 0; margin: auto; inline-size: calc(100% - 2 * var(--mb-space-4)); max-inline-size: 32rem; block-size: max-content; max-block-size: calc(100dvh - 2 * var(--mb-space-4)); border-radius: var(--mb-radius-panel); }
+dialog.sheet:is(#unit-picker, #passage, #add-lesson, #edit-goals, #edit-note, #add-exercise) { position: fixed; inset: 0; margin: auto; inline-size: calc(100% - 2 * var(--mb-space-4)); max-inline-size: 32rem; block-size: max-content; max-block-size: calc(100dvh - 2 * var(--mb-space-4)); border-radius: var(--mb-radius-panel); }
 #passage .sheet-handle, #unit-picker .sheet-handle { display: none; }
 #passage .sheet-body, #unit-picker .sheet-body { flex: 0 1 auto; }
 #unit-picker .sheet-body > .progress-picker { display: flex; flex: none; min-block-size: 0; gap: var(--mb-space-3); }
@@ -160,3 +160,60 @@ dialog.sheet:is(#unit-picker, #passage) { position: fixed; inset: 0; margin: aut
 .progress-period { display: flex; justify-content: center; align-items: center; gap: var(--mb-space-4); }
 .progress-period h2 { min-inline-size: 10rem; text-align: center; }
 span.progress-step { opacity: 0.35; }
+
+/* The other progress pages (design/mockups/029): the same controls, cards and centred dialogs. */
+.progress-page .tabs { display: flex; gap: var(--mb-space-1); padding: var(--mb-space-1); background-color: var(--mb-sunken); border: 0; border-radius: var(--mb-radius-card); }
+.progress-page .tab { flex: 1 1 0; justify-content: center; min-inline-size: 0; min-block-size: var(--mb-control); border: 0; border-radius: var(--mb-radius-control); font-weight: 600; text-align: center; white-space: normal; }
+.progress-page .tab[aria-current="page"] { background-color: var(--mb-surface); box-shadow: var(--mb-shadow-card); }
+dialog.sheet:is(#add-lesson, #edit-goals, #edit-note, #add-exercise) .sheet-handle { display: none; }
+
+.progress-hero { position: relative; isolation: isolate; overflow: hidden; padding: var(--mb-space-6); border-radius: var(--mb-radius-panel); background-color: var(--art-hero); color: var(--art-hero-fg); }
+.progress-art { position: absolute; inset-block: 0; inset-inline-end: 0; inline-size: 48%; block-size: 100%; z-index: -1; object-fit: cover; }
+.progress-who { display: flex; align-items: center; gap: var(--mb-space-4); }
+.progress-who h2 { font: 700 var(--mb-title-size) var(--mb-font-heading); }
+.progress-who p { color: var(--art-hero-soft); }
+.progress-avatar { display: grid; place-items: center; flex: none; inline-size: 3.5rem; block-size: 3.5rem; border-radius: 50%; background-color: var(--art-avatar); color: var(--art-avatar-fg); font: 700 var(--mb-title-size) var(--mb-font-heading); }
+.progress-results { display: flex; flex-wrap: wrap; margin-block-start: var(--mb-space-5); }
+.progress-results li + li { border-inline-start: 1px solid var(--art-hero-rule); }
+.progress-results a { display: grid; gap: var(--mb-space-1); min-block-size: var(--mb-control); padding-inline: var(--mb-space-4); color: inherit; text-decoration: none; }
+.progress-results li:first-child a { padding-inline-start: 0; }
+.progress-results bdi { color: var(--art-hero-accent); font: 700 var(--mb-title-size) var(--mb-font-heading); }
+
+.progress-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--mb-space-4); }
+.progress-card > * + * { margin-block-start: var(--mb-space-3); }
+.progress-tip { padding: var(--mb-space-3); background-color: var(--art-tip); border-radius: var(--mb-radius-control); color: var(--art-tip-fg); }
+.progress-tip h3 { font-weight: 700; }
+.progress-compare { inline-size: 100%; border-collapse: collapse; text-align: center; }
+.progress-compare :is(th, td) { padding: var(--mb-space-2); border-block-end: var(--mb-hair) solid var(--mb-line); }
+.progress-compare tr > :first-child { text-align: start; }
+.progress-compare td:nth-child(2) { color: var(--mb-main-text); font-weight: 700; }
+.progress-awards li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-3); padding-block: var(--mb-space-2); border-block-start: var(--mb-hair) solid var(--mb-line); }
+.progress-awards b { flex: 1; }
+.progress-medal { display: grid; place-items: center; flex: none; inline-size: 2.5rem; block-size: 2.5rem; border-radius: 50%; background-color: var(--art-medal); color: var(--art-medal-fg); }
+
+@media (max-width: 620px) {
+  .progress-hero { padding: var(--mb-space-4); }
+  .progress-art { display: none; }
+  .progress-results a { padding-inline: var(--mb-space-2); }
+}
+
+.progress-lines li { display: flex; justify-content: space-between; align-items: center; gap: var(--mb-space-3); padding-block: var(--mb-space-3); border-block-start: var(--mb-hair) solid var(--mb-line); }
+.progress-chip { padding: var(--mb-space-1) var(--mb-space-2); border-radius: var(--mb-radius-control); background-color: var(--mb-sunken); color: var(--mb-main-text); }
+.progress-results bdi { font-size: var(--mb-body-size); }
+@media (min-width: 621px) { .progress-hero > :is(.progress-who, .progress-results) { max-inline-size: 58%; } }
+
+.progress-roster li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-3); padding-block: var(--mb-space-3); border-block-start: var(--mb-hair) solid var(--mb-line); }
+.progress-roster b { flex: 1 1 8rem; }
+.progress-roster dl { display: flex; flex: 3 1 20rem; flex-wrap: wrap; justify-content: space-between; gap: var(--mb-space-3); margin: 0; }
+.progress-roster dt { font-size: var(--mb-small-size, 0.875rem); }
+.progress-roster dd { margin: 0; }
+/* The three results stay side by side; a long value wraps inside its own column. */
+.progress-results { flex-wrap: nowrap; }
+.progress-results li { flex: 1 1 0; min-inline-size: 0; }
+.progress-roster dl { display: grid; grid-template-columns: 2fr 1fr 1fr; }
+.progress-certificate .progress-medal { margin-inline: auto; inline-size: 4.5rem; block-size: 4.5rem; }
+.progress-certificate :is(.directory-paper-head, .doc-foot) { justify-content: center; flex-wrap: wrap; }
+/* The footer of a long form stays at the very bottom of the dialog, with nothing showing under it. */
+dialog.sheet:is(#add-lesson, #edit-goals, #edit-note, #add-exercise) .sheet-actions { inset-block-end: calc(-1 * var(--mb-space-4)); }
+.progress-results li:first-child:nth-last-child(3) { flex-grow: 2; }
+.progress-certificate .progress-medal .icon { inline-size: 2.5rem; block-size: 2.5rem; }
