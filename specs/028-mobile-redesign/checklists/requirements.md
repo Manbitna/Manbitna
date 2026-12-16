@@ -12,8 +12,8 @@
 ## Requirement completeness
 
 - [x] No open clarification markers.
-- [x] FR-001–024 have verifiable outcomes.
-- [x] SC-001–006 define measurable targets.
+- [x] FR-001–031 have verifiable outcomes.
+- [x] SC-001–009 define measurable targets.
 - [x] Outcomes can be assessed without inspecting implementation.
 - [x] Each prioritised journey includes independent acceptance scenarios.
 - [x] Boundary cases cover identity, timing, duplicate actions, access changes and connectivity.

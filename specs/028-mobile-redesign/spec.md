@@ -1,10 +1,12 @@
 # Feature Specification — Mobile school office redesign
 
-**Feature Branch** `codex/028-mobile-redesign` · **Created** 2026-12-15 · **Status** Draft
+**Feature Branch** `codex/028-mobile-redesign` · **Created** 2026-12-15 · **Status** Draft · design v2 adopted 2026-12-16
 
 **Input** Redesign the Arabic school office for Android and iPhone. Make daily tasks easy for staff with varied phone experience. Every lesson must open its dated session. Retain scanning in an unfinished past session and let senders choose recipients.
 
-[Screen contract](screens.md) · [Interactive reference](../../design/mockups/028-mobile-redesign/index.html) · [Six-page gallery](../../design/mockups/028-mobile-redesign/screens.pdf) · [Quality checklist](checklists/requirements.md)
+[Screen contract](screens.md) · [Interactive reference](../../design/mockups/028-mobile-redesign/index.html) · [24-screen gallery](../../design/mockups/028-mobile-redesign/screens.pdf)
+
+Design v2 (16 December 2026) is the implementation baseline and adds FR-025–031 and SC-007–009. E01, the pupil progress report, is a separate exploration and is not delivered by this feature; its entry on the pupil profile is left out until feature 029 reaches the apps.
 
 Download and open the HTML locally. The screen contract defines layout, labels, state transitions and review fixtures. The requirements below govern production behaviour where the walkthrough simulates a service or simplifies permissions. This handoff contains design and specification only.
 
@@ -59,6 +61,14 @@ Office staff can complete frequent lookups without passing destructive controls 
 2. **Given** custom teaching days, **when** saving none, **then** the draft remains visible with guidance. Saving two days displays exactly those two in school order.
 3. **Given** an overdue filter, **when** a name yields no match, **then** clearing the search restores overdue rows. Choosing all restores the full authorised list.
 
+### User Story 5 — Review a school suggestion (Priority P1)
+
+**Independent test** In Messages open صندوق الاقتراحات, inspect the oldest item, mark it under review, adopt it with a private explanation and check the answered list.
+
+1. **Given** a director viewing unprocessed suggestions, **when** opening one, **then** the original text, sender, time and history are visible without a state change.
+2. **Given** a draft decision, **when** attempting a blank reply, **then** the item stays open. Confirming a valid reply moves it once. A later correction requires a reason and retains both versions.
+3. **Given** a staff member without director rights, **when** opening Messages, **then** the director queue and all its data remain private. Apply 030 to the member’s own submission and history.
+
 ### Edge Cases
 
 Test concurrent submissions, daily registers shared by multiple occurrences, one-off replacements, school midnight, long Arabic names, absent camera hardware, inaccessible destinations, stale drafts after switching school, offline edits, and empty schools. Never substitute sample data, a different session or an unrestricted audience when data is missing.
@@ -92,7 +102,17 @@ Test concurrent submissions, daily registers shared by multiple occurrences, one
 - **FR-023** Keep existing workflows reachable where the walkthrough ends in a preview. Use fictional demonstration records and local demo delivery only. Production excludes simulated controls and desktop navigation aids.
 - **FR-024** Reproduce the design and navigation of the [interactive reference](../../design/mockups/028-mobile-redesign/index.html) on both apps: screen composition and order, navigation structure and back behaviour, header actions, lists, cards, tags, tabs, sheets, spacing, shapes and type. Restyling today's screens is not enough. Depart from it only where a requirement here differs, where a simulated control stands in for a real one, or where platform accessibility or the school's palette and style require it, and record each departure.
 
+- **FR-025 · M02/M04** Keep the five original destinations and full-screen register. In the home band show local date, time and a labelled entrance action. Put the overdue count in a distinct amber row. Give live classes a shared interval, group, teacher, room and individual progress. Only authorised register readers see progress. Count only submitted registers as complete. Provide direct links to absent pupils, groups and the pupil directory. Update after every mark, undo, submission and return from scanning.
+- **FR-026 · M04/M05** Show the remaining count and a progress indicator above the fixed action. Mark one pupil absent, fill remaining, undo, scan and reopen. Only blanks change. Undo must never erase a subsequent accepted scan. Review shows occurrence and all four totals before submission.
+- **FR-027 · M05** Keep automatically resolved arrivals inside 020 windows. A scoped late scan requires current manual marking authority and an unsubmitted register. Respect the 004 teacher/cover correction deadline and director/administrator rule. Explain late context before capture. Through exactly 30 minutes after ordinary close, normal verified guardian alert eligibility applies. At +30 minutes and one second record attendance without an arrival alert. Use the daily cutoff when applicable. Never promise delivery. At 18:05 the 16:00 class shows that no arrival alert will be sent. This shared rule includes web. Retain the selected register on return.
+- **FR-028 · M01/M08/M10** Restore search text, selected filter, tab, day and scroll position on Back. Normalize Arabic variants for service, pupil, group and fee lookup. Status changes preserve the query. A no-match result offers a clear action. Group More by task, keep all entitled services and preserve global search. A pinned action cannot obscure the last row. Revalidate on role or school change.
+- **FR-029 · M06** Show صندوق الاقتراحات immediately beside Messages in More and as a separate entry in Messages. Never show private counts, authors, excerpts or activity outside the box. Navigation search can return the destination only. Opening it preserves the previous message folder. A director sees open items oldest first and answered items newest decision first. Reading changes no status.
+- **FR-030 · M06** Show author, role, time, text, state and dated history inside the protected detail. قيد الدراسة is optional. Adoption or deferral requires a private explanation of 1–1000 trimmed characters. Adoption is a commitment. Confirm once, update both lists and retain history. A corrected decision additionally needs a reason. Check authority and freshness on every action. Preserve 030 author submission, unread responses, private history and eligibility settings on both apps. The walkthrough demonstrates the director side only.
+- **FR-031 · M10** Label the school total and its scope above filters. Open a named pupil statement with charge, collected and remaining amounts from the selected result. Preserve exact minor units, existing receipt access and return filters. In the five-row fixture the totals remain 2,500.00 DZD outstanding, 1,200.00 overdue within that sum and 2,500.00 collected. Empty results cannot zero those totals.
+
 ### Key Entities
+
+- **Suggestion** — Private school-bound original and dated decisions under 030. Only the current director role manages the queue.
 
 - **Occurrence and register** — A dated lesson carries teacher, group, room, start, end and exceptions. Its register may be shared under a daily policy. A recurring group name alone identifies neither.
 - **Attendance mark and scan event** — A pupil's current status and its attributed history, including source, operator, time and outcome.
@@ -110,8 +130,12 @@ Test concurrent submissions, daily registers shared by multiple occurrences, one
 - **SC-005** Both platforms pass the M11 review matrix with no inaccessible action, clipped essential label or lost edit in the listed journeys.
 - **SC-006** For every screen and sheet in the reference, a side-by-side comparison of each app with the prototype at 390 logical units shows the same composition and navigation, with every difference recorded and accepted by the owner.
 
+- **SC-007** At 320, 390 and 440 logical units both apps must fit all primary actions, keep focus visible and announce written state changes. Verify RTL, enlarged text, keyboard, VoiceOver and TalkBack. Record side-by-side variations under SC-006.
+- **SC-008** For each role and school, test no leakage through More, Messages, search, badges or notifications, including after switching school. Run the +30 boundary, revoked grant, repeated card and double decision tests. Zero extra writes or alerts.
+- **SC-009** Reach any dated session in one tap from its row. From Messages reach the suggestion queue in one tap. Return from a filtered fee result without retyping. A reviewer must be able to explain why an expired entrance match and a scoped late mark differ.
+
 ## Assumptions
 
-The director fixture sets layout priorities. Existing permissions and school settings govern actual content. Features 001–006, 009–015, 017–020, 022, 024 and 025 retain their domain rules except the explicit scoped late scan change. Coordinate with the parallel office and scanner work (027, originally PR #54). Its automatic matching and camera behaviour apply here.
+The director fixture sets layout priorities. Existing permissions and school settings govern actual content. Features 001–006, 009–015, 017–020, 022, 024 and 025 retain their domain rules except the explicit scoped late scan change. Use the 027 office and scanner work merged in #58. The phone tasks transferred to 028 remain here. Keep 030 suggestion access and settings. The optional 029 report preview has no native delivery commitment.
 
 FR-012 specifically revises 020 FR-007 and the selected-register cutoff in the office design. The entrance remains time-bound. The implementation plan must reconcile the shared acceptance rule and its tests before enabling late scans. A visible button alone cannot authorise a scan. Web screen redesign (beyond the late context on the register's scan control), new communication channels and new attendance statuses are outside this handoff.

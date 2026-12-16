@@ -1,6 +1,6 @@
 # Mobile screen contract
 
-[Requirements](spec.md) · [Interactive prototype](../../design/mockups/028-mobile-redesign/index.html) · [Gallery](../../design/mockups/028-mobile-redesign/screens.pdf)
+[Requirements](spec.md) · [Interactive reference](../../design/mockups/028-mobile-redesign/index.html) · [Gallery](../../design/mockups/028-mobile-redesign/screens.pdf)
 
 ## Reference day and gallery
 
@@ -14,6 +14,8 @@
 | 4 | Programmes, inbox, fees | FR-014–021 |
 | 5 | Overdue register, scoped scanner, accepted card | FR-007–013 |
 | 6 | Friday occurrence, recipient picker, announcement review | FR-005, 015–017 |
+| 7 | Private queue, detail, director response | FR-029–030 |
+| 8 | Fee statement, pupil progress, repetition map | FR-031, E01 |
 
 ## M01 · Shell and navigation
 
@@ -100,8 +102,22 @@ Show group and occupied-seat totals with units. Search by group or teacher. A gr
 
 متابعة الرسوم uses one summary with المتبقي as the headline, منه متأخر and المحصّل beneath. The sample shows 2,500.00 DZD remaining including 1,200.00 overdue, and 2,500.00 collected. Never add overdue twice. Label the summary scope independently of list filters. Provide name search and الكل، متأخر، مستحق، مدفوع. Each row gives pupil, status and exact remaining currency amount. Filter changes preserve the query. Clearing a query preserves status. Distinguish zero due, no results and unavailable data.
 
+## V2 changes to M01–M10
+
+Where a screen description above differs, the requirement in [spec.md](spec.md) applies.
+
+| Screens | Requirements |
+|---|---|
+| M01, M08, M10 | FR-028 |
+| M02, M04 | FR-025 |
+| M04, M05 | FR-026 |
+| M05 | FR-027 |
+| M06 | FR-029, FR-030 |
+| M08 | E01 (exploration, not delivered) |
+| M10 | FR-031 |
+
 ## M11 · Implementation handoff and evidence
 
-Start with /speckit-plan for specs/028-mobile-redesign, then /speckit-tasks and /speckit-analyze before implementation. Reconcile 027 scanner work, 020 cutoff and existing app navigation. Keep both platforms in each slice. Suggested order is shell and occurrence identity, attendance and camera, messages, then directories, calendar and fees.
+Keep both platforms in each slice. Order: shell and occurrence identity, attendance and camera, messages and suggestions, then directories, calendar and fees.
 
 Capture the gallery states on both platforms with fictional data. Also test narrow and large phones, large text, screen readers, keyboard, native back, RTL times and mixed digits, offline recovery, denied camera, cross-school access, revoked grants and simultaneous changes. Run the existing platform parity checks. Review at 320, 390 and 440 logical widths where supported. Test physical cameras and staff usability separately. A browser walkthrough alone cannot establish native acceptance.

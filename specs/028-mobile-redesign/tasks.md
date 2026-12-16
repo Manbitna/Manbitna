@@ -6,7 +6,7 @@
 
 **Paths**: `A/` = `android/app/src/main/java/com/manbitna/app/`, `AT/` = `android/app/src/test/java/com/manbitna/app/`, `I/` = `ios/Manbitna/`, `IT/` = `ios/ManbitnaTests/`. Strings go in `android/app/src/main/res/values{,-ar,-fr}/strings.xml` and `I/Resources/Localizable.xcstrings`, Arabic first.
 
-**Slices** are one pull request each (plan.md): S0 = Phase 2, S1 = T009–T022, S2 = register states, comparison and scanning (T023, T024 and US2), S3 = US3, S4 = US4, S5 = polish.
+**Slices** are one pull request each (plan.md): S0 = Phase 2, S1 = T009–T022, S2 = register states, comparison and scanning (T023, T024 and US2), S3 = US3, S4 = US4, S5 = polish. T049 onwards were added with design v2 and name their slice.
 
 ## Phase 1: Setup
 
@@ -32,12 +32,12 @@
 
 ### Shell and navigation (S1)
 
-- [ ] T009 [US1] Capture every prototype screen, state and sheet at 390 width into `specs/028-mobile-redesign/reference/`, named by screen and state; this is the comparison set for FR-024.
+- [ ] T009 [US1] Capture the 24 screens of design v2 (`design/mockups/028-mobile-redesign/screens.pdf`), plus any state the gallery omits, at 390 width into `specs/028-mobile-redesign/reference/`, named by screen and state; this is the comparison set for FR-024.
 - [ ] T010 [US1] Android: build the shared components of plan.md "Design and navigation reference" to the prototype's geometry in `A/ui/components/`, on school palette tokens, and add them to the showcase.
 - [ ] T011 [US1] iPhone: the same components in `I/UI/Components/`.
-- [ ] T012 [P] [US1] Test that every drawer entry an office role is authorised for today is reachable from المزيد and that unauthorised ones are absent, in `AT/home/` and `IT/Navigation/`.
-- [ ] T013 [US1] Android: give office roles the M01 bar (الرئيسية، الجدول، المسح، الرسائل، المزيد) and replace the drawer with a searchable full-height المزيد built from the existing sections, in `A/home/RoleShell.kt`, `A/home/OfficeNavigation.kt`, new `A/home/MoreScreen.kt`, `A/ui/components/Navigation.kt`. المسح stays hidden until T028. Order and rows of المزيد, bar visibility and stack behaviour follow the prototype.
-- [ ] T014 [US1] iPhone: the same in `I/Home/RoleShell.swift`, `I/Navigation/NavSections.swift`, new `I/Home/MoreView.swift`.
+- [X] T012 [P] [US1] Test that every drawer entry an office role is authorised for today is reachable from المزيد and that unauthorised ones are absent, in `AT/home/` and `IT/Navigation/`.
+- [X] T013 [US1] Android: give office roles the M01 bar (الرئيسية، الجدول، المسح، الرسائل، المزيد) and replace the drawer with a searchable full-height المزيد built from the existing sections, in `A/home/RoleShell.kt`, `A/home/OfficeNavigation.kt`, new `A/home/MoreScreen.kt`, `A/ui/components/Navigation.kt`. المسح stays hidden until T028. Order and rows of المزيد, bar visibility and stack behaviour follow the prototype.
+- [X] T014 [US1] iPhone: the same in `I/Home/RoleShell.swift`, `I/Navigation/NavSections.swift`, new `I/Home/MoreView.swift`.
 - [ ] T015 [US1] Carry an occurrence reference (data-model.md "Occurrence reference": session id, date, origin, day, filters, scroll) so back restores the origin, in `A/home/SchoolNavigation.kt` and `I/Navigation/SchoolNavigation.swift`, with tests in `AT/home/` and `IT/Navigation/`.
 
 ### Home, Today, outstanding, week (S1)
@@ -103,6 +103,35 @@
 - [ ] T046 Run `cargo run -p tokens -- parity`, both platforms' test suites and `ios/ManbitnaAPI/sync-contracts.sh --check`.
 - [ ] T047 Run the M11 matrix on emulator and simulator (320, 390, 440 widths, large text, screen reader, denied camera, offline, revoked grant) and record results in `specs/028-mobile-redesign/validation.md`, including a second fixture school with other school days, digits and palette (constitution VI). Write the SC-001, SC-002 and SC-004 staff trial script there; mark physical cameras and staff trials as not run.
 - [ ] T048 Arabic copy review by an Arabic-speaking school user; record in `specs/028-mobile-redesign/checklists/requirements.md`. Update `specs/README.md` status.
+
+## Phase 8: Design v2 additions
+
+### S0
+
+- [ ] T049 Add `arrival_alert_until` to the register read and the class scan session (research.md R2), with tests, in `crates/db/src/registers.rs`, `crates/db/src/check_in.rs` and the 004 contract; web wording (T007) uses it.
+
+### S1
+
+- [ ] T050 [US1] Add `marked` and `total` per session to today, only for actors who may read the register, with role-negative tests (research.md R7), in `crates/app/src/api/` and the 004 contract.
+- [ ] T051 [P] [US1] Android Home of FR-025: date and time in the band, amber overdue row, live classes with progress tags, completion meter counting submitted registers, links to absent pupils, groups and pupils. Coverage and enrolment rows appear in amber only when not zero.
+- [ ] T052 [P] [US1] iPhone: the same as T051.
+- [ ] T053 [P] [US1] المزيد of FR-028 on both apps: people search row first, sections by task, صندوق الاقتراحات beside الرسائل, query and scroll restored on back.
+- [ ] T054 [US1] Retire the Home attendance bar, timeline, group tiles and last announcement: rows H02 and H04–H07 in `specs/017-ios-app/contracts/parity.md`, with unused components left in the showcase. `cargo run -p tokens -- parity` passes.
+
+### S2
+
+- [ ] T055 [US2] Register footer of FR-026 (remaining count, progress, undo that never removes a later scan) and the FR-027 late wording driven by `arrival_alert_until`, both apps.
+
+### S3
+
+- [ ] T056 [US5] Messages: صندوق الاقتراحات entry that keeps the current folder, no counts or excerpts outside the box, both apps.
+- [ ] T057 [US5] Restyle the 030 director queue, detail and decision sheet to FR-029 and FR-030, keeping author views, in `A/suggestions/` and `I/Pages/Suggestions/`.
+- [ ] T058 [US5] Tests for SC-008: no suggestion data through More, Messages, search, badges or notifications, per role and after switching school.
+
+### S4
+
+- [ ] T059 [US4] Fee statement of FR-031 opened from a fee row, using the existing payer statement read, return filters kept, both apps.
+- [ ] T060 [P] [US4] One Arabic normaliser per app for More, pupil, group and fee search (FR-028), with a test.
 
 ## Dependencies
 
