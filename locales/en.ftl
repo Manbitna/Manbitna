@@ -3410,6 +3410,7 @@ progress-note-write = Write the term’s note
 progress-notice-noted = The note was saved.
 progress-error-note-long = No more than { $max } characters.
 progress-error-note-empty = Write the feedback or an activity.
+progress-print-action = Print
 progress-print = Printable report
 progress-print-more = And { $shown } more.
 progress-result = Result

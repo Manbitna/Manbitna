@@ -3410,6 +3410,7 @@ progress-note-write = Rédiger le mot du trimestre
 progress-notice-noted = Le mot a été enregistré.
 progress-error-note-long = { $max } caractères au maximum.
 progress-error-note-empty = Écrivez une appréciation ou une activité.
+progress-print-action = Imprimer
 progress-print = Bulletin à imprimer
 progress-print-more = Et { $shown } de plus.
 progress-result = Résultat

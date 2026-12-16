@@ -3479,6 +3479,7 @@ progress-note-write = كتابة ملاحظة الفصل
 progress-notice-noted = حُفظت الملاحظة.
 progress-error-note-long = لا تتجاوز { $max } حرفًا.
 progress-error-note-empty = اكتب تقييمًا أو نشاطًا.
+progress-print-action = طباعة
 progress-print = التقرير للطباعة
 progress-print-more = و{ $shown } أخرى.
 progress-result = النتيجة
