@@ -1,0 +1,119 @@
+//! The learning records of the demo school (feature 029): recitations, repetition assignments and their
+//! practice for the pupils the teacher, guardian and student personas see.
+
+use domain::progress::{Interval, page, verses};
+use tokio_postgres::Transaction;
+use uuid::Uuid;
+
+use super::groups::FIRST_A;
+use super::{ANCHOR, Ids, Rows, SCHOOL, ts};
+use crate::Result;
+
+pub struct Lesson {
+    pub id: Uuid,
+    pub student: Uuid,
+    pub passage: Interval,
+    /// Days before the anchor week's first day.
+    pub days_before: i64,
+    pub kind: &'static str,
+    pub mark: Option<i16>,
+    pub errors: i16,
+    pub prompts: i16,
+    pub target: i16,
+    /// The repetitions done, and the id of their row.
+    pub practice: Option<(Uuid, i16)>,
+    pub actor: Uuid,
+}
+
+/// Whether every mark recorded for the pupil that day is an absence (spec: no recitation then).
+fn missed(r: &Rows, student: Uuid, days_before: i64) -> bool {
+    let date = ANCHOR - chrono::Duration::days(days_before);
+    let marks: Vec<_> = r
+        .attendance
+        .registers
+        .iter()
+        .filter(|reg| reg.date == date)
+        .flat_map(|reg| reg.marks.iter().filter(|m| m.student == student))
+        .collect();
+    !marks.is_empty() && marks.iter().all(|m| m.mark == "absent" || m.mark == "excused")
+}
+
+/// The membership of the teacher of the pupil's first group, else the teacher persona's.
+fn teacher_of(r: &Rows, student: Uuid) -> Option<Uuid> {
+    let group = r.enrolments.iter().find(|e| e.student == student && e.ends_on.is_none())?.group;
+    let teacher = r.groups.iter().find(|g| g.id == group)?.teacher;
+    let membership_of = |staff: Uuid| {
+        let person = r.staff.iter().find(|s| s.id == staff)?.person;
+        r.memberships.iter().find(|m| m.person == person && m.role == "teacher").map(|m| m.id)
+    };
+    membership_of(teacher).or_else(|| r.teacher_persona.and_then(membership_of))
+}
+
+pub fn build(r: &Rows, ids: &mut Ids) -> Vec<Lesson> {
+    let mut pupils: Vec<Uuid> = r.guardian_persona.iter().flat_map(|g| g.1.iter().copied()).collect();
+    pupils.extend(r.student_persona);
+    let first = r.groups[FIRST_A].id;
+    pupils.extend(r.enrolments.iter().filter(|e| e.group == first && e.ends_on.is_none()).map(|e| e.student).take(5));
+    let mut seen = std::collections::HashSet::new();
+    pupils.retain(|s| seen.insert(*s));
+
+    // (days before the anchor, passage, kind, mark, errors, prompts, target, done)
+    let plan = [
+        (18, page(604), "new", Some(18), 0, 0, 10, 10),
+        (11, page(603), "new", Some(12), 3, 2, 10, 6),
+        (7, verses(67, 4, 7), "recent", Some(19), 0, 0, 10, 5),
+        (4, verses(67, 8, 11), "new", None, 1, 0, 8, 0),
+        (3, page(604), "distant", Some(16), 1, 1, 0, 0),
+    ];
+    let mut lessons = Vec::new();
+    for (p, student) in pupils.into_iter().enumerate() {
+        let Some(actor) = teacher_of(r, student) else { continue };
+        for (days, passage, kind, mark, errors, prompts, target, done) in plan.iter().skip(p % 2) {
+            let mut days_before: i64 = *days;
+            while missed(r, student, days_before) {
+                days_before += 1;
+            }
+            let Some(passage) = *passage else { continue };
+            let practice = (*done > 0).then(|| (ids.id(), *done));
+            lessons.push(Lesson {
+                id: ids.id(),
+                student,
+                passage,
+                days_before,
+                kind,
+                mark: *mark,
+                errors: *errors,
+                prompts: *prompts,
+                target: *target,
+                practice,
+                actor,
+            });
+        }
+    }
+    lessons
+}
+
+/// Written as the owner, in the template's transaction.
+pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
+    for l in &r.progress {
+        let date = ANCHOR - chrono::Duration::days(l.days_before);
+        let at = ts(date, "10:00:00");
+        let (from, to) = (i32::try_from(l.passage.from)?, i32::try_from(l.passage.to)?);
+        tx.execute(
+            "INSERT INTO public.progress_lessons (school_id, id, root_id, student_id, from_pos, to_pos, taught_on, kind, \
+                 mark, errors, prompts, target, actor_membership_id, recorded_at) \
+             VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::text::timestamptz)",
+            &[&SCHOOL, &l.id, &l.student, &from, &to, &date, &l.kind, &l.mark, &l.errors, &l.prompts, &l.target, &l.actor, &at],
+        )
+        .await?;
+        if let Some((id, count)) = l.practice {
+            tx.execute(
+                "INSERT INTO public.progress_practice (school_id, id, lesson_root_id, count, practised_on, actor_membership_id, recorded_at) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7::text::timestamptz)",
+                &[&SCHOOL, &id, &l.id, &count, &date, &l.actor, &at],
+            )
+            .await?;
+        }
+    }
+    Ok(())
+}
