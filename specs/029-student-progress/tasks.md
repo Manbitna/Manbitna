@@ -11,14 +11,14 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 - [ ] T026 Data: record, correct, void, practice and period reads with audit actions in `crates/db/src/progress/` (FR-003, FR-024, FR-025).
 - [ ] T027 Web: teacher lesson entry, correction and practice (passage chosen by page or surah and verses), read-only view for guardian, student and office, three-result header for the current month; Fluent ar/en/fr; links from the pupil record, teacher group and family home (FR-005, FR-010, FR-014, FR-016).
 - [ ] T028 Demo data `tools/seed/src/demo/progress.rs` for both tables.
-- [ ] T029 Access tests `tests/access/tests/progress.rs`: isolation, SC-009 negatives, append-only, correction audit.
+- [ ] T029 Access tests `tests/access/tests/progress.rs`: isolation, SC-009 negatives, append-only, correction audit, results agreeing across roles (SC-006).
 
 ## Slice 2 · Maps and learning units (US8, US7)
 
 - [ ] T030 Generate `crates/domain/src/progress/warsh.rs` from the walkthrough tables with a script in `tools/`; invariant tests (FR-006, research).
 - [ ] T031 Domain: seven unit partitions, verse groups, display grouping, passage state; tests for gap-free coverage 1–6214 (FR-017–FR-019, FR-006).
 - [ ] T032 Migration `0076_progress_preferences.sql`, `SetLearningUnit` action, data layer, audit, demo data, access tests (FR-017, FR-025).
-- [ ] T033 Web: memorization and repetition maps as server-side SVG with juz and hizb selection, passage dialog, next incomplete passage, unit picker with worked example, guardian preview, licence page; check Worker bundle size (FR-014–FR-018).
+- [ ] T033 Web: memorization and repetition maps as server-side SVG with juz and hizb selection, passage dialog, next incomplete passage, unit picker with worked example, guardian preview, licence page; check Worker bundle size (FR-014–FR-018, SC-005, SC-008).
 
 ## Slice 3 · Report, roster and absences (US1, US3, US6)
 
