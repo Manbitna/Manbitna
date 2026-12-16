@@ -97,7 +97,6 @@ const NOT_OFFICE: &[Role] = &[Role::Teacher, Role::Guardian, Role::Student, Role
 /// each section's entries (FR-015). Pages not listed here do not exist yet.
 const DEFS: &[Def] = &[
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: OFFICE, section: None },
-    Def { id: "suggestions", label: "suggestions-title", icon: "inbox", path: "suggestions", also: &[], action: Action::ViewSuggestionBox, hide_from: OFFICE, section: None },
     Def { id: "profile", label: "family-profile-title", icon: "user", path: "profile", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: None },
     // The office's rail, in the order of screens.md "Shared layout" (027 FR-001). Every destination the
     // earlier rail had stays: the cover desk, absences and release stay one tab away on these pages
@@ -121,6 +120,8 @@ const DEFS: &[Def] = &[
     Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &["students"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     Def { id: "staff", label: "teachers-directory-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
     Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
+    // Last for the other roles, so it folds into "المزيد" before the daily tabs do.
+    Def { id: "suggestions", label: "suggestions-title", icon: "inbox", path: "suggestions", also: &[], action: Action::ViewSuggestionBox, hide_from: OFFICE, section: Some(Community) },
     Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
     Def { id: "employees", label: "employees-directory-title", icon: "users", path: "admin/employees", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Admin) },
     Def { id: "inventory", label: "inventory-title", icon: "layout-grid", path: "office/inventory", also: &[], action: Action::ManageInventory, hide_from: &[], section: Some(Admin) },
@@ -376,7 +377,7 @@ mod tests {
             for office in ["students", "staff", "groups", "timetable", "calendar", "inventory", "people", "settings", "tuition", "pay"] {
                 assert!(!got.contains(&office.to_string()), "{office} for a teacher with {grants:?}");
             }
-            assert_eq!(got, ["home", "inbox", "suggestions", "my-week", "my-groups", "my-record"]);
+            assert_eq!(got, ["home", "inbox", "my-week", "my-groups", "my-record", "suggestions"]);
         }
         let hrefs: Vec<String> = items(&member(Role::Teacher, &[]), "sidr").into_iter().map(|e| e.href).collect();
         assert!(hrefs.iter().all(|h| !h.contains("/office/") && !h.contains("/admin/")), "{hrefs:?}");
@@ -386,7 +387,7 @@ mod tests {
     fn a_guardian_gets_no_child_entries() {
         // 012 FR-017: children are a switcher on the guardian's page, never navigation entries; 019 US4 adds
         // one entry to their weeks.
-        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "inbox", "suggestions", "children-timetable"]);
+        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "inbox", "children-timetable", "suggestions"]);
     }
 
     #[test]
@@ -397,7 +398,7 @@ mod tests {
     #[test]
     fn a_finance_officer_sees_what_their_grants_open() {
         assert_eq!(ids(Role::FinanceOfficer, &[]), ["home", "inbox", "suggestions"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["home", "inbox", "suggestions", "students", "tuition"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["home", "inbox", "students", "suggestions", "tuition"]);
         assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["home", "inbox", "suggestions", "pay"]);
     }
 
