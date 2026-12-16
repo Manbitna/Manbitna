@@ -338,3 +338,79 @@ async fn the_maps_follow_the_pupils_unit_and_a_preview_changes_nothing() {
     assert!(sources.body.contains("Copyright (c) 2020 Quran-Center") && sources.body.contains("by/4.0"), "{}", sources.body);
     assert_eq!(site.get(&format!("{family}/absences"), &guardian).await.status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn periods_the_note_the_roster_the_printout_and_the_deduction() {
+    let Some(site) = site().await else { return };
+    let teacher = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let outsider = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let staff = format!("/s/sidr/teacher/students/{PUPIL}/progress");
+    let family = format!("/s/sidr/guardian/family/progress/{PUPIL}");
+    let group = access_tests::seed::scheduling::groups::ids::SIDR_SECOND_B;
+
+    // Every period of every page opens, for each reader; an unknown value is the current month.
+    for query in ["", "?period=month", "?period=term", "?period=year&on=2000-01-01", "?period=nonsense&on=junk"] {
+        for (uri, cookie) in [(&staff, &teacher), (&family, &guardian)] {
+            for view in ["", "/absences", "/repetition", "/print"] {
+                let page = site.get(&format!("{uri}{view}{query}"), cookie).await;
+                assert_eq!(page.status, StatusCode::OK, "{uri}{view}{query}: {}", page.body);
+            }
+        }
+    }
+
+    // The note: an assigned teacher writes it for the running term, the family reads it.
+    let note = format!("{staff}/note");
+    let long = "ا".repeat(281);
+    assert_eq!(site.form(&note, &teacher, &[("feedback", &long)]).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(site.form(&note, &teacher, &[("feedback", "")]).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let office_note = format!("/s/sidr/director/students/{PUPIL}/progress/note");
+    assert_eq!(site.form(&office_note, &director, &[("feedback", "x")]).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.form(&note, &outsider, &[("feedback", "x")]).await.status, StatusCode::FORBIDDEN);
+    let today: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date", &[]).await.unwrap().get(0);
+    let running: i64 = site
+        .db
+        .owner
+        .query_one("SELECT count(*) FROM terms WHERE school_id = $1 AND starts_on <= $2 AND $2 < ends_on", &[&ids::SIDR, &today])
+        .await
+        .unwrap()
+        .get(0);
+    let written = site.form(&note, &teacher, &[("feedback", "قراءة متقنة"), ("home_activity", "راجعوا الملك")]).await;
+    if running == 1 {
+        assert_eq!(written.status, StatusCode::SEE_OTHER, "{}", written.body);
+        assert!(site.get(&family, &guardian).await.body.contains("راجعوا الملك"));
+        assert!(site.get(&format!("{family}/print"), &guardian).await.body.contains("قراءة متقنة"));
+    } else {
+        // The fixture's terms are fixed dates; outside them there is no term to write for.
+        assert_eq!(written.status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    // The roster: the assigned teacher and the office, with its filters; nobody else.
+    for (uri, cookie) in [
+        (format!("/s/sidr/teacher/groups/{group}/progress"), &teacher),
+        (format!("/s/sidr/director/groups/{group}/progress?filter=incomplete&period=term"), &director),
+        (format!("/s/sidr/director/groups/{group}/progress?filter=absent"), &director),
+    ] {
+        let page = site.get(&uri, cookie).await;
+        assert_eq!(page.status, StatusCode::OK, "{uri}: {}", page.body);
+    }
+    assert!(site.get(&format!("/s/sidr/teacher/groups/{group}/progress"), &teacher).await.body.contains(&staff));
+    assert_eq!(site.get(&format!("/s/sidr/teacher/groups/{group}/progress"), &outsider).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.get(&format!("/s/sidr/guardian/groups/{group}/progress"), &guardian).await.status, StatusCode::FORBIDDEN);
+
+    // One pupil on paper.
+    let print = site.get(&format!("{staff}/print"), &teacher).await;
+    assert!(print.body.contains("data-directory-print") && print.body.contains("directory-paper"), "{}", print.body);
+    assert_eq!(site.get(&format!("{staff}/print"), &outsider).await.status, StatusCode::FORBIDDEN);
+
+    // The deduction: the office only.
+    let settings = "/s/sidr/director/office/progress-settings";
+    assert_eq!(site.get(settings, &director).await.status, StatusCode::OK);
+    assert_eq!(site.form(settings, &director, &[("deduction", "21")]).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(site.form(settings, &director, &[("deduction", "٣")]).await.status, StatusCode::SEE_OTHER);
+    assert!(site.get(settings, &director).await.body.contains("value=\"3\""));
+    assert_eq!(site.get("/s/sidr/teacher/office/progress-settings", &teacher).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.form("/s/sidr/teacher/office/progress-settings", &teacher, &[("deduction", "0")]).await.status, StatusCode::FORBIDDEN);
+    assert!(site.get("/s/sidr/director/admin/attendance-settings", &director).await.body.contains(settings));
+}

@@ -100,6 +100,10 @@ impl<C: GenericClient> RelationshipProvider for Family<'_, C> {
         super::teacher::reaches_student(self.tx, person_id, student_id, on).await
     }
 
+    async fn teacher_teaches_group(&self, person_id: Uuid, group_id: Uuid, on: NaiveDate) -> bool {
+        super::teacher::reaches_group(self.tx, person_id, group_id, on).await
+    }
+
     // The teacher side (feature 003, `super::teacher`): assignment reach at the date asked, and (feature
     // 004, `super::cover`) the cover reach of a substitute: the covered session's roster for its date only.
     async fn teacher_reaches_group(&self, person_id: Uuid, group_id: Uuid, on: NaiveDate) -> bool {

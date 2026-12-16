@@ -1,0 +1,8 @@
+{# Month, term or year, and the one before and after (029 FR-001). #}
+{{ nav::tabs(tr.t("progress-period-label"), period.tabs) }}
+{% if !period.earlier.is_empty() || !period.later.is_empty() %}
+<div class="progress-unit">
+  {% if !period.earlier.is_empty() %}<a class="link" href="{{ period.earlier }}">{{ tr.t("progress-period-earlier") }}</a>{% endif %}
+  {% if !period.later.is_empty() %}<a class="link" href="{{ period.later }}">{{ tr.t("progress-period-later") }}</a>{% endif %}
+</div>
+{% endif %}

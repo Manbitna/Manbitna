@@ -74,6 +74,11 @@ fn groups_path(actor: &Actor) -> String {
     format!("{}/groups", office_root(actor))
 }
 
+/// The group's progress roster (029), on the route teachers and the office share.
+fn progress_href(actor: &Actor, id: Uuid) -> String {
+    school_path(&actor.school.slug, format_args!("/{}/groups/{id}/progress", actor.role.as_str()))
+}
+
 fn group_path(actor: &Actor, id: Uuid) -> String {
     format!("{}/{id}", groups_path(actor))
 }
@@ -439,6 +444,7 @@ struct GroupPage {
     subtitle: String,
     current_teacher: Option<TeacherLink>,
     timetable_href: String,
+    progress_href: String,
     weekly_days: String,
     total: String,
     q: String,
@@ -627,6 +633,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, on: Option<NaiveD
         subtitle: format!("{} · {}", g.programme_name, g.period_label()),
         current_teacher: teachers.iter().find(|t| t.open).map(|t| TeacherLink { text: t.text.clone(), href: t.href.clone() }),
         timetable_href: format!("{}/{}/timetable", groups_path(actor), g.id),
+        progress_href: progress_href(actor, g.id),
         weekly_days,
         total: fmt.digits(&d.roster.len().to_string()),
         q: q.to_string(),

@@ -13,7 +13,6 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::{Extension, Router};
 use axum::routing::{get, post};
-use chrono::{Datelike, Months};
 use db::context::Request;
 use db::progress::{self, Entry};
 use domain::progress::{self as rules, Coverage, Evidence, Interval, Preference, Repetition, State, Totals, Unit, warsh};
@@ -21,6 +20,7 @@ use domain::{Action, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use super::periods::{Nav, Periods, repeated as repeated_text};
 use super::{Subject, destinations, href, may, passage_text, student_of, subject, surah_name};
 use crate::Config;
 use crate::auth::Auth;
@@ -105,6 +105,8 @@ fn same_display(a: Preference, b: Preference) -> bool {
 struct Address<'a> {
     base: &'a str,
     preview: Option<Preference>,
+    /// The chosen period, as `Periods::query`.
+    period: String,
 }
 
 impl Address<'_> {
@@ -115,6 +117,10 @@ impl Address<'_> {
         }
         if let Some(p) = self.preview {
             url.push_str(&format!("&unit={}&size={}", p.unit.number(), p.size));
+        }
+        if !self.period.is_empty() {
+            url.push('&');
+            url.push_str(&self.period);
         }
         url
     }
@@ -282,6 +288,10 @@ struct MapPage {
     notice: Option<String>,
     tabs: Vec<Tab>,
     repetition: bool,
+    period: Nav,
+    /// Kept by the forms that come back to this map.
+    period_kind: &'static str,
+    period_on: String,
     unit_label: String,
     preview: Option<Preview>,
     picker: Picker,
@@ -341,13 +351,8 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
     let (tr, layout, shell) = chrome(req, auth, &subject.name).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let digits = |n: u32| fmt.digits(&n.to_string());
-    let repeated = |t: Totals| {
-        if t.assigned == 0 {
-            tr.t("progress-unassigned")
-        } else {
-            tr.t_args("progress-repeat-value", &Args::new().str("done", digits(t.credited)).str("target", digits(t.assigned)))
-        }
-    };
+    let repeated = |t: Totals| repeated_text(tr, &fmt, t);
+    let periods = Periods::load(req, tr, &fmt, query).await.map_err(|e| auth.internal(e))?;
 
     let stored = progress::preference(&req.tx, subject.id).await.map_err(|e| auth.internal(e))?;
     let asked = Asked::read(query, stored);
@@ -358,12 +363,10 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
 
     let all = progress::lessons(&req.tx, subject.id).await.map_err(|e| auth.internal(e))?;
     // Memorization is the whole history; repetition is the selected period (FR-015).
-    // shortcut: the current month only, until the periods of slice 3.
-    let from = today.with_day(1).unwrap_or(today);
-    let to = from.checked_add_months(Months::new(1)).unwrap_or(from);
-    let month: Vec<Entry> = all.iter().filter(|e| e.lesson.taught_on >= from && e.lesson.taught_on < to).cloned().collect();
+    let range = periods.range();
+    let within: Vec<Entry> = all.iter().filter(|e| range.contains(e.lesson.taught_on)).cloned().collect();
     let coverage = Coverage::new(all.iter().map(|e| &e.lesson));
-    let assignments = grouped(&month, shown);
+    let assignments = grouped(&within, shown);
 
     let todo: Vec<u32> = assignments
         .iter()
@@ -378,7 +381,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
     let hizb = asked.hizb.unwrap_or_else(|| asked.at.or(default_at).map_or(1, rules::hizb_of));
     let part = rules::hizb(hizb).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let base = href(&actor.school.slug, actor.role, subject.id);
-    let address = Address { base: &base, preview: asked.preview };
+    let address = Address { base: &base, preview: asked.preview, period: periods.query() };
 
     let mark_of = |passage: Interval| match map {
         Map::Memorization => memory_mark(tr, coverage.state(passage)),
@@ -541,7 +544,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
     });
 
     let here = asked.at.unwrap_or(part.from);
-    let stored_address = Address { base: &base, preview: None };
+    let stored_address = Address { base: &base, preview: None, period: periods.query() };
     let preview = asked.preview.map(|p| {
         let u = p.containing(here);
         Preview {
@@ -581,6 +584,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
         .to_vec();
 
     let page = MapPage {
+        page_url: page_url.clone(),
         layout,
         tr,
         shell,
@@ -592,14 +596,29 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
             "practised" => Some(tr.t("progress-notice-practised")),
             _ => None,
         }),
-        tabs: destinations(tr, address.base, subject.attendance, map.path(), |m| address.to(m, hizb, asked.at)),
+        tabs: destinations(tr, address.base, subject.attendance, map.path(), &periods.query(), |m| address.to(m, hizb, asked.at)),
+        // Only repetitions belong to a period; memorization keeps it for the way back.
+        period: {
+            let mut nav = Nav::new(&periods, tr, &page_url);
+            // The switcher keeps the hizb.
+            for tab in &mut nav.tabs {
+                tab.href.push_str(&format!("&hizb={hizb}"));
+            }
+            for link in [&mut nav.earlier, &mut nav.later] {
+                if !link.is_empty() {
+                    link.push_str(&format!("&hizb={hizb}"));
+                }
+            }
+            nav
+        },
+        period_kind: periods.kind.as_str(),
+        period_on: periods.on.to_string(),
         repetition: map == Map::Repetition,
         unit_label: tr.t_args("progress-unit-current", &Args::new().str("unit", unit_name(tr, &fmt, shown))),
         preview,
         picker,
         change_label: tr.t(if can_set { "progress-unit-change" } else { "progress-view-change" }),
         short_label: tr.t_args("progress-short-surahs", &Args::new().str("hizb", digits(60))),
-        page_url,
         hizb,
         sectors,
         center_title,
@@ -665,7 +684,7 @@ async fn save_unit(
         .map_err(|e| auth.internal(e))?;
     let back = if form.text("back") == Map::Repetition.path() { Map::Repetition } else { Map::Memorization };
     let hizb = number("hizb").filter(|h| (1..=60).contains(h)).unwrap_or(1);
-    let to = format!("{}/{}?hizb={hizb}&notice=unit", href(&req.actor.school.slug, req.actor.role, student), back.path());
+    let to = format!("{}/{}?hizb={hizb}&notice=unit{}", href(&req.actor.school.slug, req.actor.role, student), back.path(), super::kept_period(&form));
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(see_other(&to))
 }

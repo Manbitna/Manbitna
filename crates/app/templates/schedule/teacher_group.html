@@ -19,6 +19,7 @@
   <h2 class="t-heading" id="roster-h">{{ tr.t("groups-roster-title") }}</h2>
   <p class="t-small" data-testid="roster-count">{{ count }}</p>
   <p class="t-small">{{ tr.t("groups-teacher-roster-help") }}</p>
+  <p><a class="link" href="{{ roster_href }}" data-testid="group-progress-link">{{ tr.t("progress-roster") }}</a></p>
   {% if names.is_empty() %}
   {{ fb::empty(tr.t("sched-empty-roster"), "", "", "", "users") }}
   {% else %}

@@ -11,6 +11,10 @@
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
 {{ nav::tabs(tr.t("progress-destinations"), tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if repetition %}
+{% include "progress/_period.html" %}
+<h2 class="t-heading">{% if period.label.is_empty() %}{{ tr.t("progress-no-period") }}{% else %}{{ period.label }}{% endif %}</h2>
+{% endif %}
 <div class="progress-unit">
   <p>{{ unit_label }}</p>
   <a class="btn" data-variant="secondary" href="{{ picker.open_href }}">{{ change_label }}</a>
@@ -26,6 +30,8 @@
     <input type="hidden" name="size" value="{{ p.size }}">
     <input type="hidden" name="hizb" value="{{ hizb }}">
     <input type="hidden" name="back" value="{% if repetition %}repetition{% else %}memorization{% endif %}">
+    <input type="hidden" name="period" value="{{ period_kind }}">
+    <input type="hidden" name="on" value="{{ period_on }}">
     {% call actions::button(tr.t("progress-unit-apply"), "primary", "submit") %}{% endcall %}
   </form>
   {% else %}
@@ -95,6 +101,8 @@
 {% call fb::sheet("unit-picker", change_label.as_str(), tr.t("action-close"), "action", true, picker.close_href) %}
   <form method="get" action="{{ page_url }}" class="stack">
     <input type="hidden" name="hizb" value="{{ hizb }}">
+    <input type="hidden" name="period" value="{{ period_kind }}">
+    <input type="hidden" name="on" value="{{ period_on }}">
     {% call inputs::select("unit", tr.t("progress-unit"), picker.units, picker.unit) %}{% endcall %}
     {% call inputs::field("size", tr.t("progress-unit-size"), "number", picker.size, tr.t("progress-unit-size-help")) %}{% endcall %}
     <div class="sheet-actions">{% call actions::button(tr.t("progress-unit-preview"), "primary", "submit") %}{% endcall %}</div>
@@ -116,6 +124,8 @@
         <input type="hidden" name="date" value="{{ today }}">
         <input type="hidden" name="back" value="repetition">
         <input type="hidden" name="hizb" value="{{ hizb }}">
+        <input type="hidden" name="period" value="{{ period_kind }}">
+        <input type="hidden" name="on" value="{{ period_on }}">
         {% call inputs::field("count", tr.t("progress-count"), "number", "", "", "", true, false, false, "", "", "off", false, a.prefix) %}{% endcall %}
         <div>{% call actions::button(tr.t("progress-add-practice"), "primary", "submit") %}{% endcall %}</div>
       </form>

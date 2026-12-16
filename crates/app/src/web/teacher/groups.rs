@@ -96,6 +96,7 @@ struct OnePage {
     facts: Vec<Fact>,
     count: String,
     names: Vec<RosterName>,
+    roster_href: String,
     grid: crate::ui::WeekGrid,
 }
 
@@ -150,6 +151,7 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
             href: school_path(&actor.school.slug, format_args!("/teacher/students/{}/timetable", r.student_id)),
             progress_href: crate::web::progress::href(&actor.school.slug, actor.role, r.student_id),
         }).collect(),
+        roster_href: format!("{base}/progress"),
         grid,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))

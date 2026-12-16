@@ -17,6 +17,7 @@
   <p class="t-small">{{ tr.t("attendance-settings-mode-note") }}
     {% if school_settings_href.is_empty() %}{{ tr.t("attendance-settings-mode-ask") }}{% else %}<a class="link" href="{{ school_settings_href }}">{{ tr.t("attendance-settings-mode-link") }}</a>{% endif %}
   </p>
+  <p class="t-small"><a class="link" href="{{ progress_settings_href }}">{{ tr.t("progress-settings") }}</a></p>
 </section>
 
 <form method="post" action="{{ action }}" class="stack form-body" data-testid="attendance-settings-form" novalidate>

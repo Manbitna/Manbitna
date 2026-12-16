@@ -1,16 +1,18 @@
 //! The school's absence deduction and the teacher's note of a term (feature 029, FR-011, FR-028).
 //! Append-only, like the rest of the module.
 
+use chrono::NaiveDate;
 use domain::progress::{DEFAULT_DEDUCTION, MAX_DEDUCTION};
 use serde_json::json;
 use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
-use super::{actions, number};
+use super::{Entry, absences_of, actions, lessons_of, number};
 use crate::Result;
 use crate::audit::{AuditEvent, audit};
 use crate::context::Request;
+use crate::groups::{self, GroupRow, RosterEntry};
 
 /// Points lost per unexcused day.
 pub async fn deduction(tx: &impl GenericClient) -> Result<u32> {
@@ -79,4 +81,27 @@ pub async fn write_note(req: &Request<'_>, id: Uuid, student: Uuid, term: Uuid, 
         )
         .await?;
     Ok(())
+}
+
+/// What a report or the roster computes its results from: the pupils' lessons, their missed days of
+/// `[from, to)` and the school's deduction, sent together in one round trip.
+pub async fn results_of(tx: &impl GenericClient, students: &[Uuid], from: NaiveDate, to: NaiveDate) -> Result<Records> {
+    let (lessons, days, deduction) =
+        tokio::try_join!(lessons_of(tx, students), absences_of(tx, students, from, to), deduction(tx))?;
+    Ok(Records { lessons, days, deduction })
+}
+
+pub struct Records {
+    /// Every current lesson, newest first, with its pupil.
+    pub lessons: Vec<(Uuid, Entry)>,
+    /// `(pupil, day, excused)`.
+    pub days: Vec<(Uuid, NaiveDate, bool)>,
+    /// Points per unexcused day.
+    pub deduction: u32,
+}
+
+/// A group and its pupils on `on`, sent together; `None` for no such group of this school.
+pub async fn group_roster(tx: &impl GenericClient, group: Uuid, on: NaiveDate) -> Result<Option<(GroupRow, Vec<RosterEntry>)>> {
+    let (row, pupils) = tokio::try_join!(groups::get(tx, group, on), groups::roster(tx, group, on))?;
+    Ok(row.map(|row| (row, pupils)))
 }

@@ -259,6 +259,7 @@ pub enum Action {
     // Student progress and Qur'an learning (feature 029, FR-020 to FR-022).
     /// A pupil's learning records (resource: Student): the office, the guardian linked to the child,
     /// the pupil themselves, and a teacher assigned to one of the pupil's groups. Cover gives no reach.
+    /// On a group, its roster of results: the office and the teachers assigned to it.
     ViewProgress,
     /// Record and correct lessons and practice (resource: Student): assigned teachers only, never cover
     /// and never the office by its role.
@@ -266,6 +267,8 @@ pub enum Action {
     /// Set a pupil's learning unit (resource: Student): assigned teachers, the director and the
     /// administrator (FR-017, FR-022).
     SetLearningUnit,
+    /// The school's deduction per unexcused day (resource: School): the director and the administrator.
+    ManageProgressSettings,
 }
 
 impl Action {
@@ -354,6 +357,8 @@ pub enum RelationshipCheck {
     TeacherReachesStudent { person_id: Uuid, student_id: Uuid },
     /// The student is in a group the person teaches: a teaching assignment, never cover (feature 029).
     TeacherTeachesStudent { person_id: Uuid, student_id: Uuid },
+    /// The person has a teaching assignment to the group, never cover (feature 029).
+    TeacherTeachesGroup { person_id: Uuid, group_id: Uuid },
     /// The membership may write the register of the session now (feature 004): it is the teacher of
     /// record while the correction window is open, or the person who submitted it, until the window closes.
     RegisterWriter { membership_id: Uuid, session_id: Uuid },
@@ -387,6 +392,9 @@ impl RelationshipCheck {
             }
             Self::TeacherTeachesStudent { person_id, student_id } => {
                 p.teacher_teaches_student(person_id, student_id, on).await
+            }
+            Self::TeacherTeachesGroup { person_id, group_id } => {
+                p.teacher_teaches_group(person_id, group_id, on).await
             }
             Self::RegisterWriter { membership_id, session_id } => p.can_write_register(membership_id, session_id, on).await,
             Self::RegisterReader { membership_id, session_id } => p.can_read_register(membership_id, session_id, on).await,
@@ -463,6 +471,10 @@ pub trait RelationshipProvider {
     }
     /// Teacher to student through a teaching assignment only (feature 029 FR-021): cover does not count.
     async fn teacher_teaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        false
+    }
+    /// Teacher to group through a teaching assignment only (feature 029 FR-021): cover does not count.
+    async fn teacher_teaches_group(&self, person_id: Uuid, group_id: Uuid, on: NaiveDate) -> bool {
         false
     }
     /// Whether the membership is the cover coordinator on `on` (feature 004, research R10). The
@@ -754,6 +766,12 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             Role::Student => student_own(m, *student_id),
             Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
+        (ViewProgress, Resource::Group { group_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherTeachesGroup { person_id: m.person_id, group_id: *group_id }),
+            Role::Guardian | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+        (ManageProgressSettings, Resource::School(_)) => role_only(role.is_office()),
         (RecordProgress, Resource::Student { student_id, .. }) => match role {
             Role::Teacher => teaches(m, *student_id),
             _ => Deny(DenyReason::RoleNotAllowed),
@@ -885,6 +903,11 @@ mod tests {
             assert!(!check(role, Action::RecordProgress, &none), "{role:?}");
             assert_eq!(check(role, Action::SetLearningUnit, &all), office || role == Role::Teacher, "{role:?}");
             assert_eq!(check(role, Action::SetLearningUnit, &none), office, "{role:?}");
+            let on = |resource: &Resource, act| block_on(can_with(&member(role, &Permission::ALL), act, resource, &none, today())).is_allowed();
+            assert_eq!(on(&Resource::School(SCHOOL_A), Action::ManageProgressSettings), office, "{role:?}");
+            // A group's roster: the office, or a teaching assignment; nothing else reaches it.
+            let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
+            assert_eq!(on(&group, Action::ViewProgress), office, "{role:?}");
         }
         let elsewhere = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };
         assert!(!block_on(can_with(&with_defaults(Role::Director), Action::ViewProgress, &elsewhere, &all, today())).is_allowed());

@@ -237,6 +237,8 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("state", "3")
         .str("value", "3")
         .str("verse", "3")
+        .str("label", "3")
+        .str("period", "3")
         // Attendance notices in the inbox (feature 005 FR-028).
         .str("child", "سارة")
         .str("mark", "غائب")

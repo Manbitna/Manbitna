@@ -2,6 +2,9 @@
 //! school isolation (FR-023), append-only history and its audit trail (FR-024, FR-025), and the same
 //! records read by every role (SC-006).
 
+use std::sync::atomic::Ordering;
+
+use crate::attendance_budget::WireCounter;
 use access_tests::{TestDb, attendance, new_id, sqlstate};
 use db::context::Request;
 use db::progress::{self, Refusal};
@@ -79,6 +82,10 @@ async fn a_former_teacher_and_a_substitute_get_nothing() {
     );
     assert!(!may(&substitute, Action::ViewProgress, pupil).await);
     assert!(!may(&substitute, Action::RecordProgress, pupil).await);
+    let sub = &substitute.actor;
+    let actor = Actor::Member(Member { school_id: sub.school_id, membership_id: sub.membership_id, person_id: sub.person_id, role: sub.role, grants: sub.permissions.clone() });
+    let roster = Resource::Group { school_id: sub.school_id, group_id: sidr.rows.group };
+    assert!(!domain::can_with(&actor, Action::ViewProgress, &roster, &Family::new(&substitute.tx), today).await.is_allowed(), "cover gives no roster");
     drop(substitute);
 
     let mut app = db.app().await;
@@ -304,4 +311,28 @@ async fn the_deduction_and_the_notes_are_append_only_and_stay_in_their_school() 
         let error = request.tx.batch_execute(statement).await.expect_err(statement);
         assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
     }
+}
+
+/// SC-003: the roster reads every pupil together, so the group's size adds no round trip.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_group_roster_stays_within_five_round_trips() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut wire = WireCounter::connect(db.app_config()).await;
+    let request = db.act_as(&mut wire.client, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let today = request.actor.school.today;
+    wire.flights.store(0, Ordering::SeqCst);
+
+    // What the page asks, in order: the policy, the group and its pupils, the terms, the results.
+    let a = &request.actor;
+    let actor = Actor::Member(Member { school_id: a.school_id, membership_id: a.membership_id, person_id: a.person_id, role: a.role, grants: a.permissions.clone() });
+    let group = Resource::Group { school_id: a.school_id, group_id: gid::SIDR_SECOND_B };
+    assert!(domain::can_with(&actor, Action::ViewProgress, &group, &Family::new(&request.tx), today).await.is_allowed());
+    let (_, pupils) = progress::group_roster(&request.tx, gid::SIDR_SECOND_B, today).await.unwrap().unwrap();
+    db::calendar::terms::list(&request.tx).await.unwrap();
+    let ids: Vec<Uuid> = pupils.iter().map(|p| p.student_id).collect();
+    progress::results_of(&request.tx, &ids, today - chrono::Duration::days(30), today).await.unwrap();
+
+    let trips = wire.flights.load(Ordering::SeqCst);
+    assert!(pupils.len() > 1, "a roster of one proves nothing");
+    assert!(trips > 0 && trips <= 5, "roster round trips {trips} out of (0, 5]");
 }

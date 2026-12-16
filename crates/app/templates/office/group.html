@@ -119,6 +119,7 @@
   {% if let Some(t) = current_teacher %}<div><p class="t-small">{{ tr.t("groups-current-teacher") }}</p><p class="t-body-strong" data-testid="group-current-teacher">{% if let Some(href) = t.href %}<a class="link" href="{{ href }}"><bdi>{{ t.text }}</bdi></a>{% else %}<bdi>{{ t.text }}</bdi>{% endif %}</p></div>{% else %}<p class="t-small">{{ tr.t("groups-no-teacher") }}</p>{% endif %}
   {{ content::details(facts) }}
   <a class="of-link-row" href="{{ timetable_href }}" data-testid="group-timetable-link"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-calendar"/></svg></span><span><strong>{{ tr.t("subject-timetable-action") }}</strong><small data-testid="group-weekly-days">{{ weekly_days }}</small></span></a>
+  <a class="link" href="{{ progress_href }}" data-testid="group-progress-link">{{ tr.t("progress-roster") }}</a>
   {% if manage %}<a class="link" href="#manage-group" data-testid="group-manage-link">{{ tr.t("groups-manage") }}</a>{% endif %}
 </section>
 {% if manage %}

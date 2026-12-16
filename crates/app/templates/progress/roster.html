@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{# A group's three results for a period, filterable (029 FR-004, FR-010). No ranking: by name. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% endblock %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% include "progress/_period.html" %}
+{{ nav::tabs(tr.t("progress-filter-label"), filters) }}
+<section class="stack" aria-labelledby="roster-h">
+  <h2 class="t-heading" id="roster-h">{% if period.label.is_empty() %}{{ tr.t("progress-no-period") }}{% else %}{{ period.label }}{% endif %}</h2>
+  {% if rows.is_empty() %}
+    {{ fb::empty(tr.t("progress-roster-empty")) }}
+  {% else %}
+    {{ content::table(tr.t("progress-open"), columns, rows, "", true) }}
+  {% endif %}
+</section>
+{% endblock %}

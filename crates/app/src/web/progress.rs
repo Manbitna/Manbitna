@@ -1,10 +1,12 @@
-//! Student progress (feature 029, slice 1; contracts/web-routes.md). One page for every reader: the
-//! current month's three results, which are never combined (FR-010), and the recitations. An assigned
+//! Student progress (feature 029; contracts/web-routes.md). One page for every reader: the three
+//! results of a month, term or year, which are never combined (FR-010), and the recitations. An assigned
 //! teacher also records, corrects, voids and adds practice; `?lesson=` opens one of them. Guardians
 //! reach a child through `…/family/progress/{student}`, everyone else through
 //! `…/students/{student}/progress`. Forms work without JavaScript.
 
 mod maps;
+mod office;
+mod periods;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -15,13 +17,15 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
-use chrono::{Datelike, Months, NaiveDate};
+use chrono::NaiveDate;
 use db::context::{Actor, Request};
 use db::progress::{self, Entry, Refusal};
 use domain::progress::{self as rules, Interval, Kind, Lesson, LessonError, warsh};
 use domain::{Action, Resource, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
+
+use periods::{Nav, Periods, Results};
 
 use crate::Config;
 use crate::auth::Auth;
@@ -45,17 +49,20 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{staff}/lessons"), post(save_lesson))
         .route(&format!("{staff}/lessons/{{lesson_id}}/void"), post(void_lesson))
         .route(&format!("{staff}/practice"), post(add_practice))
+        .route(&format!("{staff}/note"), post(save_note))
         .route(&format!("{staff}/absences"), get(staff_absences))
         .route("/s/{slug}/{role}/family/progress/{student_id}/absences", get(family_absences))
         .merge(maps::routes())
+        .merge(office::routes())
 }
 
 /// The four destinations of a pupil's progress (FR-014). `map` builds the address of a map, so the maps
-/// keep their place when switching.
-fn destinations(tr: Translator, base: &str, attendance: bool, current: &str, map: impl Fn(maps::Map) -> String) -> Vec<Tab> {
+/// keep their place when switching; `period` keeps the chosen one (FR-015).
+fn destinations(tr: Translator, base: &str, attendance: bool, current: &str, period: &str, map: impl Fn(maps::Map) -> String) -> Vec<Tab> {
+    let kept = |path: String| if period.is_empty() { path } else { format!("{path}?{period}") };
     [
-        ("", "progress-report", base.to_string()),
-        ("absences", "progress-absence", format!("{base}/absences")),
+        ("", "progress-report", kept(base.to_string())),
+        ("absences", "progress-absence", kept(format!("{base}/absences"))),
         ("memorization", "progress-map-memorization", map(maps::Map::Memorization)),
         ("repetition", "progress-map-repetition", map(maps::Map::Repetition)),
     ]
@@ -264,6 +271,7 @@ fn limited(tr: Translator, key: &str) -> String {
         "progress-mark" | "progress-error-mark" => (0, rules::MAX_MARK),
         "progress-error-slips" => (0, rules::MAX_SLIPS),
         "progress-error-target" => (0, rules::MAX_REPETITIONS),
+        "progress-error-note-long" => (0, u32::try_from(rules::MAX_NOTE).unwrap_or(u32::MAX)),
         "progress-error-reason" => (3, u32::try_from(rules::MAX_REASON).unwrap_or(u32::MAX)),
         _ => return tr.t(key),
     };
@@ -324,9 +332,19 @@ struct ReportPage {
     title: String,
     actions: Vec<crate::ui::HeaderAction>,
     back_href: String,
-    month: String,
+    period: Nav,
     notice: Option<String>,
     stats: Vec<Stat>,
+    previous_label: String,
+    previous_stats: Vec<Stat>,
+    print_href: String,
+    note: Option<progress::Note>,
+    can_write_note: bool,
+    note_action: String,
+    note_open: bool,
+    /// `(feedback, home activity)` of the note form.
+    note_typed: (String, String),
+    digits_style: &'static str,
     columns: Vec<Column>,
     rows: Vec<TableRow>,
     can_record: bool,
@@ -353,10 +371,20 @@ struct Typed {
     form: Option<Values>,
     /// `(count, date, reason)` of the practice form.
     practice: Option<(String, String, String)>,
+    /// `(feedback, home activity)` of the note form.
+    note: Option<(String, String)>,
     errors: Errors,
 }
 
-async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, lesson: Option<Uuid>, notice: Option<&str>, typed: Typed) -> Result<Response, Problem> {
+async fn respond(
+    req: &Request<'_>,
+    auth: &Auth,
+    subject: Subject,
+    lesson: Option<Uuid>,
+    notice: Option<&str>,
+    typed: Typed,
+    query: &HashMap<String, String>,
+) -> Result<Response, Problem> {
     let actor: &Actor = &req.actor;
     let today = actor.school.today;
     let (tr, layout, shell) = chrome(req, auth, &subject.name).await?;
@@ -364,42 +392,26 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, lesson: Optio
     let can_record = actor.role == Role::Teacher;
     let digits = |n: u32| fmt.digits(&n.to_string());
 
-    let entries = progress::lessons(&req.tx, subject.id).await.map_err(|e| auth.internal(e))?;
-    let from = today.with_day(1).unwrap_or(today);
-    let to = from.checked_add_months(Months::new(1)).unwrap_or(from);
-    let month: Vec<&Entry> = entries.iter().filter(|e| e.lesson.taught_on >= from && e.lesson.taught_on < to).collect();
-
-    let mut stats = Vec::new();
-    if subject.attendance {
-        let (excused, unexcused) = progress::absence_days(&req.tx, subject.id, from, to).await.map_err(|e| auth.internal(e))?;
-        stats.push(Stat {
-            kind: String::new(),
-            label: tr.t("progress-absence"),
-            value: tr.t_args("progress-absence-value", &Args::new().str("unexcused", digits(unexcused)).str("excused", digits(excused))),
-        });
-    }
-    let average = rules::mark_average(month.iter().filter_map(|e| e.lesson.mark));
-    let mark_value = average.map_or_else(
-        || tr.t("progress-no-mark"),
-        |tenths| {
-            let text = if tenths % 10 == 0 { digits(tenths / 10) } else { fmt.digits(&format!("{}.{}", tenths / 10, tenths % 10)) };
-            tr.t_args("progress-mark-value", &Args::new().str("mark", text).str("max", digits(rules::MAX_MARK)))
-        },
-    );
-    stats.push(Stat { kind: String::new(), label: tr.t("progress-memorization"), value: mark_value });
-    let totals = rules::totals(month.iter().map(|e| (e.lesson.target, e.done)));
-    let repeat_value = if totals.assigned == 0 {
-        tr.t("progress-unassigned")
-    } else {
-        tr.t_args("progress-repeat-value", &Args::new().str("done", digits(totals.credited)).str("target", digits(totals.assigned)))
-    };
-    stats.push(Stat { kind: String::new(), label: tr.t("progress-repetition"), value: repeat_value });
+    let periods = Periods::load(req, tr, &fmt, query).await.map_err(|e| auth.internal(e))?;
+    let both = periods.both();
+    let records = progress::results_of(&req.tx, &[subject.id], both.from, both.to).await.map_err(|e| auth.internal(e))?;
+    let entries: Vec<Entry> = records.lessons.into_iter().map(|(_, e)| e).collect();
+    let results = |range| Results::of(entries.iter(), records.days.iter().map(|d| (d.1, d.2)), records.deduction, range);
+    let shown = periods.range();
+    let stats = results(shown).stats(tr, &fmt, subject.attendance);
+    let (previous_label, previous_stats) = periods.previous.as_ref().map_or_else(Default::default, |p| {
+        (tr.t_args("progress-period-before", &Args::new().str("period", p.label.clone())), results(p.range).stats(tr, &fmt, subject.attendance))
+    });
+    let note = progress::note(&req.tx, subject.id, &periods.terms_within()).await.map_err(|e| auth.internal(e))?;
+    // A note is written for the term that is running.
+    let can_write_note = can_record && periods.term_today().is_some();
 
     let page_href = href(&actor.school.slug, actor.role, subject.id);
-    // shortcut: the newest 50 are listed; page the rest when the history view arrives (slice 3).
+    // shortcut: the newest 100 of the period are listed; page them when a school records more.
     let rows = entries
         .iter()
-        .take(50)
+        .filter(|e| shown.contains(e.lesson.taught_on))
+        .take(100)
         .map(|e| {
             let l = &e.lesson;
             let passage = passage_text(tr, &fmt, l.passage);
@@ -457,10 +469,22 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, lesson: Optio
         title: subject.name.clone(),
         actions: Vec::new(),
         back_href: if selected.is_some() { page_href.clone() } else { home_path(&actor.school.slug, actor.role) },
-        tabs: destinations(tr, &page_href, subject.attendance, "", map_links(&page_href)),
+        tabs: destinations(tr, &page_href, subject.attendance, "", &periods.query(), map_links(&page_href)),
+        period: Nav::new(&periods, tr, &page_href),
+        previous_label,
+        previous_stats,
+        print_href: match periods.query() {
+            q if q.is_empty() => format!("{page_href}/print"),
+            q => format!("{page_href}/print?{q}"),
+        },
+        note_action: format!("{page_href}/note"),
+        note_open: typed.note.is_some(),
+        note_typed: typed.note.unwrap_or_else(|| note.as_ref().map(|n| (n.feedback.clone(), n.home_activity.clone())).unwrap_or_default()),
+        note,
+        can_write_note,
+        digits_style: fmt.digits.code(),
         unit_label: tr.t_args("progress-unit-current", &Args::new().str("unit", maps::unit_name(tr, &fmt, preference))),
         picked: picked_passage,
-        month: tr.t_args("progress-month", &Args::new().str("month", fmt.month_name(today.month())).str("year", fmt.digits(&today.year().to_string()))),
         notice: notice.map(|key| tr.t(key)),
         stats,
         columns: ["progress-passage", "progress-date", "progress-kind", "progress-mark-short", "progress-slips", "progress-repetition"]
@@ -497,6 +521,7 @@ async fn show(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMa
         Some("corrected") => Some("progress-notice-corrected"),
         Some("voided") => Some("progress-notice-voided"),
         Some("practised") => Some("progress-notice-practised"),
+        Some("noted") => Some("progress-notice-noted"),
         _ => None,
     };
     // «Record» on a map opens the form with its passage (FR-018).
@@ -505,10 +530,10 @@ async fn show(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMa
         values.passage.clone_from(p);
         values
     });
-    respond(&req, &auth, subject, lesson, notice, Typed { form, ..Typed::default() }).await
+    respond(&req, &auth, subject, lesson, notice, Typed { form, ..Typed::default() }, &query).await
 }
 
-async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
+async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
     let student = student_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -520,12 +545,11 @@ async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, family: b
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let actor = &req.actor;
-    let today = actor.school.today;
     let (tr, layout, shell) = chrome(&req, &auth, &subject.name).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let from = today.with_day(1).unwrap_or(today);
-    let to = from.checked_add_months(Months::new(1)).unwrap_or(from);
-    let days = progress::absences(&req.tx, subject.id, from, to).await.map_err(|e| auth.internal(e))?;
+    let periods = Periods::load(&req, tr, &fmt, &query).await.map_err(|e| auth.internal(e))?;
+    let range = periods.range();
+    let days = progress::absences(&req.tx, subject.id, range.from, range.to).await.map_err(|e| auth.internal(e))?;
     let base = href(&actor.school.slug, actor.role, subject.id);
     let page = AbsencesPage {
         layout,
@@ -534,15 +558,16 @@ async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, family: b
         title: subject.name.clone(),
         actions: Vec::new(),
         back_href: home_path(&actor.school.slug, actor.role),
-        tabs: destinations(tr, &base, true, "absences", map_links(&base)),
-        month: tr.t_args("progress-month", &Args::new().str("month", fmt.month_name(today.month())).str("year", fmt.digits(&today.year().to_string()))),
-        days: days
-            .into_iter()
-            .rev()
-            .map(|(day, excused)| (fmt.date(day), tr.t(if excused { "progress-excused" } else { "progress-unexcused" })))
-            .collect(),
+        tabs: destinations(tr, &base, true, "absences", &periods.query(), map_links(&base)),
+        period: Nav::new(&periods, tr, &format!("{base}/absences")),
+        days: dated(tr, &fmt, days),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+/// The missed days in words, the latest first.
+fn dated(tr: Translator, fmt: &SchoolFormat, days: Vec<(NaiveDate, bool)>) -> Vec<(String, String)> {
+    days.into_iter().rev().map(|(day, excused)| (fmt.date(day), tr.t(if excused { "progress-excused" } else { "progress-unexcused" }))).collect()
 }
 
 #[derive(Template)]
@@ -556,16 +581,26 @@ struct AbsencesPage {
     actions: Vec<crate::ui::HeaderAction>,
     back_href: String,
     tabs: Vec<Tab>,
-    month: String,
+    period: Nav,
     days: Vec<(String, String)>,
 }
 
-async fn staff_absences(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
-    absences(auth, db, params, false).await
+async fn staff_absences(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    absences(auth, db, params, query, false).await
 }
 
-async fn family_absences(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
-    absences(auth, db, params, true).await
+async fn family_absences(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    absences(auth, db, params, query, true).await
 }
 
 async fn staff_page(
@@ -604,6 +639,16 @@ fn refused(auth: &Auth, refusal: Refusal) -> Result<Errors, Problem> {
 
 fn done(req: &Request<'_>, student: Uuid, notice: &str) -> String {
     format!("{}?notice={notice}", href(&req.actor.school.slug, req.actor.role, student))
+}
+
+/// The period a map's form was posted from, checked, to go back to it.
+fn kept_period(form: &Form) -> String {
+    let kind = rules::PeriodKind::parse(&form.text("period"));
+    let on = form.text("on").parse::<NaiveDate>().ok();
+    match (kind, on) {
+        (Some(kind), Some(on)) => format!("&period={}&on={on}", kind.as_str()),
+        _ => String::new(),
+    }
 }
 
 /// Records a lesson, or corrects the one named by the hidden `lesson` field.
@@ -649,7 +694,7 @@ async fn save_lesson(
         }
     };
     let subject = subject(&req, &auth, student).await?;
-    respond(&req, &auth, subject, root, None, Typed { form: Some(values), errors, ..Typed::default() }).await
+    respond(&req, &auth, subject, root, None, Typed { form: Some(values), errors, ..Typed::default() }, &HashMap::new()).await
 }
 
 async fn void_lesson(
@@ -711,7 +756,7 @@ async fn add_practice(
                 let to = match form.text("back").as_str() {
                     "repetition" => {
                         let hizb = form.text("hizb").parse::<u32>().ok().filter(|h| (1..=60).contains(h)).unwrap_or(1);
-                        format!("{}/repetition?hizb={hizb}&notice=practised", href(&req.actor.school.slug, req.actor.role, student))
+                        format!("{}/repetition?hizb={hizb}&notice=practised{}", href(&req.actor.school.slug, req.actor.role, student), kept_period(&form))
                     }
                     _ => done(&req, student, "practised"),
                 };
@@ -723,5 +768,44 @@ async fn add_practice(
     }
     let subject = subject(&req, &auth, student).await?;
     let typed = Typed { practice: Some((count_text, date_text, reason)), errors, ..Typed::default() };
-    respond(&req, &auth, subject, Some(root), None, typed).await
+    respond(&req, &auth, subject, Some(root), None, typed, &HashMap::new()).await
+}
+
+/// The teacher's feedback and suggested activity for the running term (FR-028).
+async fn save_note(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let student = student_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    recorder(&req, &auth, student).await?;
+    let form = Form::parse(&body);
+    let note = progress::Note { feedback: form.text("feedback"), home_activity: form.text("home_activity") };
+    let mut errors = Errors::new();
+    for (field, text) in [("feedback", &note.feedback), ("home_activity", &note.home_activity)] {
+        // A line break arrives as two characters and counts as one.
+        if text.replace("\r\n", "\n").chars().count() > rules::MAX_NOTE {
+            errors.insert(field, "progress-error-note-long");
+        }
+    }
+    if note.feedback.is_empty() && note.home_activity.is_empty() {
+        errors.insert("feedback", "progress-error-note-empty");
+    }
+    if !errors.is_empty() {
+        let subject = subject(&req, &auth, student).await?;
+        let typed = Typed { note: Some((note.feedback, note.home_activity)), errors, ..Typed::default() };
+        return respond(&req, &auth, subject, None, None, typed, &HashMap::new()).await;
+    }
+    let terms = db::calendar::terms::list(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let today = req.actor.school.today;
+    let term = terms.iter().find(|t| t.starts_on <= today && today < t.ends_on).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let note = progress::Note { feedback: note.feedback.replace("\r\n", "\n"), home_activity: note.home_activity.replace("\r\n", "\n") };
+    progress::write_note(&req, uuid_v7((config.now_ms)()), student, term.id, &note).await.map_err(|e| auth.internal(e))?;
+    let to = done(&req, student, "noted");
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(see_other(&to))
 }

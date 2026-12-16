@@ -19,7 +19,7 @@ existing CSRF and redirect-after-post pattern; htmx requests get the fragment.
 | `POST students/{student}/progress/note` | assigned teacher | feedback and home activity |
 | `GET groups/{group}/progress` | assigned teacher, office | roster (`?filter=&period=`) |
 | `GET groups/{group}/exercises`, `POST …` | assigned teacher (read: office) | exercises and hand-ins |
-| `GET students/{student}/progress/print` | all readers | one-pupil A4 report |
+| `GET students/{student}/progress/print` (guardian: `family/progress/{student}/print`) | all readers | one-pupil A4 report |
 | `GET students/{student}/progress/certificates/{award}` | all readers | certificate, only if earned |
 | `GET/POST office/progress-settings` | director, administrator | deduction |
 

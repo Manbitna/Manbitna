@@ -25,8 +25,8 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 
 - [x] T034 Domain: month, term and year periods with previous period; FR-011 day counting and deduction; tests for daily and per-session modes (FR-001, FR-011).
 - [x] T035 Migration `0077_progress_report.sql`: `progress_settings`, `progress_notes`; data layer, audit, demo data, access tests (FR-011, FR-028).
-- [ ] T036 Web: الحصيلة with comparison, dated absences, teacher note and home activity, deduction setting (FR-001, FR-002, FR-028).
-- [ ] T037 Web: filterable group roster and one-pupil A4 printout; roster within 5 round trips (FR-004, SC-003).
+- [x] T036 Web: الحصيلة with comparison, dated absences, teacher note and home activity, deduction setting (FR-001, FR-002, FR-028).
+- [x] T037 Web: filterable group roster and one-pupil A4 printout; roster within 5 round trips (FR-004, SC-003).
 
 ## Slice 4 · Homework (US2)
 

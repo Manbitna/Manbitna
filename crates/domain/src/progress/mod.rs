@@ -21,6 +21,8 @@ pub const MAX_MARK: u32 = 20;
 pub const MAX_SLIPS: u32 = 99;
 pub const MAX_REPETITIONS: u32 = 999;
 pub const MAX_REASON: usize = 200;
+/// The teacher's feedback and home activity (FR-028).
+pub const MAX_NOTE: usize = 280;
 
 /// `[from, to)`, in positions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

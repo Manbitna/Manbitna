@@ -1,19 +1,22 @@
 {% extends "layouts/app.html" %}
-{# The dated absences of the current month (029 FR-002, FR-014). #}
+{# The dated absences of a month, term or year (029 FR-001, FR-002, FR-014). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% endblock %}
 {% block page %}
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
 {{ nav::tabs(tr.t("progress-destinations"), tabs) }}
+{% include "progress/_period.html" %}
 <section class="stack" aria-labelledby="days-h">
-  <h2 class="t-heading" id="days-h">{{ month }}</h2>
+  <h2 class="t-heading" id="days-h">{% if period.label.is_empty() %}{{ tr.t("progress-no-period") }}{% else %}{{ period.label }}{% endif %}</h2>
+  {% if !period.label.is_empty() %}
   {% if days.is_empty() %}
     {{ fb::empty(tr.t("progress-no-absence")) }}
   {% else %}
   <ul class="progress-units">
     {% for d in days %}<li><span class="progress-text"><b>{{ d.0 }}</b><span class="t-small">{{ d.1 }}</span></span></li>{% endfor %}
   </ul>
+  {% endif %}
   {% endif %}
 </section>
 {% endblock %}
