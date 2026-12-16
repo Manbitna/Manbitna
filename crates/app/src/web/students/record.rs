@@ -620,6 +620,12 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         HistoryTabView { periods: Vec::new(), items: Vec::new(), next_href: None }
     };
 
+    // 029: a teacher on this page may reach the pupil through cover, which gives no progress.
+    let can_progress = match actor.role {
+        domain::Role::Director | domain::Role::Administrator => true,
+        domain::Role::Teacher => !headers.contains_key("hx-request") && crate::web::attendance_ui::allow_action(&req, Action::ViewProgress, &domain::Resource::Student { school_id: actor.school_id, student_id }, actor.school.today).await,
+        _ => false,
+    };
     if headers.contains_key("hx-request") {
         let response = match tab {
             "guardians" => render(StatusCode::OK, &GuardiansPanel { tr, guardians }, &headers)?,
@@ -652,6 +658,9 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
             // 019 FR-001: the student's week; a teacher on this page already reaches the student.
             if matches!(actor.role, domain::Role::Director | domain::Role::Administrator | domain::Role::Teacher) {
                 a.push(HeaderAction { href: format!("{record_href}/timetable"), icon: "calendar".into(), label: tr.t("subject-timetable-action") });
+            }
+            if can_progress {
+                a.push(HeaderAction { href: crate::web::progress::href(&actor.school.slug, actor.role, student_id), icon: "book-open".into(), label: tr.t("progress-open") });
             }
             if !guardians.add_href.is_empty() {
                 a.push(HeaderAction { href: guardians.add_href.clone(), icon: "user-plus".into(), label: tr.t("guardians-add-action") });

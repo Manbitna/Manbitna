@@ -155,6 +155,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
         if !is_current(c.record.status) {
             v.note = tr.t("family-not-enrolled");
         }
+        v.progress_href = crate::web::progress::href(&actor.school.slug, actor.role, id);
         family = Some(v);
     }
     let enquiry_child = enquiry_for(&req, auth, chosen).await?;
@@ -280,7 +281,9 @@ pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<c
         let (entries, sessions) = child_day(&req, record.student_id, db::timetable::reads::Reach::Student, true, today).await.map_err(|e| auth.internal(e))?;
         let name = display_name(record.name_ar.as_deref(), record.name_latin.as_deref());
         let profile = format!("{}profile", home_path(&actor.school.slug, actor.role));
-        family = Some(home::view(name, &record.school_number, profile, true, &entries, &sessions, today, &actor.school.weekend_days, record.sex.is_female(), &fmt, tr));
+        let mut v = home::view(name, &record.school_number, profile, true, &entries, &sessions, today, &actor.school.weekend_days, record.sex.is_female(), &fmt, tr);
+        v.progress_href = crate::web::progress::href(&actor.school.slug, actor.role, record.student_id);
+        family = Some(v);
     }
     let enquiry_child = enquiry_for(&req, auth, own.as_ref().map(|o| o.record.student_id)).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;

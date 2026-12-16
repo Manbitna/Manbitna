@@ -102,6 +102,7 @@ struct OnePage {
 struct RosterName {
     name: String,
     href: String,
+    progress_href: String,
 }
 
 async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
@@ -144,7 +145,11 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
         facts: vec![Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false }, Fact { label: tr.t("groups-field-year"), value: g.period_label(), ltr: false }],
         count: tr.t_args("groups-roster-count", &Args::new().num("count", detail.roster.len() as i64).str("date", fmt.date(detail.on))),
         // Each pupil's week, on the shared student route (019 US3).
-        names: detail.roster.iter().map(|r| RosterName { name: r.name.clone(), href: school_path(&actor.school.slug, format_args!("/teacher/students/{}/timetable", r.student_id)) }).collect(),
+        names: detail.roster.iter().map(|r| RosterName {
+            name: r.name.clone(),
+            href: school_path(&actor.school.slug, format_args!("/teacher/students/{}/timetable", r.student_id)),
+            progress_href: crate::web::progress::href(&actor.school.slug, actor.role, r.student_id),
+        }).collect(),
         grid,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))

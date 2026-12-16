@@ -1,0 +1,60 @@
+{% extends "layouts/app.html" %}
+{# A pupil's progress (029 slice 1, FR-010, FR-014): the month's three results, never combined, and the
+   recitations. An assigned teacher records here and opens one lesson to practise, correct or void it. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% import "components/date.html" as dates %}
+{% block page_head %}{% if can_record %}<script src="/js/date-picker.js" defer></script>{% endif %}{% endblock %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(s) = selected %}
+<section class="stack" aria-labelledby="lesson-h">
+  <h2 class="t-heading" id="lesson-h">{{ s.passage }}</h2>
+  {% if s.assigned %}
+  <p>{{ tr.t("progress-repetition") }}: {{ s.done }}</p>
+  <form method="post" action="{{ practice_action }}" class="stack" novalidate>
+    <input type="hidden" name="lesson" value="{{ s.id }}">
+    {% call inputs::field("count", tr.t("progress-count"), "ltr", s.practice_count, tr.t("progress-count-help"), errors.get("count"), true, false, false, "", "", "off", false, "practice-") %}{% endcall %}
+    {% call dates::date("date", tr.t("progress-date"), date_cfg, s.practice_date, false, "", "", errors.get("practice-date"), true, false, "practice-") %}{% endcall %}
+    {% call inputs::field("reason", tr.t("progress-reason"), "text", s.practice_reason, "", errors.get("practice-reason"), false, false, false, "", "", "", false, "practice-") %}{% endcall %}
+    <div>{% call actions::button(tr.t("progress-add-practice"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+  {% endif %}
+  <h3 class="t-heading">{{ tr.t("progress-correct") }}</h3>
+  <form method="post" action="{{ lessons_action }}" class="stack" novalidate>
+    <input type="hidden" name="lesson" value="{{ s.id }}">
+    {% include "progress/_lesson_fields.html" %}
+    {% call inputs::field("reason", tr.t("progress-reason"), "text", form.reason, "", errors.get("reason"), true) %}{% endcall %}
+    <div>{% call actions::button(tr.t("progress-save"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+  <div>{{ fb::dialog_open("void-lesson", tr.t("progress-void"), "secondary") }}</div>
+  {{ fb::dialog("void-lesson", tr.t("progress-void"), tr.t("progress-void-effect"), tr.t("progress-void"), tr.t("action-cancel"), s.void_action, true, tr.t("progress-reason"), "", true) }}
+</section>
+{% else %}
+<section class="stack" aria-labelledby="results-h">
+  <h2 class="t-heading" id="results-h">{{ month }}</h2>
+  {{ content::stat_row(stats) }}
+</section>
+<section class="stack" aria-labelledby="lessons-h">
+  <h2 class="t-heading" id="lessons-h">{{ tr.t("progress-lessons") }}</h2>
+  {% if can_record %}<div>{{ fb::dialog_open("add-lesson", tr.t("progress-add"), "primary") }}</div>{% endif %}
+  {% if rows.is_empty() %}
+    {{ fb::empty(tr.t("progress-empty")) }}
+  {% else %}
+    {{ content::table(tr.t("progress-lessons"), columns, rows, "", true) }}
+  {% endif %}
+</section>
+{% if can_record %}
+{% call fb::sheet("add-lesson", tr.t("progress-add"), tr.t("action-close"), "action", open, page_href) %}
+  <form method="post" action="{{ lessons_action }}" class="stack" novalidate>
+    {% include "progress/_lesson_fields.html" %}
+    <div class="sheet-actions">{% call actions::button(tr.t("progress-save"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+{% endcall %}
+{% endif %}
+{% endif %}
+{% endblock %}

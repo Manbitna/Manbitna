@@ -51,6 +51,8 @@ pub struct FamilyView {
     pub note: String,
     pub meta: String,
     pub profile_href: String,
+    /// 029: the pupil's progress; empty hides the link.
+    pub progress_href: String,
     pub today_title: String,
     pub today_kind: &'static str,
     pub today_word: String,
@@ -184,6 +186,7 @@ pub fn view(
         note: String::new(),
         meta: fmt.digits(school_number),
         profile_href,
+        progress_href: String::new(),
         today_title: tr.t_args("family-today-title", &Args::new().str("date", format!("{} {}", weekday(today), fmt.date(today)))),
         today_kind,
         today_word,

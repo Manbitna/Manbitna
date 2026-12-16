@@ -24,8 +24,8 @@
   {% else %}
   <div class="table-responsive-wrap">
   <table class="table table-responsive">
-    <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th></tr></thead>
-    <tbody>{% for n in names %}<tr data-testid="roster-row"><td><a class="cell-link link" href="{{ n.href }}" data-testid="roster-week"><bdi>{{ n.name }}</bdi></a></td></tr>{% endfor %}</tbody>
+    <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("progress-lessons") }}</th></tr></thead>
+    <tbody>{% for n in names %}<tr data-testid="roster-row"><td><a class="cell-link link" href="{{ n.href }}" data-testid="roster-week"><bdi>{{ n.name }}</bdi></a></td><td><a class="cell-link link" href="{{ n.progress_href }}" data-testid="roster-progress">{{ tr.t("progress-open") }}</a></td></tr>{% endfor %}</tbody>
   </table>
   </div>
   {% endif %}

@@ -95,6 +95,23 @@ pub async fn lessons(tx: &impl GenericClient, student: Uuid) -> Result<Vec<Entry
     current(tx, student, None).await
 }
 
+/// The days of `[from, to)` the pupil missed, as `(excused, unexcused)` (FR-011): a day counts when
+/// every mark recorded that day is absent or excused, and is excused if any of them is. Only registers
+/// families can see (004 FR-022) count; cancelled sessions and unsubmitted registers are not in the view.
+pub async fn absence_days(tx: &impl GenericClient, student: Uuid, from: NaiveDate, to: NaiveDate) -> Result<(u32, u32)> {
+    let rows = tx
+        .query_typed(
+            "SELECT count(*) FILTER (WHERE excused)::int, count(*) FILTER (WHERE NOT excused)::int FROM ( \
+               SELECT bool_or(effective_mark = 'excused') AS excused FROM student_attendance_effective \
+                WHERE student_id = $1 AND register_date >= $2 AND register_date < $3 AND released_at IS NOT NULL \
+                GROUP BY register_date HAVING bool_and(effective_mark IN ('absent', 'excused'))) d",
+            &[(&student, Type::UUID), (&from, Type::DATE), (&to, Type::DATE)],
+        )
+        .await?;
+    let row = rows.first().ok_or_else(|| Error::Data("no absence count".into()))?;
+    Ok((number(row.try_get(0)?), number(row.try_get(1)?)))
+}
+
 /// Serialises the writes on one lesson, so two corrections or two additions cannot both pass the checks.
 async fn locked(req: &Request<'_>, student: Uuid, root: Uuid) -> std::result::Result<Entry, Refusal> {
     req.tx

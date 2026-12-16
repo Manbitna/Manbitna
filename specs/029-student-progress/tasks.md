@@ -9,7 +9,7 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 - [x] T024 Migration `migrations/0075_progress_lessons.sql`: `progress_lessons`, `progress_practice`; add them to the access suite's tenant table lists (FR-023, FR-024).
 - [x] T025 Policy: `ViewProgress` and `RecordProgress` in `crates/domain/src/policy.rs`; recording uses teaching assignments only, no cover; unit tests for every role (FR-020–FR-022).
 - [x] T026 Data: record, correct, void, practice and period reads with audit actions in `crates/db/src/progress/` (FR-003, FR-024, FR-025).
-- [ ] T027 Web: teacher lesson entry, correction and practice (passage chosen by page or surah and verses), read-only view for guardian, student and office, three-result header for the current month; Fluent ar/en/fr; links from the pupil record, teacher group and family home (FR-005, FR-010, FR-014, FR-016).
+- [x] T027 Web: teacher lesson entry, correction and practice (passage chosen by page or surah and verses), read-only view for guardian, student and office, three-result header for the current month; Fluent ar/en/fr; links from the pupil record, teacher group and family home (FR-005, FR-010, FR-014, FR-016).
 - [x] T028 Demo data `tools/seed/src/demo/progress.rs` for both tables.
 - [x] T029 Access tests `tests/access/tests/progress.rs`: isolation, SC-009 negatives, append-only, correction audit, results agreeing across roles (SC-006).
 
