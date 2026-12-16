@@ -5,7 +5,7 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 
 ## Slice 1 · Recitations and repetitions (US5)
 
-- [ ] T023 Domain: position and interval types, lesson validation, mark average, capped repetitions, with unit tests, in `crates/domain/src/progress/` (FR-012, FR-013).
+- [x] T023 Domain: position and interval types, lesson validation, mark average, capped repetitions, with unit tests, in `crates/domain/src/progress/` (FR-012, FR-013).
 - [ ] T024 Migration `migrations/0075_progress_lessons.sql`: `progress_lessons`, `progress_practice`; add them to the access suite's tenant table lists (FR-023, FR-024).
 - [ ] T025 Policy: `ViewProgress` and `RecordProgress` in `crates/domain/src/policy.rs`; recording uses teaching assignments only, no cover; unit tests for every role (FR-020–FR-022).
 - [ ] T026 Data: record, correct, void, practice and period reads with audit actions in `crates/db/src/progress/` (FR-003, FR-024, FR-025).
@@ -15,7 +15,7 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 
 ## Slice 2 · Maps and learning units (US8, US7)
 
-- [ ] T030 Generate `crates/domain/src/progress/warsh.rs` from the walkthrough tables with a script in `tools/`; invariant tests (FR-006, research).
+- [x] T030 Generate `crates/domain/src/progress/warsh.rs` from the walkthrough tables with a script in `tools/`; invariant tests (FR-006, research).
 - [ ] T031 Domain: seven unit partitions, verse groups, display grouping, passage state; tests for gap-free coverage 1–6214 (FR-017–FR-019, FR-006).
 - [ ] T032 Migration `0076_progress_preferences.sql`, `SetLearningUnit` action, data layer, audit, demo data, access tests (FR-017, FR-025).
 - [ ] T033 Web: memorization and repetition maps as server-side SVG with juz and hizb selection, passage dialog, next incomplete passage, unit picker with worked example, guardian preview, licence page; check Worker bundle size (FR-014–FR-018, SC-005, SC-008).
