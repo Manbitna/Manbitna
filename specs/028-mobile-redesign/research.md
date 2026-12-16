@@ -4,7 +4,7 @@ Checked against the code on 2026-12-16.
 
 ## R1 · What the server already provides
 
-**Decision** Add no endpoint. The only server change is the late scoped scan (R2).
+**Decision** Add no endpoint. Server changes are the late scoped scan (R2), its `arrival_alert_until` field, and per-session register progress (R7). Suggestions use the 030 API as it is: states, corrections and ordering already match FR-029 and FR-030.
 
 The JSON API already has home summary, today, outstanding registers, register reminder (`…/register/remind`), week calendar, group roster by date, entrance scan, recent scans, scan capabilities, drafts with `audienceDigest` preview and publish, tuition and programmes. The contracts are the OpenAPI files of 004, 005, 006 and 012 that both apps generate from.
 
@@ -22,7 +22,7 @@ The JSON API already has home summary, today, outstanding registers, register re
 
 **Alternatives** Same school day only (rejected by the owner); a new school setting (not asked).
 
-**Late context** Clients derive it from the register's end time; no new response field.
+**Late context** FR-027 has the screen say before capture whether an arrival alert will still be sent. That depends on the daily cutoff and the leeway, so the server answers it: `arrival_alert_until` on the register read and on the class scan session. Clients compare it with the current time. Past it they show the "no arrival alert" wording; before it they say nothing about alerts, because delivery is never promised.
 
 ## R3 · Upcoming sessions
 
@@ -45,3 +45,7 @@ Today office roles use a drawer; teacher, guardian and student use a bottom bar.
 ## R6 · Drafts and offline
 
 Register drafts keep the 004 offline store and sync endpoint. Announcement drafts keep the 005 server drafts and `DraftRecovery` / `ScreenDrafts`. No new storage.
+
+## R7 · Register progress
+
+FR-025 needs marked and total counts per live class, and a completed figure that counts submitted registers only. Today the two apps derive "completed" from different reads. **Decision** the today payload carries `marked` and `total` per session, only for actors who may read that register, and both apps count from it.

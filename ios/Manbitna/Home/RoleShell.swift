@@ -9,7 +9,7 @@ extension SchoolPage {
         switch self {
         case .Home: "house"
         case .More: "layout-grid"
-        case .Inbox: "inbox"
+        case .Inbox, .Suggestions: "inbox"
         case .Account: "user"
         case .Registers, .FamilyAttendance, .Outstanding: "clipboard-check"
         case .FamilyWeek, .Timetables: "calendar-days"
@@ -176,6 +176,7 @@ private struct ShellContent: View {
         }
         // The Messages tab refreshes whenever the page changes, as on Android.
         .task(id: navigation.current.route.page) { await loadUnread() }
+        .task(id: navigation.current.route.page) { await SuggestionAccessCheck.verify(app: app) }
     }
 
     // MARK: - Alerts
@@ -316,7 +317,7 @@ private struct ShellContent: View {
     // MARK: - Bottom bar
 
     private var bottomBar: some View {
-        let items: [MbNavItem] = if isOffice {
+        var items: [MbNavItem] = if isOffice {
             // 028 M01 order: Home, Week, Scan, Messages, More. Scan stays hidden until the scanner ships (T028).
             [navItem(.Home)] + (access.allows(.Timetables) ? [navItem(.Timetables, label: "nav-timetable")] : [])
                 + [navItem(.Inbox, label: "nav-messages", badge: unread), navItem(.More)]
@@ -325,6 +326,9 @@ private struct ShellContent: View {
         } else {
             [navItem(.Home), navItem(.FamilyAttendance), navItem(.FamilyWeek), navItem(.Inbox, label: "nav-messages", badge: unread)]
         }
+        // 030 FR-001: beside the inbox.
+        // The office bar is fixed; its suggestion box is in More (028 FR-029).
+        if !isOffice, access.allows(.Suggestions) { items.append(navItem(.Suggestions)) }
         return MbBottomBar(items: items, selectedId: navigation.current.route.page.rawValue) { id in
             if let page = SchoolPage(rawValue: id), page != navigation.current.route.page { go(to: page) }
         }

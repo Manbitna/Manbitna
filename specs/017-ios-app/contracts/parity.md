@@ -128,7 +128,8 @@ feeds it (`NNN:identifier` must appear in that feature's `contracts/openapi.yaml
 type is not found on either app, or when only one app names its type. The session that builds a block fills in
 its two types and sets `built` in the same change (012 FR-055).
 
-Contract identifiers: `012:` is the home summary and search, `021:` the inventory, `006:` tuition.
+Contract identifiers: `012:` is the home summary and search, `021:` the inventory, `006:` tuition, `030:` the
+suggestion box.
 
 | # | Block | Contract | Android type | iPhone type | Status |
 |---|---|---|---|---|---|
@@ -136,12 +137,8 @@ Contract identifiers: `012:` is the home summary and search, `021:` the inventor
 | S02 | Header band: school identity, greeting, date, quick actions (012 FR-021) | `012:quickActions` | `OfficeHomeScreen` | `OfficeHomeView` | built |
 | S03 | Back pattern: a pushed screen offers back, the arrow mirrors in RTL | — | `SchoolBackHandler`, `MbTopBar` | `MbTaskScaffold` | built |
 | H01 | Decision block with count, detail, action and the filled first row (FR-044, FR-045) | `012:decisions` | `MbDecisionList` | `OfficeHomeView` | built |
-| H02 | Calm state and the reminder to the teacher of the oldest register (FR-045, FR-048) | `012:remindSessionId`, `004:remindRegisterTeacher` | `MbDecisionList`, `OfficeHomeScreen` | `OfficeHomeModel` | built |
+| H02 | Calm state (FR-045); the teacher reminder is on the outstanding registers screen (028 FR-025) | `012:remindSessionId`, `004:remindRegisterTeacher` | `MbDecisionList`, `OfficeHomeScreen` | `OfficeHomeModel` | built |
 | H03 | Information lines: notice reach, contracts ending (FR-045) | `012:info` | `MbInfoLine` | `OfficeHomeView` | built |
-| H04 | Today's attendance: present, late, absent, excused of expected (FR-021) | `012:attendance` | `MbTodayMarks` | `OfficeHomeView` | built |
-| H05 | Afternoon timeline with the "now" marker (FR-021) | `012:timeline` | `MbTimeline` | `OfficeHomeView` | built |
-| H06 | Group tiles with capacity (FR-026) | `012:groups` | `MbGroupTiles` | `OfficeHomeView` | built |
-| H07 | Last announcement and who has not read it | `012:lastNotice` | `MbLastNotice` | `OfficeHomeView` | built |
 | H08 | Fee figures and recent payments, finance blocks only for a finance officer (FR-053) | `012:fees` | `MbFeesBlock` | `OfficeHomeView` | built |
 | Q01 | Global search of students, guardians and staff (FR-054) | `012:searchPeople` | `SearchScreen` | `GlobalSearchView` | built |
 | F01 | Finance follow-up list of who has not paid (006 FR-014) | `006:tuition/charges:` | `TuitionScreen` | `TuitionFollowUpView` | built |
@@ -151,6 +148,9 @@ Contract identifiers: `012:` is the home summary and search, `021:` the inventor
 | I02 | Inventory item with history (021 FR-007) | `021:getInventoryItem` | `InventoryScreen` | `InventoryItemView` | built |
 | I03 | Inventory add sheet, batch of up to 50 (021 FR-003) | `021:addInventoryItems`, `021:getInventoryOptions` | `InventoryScreen` | `InventoryFormView` | built |
 | I04 | Inventory change, move, retire and restore (021 FR-005, FR-006) | `021:updateInventoryItem`, `021:retireInventoryItem`, `021:restoreInventoryItem` | `InventoryScreen` | `InventoryItemView` | built |
+| U01 | Suggestion box: send and own entries, or the director's queue (030 FR-002 to FR-005) | `030:getSuggestionAccess`, `030:sendSuggestion`, `030:listSuggestions` | `SuggestionsScreen` | `SuggestionsView` | built |
+| U02 | One suggestion: dated answers, review, decision, correction (030 FR-004, FR-006) | `030:getSuggestion`, `030:actOnSuggestion` | `SuggestionsScreen` | `SuggestionDetailView` | built |
+| U03 | Who may send a suggestion (030 FR-001) | `030:setSuggestionParticipation` | `SuggestionsScreen` | `SuggestionsView` | built |
 
 ## Shared building blocks
 

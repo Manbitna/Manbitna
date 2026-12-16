@@ -14,6 +14,8 @@ internal enum class SchoolPage {
     Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek,
     // 022: global search, tuition desk (006), guardian statement, inventory (021).
     Search, More, Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory,
+    // 030: the suggestion box.
+    Suggestions,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -45,6 +47,8 @@ internal data class SchoolAccess(
     val role: String,
     val permissions: Collection<String>,
     val verifiedCoverCoordinator: Boolean = false,
+    /** 030: the school offers this person the box; decides the navigation entry only, the server gates the page. */
+    val suggestionBox: Boolean = false,
 ) {
     val office: Boolean get() = role == "director" || role == "administrator"
     val contacts: Boolean get() = "contact_visibility" in permissions
@@ -81,6 +85,7 @@ internal data class SchoolAccess(
         SchoolPage.Tuition, SchoolPage.TuitionCharge, SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.ReversePayment -> tuition
         SchoolPage.Statement -> role == "guardian"
         SchoolPage.Inventory -> office
+        SchoolPage.Suggestions -> role != "student" && role != "operator"
     }
 
     fun awaitsCoordinator(page: SchoolPage): Boolean =

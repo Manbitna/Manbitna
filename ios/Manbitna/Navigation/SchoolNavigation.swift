@@ -18,6 +18,7 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory, Search
     // 028 M01: the office roles' full directory.
     case More
+    case Suggestions
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -55,6 +56,7 @@ struct SchoolAccess: Sendable, Equatable {
     var role: String
     var permissions: Set<String>
     var verifiedCoverCoordinator = false
+    var suggestionBox = false
 
     var office: Bool { role == "director" || role == "administrator" }
     var contacts: Bool { permissions.contains("contact_visibility") }
@@ -73,6 +75,8 @@ struct SchoolAccess: Sendable, Equatable {
         case .Home, .Account, .DemoMailbox: true
         case .More: ["director", "administrator", "finance_officer"].contains(role)
         case .Inbox: role != "operator"
+        // 030 FR-001: the school decides per person; never a student.
+        case .Suggestions: suggestionBox && role != "student" && role != "operator"
         case .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support, .MembershipManage:
             office && permissions.contains("manage_roles")
         case .Students, .StudentRecord: directory

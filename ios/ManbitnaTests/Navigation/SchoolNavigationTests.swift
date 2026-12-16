@@ -92,9 +92,9 @@ struct SchoolNavigationTests {
 
     /// Same case set as Android's `SchoolPage` (FR-003); `tools/tokens` parity compares the sources.
     @Test func pageCountMatchesAndroid() {
-        // 58 + Search, Tuition, TuitionPayer, RecordPayment, Statement, Inventory, TuitionCharge, ReversePayment (agreed with Android)
+        // 58 + Search, Tuition, TuitionPayer, RecordPayment, Statement, Inventory, TuitionCharge, ReversePayment, Suggestions (agreed with Android)
         // + More (028 M01).
-        #expect(SchoolPage.allCases.count == 67)
+        #expect(SchoolPage.allCases.count == 68)
     }
 
     /// 028 T015: back from a dated register returns to the screen it came from, after a process restart too.
