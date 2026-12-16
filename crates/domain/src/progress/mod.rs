@@ -3,10 +3,12 @@
 //! A passage is a half-open interval `[from, to)` of positions; a position is
 //! `verse number × 1000 + offset`, verses numbered 1 to 6214 (data-model.md).
 
+mod goals;
 mod period;
 mod units;
 pub mod warsh;
 
+pub use goals::*;
 pub use period::*;
 pub use units::*;
 

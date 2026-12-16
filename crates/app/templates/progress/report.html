@@ -51,6 +51,31 @@
   {{ content::stat_row(previous_stats) }}
 </section>
 {% endif %}
+<section class="stack" aria-labelledby="goals-h">
+  <h2 class="t-heading" id="goals-h">{{ tr.t("progress-goals") }}</h2>
+  {% if goals.lines.is_empty() %}
+    {{ fb::empty(tr.t("progress-goals-empty")) }}
+  {% else %}
+    <ul>{% for line in goals.lines %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if goals.can_set %}<div>{{ fb::dialog_open("edit-goals", tr.t("progress-goals-set"), "secondary") }}</div>{% endif %}
+  <h3 class="t-heading">{{ tr.t("progress-awards") }}</h3>
+  {% if goals.awards.is_empty() %}
+    {{ fb::empty(tr.t("progress-awards-empty")) }}
+  {% else %}
+    <ul>{% for a in goals.awards %}<li><a class="link" href="{{ a.1 }}">{{ a.0 }}</a></li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% if goals.can_set %}
+{% call fb::sheet("edit-goals", tr.t("progress-goals-set"), tr.t("action-close"), "action", false, page_href) %}
+  <form method="post" action="{{ goals.action }}" class="stack" novalidate>
+    <input type="hidden" name="period" value="{{ goals.period }}">
+    {% call inputs::field("new", tr.t("progress-goal-new"), "number", goals.new, "", "", false) %}{% endcall %}
+    {% call inputs::field("revision", tr.t("progress-goal-revision"), "number", goals.revision, "", "", false) %}{% endcall %}
+    <div class="sheet-actions">{% call actions::button(tr.t("progress-save"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+{% endcall %}
+{% endif %}
 <section class="stack" aria-labelledby="homework-h">
   <h2 class="t-heading" id="homework-h">{{ tr.t("progress-homework") }}</h2>
   {% if subjects.is_empty() %}

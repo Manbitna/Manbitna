@@ -35,8 +35,8 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 
 ## Slice 5 · Goals and recognition (US4)
 
-- [ ] T040 Migration `0079_progress_goals.sql`; domain revision suggestion and five awards with tests; data layer, demo data, access tests (FR-029, FR-030).
-- [ ] T041 Web: goals, recommended revision, achievements and certificate printout (FR-009, FR-029, FR-030).
+- [x] T040 Migration `0079_progress_goals.sql`; domain revision suggestion and five awards with tests; data layer, demo data, access tests (FR-029, FR-030).
+- [x] T041 Web: goals, recommended revision, achievements and certificate printout (FR-009, FR-029, FR-030).
 
 ## Close
 

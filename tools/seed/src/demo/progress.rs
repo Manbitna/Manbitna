@@ -122,6 +122,11 @@ pub fn homework(r: &Rows, ids: &mut Ids) -> Vec<Exercise> {
     .collect()
 }
 
+/// The month goals of the pupils who have a note: `(row id, pupil, new, revision, teacher)`.
+pub fn goals(report: &Report, ids: &mut Ids) -> Vec<(Uuid, Uuid, i16, i16, Uuid)> {
+    report.notes.iter().map(|n| (ids.id(), n.student, 3, 1, n.actor)).collect()
+}
+
 /// Whether every mark recorded for the pupil that day is an absence (spec: no recitation then).
 fn missed(r: &Rows, student: Uuid, days_before: i64) -> bool {
     let date = ANCHOR - chrono::Duration::days(days_before);
@@ -245,6 +250,14 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             )
             .await?;
         }
+    }
+    for (id, student, new, revision, actor) in &r.progress_goals {
+        tx.execute(
+            "INSERT INTO public.progress_goals (school_id, id, student_id, period_kind, new_target, revision_target, actor_membership_id, recorded_at) \
+             VALUES ($1, $2, $3, 'month', $4, $5, $6, $7::text::timestamptz)",
+            &[&SCHOOL, id, student, new, revision, actor, &ts(ANCHOR - chrono::Duration::days(20), "10:00:00")],
+        )
+        .await?;
     }
     for n in &r.progress_report.notes {
         tx.execute(

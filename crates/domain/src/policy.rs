@@ -267,6 +267,8 @@ pub enum Action {
     /// Set a pupil's learning unit (resource: Student): assigned teachers, the director and the
     /// administrator (FR-017, FR-022).
     SetLearningUnit,
+    /// A pupil's goals (029 FR-029).
+    SetProgressGoals,
     /// The school's deduction per unexcused day (resource: School): the director and the administrator.
     ManageProgressSettings,
 }
@@ -782,7 +784,7 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             _ => Deny(DenyReason::RoleNotAllowed),
         },
 
-        (SetLearningUnit, Resource::Student { student_id, .. }) => match role {
+        (SetLearningUnit | SetProgressGoals, Resource::Student { student_id, .. }) => match role {
             Role::Director | Role::Administrator => Allow,
             Role::Teacher => teaches(m, *student_id),
             Role::Guardian | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
@@ -908,6 +910,7 @@ mod tests {
             assert!(!check(role, Action::RecordProgress, &none), "{role:?}");
             assert_eq!(check(role, Action::SetLearningUnit, &all), office || role == Role::Teacher, "{role:?}");
             assert_eq!(check(role, Action::SetLearningUnit, &none), office, "{role:?}");
+            assert_eq!(check(role, Action::SetProgressGoals, &none), office, "{role:?}");
             let on = |resource: &Resource, act| block_on(can_with(&member(role, &Permission::ALL), act, resource, &none, today())).is_allowed();
             assert_eq!(on(&Resource::School(SCHOOL_A), Action::ManageProgressSettings), office, "{role:?}");
             // A group's roster: the office, or a teaching assignment; nothing else reaches it.

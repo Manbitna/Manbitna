@@ -2,9 +2,11 @@
 //! deleted: a correction is a new row and the newest one wins. Every write runs in the request's
 //! transaction; corrections audit in it (FR-025). The caller has already asked the policy.
 
+mod goals;
 mod homework;
 mod report;
 
+pub use goals::*;
 pub use homework::*;
 pub use report::*;
 
@@ -34,6 +36,7 @@ pub mod actions {
     pub const EXERCISE_WITHDRAWN: &str = "progress_exercise.withdrawn";
     /// Needs a reason.
     pub const HANDIN_REVERSED: &str = "progress_handin.reversed";
+    pub const GOALS_CHANGED: &str = "progress_goals.changed";
 }
 
 /// The current version of one lesson.

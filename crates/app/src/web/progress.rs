@@ -4,6 +4,7 @@
 //! reach a child through `…/family/progress/{student}`, everyone else through
 //! `…/students/{student}/progress`. Forms work without JavaScript.
 
+mod goals;
 mod homework;
 mod maps;
 mod office;
@@ -56,6 +57,7 @@ pub fn routes() -> Router<Config> {
         .merge(maps::routes())
         .merge(office::routes())
         .merge(homework::routes())
+        .merge(goals::routes())
 }
 
 /// The four destinations of a pupil's progress (FR-014). `map` builds the address of a map, so the maps
@@ -362,6 +364,7 @@ struct ReportPage {
     errors: Messages,
     open: bool,
     tabs: Vec<Tab>,
+    goals: goals::Section,
     /// One line per subject of the period's homework, and what is still owed (029 FR-002).
     subjects: Vec<String>,
     owed: Vec<String>,
@@ -411,6 +414,9 @@ async fn respond(
     // A note is written for the term that is running.
     let can_write_note = can_record && periods.term_today().is_some();
 
+    let earned = goals::load(req, &subject, &periods, &entries, &records.days).await.map_err(|e| auth.internal(e))?;
+    let can_set_goals = may(req, Action::SetProgressGoals, subject.id).await;
+    let section = goals::section(tr, &fmt, &earned, &periods, &href(&actor.school.slug, actor.role, subject.id), can_set_goals);
     let (subjects, owed) = homework_lines(tr, &fmt, records.homework.iter().filter(|h| shown.contains(h.due_on)), today);
     let page_href = href(&actor.school.slug, actor.role, subject.id);
     // shortcut: the newest 100 of the period are listed; page them when a school records more.
@@ -492,6 +498,7 @@ async fn respond(
         unit_label: tr.t_args("progress-unit-current", &Args::new().str("unit", maps::unit_name(tr, &fmt, preference))),
         picked: picked_passage,
         notice: notice.map(|key| tr.t(key)),
+        goals: section,
         subjects,
         owed,
         stats,
@@ -557,6 +564,7 @@ async fn show(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMa
         Some("voided") => Some("progress-notice-voided"),
         Some("practised") => Some("progress-notice-practised"),
         Some("noted") => Some("progress-notice-noted"),
+        Some("goals") => Some("progress-notice-goals"),
         _ => None,
     };
     // «Record» on a map opens the form with its passage (FR-018).

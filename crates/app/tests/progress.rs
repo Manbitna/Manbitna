@@ -452,3 +452,32 @@ async fn homework_is_set_and_ticked_by_the_teacher_and_shown_to_the_family() {
     let filtered = site.get(&format!("/s/sidr/teacher/groups/{group}/progress?filter=homework"), &teacher).await;
     assert_eq!(filtered.status, StatusCode::OK);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn goals_are_set_and_only_an_earned_certificate_prints() {
+    let Some(site) = site().await else { return };
+    let teacher = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    let outsider = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let staff = format!("/s/sidr/teacher/students/{PUPIL}/progress");
+    let family = format!("/s/sidr/guardian/family/progress/{PUPIL}");
+    let goals = format!("{staff}/goals");
+    let fields = [("period", "month"), ("new", "2"), ("revision", "")];
+    assert_eq!(site.form(&goals, &outsider, &fields).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.form(&goals, &guardian, &fields).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.form(&goals, &teacher, &[("period", "month"), ("new", "9999")]).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(site.form(&goals, &teacher, &fields).await.status, StatusCode::SEE_OTHER);
+
+    // Nothing recited yet: no flawless certificate. A clean 20 earns it.
+    let certificate = format!("{family}/certificates/flawless");
+    assert_eq!(site.get(&certificate, &guardian).await.status, StatusCode::NOT_FOUND);
+    let today: String = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date::text", &[]).await.unwrap().get(0);
+    let lesson = [("date", today.as_str()), ("kind", "new"), ("page", "562"), ("mark", "20")];
+    let recorded = site.form(&format!("{staff}/lessons"), &teacher, &lesson).await;
+    assert_eq!(recorded.status, StatusCode::SEE_OTHER, "{}", recorded.body);
+    let page = site.get(&certificate, &guardian).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(site.get(&family, &guardian).await.body.contains("certificates/flawless"));
+    assert_eq!(site.get(&format!("{staff}/certificates/flawless"), &teacher).await.status, StatusCode::OK);
+    assert_eq!(site.get(&format!("{staff}/certificates/flawless"), &outsider).await.status, StatusCode::FORBIDDEN);
+}

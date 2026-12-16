@@ -9,7 +9,7 @@ use access_tests::{TestDb, attendance, new_id, sqlstate};
 use db::context::Request;
 use db::progress::{self, Refusal};
 use db::relationships::Family;
-use domain::progress::{Kind, Lesson, Preference, Unit, page};
+use domain::progress::{Goals, Kind, Lesson, PeriodKind, Preference, Unit, page};
 use domain::{Action, Actor, Member, RelationshipProvider, Resource};
 use seed::ids;
 use seed::scheduling::groups::ids as gid;
@@ -387,6 +387,36 @@ async fn homework_is_append_only_audited_and_kept_in_its_group_and_school() {
         .get(0);
     assert_eq!(audited, 2);
     for statement in ["UPDATE progress_exercises SET title = 'x'", "DELETE FROM progress_exercises", "UPDATE progress_handins SET received = true", "DELETE FROM progress_handins"] {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+        let error = request.tx.batch_execute(statement).await.expect_err(statement);
+        assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
+    }
+}
+
+/// 029 FR-029: goals are append-only, audited and never leave their school.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn goals_are_append_only_audited_and_kept_in_their_school() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let set = Goals { new: 3, revision: 2 };
+    assert!(may(&teacher, Action::SetProgressGoals, PUPIL).await);
+    progress::set_goals(&teacher, new_id(), PUPIL, PeriodKind::Month, set).await.unwrap();
+    progress::set_goals(&teacher, new_id(), PUPIL, PeriodKind::Month, set).await.unwrap();
+    assert_eq!(progress::goals(&teacher.tx, PUPIL, PeriodKind::Month).await.unwrap(), set);
+    assert_eq!(progress::goals(&teacher.tx, PUPIL, PeriodKind::Term).await.unwrap(), Goals::default());
+    teacher.commit().await.unwrap();
+    let audited: i64 = db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'progress_goals.changed'", &[]).await.unwrap().get(0);
+    assert_eq!(audited, 1);
+
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert_eq!(progress::goals(&nour.tx, PUPIL, PeriodKind::Month).await.unwrap(), Goals::default());
+    assert!(progress::set_goals(&nour, new_id(), PUPIL, PeriodKind::Month, set).await.is_err(), "Sidr's pupil is not Nour's");
+    drop(nour);
+
+    for statement in ["UPDATE progress_goals SET new_target = 0", "DELETE FROM progress_goals"] {
         let mut app = db.app().await;
         let request = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
         let error = request.tx.batch_execute(statement).await.expect_err(statement);
