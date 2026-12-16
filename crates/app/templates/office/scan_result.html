@@ -1,0 +1,22 @@
+{% if outcome == "choose" || outcome == "stale_choice" %}
+<div class="scan-result" data-outcome="{{ outcome }}" data-tone="{{ tone }}" data-final="0">
+  <p class="scan-result-title t-heading"><svg class="icon" aria-hidden="true"><use href="#i-circle-alert"/></svg> <span>{{ title }}</span></p>
+  <dialog class="scan-dialog" data-scan-dialog aria-labelledby="scan-choose-h">
+    <h2 class="t-title" id="scan-choose-h">{{ choose_title }}</h2>
+    <p class="t-body">{{ choose_body }}</p>
+    {% if !choices.is_empty() %}
+    <ul class="scan-choices">
+      {% for c in choices %}
+      <li><button type="button" class="scan-choice" data-choice="{{ c.session_id }}"><svg class="icon" aria-hidden="true"><use href="#i-school"/></svg><span><b><bdi>{{ c.group }}</bdi></b><small><bdi>{{ c.teacher }}</bdi>{% if !c.teacher.is_empty() %} · {% endif %}{% if !c.room.is_empty() %}<bdi>{{ c.room }}</bdi> · {% endif %}{{ c.times }}</small></span></button></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <button type="button" class="btn" data-variant="quiet" data-scan-dismiss>{{ dismiss }}</button>
+  </dialog>
+</div>
+{% else %}
+<div class="scan-result" data-outcome="{{ outcome }}" data-tone="{{ tone }}" data-final="1"{% if stop %} data-stop="1"{% endif %}>
+  <p class="scan-result-title t-heading"><svg class="icon" aria-hidden="true"><use href="#i-{% if tone == "ok" %}circle-check{% else %}circle-alert{% endif %}"/></svg> <span>{{ title }}{% if !name.is_empty() %} <bdi>{{ name }}</bdi>{% endif %}</span></p>
+  {% if !detail.is_empty() || !ready.is_empty() %}<p class="scan-result-detail t-small"><bdi>{{ detail }}</bdi>{% if !detail.is_empty() && !ready.is_empty() %} · {% endif %}{{ ready }}</p>{% endif %}
+</div>
+{% endif %}

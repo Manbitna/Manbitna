@@ -55,6 +55,7 @@ struct SettingsPage {
     problem: Option<String>,
     mode: String,
     school_settings_href: String,
+    progress_settings_href: String,
     action: String,
     release_policy: String,
     window_days: String,
@@ -72,6 +73,10 @@ struct SettingsPage {
     coordinator_summary: String,
     coordinator_options: Vec<SelectOption>,
     coordinator_reason: String,
+}
+
+fn progress_settings_href(actor: &db::context::Actor) -> String {
+    school_path(&actor.school.slug, format_args!("/{}/office/progress-settings", actor.role.as_str()))
 }
 
 async fn load_staff_memberships(tx: &impl db::tokio_postgres::GenericClient) -> db::Result<Vec<(Uuid, String)>> {
@@ -157,6 +162,7 @@ async fn build_page(
         mode: req.actor.school.attendance_mode.clone(),
         // The same permission as the rail and the page itself (015 FR-015): an administrator without
         // `manage_roles` is not sent to a page that would refuse them. The page still refuses a direct visit.
+        progress_settings_href: progress_settings_href(&req.actor),
         school_settings_href: if crate::page::may(&req.actor, Action::ManageSettings) {
             format!("{root}/admin/settings")
         } else {

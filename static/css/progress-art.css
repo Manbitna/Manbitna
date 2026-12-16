@@ -1,0 +1,25 @@
+/* The night-sky medallion of the Qur'an maps (029), as drawn in design/mockups/029-student-progress. It is an
+   artwork with its own palette, the same in the light and dark themes, so its colours live here and not in
+   the product tokens (.stylelintrc.json allows literals in this file only). */
+.progress-map {
+  --art-glaze: #176956; --art-deep: #052f2f; --art-near: #0f4743; --art-ridge: #1c5f55; --art-accent: #0e584e; --art-pale: #ebf4ec;
+  --art-cream: #fff4d8; --art-ivory: #fff6e2; --art-gold: #edcb83; --art-gold-line: #c9b48191; --art-gold-soft: #ddc491; --art-gold-light: #ffdf94;
+  --art-help: #c0d3d4; --art-gold-bright: #f6cb80; --art-gold-ring: #f3c775; --art-gold-peak: #fff3be; --art-track: #ffffff1f; --art-teal: #76dfca;
+  --art-folio: #c7a969; --art-folio-fill: #fcf5e4; --art-on-accent: #ffffff;
+  --art-untouched: #50726c; --art-learning: #91c7fa; --art-revision: #ffb365; --art-memorized: #5cdbc0; --art-mastered: #ffe395;
+  --art-unassigned: #526c7c; --art-pending: #ffa58a; --art-partial: #f7bd63; --art-complete: #65e8c1;
+}
+.progress-map[data-map="repetition"] { --art-glaze: #205777; --art-deep: #081d34; --art-near: #163a52; --art-ridge: #24546b; --art-accent: #163f61; --art-pale: #eaf1f6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .progress-map { --art-folio-fill: #2a2a22; --art-pale: var(--mb-sunken); } }
+
+/* The report's hero: a dawn over the mosque, the same in both themes. */
+.progress-roster { --art-avatar: #ffedc5; --art-avatar-fg: #795622; }
+.progress-hero { --art-hero: #0d534a; --art-hero-fg: #fffefa; --art-hero-soft: #d2e7db; --art-hero-accent: #ffdc95; --art-avatar: #ffedc5; --art-avatar-fg: #795622; --art-hero-rule: #ffffff36; }
+.progress-tip { --art-tip: #f9f2de; --art-tip-fg: #684918; }
+.progress-medal { --art-medal: #fbeec4; --art-medal-fg: #9a6b17; }
+
+/* A recognition on paper: the double gold frame and two corner diamonds of the design. */
+.progress-certificate { --art-gold: #cfab5c; --art-gold-light: #f4d28c; --art-corner: #12574d; --art-paper: #fffaf0; --art-medal: #fbeec4; --art-medal-fg: #9a6b17; position: relative; overflow: hidden; border: 6px double var(--art-gold); background-color: var(--art-paper); color: var(--art-corner); text-align: center; print-color-adjust: exact; }
+.progress-certificate::before, .progress-certificate::after { content: ''; position: absolute; inline-size: 9rem; block-size: 9rem; border-radius: 20%; transform: rotate(45deg); background-color: var(--art-corner); box-shadow: 0 0 0 5px var(--art-gold-light), 0 0 0 8px var(--art-corner); }
+.progress-certificate::before { inset-block-start: -4.5rem; inset-inline-start: -4.5rem; }
+.progress-certificate::after { inset-block-end: -4.5rem; inset-inline-end: -4.5rem; }

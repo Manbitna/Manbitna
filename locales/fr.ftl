@@ -128,6 +128,7 @@ permission-tuition = Gérer les frais de scolarité
 permission-salary-visibility = Voir les salaires
 permission-contact-visibility = Voir les numéros de téléphone
 permission-cover-announcements = Publier les annonces de remplacement
+permission-card-scanning = Scanner les cartes des élèves à l’entrée
 permission-contact-visibility-hint = Numéros de téléphone des responsables légaux et du personnel.
 permission-salary-visibility-hint = Jamais accordée automatiquement, même au directeur.
 
@@ -1763,7 +1764,7 @@ sessions-title = Séances
 sessions-week-view = Calendrier hebdomadaire des séances
 sessions-list-view = Liste des séances
 sessions-filter = Filtres
-sessions-filter-apply = Afficher
+sessions-filter-apply = Afficher les séances
 sessions-field-from = Du
 sessions-field-to-help = Dernier jour affiché, 31 jours au plus.
 sessions-field-group = Groupe
@@ -1774,7 +1775,7 @@ sessions-all-groups = Tous les groupes
 sessions-all-teachers = Tous les enseignants
 sessions-all-rooms = Toutes les salles
 sessions-all-statuses = Tous les statuts
-today-title = Aujourd'hui
+today-title = Séances du jour
 today-groups = Groupes qui se réunissent aujourd'hui
 today-groups-count = { $count } groupes se réunissent aujourd'hui.
 today-needs-teacher = Besoin d'un enseignant
@@ -2171,7 +2172,7 @@ register-corrected-flag = Corrigé
 register-history-title = Historique des corrections
 register-history-empty = Aucune correction sur ce registre.
 register-stale-unsent = Des marques non envoyées datent de plus de 72 h. Envoyez-les ou supprimez-les.
-outstanding-title = Registres manquants
+outstanding-title = Registres de présence en retard
 outstanding-empty = Tous les registres attendus ont été envoyés.
 outstanding-overdue = En retard
 outstanding-remind = Rappeler
@@ -2240,7 +2241,7 @@ records-cover-end-absence_withdrawn = Terminée après retrait de l’absence
 records-cover-end-absence_amended = Terminée après modification de l’absence
 
 # Feature 005
-inbox-title = Boîte de réception de l’école
+inbox-title = Messages de l’école
 inbox-office = Administration de l’école
 inbox-received = Reçus
 inbox-sent = Envoyés
@@ -2273,11 +2274,11 @@ inbox-important = Important
 inbox-pinned = Épinglé
 inbox-request-ack = Demander une confirmation de lecture
 inbox-pin-until = Épingler jusqu’au
-inbox-preview = Aperçu des destinataires
+inbox-preview = Vérifier avant l’envoi
 inbox-preview-count = Nombre de destinataires : { $count }
 inbox-preview-unavailable = Complétez le texte et choisissez des destinataires autorisés.
-inbox-publish = Publier l’annonce
-inbox-save = Enregistrer le brouillon
+inbox-publish = Confirmer l’envoi
+inbox-save = Enregistrer comme brouillon
 inbox-saved = Brouillon enregistré
 inbox-pending = Enregistrement en attente
 inbox-notice = Annonce de l’école
@@ -2407,7 +2408,7 @@ ops-tab-absences = Absences du personnel
 ops-tab-release = Publication des présences
 ops-tab-settings = Paramètres de présence
 
-inbox-new-notice = Nouvel avis
+inbox-new-notice = Écrire une annonce
 enrol-guardian-2-toggle = Ajouter un deuxième responsable (facultatif)
 enrol-guardian-3-toggle = Ajouter un troisième responsable (facultatif)
 roster-ended-toggle = Inscriptions précédentes terminées
@@ -2493,7 +2494,7 @@ home-greeting-morning = Bonjour, { $name }
 home-greeting-evening = Bonsoir, { $name }
 home-now = Maintenant { $time }
 home-action-enrol = Inscrire un élève
-home-action-new-notice = Nouvelle annonce
+home-action-new-notice = Écrire une annonce
 home-decisions-title = Ce qui attend votre action
 home-decisions-calm = Rien ne vous attend pour l'instant, tout va bien.
 home-decision-registers = Registres d'appel non envoyés cette semaine
@@ -2877,6 +2878,8 @@ tuition-reference = Référence
 tuition-received-on = Reçu le
 tuition-date-help = Exemple : 2026-10-05
 tuition-record-payment = Enregistrer un paiement
+tuition-record-and-receipt = Enregistrer et voir le reçu
+tuition-pay-action = Payer
 tuition-refund = Rembourser
 tuition-refund-title = Remboursement sur l'avoir
 tuition-allocate-credit = Affecter l'avoir
@@ -3046,8 +3049,548 @@ profile-photo-remove = Retirer la photo
 profile-photo-invalid = Impossible d’utiliser cette image. Choisissez une autre photo fixe.
 profile-photo-unavailable = Impossible d’enregistrer ou d’afficher la photo pour le moment. Réessayez.
 
-attendance-card-design = Modèle de carte
-attendance-card-design-band = Bande école
-attendance-card-design-cream = Crème et vert
 attendance-card-label = Carte élève
 attendance-card-provider = Manbitna
+
+# Office rail and return destinations (feature 027)
+nav-section-office = Bureau
+nav-section-daily = Suivi quotidien
+nav-section-planning = Planification
+nav-section-comms = Communication et administration
+nav-sessions-search = Recherche de séances
+nav-sessions-short = Séances
+nav-late-short = En retard
+nav-group-week = Semaine d’un groupe
+nav-group-week-short = Semaine groupe
+return-home = Retour à l’accueil
+return-late-registers = Retour aux registres en retard
+return-today = Retour aux séances du jour
+return-sessions = Retour à la recherche de séances
+return-timetables = Retour à l’emploi du temps
+return-group-week = Retour à la semaine du groupe
+
+# Group week picker (feature 027)
+groups-pick-week = Choisissez un groupe pour voir sa semaine.
+
+# Office home (feature 027)
+home-quick-title = Tâches rapides
+home-quick-group = Ouvrir un groupe
+home-quick-week = Emploi du temps de la semaine
+
+# Office session rows (feature 027)
+office-register-upcoming = Pas encore commencée
+office-open-session = Ouvrir la séance
+office-col-register = Registre
+
+# Office today (feature 027)
+today-overdue = { $count } registres de présence en retard à vérifier.
+today-overdue-none = Aucun registre en retard. Tous les registres dus sont envoyés.
+today-search-other-day = Chercher un autre jour
+today-summary = Résumé du jour
+today-recent-entrances = Dernières entrées
+today-recent-entrances-empty = Aucune entrée enregistrée pour le moment.
+
+# Late registers (feature 027)
+outstanding-range-label = Période
+outstanding-range-today = Aujourd’hui
+outstanding-range-week = { $days } derniers jours
+outstanding-range-custom = Choisir une période
+outstanding-range-day = Période : { $date }
+outstanding-range = Période : du { $from } au { $to }
+outstanding-range-invalid = Période invalide : choisissez un début avant la fin, sur { $max } jours au plus. Les { $days } derniers jours sont affichés.
+outstanding-total = Registres en retard : { $count }
+outstanding-reminded-total = Enseignants relancés : { $count }
+outstanding-reminded = Rappel envoyé
+outstanding-reminded-at = { $when }
+outstanding-empty-period = Aucun registre en retard sur cette période. Tous les registres dus sont envoyés.
+outstanding-col-progress = Avancement
+outstanding-review-title = Vérifier le rappel
+outstanding-review-to = Enseignant destinataire
+outstanding-review-message = Texte du message
+outstanding-review-note = Le rappel ne marque ni n’envoie le registre.
+outstanding-review-send = Envoyer le rappel
+
+# Session search (feature 027)
+sessions-search-label = Groupe ou enseignant
+sessions-search-more = Chercher par salle ou statut
+sessions-reset = Réinitialiser la recherche
+sessions-result-count = Séances : { $count }
+sessions-no-results = Aucune séance ne correspond à cette recherche.
+sessions-no-results-detail = Changez la date ou le mot, ou réinitialisez pour revoir aujourd’hui.
+
+# office home as in the mockup (feature 027)
+home-quick-enrol-hint = Ouvrir un nouveau dossier
+home-quick-group-hint = Liste et emploi du temps
+home-quick-week-hint = Les horaires de tous les groupes
+home-alert-registers = Registres de présence en retard ({ $count })
+home-alert-registers-text = Des séances sont terminées et leur registre n'est pas encore arrivé.
+home-alert-clear = Aucun registre de présence en retard.
+home-open-details = Voir le détail
+home-day-hint = Choisissez un groupe pour ouvrir la séance et son registre.
+home-fees-clear = Aucun frais en retard.
+
+# office pages as in the mockup (feature 027)
+outstanding-sub = Les séances terminées dont l'enseignant n'a pas envoyé le registre apparaissent ici.
+outstanding-col-reminder = Rappel
+outstanding-foot = Le rappel n'est envoyé qu'à l'enseignant. Le registre reste ici jusqu'à son envoi.
+today-hint = Choisissez « Ouvrir la séance » pour voir la liste des élèves et enregistrer la présence.
+sessions-sub = Choisissez la période ou saisissez le nom d'un groupe ou d'un enseignant.
+
+# today panel title (feature 027)
+today-panel-title = Séances du jour ({ $count })
+
+# Office home fees panel (feature 027) (feature 027)
+home-fees-title = Frais de scolarité
+
+# 027: card scanners (entrance and class)
+scan-entrance-title = Scan des cartes à l’entrée
+scan-entrance-auto = Séance choisie automatiquement
+scan-class-title = Scan des cartes du groupe
+scan-open-action = Scanner les cartes des élèves
+scan-start = Démarrer le scan
+scan-stop = Arrêter le scan
+scan-frame-hint = Placez la carte dans le cadre
+scan-camera-label = Caméra
+scan-sound = Son
+scan-online = En ligne
+scan-offline = Pas de connexion. Aucun scan ne sera enregistré tant qu’elle n’est pas rétablie.
+scan-pending = Enregistrement pas encore confirmé. Vérification en cours, sans doublon.
+scan-denied = La caméra est bloquée. Autorisez-la dans les réglages du navigateur puis appuyez sur Démarrer.
+scan-unsupported = Cet appareil ne permet pas le scan par caméra. Utilisez un autre appareil ou complétez le registre à la main si vous y êtes autorisé.
+scan-busy = La caméra est utilisée par une autre application ou indisponible.
+scan-ready = Caméra prête
+scan-stopped = Scan arrêté
+scan-retry = Réessayer
+scan-result-accepted = Présence enregistrée
+scan-result-invalid = Carte inconnue
+scan-result-not-on-roster = Carte hors de la liste de la séance
+scan-result-no-session = Aucune séance disponible pour cette carte
+scan-result-closed = Séance annulée ou registre déjà envoyé
+scan-result-recorded = Carte ou statut déjà enregistré
+scan-result-choose = Quelle séance l’élève suit-il ?
+scan-result-stale = Les séances disponibles ont changé. Choisissez à nouveau.
+scan-result-disabled = Le scan des cartes est désactivé dans cette école
+scan-result-not-authorised = Vous n’êtes plus autorisé à scanner les cartes
+scan-choice-dismiss = Annuler sans enregistrer
+scan-class-closed = Le scan a pris fin à { $time }. Vous pouvez compléter le registre à la main.
+scan-class-not-open = Le scan commence à { $time }.
+scan-class-cancelled = La séance est annulée. Le scan est impossible.
+scan-class-submitted = Le registre a déjà été envoyé. Le scan est impossible.
+scan-manual-fallback = Compléter le registre à la main
+scan-recent-title = Derniers passages
+scan-recent-count = Cartes : { $count }
+scan-recent-empty = Aucun scan pour le moment
+scan-recent-open = Ouvrir la séance
+
+# Office session page and register (feature 027 view 10) (feature 027)
+session-title = Séance { $group }
+session-manage = Gérer la séance
+session-roster-title = Liste des élèves
+session-upcoming-note = La séance n'a pas commencé. La liste est en lecture seule jusqu'à l'heure de la séance.
+session-cancelled-title = Séance annulée
+session-cancelled-text = Aucune présence n'est saisie et aucune absence n'est comptée.
+session-cancel-reason-office = Annulée par le bureau.
+session-cancel-reason-teacher_absence = Annulée pour absence de l'enseignant.
+session-scan-opens = Le scan s'ouvre à { $time }.
+session-scan-closed = Le scan s'est terminé à { $time }. Vous pouvez compléter le registre à la main.
+register-review-open = Vérifier et envoyer
+register-review-title = Vérifier le registre avant l'envoi
+register-review-exceptions = Exceptions
+register-review-none = Aucune exception : tout le monde est présent.
+register-review-unmarked = Pas encore saisis : { $count }. Saisissez-les avant l'envoi.
+register-review-confirm = Confirmer l'envoi
+register-review-back = Revenir à la saisie
+register-origin-entrance = Carte à l'entrée
+register-origin-session = Carte en séance
+register-origin-manual = Manuel
+register-origin-title = Saisie
+
+# Office register facts (feature 027) (feature 027)
+records-scope = Type de registre
+
+# weekly overview (feature 027)
+tt-overview-count =
+    { $count ->
+       *[other] { $count } cours
+    }
+tt-overview-details = Voir le détail
+tt-overview-hint = Choisissez un créneau pour voir les cours simultanés.
+tt-overview-hint-empty = Aucune séance cette semaine.
+tt-overview-pick-title = Séances du { $day }
+tt-overview-cancelled = Annulée
+tt-overview-group-week = Planning du groupe
+tt-overview-groups = Voir le planning d'un groupe
+tt-overview-today = Aujourd'hui
+tt-overview-title = { $count } pour { $groups }
+tt-overview-more = Brouillons et plannings à venir
+tt-overview-past = Anciens plannings et journal de publication
+scan-offline-state = Hors ligne
+scan-sound-on = Son activé
+scan-sound-off = Son coupé
+scan-recent-title-class = Derniers scans
+scan-class-progress = Présence enregistrée pour { $marked } sur { $total }
+scan-next-ready = Prêt pour la carte suivante
+scan-choose-body = Rien n’est encore enregistré. Choisissez une séance.
+
+# session dialog (feature 027)
+session-stale = La séance a changé depuis l'ouverture de cette page. Vérifiez son état actuel puis réessayez.
+session-apply-note = Le changement s'applique à cette séance seule, pas à l'emploi du temps, et reste consigné avec son motif.
+session-apply-confirm = Confirmer le changement
+session-changed-notice = Le changement a été appliqué à la séance.
+
+# group week (feature 027)
+subject-week-no-class-today = Pas de séance aujourd'hui pour ce groupe. Choisissez une séance de la semaine pour ouvrir son détail et son registre.
+
+# session state (feature 027)
+session-upcoming-title = La séance n'a pas commencé
+session-no-teacher = Sans enseignant
+session-no-room = Sans salle
+
+# school messages (US4) (feature 027)
+inbox-empty-received = Aucun message reçu
+inbox-empty-received-hint = Les annonces qui vous sont adressées apparaissent ici. Pour voir ce que vous avez envoyé aux familles, ouvrez les envois.
+inbox-empty-sent = Aucune annonce envoyée
+inbox-empty-sent-hint = Les annonces envoyées apparaissent ici avec leur état de lecture. Commencez par un brouillon.
+inbox-empty-archived = Archives vides
+inbox-empty-archived-hint = Les annonces archivées sont rangées ici et restent consultables.
+inbox-empty-drafts-hint = Les annonces non envoyées sont gardées ici pour les reprendre.
+inbox-open-sent = Ouvrir les envois
+inbox-open-received = Ouvrir la réception
+inbox-open-drafts = Ouvrir les brouillons
+inbox-settings-below = Réglages des messages et alertes
+inbox-review-title = Vérification avant l’envoi
+inbox-school = École
+inbox-edit-notice = Modifier l’annonce
+
+# group page (US4) (feature 027)
+groups-info-title = Informations du groupe
+groups-current-teacher = Enseignant responsable
+groups-no-teacher = Aucun enseignant affecté pour le moment.
+groups-manage = Gérer le groupe
+groups-manage-hint = Nom, capacité, affectation et archivage. Le travail courant sur la liste reste plus haut.
+groups-choose-other = Choisir un autre groupe
+groups-days-none = Aucune séance prévue prochainement
+groups-roster-search = Rechercher un élève par nom
+
+# calendar (US4) (feature 027)
+calendar-year-edit = Modifier l’année
+calendar-state-current = En cours
+calendar-state-upcoming = À venir
+calendar-state-past = Terminé
+
+# group week (US4) (feature 027)
+groups-back-to-group = Retour au groupe
+
+# threads empty (US4) (feature 027)
+inbox-empty-threads-hint = Les conversations privées avec les familles et l’équipe apparaissent ici. On en ouvre une depuis la fiche d’un élève ou en réponse à une annonce.
+
+# group week view 7 (feature 027)
+schedule-week-prev-label = Semaine précédente
+schedule-week-this-label = Cette semaine
+schedule-week-next-label = Semaine suivante
+
+# membership review (US4) (feature 027)
+groups-review-title = Vérification avant confirmation
+groups-review-pupil = Élève
+groups-review-group = Groupe
+groups-review-back = Retour
+groups-review-confirm-transfer = Confirmer le transfert
+groups-review-confirm-end = Confirmer la fin de l’adhésion
+groups-review-transfer-effect = Son adhésion à { $from } prend fin et celle de { $to } commence le { $date }. Ses autres groupes ne changent pas et l’historique est conservé.
+groups-review-end-effect = L’adhésion à { $group } prend fin le { $date }. L’historique reste conservé.
+
+# compose title (US4) (feature 027)
+inbox-title-hint = La première ligne du texte sert de titre à la vérification.
+
+# Receipts (006, receipts milestone). The layout is the one approved on 2026-12-15.
+receipt-number = N° du reçu
+receipt-pupil = Nom et prénom de l’élève
+receipt-group = Groupe
+receipt-received-from = Reçu de
+receipt-tuition-month = Frais de scolarité du mois de { $month } { $year }
+receipt-tuition-month-label = Frais de scolarité pour
+receipt-amount-paid = Montant payé
+receipt-amount-words = Montant en lettres
+receipt-words-phrase = { $words }
+receipt-payment-date = Date du paiement
+receipt-payment-method = Mode de paiement
+receipt-reference = Référence
+receipt-signature = Signature et cachet
+receipt-copy-mark = COPIE
+receipt-reversed-mark = ANNULÉ
+receipt-reversed-on = Annulé le { $date }
+receipt-replaced-by = Remplacé par le reçu n° { $number }
+receipt-credit = Crédit non affecté
+receipt-total-received = Montant reçu
+receipt-col-pupil = Élève
+receipt-col-charge = Objet
+receipt-col-amount = Montant
+receipt-caption = Lignes du reçu
+receipt-phone = Téléphone
+receipt-email = E-mail
+receipt-title = Reçu n° { $number }
+receipt-print = Imprimer le reçu
+receipt-view = Voir le reçu
+receipt-endorsement = Émis par Manbitna
+receipt-continued = Suite
+receipt-print-original-hint = La première impression au bureau est l’original, les suivantes sont des copies.
+tuition-receipt-number = N° du reçu
+tuition-receipt-none = Sans reçu
+tuition-legal-identifiers = Mentions du reçu
+tuition-legal-label = Intitulé
+tuition-legal-value = Valeur
+tuition-legal-hint = Par exemple le numéro fiscal ou le registre de commerce. Cinq lignes au plus, reprises telles quelles sur chaque nouveau reçu.
+tuition-legal-saved = Les mentions du reçu sont enregistrées.
+tuition-legal-error = Renseignez l’intitulé et la valeur ensemble, cinq lignes au plus.
+
+# Feature 029: student progress.
+progress-open = Suivi de la mémorisation
+progress-month = { $month } { $year }
+progress-absence = Absences
+progress-open-report = Ouvrir le bilan
+progress-deducted = Points retirés
+progress-deducted-help = Seules les absences non justifiées retirent des points. La mémorisation et la répétition ne changent pas.
+progress-absent-days = Jours d’absence
+progress-absence-value = { $unexcused } non justifiées · { $excused } justifiées
+progress-memorization = Mémorisation
+progress-mark-value = { $mark } sur { $max }
+progress-no-mark = Non évalué
+progress-repetition = Répétition
+progress-repeat-value = { $done } sur { $target }
+progress-unassigned = Non demandée
+progress-lessons = Récitations
+progress-empty = Aucune récitation pour l’instant.
+progress-add = Noter une récitation
+progress-save = Enregistrer
+progress-date = Date
+progress-kind = Type
+progress-kind-new = Nouvelle mémorisation
+progress-kind-recent = Révision récente
+progress-kind-distant = Révision ancienne
+progress-passage = Passage
+progress-page = Page
+progress-page-help = Une page du mushaf Warsh, ou choisissez la sourate et les versets ci-dessous.
+progress-surah = Sourate
+progress-surah-none = Aucune
+progress-from = Du verset
+progress-to = Au verset
+progress-verse-one = { $surah } { $from }
+progress-verse-range = { $surah } { $from } – { $to }
+progress-verse-across = { $surah } { $from } – { $other } { $to }
+progress-passage-page = Page { $page } · { $range }
+progress-mark = Note de mémorisation sur { $max }
+progress-mark-short = Note
+progress-mark-help = Laissez vide si le passage n’est pas évalué.
+progress-slips = Erreurs et soufflages
+progress-slips-value = { $errors } erreurs · { $prompts } soufflages
+progress-errors = Erreurs
+progress-prompts = Soufflages
+progress-target = Répétitions demandées
+progress-target-help = Mettez zéro si aucune répétition n’est demandée.
+progress-count = Nombre de répétitions
+progress-count-help = Pour en retirer, saisissez un nombre négatif et un motif.
+progress-add-practice = Ajouter des répétitions
+progress-corrected = Corrigé
+progress-correct = Corriger cette récitation
+progress-reason = Motif
+progress-void = Annuler cette récitation
+progress-void-effect = Elle ne compte plus dans aucun résultat et reste dans l’historique.
+progress-notice-recorded = Récitation enregistrée.
+progress-term-of-year = { $label } · { $year }
+progress-period-label = Période
+progress-period-month = Mois
+progress-period-term = Trimestre
+progress-period-year = Année
+progress-period-earlier = Période précédente
+progress-period-later = Période suivante
+progress-period-before = Précédent : { $period }
+progress-no-period = L’école n’a ni trimestre ni année à cette date.
+progress-absence-deducted = { $days } · points retirés : { $shown }
+progress-note = Mot de l’enseignant
+progress-feedback = Appréciation
+progress-home-activity = À pratiquer à la maison
+progress-note-empty = Aucun mot pour cette période.
+progress-note-write = Rédiger le mot du trimestre
+progress-notice-noted = Le mot a été enregistré.
+progress-error-note-long = { $max } caractères au maximum.
+progress-error-note-empty = Écrivez une appréciation ou une activité.
+progress-print-action = Imprimer
+progress-print = Bulletin à imprimer
+progress-print-more = Et { $shown } de plus.
+progress-result = Résultat
+progress-this-period = Cette période
+progress-pupil = Élève
+progress-roster = Suivi du groupe
+progress-roster-empty = Aucun élève ne correspond.
+progress-filter-label = Afficher
+progress-filter-all = Tous les élèves
+progress-filter-incomplete = Répétitions incomplètes
+progress-filter-absent = Absent deux fois ou plus
+progress-goals = Objectifs
+progress-goals-empty = Aucun objectif pour ce type de période.
+progress-goals-set = Fixer les objectifs
+progress-goal-new = Nouveaux passages
+progress-goal-revision = Passages à réviser
+progress-goal-line = {$label} : {$done} sur {$target}
+progress-awards = Distinctions
+progress-awards-empty = Aucune distinction sur cette période pour le moment.
+progress-award-attendance = Étoile d’assiduité
+progress-award-juz = Gardien d’un juz
+progress-award-revision = Champion de la révision
+progress-award-flawless = Récitation sans faute
+progress-award-progress = Progrès remarquable
+progress-certificate = Certificat de reconnaissance
+progress-certificate-to = Décerné à
+progress-notice-goals = Objectifs enregistrés.
+progress-filter-homework = Devoirs manquants
+progress-homework = Devoirs
+progress-homework-empty = Aucun devoir sur cette période.
+progress-outstanding = À rendre
+progress-subject-count = {$subject} : {$done} sur {$all} remis
+progress-exercises = Exercices
+progress-exercises-empty = Aucun exercice pour le moment.
+progress-exercise = Exercice
+progress-exercise-add = Nouvel exercice
+progress-subject = Matière
+progress-due = À rendre le
+progress-handed-in = Remis
+progress-not-handed-in = Non remis
+progress-all-handed-in = Tout le monde l’a remis.
+progress-none-handed-in = Personne pour le moment.
+progress-record-handins = Noter comme remis
+progress-undo-handin = Annuler la remise
+progress-withdraw = Retirer l’exercice
+progress-withdraw-effect = Il disparaît de tous les bilans. La trace est conservée.
+progress-notice-homework = Enregistré.
+progress-error-exercise-title = Saisissez un titre de 120 caractères au plus.
+progress-error-subject = Saisissez une matière de 60 caractères au plus.
+progress-error-due = Choisissez une date de remise.
+progress-settings = Déduction d’absence
+progress-deduction = Points par jour non excusé
+progress-deduction-help = De 0 à { $max }. Les jours excusés ne coûtent rien.
+progress-error-deduction = Saisissez un nombre entier de 0 à { $max }.
+progress-notice-settings = La déduction a été enregistrée.
+progress-notice-corrected = Correction enregistrée.
+progress-notice-voided = Récitation annulée.
+progress-notice-practised = Répétitions enregistrées.
+progress-error-passage = Indiquez une page valide, ou une sourate et des versets valides, pas les deux.
+progress-error-date = Date invalide ou dans le futur.
+progress-error-absent = L’élève est noté absent ce jour-là.
+progress-error-kind = Choisissez un type.
+progress-error-mark = Une note de { $min } à { $max }.
+progress-error-slips = Un nombre de { $min } à { $max }.
+progress-error-target = Un nombre de { $min } à { $max }.
+progress-error-count = Le total ne peut dépasser les répétitions demandées ni passer sous zéro.
+progress-error-reason = Indiquez un motif de { $min } à { $max } caractères.
+progress-destinations = Suivi
+progress-report = Bilan
+progress-map-memorization = Carte de mémorisation
+progress-map-repetition = Carte de répétition
+progress-unit = Unité d’apprentissage
+progress-units-small = Sourates, versets et pages
+progress-unit-scope = Le choix vaut pour la mémorisation et la répétition de cet élève. Les devoirs déjà donnés gardent leurs limites.
+progress-unit-view-only = Ce changement ne concerne que l’affichage. L’unité d’apprentissage est fixée par l’enseignant ou la direction.
+progress-unit-example = Exemple sur la carte
+progress-unit-jump = Commencer par les sourates courtes · hizb 60
+progress-unit-current = Unité d’apprentissage : { $unit }
+progress-unit-change = Changer d’unité
+progress-unit-size = Versets par groupe
+progress-unit-size-help = Pour les groupes de versets. Le dernier groupe s’arrête à la fin de la sourate.
+progress-unit-preview = Voir un exemple
+progress-unit-apply = Appliquer à cet élève
+progress-unit-surah = Sourate entière
+progress-unit-verses = Passages de { $shown } versets
+progress-unit-page = Page
+progress-unit-eighth = Huitième de hizb
+progress-unit-quarter = Quart de hizb
+progress-unit-half = Moitié de hizb
+progress-unit-hizb = Hizb entier
+progress-unit-choice-surah = Sourate entière
+progress-unit-choice-verses = Passage d’une sourate
+progress-unit-choice-page = Page
+progress-unit-choice-eighth = Huitième de hizb
+progress-unit-choice-quarter = Quart de hizb
+progress-unit-choice-half = Moitié de hizb
+progress-unit-choice-hizb = Hizb entier
+progress-short-surahs = Sourates courtes du hizb { $hizb }
+progress-view-change = Changer l’affichage
+progress-preview = Aperçu
+progress-example = Exemple
+progress-preview-only = Cet aperçu ne change rien pour les autres.
+progress-preview-back = Revenir au réglage de l’enseignant
+progress-juz-label = Les 30 juz
+progress-division = Division du hizb
+progress-division-help = Chaque case vaut un huitième. Choisissez un groupe pour voir ses limites.
+progress-log-mark = Mémorisation { $mark } sur { $max }
+progress-log-repeat = Répétition { $done } sur { $target }
+progress-log = Journal des récitations
+progress-log-all = Tous les passages ({ $count })
+progress-done-actual = Répétitions faites
+progress-done-counted = Répétitions comptées
+progress-counting-rule = Les répétitions comptent jusqu’à l’objectif de chaque passage. Un passage n’en compense pas un autre.
+progress-map-help = Choisissez un juz pour voir ses passages · riwaya Warsh
+progress-juz-previous = Juz précédent
+progress-juz-next = Juz suivant
+progress-juz-choose = Choisir le juz
+progress-title-juz = Juz { $number }
+progress-juz-name = Juz { $number } : { $state }
+progress-hizb-label = Les deux hizb du juz
+progress-title-surah = Sourate { $surah }
+progress-title-page = Page { $page }
+progress-title-eighth = Huitième { $number } · hizb { $hizb }
+progress-title-quarter = Quart { $number } · hizb { $hizb }
+progress-title-half = Moitié { $number } · hizb { $hizb }
+progress-title-hizb = Hizb { $hizb }
+progress-state-untouched = Pas commencé
+progress-state-learning = En cours
+progress-state-revision = À réviser
+progress-state-memorized = Mémorisé
+progress-state-mastered = Maîtrisé
+progress-repeats-unassigned = Non demandé
+progress-repeats-pending = À faire
+progress-repeats-partial = En partie
+progress-repeats-complete = Terminé
+progress-memorized-total = Mémorisé
+progress-period-total = Total de la période
+progress-total-line = Total de la période : { $value }
+progress-hizb-memorized = Ce hizb : { $done } sur { $total } mémorisés
+progress-hizb-repeated = Ce hizb : { $value }
+progress-next = Prochain passage à finir
+progress-plan = Programme de récitation
+progress-revise = Révision conseillée
+progress-days-since = { $count ->
+    [one] Un jour depuis la dernière récitation
+   *[other] { $shown } jours depuis la dernière récitation
+}
+progress-verse-rest = { $verse } (suite)
+progress-verse-start = { $verse } (début)
+progress-passage-other = Choisir un autre passage
+progress-notice-unit = L’unité d’apprentissage a été changée.
+progress-no-absence = Aucune absence ce mois-ci.
+progress-excused = Absence justifiée
+progress-unexcused = Absence non justifiée
+progress-sources = Découpage et licences
+progress-scheme = Huitièmes qui commencent dans un verset
+progress-scheme-help = La lecture est celle de Warsh. Ces huitièmes partagent un verset avec le précédent et en montrent la suite.
+progress-starts-inside = { $surah }, dans le verset { $verse }
+progress-licences = Licences
+progress-credit-eighths = Limites des huitièmes : Noureddine El-Ahmadi, ma-mushaf-muhammadi-data v1.0.0 (2026), sous licence CC BY 4.0, converties ici en numéros de versets et positions.
+progress-credit-pages = Pages, hizb et sourates : quran-meta 7.1.0 de Quran-Center, licence MIT.
+audit-action-progress-lesson-corrected = Récitation corrigée
+audit-action-progress-lesson-voided = Récitation annulée
+audit-action-progress-practice-reversed = Répétitions retirées
+audit-action-progress-unit-changed = Unité d’apprentissage modifiée
+audit-action-progress-settings-changed = Déduction d’absence modifiée
+audit-action-progress-exercise-withdrawn = Exercice retiré
+audit-action-progress-handin-reversed = Remise annulée
+audit-action-progress-goals-changed = Objectifs modifiés
+audit-field-learning-unit = Unité d’apprentissage
+audit-field-verse-group-size = Versets par groupe
+audit-field-absence-deduction = Points par jour non excusé
+audit-field-lesson-passage = Passage
+audit-field-lesson-date = Date
+audit-field-lesson-kind = Type
+audit-field-memorization-mark = Note
+audit-field-lesson-errors = Erreurs
+audit-field-lesson-prompts = Soufflages
+audit-field-repetitions = Répétitions

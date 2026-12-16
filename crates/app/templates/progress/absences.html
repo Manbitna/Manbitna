@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{# The dated absences of a month, term or year (029 FR-001, FR-002, FR-014). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% import "components/actions.html" as actions %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% endblock %}
+{% block page %}
+<div class="progress-page stack">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{{ nav::tabs(tr.t("progress-destinations"), tabs) }}
+<div class="progress-controls">{{ nav::tabs(tr.t("progress-period-label"), period.tabs) }}</div>
+{% include "progress/_stepper.html" %}
+{% if !period.label.is_empty() %}
+<section class="progress-card" aria-labelledby="counts-h">
+  <h2 class="t-heading" id="counts-h">{{ tr.t("progress-absence") }}</h2>
+  <ul class="progress-lines">{% for c in counts %}<li><span>{{ c.0 }}</span><bdi class="progress-chip">{{ c.1 }}</bdi></li>{% endfor %}</ul>
+  <p class="t-small">{{ tr.t("progress-deducted-help") }}</p>
+</section>
+<section class="progress-card" aria-labelledby="days-h">
+  <h2 class="t-heading" id="days-h">{{ tr.t("progress-absent-days") }}</h2>
+  {% if days.is_empty() %}
+    {{ fb::empty(tr.t("progress-no-absence")) }}
+  {% else %}
+  <ul class="progress-lines">{% for d in days %}<li><span>{{ d.0 }}</span><span class="progress-chip">{{ d.1 }}</span></li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

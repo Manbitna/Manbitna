@@ -7,17 +7,20 @@
    009 #9, text fields #4, selects #8, checkboxes #10, the reason dialog #35, banners #33. #}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script></div>
+{% endblock %}
 {% block page %}
+<div class="of-page">
 {{ nav::page_header(title, no_actions, "", tr.t("action-back"), "", false, true) }}
 {{ nav::tabs(tr.t("calendar-tabs-label"), tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
-<div class="form-body">
+<div class="of-page-body stack">
 {% if tab == "years" %}{% include "office/calendar/_years.html" %}
 {% else if tab == "exceptions" %}{% include "office/calendar/_exceptions.html" %}
 {% else if tab == "programmes" %}{% include "office/calendar/_programmes.html" %}
 {% else %}{% include "office/calendar/_rooms.html" %}
 {% endif %}
+</div>
 </div>
 {% endblock %}

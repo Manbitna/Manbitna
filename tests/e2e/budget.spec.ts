@@ -37,3 +37,17 @@ test('004 JS islands and service worker stay within their gzipped budgets', () =
   expect(baseScripts + registerIsland, 'register page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
   expect(baseScripts + contactIsland, 'call sheet page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
 });
+
+test('027 scanner page stays within the page budget; the decoder loads lazily and is measured apart', () => {
+  const scan = gzipSize('static/js/scan.js');
+  const baseScripts = ['static/js/ui.js', 'static/js/forms.js']
+    .map((p) => {
+      try { return gzipSize(p); } catch { return 0; }
+    })
+    .reduce((a, b) => a + b, 0);
+  expect(scan, 'static/js/scan.js <= 6 KB gzip').toBeLessThanOrEqual(6 * KB);
+  expect(baseScripts + scan, 'scanner page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
+  let decoder = 0;
+  try { decoder = gzipSize('static/js/vendor/qr-decode.js'); } catch { /* vendored with T003 */ }
+  expect(decoder, 'lazy decoder <= 60 KB gzip').toBeLessThanOrEqual(60 * KB);
+});

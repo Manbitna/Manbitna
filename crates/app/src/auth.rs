@@ -146,6 +146,9 @@ pub struct Auth {
     pub surface: Surface,
     /// The path of the request, for the page to mark its entry in the navigation.
     pub path: String,
+    /// The raw `ret` query value (027 FR-007), up to 512 bytes: where a dated page returns to. Read it
+    /// through [`Auth::return_to`], which checks it.
+    pub ret: Option<String>,
     /// From `Accept-Language`, for errors raised before the actor (and so the person's language)
     /// is known.
     pub translator: Translator,
@@ -193,6 +196,11 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
         let school_host = parts.extensions.get::<crate::school_host::SchoolHost>().cloned();
         let path = parts.uri.path();
         let path = school_host.as_ref().map_or(path, |host| host.local_path(path)).to_owned();
+        let ret = parts
+            .uri
+            .query()
+            .and_then(|q| form_urlencoded::parse(q.as_bytes()).find(|(k, _)| k == "ret").map(|(_, v)| v.into_owned()))
+            .filter(|v| v.len() <= crate::page::RETURN_MAX);
         Ok(Auth {
             token,
             target,
@@ -200,12 +208,18 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
             request_id,
             surface: problem_surface,
             path,
+            ret,
             translator,
         })
     }
 }
 
 impl Auth {
+    /// The page this one was opened from, when `ret` names a path of the school (027 FR-007).
+    pub fn return_to(&self, slug: &str) -> Option<crate::page::ReturnTo> {
+        crate::page::return_to(self.ret.as_deref(), slug)
+    }
+
     pub fn problem(&self, code: ProblemCode) -> Problem {
         Problem::new(code, self.surface, self.translator)
     }

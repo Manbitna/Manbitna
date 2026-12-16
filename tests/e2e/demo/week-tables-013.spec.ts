@@ -40,11 +40,10 @@ for (const persona of ['teacher', 'guardian', 'director', 'student', 'adult_lear
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
     if (shots && ['teacher', 'guardian', 'director'].includes(persona)) await page.screenshot({ path: `${shots}/A-${persona}-${phone ? 'phone' : 'desktop'}.png`, scale: 'css' });
     if (persona === 'director') {
-      await page.locator('.wg-slot:visible').first().click();
-      await expect(page.locator('#slot-sheet')).toContainText('تفاصيل الحصة');
-      await expect(page.locator('#slot-sheet form[method=post]')).toHaveCount(0);
-      await page.locator('#slot-sheet a.sheet-close').click();
-      await expect(page.locator('#slot-sheet')).toHaveCount(0);
+      // 027 FR-007: a published slot opens this week's session, not the details pop-up.
+      await page.locator('a.wg-slot:visible').first().click();
+      await page.waitForURL(/\/sessions\/[0-9a-f-]+\/register\?ret=/);
+      await page.goBack();
     }
     const results = await new AxeBuilder({ page }).include('table.wg').analyze();
     expect(results.violations).toEqual([]);

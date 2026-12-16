@@ -96,12 +96,14 @@ struct OnePage {
     facts: Vec<Fact>,
     count: String,
     names: Vec<RosterName>,
+    roster_href: String,
     grid: crate::ui::WeekGrid,
 }
 
 struct RosterName {
     name: String,
     href: String,
+    progress_href: String,
 }
 
 async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
@@ -133,7 +135,7 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
     let sessions = reads::office_sessions(&req.tx, window.from, window.to, &filter).await.map_err(|e| auth.internal(e))?;
     let calendar = reads::week_calendar(&req, reads::CalendarViewer::Subject(subject), window.from, window.to, None).await.map_err(|e| auth.internal(e))?;
     // A cell opens its register only for the teacher of record; teacher and room names stay plain.
-    let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| links.cell(subject, s, window.from));
+    let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| links.cell(subject, s, window.from, &base));
     let page = OnePage {
         layout,
         tr,
@@ -144,7 +146,12 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
         facts: vec![Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false }, Fact { label: tr.t("groups-field-year"), value: g.period_label(), ltr: false }],
         count: tr.t_args("groups-roster-count", &Args::new().num("count", detail.roster.len() as i64).str("date", fmt.date(detail.on))),
         // Each pupil's week, on the shared student route (019 US3).
-        names: detail.roster.iter().map(|r| RosterName { name: r.name.clone(), href: school_path(&actor.school.slug, format_args!("/teacher/students/{}/timetable", r.student_id)) }).collect(),
+        names: detail.roster.iter().map(|r| RosterName {
+            name: r.name.clone(),
+            href: school_path(&actor.school.slug, format_args!("/teacher/students/{}/timetable", r.student_id)),
+            progress_href: crate::web::progress::href(&actor.school.slug, actor.role, r.student_id),
+        }).collect(),
+        roster_href: format!("{base}/progress"),
         grid,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))

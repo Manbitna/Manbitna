@@ -25,6 +25,15 @@ test.describe('013 readable records', () => {
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         expect(await page.locator('.att-list,.att-chip').count(), path).toBe(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(2);
+        if (path.endsWith('/registers/outstanding')) {
+          // 027 view 3 stacks each row on a phone (group, teacher, time, state, action), as its mockup does,
+          // so the 013 "identity beside state" pairing is replaced by: every row names the group and the state.
+          const late = page.locator('[data-testid="outstanding-row"]');
+          for (const row of await late.all()) {
+            await expect(row.locator('[data-testid="outstanding-open"]')).toBeVisible();
+            await expect(row.locator('.chip')).toBeVisible();
+          }
+        }
         const rows = page.locator('table[data-record-layout="state"] tbody tr');
         for (const row of await rows.all()) {
           const cells = row.locator('td');

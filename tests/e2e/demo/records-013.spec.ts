@@ -52,14 +52,14 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   await page.goto(`${base}/director/registers/outstanding?from=${previous.toISOString().slice(0, 10)}&to=${tomorrow.toISOString().slice(0, 10)}`);
-  const outstanding = await page.getByTestId('outstanding-row').locator('a[href$="/register"]').evaluateAll(links =>
+  const outstanding = await page.getByTestId('outstanding-row').locator('a[href*="/register"]').evaluateAll(links =>
     links.map(link => ({ href: link.getAttribute('href')!, group: link.textContent!.trim() })),
   );
   let draftRegister: { href: string; group: string; pupil: string } | undefined;
   for (const { href, group } of outstanding) {
     await page.goto(href);
     if (await page.getByTestId('register-state').getAttribute('data-register-state') !== 'untouched') continue;
-    const roster = await page.getByTestId('office-pupil-row').evaluateAll(rows =>
+    const roster = await page.locator('[data-student-id]').evaluateAll(rows =>
       rows.map(row => row.getAttribute('data-student-id')!),
     );
     const pupil = roster.find(id => childIds.includes(id));
@@ -74,14 +74,14 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await expect(page.getByTestId('register-counts')).toHaveAttribute('data-provisional', 'true');
   await paired(page);
   await shot('not-started');
-  const pupils = await page.getByTestId('office-pupil-row').count();
+  const pupils = await page.locator('[data-student-row][data-student-id]').count();
   expect(pupils).toBeGreaterThan(0);
   expect(await page.locator('[data-count="absent"]').getAttribute('data-value')).toBe('0');
   const draftDate = await page.getByTestId('register-session-date').innerText();
   // Create the draft through the register sync route.
   const queueScope = await page.locator('[data-mb-register]').getAttribute('data-queue-scope');
   expect(queueScope).toBeTruthy();
-  const draft = await page.request.post(`${untouched}/sync`, {
+  const draft = await page.request.post(`${untouched.split("?")[0]}/sync`, {
     headers: { 'sec-fetch-site': 'same-origin', 'X-Mb-Register-Scope': queueScope! },
     data: { batch_id: randomUUID(), ops: [{ op_id: randomUUID(), student_id: draftPupil, mark: 'late', marked_at: new Date().toISOString() }] },
   });

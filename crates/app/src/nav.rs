@@ -27,6 +27,14 @@ pub enum Section {
     Today,
     Community,
     Admin,
+    /// The office's own rail (027 FR-001, screens.md "Shared layout"): "المكتب" holds the home, then the
+    /// daily follow-up, the planning and the communication and administration runs.
+    Office,
+    Daily,
+    Planning,
+    Comms,
+    /// The first run behind the office rail's "المزيد": no heading of its own.
+    More,
 }
 
 impl Section {
@@ -35,6 +43,11 @@ impl Section {
             Section::Today => "nav-section-today",
             Section::Community => "nav-section-community",
             Section::Admin => "nav-section-admin",
+            Section::Office => "nav-section-office",
+            Section::Daily => "nav-section-daily",
+            Section::Planning => "nav-section-planning",
+            Section::Comms => "nav-section-comms",
+            Section::More => "nav-more",
         }
     }
 }
@@ -73,22 +86,36 @@ struct Def {
     section: Option<Section>,
 }
 
-use Section::{Admin, Community, Today};
+use Section::{Admin, Community, Comms, Daily, More, Planning, Today};
+
+/// The roles whose navigation is the office's rail (027 FR-001); the others keep their own.
+const OFFICE: &[Role] = &[Role::Director, Role::Administrator];
+/// Every role but the office's: entries only the office's rail replaces (027 FR-001).
+const NOT_OFFICE: &[Role] = &[Role::Teacher, Role::Guardian, Role::Student, Role::FinanceOfficer];
 
 /// Every page that has an entry, in the order of the navigation: unsectioned entries first, then
 /// each section's entries (FR-015). Pages not listed here do not exist yet.
 const DEFS: &[Def] = &[
-    Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: &[], section: None },
+    Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: OFFICE, section: None },
     Def { id: "profile", label: "family-profile-title", icon: "user", path: "profile", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: None },
-    Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/sessions", "office/changes", "cover", "registers", "attendance", "office/attendance"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Today) },
+    // The office's rail, in the order of screens.md "Shared layout" (027 FR-001). Every destination the
+    // earlier rail had stays: the cover desk, absences and release stay one tab away on these pages
+    // (`daily_ops_tabs`), the directories and settings keep their sections below (FR-002).
+    Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/changes", "cover", "attendance", "office/attendance"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Daily) },
+    Def { id: "sessions", label: "nav-sessions-search", icon: "search", path: "office/sessions", also: &[], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Daily) },
+    Def { id: "timetable", label: "timetable-title", icon: "calendar-days", path: "office/timetables", also: &["office/publications"], action: Action::ViewDraftTimetable, hide_from: &[], section: Some(Planning) },
+    Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
+    // Without a selected group the entry asks which group before it opens its week (screens.md).
+    Def { id: "group-week", label: "nav-group-week", icon: "calendar-days", path: "office/groups?pick=week", also: &[], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
+    Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: NOT_OFFICE, section: Some(Comms) },
+    Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &["office/rooms"], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Comms) },
+    // Less important than the daily run, so it opens the fold (the user's call, 027 screens.md).
+    Def { id: "late-registers", label: "outstanding-title", icon: "clipboard-check", path: "registers/outstanding", also: &["registers"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(More) },
     Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &["registers", "sessions", "absences"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Today) },
     Def { id: "my-week", label: "schedule-family-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: Some(Today) },
     // 019 US4: one entry to the children's weeks; the children themselves stay a switcher (012 FR-017).
     Def { id: "children-timetable", label: "nav-children-timetable", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Guardian), hide_from: &[], section: Some(Today) },
-    Def { id: "timetable", label: "timetable-title", icon: "calendar-days", path: "office/timetables", also: &["office/publications"], action: Action::ViewDraftTimetable, hide_from: &[], section: Some(Today) },
-    Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &["office/rooms"], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Today) },
     Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher], section: Some(Community) },
-    Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Community) },
     Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &["students"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     Def { id: "staff", label: "teachers-directory-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
     Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
@@ -116,7 +143,7 @@ pub fn items(member: &Member, slug: &str) -> Vec<Entry> {
         label: "nav-home",
         icon: "house",
         href: root.clone(),
-        section: None,
+        section: OFFICE.contains(&member.role).then_some(Section::Office),
         current: false,
         // The home owns only itself: every other page is under it.
         owns: vec![root.clone(), root.trim_end_matches('/').to_string()],
@@ -174,6 +201,12 @@ pub struct MoreSheet {
 pub struct NavGroup {
     pub label: String,
     pub items: Vec<NavItem>,
+    /// The office rail folds its directories and settings behind "المزيد" so it fits a 900 px window
+    /// (027 FR-002): set on the first and the last folded group.
+    pub fold_start: bool,
+    pub fold_end: bool,
+    /// On the first folded group: a folded entry is the current page, so the fold is open.
+    pub fold_open: bool,
 }
 
 /// What the layout renders: the side navigation's sections, the bar's list and the sheet behind
@@ -182,6 +215,8 @@ pub struct NavGroup {
 pub struct NavView {
     /// Accessible name of both navigations.
     pub label: String,
+    /// The word on the rail's fold.
+    pub more_label: String,
     /// The side navigation: every entry, grouped by section in order (FR-015).
     pub side: Vec<NavGroup>,
     /// The phone bar: all entries when there are at most [`BAR_MAX`], else the first four then "المزيد".
@@ -215,10 +250,20 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
     let mut last: Option<Option<Section>> = None;
     for (e, item) in list.iter().zip(&flat) {
         if last != Some(e.section) {
-            side.push(NavGroup { label: e.section.map(|s| tr.t(s.label_key())).unwrap_or_default(), items: Vec::new() });
+            side.push(NavGroup { label: e.section.filter(|s| *s != More).map(|s| tr.t(s.label_key())).unwrap_or_default(), items: Vec::new(), ..NavGroup::default() });
             last = Some(e.section);
         }
         side.last_mut().expect("pushed above").items.push(item.clone());
+    }
+    if list.iter().any(|e| e.section == Some(Section::Office)) {
+        let folded = |e: &&Entry| matches!(e.section, Some(More | Community | Admin));
+        let count = list.iter().filter(folded).filter_map(|e| e.section.map(|s| s.label_key())).collect::<std::collections::HashSet<_>>().len();
+        if count > 0 {
+            let first = side.len() - count;
+            side[first].fold_start = true;
+            side[first].fold_open = list.iter().filter(folded).any(|e| e.current);
+            side.last_mut().expect("counted above").fold_end = true;
+        }
     }
     // The bar's labels must never be cut (FR-017): long ones take their short word there.
     let side_items: Vec<NavItem> = list
@@ -227,6 +272,9 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
         .map(|(e, mut item)| {
             match e.id.as_str() {
                 "inbox" => item.label = tr.t("nav-inbox-short"),
+                "late-registers" => item.label = tr.t("nav-late-short"),
+                "sessions" => item.label = tr.t("nav-sessions-short"),
+                "group-week" => item.label = tr.t("nav-group-week-short"),
                 "timetable" => item.label = tr.t("nav-timetable-short"),
                 "calendar" => item.label = tr.t("nav-calendar-short"),
                 _ => {}
@@ -254,6 +302,7 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
     };
     Some(NavView {
         label: tr.t("nav-label"),
+        more_label: tr.t("nav-more"),
         side,
         bar,
         more,
@@ -285,12 +334,12 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "employees", "inventory"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "people", "employees", "inventory", "settings"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
         );
         // Both office roles get Employees and the inventory. Settings and People still need their own grant.
         assert_eq!(ids(Role::Administrator, &[]), ids(Role::Director, &[]));
@@ -374,7 +423,7 @@ mod tests {
         assert_eq!(at("/s/sidr/director").as_deref(), Some("home"));
         assert_eq!(at("/s/sidr/director/students").as_deref(), Some("students"));
         assert_eq!(at("/s/sidr/director/office/today").as_deref(), Some("today"));
-        assert_eq!(at("/s/sidr/director/office/sessions/5").as_deref(), Some("today"));
+        assert_eq!(at("/s/sidr/director/office/sessions/5").as_deref(), Some("sessions"));
         assert_eq!(at("/s/sidr/director/office/changes/preview").as_deref(), Some("today"));
         assert_eq!(at("/s/sidr/director/students/import").as_deref(), Some("students"));
         assert_eq!(at("/s/sidr/director/office/staff/123").as_deref(), Some("staff"));
@@ -389,6 +438,7 @@ mod tests {
         assert_eq!(at("/s/sidr/director/office/staff/7/timetable").as_deref(), Some("staff"));
         assert_eq!(at("/s/sidr/director/students/7/timetable").as_deref(), Some("students"));
         assert_eq!(at("/s/sidr/director/office/rooms/7").as_deref(), Some("calendar"));
+        assert_eq!(at("/s/sidr/director/inbox/drafts").as_deref(), Some("inbox"));
         assert_eq!(at("/s/sidr/director/office/timetables").as_deref(), Some("timetable"));
         assert_eq!(at("/s/sidr/director/office/staffing"), None, "a prefix of letters is not a parent");
         // 019 research R5: a teacher's pupil week stays under "my groups".
@@ -403,11 +453,11 @@ mod tests {
         let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr");
         mark(&mut list, "/s/sidr/director/admin/settings");
         let v = view(&list, tr).unwrap();
-        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 12);
+        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 15);
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 12 - (BAR_MAX - 1));
+        assert_eq!(v.more.as_ref().unwrap().items.len(), 15 - (BAR_MAX - 1));
         // Few entries: no folding.
         let teacher = items(&member(Role::Teacher, &[]), "sidr");
         let v = view(&teacher, tr).unwrap();
@@ -419,7 +469,7 @@ mod tests {
 
     #[test]
     fn the_side_navigation_groups_the_directors_entries_in_three_sections() {
-        // 012 FR-015: home and inbox alone, then today and planning, the school community, administration.
+        // 027 FR-001: the office, the daily follow-up, planning, communication, then the school community and administration.
         let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
         let list = items(&member(Role::Director, &[Permission::ManageRoles, Permission::Tuition]), "sidr");
         let v = view(&list, tr).unwrap();
@@ -427,9 +477,12 @@ mod tests {
         assert_eq!(
             groups,
             [
-                (String::new(), 2),
-                (tr.t("nav-section-today"), 3),
-                (tr.t("nav-section-community"), 4),
+                (tr.t("nav-section-office"), 1),
+                (tr.t("nav-section-daily"), 2),
+                (tr.t("nav-section-planning"), 3),
+                (tr.t("nav-section-comms"), 2),
+                (String::new(), 1),
+                (tr.t("nav-section-community"), 3),
                 (tr.t("nav-section-admin"), 4),
             ]
         );
@@ -437,14 +490,17 @@ mod tests {
 
     #[test]
     fn daily_operations_and_teacher_registers_keep_their_navigation_entry() {
-        for path in [
-            "/s/sidr/director/cover",
-            "/s/sidr/director/registers/outstanding",
-            "/s/sidr/director/attendance",
-            "/s/sidr/director/office/attendance/release",
-        ] {
-            assert_eq!(current(Role::Director, &[], path).as_deref(), Some("today"));
+        for path in ["/s/sidr/director/cover", "/s/sidr/director/attendance", "/s/sidr/director/office/attendance/release"] {
+            assert_eq!(current(Role::Director, &[], path).as_deref(), Some("today"), "{path}");
         }
+        // 027: the late registers and the search have their own rail entries; a session page keeps the
+        // parent it was opened from through its `ret`, and falls back to today.
+        for path in ["/s/sidr/director/registers/outstanding", "/s/sidr/director/registers/release"] {
+            assert_eq!(current(Role::Director, &[], path).as_deref(), Some("late-registers"), "{path}");
+        }
+        assert_eq!(current(Role::Director, &[], "/s/sidr/director/office/sessions").as_deref(), Some("sessions"));
+        assert_eq!(current(Role::Director, &[], "/s/sidr/director/office/sessions/week").as_deref(), Some("sessions"));
+        assert_eq!(current(Role::Director, &[], "/s/sidr/director/office/groups/7/timetable").as_deref(), Some("groups"));
         for path in [
             "/s/sidr/teacher/registers",
             "/s/sidr/teacher/sessions/123/register",

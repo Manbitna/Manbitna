@@ -14,3 +14,8 @@ for an enrolled pupil in the active student context when card scanning is availa
 is a square grid of strings containing 0 for light modules and 1 for dark modules. The client
 adds a four-module quiet zone when drawing it. Missing access or availability returns 404.
 The response is private and does not change attendance.
+
+
+## Extended by 027
+
+027 extends FR-001, FR-005 and FR-017 for delegated staff (an explicit `card_scanning` grant), automatic register resolution at the entrance (`POST /check-ins/entrance`) and web cameras. See `specs/027-office-redesign/contracts/entrance-scan.md`. The scoped scan above is unchanged.

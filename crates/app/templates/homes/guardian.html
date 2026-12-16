@@ -30,7 +30,7 @@
   {{ fam::week_strip(&f.week, f.week_title) }}
   {% endif %}
 </section>
-<div class="fam-acts">{% for a in actions %}<a class="btn" data-variant="secondary" href="{{ a.value }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.kind }}"/></svg><span class="btn-label">{{ a.label }}</span></a>{% endfor %}</div>
+<div class="fam-acts">{% for a in actions %}<a class="btn" data-variant="secondary" href="{{ a.value }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.kind }}"/></svg><span class="btn-label">{{ a.label }}</span></a>{% endfor %}{% if !f.progress_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ f.progress_href }}"><span class="btn-label">{{ tr.t("progress-open") }}</span></a>{% endif %}</div>
 {% if let Some(n) = notice %}
 <section class="card home-card" data-block="notice" aria-labelledby="fam-notice">
   <header class="home-card-head"><h2 class="home-card-title" id="fam-notice">{{ tr.t("home-notice-title") }}</h2><a class="home-more" href="{{ notices_href }}">{{ tr.t("inbox-title") }}</a></header>

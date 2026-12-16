@@ -253,13 +253,35 @@ async fn school_install_tracks_current_public_artwork_without_changing_the_launc
     let key = format!("{}-0000000000000001.png", ids::SIDR);
     site.db.owner.execute("UPDATE schools SET logo_object_key=$2 WHERE id=$1", &[&ids::SIDR, &key]).await.unwrap();
     assert_eq!(site.get(sidr, "").await.json()["icons"].as_array().unwrap().len(), 2);
+    let icon = "https://sidr.manbitna.com/school-icon.svg";
+    assert_eq!(site.get(icon, "").await.status, StatusCode::NOT_FOUND);
     site.logos.put(&key, include_bytes!("../../../static/icon-512.png").to_vec(), "image/png").await.unwrap();
     let member = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let branded = site.get(sidr, &member).await.json();
     assert_eq!(branded, site.get(sidr, "").await.json());
-    assert_eq!(branded["icons"][2]["src"], format!("/logos/{key}"));
+    assert_eq!(branded["icons"].as_array().unwrap().len(), 1);
+    assert_eq!(branded["icons"][0]["src"], format!("/school-icon.svg?v={key}"));
+    let served = site.get(&format!("{icon}?v={key}"), "").await;
+    assert_eq!(served.header("content-type"), "image/svg+xml");
+    assert!(served.header("content-security-policy").contains("sandbox"));
+    assert!(served.body.contains("data:image/png;base64,"));
+    assert_eq!(site.get("https://nour.manbitna.com/school-icon.svg", "").await.status, StatusCode::NOT_FOUND);
     assert_eq!(site.get("https://sidr.manbitna.com/school-touch.png", "").await.header("location"), format!("/logos/{key}"));
     assert_eq!(original, site.get(nour, "").await.json());
+    // Logos that are not launcher PNGs are still the desktop icon; the touch icon keeps the tile.
+    for (ext, kind, bytes) in [
+        ("svg", "image/svg+xml", br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 1"/>"#.to_vec()),
+        ("png", "image/png", include_bytes!("../../../static/icon-192.png").to_vec()),
+    ] {
+        let key = format!("{}-0000000000000002.{ext}", ids::SIDR);
+        site.db.owner.execute("UPDATE schools SET logo_object_key=$2 WHERE id=$1", &[&ids::SIDR, &key]).await.unwrap();
+        site.logos.put(&key, bytes, kind).await.unwrap();
+        let icons = site.get(sidr, "").await.json()["icons"].clone();
+        assert_eq!(icons.as_array().unwrap().len(), 1);
+        assert_eq!(icons[0]["src"], format!("/school-icon.svg?v={key}"));
+        assert!(site.get(icon, "").await.body.contains(&format!("data:{kind};base64,")));
+        assert_eq!(site.get("https://sidr.manbitna.com/school-touch.png", "").await.header("location"), "/brand/install/sidr-512.png");
+    }
     site.db.owner.execute("UPDATE schools SET palette_id='nour', logo_object_key=NULL WHERE id=$1", &[&ids::SIDR]).await.unwrap();
     let updated = site.get(sidr, "").await.json();
     assert_eq!(updated["icons"], original["icons"]);

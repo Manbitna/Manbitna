@@ -1,0 +1,14 @@
+{% extends "layouts/app.html" %}
+{# The school's deduction per unexcused day (029 FR-011). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+<form method="post" action="{{ action }}" class="stack" novalidate>
+  {% call inputs::field("deduction", tr.t("progress-deduction"), "number", deduction, help, error, true) %}{% endcall %}
+  <div>{% call actions::button(tr.t("progress-save"), "primary", "submit") %}{% endcall %}</div>
+</form>
+{% endblock %}

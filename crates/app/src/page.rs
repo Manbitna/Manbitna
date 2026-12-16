@@ -29,6 +29,74 @@ pub fn translator_for_actor(actor: &Actor) -> Translator {
     Translator::new(lang, DigitSystem::from_code(&actor.school.digit_system).unwrap_or(DigitSystem::Latn))
 }
 
+/// A validated return destination (027 FR-007, research R2): where "back" goes from a dated session
+/// page, and the word naming it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReturnTo {
+    pub href: String,
+    /// Fluent message of "Back to …" for the destination, or the plain back label.
+    pub label_key: &'static str,
+    /// The destination's path without its query, in the `/s/{slug}/…` form the navigation entries use, so
+    /// the page can keep that entry selected while a session is open (screens.md "Shared layout").
+    pub nav_path: String,
+}
+
+/// Longest `ret` accepted, in bytes.
+pub const RETURN_MAX: usize = 512;
+
+/// The `ret` query parameter as a destination in the same school, or `None` (never an error: a bad
+/// value is ignored). Accepted: `/s/{slug}/{role}/…` and, on a school's own host, `/{role}/…`.
+/// Rejected: another school, a scheme or host, `//`, a backslash, control characters, an encoded
+/// slash or backslash, a `..` segment, anything over [`RETURN_MAX`] bytes.
+pub fn return_to(raw: Option<&str>, slug: &str) -> Option<ReturnTo> {
+    let raw = raw?.trim();
+    if raw.is_empty() || raw.len() > RETURN_MAX || !raw.starts_with('/') || raw.starts_with("//") {
+        return None;
+    }
+    if raw.chars().any(|c| c.is_control() || c == '\\') {
+        return None;
+    }
+    let lower = raw.to_ascii_lowercase();
+    if lower.contains("%2f") || lower.contains("%5c") || lower.contains("%00") || raw.contains("//") || raw.split(['/', '?', '#']).any(|seg| seg == "..") {
+        return None;
+    }
+    let path = raw.split(['?', '#']).next().unwrap_or(raw);
+    let tail = match path.strip_prefix("/s/") {
+        Some(rest) => {
+            let rest = rest.strip_prefix(slug)?;
+            if !rest.is_empty() && !rest.starts_with('/') {
+                return None;
+            }
+            rest
+        }
+        None => path,
+    };
+    let mut parts = tail.trim_start_matches('/').split('/');
+    domain::Role::parse(parts.next()?)?;
+    let rest: Vec<&str> = parts.filter(|p| !p.is_empty()).collect();
+    let label_key = match rest.as_slice() {
+        [] => "return-home",
+        ["registers", "outstanding"] => "return-late-registers",
+        ["office", "today"] => "return-today",
+        ["office", "sessions", ..] => "return-sessions",
+        ["office", "timetables", ..] => "return-timetables",
+        ["office", "groups", _, "timetable"] => "return-group-week",
+        _ => "action-back",
+    };
+    let nav_path = if path.starts_with("/s/") { path.to_string() } else { format!("/s/{slug}{path}") };
+    Some(ReturnTo { href: raw.to_string(), label_key, nav_path })
+}
+
+/// `href` with the current page as its `ret` (path and query, so filters survive the round trip).
+/// Pages that would exceed [`RETURN_MAX`] link without one.
+pub fn with_return(href: &str, here: &str) -> String {
+    if here.len() > RETURN_MAX || here.is_empty() {
+        return href.to_string();
+    }
+    let sep = if href.contains('?') { '&' } else { '?' };
+    format!("{href}{sep}ret={}", crate::forms::url_encode(here))
+}
+
 /// The base layout for a school's page: the school's palette, the default style (012 research
 /// R14), the person's language and appearance.
 pub fn layout_for_actor(actor: &Actor, tr: Translator, title: impl Into<String>) -> Layout {
@@ -253,6 +321,44 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_return_destination_is_a_path_of_this_school_only() {
+        let ok = |p: &str| return_to(Some(p), "sidr");
+        assert_eq!(ok("/s/sidr/director/registers/outstanding?from=2026-12-09&to=2026-12-16").unwrap().label_key, "return-late-registers");
+        assert_eq!(ok("/director/office/today").unwrap().label_key, "return-today", "a school's own host has no /s/ prefix");
+        assert_eq!(ok("/s/sidr/director/").unwrap().label_key, "return-home");
+        assert_eq!(ok("/s/sidr/director/office/groups/7/timetable?week=2026-12-14").unwrap().label_key, "return-group-week");
+        assert_eq!(ok("/s/sidr/director/students").unwrap().label_key, "action-back");
+        for bad in [
+            "https://evil.example/s/sidr/director/",
+            "//evil.example/s/sidr/director/",
+            "/\\evil.example",
+            "/s/nour/director/office/today",
+            "/s/sidrx/director/",
+            "/s/sidr/stranger/x",
+            "/s/sidr/director/%2f%2fevil",
+            "/s/sidr/director/..%5c",
+            "/s/sidr/director/../../admin",
+            "/s/sidr/director/\nx",
+            "/account",
+            "javascript:alert(1)",
+            "",
+        ] {
+            assert_eq!(ok(bad), None, "{bad}");
+        }
+        assert_eq!(return_to(None, "sidr"), None);
+        let long = format!("/s/sidr/director/office/sessions?q={}", "ا".repeat(300));
+        assert!(long.len() > RETURN_MAX && ok(&long).is_none(), "longer than 512 bytes is ignored");
+    }
+
+    #[test]
+    fn a_link_carries_its_page_as_the_return() {
+        let href = with_return("/s/sidr/director/sessions/5/register", "/s/sidr/director/registers/outstanding?from=2026-12-09&to=2026-12-16");
+        assert!(href.starts_with("/s/sidr/director/sessions/5/register?ret=%2Fs%2Fsidr%2Fdirector%2Fregisters%2Foutstanding%3Ffrom%3D2026-12-09%26to%3D2026-12-16"), "{href}");
+        assert_eq!(with_return("/a?x=1", "/b").as_str(), "/a?x=1&ret=%2Fb");
+        assert_eq!(with_return("/a", &"x".repeat(600)), "/a", "too long to carry");
+    }
 
     #[test]
     fn names_fall_back_from_arabic_to_latin() {

@@ -177,7 +177,7 @@ their data as it holds a real school's.
 | Area | Content (all fictional) |
 |---|---|
 | School | «مدرسة النور النموذجية» / "École Nour (démo)", a catalog palette and typeface, Africa/Algiers, DZ, weekend Friday–Saturday, Western digits |
-| Calendar | 2026/2027, three terms; programmes full-time, Arabic and Qur'an; 6 rooms; a winter and a spring break (no Hijri-fixed holidays, R3) |
+| Calendar | 2026/2027, three terms, and 2025/2026 with its three terms so reports step back (029); programmes full-time, Arabic and Qur'an; 6 rooms; a winter and a spring break (no Hijri-fixed holidays, R3) |
 | Staff | 12: director, administrator, finance officer, 8 teachers (one external, one occasional), each with availability and a number; one with `contact_visibility` |
 | Families | About 60 families and 100 students: siblings, single-guardian families, a guardian with a pending link change, an adult learner, a withdrawn student, 3 applicants, unverified numbers |
 | Groups | 8 groups across the three programmes, each with a teacher; one at capacity; memberships from the start of the term |

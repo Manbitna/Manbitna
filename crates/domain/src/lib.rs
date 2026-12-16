@@ -9,6 +9,7 @@
 //! Date ranges across the project are half-open `[starts_on, ends_on)`.
 
 pub mod absence;
+pub mod amount_words;
 pub mod attendance;
 pub mod auth;
 pub mod calendar;
@@ -23,6 +24,7 @@ pub mod money;
 pub mod phone;
 pub mod policy;
 pub mod ports;
+pub mod progress;
 pub mod roles;
 pub mod staff;
 pub mod settings;

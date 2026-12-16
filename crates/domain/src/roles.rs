@@ -70,15 +70,18 @@ pub enum Permission {
     /// Phone numbers of guardians and staff.
     ContactVisibility,
     CoverAnnouncements,
+    /// Scan student cards at the entrance (027 FR-015). Gives no roster, contact or finance access.
+    CardScanning,
 }
 
 impl Permission {
-    pub const ALL: [Permission; 5] = [
+    pub const ALL: [Permission; 6] = [
         Permission::ManageRoles,
         Permission::Tuition,
         Permission::SalaryVisibility,
         Permission::ContactVisibility,
         Permission::CoverAnnouncements,
+        Permission::CardScanning,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -88,6 +91,7 @@ impl Permission {
             Permission::SalaryVisibility => "salary_visibility",
             Permission::ContactVisibility => "contact_visibility",
             Permission::CoverAnnouncements => "cover_announcements",
+            Permission::CardScanning => "card_scanning",
         }
     }
 
@@ -106,6 +110,8 @@ impl Permission {
             Permission::Tuition | Permission::SalaryVisibility => role.is_finance_capable(),
             Permission::ContactVisibility => !matches!(role, Role::Student | Role::Guardian),
             Permission::CoverAnnouncements => role == Role::Teacher,
+            // Staff only: students and guardians can never scan (027 FR-015).
+            Permission::CardScanning => !matches!(role, Role::Student | Role::Guardian),
         }
     }
 
@@ -116,6 +122,7 @@ impl Permission {
             Permission::SalaryVisibility => "permission-salary-visibility",
             Permission::ContactVisibility => "permission-contact-visibility",
             Permission::CoverAnnouncements => "permission-cover-announcements",
+            Permission::CardScanning => "permission-card-scanning",
         }
     }
 }
@@ -160,6 +167,9 @@ mod tests {
         assert!(Permission::ContactVisibility.applies_to(Role::Teacher));
         assert!(!Permission::ContactVisibility.applies_to(Role::Guardian));
         assert!(!Permission::ContactVisibility.applies_to(Role::Student));
+        for role in Role::ALL {
+            assert_eq!(Permission::CardScanning.applies_to(role), !matches!(role, Role::Student | Role::Guardian), "{role:?}");
+        }
     }
 
     #[test]

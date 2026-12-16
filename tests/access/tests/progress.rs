@@ -1,0 +1,459 @@
+//! Feature 029, slice 1: recitations and repetitions. Who reads and records (FR-020 to FR-022, SC-009),
+//! school isolation (FR-023), append-only history and its audit trail (FR-024, FR-025), and the same
+//! records read by every role (SC-006).
+
+use std::sync::atomic::Ordering;
+
+use crate::attendance_budget::WireCounter;
+use access_tests::{TestDb, attendance, new_id, sqlstate};
+use db::context::Request;
+use db::progress::{self, Refusal};
+use db::relationships::Family;
+use domain::progress::{Goals, Kind, Lesson, PeriodKind, Preference, Unit, page};
+use domain::{Action, Actor, Member, RelationshipProvider, Resource};
+use seed::ids;
+use seed::scheduling::groups::ids as gid;
+use seed::students::ids as sids;
+use uuid::Uuid;
+
+async fn may(request: &Request<'_>, action: Action, student: Uuid) -> bool {
+    let a = &request.actor;
+    let actor = Actor::Member(Member { school_id: a.school_id, membership_id: a.membership_id, person_id: a.person_id, role: a.role, grants: a.permissions.clone() });
+    let resource = Resource::Student { school_id: a.school_id, student_id: student };
+    domain::can_with(&actor, action, &resource, &Family::new(&request.tx), a.school.today).await.is_allowed()
+}
+
+fn lesson(request: &Request<'_>, page_number: u32) -> Lesson {
+    Lesson { passage: page(page_number).unwrap(), taught_on: request.actor.school.today, kind: Kind::New, mark: Some(19), errors: 1, prompts: 0, target: 10 }
+}
+
+/// Salma is in «الثانية ب», the second teacher's group, and Amina's daughter.
+const PUPIL: Uuid = sids::STUDENT_SALMA;
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_the_right_people_read_and_record_a_pupils_progress() {
+    let Some(db) = TestDb::start().await else { return };
+    // (membership, reads, records)
+    let cases = [
+        ("assigned teacher", sids::MEMBERSHIP_SIDR_TEACHER2, true, true),
+        ("director", ids::MEMBERSHIP_SIDR_DIRECTOR, true, false),
+        ("administrator", ids::MEMBERSHIP_SIDR_YUSUF, true, false),
+        ("guardian of the pupil", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, true, false),
+        ("teacher of other groups", ids::MEMBERSHIP_SIDR_AMINA_TEACHER, false, false),
+        ("unrelated guardian", sids::MEMBERSHIP_SIDR_FATIMA, false, false),
+        ("teacher of another school", ids::MEMBERSHIP_NOUR_YUSUF, false, false),
+        ("director of another school", ids::MEMBERSHIP_NOUR_DIRECTOR, false, false),
+    ];
+    for (who, membership, reads, records) in cases {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, membership).await;
+        // Another school's director passes the policy for "a student of my school": the database holds
+        // nothing of Sidr for them, which the isolation test below checks.
+        if who != "director of another school" {
+            assert_eq!(may(&request, Action::ViewProgress, PUPIL).await, reads, "{who} reads");
+        }
+        assert_eq!(may(&request, Action::RecordProgress, PUPIL).await, records, "{who} records");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_former_teacher_and_a_substitute_get_nothing() {
+    let Some(db) = attendance::start().await else { return };
+    let (sidr, _) = attendance::seed_both_schools(&db.owner).await;
+
+    // Khaled covers a session of the group and teaches none of this pupil's groups.
+    let pupil: Uuid = db
+        .owner
+        .query_one(
+            "SELECT e.student_id FROM group_enrolments e WHERE e.group_id = $1 AND NOT EXISTS ( \
+                 SELECT FROM group_enrolments o JOIN teaching_assignments a ON a.school_id = o.school_id AND a.group_id = o.group_id \
+                  WHERE o.student_id = e.student_id AND a.staff_id = $2) LIMIT 1",
+            &[&sidr.rows.group, &sidr.substitute],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let mut app = db.app().await;
+    let substitute = db.act_as(&mut app, seed::attendance::ids::MEMBERSHIP_SIDR_KHALED).await;
+    let today = substitute.actor.school.today;
+    assert!(
+        Family::new(&substitute.tx).teacher_reaches_group(substitute.actor.person_id, sidr.rows.group, today).await,
+        "the fixture does give him cover reach, or this proves nothing"
+    );
+    assert!(!may(&substitute, Action::ViewProgress, pupil).await);
+    assert!(!may(&substitute, Action::RecordProgress, pupil).await);
+    let sub = &substitute.actor;
+    let actor = Actor::Member(Member { school_id: sub.school_id, membership_id: sub.membership_id, person_id: sub.person_id, role: sub.role, grants: sub.permissions.clone() });
+    let roster = Resource::Group { school_id: sub.school_id, group_id: sidr.rows.group };
+    assert!(!domain::can_with(&actor, Action::ViewProgress, &roster, &Family::new(&substitute.tx), today).await.is_allowed(), "cover gives no roster");
+    drop(substitute);
+
+    let mut app = db.app().await;
+    let director = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let assignment = db::groups::assignments_of_group(&director.tx, gid::SIDR_SECOND_B).await.unwrap().remove(0);
+    db::groups::end_assignment(&director, assignment.id, today, today, "إعادة التوزيع").await.unwrap();
+    director.commit().await.unwrap();
+    let mut app = db.app().await;
+    let former = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    assert!(!may(&former, Action::ViewProgress, PUPIL).await, "the assignment ended today");
+    assert!(!may(&former, Action::RecordProgress, PUPIL).await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn corrections_and_voids_add_rows_and_are_audited_and_nothing_is_updated() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let today = teacher.actor.school.today;
+    let (kept, dropped) = (new_id(), new_id());
+    progress::record(&teacher, kept, PUPIL, &lesson(&teacher, 562)).await.unwrap();
+    progress::record(&teacher, dropped, PUPIL, &lesson(&teacher, 563)).await.unwrap();
+
+    // Never beyond the target; taking back needs a reason and never goes below zero.
+    progress::practise(&teacher, new_id(), PUPIL, kept, 5, today, None).await.unwrap();
+    for (count, reason) in [(6, None), (-1, None), (-6, Some("خطأ في العدّ"))] {
+        let refused = progress::practise(&teacher, new_id(), PUPIL, kept, count, today, reason).await;
+        assert!(matches!(refused, Err(Refusal::OutOfTarget)), "{count}: {refused:?}");
+    }
+    progress::practise(&teacher, new_id(), PUPIL, kept, -2, today, Some("خطأ في العدّ")).await.unwrap();
+
+    let corrected = Lesson { mark: Some(12), ..lesson(&teacher, 562) };
+    progress::correct(&teacher, new_id(), PUPIL, kept, &corrected, "خطأ في العلامة").await.unwrap();
+    progress::void(&teacher, new_id(), PUPIL, dropped, "سُجّل مرّتين").await.unwrap();
+    assert!(matches!(progress::void(&teacher, new_id(), PUPIL, dropped, "مرّة أخرى").await, Err(Refusal::NotFound)));
+    // A lesson is reached through its own pupil only.
+    assert!(matches!(progress::void(&teacher, new_id(), sids::STUDENT_AMINE, kept, "خطأ").await, Err(Refusal::NotFound)));
+    teacher.commit().await.unwrap();
+
+    // Every reading role gets the same records (SC-006).
+    for membership in [sids::MEMBERSHIP_SIDR_TEACHER2, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, ids::MEMBERSHIP_SIDR_DIRECTOR] {
+        let mut app = db.app().await;
+        let reader = db.act_as(&mut app, membership).await;
+        let entries = progress::lessons(&reader.tx, PUPIL).await.unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!((entries[0].root_id, entries[0].done, entries[0].corrected), (kept, 3, true));
+        assert_eq!(entries[0].lesson, corrected);
+    }
+
+    let rows: i64 = db.owner.query_one("SELECT count(*) FROM progress_lessons", &[]).await.unwrap().get(0);
+    assert_eq!(rows, 4, "two lessons, one correction, one void: the earlier rows stay");
+    let trail: Vec<(String, Option<String>)> = db
+        .owner
+        .query("SELECT action, reason FROM audit_events WHERE entity_type = 'progress_lesson' ORDER BY action", &[])
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| (r.get(0), r.get(1)))
+        .collect();
+    let actions: Vec<&str> = trail.iter().map(|(a, _)| a.as_str()).collect();
+    assert_eq!(actions, ["progress_lesson.corrected", "progress_lesson.voided", "progress_practice.reversed"]);
+    assert!(trail.iter().all(|(_, reason)| reason.is_some()));
+
+    for statement in [
+        "UPDATE progress_lessons SET mark = 20",
+        "DELETE FROM progress_lessons",
+        "UPDATE progress_practice SET count = 9",
+        "DELETE FROM progress_practice",
+    ] {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+        let error = request.tx.batch_execute(statement).await.expect_err(statement);
+        assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_is_recited_on_a_day_the_pupil_missed() {
+    let Some(db) = attendance::start().await else { return };
+    let (sidr, _) = attendance::seed_both_schools(&db.owner).await;
+    // Yesterday's mark, corrected to absent.
+    db.owner
+        .execute(
+            "INSERT INTO attendance_corrections (id, school_id, mark_id, register_id, student_id, seq, from_mark, to_mark, reason, corrected_by, marked_at, batch_id, op_id) \
+             VALUES ($1, $2, $3, $4, $5, 2, 'late', 'absent', 'تصحيح', $6, now(), $7, $8)",
+            &[&new_id(), &ids::SIDR, &sidr.mark, &sidr.register, &sidr.rows.student, &sidr.rows.created_by, &sidr.batch, &new_id()],
+        )
+        .await
+        .unwrap();
+    let mut app = db.app().await;
+    let director = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let today = director.actor.school.today;
+    let missed: chrono::NaiveDate = db.owner.query_one("SELECT register_date FROM registers WHERE id = $1", &[&sidr.register]).await.unwrap().get(0);
+    // The policy is the caller's: the data layer is what refuses the day.
+    assert_eq!(progress::absence_days(&director.tx, sidr.rows.student, missed, today).await.unwrap(), (0, 1), "one released, unexcused day");
+    let on_that_day = Lesson { taught_on: missed, ..lesson(&director, 1) };
+    let refused = progress::record(&director, new_id(), sidr.rows.student, &on_that_day).await;
+    assert!(matches!(refused, Err(Refusal::Absent)), "{refused:?}");
+    progress::record(&director, new_id(), sidr.rows.student, &Lesson { taught_on: today, ..lesson(&director, 1) }).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn another_school_sees_and_writes_nothing() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let root = new_id();
+    progress::record(&teacher, root, PUPIL, &lesson(&teacher, 562)).await.unwrap();
+    progress::practise(&teacher, new_id(), PUPIL, root, 1, teacher.actor.school.today, None).await.unwrap();
+    teacher.commit().await.unwrap();
+
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert!(progress::lessons(&nour.tx, PUPIL).await.unwrap().is_empty());
+    let count: i64 = nour.tx.query_one("SELECT count(*) FROM progress_practice", &[]).await.unwrap().get(0);
+    assert_eq!(count, 0);
+    assert!(progress::record(&nour, new_id(), PUPIL, &lesson(&nour, 1)).await.is_err(), "Sidr's pupil is not Nour's");
+}
+
+/// FR-020: a student account reads its own records and nothing more.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_student_reads_their_own_progress_only_and_records_nothing() {
+    let Some(db) = attendance::start().await else { return };
+    let mut app = db.app().await;
+    let omar = attendance::act_as(&db, &mut app, attendance::Who::Omar).await;
+    let own = db::relationships::student_of_person(&omar.tx, omar.actor.person_id).await.unwrap().unwrap();
+    assert!(may(&omar, Action::ViewProgress, own).await);
+    assert!(!may(&omar, Action::RecordProgress, own).await);
+    assert!(!may(&omar, Action::ViewProgress, PUPIL).await);
+    assert!(db::students::get(&omar.tx, own).await.unwrap().is_some(), "the page reads the pupil's name");
+    progress::lessons(&omar.tx, own).await.unwrap();
+}
+
+/// 029 FR-017 and FR-025: who sets the learning unit, that the newest one wins, that it is audited and
+/// never leaves its school.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_learning_unit_is_set_by_staff_audited_and_kept_in_its_school() {
+    let Some(db) = TestDb::start().await else { return };
+    let cases = [
+        (sids::MEMBERSHIP_SIDR_TEACHER2, true),
+        (ids::MEMBERSHIP_SIDR_DIRECTOR, true),
+        (ids::MEMBERSHIP_SIDR_YUSUF, true),
+        (ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, false),
+        (ids::MEMBERSHIP_SIDR_AMINA_TEACHER, false),
+    ];
+    for (membership, allowed) in cases {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, membership).await;
+        assert_eq!(may(&request, Action::SetLearningUnit, PUPIL).await, allowed, "{membership}");
+    }
+
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    assert_eq!(progress::preference(&teacher.tx, PUPIL).await.unwrap(), Preference::default());
+    let quarter = Preference { unit: Unit::Quarter, size: 3 };
+    progress::set_preference(&teacher, new_id(), PUPIL, Preference { unit: Unit::Verses, size: 4 }).await.unwrap();
+    progress::set_preference(&teacher, new_id(), PUPIL, quarter).await.unwrap();
+    // Setting the same again adds nothing.
+    progress::set_preference(&teacher, new_id(), PUPIL, quarter).await.unwrap();
+    assert_eq!(progress::preference(&teacher.tx, PUPIL).await.unwrap(), quarter);
+    teacher.commit().await.unwrap();
+    let rows: i64 = db.owner.query_one("SELECT count(*) FROM progress_preferences", &[]).await.unwrap().get(0);
+    let audited: i64 =
+        db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'progress_unit.changed'", &[]).await.unwrap().get(0);
+    assert_eq!((rows, audited), (2, 2));
+
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert_eq!(progress::preference(&nour.tx, PUPIL).await.unwrap(), Preference::default());
+    assert!(progress::set_preference(&nour, new_id(), PUPIL, quarter).await.is_err(), "Sidr's pupil is not Nour's");
+    drop(nour);
+
+    for statement in ["UPDATE progress_preferences SET unit = 0", "DELETE FROM progress_preferences"] {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+        let error = request.tx.batch_execute(statement).await.expect_err(statement);
+        assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_deduction_and_the_notes_are_append_only_and_stay_in_their_school() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut app = db.app().await;
+    let director = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    assert_eq!(progress::deduction(&director.tx).await.unwrap(), 1, "a school with no row deducts one point");
+    progress::set_deduction(&director, new_id(), 3).await.unwrap();
+    // The same value again writes nothing.
+    progress::set_deduction(&director, new_id(), 3).await.unwrap();
+    assert_eq!(progress::deduction(&director.tx).await.unwrap(), 3);
+    director.commit().await.unwrap();
+
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let term = db::calendar::terms::list(&teacher.tx).await.unwrap().remove(0).id;
+    let note = |feedback: &str| progress::Note { feedback: feedback.into(), home_activity: String::new() };
+    progress::write_note(&teacher, new_id(), PUPIL, term, &note("أولى")).await.unwrap();
+    progress::write_note(&teacher, new_id(), PUPIL, term, &note("ثانية")).await.unwrap();
+    assert_eq!(progress::note(&teacher.tx, PUPIL, &[term]).await.unwrap(), Some(note("ثانية")));
+    teacher.commit().await.unwrap();
+
+    let rows: i64 = db.owner.query_one("SELECT count(*) FROM progress_notes", &[]).await.unwrap().get(0);
+    assert_eq!(rows, 2, "the earlier note stays");
+    let audited: i64 =
+        db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'progress_settings.changed'", &[]).await.unwrap().get(0);
+    assert_eq!(audited, 1);
+
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert_eq!(progress::deduction(&nour.tx).await.unwrap(), 1);
+    assert_eq!(progress::note(&nour.tx, PUPIL, &[term]).await.unwrap(), None);
+    assert!(progress::write_note(&nour, new_id(), PUPIL, term, &note("خطأ")).await.is_err(), "Sidr's pupil is not Nour's");
+    drop(nour);
+
+    for statement in [
+        "UPDATE progress_settings SET deduction = 0",
+        "DELETE FROM progress_settings",
+        "UPDATE progress_notes SET feedback = 'x'",
+        "DELETE FROM progress_notes",
+    ] {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let error = request.tx.batch_execute(statement).await.expect_err(statement);
+        assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
+    }
+}
+
+/// SC-003: the roster reads every pupil together, so the group's size adds no round trip.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_group_roster_stays_within_five_round_trips() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut wire = WireCounter::connect(db.app_config()).await;
+    let request = db.act_as(&mut wire.client, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let today = request.actor.school.today;
+    wire.flights.store(0, Ordering::SeqCst);
+
+    // What the page asks, in order: the policy, the group and its pupils, the terms, the results.
+    let a = &request.actor;
+    let actor = Actor::Member(Member { school_id: a.school_id, membership_id: a.membership_id, person_id: a.person_id, role: a.role, grants: a.permissions.clone() });
+    let group = Resource::Group { school_id: a.school_id, group_id: gid::SIDR_SECOND_B };
+    assert!(domain::can_with(&actor, Action::ViewProgress, &group, &Family::new(&request.tx), today).await.is_allowed());
+    let (_, pupils) = progress::group_roster(&request.tx, gid::SIDR_SECOND_B, today).await.unwrap().unwrap();
+    db::calendar::terms::list(&request.tx).await.unwrap();
+    let ids: Vec<Uuid> = pupils.iter().map(|p| p.student_id).collect();
+    progress::results_of(&request.tx, &ids, today - chrono::Duration::days(30), today).await.unwrap();
+
+    let trips = wire.flights.load(Ordering::SeqCst);
+    assert!(pupils.len() > 1, "a roster of one proves nothing");
+    assert!(trips > 0 && trips <= 5, "roster round trips {trips} out of (0, 5]");
+}
+
+/// 029 FR-026 and FR-027: exercises and hand-ins are append-only, reversal and withdrawal are audited,
+/// only pupils of the group on the due date have the exercise, and nothing leaves the school.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn homework_is_append_only_audited_and_kept_in_its_group_and_school() {
+    let Some(db) = TestDb::start().await else { return };
+    let group = gid::SIDR_SECOND_B;
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let today = teacher.actor.school.today;
+    let (_, pupils) = progress::group_roster(&teacher.tx, group, today).await.unwrap().unwrap();
+    let pupil = pupils[0].student_id;
+    let exercise = new_id();
+    progress::create(&teacher, exercise, group, "تمرين", "الرياضيات", today).await.unwrap();
+    let of = |rows: Vec<progress::Homework>| rows.iter().map(|h| h.received).collect::<Vec<_>>();
+    let span = (today, today + chrono::Duration::days(1));
+    assert_eq!(of(progress::homework_of(&teacher.tx, &[pupil], span.0, span.1).await.unwrap()), [false]);
+
+    assert!(progress::hand_in(&teacher, new_id(), group, exercise, pupil, None).await.unwrap());
+    assert!(!progress::hand_in(&teacher, new_id(), group, exercise, pupil, None).await.unwrap(), "the same again adds nothing");
+    assert!(!progress::hand_in(&teacher, new_id(), group, exercise, new_id(), None).await.unwrap(), "no pupil of the group");
+    assert!(!progress::hand_in(&teacher, new_id(), new_id(), exercise, pupil, None).await.unwrap(), "no exercise of that group");
+    assert_eq!(progress::received(&teacher.tx, exercise).await.unwrap(), [pupil]);
+    assert!(progress::hand_in(&teacher, new_id(), group, exercise, pupil, Some("خطأ")).await.unwrap());
+    assert_eq!(progress::received(&teacher.tx, exercise).await.unwrap(), Vec::<Uuid>::new());
+    teacher.commit().await.unwrap();
+
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert!(progress::exercises(&nour.tx, group).await.unwrap().is_empty());
+    assert!(progress::homework_of(&nour.tx, &[pupil], span.0, span.1).await.unwrap().is_empty());
+    assert!(!progress::hand_in(&nour, new_id(), group, exercise, pupil, None).await.unwrap());
+    drop(nour);
+
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    assert!(progress::withdraw(&teacher, new_id(), group, exercise, "مكرّر").await.unwrap());
+    assert!(!progress::withdraw(&teacher, new_id(), group, exercise, "مكرّر").await.unwrap());
+    assert!(progress::exercises(&teacher.tx, group).await.unwrap().is_empty());
+    assert!(progress::homework_of(&teacher.tx, &[pupil], span.0, span.1).await.unwrap().is_empty());
+    assert!(!progress::hand_in(&teacher, new_id(), group, exercise, pupil, None).await.unwrap(), "withdrawn");
+    teacher.commit().await.unwrap();
+
+    let audited: i64 = db
+        .owner
+        .query_one("SELECT count(*) FROM audit_events WHERE action IN ('progress_exercise.withdrawn', 'progress_handin.reversed')", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(audited, 2);
+    for statement in ["UPDATE progress_exercises SET title = 'x'", "DELETE FROM progress_exercises", "UPDATE progress_handins SET received = true", "DELETE FROM progress_handins"] {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+        let error = request.tx.batch_execute(statement).await.expect_err(statement);
+        assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
+    }
+}
+
+/// 029 FR-029: goals are append-only, audited and never leave their school.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn goals_are_append_only_audited_and_kept_in_their_school() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut app = db.app().await;
+    let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let set = Goals { new: 3, revision: 2 };
+    assert!(may(&teacher, Action::SetProgressGoals, PUPIL).await);
+    progress::set_goals(&teacher, new_id(), PUPIL, PeriodKind::Month, set).await.unwrap();
+    progress::set_goals(&teacher, new_id(), PUPIL, PeriodKind::Month, set).await.unwrap();
+    assert_eq!(progress::goals(&teacher.tx, PUPIL, PeriodKind::Month).await.unwrap(), set);
+    assert_eq!(progress::goals(&teacher.tx, PUPIL, PeriodKind::Term).await.unwrap(), Goals::default());
+    teacher.commit().await.unwrap();
+    let audited: i64 = db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'progress_goals.changed'", &[]).await.unwrap().get(0);
+    assert_eq!(audited, 1);
+
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert_eq!(progress::goals(&nour.tx, PUPIL, PeriodKind::Month).await.unwrap(), Goals::default());
+    assert!(progress::set_goals(&nour, new_id(), PUPIL, PeriodKind::Month, set).await.is_err(), "Sidr's pupil is not Nour's");
+    drop(nour);
+
+    for statement in ["UPDATE progress_goals SET new_target = 0", "DELETE FROM progress_goals"] {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+        let error = request.tx.batch_execute(statement).await.expect_err(statement);
+        assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
+    }
+}
+
+/// 029 SC-010: the learning, report and homework journeys work in the second school, and the first
+/// school sees none of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_second_school_has_the_same_journeys_of_its_own() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let today = nour.actor.school.today;
+    let (_, pupils) = progress::group_roster(&nour.tx, gid::NOUR_FIRST, today).await.unwrap().unwrap();
+    let pupil = pupils[0].student_id;
+
+    // Slice 1: a recitation with its repetitions.
+    let id = new_id();
+    let mut recited = lesson(&nour, 562);
+    recited.target = 10;
+    progress::record(&nour, id, pupil, &recited).await.unwrap();
+    progress::practise(&nour, new_id(), pupil, id, 5, today, None).await.unwrap();
+    // Slices 3 and 4: the deduction, an exercise and a hand-in, read back together.
+    progress::set_deduction(&nour, new_id(), 4).await.unwrap();
+    let exercise = new_id();
+    progress::create(&nour, exercise, gid::NOUR_FIRST, "تمرين", "اللغة", today).await.unwrap();
+    assert!(progress::hand_in(&nour, new_id(), gid::NOUR_FIRST, exercise, pupil, None).await.unwrap());
+    let records = progress::results_of(&nour.tx, &[pupil], today, today + chrono::Duration::days(1)).await.unwrap();
+    assert_eq!((records.lessons.len(), records.lessons[0].1.done, records.deduction), (1, 5, 4));
+    assert!(records.homework.len() == 1 && records.homework[0].received);
+    nour.commit().await.unwrap();
+
+    let mut app = db.app().await;
+    let sidr = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let records = progress::results_of(&sidr.tx, &[pupil], today, today + chrono::Duration::days(1)).await.unwrap();
+    assert_eq!((records.lessons.len(), records.homework.len(), records.deduction), (0, 0, 1));
+    assert!(progress::exercises(&sidr.tx, gid::NOUR_FIRST).await.unwrap().is_empty());
+}

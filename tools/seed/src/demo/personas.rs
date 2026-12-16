@@ -5,7 +5,7 @@
 //! |---|---|---|
 //! | `director` | the school's director | manage_roles, tuition and contact_visibility (the role defaults) |
 //! | `administrator` | the desk administrator | contact_visibility |
-//! | `finance_officer` | the finance officer | tuition |
+//! | `finance_officer` | the finance officer, also the reception desk | tuition and card_scanning (027: scans student cards at the entrance, nothing of the roster) |
 //! | `teacher` | a teacher with three groups | the teacher role |
 //! | `guardian` | the mother of two enrolled children | the guardian role |
 //! | `student` | a child of the oldest full-time class | the student role |
@@ -103,6 +103,8 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     }
     r.grants.push(Grant { membership: r.administrator, permission: "contact_visibility", granted_by: Some(r.director), reason: "desk administrator" });
     r.grants.push(Grant { membership: r.finance_officer, permission: "tuition", granted_by: Some(r.director), reason: "finance officer" });
+    // 027: `Role` has no reception role, so the desk is a staff membership holding the scanning grant.
+    r.grants.push(Grant { membership: r.finance_officer, permission: "card_scanning", granted_by: Some(r.director), reason: "reception desk" });
 
     // A teacher invited but not yet arrived.
     let invited = Membership {

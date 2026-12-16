@@ -487,21 +487,8 @@
   line-height: var(--mb-heading-line);
 }
 
-.home-people {
-  display: grid;
-  gap: var(--mb-space-3);
-}
 
-.home-people li {
-  display: flex;
-  align-items: center;
-  gap: var(--mb-space-3);
-}
 
-.home-people small {
-  display: block;
-  color: var(--mb-fg2);
-}
 
 /* ---- Family homes (012 US3): the child switcher in the band, today's card, the week strip ---- */
 .fam-band {

@@ -1,6 +1,8 @@
 //! What the tuition pages and the tuition API share (feature 006 T013): the follow-up filter, the
 //! amount fields, and the mapping of a ledger refusal to a problem code or a form field.
 
+pub mod receipt;
+
 use std::collections::BTreeMap;
 
 use chrono::NaiveDate;

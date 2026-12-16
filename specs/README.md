@@ -35,7 +35,12 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 024 | [School profile photos](024-profile-photos/spec.md) | Optional student, teacher and staff photos on profiles, creation and invitation forms, and student attendance cards | 001–003, 009, 010, 017, 018, 020 | 0 |
 | 025 | [Interactive search](025-interactive-search/spec.md) | Automatically update school search results and action pickers as users type | 001–024 | 0 |
 | 026 | [Manbitna MCP server (director role)](026-mcp-server/spec.md) | Remote hosted MCP server with director web-app parity, authenticated via revocable per-membership personal access tokens | 001–006, 010, 012–014, 018–021, 025 | 0 |
+| 027 | [Office redesign and student card attendance](027-office-redesign/spec.md) | In progress (web office pages first: shell, Home, Today, late registers, search, session page) · Arabic office screens, dated session attendance and entrance or class scanning on web, Android and iPhone | 001–006, 009–015, 017–020, 024, 025 | 0 |
 | 028 | [Mobile school office redesign](028-mobile-redesign/spec.md) | Draft · Android and iPhone navigation, dated registers, scoped late scanning, audience selection and office tasks | 001–006, 009–015, 017–020, 022, 024, 025 | 0 |
+| 029 | [Student progress and Qur’an learning](029-student-progress/spec.md) | Memorization marks, repetitions, paired maps, learning units, homework, reports and certificates; web first (amended 2026-12-16) | 002, 003, 004, 012 | 0 |
+
+**029 status (2026-12-16).** Built for the web (T001–T043). Before rollout: school review of the
+Arabic copy and grading rules, the Worker bundle size and A4 printing.
 
 **023 status (2026-12-12).** Implemented school-specific desktop installation for the existing
 web app, with an invitation note, first-home setup and sidebar retry. Android and iPhone
@@ -119,16 +124,18 @@ timing (T080), the Arabic review (T081), a CI job for the UI journeys, the APNs 
 follow-ups found while planning: App Links do not list school hosts (014), and
 `ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`.
 
-**006 status (2026-12-11).** Built on the web and API: fee schedules and monthly generation, single
+**006 status (2026-12-15).** Built on the web and API: fee schedules and monthly generation, single
 charges and opening balances, discounts, waivers and corrections under the school's approval limit,
-desk payments with allocation and credit, reversals and refunds, the follow-up of who has not paid,
-cash and transfer reconciliation, the home figures, the guardian statement, the JSON API and demo
-data (migrations `0065` and `D007`). Audited on 2026-12-12 for the apps: the follow-up list, desk payment and guardian statement are all in the JSON API
-(`tuition/charges`, `tuition/payers`, `tuition/payments`, `statement`), and the home figures come with
-012's `home/summary`. Deferred: numbered receipts (FR-008, FR-009, FR-011), the
-Android and iPhone screens, and closed periods (007). Pending: the staging Worker CPU measurement,
-the Arabic review (`006-family-tuition/checklists/arabic-review.md`) and the reconciliation against the
-school's own records (SC-001).
+desk payments with allocation and credit, numbered immutable Arabic A5 landscape receipts with
+original/copy and reversal marks, guardian receipt copies and configurable school legal identifiers
+(FR-008, FR-009, FR-011; migration `0072`), reversals and refunds, the follow-up of who has not paid,
+cash and transfer reconciliation, the home figures, the guardian statement, the JSON API
+(`tuition/charges`, `tuition/payers`, `tuition/payments`, `tuition/receipts/{receiptId}`, `statement`)
+and demo data (migrations `0065`, `0072` and `D007`). Deferred: server-side PDF generation (Phase R6
+spike gate), the Android and iPhone receipt screens (022), and closed periods (007). Pending: the
+staging Worker CPU measurement, the physical-printer Arabic review
+(`006-family-tuition/checklists/arabic-review.md`) and the reconciliation against the school's own
+records (SC-001).
 
 **021 status (2026-12-11).** Built on the web: the numbered list with filters and batch adding, the
 item page with moves, retirement, restoration and history, and demo data (migration `0066`).

@@ -1,0 +1,52 @@
+{% extends "layouts/app.html" %}
+{# One pupil's report on one A4 page: the school, the pupil and nothing to press (029 FR-004, SC-003). #}
+{% import "components/brand.html" as brand %}
+{% block page_head %}<script src="/js/directory-print.js" defer></script>{% endblock %}
+{% block page %}
+<div class="stack directory-print">
+  <div class="filter-bar no-print">
+    <button class="btn" type="button" data-directory-print>{{ tr.t("progress-print-action") }}</button>
+    <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
+  </div>
+  <article class="directory-paper stack">
+    <header class="directory-paper-head">
+      <div class="doc-school">
+        {% if shell.logo_url.is_empty() %}{% call brand::mark("school", 48) %}{% endcall %}{% else %}{% call brand::mark("logo", 48, "", shell.logo_url) %}{% endcall %}{% endif %}
+        <p class="doc-school-name"><bdi>{{ school }}</bdi></p>
+      </div>
+      <h1 class="doc-title"><bdi>{{ title }}</bdi></h1>
+      <p>{{ period }}</p>
+    </header>
+    <table class="doc-table">
+      <thead><tr><th scope="col">{{ tr.t("progress-result") }}</th><th scope="col">{{ tr.t("progress-this-period") }}</th>{% if !previous_label.is_empty() %}<th scope="col">{{ previous_label }}</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for l in lines %}<tr><th scope="row">{{ l.label }}</th><td><bdi>{{ l.current }}</bdi></td>{% if !previous_label.is_empty() %}<td><bdi>{{ l.previous }}</bdi></td>{% endif %}</tr>{% endfor %}
+      </tbody>
+    </table>
+    {% if attendance %}
+    <section>
+      <h2 class="t-heading">{{ tr.t("progress-absence") }}</h2>
+      {% if absences.is_empty() %}<p>{{ tr.t("progress-no-absence") }}</p>{% else %}
+      <ul>{% for a in absences %}<li>{{ a.0 }} · {{ a.1 }}</li>{% endfor %}</ul>
+      {% if !more_absences.is_empty() %}<p>{{ more_absences }}</p>{% endif %}
+      {% endif %}
+    </section>
+    {% endif %}
+    <section>
+      <h2 class="t-heading">{{ tr.t("progress-lessons") }}</h2>
+      {% if lessons.is_empty() %}<p>{{ tr.t("progress-empty") }}</p>{% else %}
+      <ul>{% for l in lessons %}<li>{{ l }}</li>{% endfor %}</ul>
+      {% if !more_lessons.is_empty() %}<p>{{ more_lessons }}</p>{% endif %}
+      {% endif %}
+    </section>
+    {% if let Some(n) = note %}
+    <section>
+      <h2 class="t-heading">{{ tr.t("progress-note") }}</h2>
+      {% if !n.feedback.is_empty() %}<p dir="auto">{{ n.feedback }}</p>{% endif %}
+      {% if !n.home_activity.is_empty() %}<p dir="auto"><b>{{ tr.t("progress-home-activity") }}:</b> {{ n.home_activity }}</p>{% endif %}
+    </section>
+    {% endif %}
+    <footer class="doc-foot"><p class="doc-endorsement">{% call brand::mark("school", 16) %}{% endcall %}<span>{{ shell.endorsement }}</span></p></footer>
+  </article>
+</div>
+{% endblock %}

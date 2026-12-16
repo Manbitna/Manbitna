@@ -101,6 +101,9 @@ pub enum Action {
     // Sensitive areas (resource: School).
     ViewFinanceHome,
     ViewTuition,
+    /// A receipt (feature 006 receipts milestone, research R19): finance with the `tuition` grant. The
+    /// payer reads their own through row-level security, never through `ViewChildCharges`.
+    ViewReceipt,
     // Tuition writes (feature 006, research R8; resource: School). Each needs the `tuition` grant.
     /// Charges, opening balances, fee schedules, generation, payments, allocations, reversals and
     /// refunds. Every finance-capable role.
@@ -252,6 +255,22 @@ pub enum Action {
     StartContactAttempt,
     /// The attendance settings and the cover coordinator (resource: School): the office.
     ManageAttendanceSettings,
+
+    // Student progress and Qur'an learning (feature 029, FR-020 to FR-022).
+    /// A pupil's learning records (resource: Student): the office, the guardian linked to the child,
+    /// the pupil themselves, and a teacher assigned to one of the pupil's groups. Cover gives no reach.
+    /// On a group, its roster of results: the office and the teachers assigned to it.
+    ViewProgress,
+    /// Record and correct lessons and practice (resource: Student): assigned teachers only, never cover
+    /// and never the office by its role.
+    RecordProgress,
+    /// Set a pupil's learning unit (resource: Student): assigned teachers, the director and the
+    /// administrator (FR-017, FR-022).
+    SetLearningUnit,
+    /// A pupil's goals (029 FR-029).
+    SetProgressGoals,
+    /// The school's deduction per unexcused day (resource: School): the director and the administrator.
+    ManageProgressSettings,
 }
 
 impl Action {
@@ -338,6 +357,10 @@ pub enum RelationshipCheck {
     StudentOwnsRecord { person_id: Uuid, student_id: Uuid },
     TeacherReachesGroup { person_id: Uuid, group_id: Uuid },
     TeacherReachesStudent { person_id: Uuid, student_id: Uuid },
+    /// The student is in a group the person teaches: a teaching assignment, never cover (feature 029).
+    TeacherTeachesStudent { person_id: Uuid, student_id: Uuid },
+    /// The person has a teaching assignment to the group, never cover (feature 029).
+    TeacherTeachesGroup { person_id: Uuid, group_id: Uuid },
     /// The membership may write the register of the session now (feature 004): it is the teacher of
     /// record while the correction window is open, or the person who submitted it, until the window closes.
     RegisterWriter { membership_id: Uuid, session_id: Uuid },
@@ -368,6 +391,12 @@ impl RelationshipCheck {
             }
             Self::TeacherReachesStudent { person_id, student_id } => {
                 p.teacher_reaches_student(person_id, student_id, on).await
+            }
+            Self::TeacherTeachesStudent { person_id, student_id } => {
+                p.teacher_teaches_student(person_id, student_id, on).await
+            }
+            Self::TeacherTeachesGroup { person_id, group_id } => {
+                p.teacher_teaches_group(person_id, group_id, on).await
             }
             Self::RegisterWriter { membership_id, session_id } => p.can_write_register(membership_id, session_id, on).await,
             Self::RegisterReader { membership_id, session_id } => p.can_read_register(membership_id, session_id, on).await,
@@ -440,6 +469,14 @@ pub trait RelationshipProvider {
     }
     /// Teacher to student: the student is in a group the teacher reaches.
     async fn teacher_reaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        false
+    }
+    /// Teacher to student through a teaching assignment only (feature 029 FR-021): cover does not count.
+    async fn teacher_teaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        false
+    }
+    /// Teacher to group through a teaching assignment only (feature 029 FR-021): cover does not count.
+    async fn teacher_teaches_group(&self, person_id: Uuid, group_id: Uuid, on: NaiveDate) -> bool {
         false
     }
     /// Whether the membership is the cover coordinator on `on` (feature 004, research R10). The
@@ -542,6 +579,9 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
 
         (ViewFinanceHome, Resource::School(_)) => role_only(role == Role::FinanceOfficer),
         (ViewTuition, Resource::School(_)) => {
+            if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
+        }
+        (ViewReceipt, Resource::School(_)) => {
             if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
         }
         (RecordTuition, Resource::School(_)) => {
@@ -720,6 +760,36 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             Role::Teacher | Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
 
+        // Feature 029: learning records.
+        (ViewProgress, Resource::Student { student_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Teacher => teaches(m, *student_id),
+            Role::Guardian => guardian_view(m, *student_id),
+            Role::Student => student_own(m, *student_id),
+            Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+        (ViewProgress, Resource::Group { group_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherTeachesGroup { person_id: m.person_id, group_id: *group_id }),
+            Role::Guardian | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+        (ManageProgressSettings, Resource::School(_)) => role_only(role.is_office()),
+        (RecordProgress, Resource::Student { student_id, .. }) => match role {
+            Role::Teacher => teaches(m, *student_id),
+            _ => Deny(DenyReason::RoleNotAllowed),
+        },
+
+        (RecordProgress, Resource::Group { group_id, .. }) => match role {
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherTeachesGroup { person_id: m.person_id, group_id: *group_id }),
+            _ => Deny(DenyReason::RoleNotAllowed),
+        },
+
+        (SetLearningUnit | SetProgressGoals, Resource::Student { student_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Teacher => teaches(m, *student_id),
+            Role::Guardian | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+
         // Console actions and mismatched resource kinds.
         _ => wrong,
     }
@@ -727,6 +797,10 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
 
 fn teacher_reach(m: &Member, student_id: Uuid) -> Decision {
     Decision::Defer(RelationshipCheck::TeacherReachesStudent { person_id: m.person_id, student_id })
+}
+
+fn teaches(m: &Member, student_id: Uuid) -> Decision {
+    Decision::Defer(RelationshipCheck::TeacherTeachesStudent { person_id: m.person_id, student_id })
 }
 
 fn guardian_view(m: &Member, student_id: Uuid) -> Decision {
@@ -798,6 +872,55 @@ mod tests {
         Action::ViewAudit,
         Action::ManageSupportGrants,
     ];
+
+    /// 029 FR-020 to FR-022: who reads and who records a pupil's learning, role by role.
+    #[test]
+    fn progress_is_recorded_by_assigned_teachers_only() {
+        struct Facts {
+            teaches: bool,
+            linked: bool,
+            own: bool,
+        }
+        impl RelationshipProvider for Facts {
+            async fn teacher_teaches_student(&self, _: Uuid, _: Uuid, _: NaiveDate) -> bool {
+                self.teaches
+            }
+            // A cover teacher reaches the pupil in general and still gets nothing.
+            async fn teacher_reaches_student(&self, _: Uuid, _: Uuid, _: NaiveDate) -> bool {
+                true
+            }
+            async fn guardian_can_view_child(&self, _: Uuid, _: Uuid, _: NaiveDate) -> bool {
+                self.linked
+            }
+            async fn student_owns_record(&self, _: Uuid, _: Uuid) -> bool {
+                self.own
+            }
+        }
+        let child = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        let check = |role, act, facts: &Facts| {
+            block_on(can_with(&member(role, &Permission::ALL), act, &child, facts, today())).is_allowed()
+        };
+        let all = Facts { teaches: true, linked: true, own: true };
+        let none = Facts { teaches: false, linked: false, own: false };
+        for role in Role::ALL {
+            let office = matches!(role, Role::Director | Role::Administrator);
+            assert_eq!(check(role, Action::ViewProgress, &all), role != Role::FinanceOfficer, "{role:?}");
+            assert_eq!(check(role, Action::RecordProgress, &all), role == Role::Teacher, "{role:?}");
+            assert_eq!(check(role, Action::ViewProgress, &none), office, "{role:?}");
+            assert!(!check(role, Action::RecordProgress, &none), "{role:?}");
+            assert_eq!(check(role, Action::SetLearningUnit, &all), office || role == Role::Teacher, "{role:?}");
+            assert_eq!(check(role, Action::SetLearningUnit, &none), office, "{role:?}");
+            assert_eq!(check(role, Action::SetProgressGoals, &none), office, "{role:?}");
+            let on = |resource: &Resource, act| block_on(can_with(&member(role, &Permission::ALL), act, resource, &none, today())).is_allowed();
+            assert_eq!(on(&Resource::School(SCHOOL_A), Action::ManageProgressSettings), office, "{role:?}");
+            // A group's roster: the office, or a teaching assignment; nothing else reaches it.
+            let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
+            assert_eq!(on(&group, Action::ViewProgress), office, "{role:?}");
+            assert!(!on(&group, Action::RecordProgress), "{role:?}");
+        }
+        let elsewhere = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };
+        assert!(!block_on(can_with(&with_defaults(Role::Director), Action::ViewProgress, &elsewhere, &all, today())).is_allowed());
+    }
 
     #[test]
     fn each_role_reaches_only_its_own_home() {
@@ -1037,6 +1160,26 @@ mod tests {
             let others = [Permission::ManageRoles, Permission::SalaryVisibility, Permission::ContactVisibility];
             assert_eq!(acts.map(|act| allowed(&member(role, &others), act, school())), [false; 4], "{role:?} without tuition");
         }
+    }
+
+    #[test]
+    fn a_receipt_is_for_finance_with_the_grant_and_never_for_a_child_charges_viewer() {
+        for (role, expected) in [
+            (Role::Director, true),
+            (Role::Administrator, true),
+            (Role::FinanceOfficer, true),
+            (Role::Teacher, false),
+            (Role::Guardian, false),
+            (Role::Student, false),
+        ] {
+            assert_eq!(allowed(&member(role, &[Permission::Tuition]), Action::ViewReceipt, school()), expected, "{role:?}");
+            assert!(!allowed(&member(role, &[Permission::ManageRoles]), Action::ViewReceipt, school()), "{role:?} without tuition");
+        }
+        // Seeing a child's charges opens no receipt: the guardian is denied outright, the payer reads
+        // theirs through row-level security.
+        let guardian = with_defaults(Role::Guardian);
+        let child = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        assert!(!allowed(&guardian, Action::ViewReceipt, child));
     }
 
     #[test]

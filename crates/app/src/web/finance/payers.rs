@@ -12,7 +12,8 @@
 //!   optionally the payment form pre-filled from the original.
 //! - `GET/POST payers/{guardianId}/refunds/new`: money paid back from credit, with a reason.
 //!
-//! No receipt in this milestone (FR-008, FR-009, FR-011 deferred).
+//! Each payment lists its receipt number, linking to the receipt (`receipts.rs`); after a payment is
+//! recorded the account offers to print the new receipt.
 
 use std::collections::HashMap;
 
@@ -26,7 +27,7 @@ use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::context::Request;
 use db::tuition::writes::{Allocation, NewPayment};
-use db::tuition::{TuitionError, reads, writes};
+use db::tuition::{TuitionError, reads, receipts, writes};
 use domain::Action;
 use i18n::Translator;
 use uuid::Uuid;
@@ -177,9 +178,11 @@ struct AccountPage {
     open_lines: Vec<Line>,
     errors: HashMap<&'static str, String>,
     open: bool,
+    /// The receipt just issued, for the "print receipt" button; empty otherwise.
+    new_receipt_href: String,
 }
 
-async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Option<&str>, typed: &Form, errors: FieldErrors, status: StatusCode) -> Result<Response, Problem> {
+async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Option<&str>, new_receipt: Option<Uuid>, typed: &Form, errors: FieldErrors, status: StatusCode) -> Result<Response, Problem> {
     let b = base(&req.actor);
     let (layout, shell, mut f) = frame(req, auth, "tuition-payer-title", "", Some(b.clone())).await?;
     let tr = f.tr;
@@ -236,7 +239,7 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
                 ..TableRow::default()
             })
             .collect(),
-        payment_columns: columns(tr, &["tuition-date", "tuition-kind", "tuition-method", "tuition-amount", "tuition-allocated", ""], &[3, 4]),
+        payment_columns: columns(tr, &["tuition-date", "tuition-kind", "tuition-method", "tuition-amount", "tuition-allocated", "tuition-receipt-number", ""], &[3, 4]),
         payments: payments
             .iter()
             .map(|p| {
@@ -253,13 +256,19 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
                 } else {
                     Cell::default()
                 };
+                let receipt_href = p.receipt.map(|(id, _)| format!("{b}/receipts/{id}")).unwrap_or_default();
+                let receipt = match p.receipt {
+                    Some((_, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: receipt_href.clone(), ltr: true, ..Cell::default() },
+                    None => Cell::default(),
+                };
                 TableRow {
                     cells: vec![
-                        text(fmt.date(p.received_on)),
+                        Cell { text: fmt.date(p.received_on), href: receipt_href, ..Cell::default() },
                         kind,
                         Cell { text: tr.t(&format!("tuition-method-{}", p.method)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
                         amount_cell(money.show(p.amount)),
                         amount_cell(money.show(p.allocated)),
+                        receipt,
                         last,
                     ],
                     testid: format!("payment-{}", p.id),
@@ -276,6 +285,7 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
         open_lines,
         open: !errors.is_empty(),
         errors: errors_text(tr, &errors),
+        new_receipt_href: new_receipt.map(|id| format!("{b}/receipts/{id}")).unwrap_or_default(),
         f,
     };
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
@@ -293,7 +303,8 @@ async fn account(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): 
         Some("refund") => Some("tuition-notice-refund"),
         _ => None,
     };
-    respond_account(&req, &auth, payer, notice, &Form::default(), FieldErrors::default(), StatusCode::OK).await
+    let new_receipt = q.get("receipt").and_then(|r| r.parse().ok());
+    respond_account(&req, &auth, payer, notice, new_receipt, &Form::default(), FieldErrors::default(), StatusCode::OK).await
 }
 
 /// Spreads `wanted` over the payer's payments that still have credit, oldest first. The payer's
@@ -339,7 +350,7 @@ async fn allocate_credit(auth: Auth, Extension(db): Extension<Db>, Path((_, _, p
         errors.put("allocations", "tuition-error-allocation-empty");
     }
     if !errors.is_empty() {
-        return respond_account(&req, &auth, payer, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
+        return respond_account(&req, &auth, payer, None, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
     }
     let credit = reads::account(&req.tx, req.actor.school.today, payer).await.map_err(|e| auth.internal(e))?.unwrap_or_default().credit;
     match allocate_from_credit(&req, payer, credit, &wanted).await {
@@ -353,7 +364,7 @@ async fn allocate_credit(auth: Auth, Extension(db): Extension<Db>, Path((_, _, p
             drop(req);
             let req = auth.begin(&mut conn).await?;
             errors.put(if field == "form" { "allocations" } else { field }, key);
-            respond_account(&req, &auth, payer, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await
+            respond_account(&req, &auth, payer, None, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await
         }
     }
 }
@@ -431,9 +442,23 @@ async fn payment_form(auth: Auth, Extension(db): Extension<Db>, Path((_, _, paye
         q.entry("reference".into()).or_insert(p.reference.clone().unwrap_or_default());
         q.entry("amount".into()).or_insert(money.input(p.amount));
     }
+    // Pre-fill a single charge when arriving from the follow-up table's Pay action.
+    let mut prefilled_charge = false;
+    if let Some(charge_id) = q.get("charge").and_then(|c| c.parse::<Uuid>().ok())
+        && let Some(c) = reads::balances(&req.tx, req.actor.school.today, reads::BalanceFilter { charge: Some(charge_id), ..Default::default() })
+            .await
+            .map_err(|e| auth.internal(e))?
+            .into_iter()
+            .find(|c| c.outstanding > 0)
+    {
+        let amt = Money::of(&req.actor, translator_for_actor(&req.actor)).input(c.outstanding);
+        q.entry("amount".into()).or_insert_with(|| amt.clone());
+        q.entry(format!("alloc_{charge_id}")).or_insert(amt);
+        prefilled_charge = true;
+    }
     let body = q.iter().map(|(k, v)| format!("{}={}", url_encode(k), url_encode(v))).collect::<Vec<_>>().join("&");
     let typed = Form::parse(body.as_bytes());
-    respond_payment(&req, &auth, payer, &typed, true, FieldErrors::default(), StatusCode::OK).await
+    respond_payment(&req, &auth, payer, &typed, !prefilled_charge, FieldErrors::default(), StatusCode::OK).await
 }
 
 async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): Ids, body: Bytes) -> Result<Response, Problem> {
@@ -464,8 +489,15 @@ async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): I
     };
     let payment = NewPayment { payer_id: payer, received_on, method: &method, reference: reference.as_deref(), amount, allocations, replaces_id };
     match writes::record_payment(&req, &payment).await {
-        Ok(_) => {
-            let to = format!("{}/payers/{payer}?notice=payment", base(&req.actor));
+        Ok(id) => {
+            let receipt_id = receipts::for_payment(&req.tx, id).await.map_err(|e| auth.internal(e))?.map(|(r, _)| r);
+            let to = match (form.optional("after").as_deref(), receipt_id) {
+                (Some("receipt"), Some(r)) => format!("{}/receipts/{r}?all=1", base(&req.actor)),
+                _ => {
+                    let q = receipt_id.map(|r| format!("&receipt={r}")).unwrap_or_default();
+                    format!("{}/payers/{payer}?notice=payment{q}", base(&req.actor))
+                }
+            };
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(see_other(&to))
         }

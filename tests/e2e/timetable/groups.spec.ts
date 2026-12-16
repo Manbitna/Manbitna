@@ -225,6 +225,9 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await transfer.locator('[id$="_effective_on"]').fill(nextMonth);
       await transfer.locator('[name$="_reason"]').fill('انتقل إلى الفوج المسائي');
       await page.getByRole('button', { name: 'نقل الطالب' }).click();
+      // 027 FR-024: the review (pupil, groups, date, effect) comes before anything is written.
+      await expect(page.getByTestId('enrolment-review')).toContainText('تنتهي عضويته');
+      await page.getByTestId('review-confirm').click();
       await expect(page.locator('.banner')).toContainText('نُقل الطالب إلى المجموعة الجديدة');
       expect(page.url()).toContain(`/office/groups/${b}`);
       // The new group lists them from the transfer date; the roster today is empty.
@@ -367,6 +370,9 @@ test('V7 accepts a late teacher assignment and shows feedback for invalid effect
       await transfer.locator('[id$="_effective_on"]').fill(inDays(-1));
       await transfer.locator('[name$="_reason"]').fill('نقل بأثر رجعي');
       await page.getByRole('button', { name: 'نقل الطالب' }).click();
+      // 027 FR-024: the review (pupil, groups, date, effect) comes before anything is written.
+      await expect(page.getByTestId('enrolment-review')).toContainText('تنتهي عضويته');
+      await page.getByTestId('review-confirm').click();
       await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('اليوم أو بعده');
       await page.goto(`${GROUPS}/${a}`);
       await expect(rosterRow(page, 'طالب ٠٦')).toBeVisible();
@@ -379,6 +385,8 @@ test('V7 accepts a late teacher assignment and shows feedback for invalid effect
       await history.locator('[id$="_effective_on"]').fill(inDays(-1));
       await history.locator('[id$="_reason"]').fill('انتهت');
       await history.getByRole('button', { name: 'إنهاء العضوية' }).click();
+      await expect(page.getByTestId('review-effect')).toContainText('تنتهي عضوية الطالب');
+      await page.getByTestId('review-confirm').click();
       await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('اليوم أو بعده');
     } finally {
       for (const g of made) await archive(page, g).catch(() => undefined);

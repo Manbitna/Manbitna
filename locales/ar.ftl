@@ -136,6 +136,7 @@ permission-tuition = التعامل مع الرسوم الدراسية
 permission-salary-visibility = الاطّلاع على الرواتب
 permission-contact-visibility = الاطّلاع على أرقام الهواتف
 permission-cover-announcements = نشر إعلانات التغطية
+permission-card-scanning = مسح بطاقات الطلاب عند المدخل
 permission-contact-visibility-hint = أرقام هواتف أولياء الأمور والموظفين.
 permission-salary-visibility-hint = لا تُمنح تلقائيًا لأي دور، حتى المدير.
 
@@ -1813,7 +1814,7 @@ sessions-title = الحصص
 sessions-week-view = الجدول الأسبوعي للحصص
 sessions-list-view = قائمة الحصص
 sessions-filter = التصفية
-sessions-filter-apply = عرض
+sessions-filter-apply = عرض الحصص
 sessions-field-from = من
 sessions-field-to-help = آخر يوم معروض، بحدّ أقصى 31 يومًا.
 sessions-field-group = المجموعة
@@ -1824,7 +1825,7 @@ sessions-all-groups = كل المجموعات
 sessions-all-teachers = كل المعلّمين
 sessions-all-rooms = كل الغرف
 sessions-all-statuses = كل الحالات
-today-title = اليوم
+today-title = حصص اليوم
 today-groups = المجموعات التي تجتمع اليوم
 today-groups-count = عدد المجموعات التي تجتمع اليوم: { $count }.
 today-needs-teacher = تحتاج إلى معلّم
@@ -2237,7 +2238,7 @@ register-corrected-flag = عُدِّل
 register-history-title = سجل التصحيحات
 register-history-empty = لا توجد تصحيحات على هذا السجل.
 register-stale-unsent = توجد علامات غير مرسلة منذ أكثر من ٧٢ ساعة. أرسلها الآن أو احذفها يدويًا.
-outstanding-title = السجلات الناقصة
+outstanding-title = سجلات الحضور المتأخرة
 outstanding-empty = أُرسلت جميع السجلات المتوقعة.
 outstanding-overdue = متأخر
 outstanding-remind = تذكير
@@ -2306,7 +2307,7 @@ records-cover-end-absence_withdrawn = انتهى بسحب الغياب
 records-cover-end-absence_amended = انتهى بتعديل الغياب
 
 # Feature 005
-inbox-title = صندوق رسائل المدرسة
+inbox-title = رسائل المدرسة
 inbox-office = إدارة المدرسة
 inbox-received = الوارد
 inbox-sent = المرسل
@@ -2339,11 +2340,11 @@ inbox-important = مهم
 inbox-pinned = مثبّت
 inbox-request-ack = اطلب تأكيد الاطّلاع
 inbox-pin-until = التثبيت حتى تاريخ
-inbox-preview = معاينة المستلمين
+inbox-preview = مراجعة قبل الإرسال
 inbox-preview-count = عدد المستلمين: { $count }
 inbox-preview-unavailable = أكمل نص الإعلان واختر مستلمين ضمن صلاحيتك.
-inbox-publish = نشر الإعلان
-inbox-save = حفظ المسودة
+inbox-publish = تأكيد الإرسال
+inbox-save = حفظ كمسودة
 inbox-saved = حُفظت المسودة
 inbox-pending = بانتظار الحفظ
 inbox-notice = إعلان المدرسة
@@ -2473,7 +2474,7 @@ ops-tab-absences = غياب الموظفين
 ops-tab-release = إصدار الحضور
 ops-tab-settings = إعدادات الحضور
 
-inbox-new-notice = إشعار جديد
+inbox-new-notice = كتابة إعلان
 enrol-guardian-2-toggle = إضافة وليّ أمر ثانٍ (اختياري)
 enrol-guardian-3-toggle = إضافة وليّ أمر ثالث (اختياري)
 roster-ended-toggle = العضويات السابقة المنتهية
@@ -2559,7 +2560,7 @@ home-greeting-morning = صباح الخير، { $name }
 home-greeting-evening = مساء الخير، { $name }
 home-now = الآن { $time }
 home-action-enrol = تسجيل طالب
-home-action-new-notice = إعلان جديد
+home-action-new-notice = كتابة إعلان
 home-decisions-title = ما يحتاج متابعتك
 home-decisions-calm = لا شيء يحتاجك الآن، كل شيء على ما يرام.
 home-decision-registers = سجلات حضور لم تُرسل هذا الأسبوع
@@ -2941,6 +2942,8 @@ tuition-reference = المرجع
 tuition-received-on = تاريخ الاستلام
 tuition-date-help = مثال: 2026-10-05
 tuition-record-payment = تسجيل دفعة
+tuition-record-and-receipt = تسجيل الدفعة وعرض الوصل
+tuition-pay-action = دفع
 tuition-refund = إرجاع مبلغ
 tuition-refund-title = إرجاع مبلغ من الرصيد
 tuition-allocate-credit = تخصيص الرصيد
@@ -3110,8 +3113,557 @@ profile-photo-remove = إزالة الصورة
 profile-photo-invalid = تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.
 profile-photo-unavailable = تعذّر حفظ الصورة أو عرضها الآن. حاول مرة أخرى.
 
-attendance-card-design = تصميم البطاقة
-attendance-card-design-band = شريط المدرسة
-attendance-card-design-cream = الكريمي والأخضر
 attendance-card-label = بطاقة التلميذ
 attendance-card-provider = منبتنا
+
+# Office rail and return destinations (feature 027)
+nav-section-office = المكتب
+nav-section-daily = المتابعة اليومية
+nav-section-planning = التخطيط
+nav-section-comms = التواصل والإدارة
+nav-sessions-search = البحث في الحصص
+nav-sessions-short = الحصص
+nav-late-short = المتأخرة
+nav-group-week = جدول المجموعة
+nav-group-week-short = جدول مجموعة
+return-home = العودة إلى الرئيسية
+return-late-registers = العودة إلى سجلات الحضور المتأخرة
+return-today = العودة إلى حصص اليوم
+return-sessions = العودة إلى البحث في الحصص
+return-timetables = العودة إلى الجدول الأسبوعي
+return-group-week = العودة إلى جدول المجموعة
+
+# Group week picker (feature 027)
+groups-pick-week = اختر مجموعة لعرض جدولها الأسبوعي.
+
+# Office home (feature 027)
+home-quick-title = مهام سريعة
+home-quick-group = فتح مجموعة
+home-quick-week = جدول الأسبوع
+
+# Office session rows (feature 027)
+office-register-upcoming = لم تبدأ بعد
+office-open-session = فتح الحصة
+office-col-register = السجل
+
+# Office today (feature 027)
+today-overdue = { $count } سجلات حضور متأخرة تحتاج إلى مراجعة.
+today-overdue-none = لا توجد سجلات حضور متأخرة. أُرسلت كل السجلات المستحقة.
+today-search-other-day = البحث في يوم آخر
+today-summary = ملخص اليوم
+today-recent-entrances = آخر عمليات الدخول
+today-recent-entrances-empty = لم تُسجَّل أي عملية دخول بعد.
+
+# Late registers (feature 027)
+outstanding-range-label = الفترة
+outstanding-range-today = اليوم
+outstanding-range-week = آخر { $days } أيام
+outstanding-range-custom = تحديد فترة
+outstanding-range-day = الفترة: { $date }
+outstanding-range = الفترة: من { $from } إلى { $to }
+outstanding-range-invalid = الفترة غير صحيحة. اختر بداية قبل النهاية في مدة لا تتجاوز { $max } يومًا. عُرضت آخر { $days } أيام.
+outstanding-total = سجلات متأخرة: { $count }
+outstanding-reminded-total = تم تذكير المعلّمين: { $count }
+outstanding-reminded = تم التذكير
+outstanding-reminded-at = { $when }
+outstanding-empty-period = لا توجد سجلات حضور متأخرة في هذه الفترة. كل السجلات المستحقة أُرسلت.
+outstanding-col-progress = التقدّم
+outstanding-review-title = مراجعة التذكير
+outstanding-review-to = المعلّم الذي سيصله التذكير
+outstanding-review-message = نص الرسالة
+outstanding-review-note = التذكير لا يسجّل الحضور ولا يرسل السجل.
+outstanding-review-send = إرسال التذكير
+
+# Session search (feature 027)
+sessions-search-label = المجموعة أو المعلّم
+sessions-search-more = بحث حسب القاعة أو الحالة
+sessions-reset = إعادة ضبط البحث
+sessions-result-count = عدد الحصص: { $count }
+sessions-no-results = لا توجد حصص تطابق هذا البحث.
+sessions-no-results-detail = غيّر التاريخ أو الكلمة، أو أعد ضبط البحث لعرض حصص اليوم.
+
+# office home as in the mockup (feature 027)
+home-quick-enrol-hint = فتح ملف جديد
+home-quick-group-hint = القائمة والجدول
+home-quick-week-hint = مواعيد كل المجموعات
+home-alert-registers = سجلات الحضور المتأخرة ({ $count })
+home-alert-registers-text = انتهت حصص ولم تصل سجلاتها بعد.
+home-alert-clear = لا توجد سجلات حضور متأخرة.
+home-open-details = عرض التفاصيل
+home-day-hint = اختر اسم المجموعة لفتح الحصة وسجل الحضور.
+home-fees-clear = لا توجد رسوم متأخرة.
+
+# office pages as in the mockup (feature 027)
+outstanding-sub = تظهر هنا الحصص التي انتهت ولم يرسل المعلّم سجلّها.
+outstanding-col-reminder = التذكير
+outstanding-foot = يصل التذكير إلى المعلّم وحده. يبقى السجل هنا حتى يرسله.
+today-hint = اختر «فتح الحصة» لعرض قائمة الطلاب وتسجيل الحضور.
+sessions-sub = اختر الفترة أو اكتب اسم المجموعة أو المعلّم.
+
+# today panel title (feature 027)
+today-panel-title = حصص اليوم ({ $count })
+
+# Office home fees panel (feature 027) (feature 027)
+home-fees-title = الرسوم الدراسية
+
+# 027: card scanners (entrance and class)
+scan-entrance-title = مسح البطاقات عند المدخل
+scan-entrance-auto = تحديد الحصة تلقائيًا
+scan-class-title = مسح بطاقات مجموعة
+scan-open-action = مسح بطاقات الطلاب
+scan-start = بدء المسح
+scan-stop = إيقاف المسح
+scan-frame-hint = ضع البطاقة داخل الإطار
+scan-camera-label = الكاميرا
+scan-sound = الصوت
+scan-online = متصل بالإنترنت
+scan-offline = لا يوجد اتصال. لن يُسجَّل أي مسح حتى يعود الاتصال.
+scan-pending = لم يتأكد التسجيل بعد. جارٍ التحقق دون تسجيل مرتين.
+scan-denied = الكاميرا غير مسموح بها. فعّل إذن الكاميرا من إعدادات المتصفح ثم اضغط بدء المسح.
+scan-unsupported = هذا الجهاز أو المتصفح لا يدعم المسح بالكاميرا. استخدم جهازًا آخر أو أكمل السجل يدويًا إن كان ذلك مسموحًا لك.
+scan-busy = الكاميرا مستخدمة في تطبيق آخر أو غير متاحة.
+scan-ready = الكاميرا جاهزة
+scan-stopped = توقف المسح
+scan-retry = إعادة المحاولة
+scan-result-accepted = تم تسجيل حضور
+scan-result-invalid = بطاقة غير معروفة
+scan-result-not-on-roster = البطاقة خارج قائمة الحصة
+scan-result-no-session = لا توجد حصة متاحة لهذه البطاقة
+scan-result-closed = الحصة ملغاة أو سبق إرسال سجل الحضور
+scan-result-recorded = سبق تسجيل البطاقة أو الحالة
+scan-result-choose = أيّ حصة يحضرها الطالب؟
+scan-result-stale = تغيّرت الحصص المتاحة. اختر من جديد.
+scan-result-disabled = المسح بالبطاقات متوقف في هذه المدرسة
+scan-result-not-authorised = لم يعد لديك إذن بمسح البطاقات
+scan-choice-dismiss = إلغاء دون تسجيل
+scan-class-closed = انتهى المسح عند { $time }. يمكنك إكمال السجل يدويًا.
+scan-class-not-open = يبدأ المسح عند { $time }.
+scan-class-cancelled = الحصة ملغاة. لا يمكن المسح.
+scan-class-submitted = سبق إرسال سجل الحضور. لا يمكن المسح.
+scan-manual-fallback = إكمال السجل يدويًا
+scan-recent-title = آخر عمليات الدخول
+scan-recent-count = عدد البطاقات: { $count }
+scan-recent-empty = لا توجد عمليات مسح بعد
+scan-recent-open = فتح الحصة
+
+# Office session page and register (feature 027 view 10) (feature 027)
+session-title = حصة { $group }
+session-manage = إدارة الحصة
+session-roster-title = قائمة الطلاب
+session-upcoming-note = لم تبدأ الحصة بعد. القائمة للاطلاع، ويُفتح التسجيل عند موعد الحصة.
+session-cancelled-title = الحصة ملغاة
+session-cancelled-text = لا يُسجَّل حضور في هذه الحصة ولا يُنسب إليها غياب.
+session-cancel-reason-office = أُلغيت من المكتب.
+session-cancel-reason-teacher_absence = أُلغيت بسبب غياب المعلّم.
+session-scan-opens = يفتح مسح البطاقات عند { $time }.
+session-scan-closed = انتهى المسح عند { $time }. يمكنك إكمال السجل يدويًا.
+register-review-open = مراجعة وإرسال
+register-review-title = مراجعة السجل قبل الإرسال
+register-review-exceptions = الاستثناءات
+register-review-none = لا استثناءات: الجميع حاضرون.
+register-review-unmarked = لم يُسجَّل بعد: { $count }. سجّلهم قبل الإرسال.
+register-review-confirm = تأكيد الإرسال
+register-review-back = العودة إلى التعديل
+register-origin-entrance = بطاقة عند الدخول
+register-origin-session = بطاقة في الحصة
+register-origin-manual = يدوي
+register-origin-title = كيف سُجّل
+
+# Office register facts (feature 027) (feature 027)
+records-scope = نوع السجل
+
+# weekly overview (feature 027)
+tt-overview-count =
+    { $count ->
+        [zero] لا حصص
+        [one] حصة واحدة
+        [two] حصتان
+        [few] { $count } حصص
+        [many] { $count } حصة
+       *[other] { $count } حصة
+    }
+tt-overview-details = عرض الأسماء
+tt-overview-hint = اختر أي موعد لرؤية الحصص المتزامنة.
+tt-overview-hint-empty = لا توجد حصص هذا الأسبوع.
+tt-overview-pick-title = حصص { $day }
+tt-overview-cancelled = ملغاة
+tt-overview-group-week = جدول المجموعة
+tt-overview-groups = عرض جدول مجموعة
+tt-overview-today = اليوم
+tt-overview-title = { $count } في { $groups }
+tt-overview-more = المسودات والجداول القادمة
+tt-overview-past = الجداول السابقة وسجل النشر
+scan-offline-state = دون اتصال
+scan-sound-on = الصوت مفعّل
+scan-sound-off = الصوت متوقف
+scan-recent-title-class = آخر البطاقات الممسوحة
+scan-class-progress = سُجّل الحضور لـ { $marked } من { $total }
+scan-next-ready = جاهز للبطاقة التالية
+scan-choose-body = لم يُسجّل الحضور بعد. اختر حصة واحدة.
+
+# session dialog (feature 027)
+session-stale = تغيّرت الحصة منذ فتح هذه الصفحة. راجع حالتها الحالية ثم أعد المحاولة.
+session-apply-note = يُطبَّق التغيير على هذه الحصة وحدها ولا يمس الجدول المتكرر، ويبقى سجله مع السبب.
+session-apply-confirm = تأكيد التغيير
+session-changed-notice = تم تطبيق التغيير على الحصة.
+
+# group week (feature 027)
+subject-week-no-class-today = لا توجد حصة اليوم لهذه المجموعة. اختر حصة من الأسبوع لفتح تفاصيلها وسجل الحضور.
+
+# session state (feature 027)
+session-upcoming-title = الحصة لم تبدأ بعد
+session-no-teacher = بلا معلّم
+session-no-room = بلا قاعة
+
+# school messages (US4) (feature 027)
+inbox-empty-received = لا توجد رسائل واردة
+inbox-empty-received-hint = ستظهر هنا الإعلانات الموجّهة إليك. للاطّلاع على ما أرسلته للأسر، افتح المرسل.
+inbox-empty-sent = لم يُرسل أي إعلان بعد
+inbox-empty-sent-hint = تظهر هنا الإعلانات التي أرسلتها مع حالة اطّلاع المستلمين. ابدأ بمسودة جديدة.
+inbox-empty-archived = الأرشيف فارغ
+inbox-empty-archived-hint = تنتقل الإعلانات التي أرشفتها إلى هنا وتبقى متاحة للقراءة.
+inbox-empty-drafts-hint = تُحفظ هنا الإعلانات التي لم ترسلها بعد، فتعود إليها وتكمل كتابتها.
+inbox-open-sent = فتح المرسل
+inbox-open-received = فتح الوارد
+inbox-open-drafts = فتح المسودات
+inbox-settings-below = إعدادات الرسائل والتنبيهات
+inbox-review-title = مراجعة قبل الإرسال
+inbox-school = المدرسة
+inbox-edit-notice = تعديل الإعلان
+
+# group page (US4) (feature 027)
+groups-info-title = معلومات المجموعة
+groups-current-teacher = المعلّم المسؤول
+groups-no-teacher = لا يوجد معلّم مكلّف حاليًا.
+groups-manage = إدارة المجموعة
+groups-manage-hint = تعديل الاسم والسعة وتكليف المعلّم وأرشفة المجموعة. يبقى عمل القائمة اليومي في الأعلى.
+groups-choose-other = اختيار مجموعة أخرى
+groups-days-none = لا حصص مجدولة قريبًا
+groups-roster-search = البحث باسم الطالب
+
+# calendar (US4) (feature 027)
+calendar-year-edit = تعديل السنة
+calendar-state-current = حالي
+calendar-state-upcoming = قادم
+calendar-state-past = منتهٍ
+
+# group week (US4) (feature 027)
+groups-back-to-group = العودة إلى المجموعة
+
+# threads empty (US4) (feature 027)
+inbox-empty-threads-hint = تظهر هنا المحادثات الخاصة مع الأسر والعاملين. تبدأ المحادثة من ملف الطالب أو من رد على إعلان.
+
+# group week view 7 (feature 027)
+schedule-week-prev-label = الأسبوع السابق
+schedule-week-this-label = هذا الأسبوع
+schedule-week-next-label = الأسبوع التالي
+
+# membership review (US4) (feature 027)
+groups-review-title = مراجعة قبل التأكيد
+groups-review-pupil = الطالب
+groups-review-group = المجموعة
+groups-review-back = رجوع
+groups-review-confirm-transfer = تأكيد النقل
+groups-review-confirm-end = تأكيد إنهاء العضوية
+groups-review-transfer-effect = تنتهي عضويته في { $from } وتبدأ في { $to } في التاريخ { $date }. تبقى بقية مجموعاته كما هي ويُحفظ السجل السابق.
+groups-review-end-effect = تنتهي عضوية الطالب في { $group } في التاريخ { $date }. يبقى سجله السابق محفوظًا.
+
+# compose title (US4) (feature 027)
+inbox-title-hint = السطر الأول من النص هو عنوان الإعلان في المراجعة.
+
+# Receipts (006, receipts milestone). Arabic is the source; the layout is the one approved on 2026-12-15.
+receipt-number = رقم الوصل
+receipt-pupil = اسم التلميذ ولقبه
+receipt-group = الفوج
+receipt-received-from = استلمنا من
+receipt-tuition-month = حقوق التمدرس لشهر { $month } { $year }
+receipt-tuition-month-label = حقوق التمدرس لشهر
+receipt-amount-paid = المبلغ المدفوع
+receipt-amount-words = المبلغ بالحروف
+receipt-words-phrase = { $words } فقط لا غير
+receipt-payment-date = تاريخ الدفع
+receipt-payment-method = طريقة الدفع
+receipt-reference = المرجع
+receipt-signature = الإمضاء والختم
+receipt-copy-mark = نسخة
+receipt-reversed-mark = ملغى
+receipt-reversed-on = ملغى بتاريخ { $date }
+receipt-replaced-by = حلّ محلّه الوصل رقم { $number }
+receipt-credit = رصيد غير مخصّص
+receipt-total-received = المبلغ المستلم
+receipt-col-pupil = التلميذ
+receipt-col-charge = البند
+receipt-col-amount = المبلغ
+receipt-caption = بنود الوصل
+receipt-phone = الهاتف
+receipt-email = البريد
+receipt-title = وصل رقم { $number }
+receipt-print = طباعة الوصل
+receipt-view = عرض الوصل
+receipt-endorsement = صدر عن منبتنا
+receipt-continued = يتبع
+receipt-print-original-hint = أول طباعة من المكتب هي الأصل، وكل طباعة بعدها نسخة.
+tuition-receipt-number = رقم الوصل
+tuition-receipt-none = بلا وصل
+tuition-legal-identifiers = بيانات تظهر على الوصل
+tuition-legal-label = العنوان
+tuition-legal-value = القيمة
+tuition-legal-hint = مثل الرقم الجبائي أو رقم السجل التجاري. خمسة بنود على الأكثر، وتظهر كما هي على كل وصل جديد.
+tuition-legal-saved = حُفظت بيانات الوصل.
+tuition-legal-error = أدخل العنوان والقيمة معًا، بخمسة بنود على الأكثر.
+
+# Feature 029: student progress.
+progress-open = متابعة الحفظ
+progress-month = { $month } { $year }
+progress-absence = الغياب
+progress-open-report = فتح التقرير
+progress-deducted = الخصم
+progress-deducted-help = يُخصم عن أيام الغياب دون عذر فقط. الغياب بعذر لا يخصم أي نقاط، ولا يتأثر الحفظ أو التكرار.
+progress-absent-days = أيام الغياب
+progress-absence-value = { $unexcused } دون عذر · { $excused } بعذر
+progress-memorization = الحفظ
+progress-mark-value = { $mark } من { $max }
+progress-no-mark = دون تقييم
+progress-repetition = التكرار
+progress-repeat-value = { $done } من { $target }
+progress-unassigned = غير مكلّف
+progress-lessons = سجلّ التسميع
+progress-empty = لم يُسجَّل أي تسميع بعد.
+progress-add = تسجيل التسميع
+progress-save = حفظ
+progress-date = التاريخ
+progress-kind = النوع
+progress-kind-new = الحفظ الجديد
+progress-kind-recent = المراجعة القريبة
+progress-kind-distant = المراجعة البعيدة
+progress-passage = المقطع
+progress-page = الصفحة
+progress-page-help = صفحة من مصحف ورش، أو اختر السورة والآيات أسفله.
+progress-surah = السورة
+progress-surah-none = دون اختيار
+progress-from = من الآية
+progress-to = إلى الآية
+progress-verse-one = { $surah } { $from }
+progress-verse-range = { $surah } { $from } – { $to }
+progress-verse-across = { $surah } { $from } – { $other } { $to }
+progress-passage-page = صفحة { $page } · { $range }
+progress-mark = علامة الحفظ من { $max }
+progress-mark-short = العلامة
+progress-mark-help = اتركها فارغة إذا لم تقيّم المقطع.
+progress-slips = الأخطاء والتلقين
+progress-slips-value = { $errors } أخطاء · { $prompts } تلقين
+progress-errors = أخطاء
+progress-prompts = مرّات التلقين
+progress-target = التكرار المطلوب
+progress-target-help = ضع صفرًا إذا لم تُكلّف التلميذ بالتكرار.
+progress-count = عدد التكرارات
+progress-count-help = للإنقاص اكتب عددًا سالبًا مع السبب.
+progress-add-practice = تسجيل التكرار
+progress-corrected = مصحّح
+progress-correct = تصحيح التسميع
+progress-reason = السبب
+progress-void = إلغاء التسميع
+progress-void-effect = لن يُحتسب في أي نتيجة، ويبقى في السجلّ.
+progress-notice-recorded = سُجّل التسميع.
+progress-term-of-year = { $label } · { $year }
+progress-period-label = الفترة
+progress-period-month = الشهر
+progress-period-term = الفصل
+progress-period-year = السنة
+progress-period-earlier = الفترة السابقة
+progress-period-later = الفترة التالية
+progress-period-before = السابق: { $period }
+progress-no-period = لا يوجد في المدرسة فصل أو سنة دراسية لهذا التاريخ.
+progress-absence-deducted = { $days } · النقاط المخصومة: { $shown }
+progress-note = ملاحظة المعلّم
+progress-feedback = التقييم
+progress-home-activity = نشاط مقترح في البيت
+progress-note-empty = لا توجد ملاحظة لهذه الفترة.
+progress-note-write = كتابة ملاحظة الفصل
+progress-notice-noted = حُفظت الملاحظة.
+progress-error-note-long = لا تتجاوز { $max } حرفًا.
+progress-error-note-empty = اكتب تقييمًا أو نشاطًا.
+progress-print-action = طباعة
+progress-print = التقرير للطباعة
+progress-print-more = و{ $shown } أخرى.
+progress-result = النتيجة
+progress-this-period = هذه الفترة
+progress-pupil = التلميذ
+progress-roster = متابعة الفوج
+progress-roster-empty = لا يوجد تلميذ مطابق.
+progress-filter-label = عرض
+progress-filter-all = كل التلاميذ
+progress-filter-incomplete = تكرار ناقص
+progress-filter-absent = غياب مرّتين فأكثر
+progress-goals = الأهداف
+progress-goals-empty = لا هدف لهذا النوع من الفترات.
+progress-goals-set = تحديد الأهداف
+progress-goal-new = مقاطع الحفظ الجديد
+progress-goal-revision = مقاطع المراجعة
+progress-goal-line = {$label}: {$done} من {$target}
+progress-awards = التكريم
+progress-awards-empty = لا تكريم في هذه الفترة بعد.
+progress-award-attendance = نجم المواظبة
+progress-award-juz = حافظ الجزء
+progress-award-revision = بطل المراجعة
+progress-award-flawless = إتقان بلا أخطاء
+progress-award-progress = تقدّم ملحوظ
+progress-certificate = شهادة تقدير
+progress-certificate-to = تُمنح إلى
+progress-notice-goals = تم حفظ الأهداف.
+progress-filter-homework = تمارين غير مسلَّمة
+progress-homework = الواجبات المنزلية
+progress-homework-empty = لا واجبات في هذه الفترة.
+progress-outstanding = لم تُسلَّم
+progress-subject-count = {$subject}: سُلِّم {$done} من {$all}
+progress-exercises = التمارين
+progress-exercises-empty = لا تمارين بعد.
+progress-exercise = التمرين
+progress-exercise-add = تمرين جديد
+progress-subject = المادة
+progress-due = موعد التسليم
+progress-handed-in = سلَّموا
+progress-not-handed-in = لم يسلِّموا
+progress-all-handed-in = سلَّم الجميع.
+progress-none-handed-in = لم يسلِّم أحد بعد.
+progress-record-handins = تسجيل التسليم
+progress-undo-handin = إلغاء التسليم
+progress-withdraw = سحب التمرين
+progress-withdraw-effect = يختفي من كل الحصائل، ويبقى سجلّه محفوظًا.
+progress-notice-homework = تم الحفظ.
+progress-error-exercise-title = أدخل عنوانًا لا يتجاوز ١٢٠ حرفًا.
+progress-error-subject = أدخل مادة لا تتجاوز ٦٠ حرفًا.
+progress-error-due = اختر موعد التسليم.
+progress-settings = خصم الغياب
+progress-deduction = النقاط عن كل يوم بلا عذر
+progress-deduction-help = من 0 إلى { $max }. الأيام المبرّرة لا يُخصم منها شيء.
+progress-error-deduction = أدخل عددًا صحيحًا من 0 إلى { $max }.
+progress-notice-settings = حُفظ الخصم.
+progress-notice-corrected = حُفظ التصحيح.
+progress-notice-voided = أُلغي التسميع.
+progress-notice-practised = سُجّل التكرار.
+progress-error-passage = اختر صفحة صحيحة، أو سورة وآيات صحيحة، لا الاثنين.
+progress-error-date = تاريخ غير صالح أو في المستقبل.
+progress-error-absent = التلميذ مسجَّل غائبًا في هذا اليوم.
+progress-error-kind = اختر النوع.
+progress-error-mark = علامة من { $min } إلى { $max }.
+progress-error-slips = عدد من { $min } إلى { $max }.
+progress-error-target = عدد من { $min } إلى { $max }.
+progress-error-count = لا يتجاوز المجموع التكرار المطلوب ولا يقلّ عن صفر.
+progress-error-reason = اكتب سببًا من { $min } إلى { $max } حرف.
+progress-destinations = المتابعة
+progress-report = الحصيلة
+progress-map-memorization = خريطة الحفظ
+progress-map-repetition = خريطة التكرار
+progress-unit = وحدة التعلّم
+progress-units-small = السور والآيات والصفحات
+progress-unit-scope = يسري الاختيار على الحفظ والتكرار لهذا التلميذ. تبقى التكليفات السابقة بحدودها الأصلية.
+progress-unit-view-only = هذا التغيير للعرض فقط. يحدّد المعلّم أو الإدارة وحدة التعلّم.
+progress-unit-example = مثال من الخريطة
+progress-unit-jump = البدء من قصار السور · الحزب 60
+progress-unit-current = وحدة التعلّم: { $unit }
+progress-unit-change = تغيير وحدة التعلّم
+progress-unit-size = عدد الآيات في المقطع
+progress-unit-size-help = يُستعمل عند تقسيم السورة إلى مقاطع. ينتهي المقطع الأخير عند آخر السورة.
+progress-unit-preview = عرض مثال
+progress-unit-apply = اعتماد الوحدة لهذا التلميذ
+progress-unit-surah = سورة كاملة
+progress-unit-verses = مقطع من سورة · عدد الآيات { $shown }
+progress-unit-page = صفحة
+progress-unit-eighth = ثُمن حزب
+progress-unit-quarter = رُبع حزب
+progress-unit-half = نصف حزب
+progress-unit-hizb = حزب كامل
+progress-unit-choice-surah = سورة كاملة
+progress-unit-choice-verses = مقطع من سورة
+progress-unit-choice-page = صفحة
+progress-unit-choice-eighth = ثُمن حزب
+progress-unit-choice-quarter = رُبع حزب
+progress-unit-choice-half = نصف حزب
+progress-unit-choice-hizb = حزب كامل
+progress-short-surahs = قصار سور الحزب { $hizb }
+progress-view-change = تغيير وحدة العرض
+progress-preview = معاينة
+progress-example = مثال
+progress-preview-only = هذه المعاينة لا تغيّر شيئًا لدى غيرك.
+progress-preview-back = العودة إلى اختيار المعلّم
+progress-juz-label = الأجزاء الثلاثون
+progress-division = تقسيم الحزب
+progress-division-help = كلّ خانة تمثّل ثُمنًا. اختر مجموعة لعرض حدود المقطع.
+progress-log-mark = الحفظ { $mark } من { $max }
+progress-log-repeat = التكرار { $done } من { $target }
+progress-log = سجلّ التسميع
+progress-log-all = جميع المقاطع ({ $count })
+progress-done-actual = المنجز الفعلي
+progress-done-counted = التكرار المحتسب
+progress-counting-rule = يُحتسب التكرار حتى هدف كل مقطع. لا يعوّض تكرار مقطع عن آخر.
+progress-map-help = اختر رقم الجزء لاستعراض المقاطع · رواية ورش
+progress-juz-previous = الجزء السابق
+progress-juz-next = الجزء التالي
+progress-juz-choose = اختر الجزء
+progress-title-juz = الجزء { $number }
+progress-juz-name = الجزء { $number }: { $state }
+progress-hizb-label = حزبا الجزء
+progress-title-surah = سورة { $surah }
+progress-title-page = صفحة { $page }
+progress-title-eighth = الثُّمن { $number } · الحزب { $hizb }
+progress-title-quarter = الرُّبع { $number } · الحزب { $hizb }
+progress-title-half = النصف { $number } · الحزب { $hizb }
+progress-title-hizb = الحزب { $hizb }
+progress-state-untouched = لم يبدأ
+progress-state-learning = قيد الحفظ
+progress-state-revision = يحتاج مراجعة
+progress-state-memorized = محفوظ
+progress-state-mastered = متقن
+progress-repeats-unassigned = غير مكلّف
+progress-repeats-pending = لم يبدأ التكرار
+progress-repeats-partial = جزئي
+progress-repeats-complete = مكتمل
+progress-memorized-total = المحفوظ
+progress-period-total = حصيلة الفترة
+progress-total-line = حصيلة الفترة: { $value }
+progress-hizb-memorized = هذا الحزب: المحفوظ { $done } من { $total }
+progress-hizb-repeated = هذا الحزب: { $value }
+progress-next = المقطع التالي غير المكتمل
+progress-plan = خطة التسميع
+progress-revise = مراجعة مقترحة
+progress-days-since = { $count ->
+    [zero] سُمّع اليوم
+    [one] يوم واحد منذ آخر تسميع
+    [two] يومان منذ آخر تسميع
+    [few] { $shown } أيام منذ آخر تسميع
+    [many] { $shown } يومًا منذ آخر تسميع
+   *[other] { $shown } يوم منذ آخر تسميع
+}
+progress-verse-rest = بقية { $verse }
+progress-verse-start = أول { $verse }
+progress-passage-other = اختيار مقطع آخر
+progress-notice-unit = غُيّرت وحدة التعلّم.
+progress-no-absence = لا غياب هذا الشهر.
+progress-excused = غياب بعذر
+progress-unexcused = غياب بدون عذر
+progress-sources = التقسيم والرخص
+progress-scheme = أثمان تبدأ داخل آية
+progress-scheme-help = التقسيم على رواية ورش. تشترك هذه الأثمان في آية مع الثمن السابق، ويبدأ كل منها ببقيتها.
+progress-starts-inside = { $surah }، داخل الآية { $verse }
+progress-licences = الرخص
+progress-credit-eighths = حدود الأثمان: نور الدين الأحمدي، ma-mushaf-muhammadi-data الإصدار 1.0.0 (2026)، برخصة CC BY 4.0، وحُوّلت هنا إلى أرقام آيات ومواضع.
+progress-credit-pages = الصفحات والأحزاب والسور: quran-meta الإصدار 7.1.0 من Quran-Center، برخصة MIT.
+audit-action-progress-lesson-corrected = تصحيح تسميع
+audit-action-progress-lesson-voided = إلغاء تسميع
+audit-action-progress-practice-reversed = إنقاص تكرار مسجَّل
+audit-action-progress-unit-changed = تغيير وحدة التعلّم
+audit-action-progress-settings-changed = تغيير خصم الغياب
+audit-action-progress-exercise-withdrawn = سحب تمرين
+audit-action-progress-handin-reversed = إلغاء تسليم
+audit-action-progress-goals-changed = تغيير الأهداف
+audit-field-learning-unit = وحدة التعلّم
+audit-field-verse-group-size = عدد الآيات في المقطع
+audit-field-absence-deduction = النقاط عن كل يوم بلا عذر
+audit-field-lesson-passage = المقطع
+audit-field-lesson-date = التاريخ
+audit-field-lesson-kind = النوع
+audit-field-memorization-mark = العلامة
+audit-field-lesson-errors = الأخطاء
+audit-field-lesson-prompts = التلقين
+audit-field-repetitions = التكرار

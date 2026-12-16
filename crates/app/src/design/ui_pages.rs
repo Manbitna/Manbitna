@@ -501,8 +501,8 @@ async fn navigation(State(c): State<Config>, Query(q): Q) -> Response {
             sw: switches_view("/design/components/navigation", &sw),
             items: nav_items(3),
             groups: vec![
-                crate::nav::NavGroup { label: String::new(), items: nav_items(3)[..2].to_vec() },
-                crate::nav::NavGroup { label: s("اليوم والتخطيط"), items: nav_items(3)[2..].to_vec() },
+                crate::nav::NavGroup { label: String::new(), items: nav_items(3)[..2].to_vec(), ..Default::default() },
+                crate::nav::NavGroup { label: s("اليوم والتخطيط"), items: nav_items(3)[2..].to_vec(), ..Default::default() },
             ],
             switcher: switcher(),
             tabs: tabs(),

@@ -373,8 +373,10 @@ mod tests {
             reach: Some(NoticeReach { notice_id: Uuid::from_u128(9), published_at: Utc::now(), archived: false, body: Some("نص".into()), families: 10, opened: 4 }),
             contracts: vec![ContractEnd { staff_id: Uuid::nil(), name: "سمير".into(), kind: "regular".into(), ends_on: NaiveDate::from_ymd_opt(2027, 1, 5).unwrap() }],
             contracts_total: 1,
-            upcoming: vec![DaySession { start: "16:00".into(), end: "17:00".into(), group: "C3".into(), room: None, teacher: None }],
+            upcoming: vec![DaySession { id: Uuid::from_u128(7), start: "16:00".into(), end: "17:00".into(), group: "C3".into(), room: None, teacher: None }],
             upcoming_total: 1,
+            day: vec![],
+            day_total: 0,
             groups: vec![GroupTile { id: Uuid::from_u128(5), label: "C3".into(), teacher: None, enrolled: 12, capacity: Some(12) }],
             groups_total: 1,
             ..OfficeHome::default()
@@ -384,7 +386,7 @@ mod tests {
     fn both(role: Role, home: &OfficeHome) -> (crate::homes::OfficeHomeView, Value) {
         let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
         let a = actor(role);
-        let access = OfficeAccess { registers: true, enrolment: true, cover: true, groups: true, staff: true, inbox: true };
+        let access = OfficeAccess { registers: true, enrolment: true, cover: true, groups: true, staff: true, inbox: true, timetable: true };
         let fmt = SchoolFormat::new(&a.school, tr);
         let today = a.school.today;
         let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
