@@ -3,7 +3,6 @@
 //! records read by every role (SC-006).
 
 use access_tests::{TestDb, attendance, new_id, sqlstate};
-use chrono::Duration;
 use db::context::Request;
 use db::progress::{self, Refusal};
 use db::relationships::Family;
@@ -174,10 +173,11 @@ async fn nothing_is_recited_on_a_day_the_pupil_missed() {
     let today = director.actor.school.today;
     let missed: chrono::NaiveDate = db.owner.query_one("SELECT register_date FROM registers WHERE id = $1", &[&sidr.register]).await.unwrap().get(0);
     // The policy is the caller's: the data layer is what refuses the day.
+    assert_eq!(progress::absence_days(&director.tx, sidr.rows.student, missed, today).await.unwrap(), (0, 1), "one released, unexcused day");
     let on_that_day = Lesson { taught_on: missed, ..lesson(&director, 1) };
     let refused = progress::record(&director, new_id(), sidr.rows.student, &on_that_day).await;
     assert!(matches!(refused, Err(Refusal::Absent)), "{refused:?}");
-    progress::record(&director, new_id(), sidr.rows.student, &Lesson { taught_on: today + Duration::days(0), ..lesson(&director, 1) }).await.unwrap();
+    progress::record(&director, new_id(), sidr.rows.student, &Lesson { taught_on: today, ..lesson(&director, 1) }).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
