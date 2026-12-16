@@ -2,8 +2,8 @@
    word; the tint only repeats them. */
 .progress-unit, .progress-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-3); }
 
-.progress-ring { max-width: 30rem; width: 100%; margin-inline: auto; }
-.progress-ring svg { display: block; width: 100%; height: auto; }
+.progress-ring { max-inline-size: 30rem; inline-size: 100%; margin-inline: auto; }
+.progress-ring svg { display: block; inline-size: 100%; block-size: auto; }
 .progress-ring path { fill: var(--mb-surface); stroke: var(--mb-line-strong); stroke-width: 1; }
 .progress-ring text { fill: var(--mb-fg); font-size: 13px; text-anchor: middle; dominant-baseline: central; }
 .progress-ring .progress-figure { font-family: var(--mb-font-heading); font-size: 30px; font-weight: 700; }
