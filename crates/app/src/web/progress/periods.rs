@@ -36,18 +36,13 @@ pub(super) struct Periods {
 }
 
 impl Periods {
-    /// Reads `period` and `on`. Terms are one query, years a second one only for a year.
+    /// Reads `period` and `on`. Terms are one query, years a second one for a term or a year.
     pub(super) async fn load(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, query: &HashMap<String, String>) -> db::Result<Periods> {
         let today = req.actor.school.today;
         let kind = query.get("period").and_then(|k| PeriodKind::parse(k)).unwrap_or_default();
         // Nothing is recorded after today, and a report cannot start there either.
         let on = query.get("on").and_then(|d| d.parse::<NaiveDate>().ok()).filter(|d| *d <= today && d.year() > 1900).unwrap_or(today);
         let terms = terms::list(&req.tx).await?;
-        let named = |label: &str, range: Range| {
-            let last = range.to.pred_opt().unwrap_or(range.to);
-            let args = Args::new().str("label", label.to_string()).str("from", fmt.date(range.from)).str("to", fmt.date(last));
-            Named { range, label: tr.t_args("progress-period-range", &args) }
-        };
         let (current, previous, next) = match kind {
             PeriodKind::Month => {
                 let hijri = fmt.calendar == CalendarDisplay::Hijri;
@@ -57,15 +52,23 @@ impl Periods {
                 (Some(month(current)), previous, Some(current.to))
             }
             PeriodKind::Term | PeriodKind::Year => {
+                // A term's name repeats every year, so it carries its year; the dates are not spelled out.
+                let mut years = years::list(&req.tx).await?;
+                years.sort_by_key(|y| y.starts_on);
                 let all: Vec<(String, Range)> = if kind == PeriodKind::Term {
-                    terms.iter().map(|t| (t.label.clone(), Range { from: t.starts_on, to: t.ends_on })).collect()
+                    let year = |id| years.iter().find(|y| y.id == id).map(|y| y.label.clone()).unwrap_or_default();
+                    terms
+                        .iter()
+                        .map(|t| {
+                            let args = Args::new().str("label", t.label.clone()).str("year", year(t.academic_year_id));
+                            (tr.t_args("progress-period-term", &args), Range { from: t.starts_on, to: t.ends_on })
+                        })
+                        .collect()
                 } else {
-                    let mut all = years::list(&req.tx).await?;
-                    all.sort_by_key(|y| y.starts_on);
-                    all.into_iter().map(|y| (y.label, Range { from: y.starts_on, to: y.ends_on })).collect()
+                    years.into_iter().map(|y| (y.label, Range { from: y.starts_on, to: y.ends_on })).collect()
                 };
                 let ranges: Vec<Range> = all.iter().map(|(_, r)| *r).collect();
-                let at = |i: usize| all.get(i).map(|(label, range)| named(label, *range));
+                let at = |i: usize| all.get(i).map(|(label, range)| Named { range: *range, label: label.clone() });
                 match rules::pick(&ranges, on) {
                     Some(i) => (at(i), i.checked_sub(1).and_then(at), ranges.get(i + 1).map(|r| r.from)),
                     None => (None, None, None),
