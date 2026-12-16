@@ -181,7 +181,7 @@
 /* The table of the panels: a shaded head, 67 px rows, hairlines. On a phone the head goes and each
    row stacks its cells with their names (the `data-label` of the cell). */
 .of-scroll {
-  overflow-x: auto;
+  overflow: auto;
 }
 
 .of-table {
@@ -405,7 +405,7 @@
   margin: 0;
 }
 
-.of-week th[data-today],th[data-today] .cell-sub{background:var(--mb-main);color:var(--mb-main-on,#fff)}
+.of-week th[data-today],th[data-today] .cell-sub{background:var(--mb-main);color:var(--mb-on-main)}
 .of-lesson { display: grid; gap: 2px; padding: 8px; border: var(--mb-hair) solid var(--mb-line); border-radius: 12px; background-color: var(--mb-main-tint); color: var(--mb-main-text); text-align: center; text-decoration: none; }
 .of-lesson[data-many] { color: color-mix(in srgb, var(--mb-late) 85%, var(--mb-fg)); background-color: color-mix(in srgb, var(--mb-second) 26%, var(--mb-surface)); }
 .of-lesson[data-cancelled] { text-decoration: line-through; }
