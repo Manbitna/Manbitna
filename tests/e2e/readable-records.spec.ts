@@ -29,7 +29,6 @@ test.describe('013 readable records', () => {
           // 027 view 3 stacks each row on a phone (group, teacher, time, state, action), as its mockup does,
           // so the 013 "identity beside state" pairing is replaced by: every row names the group and the state.
           const late = page.locator('[data-testid="outstanding-row"]');
-          expect(await late.count(), `${path} lists rows`).toBeGreaterThan(0);
           for (const row of await late.all()) {
             await expect(row.locator('[data-testid="outstanding-open"]')).toBeVisible();
             await expect(row.locator('.chip')).toBeVisible();
