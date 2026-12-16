@@ -17,6 +17,7 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     // 017 FR-034 to FR-039 (UX audit 2026-12-12; parity P42 to P48).
     case Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory, Search
     case Suggestions
+    case Conversations, ConversationDetail
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -43,7 +44,7 @@ struct SchoolRoute: Hashable, Codable, Sendable {
         case .TuitionCharge, .TuitionPayer, .RecordPayment: id != nil
         case .FamilyThread, .StudentRecord, .EditStudent, .GuardianRecord, .ChildProfile, .StaffDetail,
              .GroupDetail, .Timetable, .MyAbsence, .OfficeAbsence, .ReportTeacherAbsence, .CoverHistory,
-             .PupilAttendance, .CallGuardian, .Register: id != nil
+             .PupilAttendance, .CallGuardian, .Register, .ConversationDetail: id != nil
         default: true
         }
     }
@@ -74,6 +75,8 @@ struct SchoolAccess: Sendable, Equatable {
         case .Inbox: role != "operator"
         // 030 FR-001: the school decides per person; never a student.
         case .Suggestions: suggestionBox && role != "student" && role != "operator"
+        // 031 FR-004: adults only; students keep 005 private enquiries.
+        case .Conversations, .ConversationDetail: role != "student" && role != "operator"
         case .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support, .MembershipManage:
             office && permissions.contains("manage_roles")
         case .Students, .StudentRecord: directory

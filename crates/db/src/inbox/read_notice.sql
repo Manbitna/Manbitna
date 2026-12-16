@@ -34,7 +34,10 @@ candidates AS (
 readable AS (
     SELECT n.id, n.published_at, n.attribution_label, n.attribution_kind, n.is_recipient, coalesce(n.is_sender, false) AS is_sender, n.can_correct,
            n.children, n.recipient_id, r.ack_epoch, n.audience_kind = 'all_guardians' AS is_school_wide,
-           n.recipient_labels AS class_labels,
+           n.recipient_labels AS class_labels, n.discussion_enabled,
+           (SELECT c.id FROM conversations c
+            WHERE c.school_id = n.school_id AND c.notice_id = n.id
+              AND app.current_actor_role() <> 'student') AS discussion_conversation_id,
            r.sequence, r.important, r.request_acknowledgement, r.pin_until, r.kind = 'archived' AS archived,
            coalesce(r.kind <> 'archived' AND r.pin_until >= n.school_day, false) AS pinned,
            coalesce(r.body, (

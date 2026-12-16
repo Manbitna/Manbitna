@@ -8,7 +8,7 @@ extension SchoolPage {
     var icon: String {
         switch self {
         case .Home: "house"
-        case .Inbox, .Suggestions: "inbox"
+        case .Inbox, .Suggestions, .Conversations, .ConversationDetail: "inbox"
         case .Account: "user"
         case .Registers, .FamilyAttendance, .Outstanding: "clipboard-check"
         case .FamilyWeek, .Calendar, .Timetables: "calendar-days"

@@ -1,0 +1,649 @@
+openapi: 3.0.3
+info:
+  title: Manbitna school conversations API
+  version: "1.0"
+servers:
+  - url: https://manbitna.com/api/v1
+  - url: http://localhost:8787/api/v1
+security:
+  - bearer: []
+paths:
+  /m/{membershipId}/conversations/settings:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+    get:
+      operationId: getConversationSettings
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSettings"
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: updateConversationSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateConversationSettingsRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSettings"
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/options:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+    get:
+      operationId: getConversationOptions
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationOptions"
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/preview:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+    post:
+      operationId: previewConversationRoom
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomPreviewRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomPreviewResponse"
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+    get:
+      operationId: listConversations
+      parameters:
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum: [all, notice_discussion, group_room]
+        - name: includeArchived
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationListResponse"
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createConversationRoom
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoomRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSummary"
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/search:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+    get:
+      operationId: searchConversations
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/{conversationId}/changes:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+      - $ref: "#/components/parameters/conversationId"
+    get:
+      operationId: getConversationChanges
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationChangesResponse"
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/{conversationId}/posts:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+      - $ref: "#/components/parameters/conversationId"
+    post:
+      operationId: createConversationPost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePostRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationPost"
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/{conversationId}/me:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+      - $ref: "#/components/parameters/conversationId"
+    put:
+      operationId: updateConversationParticipation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateParticipationRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParticipationState"
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/{conversationId}/posts/{postId}/vote:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+      - $ref: "#/components/parameters/conversationId"
+      - $ref: "#/components/parameters/postId"
+    put:
+      operationId: voteOnConversationPost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoteRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoteResponse"
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/{conversationId}/reports:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+      - $ref: "#/components/parameters/conversationId"
+    get:
+      operationId: listConversationReports
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportListResponse"
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: reportConversationPost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationReport"
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/{conversationId}/actions:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+      - $ref: "#/components/parameters/conversationId"
+    post:
+      operationId: performConversationAction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationActionRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationActionResponse"
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    membershipId:
+      name: membershipId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    conversationId:
+      name: conversationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    postId:
+      name: postId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Problem:
+      description: RFC 9457 problem response
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            properties:
+              type: { type: string }
+              title: { type: string }
+              status: { type: integer }
+              detail: { type: string }
+  schemas:
+    ConversationSettings:
+      type: object
+      required: [groupChatEnabled, noticeDiscussionsEnabled, canManage]
+      properties:
+        groupChatEnabled: { type: boolean }
+        noticeDiscussionsEnabled: { type: boolean }
+        canManage: { type: boolean }
+
+    UpdateConversationSettingsRequest:
+      type: object
+      required: [clientId, groupChatEnabled, noticeDiscussionsEnabled, reason]
+      properties:
+        clientId: { type: string, format: uuid }
+        groupChatEnabled: { type: boolean }
+        noticeDiscussionsEnabled: { type: boolean }
+        reason: { type: string }
+
+    SegmentInput:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [all_staff, teachers_only, group_teachers, group_guardians, committee_member]
+        groupId: { type: string, format: uuid }
+        membershipId: { type: string, format: uuid }
+
+    GroupOption:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+
+    StaffMemberOption:
+      type: object
+      required: [membershipId, label, role]
+      properties:
+        membershipId: { type: string, format: uuid }
+        label: { type: string }
+        role: { type: string }
+
+    ConversationOptions:
+      type: object
+      required: [canCreateRoom, canTargetAllStaff, canTargetTeachersOnly, groups, staff, groupChatEnabled, noticeDiscussionsEnabled]
+      properties:
+        canCreateRoom: { type: boolean }
+        canTargetAllStaff: { type: boolean }
+        canTargetTeachersOnly: { type: boolean }
+        groups:
+          type: array
+          items: { $ref: "#/components/schemas/GroupOption" }
+        staff:
+          type: array
+          items: { $ref: "#/components/schemas/StaffMemberOption" }
+        groupChatEnabled: { type: boolean }
+        noticeDiscussionsEnabled: { type: boolean }
+
+    RoomPreviewRequest:
+      type: object
+      required: [segments]
+      properties:
+        segments:
+          type: array
+          items: { $ref: "#/components/schemas/SegmentInput" }
+        moderatorMembershipId: { type: string, format: uuid }
+
+    RoomPreviewResponse:
+      type: object
+      required: [uniqueReach, segmentLabels, moderatorMembershipId, moderatorLabel, includesGuardians, previewToken]
+      properties:
+        uniqueReach: { type: integer }
+        segmentLabels:
+          type: array
+          items: { type: string }
+        moderatorMembershipId: { type: string, format: uuid }
+        moderatorLabel: { type: string }
+        includesGuardians: { type: boolean }
+        previewToken: { type: string }
+
+    CreateRoomRequest:
+      type: object
+      required: [clientId, name, purpose, segments, previewToken]
+      properties:
+        clientId: { type: string, format: uuid }
+        name: { type: string }
+        purpose: { type: string }
+        segments:
+          type: array
+          items: { $ref: "#/components/schemas/SegmentInput" }
+        moderatorMembershipId: { type: string, format: uuid }
+        previewToken: { type: string }
+
+    ConversationSummary:
+      type: object
+      required: [id, kind, name, purpose, state, memberCount, unreadCount, muted, canPost, canModerate, isPublisher, includesGuardians, lastPostPos, lastChangePos, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [notice_discussion, group_room]
+        noticeId: { type: string, format: uuid }
+        name: { type: string }
+        purpose: { type: string }
+        state:
+          type: string
+          enum: [active, paused, closed, archived]
+        moderatorLabel: { type: string }
+        memberCount: { type: integer }
+        unreadCount: { type: integer }
+        muted: { type: boolean }
+        canPost: { type: boolean }
+        canModerate: { type: boolean }
+        isPublisher: { type: boolean }
+        includesGuardians: { type: boolean }
+        pinnedPostId: { type: string, format: uuid }
+        pinnedText: { type: string }
+        latestExcerpt: { type: string }
+        lastPostPos: { type: integer, format: int64 }
+        lastChangePos: { type: integer, format: int64 }
+        updatedAt: { type: string, format: date-time }
+
+    ConversationListResponse:
+      type: object
+      required: [items, settings, liveEnabled]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ConversationSummary" }
+        settings: { $ref: "#/components/schemas/ConversationSettings" }
+        liveEnabled: { type: boolean }
+
+    PollOptionSummary:
+      type: object
+      required: [id, index, label, votes, selected]
+      properties:
+        id: { type: string, format: uuid }
+        index: { type: integer }
+        label: { type: string }
+        votes: { type: integer }
+        selected: { type: boolean }
+
+    QuotedPostPreview:
+      type: object
+      required: [postId, authorLabel, body]
+      properties:
+        postId: { type: string, format: uuid }
+        authorLabel: { type: string }
+        body: { type: string }
+
+    ConversationPost:
+      type: object
+      required: [id, conversationId, postPos, kind, authorLabel, authorRole, isOwn, isOfficialAnswer, body, usefulCount, usefulVoted, likeCount, liked, hidden, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        conversationId: { type: string, format: uuid }
+        postPos: { type: integer, format: int64 }
+        kind:
+          type: string
+          enum: [message, question, answer, poll, correction]
+        authorLabel: { type: string }
+        authorRole: { type: string }
+        isOwn: { type: boolean }
+        parentPostId: { type: string, format: uuid }
+        quotedPost: { $ref: "#/components/schemas/QuotedPostPreview" }
+        correctsPostId: { type: string, format: uuid }
+        isOfficialAnswer: { type: boolean }
+        body: { type: string }
+        usefulCount: { type: integer }
+        usefulVoted: { type: boolean }
+        likeCount: { type: integer }
+        liked: { type: boolean }
+        pollOptions:
+          type: array
+          items: { $ref: "#/components/schemas/PollOptionSummary" }
+        hidden: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    ConversationChangeEvent:
+      type: object
+      required: [changePos, changeKind, recordedAt]
+      properties:
+        changePos: { type: integer, format: int64 }
+        changeKind: { type: string }
+        postId: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+
+    ConversationChangesResponse:
+      type: object
+      required: [conversation, posts, changes, hasMore, resetRequired]
+      properties:
+        conversation: { $ref: "#/components/schemas/ConversationSummary" }
+        posts:
+          type: array
+          items: { $ref: "#/components/schemas/ConversationPost" }
+        changes:
+          type: array
+          items: { $ref: "#/components/schemas/ConversationChangeEvent" }
+        nextCursor: { type: string }
+        hasMore: { type: boolean }
+        resetRequired: { type: boolean }
+
+    CreatePostRequest:
+      type: object
+      required: [clientId, text]
+      properties:
+        clientId: { type: string, format: uuid }
+        text: { type: string }
+        parentPostId: { type: string, format: uuid }
+        quotedPostId: { type: string, format: uuid }
+        pollOptions:
+          type: array
+          items: { type: string }
+
+    UpdateParticipationRequest:
+      type: object
+      properties:
+        lastReadPos: { type: integer, format: int64 }
+        muted: { type: boolean }
+
+    ParticipationState:
+      type: object
+      required: [lastReadPos, muted]
+      properties:
+        lastReadPos: { type: integer, format: int64 }
+        muted: { type: boolean }
+
+    VoteRequest:
+      type: object
+      required: [clientId, voteKind]
+      properties:
+        clientId: { type: string, format: uuid }
+        voteKind:
+          type: string
+          enum: [useful, like, poll]
+        active: { type: boolean }
+        pollOptionId: { type: string, format: uuid }
+
+    VoteResponse:
+      type: object
+      required: [postId, usefulCount, usefulVoted, likeCount, liked]
+      properties:
+        postId: { type: string, format: uuid }
+        usefulCount: { type: integer }
+        usefulVoted: { type: boolean }
+        likeCount: { type: integer }
+        liked: { type: boolean }
+        pollOptions:
+          type: array
+          items: { $ref: "#/components/schemas/PollOptionSummary" }
+
+    CreateReportRequest:
+      type: object
+      required: [clientId, postId, reason]
+      properties:
+        clientId: { type: string, format: uuid }
+        postId: { type: string, format: uuid }
+        reason: { type: string }
+
+    ConversationReport:
+      type: object
+      required: [id, conversationId, postId, reason, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        conversationId: { type: string, format: uuid }
+        postId: { type: string, format: uuid }
+        reason: { type: string }
+        status: { type: string, enum: [open, reviewed, dismissed] }
+        createdAt: { type: string, format: date-time }
+
+    ReportListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ConversationReport" }
+
+    ConversationActionRequest:
+      type: object
+      required: [clientId, action, reason]
+      properties:
+        clientId: { type: string, format: uuid }
+        action:
+          type: string
+          enum: [hide_post, pin_post, unpin_post, close, reopen, archive, assign_moderator, correction]
+        targetPostId: { type: string, format: uuid }
+        moderatorMembershipId: { type: string, format: uuid }
+        correctionText: { type: string }
+        reason: { type: string }
+
+    ConversationActionResponse:
+      type: object
+      required: [conversation]
+      properties:
+        conversation: { $ref: "#/components/schemas/ConversationSummary" }
+        post: { $ref: "#/components/schemas/ConversationPost" }
+
+    SearchHit:
+      type: object
+      required: [conversationId, conversationName, conversationKind, postId, postPos, authorLabel, excerpt, createdAt]
+      properties:
+        conversationId: { type: string, format: uuid }
+        conversationName: { type: string }
+        conversationKind: { type: string, enum: [notice_discussion, group_room] }
+        postId: { type: string, format: uuid }
+        postPos: { type: integer, format: int64 }
+        authorLabel: { type: string }
+        excerpt: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    SearchResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SearchHit" }

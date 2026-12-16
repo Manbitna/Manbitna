@@ -29,6 +29,12 @@ output "deploy" {
     } : null
     cron_schedules = values(var.cron_schedules)
     code_limiter   = var.code_limiter
+    chat_live = {
+      binding       = "CHAT_LIVE"
+      class_name    = "SchoolLive"
+      migration_tag = "v1-school-live"
+      enabled       = var.conversations_live_enabled
+    }
     observability  = var.observability
   }
 }

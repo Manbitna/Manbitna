@@ -108,12 +108,15 @@ async fn end_role(
     headers: HeaderMap,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
+    services: Option<Extension<crate::services::Services>>,
+    live: Option<Extension<crate::conversations::LiveHandle>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let request: EndBody = read_json(&headers, &body)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageMemberships)?;
+    let school_id = req.actor.school_id;
     let tr = translator_for_actor(&req.actor);
     let membership_id = target(&auth, &params)?;
     let ends_on = match parse_day(request.ends_on.as_deref().unwrap_or_default()) {
@@ -131,7 +134,17 @@ async fn end_role(
     };
     let body = membership_json(&req, ended.person_id, membership_id).await;
     match req.commit().await {
-        Ok(()) => Ok(reply(StatusCode::OK, &body.unwrap_or_else(|| json!({ "membership_id": membership_id, "status": "ended" })))),
+        Ok(()) => {
+            if let Some(Extension(hub)) = live {
+                let sec = services
+                    .as_ref()
+                    .map(|s| s.0.settings.otp_pepper.clone())
+                    .unwrap_or_else(|| "dev-conversations-secret".to_string());
+                hub.invalidate_membership_sessions(&sec, school_id, &[membership_id])
+                    .await;
+            }
+            Ok(reply(StatusCode::OK, &body.unwrap_or_else(|| json!({ "membership_id": membership_id, "status": "ended" }))))
+        }
         Err(e) if is_last_manager(&e) => Err(problem_of(&auth, tr, EndRefusal::LastManager)),
         Err(e) => Err(auth.internal(e)),
     }
@@ -142,17 +155,28 @@ async fn end_all_sessions(
     headers: HeaderMap,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
+    services: Option<Extension<crate::services::Services>>,
+    live: Option<Extension<crate::conversations::LiveHandle>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let request: ReasonBody = read_json(&headers, &body)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::EndSessions)?;
+    let school_id = req.actor.school_id;
     let tr = translator_for_actor(&req.actor);
     let membership_id = target(&auth, &params)?;
     match end_sessions(&req, membership_id, &request.reason).await {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
+            if let Some(Extension(hub)) = live {
+                let sec = services
+                    .as_ref()
+                    .map(|s| s.0.settings.otp_pepper.clone())
+                    .unwrap_or_else(|| "dev-conversations-secret".to_string());
+                hub.invalidate_membership_sessions(&sec, school_id, &[membership_id])
+                    .await;
+            }
             Ok(StatusCode::NO_CONTENT.into_response())
         }
         Err(error) => Err(match end_sessions_refusal(&error) {

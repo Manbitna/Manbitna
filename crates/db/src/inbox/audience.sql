@@ -57,9 +57,14 @@ resolved AS (
                AND (d.mode <> 'groups' OR (d.group_recipients IS NOT NULL AND cardinality(d.group_ids) > 0))
                AND (d.mode <> 'selected_staff' OR cardinality(d.staff_ids) > 0)
                AND (ctx.actor_role IN ('director', 'administrator') OR (ctx.actor_role = 'teacher' AND d.mode = 'groups'))
+               AND (NOT d.discussion_enabled OR (
+                   coalesce((SELECT cs.notice_discussions_enabled FROM conversation_settings cs
+                             WHERE cs.school_id = d.school_id), false)
+                   AND coalesce(d.group_recipients, '') <> 'students'
+               ))
                AS ready,
            encode(sha256(convert_to(jsonb_build_array(
-               d.school_id, d.owner_id, d.id, d.revision, d.mode, d.group_recipients,
+               d.school_id, d.owner_id, d.id, d.revision, d.mode, d.group_recipients, d.discussion_enabled,
                ctx.name_ar, ctx.name_latin,
                (SELECT jsonb_agg(jsonb_build_array(id, label) ORDER BY id) FROM selected_groups),
                (SELECT jsonb_agg(to_jsonb(m) ORDER BY person_id, addressed_role, staff_membership_id, student_id,

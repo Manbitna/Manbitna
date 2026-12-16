@@ -75,7 +75,22 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
       vars: ({
         ENVIRONMENT: $d.environment,
         APP_ORIGIN: $d.app_origin
-      } + (if $d.school_host_route != null then { SCHOOL_HOSTS_ENABLED: "true" } else {} end)),
+      } + (if $d.school_host_route != null then { SCHOOL_HOSTS_ENABLED: "true" } else {} end)
+        + (if ($d.chat_live != null and $d.chat_live.enabled == true) then { CONVERSATIONS_LIVE_ENABLED: "true" } else {} end)),
+      durable_objects: {
+        bindings: [
+          {
+            name: ($d.chat_live.binding // "CHAT_LIVE"),
+            class_name: ($d.chat_live.class_name // "SchoolLive")
+          }
+        ]
+      },
+      migrations: [
+        {
+          tag: ($d.chat_live.migration_tag // "v1-school-live"),
+          new_sqlite_classes: [ ($d.chat_live.class_name // "SchoolLive") ]
+        }
+      ],
       hyperdrive: [ { binding: "DB", id: $d.hyperdrive_id } ],
       r2_buckets: ([ { binding: "LOGOS", bucket_name: $d.logos_bucket } ]
         + (if $d.profile_photos_bucket != null then [{

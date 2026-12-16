@@ -1,11 +1,20 @@
 # Feature Specification: School conversations
 
-**Status** Draft for design review · 2026-12-16 · 031-school-conversations
+**Status** Clarified & ready for planning · 2026-12-16 · 031-school-conversations
 **Input** Group chat for school segments, a possible inter-school extension and public or private responses to director and staff notices.
 
 [Technical plan](plan.md) · [Prototype walkthrough](quickstart.md) · [Delivery contract](contracts/live.md)
 
 ![Arabic phone views of a notice, team chat and private reply](../../design/mockups/031-school-conversations/overview.png)
+
+## Clarifications
+
+### Session 2026-12-16
+
+- Q: Who may create group chat rooms and combine verified segments? → A: Office (director & administrator) across any school segment plus explicit adult committee grants; teachers for their own taught groups and named staff peers. Guardians, finance officers, and students cannot create rooms.
+- Q: How should guardian author attribution appear on shared discussion and guardian-room posts? → A: Show only the role label (`وليّ أمر`, no personal name) to other guardians; show the guardian's name alongside the role label to authorised staff and moderators.
+- Q: What reaction set and poll-creation permission apply in group chat rooms? → A: Single `أعجبني` (like) toggle per member per post; any eligible room member can create a single-choice poll (2–6 options, vote changeable while open, aggregate counts only).
+- Q: What surfaces are delivered in this implementation? → A: Full vertical implementation across PostgreSQL, Rust domain/db/app, Cloudflare Worker `SchoolLive` Durable Object + OpenTofu/wrangler, Web (Askama + htmx + WebSocket island), OpenAPI 3.1 + Android Compose + iOS SwiftUI parity, Fluent i18n, demo seed/mailbox, and automated access/unit/E2E tests.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -57,9 +66,9 @@ A role switch clears the visible thread. Recheck access and closure before retry
 - **FR-001** Directors and authorised staff can publish within 005's audience limits. Show deduplicated reach and default to private replies. Allow an explicit additional audience discussion for general notices. Existing and individual notices, financial, attendance and automated alerts remain private.
 - **FR-002** Public means the sender and still-eligible original recipients only. 005 FR-016 still protects all private threads. Preserve 005 FR-013–015 for private threads, including logged exceptional review. Never expose private counts, contact fields or recipient lists to peers. No private-to-public forwarding.
 - **FR-003** Separate drafts by school, role, notice, visibility and reply target. Label destination before sending. Allow one level of answers, one useful vote per reader per question and a clearly identified official answer from the publisher. Reading, voting or replying never acknowledges.
-- **FR-004** Authorised organisers can name a room and combine verified segments (staff, teaching teams, class guardians, committees with explicit grants) within their remit. Preview unique reach, purpose and moderator. Recheck current membership for every operation. Members see posts from their latest join onward. No public links. Only adults can join or publish in shared spaces. Keep 005's existing student enquiries private.
-- **FR-005** Support chronological messages, quoted replies, reactions, single-choice polls with aggregate results, pinned context, unread markers, room mute and Arabic search. Muting does not suppress formal notices. Retry failed sends without duplication.
-- **FR-006** Readers can report a post. Designated moderators can hide with reason, close posting or archive. Preserve originals and audit actor, time and reason for moderation, corrections and membership changes. Use role labels for family contributions and warn against sharing personal information. No family directory.
+- **FR-004** Authorised organisers — office staff (director and administrator across any school segment plus explicit adult committee members) and teachers (for their own taught groups' teachers or guardians, plus named staff peers) — can name a room and combine verified segments (staff, teaching teams, class guardians, committees with explicit grants) within their remit. Guardians, finance officers and students cannot create rooms. Preview unique reach, purpose and moderator. Recheck current membership for every operation. Members see posts from their latest join onward. No public links. Only adults can join or publish in shared spaces. Keep 005's existing student enquiries private.
+- **FR-005** Support chronological messages, quoted replies, a single toggleable reaction (`أعجبني`) per member per post, single-choice polls created by any eligible room member (2–6 options, vote changeable while the room is open, aggregate results only), pinned context, unread markers, room mute and Arabic search. Muting does not suppress formal notices. Retry failed sends without duplication.
+- **FR-006** Readers can report a post. Designated moderators can hide with reason, close posting or archive. Preserve originals and audit actor, time and reason for moderation, corrections and membership changes. For family contributions, show only the role label (`وليّ أمر`, never the guardian's personal name) to other guardians, while showing name and role label to authorised staff and moderators; warn against sharing personal information. No family directory.
 - **FR-007** Keep school and role visible in Arabic RTL on phones and desktop. Apply 001 identity and 005 discreet delivery rules, including demo mailbox. Search, counts, quotes, alerts and deep links obey identical access boundaries.
 - **FR-008** No school can discover or access another. A future partnership concept may illustrate mutual approval, named adult delegates, a stated purpose, expiry and unilateral withdrawal. No lookup or invitation until Principle II is amended and a separate agreement and access model are reviewed.
 - **FR-009** While connected, readers see new messages without refreshing. Recover missed, duplicate and reordered updates after resume. Indicate pending and failed sends separately from accepted posts. Never reuse a pending send across roles, schools or visibility choices.

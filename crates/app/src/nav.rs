@@ -108,6 +108,7 @@ const DEFS: &[Def] = &[
     // Without a selected group the entry asks which group before it opens its week (screens.md).
     Def { id: "group-week", label: "nav-group-week", icon: "calendar-days", path: "office/groups?pick=week", also: &[], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: NOT_OFFICE, section: Some(Comms) },
+    Def { id: "conversations", label: "conversations-nav", icon: "message-circle", path: "conversations", also: &[], action: Action::ViewConversations, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "suggestions", label: "suggestions-title", icon: "inbox", path: "suggestions", also: &[], action: Action::ViewSuggestionBox, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &["office/rooms"], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Comms) },
     // Less important than the daily run, so it opens the fold (the user's call, 027 screens.md).
@@ -121,6 +122,7 @@ const DEFS: &[Def] = &[
     Def { id: "staff", label: "teachers-directory-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
     Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     // Last for the other roles, so it folds into "المزيد" before the daily tabs do.
+    Def { id: "conversations", label: "conversations-nav", icon: "message-circle", path: "conversations", also: &[], action: Action::ViewConversations, hide_from: OFFICE, section: Some(Community) },
     Def { id: "suggestions", label: "suggestions-title", icon: "inbox", path: "suggestions", also: &[], action: Action::ViewSuggestionBox, hide_from: OFFICE, section: Some(Community) },
     Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
     Def { id: "employees", label: "employees-directory-title", icon: "users", path: "admin/employees", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Admin) },

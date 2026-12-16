@@ -1,0 +1,534 @@
+{% extends "layouts/app.html" %}
+{% import "components/feedback.html" as fb %}
+{% block page_head %}<link rel="stylesheet" href="/css/conversations.css"><script src="/js/conversations.js" defer></script>{% endblock %}
+{% block page %}
+<div class="conv-frame {% if detail_mode %}is-detail{% endif %}"
+     data-conv-root
+     data-conv-id="{% if let Some(a) = active %}{{ a.summary.id }}{% else %}list{% endif %}"
+     data-api-base="{{ base }}"
+     data-school="{{ school_slug }}"
+     data-role="{{ role_str }}"
+     data-membership="{{ membership_id }}"
+     data-live-enabled="{% if live_enabled %}1{% else %}0{% endif %}"
+     data-live-url="{{ base }}/live"
+     data-last-change-pos="{% if let Some(a) = active %}{{ a.summary.last_change_pos }}{% else %}0{% endif %}">
+
+  {# Right sidebar in RTL: conversation list, search, filter tabs, create & settings #}
+  <aside class="conv-aside">
+    <div class="conv-aside-head">
+      <div class="conv-row">
+        <h1 class="conv-title">{{ tr.t("conversations-title") }}</h1>
+        <div class="cluster">
+          {% if can_manage_settings %}
+          <button type="button" class="conv-ghost-btn" data-open-dialog="conv-settings-dialog" aria-label="{{ tr.t("conversations-settings-title") }}" title="{{ tr.t("conversations-settings-title") }}">
+            <svg aria-hidden="true"><use href="#i-settings"/></svg>
+          </button>
+          {% endif %}
+          {% if options.can_create_room && settings.group_chat_enabled %}
+          <button type="button" class="btn" data-variant="primary" data-open-dialog="new-group-dialog">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg>
+            {{ tr.t("conversations-create") }}
+          </button>
+          {% endif %}
+        </div>
+      </div>
+
+      <form class="conv-search-box" method="get" action="{{ base }}" role="search">
+        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
+        <label class="visually-hidden" for="conv-q">{{ tr.t("conversations-search-placeholder") }}</label>
+        <input id="conv-q" name="q" type="search" dir="auto" value="{{ query }}" placeholder="{{ tr.t("conversations-search-placeholder") }}">
+      </form>
+
+      <div class="conv-tabs" role="tablist" aria-label="{{ tr.t("conversations-title") }}">
+        {% for t in tabs %}
+        <a class="conv-tab {% if t.selected %}on{% endif %}" href="{{ t.href }}"{% if t.selected %} aria-current="true"{% endif %}>{{ t.label }}</a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <nav class="conv-nav" aria-label="{{ tr.t("conversations-title") }}" data-testid="conversations-list">
+      {% if !query.is_empty() %}
+        {% if search_hits.is_empty() %}
+          <p class="conv-empty-pane">{{ tr.t("conversations-search-empty") }}</p>
+        {% else %}
+          {% for h in search_hits %}
+          <a class="conv-entry" href="{{ h.href }}">
+            <span class="conv-tile conv-c3"><svg aria-hidden="true"><use href="#i-search"/></svg></span>
+            <span class="conv-entry-body">
+              <span class="conv-entry-name" dir="auto">{{ h.conversation_name }}</span>
+              <span class="conv-entry-excerpt" dir="auto">{{ h.author_label }} · {{ h.excerpt }}</span>
+            </span>
+            <span class="conv-entry-meta"><bdi>{{ h.when }}</bdi></span>
+          </a>
+          {% endfor %}
+        {% endif %}
+      {% else if items.is_empty() %}
+        <p class="conv-empty-pane">{{ tr.t("conversations-empty") }}</p>
+      {% else %}
+        {% for item in items %}
+        <a class="conv-entry {% if item.selected %}selected{% endif %}" href="{{ item.href }}" data-testid="conv-row-{{ item.id }}">
+          <span class="conv-tile {{ item.tile_class }}"><svg aria-hidden="true"><use href="#i-{{ item.icon }}"/></svg></span>
+          <span class="conv-entry-body">
+            <span class="conv-entry-top">
+              <span class="conv-entry-name" dir="auto">{{ item.name }}</span>
+              <time class="conv-entry-time" title="{{ item.updated_full }}"><bdi>{{ item.updated }}</bdi></time>
+            </span>
+            <span class="conv-entry-bottom">
+              <span class="conv-entry-excerpt" dir="auto">{{ item.excerpt }}</span>
+              {% if item.unread_count > 0 %}<span class="conv-unread" aria-label="{{ tr.t("conversations-unread") }}"><bdi>{{ item.unread_count }}</bdi></span>{% endif %}
+            </span>
+          </span>
+        </a>
+        {% endfor %}
+      {% endif %}
+    </nav>
+  </aside>
+
+  {# Main pane: active conversation stream, notice hero / chat bubbles / polls, and sticky composer #}
+  <section class="conv-pane" aria-label="{{ tr.t("conversations-title") }}">
+    {% if let Some(text) = notice %}<div class="conv-flash">{{ fb::banner("success", text, "", "", tr.t("action-close")) }}</div>{% endif %}
+    {% if let Some(text) = problem %}<div class="conv-flash" role="alert">{{ fb::banner("warning", text) }}</div>{% endif %}
+
+    {% if let Some(a) = active %}
+    <div class="conv-bar">
+      <a class="conv-ghost-btn conv-back" href="{{ base }}" aria-label="{{ tr.t("action-back") }}">
+        <svg aria-hidden="true"><use href="#i-arrow-right"/></svg>
+      </a>
+      <span class="conv-tile {{ a.tile_class }}"><svg aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg></span>
+      <div class="conv-bar-info">
+        <h2 class="conv-bar-title" dir="auto">{{ a.summary.name }}</h2>
+        <p class="conv-bar-sub">
+          <bdi>{{ a.summary.member_count }}</bdi> {{ tr.t("conversations-members-count") }}
+          {% if !a.summary.purpose.is_empty() %} · <span dir="auto">{{ a.summary.purpose }}</span>{% endif %}
+          {% if !a.summary.moderator_label.is_empty() %} · {{ tr.t("conversations-moderator") }}: <bdi>{{ a.summary.moderator_label }}</bdi>{% endif %}
+        </p>
+      </div>
+      <div class="conv-bar-actions">
+        {% if a.is_room %}
+        <form method="post" action="{{ a.detail_base }}/me">
+          <input type="hidden" name="muted" value="{% if a.summary.muted %}0{% else %}1{% endif %}">
+          <button class="conv-ghost-btn {% if a.summary.muted %}on{% endif %}" type="submit">
+            <svg aria-hidden="true"><use href="#i-bell"/></svg>
+            <span>{% if a.summary.muted %}{{ tr.t("conversations-unmute") }}{% else %}{{ tr.t("conversations-mute") }}{% endif %}</span>
+          </button>
+        </form>
+        {% endif %}
+
+        {% if a.summary.can_moderate || a.summary.is_publisher %}
+        <details class="conv-menu" data-testid="conv-moderation-panel">
+          <summary aria-label="{{ tr.t("conversations-moderator") }}" title="{{ tr.t("conversations-moderator") }}">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-ellipsis"/></svg>
+          </summary>
+          <div class="conv-menu-pop">
+            {% if a.summary.state.as_str() == "active" %}
+            <form method="post" action="{{ a.detail_base }}/actions" class="conv-menu-form">
+              <input type="hidden" name="action" value="close">
+              <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-settings-reason") }}" required>
+              <button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-close") }}</button>
+            </form>
+            {% else if a.summary.state.as_str() == "closed" %}
+            <form method="post" action="{{ a.detail_base }}/actions" class="conv-menu-form">
+              <input type="hidden" name="action" value="reopen">
+              <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-settings-reason") }}" required>
+              <button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-reopen") }}</button>
+            </form>
+            {% endif %}
+            {% if a.summary.can_moderate && a.summary.state.as_str() != "archived" %}
+            <form method="post" action="{{ a.detail_base }}/actions" class="conv-menu-form">
+              <input type="hidden" name="action" value="archive">
+              <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-settings-reason") }}" required>
+              <button class="btn" data-variant="quiet" type="submit">{{ tr.t("conversations-archive") }}</button>
+            </form>
+            {% endif %}
+            {% if a.summary.can_moderate && !a.staff_options.is_empty() %}
+            <form method="post" action="{{ a.detail_base }}/actions" class="conv-menu-form">
+              <input type="hidden" name="action" value="assign_moderator">
+              <select class="field-input" name="moderator_membership_id" aria-label="{{ tr.t("conversations-assign-moderator") }}">
+                {% for s in a.staff_options %}<option value="{{ s.membership_id }}">{{ s.label }}</option>{% endfor %}
+              </select>
+              <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-settings-reason") }}" required>
+              <button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-assign-moderator") }}</button>
+            </form>
+            {% endif %}
+            {% if !a.reports.is_empty() %}
+            <div class="conv-menu-form">
+              <strong class="t-small">{{ tr.t("conversations-reports-title") }} (<bdi>{{ a.reports.len() }}</bdi>)</strong>
+              {% for r in a.reports %}
+              <span class="t-small"><bdi>{{ r.when }}</bdi> · {{ r.reason }} ({{ r.status }})</span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+        </details>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="conv-stream {% if a.is_room %}is-chat{% endif %}" data-conv-stream data-testid="conv-stream">
+      <div class="conv-inner">
+        {% if let Some(banner) = a.state_banner %}
+        <div class="conv-pin" role="status" data-testid="conv-state-banner">
+          <svg aria-hidden="true"><use href="#i-info"/></svg>
+          <span>{{ banner }}</span>
+        </div>
+        {% endif %}
+
+        {% if a.summary.includes_guardians %}
+        <div class="conv-pin" data-testid="conv-guardian-warning">
+          <svg aria-hidden="true"><use href="#i-info"/></svg>
+          <span>{{ tr.t("conversations-guardian-warning") }}</span>
+        </div>
+        {% endif %}
+
+        {% if let Some(pinned) = a.summary.pinned_text %}
+        <div class="conv-pin" data-testid="conv-pinned">
+          <svg aria-hidden="true"><use href="#i-info"/></svg>
+          <span><strong>{{ tr.t("conversations-pinned") }}</strong> · <span dir="auto">{{ pinned }}</span></span>
+        </div>
+        {% endif %}
+
+        {% if a.is_discussion %}
+          {% if let Some(nb) = a.notice_body %}
+          <div class="conv-hero" data-testid="conv-notice-hero">
+            <h2 dir="auto">{{ a.summary.name }}</h2>
+            <p dir="auto">{{ nb }}</p>
+            <div class="conv-hero-meta">
+              {% if let Some(na) = a.notice_author %}<span><bdi>{{ na }}</bdi></span>{% endif %}
+              {% if let Some(nw) = a.notice_when %}<span><bdi>{{ nw }}</bdi></span>{% endif %}
+            </div>
+          </div>
+          {% endif %}
+          <div class="conv-modes">
+            <span class="conv-mode-btn active">
+              <svg aria-hidden="true"><use href="#i-message-circle"/></svg>
+              <span>{{ tr.t("conversations-tab-discussion") }} (<bdi>{{ a.total_posts }}</bdi>)</span>
+            </span>
+            {% if let Some(nhref) = a.inbox_notice_href %}
+            <a class="conv-mode-btn" href="{{ nhref }}" data-testid="conv-private-link">
+              <svg aria-hidden="true"><use href="#i-lock"/></svg>
+              <span>{{ tr.t("conversations-tab-private") }}</span>
+            </a>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        {% if a.posts.is_empty() %}
+          <p class="conv-empty-pane">{% if a.is_room %}{{ tr.t("conversations-empty-chat") }}{% else %}{{ tr.t("conversations-empty-discussion") }}{% endif %}</p>
+        {% else if a.is_discussion %}
+          {# Notice discussion Q&A layout matching overview.png right screen #}
+          {% for p in a.posts %}
+          <article class="conv-qa" data-post-id="{{ p.id }}" data-testid="conv-post-{{ p.post_pos }}">
+            <div class="conv-by">
+              <span class="conv-avatar {{ p.avatar_class }}">{{ p.avatar_initial }}</span>
+              <span class="conv-by-name"><bdi>{{ p.author_label }}</bdi></span>
+              {% if p.corrects_post_id.is_some() %}<span class="chip" data-kind="neutral"><span>{{ tr.t("conversations-correction-label") }}</span></span>{% endif %}
+              <span class="conv-time" title="{{ p.when_full }}"><bdi>{{ p.when }}</bdi></span>
+            </div>
+            <div class="conv-indent">
+              <p class="conv-text" dir="auto">{{ p.body }}</p>
+              <div class="conv-actions">
+                <form method="post" action="{{ a.detail_base }}/vote">
+                  <input type="hidden" name="post_id" value="{{ p.id }}">
+                  <input type="hidden" name="vote_kind" value="useful">
+                  <input type="hidden" name="active" value="{% if p.useful_voted %}0{% else %}1{% endif %}">
+                  <button class="conv-act-btn {% if p.useful_voted %}on{% endif %}" type="submit" aria-label="{{ tr.t("conversations-useful") }}" title="{{ tr.t("conversations-useful") }}">
+                    <svg aria-hidden="true"><use href="#i-circle-check"/></svg>
+                    {% if p.useful_count > 0 %}<span><bdi>{{ p.useful_count }}</bdi></span>{% endif %}
+                  </button>
+                </form>
+                {% if a.summary.can_post %}
+                <button class="conv-act-btn conv-icon-act" type="button" data-reply-target="{{ p.id }}" data-reply-label="{{ p.author_label }}" aria-label="{{ tr.t("conversations-reply") }}" title="{{ tr.t("conversations-reply") }}">
+                  <svg aria-hidden="true"><use href="#i-reply"/></svg>
+                </button>
+                {% endif %}
+                <details class="conv-menu">
+                  <summary aria-label="{{ tr.t("action-more") }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-ellipsis"/></svg></summary>
+                  <div class="conv-menu-pop">
+                    <form method="post" action="{{ a.detail_base }}/reports" class="conv-menu-form">
+                      <input type="hidden" name="post_id" value="{{ p.id }}">
+                      <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-report-reason") }}" required>
+                      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-report") }}</button>
+                    </form>
+                    {% if p.is_own || a.summary.can_moderate %}
+                    <form method="post" action="{{ a.detail_base }}/actions" class="conv-menu-form">
+                      <input type="hidden" name="action" value="correction">
+                      <input type="hidden" name="target_post_id" value="{{ p.id }}">
+                      <textarea class="field-input" name="correction_text" dir="auto" rows="2" required>{{ p.body }}</textarea>
+                      <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-correction-reason") }}" required>
+                      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-correct") }}</button>
+                    </form>
+                    {% endif %}
+                    {% if a.summary.can_moderate %}
+                    <form method="post" action="{{ a.detail_base }}/actions" class="conv-menu-form">
+                      <input type="hidden" name="action" value="hide_post">
+                      <input type="hidden" name="target_post_id" value="{{ p.id }}">
+                      <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-hide-reason") }}" required>
+                      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-hide") }}</button>
+                    </form>
+                    {% endif %}
+                  </div>
+                </details>
+              </div>
+
+              {% if !p.answers.is_empty() %}
+              <div class="conv-answers">
+                {% for ans in p.answers %}
+                <div class="conv-answer {% if ans.is_official_answer %}verified{% endif %}" data-post-id="{{ ans.id }}">
+                  <div class="conv-by">
+                    <span class="conv-avatar sm {{ ans.avatar_class }}">{{ ans.avatar_initial }}</span>
+                    <span class="conv-by-name"><bdi>{{ ans.author_label }}</bdi></span>
+                    {% if ans.is_official_answer %}
+                    <span class="conv-official" data-testid="official-badge">
+                      <svg aria-hidden="true"><use href="#i-shield-check"/></svg>
+                      {{ tr.t("conversations-official-answer") }}
+                    </span>
+                    {% endif %}
+                    <span class="conv-time"><bdi>{{ ans.when }}</bdi></span>
+                  </div>
+                  <p class="conv-text" dir="auto">{{ ans.body }}</p>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </div>
+          </article>
+          {% endfor %}
+        {% else %}
+          {# Group chat bubbles & poll cards matching overview.png middle screen #}
+          {% for p in a.posts %}
+            {% if !p.poll_options.is_empty() %}
+            <div class="conv-poll-card" id="post-{{ p.id }}" data-post-id="{{ p.id }}" data-testid="conv-poll-{{ p.id }}">
+              <div class="conv-by">
+                <span class="conv-avatar sm {{ p.avatar_class }}">{{ p.avatar_initial }}</span>
+                <span class="conv-by-name"><bdi>{{ p.author_label }}</bdi></span>
+                <span class="conv-time"><bdi>{{ p.when }}</bdi></span>
+              </div>
+              <p class="conv-poll-q" dir="auto">{{ p.body }}</p>
+              {% for o in p.poll_options %}
+              <form method="post" action="{{ a.detail_base }}/vote">
+                <input type="hidden" name="post_id" value="{{ p.id }}">
+                <input type="hidden" name="vote_kind" value="poll">
+                <input type="hidden" name="active" value="1">
+                <input type="hidden" name="poll_option_id" value="{{ o.id }}">
+                <button class="conv-poll-opt {% if o.selected %}chosen{% endif %}" type="submit">
+                  <progress class="conv-poll-meter" max="100" value="{{ o.percent }}" aria-hidden="true"></progress>
+                  <span class="conv-poll-label cluster">
+                    <span dir="auto">{{ o.label }}</span>
+                    {% if o.selected %}<svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}
+                  </span>
+                  <strong class="conv-poll-count"><bdi>{{ o.votes }}</bdi></strong>
+                </button>
+              </form>
+              {% endfor %}
+              <p class="conv-poll-foot">{{ tr.t("conversations-poll-votes") }} · <bdi>{{ p.poll_total }}</bdi> — {{ tr.t("conversations-poll-vote-hint") }}</p>
+            </div>
+            {% else %}
+            <div class="conv-bubble {% if p.is_own %}own{% endif %}" id="post-{{ p.id }}" data-post-id="{{ p.id }}" data-testid="conv-post-{{ p.post_pos }}">
+              <div class="conv-by">
+                <span class="conv-avatar sm {{ p.avatar_class }}">{{ p.avatar_initial }}</span>
+                <span class="conv-by-name"><bdi>{{ p.author_label }}</bdi></span>
+                {% if p.corrects_post_id.is_some() %}<span class="chip" data-kind="neutral"><span>{{ tr.t("conversations-correction-label") }}</span></span>{% endif %}
+                <span class="conv-time" title="{{ p.when_full }}"><bdi>{{ p.when }}</bdi></span>
+              </div>
+              {% if let Some(qb) = p.quoted_body %}
+              <a class="conv-quote" href="#post-{% if let Some(qid) = p.quoted_post_id %}{{ qid }}{% endif %}" data-jump-post="{% if let Some(qid) = p.quoted_post_id %}{{ qid }}{% endif %}" dir="auto">
+                {% if let Some(qa) = p.quoted_author %}<strong><bdi>{{ qa }}</bdi></strong>{% endif %}
+                <span class="conv-quote-text">{{ qb }}</span>
+              </a>
+              {% endif %}
+              <p class="conv-text" dir="auto">{{ p.body }}</p>
+              <div class="conv-actions">
+                {% if a.summary.can_post %}
+                <button class="conv-act-btn conv-icon-act" type="button" data-quote-target="{{ p.id }}" data-reply-label="{{ p.author_label }}" aria-label="{{ tr.t("conversations-reply") }}" title="{{ tr.t("conversations-reply") }}">
+                  <svg aria-hidden="true"><use href="#i-reply"/></svg>
+                </button>
+                {% endif %}
+                <form method="post" action="{{ a.detail_base }}/vote">
+                  <input type="hidden" name="post_id" value="{{ p.id }}">
+                  <input type="hidden" name="vote_kind" value="like">
+                  <input type="hidden" name="active" value="{% if p.liked %}0{% else %}1{% endif %}">
+                  <button class="conv-act-btn {% if p.liked %}on{% endif %}{% if p.like_count == 0 %} conv-icon-act{% endif %}" type="submit" aria-label="{{ tr.t("conversations-like") }}" title="{{ tr.t("conversations-like") }}">
+                    <svg aria-hidden="true"><use href="#i-thumbs-up"/></svg>
+                    {% if p.like_count > 0 %}<span><bdi>{{ p.like_count }}</bdi></span>{% endif %}
+                  </button>
+                </form>
+                <details class="conv-menu">
+                  <summary aria-label="{{ tr.t("action-more") }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-ellipsis"/></svg></summary>
+                  <div class="conv-menu-pop">
+                    <form method="post" action="{{ a.detail_base }}/reports" class="conv-menu-form">
+                      <input type="hidden" name="post_id" value="{{ p.id }}">
+                      <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-report-reason") }}" required>
+                      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-report") }}</button>
+                    </form>
+                    {% if p.is_own || a.summary.can_moderate %}
+                    <form method="post" action="{{ a.detail_base }}/actions" class="conv-menu-form">
+                      <input type="hidden" name="action" value="correction">
+                      <input type="hidden" name="target_post_id" value="{{ p.id }}">
+                      <textarea class="field-input" name="correction_text" dir="auto" rows="2" required>{{ p.body }}</textarea>
+                      <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-correction-reason") }}" required>
+                      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-correct") }}</button>
+                    </form>
+                    {% endif %}
+                    {% if a.summary.can_moderate %}
+                    <form method="post" action="{{ a.detail_base }}/actions" class="conv-menu-form">
+                      <input type="hidden" name="action" value="pin_post">
+                      <input type="hidden" name="target_post_id" value="{{ p.id }}">
+                      <input type="hidden" name="reason" value="pin">
+                      <button class="btn" data-variant="quiet" type="submit">{{ tr.t("conversations-pin") }}</button>
+                    </form>
+                    <form method="post" action="{{ a.detail_base }}/actions" class="conv-menu-form">
+                      <input type="hidden" name="action" value="hide_post">
+                      <input type="hidden" name="target_post_id" value="{{ p.id }}">
+                      <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-hide-reason") }}" required>
+                      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-hide") }}</button>
+                    </form>
+                    {% endif %}
+                  </div>
+                </details>
+              </div>
+            </div>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+      </div>
+    </div>
+
+    {% if a.summary.can_post %}
+    <footer class="conv-footer" data-testid="conv-composer">
+      <div class="conv-reply-bar" data-reply-banner hidden>
+        <span>{{ tr.t("conversations-replying-to") }}: <strong data-reply-who></strong></span>
+        <button type="button" class="conv-act-btn" data-reply-clear><svg aria-hidden="true"><use href="#i-x"/></svg>{{ tr.t("conversations-cancel") }}</button>
+      </div>
+      <form method="post" action="{{ a.detail_base }}/posts" data-conv-composer-form data-visibility="public">
+        <input type="hidden" name="client_id" value="{{ client_id }}" data-client-id>
+        <input type="hidden" name="parent_post_id" value="" data-parent-input>
+        <input type="hidden" name="quoted_post_id" value="" data-quote-input>
+        <div class="conv-send-row">
+          {% if a.is_room %}
+          <button type="button" class="conv-composer-btn" data-open-dialog="new-poll-dialog" title="{{ tr.t("conversations-poll-create") }}" aria-label="{{ tr.t("conversations-poll-create") }}">
+            <svg aria-hidden="true"><use href="#i-chart-bar"/></svg>
+          </button>
+          {% endif %}
+          <label class="visually-hidden" for="conv-text">{% if a.is_room %}{{ tr.t("conversations-placeholder-chat") }}{% else %}{{ tr.t("conversations-placeholder-question") }}{% endif %}</label>
+          <textarea id="conv-text" name="text" dir="auto" rows="1" maxlength="2000" required placeholder="{% if a.is_room %}{{ tr.t("conversations-placeholder-chat") }}{% else %}{{ tr.t("conversations-placeholder-question") }}{% endif %}" data-conv-draft></textarea>
+          <button class="conv-composer-btn" type="submit" title="{% if a.is_room %}{{ tr.t("conversations-send-chat") }}{% else %}{{ tr.t("conversations-send-public") }}{% endif %}" aria-label="{% if a.is_room %}{{ tr.t("conversations-send-chat") }}{% else %}{{ tr.t("conversations-send-public") }}{% endif %}">
+            <svg aria-hidden="true"><use href="#i-send"/></svg>
+          </button>
+        </div>
+        {% if a.is_discussion %}
+        <p class="conv-footer-hint" data-testid="conv-public-destination-label">
+          <svg aria-hidden="true"><use href="#i-eye"/></svg>
+          <span>{{ tr.t("conversations-public-warning") }}</span>
+        </p>
+        {% endif %}
+      </form>
+    </footer>
+
+    {% if a.is_room %}
+    <dialog class="dialog" id="new-poll-dialog" aria-labelledby="new-poll-title">
+      <form class="dialog-form" method="post" action="{{ a.detail_base }}/posts">
+        <h2 class="dialog-title t-title" id="new-poll-title">{{ tr.t("conversations-poll-create") }}</h2>
+        <input type="hidden" name="client_id" value="{{ client_id }}">
+        <div class="field"><label class="field-label" for="poll-q">{{ tr.t("conversations-poll-question") }}</label><input class="field-input" id="poll-q" name="text" dir="auto" maxlength="300" required></div>
+        <div class="field"><label class="field-label" for="poll-o1">{{ tr.t("conversations-poll-option") }} 1</label><input class="field-input" id="poll-o1" name="poll_option" dir="auto" maxlength="120" required></div>
+        <div class="field"><label class="field-label" for="poll-o2">{{ tr.t("conversations-poll-option") }} 2</label><input class="field-input" id="poll-o2" name="poll_option" dir="auto" maxlength="120" required></div>
+        <div class="field"><label class="field-label" for="poll-o3">{{ tr.t("conversations-poll-option") }} 3</label><input class="field-input" id="poll-o3" name="poll_option" dir="auto" maxlength="120"></div>
+        <div class="field"><label class="field-label" for="poll-o4">{{ tr.t("conversations-poll-option") }} 4</label><input class="field-input" id="poll-o4" name="poll_option" dir="auto" maxlength="120"></div>
+        <div class="dialog-actions">
+          <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate>{{ tr.t("action-cancel") }}</button>
+          <button type="submit" class="btn" data-variant="primary">{{ tr.t("conversations-poll-create") }}</button>
+        </div>
+      </form>
+    </dialog>
+    {% endif %}
+    {% else %}
+    <div class="conv-closed-bar">{% if let Some(banner) = a.state_banner %}{{ banner }}{% else %}{{ tr.t("conversations-closed-banner") }}{% endif %}</div>
+    {% endif %}
+    {% else %}
+    <div class="conv-empty-pane">{{ tr.t("conversations-empty") }}</div>
+    {% endif %}
+  </section>
+
+  {% if options.can_create_room && settings.group_chat_enabled %}
+  <dialog class="dialog" id="new-group-dialog" aria-labelledby="new-group-title">
+    <form class="dialog-form" method="post" action="{{ base }}" data-conv-create-form>
+      <h2 class="dialog-title t-title" id="new-group-title">{{ tr.t("conversations-new-group") }}</h2>
+      <input type="hidden" name="client_id" value="{{ client_id }}">
+      <input type="hidden" name="preview_token" value="" data-preview-token>
+      <div class="field">
+        <label class="field-label" for="room-name">{{ tr.t("conversations-room-name") }}</label>
+        <div class="field-wrap"><input class="field-input" id="room-name" name="name" dir="auto" maxlength="80" required></div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="room-purpose">{{ tr.t("conversations-room-purpose") }}</label>
+        <div class="field-wrap"><input class="field-input" id="room-purpose" name="purpose" dir="auto" maxlength="300"></div>
+      </div>
+      <fieldset class="stack">
+        <legend class="field-label">{{ tr.t("conversations-room-segments") }}</legend>
+        {% if options.can_target_all_staff %}
+        <label class="check"><input class="check-input" type="checkbox" name="seg_all_staff" value="1"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("conversations-seg-all-staff") }}</span></label>
+        {% endif %}
+        {% if options.can_target_teachers_only %}
+        <label class="check"><input class="check-input" type="checkbox" name="seg_teachers_only" value="1"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("conversations-seg-teachers-only") }}</span></label>
+        {% endif %}
+        {% for g in options.groups %}
+        <label class="check"><input class="check-input" type="checkbox" name="seg_group_teachers" value="{{ g.id }}"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("conversations-seg-group-teachers") }} · <bdi>{{ g.label }}</bdi></span></label>
+        <label class="check"><input class="check-input" type="checkbox" name="seg_group_guardians" value="{{ g.id }}"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("conversations-seg-group-guardians") }} · <bdi>{{ g.label }}</bdi></span></label>
+        {% endfor %}
+        {% if !options.staff.is_empty() %}
+        <details>
+          <summary class="t-small">{{ tr.t("conversations-seg-committee") }}</summary>
+          <div class="stack">
+            {% for s in options.staff %}
+            <label class="check"><input class="check-input" type="checkbox" name="seg_committee" value="{{ s.membership_id }}"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label"><bdi>{{ s.label }}</bdi></span></label>
+            {% endfor %}
+          </div>
+        </details>
+        {% endif %}
+      </fieldset>
+      <p class="conv-pin" data-preview-reach-box>{{ tr.t("conversations-preview-reach") }} · <strong data-preview-reach>0</strong></p>
+      <div class="dialog-actions">
+        <button type="button" class="conv-ghost-btn" data-open-dialog="partner-concept-dialog"><svg aria-hidden="true"><use href="#i-globe"/></svg>{{ tr.t("conversations-partner-preview") }}</button>
+        <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate>{{ tr.t("action-cancel") }}</button>
+        <button type="submit" class="btn" data-variant="primary">{{ tr.t("conversations-create-btn") }}</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="partner-concept-dialog" aria-labelledby="partner-concept-title">
+    <div class="dialog-form">
+      <h2 class="dialog-title t-title" id="partner-concept-title">{{ tr.t("conversations-partner-preview") }}</h2>
+      <h3>{{ tr.t("conversations-partner-step1-title") }}</h3>
+      <p class="t-small">{{ tr.t("conversations-partner-step1-body") }}</p>
+      <h3>{{ tr.t("conversations-partner-step2-title") }}</h3>
+      <p class="t-small">{{ tr.t("conversations-partner-step2-body") }}</p>
+      <h3>{{ tr.t("conversations-partner-step3-title") }}</h3>
+      <p class="t-small">{{ tr.t("conversations-partner-step3-body") }}</p>
+      <p class="conv-pin">{{ tr.t("conversations-partner-unavailable") }}</p>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit" class="btn" data-variant="secondary">{{ tr.t("action-close") }}</button>
+      </form>
+    </div>
+  </dialog>
+  {% endif %}
+
+  {% if can_manage_settings %}
+  <dialog class="dialog" id="conv-settings-dialog" aria-labelledby="conv-settings-title">
+    <form class="dialog-form" method="post" action="{{ base }}/settings">
+      <h2 class="dialog-title t-title" id="conv-settings-title">{{ tr.t("conversations-settings-title") }}</h2>
+      <input type="hidden" name="client_id" value="{{ client_id }}">
+      <label class="check"><input class="check-input" type="checkbox" name="group_chat_enabled" value="1"{% if settings.group_chat_enabled %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("conversations-settings-group-chat") }}</span></label>
+      <label class="check"><input class="check-input" type="checkbox" name="notice_discussions_enabled" value="1"{% if settings.notice_discussions_enabled %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("conversations-settings-discussions") }}</span></label>
+      <div class="field">
+        <label class="field-label" for="conv-settings-reason">{{ tr.t("conversations-settings-reason") }}</label>
+        <div class="field-wrap"><input class="field-input" id="conv-settings-reason" name="reason" dir="auto" maxlength="500" required></div>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate>{{ tr.t("action-cancel") }}</button>
+        <button type="submit" class="btn" data-variant="primary">{{ tr.t("action-save") }}</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+</div>
+{% endblock %}

@@ -98,6 +98,8 @@ pub struct Flags {
     pub important: bool,
     pub request_acknowledgement: bool,
     pub pin_until: Option<NaiveDate>,
+    /// Feature 031 FR-001: opt-in audience discussion on general notices; defaults to private-only.
+    pub discussion_enabled: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

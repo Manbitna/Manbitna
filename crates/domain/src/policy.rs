@@ -85,6 +85,13 @@ pub enum Action {
     ViewSuggestionBox,
     /// Read the queue, decide and choose who may send (030 FR-005; resource: School). The director.
     ReviewSuggestions,
+    /// Shared school conversations — group rooms and notice discussions (feature 031 FR-004; resource: School).
+    /// Adults only: students are strictly denied and keep 005 private enquiries.
+    ViewConversations,
+    /// Create a group chat room within organiser remit (031 FR-004; resource: School). Office and teachers.
+    CreateConversationRoom,
+    /// Toggle school opt-in settings for group chat and notice discussions (031 FR-011; resource: School). Office with `manage_roles`.
+    ManageConversationSettings,
     // Family and student homes (resource: Student).
     ViewChild,
     ViewChildCharges,
@@ -575,6 +582,13 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
         (ViewInbox, Resource::School(_)) => Allow,
         (ViewSuggestionBox, Resource::School(_)) => role_only(role != Role::Student),
         (ReviewSuggestions, Resource::School(_)) => role_only(role == Role::Director),
+        (ViewConversations, Resource::School(_)) => role_only(role != Role::Student),
+        (CreateConversationRoom, Resource::School(_)) => {
+            role_only(matches!(role, Role::Director | Role::Administrator | Role::Teacher))
+        }
+        (ManageConversationSettings, Resource::School(_)) => {
+            if role.is_office() { need(Permission::ManageRoles) } else { Deny(DenyReason::RoleNotAllowed) }
+        }
 
         (a, Resource::School(_)) if a.is_admin() => {
             if !role.is_office() {

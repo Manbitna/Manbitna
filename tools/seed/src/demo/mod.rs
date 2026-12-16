@@ -34,6 +34,7 @@ use uuid::Uuid;
 use crate::Result;
 
 pub mod attendance;
+pub mod conversations;
 pub mod families;
 pub mod groups;
 pub mod inbox;
@@ -50,7 +51,7 @@ pub mod progress;
 pub mod suggestions;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 16;
+pub const VERSION: i32 = 17;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -301,6 +302,8 @@ pub struct Rows {
     pub inventory: Vec<inventory::Item>,
     /// Feature 030: the teacher persona's ideas (`suggestions`).
     pub suggestions: Vec<suggestions::Suggestion>,
+    /// Feature 031: school conversations (`conversations`).
+    pub conversations: conversations::Data,
     /// Feature 029: recitations and practice (`progress`).
     pub progress: Vec<progress::Lesson>,
     pub progress_settings: Vec<progress::Setting>,
@@ -368,6 +371,8 @@ pub fn build() -> Rows {
     rows.progress_goals = progress::goals(&rows.progress_report, &mut ids);
     // Feature 030: last, for the same reason.
     rows.suggestions = suggestions::build(&mut ids);
+    // Feature 031: last, so prior deterministic ids stay unchanged.
+    rows.conversations = conversations::build(&mut ids);
     rows
 }
 
@@ -497,6 +502,7 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     tuition::write(tx, r).await?;
     inventory::write(tx, r).await?;
     suggestions::write(tx, r).await?;
+    conversations::write(tx, r).await?;
     progress::write(tx, r).await?;
     write_audit(tx, r).await?;
 

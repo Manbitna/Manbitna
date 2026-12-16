@@ -154,6 +154,12 @@ variable "events_consumer_enabled" {
   default     = false
 }
 
+variable "conversations_live_enabled" {
+  description = "Enable the SchoolLive Durable Object WebSocket wake path (feature 031 FR-009–011). Leave false until the staging capacity and hibernation checks pass."
+  type        = bool
+  default     = false
+}
+
 variable "observability" {
   description = "Workers Observability settings rendered into wrangler.jsonc (logs, invocation logs and traces persisted to the dashboard)."
   type = object({

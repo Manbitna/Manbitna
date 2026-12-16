@@ -37,6 +37,7 @@ pub mod calendar;
 pub mod changes;
 pub mod check_in;
 pub mod code;
+pub mod conversations;
 pub mod family;
 pub mod forms;
 pub mod grants;

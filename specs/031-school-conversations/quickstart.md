@@ -11,6 +11,35 @@ For the sender view open ورشة الخطّ العربي. Answer a question as 
 
 Chromium walkthrough on 2026-12-15 at 1440, 390 and 320 CSS pixels covered separate drafts, private send, public reply and vote, group poll and quote, combining segments, sender answer, closure, private access after closure and the partnership storyboard. No horizontal overflow observed. This single-person simulation shows one incoming private thread. It cannot validate real permissions, moderation enforcement, delivery or remote synchronisation.
 
-## Planned delivery tests
+## Runnable validation
 
-After implementation use two fictional schools, an active teacher, an expiring substitute and a guardian. Use two devices on the same thread. Verify SC-004 under normal load, then repeat with the object evicted, the socket disabled, the last hint dropped and a lost HTTP response after commit. Compare stable IDs and order on both devices. Expire the substitute during hibernation and check the next fetch, queued alert, search and reconnect. Verify another school receives no frames or history. Switch roles and confirm stale pages and drafts clear. Repeat on each client with the second palette and digit style. Record budgets from research.md. These checks are pending implementation.
+```bash
+# 1. Domain & app unit + integration tests (includes live WS & demo mailbox)
+cargo test -p domain conversations
+cargo test -p app --test conversations
+cargo test -p app --test demo_mailbox
+
+# 2. Database access, RLS, tenant isolation, rejoin history floor, demo coverage
+cargo test -p access-tests --test access -- conversations::
+cargo test -p access-tests --test access -- demo_template::
+cargo test -p access-tests --test access -- tenant_isolation::
+
+# 3. Worker Wasm build & wrangler deployment rendering
+cargo check -p worker@0.1.0 --target wasm32-unknown-unknown
+python3 tools/deploy/test-render-wrangler.py
+
+# 4. CSS/JS budgets, Fluent i18n export & Android/iPhone parity
+cargo run -q -p tokens -- build && cargo run -q -p tokens -- verify && cargo run -q -p tokens -- budget && cargo run -q -p tokens -- parity
+./ios/ManbitnaAPI/sync-contracts.sh --check
+
+# 5. Native mobile unit tests
+(cd android && ./gradlew :app:testDebugUnitTest --tests "com.manbitna.app.conversations.*")
+DD=/tmp/mb-dd-031 ./ios/scripts/xcb.sh test
+
+# 6. Web E2E (RTL, draft separation, group chat, polls, live refresh)
+npx playwright test tests/e2e/conversations.spec.ts
+```
+
+## Staging & school review checklist
+
+See [checklists/validation.md](checklists/validation.md) for staging Durable Object hibernation/CPU measurements, physical Android/iPhone device checks, and Arabic-speaking school user review before enabling in production.

@@ -140,6 +140,8 @@ struct FlagsInput {
     important: bool,
     request_acknowledgement: bool,
     pin_until: Option<String>,
+    #[serde(default)]
+    discussion_enabled: bool,
 }
 
 #[derive(Deserialize)]
@@ -198,6 +200,7 @@ impl ContentInput {
                 important: self.flags.important,
                 request_acknowledgement: self.flags.request_acknowledgement,
                 pin_until,
+                discussion_enabled: self.flags.discussion_enabled,
             },
         })
     }
@@ -205,7 +208,8 @@ impl ContentInput {
 
 fn flags_json(flags: &Flags) -> Value {
     json!({ "important": flags.important, "requestAcknowledgement": flags.request_acknowledgement,
-        "pinUntil": flags.pin_until.map(|d| d.to_string()) })
+        "pinUntil": flags.pin_until.map(|d| d.to_string()),
+        "discussionEnabled": flags.discussion_enabled })
 }
 
 fn draft_json(d: &Draft) -> Value {
@@ -537,6 +541,7 @@ async fn notice(
             "canCorrect": !n.archived && n.can_correct,
             "canArchive": !n.archived && office,
             "replyChildren": children, "canReplyToOfficeWithoutChild": staff_reply,
+            "discussionConversationId": n.discussion_conversation_id,
         }),
     ))
 }

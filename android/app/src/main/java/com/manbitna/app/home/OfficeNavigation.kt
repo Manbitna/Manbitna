@@ -55,6 +55,7 @@ internal fun officeDrawer(access: SchoolAccess): List<DrawerSection> {
                 e(SchoolPage.Home, R.string.nav_home, R.drawable.ic_house),
                 e(SchoolPage.Inbox, R.string.inbox_title, R.drawable.ic_inbox),
                 e(SchoolPage.Suggestions, R.string.suggestions_title, R.drawable.ic_inbox),
+                e(SchoolPage.Conversations, R.string.conversations_title, R.drawable.ic_inbox),
             ),
         ),
         DrawerSection(
@@ -120,6 +121,7 @@ internal fun drawerOwner(page: SchoolPage): SchoolPage = when (page) {
     SchoolPage.PupilAttendance, SchoolPage.CallGuardian -> SchoolPage.AbsentPupils
     SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge, SchoolPage.ReversePayment -> SchoolPage.Tuition
     SchoolPage.FamilyThread, SchoolPage.Enquiry -> SchoolPage.Inbox
+    SchoolPage.ConversationDetail -> SchoolPage.Conversations
     else -> page
 }
 
