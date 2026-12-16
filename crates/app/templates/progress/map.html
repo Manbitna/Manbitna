@@ -14,7 +14,6 @@
   {% if repetition %}{% include "progress/_period.html" %}{% endif %}
   <div class="progress-unit">
     <a class="progress-unit-button" href="{{ picker.open_href }}">{% call actions::sym("book-open") %}{% endcall %} <span><span class="visually-hidden">{{ change_label }} · </span><b>{{ unit_label }}</b></span></a>
-    {% if !picker.short_href.is_empty() %}<a class="link" href="{{ picker.short_href }}">{{ short_label }}</a>{% endif %}
   </div>
 </div>
 {{ nav::tabs(tr.t("progress-destinations"), tabs) }}
@@ -172,13 +171,34 @@
 
 {% if picker.open %}
 {% call fb::sheet("unit-picker", change_label.as_str(), tr.t("action-close"), "action", true, picker.close_href) %}
-  <form method="get" action="{{ page_url }}" class="stack">
+  <form method="get" action="{{ page_url }}" class="stack progress-picker" hx-get="{{ page_url }}" hx-vals='{"units":"1"}' hx-trigger="change" hx-target="#unit-example" hx-select="#unit-example" hx-swap="outerHTML">
     <input type="hidden" name="hizb" value="{{ hizb }}">
     <input type="hidden" name="period" value="{{ period_kind }}">
     <input type="hidden" name="on" value="{{ period_on }}">
-    {% call inputs::select("unit", tr.t("progress-unit"), picker.units, picker.unit) %}{% endcall %}
-    {% call inputs::field("size", tr.t("progress-unit-size"), "number", picker.size, tr.t("progress-unit-size-help")) %}{% endcall %}
-    <div class="sheet-actions">{% call actions::button(tr.t("progress-unit-preview"), "primary", "submit") %}{% endcall %}</div>
+    <input type="hidden" name="back" value="{% if repetition %}repetition{% else %}memorization{% endif %}">
+    <p><b>{{ pupil }}</b> · {% if can_set %}{{ tr.t("progress-unit-scope") }}{% else %}{{ tr.t("progress-unit-view-only") }}{% endif %}</p>
+    <fieldset>
+      <legend>{{ tr.t("progress-units-small") }}</legend>
+      <div class="progress-choices">
+        {% for c in picker.units %}{% if loop.index0 < 3 %}{% include "progress/_unit_choice.html" %}{% endif %}{% endfor %}
+      </div>
+    </fieldset>
+    {% if hizb != 60 %}<label class="progress-jump"><input type="checkbox" name="jump" value="1"> {{ tr.t("progress-unit-jump") }}</label>{% endif %}
+    <div class="progress-size">{% call inputs::field("size", tr.t("progress-unit-size"), "number", picker.size, tr.t("progress-unit-size-help")) %}{% endcall %}</div>
+    <fieldset>
+      <legend>{{ tr.t("progress-division") }}</legend>
+      <div class="progress-choices" data-divisions>
+        {% for c in picker.units %}{% if loop.index0 >= 3 %}{% include "progress/_unit_choice.html" %}{% endif %}{% endfor %}
+      </div>
+    </fieldset>
+    <div class="progress-example"><b>{{ tr.t("progress-unit-example") }}</b><output id="unit-example">{{ picker.example }}</output></div>
+    <div class="sheet-actions">
+      {% if can_set %}
+      <button class="btn" data-variant="primary" type="submit" formmethod="post" formaction="{{ apply_unit }}">{{ tr.t("progress-unit-apply") }}</button>
+      {% else %}
+      {% call actions::button(tr.t("progress-unit-preview"), "primary", "submit") %}{% endcall %}
+      {% endif %}
+    </div>
   </form>
 {% endcall %}
 {% else if let Some(s) = sheet %}

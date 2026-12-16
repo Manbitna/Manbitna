@@ -88,7 +88,8 @@ impl Asked {
             Preference { unit, size }
         });
         Asked {
-            hizb: number("hizb").filter(|h| (1..=60).contains(h)),
+            // "Start from the short surahs" is the last hizb.
+            hizb: if query.contains_key("jump") { Some(60) } else { number("hizb").filter(|h| (1..=60).contains(h)) },
             at,
             preview: preview.filter(|p| !same_display(*p, stored)),
             picker: query.contains_key("units"),
@@ -313,7 +314,8 @@ struct Picker {
     units: Vec<Choice>,
     unit: String,
     size: String,
-    short_href: String,
+    /// A unit of the map as the shown setting cuts it.
+    example: String,
 }
 
 struct Preview {
@@ -347,9 +349,11 @@ struct MapPage {
     unit_label: String,
     preview: Option<Preview>,
     picker: Picker,
+    can_set: bool,
+    pupil: String,
+    apply_unit: String,
     /// وحدة التعلّم for those who set it, وحدة العرض for a reader's own preview (FR-017).
     change_label: String,
-    short_label: String,
     page_url: String,
     hizb: u32,
     previous_juz: String,
@@ -668,7 +672,13 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
         units: Unit::ALL.map(|u| Choice::new(u.number().to_string(), tr.t(&format!("progress-unit-choice-{}", u.as_str())))).to_vec(),
         unit: shown.unit.number().to_string(),
         size: shown.size.to_string(),
-        short_href: if shown.unit == Unit::Surah && hizb != 60 { address.to(map, 60, None) } else { String::new() },
+        example: {
+            let u = shown.containing(here);
+            match (unit_title(tr, &fmt, shown.unit, u), super::verses_text(tr, &fmt, u)) {
+                (title, range) if title == range => range,
+                (title, range) => format!("{title} · {range}"),
+            }
+        },
     };
     let legend = match map {
         Map::Memorization => State::ALL.map(|s| memory_mark(tr, s)).into_iter().collect(),
@@ -779,8 +789,10 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
         unit_label: tr.t_args("progress-unit-current", &Args::new().str("unit", unit_name(tr, &fmt, shown))),
         preview,
         picker,
+        can_set,
+        pupil: subject.name.clone(),
+        apply_unit: format!("{base}/unit"),
         change_label: tr.t(if can_set { "progress-unit-change" } else { "progress-view-change" }),
-        short_label: tr.t_args("progress-short-surahs", &Args::new().str("hizb", digits(60))),
         hizb,
         sectors,
         center_title,
@@ -845,7 +857,7 @@ async fn save_unit(
         .await
         .map_err(|e| auth.internal(e))?;
     let back = if form.text("back") == Map::Repetition.path() { Map::Repetition } else { Map::Memorization };
-    let hizb = number("hizb").filter(|h| (1..=60).contains(h)).unwrap_or(1);
+    let hizb = if form.text("jump") == "1" { 60 } else { number("hizb").filter(|h| (1..=60).contains(h)).unwrap_or(1) };
     let to = format!("{}/{}?hizb={hizb}&notice=unit{}", href(&req.actor.school.slug, req.actor.role, student), back.path(), super::kept_period(&form));
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(see_other(&to))

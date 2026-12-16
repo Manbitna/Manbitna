@@ -76,7 +76,7 @@
 .progress-step { display: grid; place-items: center; flex: none; inline-size: var(--mb-control); block-size: var(--mb-control); border: var(--mb-hair) solid var(--mb-line); border-radius: 50%; color: inherit; }
 .progress-leaves .progress-halves { margin-block: var(--mb-space-3) var(--mb-space-2); }
 .progress-subtotal { padding-block: var(--mb-space-1) var(--mb-space-3); color: var(--mb-fg); font-size: var(--mb-small-size); font-weight: 600; }
-.progress-rows { max-block-size: 26rem; overflow: auto; scrollbar-width: thin; border-block: var(--mb-hair) solid var(--mb-line); }
+.progress-rows { border-block: var(--mb-hair) solid var(--mb-line); }
 .progress-rows li + li { border-block-start: var(--mb-hair) solid var(--mb-line); }
 .progress-rows a { display: flex; align-items: center; gap: var(--mb-space-3); min-block-size: var(--mb-control); padding-block: var(--mb-space-1); padding-inline: var(--mb-space-1); color: inherit; text-decoration: none; }
 .progress-rows a:is(:hover, :focus-visible), .progress-rows a[aria-current] { background-color: var(--art-pale); outline-offset: -3px; }
@@ -111,7 +111,6 @@
 
 @media (max-width: 860px) {
   .progress-atlas { grid-template-columns: minmax(0, 1fr); }
-  .progress-rows { max-block-size: none; }
 }
 @media (max-width: 620px) {
   .progress-controls .tabs { flex-basis: 100%; }
@@ -123,3 +122,29 @@
   .progress-footer { margin-inline: calc(-1 * var(--mb-space-3)); padding-inline: var(--mb-space-3); }
 }
 @media (prefers-reduced-motion: no-preference) { .progress-sector .tile { transition: fill var(--mb-dur-fast); } }
+
+/* The unit chooser is a centred dialog of cards, not a side sheet (design/mockups/029). */
+dialog.sheet#unit-picker { position: fixed; inset: 0; margin: auto; inline-size: calc(100% - 2 * var(--mb-space-4)); max-inline-size: 32rem; block-size: max-content; max-block-size: calc(100dvh - 2 * var(--mb-space-4)); border-radius: var(--mb-radius-panel); }
+#unit-picker .sheet-handle { display: none; }
+#unit-picker .sheet-body { flex: 0 1 auto; }
+#unit-picker .sheet-body > .progress-picker { display: flex; flex: none; min-block-size: 0; gap: var(--mb-space-3); }
+.progress-picker > * { flex: none; }
+/* Flush with the foot of the scrolling body, so nothing shows under the button. */
+#unit-picker .sheet-actions { inset-block-end: calc(-1 * var(--mb-space-4)); }
+#unit-picker .sheet-head { padding-block-start: var(--mb-space-3); }
+.progress-picker fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.progress-picker legend { margin-block-end: var(--mb-space-2); font-weight: 700; }
+.progress-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mb-space-2); }
+.progress-choices[data-divisions] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.progress-choice { position: relative; display: grid; cursor: pointer; }
+.progress-choice input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.progress-choice span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--mb-space-2); padding-block: var(--mb-space-3); padding-inline: var(--mb-space-1); border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-control); text-align: center; pointer-events: none; }
+.progress-choice input:checked + span { background-color: var(--mb-main); border-color: var(--mb-main); color: var(--mb-on-main); }
+.progress-choice input:focus-visible + span { outline: var(--mb-focus-width) solid var(--mb-focus); outline-offset: 2px; }
+.progress-jump { display: flex; align-items: center; gap: var(--mb-space-2); min-block-size: var(--mb-control); }
+.progress-picker:not(:has(input[name="unit"]:is([value="0"], [value="1"]):checked)) .progress-jump { display: none; }
+.progress-picker:not(:has(input[name="unit"][value="1"]:checked)) .progress-size { display: none; }
+.progress-example { display: grid; gap: var(--mb-space-1); padding: var(--mb-space-3); background-color: var(--mb-main-tint); border-radius: var(--mb-radius-control); }
+@media (max-width: 420px) {
+  .progress-choices[data-divisions] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
