@@ -276,7 +276,6 @@
   gap: var(--mb-space-2);
 }
 
-.person-email,
 .person-grants,
 .person-hint,
 .people-empty {
@@ -315,8 +314,7 @@
   gap: var(--mb-space-3);
 }
 
-.filter-bar > .search,
-.filter-bar > .filter-grow {
+.filter-bar > .search {
   flex: 2 1 15rem;
   min-inline-size: 0;
 }

@@ -5,10 +5,13 @@
    right to left is the default. The 46 px control height is local (`--office-control`): the shared
    `--mb-control` is the native apps' too. */
 
-.of-page {
+:root {
   --office-radius: 17px;
-  --office-control: 46px;
   --office-gap: 20px;
+}
+
+.of-page {
+  --office-control: 46px;
   display: grid;
   gap: var(--office-gap);
   align-content: start;
@@ -182,6 +185,7 @@
    row stacks its cells with their names (the `data-label` of the cell). */
 .of-scroll {
   overflow: auto;
+  scrollbar-width: auto;
 }
 
 .of-table {
@@ -406,7 +410,7 @@
 }
 
 .of-week th[data-today],th[data-today] .cell-sub{background:var(--mb-main);color:var(--mb-on-main)}
-.of-lesson { display: grid; gap: 2px; padding: 8px; border: var(--mb-hair) solid var(--mb-line); border-radius: 12px; background-color: var(--mb-main-tint); color: var(--mb-main-text); text-align: center; text-decoration: none; }
+.of-lesson { display: grid; padding: 4px; border: var(--mb-hair) solid var(--mb-line); border-radius: 12px; background-color: var(--mb-main-tint); color: var(--mb-main-text); text-align: center; text-decoration: none; }
 .of-lesson[data-many] { color: color-mix(in srgb, var(--mb-late) 85%, var(--mb-fg)); background-color: color-mix(in srgb, var(--mb-second) 26%, var(--mb-surface)); }
 .of-lesson[data-cancelled] { text-decoration: line-through; }
 
@@ -418,10 +422,17 @@
 .of-filter .search{flex:1 1 14rem}
 .of-link-row{display:flex;align-items:center;gap:var(--mb-space-3);text-decoration:none;color:inherit}
 .of-year-head h3 .t-small{margin-inline-start:var(--mb-space-2);color:var(--mb-fg2)}
-.of-week th,.of-week td{padding:8px;text-align:center}
-.of-lesson+.of-lesson{margin-block-start:var(--mb-space-2)}
-.of-week th{white-space:nowrap}
-.of-lesson a{color:inherit;text-decoration:none}
+.of-week{inline-size:100%;border-collapse:collapse}
+.of-week th,.of-week td{padding:4px;text-align:center;border-block-start:var(--mb-hair) solid var(--mb-line)}
+.of-lesson+.of-lesson{margin-block-start:4px}
+.of-lesson bdi{white-space:nowrap}
+.of-week th:first-child{position:sticky;inset-inline-start:0;z-index:1}
+.of-scroll::-webkit-scrollbar{
+display:block;
+block-size:10px}
+::-webkit-scrollbar-thumb{background:var(--mb-line-strong)}
+.of-week th{white-space:nowrap;background:var(--mb-sunken)}
 .of-link-row small,.of-lesson small{display:block;color:var(--mb-fg2)}
 .of-group-side{display:grid;gap:var(--office-gap);align-content:start}
 #roster>p{padding-inline:var(--mb-space-4)}
+.of-lesson a{color:inherit;text-decoration:none}

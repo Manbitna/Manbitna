@@ -4,7 +4,7 @@
    Included once by layouts/app.html, which also places the phone bar #19 after the page. Variable: `shell`. #}
 {% import "components/navigation.html" as nav %}
 {% if let Some(n) = shell.nav %}
-{{ nav::side_nav(n.label, &n.side) }}
+{{ nav::side_nav(n.label, &n.side, n.more_label) }}
 {% if let Some(m) = n.more %}
 <dialog class="sheet more-sheet" id="{{ m.id }}" aria-labelledby="{{ m.id }}-title">
   <div class="sheet-handle" aria-hidden="true"></div>

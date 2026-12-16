@@ -166,14 +166,6 @@
   gap: var(--mb-space-3);
 }
 
-
-
-@media (max-width: 48rem) {
-}
-
-@media (min-width: 48.01rem) {
-}
-
 /* ---- The register as a focused task (012 US2): band, overlapping progress, two sections ---- */
 .register {
   max-inline-size: 52rem;

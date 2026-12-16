@@ -2670,8 +2670,6 @@ font-weight: 400;
 .campus-badge {
 color: var(--mb-fg2);
 }
-@media (max-width: 599px) {
-}
 .preview-issues {
 margin: var(--mb-space-1) 0 0;
 padding: 0;
@@ -3846,10 +3844,12 @@ url("/img/lattice.svg") center / 56px 56px,
 linear-gradient(to right, transparent 18%, var(--mb-fg) 78%);
 mask-composite: intersect;
 }
-.of-page {
+:root {
 --office-radius: 17px;
---office-control: 46px;
 --office-gap: 20px;
+}
+.of-page {
+--office-control: 46px;
 display: grid;
 gap: var(--office-gap);
 align-content: start;
@@ -3996,6 +3996,7 @@ border-radius: var(--mb-radius-control);
 }
 .of-scroll {
 overflow: auto;
+scrollbar-width: auto;
 }
 .of-table {
 inline-size: 100%;
@@ -4173,7 +4174,7 @@ border-block-start: var(--mb-hair) solid var(--mb-line);
 margin: 0;
 }
 .of-week th[data-today],th[data-today] .cell-sub{background:var(--mb-main);color:var(--mb-on-main)}
-.of-lesson { display: grid; gap: 2px; padding: 8px; border: var(--mb-hair) solid var(--mb-line); border-radius: 12px; background-color: var(--mb-main-tint); color: var(--mb-main-text); text-align: center; text-decoration: none; }
+.of-lesson { display: grid; padding: 4px; border: var(--mb-hair) solid var(--mb-line); border-radius: 12px; background-color: var(--mb-main-tint); color: var(--mb-main-text); text-align: center; text-decoration: none; }
 .of-lesson[data-many] { color: color-mix(in srgb, var(--mb-late) 85%, var(--mb-fg)); background-color: color-mix(in srgb, var(--mb-second) 26%, var(--mb-surface)); }
 .of-lesson[data-cancelled] { text-decoration: line-through; }
 .of-links{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--mb-space-3) var(--mb-space-6)}
@@ -4184,25 +4185,20 @@ margin: 0;
 .of-filter .search{flex:1 1 14rem}
 .of-link-row{display:flex;align-items:center;gap:var(--mb-space-3);text-decoration:none;color:inherit}
 .of-year-head h3 .t-small{margin-inline-start:var(--mb-space-2);color:var(--mb-fg2)}
-.of-week th,.of-week td{padding:8px;text-align:center}
-.of-lesson+.of-lesson{margin-block-start:var(--mb-space-2)}
-.of-week th{white-space:nowrap}
-.of-lesson a{color:inherit;text-decoration:none}
+.of-week{inline-size:100%;border-collapse:collapse}
+.of-week th,.of-week td{padding:4px;text-align:center;border-block-start:var(--mb-hair) solid var(--mb-line)}
+.of-lesson+.of-lesson{margin-block-start:4px}
+.of-lesson bdi{white-space:nowrap}
+.of-week th:first-child{position:sticky;inset-inline-start:0;z-index:1}
+.of-scroll::-webkit-scrollbar{
+display:block;
+block-size:10px}
+::-webkit-scrollbar-thumb{background:var(--mb-line-strong)}
+.of-week th{white-space:nowrap;background:var(--mb-sunken)}
 .of-link-row small,.of-lesson small{display:block;color:var(--mb-fg2)}
 .of-group-side{display:grid;gap:var(--office-gap);align-content:start}
 #roster>p{padding-inline:var(--mb-space-4)}
-.sched-item {
-padding: var(--mb-space-4);
-border: var(--mb-hair) solid var(--mb-line);
-border-radius: var(--mb-radius-panel);
-}
-.sched-head {
-display: flex;
-flex-wrap: wrap;
-align-items: baseline;
-justify-content: space-between;
-gap: var(--mb-space-2);
-}
+.of-lesson a{color:inherit;text-decoration:none}
 .sched-rows {
 display: flex;
 flex-direction: column;
@@ -4464,7 +4460,6 @@ padding: 0;
 display: grid;
 gap: var(--mb-space-2);
 }
-.person-email,
 .person-grants,
 .person-hint,
 .people-empty {
@@ -4496,8 +4491,7 @@ flex-wrap: wrap;
 align-items: flex-end;
 gap: var(--mb-space-3);
 }
-.filter-bar > .search,
-.filter-bar > .filter-grow {
+.filter-bar > .search {
 flex: 2 1 15rem;
 min-inline-size: 0;
 }
@@ -4705,10 +4699,6 @@ display: grid;
 grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
 gap: var(--mb-space-3);
 }
-@media (max-width: 48rem) {
-}
-@media (min-width: 48.01rem) {
-}
 .register {
 max-inline-size: 52rem;
 margin-inline: auto;
@@ -4862,9 +4852,6 @@ min-block-size: var(--mb-target);
 cursor: pointer;
 color: var(--mb-main-text);
 padding-block: var(--mb-space-2);
-}
-.wg-wrap ~ .tt-days {
-display: none;
 }
 .wg-week-nav,
 .wg-day-picker {
@@ -5249,19 +5236,12 @@ flex-wrap: wrap;
 align-items: center;
 gap: var(--mb-space-2);
 }
-.tt-days {
-display: flex;
-flex-direction: column;
-gap: var(--mb-space-3);
-}
 .tt-warnings {
 margin: 0;
 padding-inline-start: var(--mb-space-5);
 }
 .tt-form {
 padding: var(--mb-space-4);
-}
-@media (max-width: 599px) {
 }
 dialog.sheet[open]:not(:modal),
 dialog.sheet:not([open]):target {

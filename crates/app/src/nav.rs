@@ -197,6 +197,12 @@ pub struct MoreSheet {
 pub struct NavGroup {
     pub label: String,
     pub items: Vec<NavItem>,
+    /// The office rail folds its directories and settings behind "المزيد" so it fits a 900 px window
+    /// (027 FR-002): set on the first and the last folded group.
+    pub fold_start: bool,
+    pub fold_end: bool,
+    /// On the first folded group: a folded entry is the current page, so the fold is open.
+    pub fold_open: bool,
 }
 
 /// What the layout renders: the side navigation's sections, the bar's list and the sheet behind
@@ -205,6 +211,8 @@ pub struct NavGroup {
 pub struct NavView {
     /// Accessible name of both navigations.
     pub label: String,
+    /// The word on the rail's fold.
+    pub more_label: String,
     /// The side navigation: every entry, grouped by section in order (FR-015).
     pub side: Vec<NavGroup>,
     /// The phone bar: all entries when there are at most [`BAR_MAX`], else the first four then "المزيد".
@@ -238,10 +246,20 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
     let mut last: Option<Option<Section>> = None;
     for (e, item) in list.iter().zip(&flat) {
         if last != Some(e.section) {
-            side.push(NavGroup { label: e.section.map(|s| tr.t(s.label_key())).unwrap_or_default(), items: Vec::new() });
+            side.push(NavGroup { label: e.section.map(|s| tr.t(s.label_key())).unwrap_or_default(), items: Vec::new(), ..NavGroup::default() });
             last = Some(e.section);
         }
         side.last_mut().expect("pushed above").items.push(item.clone());
+    }
+    if list.iter().any(|e| e.section == Some(Section::Office)) {
+        let folded = |e: &&Entry| matches!(e.section, Some(Community | Admin));
+        let count = list.iter().filter(folded).filter_map(|e| e.section.map(|s| s.label_key())).collect::<std::collections::HashSet<_>>().len();
+        if count > 0 {
+            let first = side.len() - count;
+            side[first].fold_start = true;
+            side[first].fold_open = list.iter().filter(folded).any(|e| e.current);
+            side.last_mut().expect("counted above").fold_end = true;
+        }
     }
     // The bar's labels must never be cut (FR-017): long ones take their short word there.
     let side_items: Vec<NavItem> = list
@@ -280,6 +298,7 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
     };
     Some(NavView {
         label: tr.t("nav-label"),
+        more_label: tr.t("nav-more"),
         side,
         bar,
         more,

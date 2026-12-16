@@ -76,10 +76,6 @@
   padding-block: var(--mb-space-2);
 }
 
-.wg-wrap ~ .tt-days {
-  display: none;
-}
-
 .wg-week-nav,
 .wg-day-picker {
   display: flex;
@@ -547,11 +543,6 @@ a.wg-primary:focus-visible {
   gap: var(--mb-space-2);
 }
 
-.tt-days {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mb-space-3);
-}
 
 
 
@@ -567,9 +558,6 @@ a.wg-primary:focus-visible {
 }
 
 
-@media (max-width: 599px) {
-
-}
 
 /* Without JavaScript the sheet that holds the slot form opens through its :target, as the call sheet does;
    a sheet the server rendered open (a refused form, a slot to change) sits at the bottom of the screen. */
