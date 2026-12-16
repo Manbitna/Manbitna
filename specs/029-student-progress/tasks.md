@@ -16,7 +16,7 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 ## Slice 2 · Maps and learning units (US8, US7)
 
 - [x] T030 Generate `crates/domain/src/progress/warsh.rs` from the walkthrough tables with a script in `tools/`; invariant tests (FR-006, research).
-- [ ] T031 Domain: seven unit partitions, verse groups, display grouping, passage state; tests for gap-free coverage 1–6214 (FR-017–FR-019, FR-006).
+- [x] T031 Domain: seven unit partitions, verse groups, display grouping, passage state; tests for gap-free coverage 1–6214 (FR-017–FR-019, FR-006).
 - [ ] T032 Migration `0076_progress_preferences.sql`, `SetLearningUnit` action, data layer, audit, demo data, access tests (FR-017, FR-025).
 - [ ] T033 Web: memorization and repetition maps as server-side SVG with juz and hizb selection, passage dialog, next incomplete passage, unit picker with worked example, guardian preview, licence page; check Worker bundle size (FR-014–FR-018, SC-005, SC-008).
 

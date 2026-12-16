@@ -3,7 +3,10 @@
 //! A passage is a half-open interval `[from, to)` of positions; a position is
 //! `verse number × 1000 + offset`, verses numbered 1 to 6214 (data-model.md).
 
+mod units;
 pub mod warsh;
+
+pub use units::*;
 
 use chrono::NaiveDate;
 
@@ -58,7 +61,9 @@ pub fn verses(surah: u32, first: u32, last: u32) -> Option<Interval> {
 
 /// The page that is exactly this passage.
 pub fn as_page(passage: Interval) -> Option<u32> {
-    (1..=PAGES).find(|n| page(*n) == Some(passage))
+    let i = warsh::PAGE_STARTS.binary_search(&u16::try_from(passage.from / SCALE).ok()?).ok()?;
+    let n = u32::try_from(i + 1).ok()?;
+    (page(n) == Some(passage)).then_some(n)
 }
 
 /// One end of a passage.
