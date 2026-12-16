@@ -61,7 +61,7 @@ impl Periods {
                         .iter()
                         .map(|t| {
                             let args = Args::new().str("label", t.label.clone()).str("year", year(t.academic_year_id));
-                            (tr.t_args("progress-period-term", &args), Range { from: t.starts_on, to: t.ends_on })
+                            (tr.t_args("progress-term-of-year", &args), Range { from: t.starts_on, to: t.ends_on })
                         })
                         .collect()
                 } else {
