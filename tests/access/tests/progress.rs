@@ -423,3 +423,37 @@ async fn goals_are_append_only_audited_and_kept_in_their_school() {
         assert_eq!(sqlstate(&error).as_deref(), Some("42501"), "{statement}");
     }
 }
+
+/// 029 SC-010: the learning, report and homework journeys work in the second school, and the first
+/// school sees none of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_second_school_has_the_same_journeys_of_its_own() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut app = db.app().await;
+    let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let today = nour.actor.school.today;
+    let (_, pupils) = progress::group_roster(&nour.tx, gid::NOUR_FIRST, today).await.unwrap().unwrap();
+    let pupil = pupils[0].student_id;
+
+    // Slice 1: a recitation with its repetitions.
+    let id = new_id();
+    let mut recited = lesson(&nour, 562);
+    recited.target = 10;
+    progress::record(&nour, id, pupil, &recited).await.unwrap();
+    progress::practise(&nour, new_id(), pupil, id, 5, today, None).await.unwrap();
+    // Slices 3 and 4: the deduction, an exercise and a hand-in, read back together.
+    progress::set_deduction(&nour, new_id(), 4).await.unwrap();
+    let exercise = new_id();
+    progress::create(&nour, exercise, gid::NOUR_FIRST, "تمرين", "اللغة", today).await.unwrap();
+    assert!(progress::hand_in(&nour, new_id(), gid::NOUR_FIRST, exercise, pupil, None).await.unwrap());
+    let records = progress::results_of(&nour.tx, &[pupil], today, today + chrono::Duration::days(1)).await.unwrap();
+    assert_eq!((records.lessons.len(), records.lessons[0].1.done, records.deduction), (1, 5, 4));
+    assert!(records.homework.len() == 1 && records.homework[0].received);
+    nour.commit().await.unwrap();
+
+    let mut app = db.app().await;
+    let sidr = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let records = progress::results_of(&sidr.tx, &[pupil], today, today + chrono::Duration::days(1)).await.unwrap();
+    assert_eq!((records.lessons.len(), records.homework.len(), records.deduction), (0, 0, 1));
+    assert!(progress::exercises(&sidr.tx, gid::NOUR_FIRST).await.unwrap().is_empty());
+}
