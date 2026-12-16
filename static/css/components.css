@@ -4164,6 +4164,8 @@ gap: var(--mb-space-3);
 }
 .of-reg-list > * {
 border-block-start: var(--mb-hair) solid var(--mb-line);
+padding-inline: var(--mb-space-6);
+border-block-end: 0;
 }
 .of-back {
 margin: 0;
