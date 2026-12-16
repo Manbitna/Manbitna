@@ -98,7 +98,7 @@
     {% for u in units %}
     <li><a href="{{ u.href }}"{% if u.selected %} aria-current="true"{% endif %}>
       <span class="progress-folio" dir="ltr" aria-hidden="true">{{ u.badge }}</span>
-      <span class="progress-text">{% if u.range.is_empty() %}<b>{{ u.title }}</b>{% else %}<span class="visually-hidden">{{ u.title }}</span><b>{{ u.range }}</b>{% endif %}</span>
+      <span class="progress-text">{% if u.range.is_empty() %}<b>{{ u.title }}</b>{% else if u.division.is_empty() %}<span class="visually-hidden">{{ u.title }}</span><b>{{ u.range }}</b>{% else %}<b>{{ u.division }}</b> <span class="t-small">{{ u.range }}</span>{% endif %}</span>
       <span class="progress-word" data-state="{{ u.mark.state }}">{% if let Some(m) = u.meter %}<span class="visually-hidden">{{ u.mark.label }}</span><bdi>{{ u.detail }}</bdi><progress max="{{ m.1 }}" value="{{ m.0 }}"></progress>{% else %}{{ u.mark.label }}{% endif %}</span>
       {% call actions::sym("chevron-right", "sm") %}{% endcall %}
     </a></li>

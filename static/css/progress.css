@@ -83,6 +83,7 @@
 .progress-folio { position: relative; isolation: isolate; display: grid; place-items: center; flex: none; inline-size: 2.1rem; block-size: 2.1rem; font-size: var(--mb-caption-size); font-weight: 700; }
 .progress-folio::before, .progress-folio::after { content: ""; position: absolute; inset: 3px; border: 1px solid var(--art-folio); border-radius: 6px; z-index: -2; }
 .progress-folio::after { rotate: 45deg; background-color: var(--art-folio-fill); z-index: -1; }
+.progress-rows .progress-text:has(.t-small) { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--mb-space-2); }
 .progress-rows .progress-text { flex: 1; color: var(--mb-fg); line-height: 1.5; overflow-wrap: anywhere; }
 .progress-rows .progress-word { display: grid; justify-items: center; flex: none; max-inline-size: 40%; margin: 0; font-size: var(--mb-caption-size); text-align: center; }
 .progress-rows [data-state="revision"] { color: color-mix(in srgb, var(--mb-late), var(--mb-fg) 30%); }

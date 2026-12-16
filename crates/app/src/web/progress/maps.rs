@@ -253,6 +253,8 @@ struct Unitrow {
     href: String,
     /// The number in the folio badge.
     badge: String,
+    /// "الثمن ١" before the verses, for the divisions of a hizb.
+    division: String,
     title: String,
     range: String,
     detail: String,
@@ -537,7 +539,18 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
                 _ => String::new(),
             };
             let title = unit_title(tr, &fmt, shown.unit, *u);
-            let badge = digits(badge_of(shown.unit, *u));
+            let parts = match shown.unit {
+                Unit::Eighth => Some(8),
+                Unit::Quarter => Some(4),
+                Unit::Half => Some(2),
+                _ => None,
+            };
+            let badge = match parts {
+                Some(of) => format!("{}/{}", digits(badge_of(shown.unit, *u)), digits(of)),
+                None => digits(badge_of(shown.unit, *u)),
+            };
+            // The hizb is already named by the switch above the rows.
+            let division = parts.and_then(|_| title.split(" · ").next()).unwrap_or_default().to_owned();
             let meter = match map {
                 Map::Repetition if !es.is_empty() => {
                     let t = totals_of(es);
@@ -550,6 +563,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
             Unitrow {
                 href: address.to(map, hizb, Some(u.from)),
                 badge,
+                division,
                 meter,
                 range,
                 title,
