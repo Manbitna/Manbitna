@@ -118,6 +118,21 @@ pub fn window(
     Some((starts_at - Duration::minutes(i64::from(lead_minutes)), closes))
 }
 
+/// Whether a register takes card scans at `now`: from `lead_minutes` before the session starts to its end,
+/// or in a daily register to the later of the end and the cutoff (020 FR-005). The one definition for
+/// scoped and entrance scans (027 research R6).
+pub fn scan_open(
+    day_scope: bool,
+    starts_at: DateTime<Utc>,
+    ends_at: DateTime<Utc>,
+    due_at: DateTime<Utc>,
+    lead_minutes: u8,
+    now: DateTime<Utc>,
+) -> bool {
+    let end = if day_scope { due_at.max(ends_at) } else { ends_at };
+    window(starts_at, end, lead_minutes, None, false).is_some_and(|(opens, closes)| opens <= now && now < closes)
+}
+
 /// The end of the offline grace: the end of the session's school day, in the school's time (FR-010).
 pub fn grace_ends_at(session_date: NaiveDate, timezone: Tz) -> Option<DateTime<Utc>> {
     Some(local_instant(session_date.checked_add_days(Days::new(1))?, NaiveTime::MIN, timezone))
@@ -144,6 +159,15 @@ pub enum Outcome {
     /// The teacher has already marked the student (or cleared the mark): the scan writes nothing.
     AlreadyTaken,
     Accepted,
+    // Entrance outcomes (027 research R7).
+    /// A valid card, but no register this operator may scan it into now.
+    NoSession,
+    /// Several eligible registers: the operator confirms one. Nothing is written.
+    Choose,
+    /// The confirmed register is no longer eligible. Nothing is written.
+    StaleChoice,
+    /// The staff member has no entrance authority now (no teaching, no active `card_scanning` grant).
+    NotAuthorised,
 }
 
 impl Outcome {
@@ -158,6 +182,10 @@ impl Outcome {
             Self::AlreadyRecorded => "already_recorded",
             Self::AlreadyTaken => "already_taken",
             Self::Accepted => "accepted",
+            Self::NoSession => "no_session",
+            Self::Choose => "choose",
+            Self::StaleChoice => "stale_choice",
+            Self::NotAuthorised => "not_authorised",
         }
     }
 }
@@ -198,4 +226,251 @@ pub fn check_time(
         return Err(Outcome::Expired);
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Entrance resolution (027 FR-015, FR-019, FR-020; research R7, R8)
+
+/// Who is scanning, as far as authority goes. A student or guardian never gets here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Operator {
+    /// Director or administrator: every register of the school.
+    pub office: bool,
+    /// A teacher-role membership: the registers they currently teach (teacher of record or cover).
+    pub teacher: bool,
+    /// An active `card_scanning` grant: every register, and nothing else of the roster.
+    pub grant: bool,
+}
+
+impl Operator {
+    /// Whether the operator may scan at the entrance at all. A teacher always may: what they reach is
+    /// limited to their own registers, so a teacher outside the pupil's groups gets `no_session`.
+    pub fn authorised(self) -> bool {
+        self.office || self.teacher || self.grant
+    }
+
+    fn reaches(self, taught: bool) -> bool {
+        self.office || self.grant || (self.teacher && taught)
+    }
+
+    /// Whether the pupil's name may be shown on a choice among `chosen` registers (FR-016): office
+    /// operators always, a teacher only when every choice is a register they teach.
+    pub fn sees_name(self, candidates: &[Candidate], chosen: &[usize]) -> bool {
+        self.office || (self.teacher && chosen.iter().all(|&i| candidates[i].taught))
+    }
+}
+
+/// A scheduled register of the pupil today, as the resolver query found it (one per register identity;
+/// in a daily register the anchor session).
+#[derive(Clone, Copy, Debug)]
+pub struct Candidate {
+    pub session_id: Uuid,
+    pub starts_at: DateTime<Utc>,
+    pub ends_at: DateTime<Utc>,
+    pub due_at: DateTime<Utc>,
+    pub day_scope: bool,
+    pub cancelled: bool,
+    pub submitted: bool,
+    /// The operator is the session's teacher of record or effective cover.
+    pub taught: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Resolution {
+    /// Exactly one register to scan into (the choice, or the only one).
+    Target(usize),
+    /// Two or more eligible registers and no choice yet.
+    Choose(Vec<usize>),
+    /// A choice was sent but it is not eligible any more, and other registers are.
+    StaleChoice(Vec<usize>),
+    /// No eligible register, but the operator may know of a cancelled or submitted one today.
+    Closed,
+    NoSession,
+}
+
+/// Applies the decision table of 027 FR-020 to the candidates. Registers the operator cannot reach are
+/// ignored entirely (never named, never counted). Eligible means not cancelled, not submitted and inside
+/// the scan window; already-marked registers stay eligible so a repeat cannot mark a second class.
+pub fn resolve(
+    operator: Operator,
+    candidates: &[Candidate],
+    chosen: Option<Uuid>,
+    lead_minutes: u8,
+    now: DateTime<Utc>,
+) -> Resolution {
+    let reachable = |c: &Candidate| operator.reaches(c.taught);
+    let eligible: Vec<usize> = candidates
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| {
+            reachable(c)
+                && !c.cancelled
+                && !c.submitted
+                && scan_open(c.day_scope, c.starts_at, c.ends_at, c.due_at, lead_minutes, now)
+        })
+        .map(|(i, _)| i)
+        .collect();
+    if let Some(id) = chosen {
+        if let Some(&i) = eligible.iter().find(|&&i| candidates[i].session_id == id) {
+            return Resolution::Target(i);
+        }
+        if !eligible.is_empty() {
+            return Resolution::StaleChoice(eligible);
+        }
+    } else {
+        match eligible.as_slice() {
+            [only] => return Resolution::Target(*only),
+            [_, _, ..] => return Resolution::Choose(eligible),
+            [] => {}
+        }
+    }
+    if candidates.iter().any(|c| reachable(c) && (c.cancelled || c.submitted)) {
+        Resolution::Closed
+    } else {
+        Resolution::NoSession
+    }
+}
+
+#[cfg(test)]
+mod entrance_tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    fn at(h: u32, m: u32) -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2026, 12, 15, h, m, 0).unwrap()
+    }
+
+    fn cand(n: u128, from: (u32, u32), to: (u32, u32)) -> Candidate {
+        Candidate {
+            session_id: Uuid::from_u128(n),
+            starts_at: at(from.0, from.1),
+            ends_at: at(to.0, to.1),
+            due_at: at(to.0, to.1) + Duration::minutes(30),
+            day_scope: false,
+            cancelled: false,
+            submitted: false,
+            taught: false,
+        }
+    }
+
+    const OFFICE: Operator = Operator { office: true, teacher: false, grant: false };
+    const GRANT: Operator = Operator { office: false, teacher: false, grant: true };
+    const TEACHER: Operator = Operator { office: false, teacher: true, grant: false };
+    const NOBODY: Operator = Operator { office: false, teacher: false, grant: false };
+
+    #[test]
+    fn one_eligible_register_resolves_by_itself() {
+        let c = [cand(1, (14, 0), (16, 0))];
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(14, 5)), Resolution::Target(0));
+    }
+
+    #[test]
+    fn several_eligible_registers_wait_for_a_choice_and_a_choice_picks_only_its_own() {
+        let c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 30), (16, 0))];
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(14, 40)), Resolution::Choose(vec![0, 1]));
+        assert_eq!(resolve(OFFICE, &c, Some(Uuid::from_u128(2)), 10, at(14, 40)), Resolution::Target(1));
+    }
+
+    #[test]
+    fn the_lead_minutes_open_the_window_early_and_the_end_closes_it() {
+        let c = [cand(1, (14, 0), (16, 0))];
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(13, 50)), Resolution::Target(0));
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(13, 49)), Resolution::NoSession);
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(16, 0)), Resolution::NoSession);
+    }
+
+    #[test]
+    fn a_daily_register_stays_open_to_the_cutoff() {
+        let mut c = [cand(1, (14, 0), (16, 0))];
+        c[0].day_scope = true;
+        c[0].due_at = at(18, 0);
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(17, 59)), Resolution::Target(0));
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(18, 0)), Resolution::NoSession);
+    }
+
+    #[test]
+    fn a_stale_choice_is_never_redirected() {
+        let mut c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 0), (16, 0))];
+        c[1].submitted = true;
+        // The chosen register closed while the other is still open: refresh, do not mark the other.
+        assert_eq!(resolve(OFFICE, &c, Some(Uuid::from_u128(2)), 10, at(14, 5)), Resolution::StaleChoice(vec![0]));
+        // Nothing else is open: the closure is explained.
+        c[0].cancelled = true;
+        assert_eq!(resolve(OFFICE, &c, Some(Uuid::from_u128(2)), 10, at(14, 5)), Resolution::Closed);
+        // A session the pupil never had is no choice at all.
+        assert_eq!(resolve(OFFICE, &c, Some(Uuid::from_u128(9)), 10, at(14, 5)), Resolution::Closed);
+    }
+
+    #[test]
+    fn cancelled_and_submitted_registers_answer_closed_and_the_rest_no_session() {
+        let mut c = [cand(1, (14, 0), (16, 0))];
+        c[0].cancelled = true;
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(14, 5)), Resolution::Closed);
+        c[0].cancelled = false;
+        c[0].submitted = true;
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(14, 5)), Resolution::Closed);
+        assert_eq!(resolve(OFFICE, &[], None, 10, at(14, 5)), Resolution::NoSession);
+        // Not yet open is not a closed register.
+        let later = [cand(1, (18, 0), (19, 30))];
+        assert_eq!(resolve(OFFICE, &later, None, 10, at(14, 5)), Resolution::NoSession);
+    }
+
+    #[test]
+    fn a_submitted_register_does_not_hide_an_open_one() {
+        let mut c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 0), (16, 0))];
+        c[0].submitted = true;
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(14, 5)), Resolution::Target(1));
+    }
+
+    #[test]
+    fn a_teacher_reaches_only_the_registers_they_teach_and_learns_nothing_of_the_others() {
+        let mut c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 0), (16, 0))];
+        c[1].taught = true;
+        assert_eq!(resolve(TEACHER, &c, None, 10, at(14, 5)), Resolution::Target(1));
+        // A cancelled register of someone else's is not even `closed`.
+        c[1].taught = false;
+        c[0].cancelled = true;
+        assert_eq!(resolve(TEACHER, &c, None, 10, at(14, 5)), Resolution::NoSession);
+        // Choosing one they do not teach is not a stale choice but nothing.
+        assert_eq!(resolve(TEACHER, &c, Some(Uuid::from_u128(2)), 10, at(14, 5)), Resolution::NoSession);
+    }
+
+    #[test]
+    fn a_grant_reaches_every_register() {
+        let c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 0), (16, 0))];
+        assert_eq!(resolve(GRANT, &c, None, 10, at(14, 5)), Resolution::Choose(vec![0, 1]));
+    }
+
+    #[test]
+    fn only_office_or_an_all_taught_teacher_choice_shows_the_name() {
+        let mut c = [cand(1, (14, 0), (16, 0)), cand(2, (14, 0), (16, 0))];
+        assert!(OFFICE.sees_name(&c, &[0, 1]));
+        assert!(!GRANT.sees_name(&c, &[0, 1]));
+        assert!(!TEACHER.sees_name(&c, &[0, 1]));
+        c[0].taught = true;
+        c[1].taught = true;
+        assert!(TEACHER.sees_name(&c, &[0, 1]));
+        assert!(!Operator { teacher: false, ..TEACHER }.sees_name(&c, &[0, 1]));
+    }
+
+    #[test]
+    fn an_operator_with_nothing_is_not_authorised() {
+        assert!(!NOBODY.authorised());
+        for op in [OFFICE, GRANT, TEACHER] {
+            assert!(op.authorised());
+        }
+    }
+
+    #[test]
+    fn outcomes_have_distinct_texts() {
+        let all = [
+            Outcome::Disabled, Outcome::Invalid, Outcome::Closed, Outcome::Expired, Outcome::NotInCharge,
+            Outcome::NotOnRoster, Outcome::AlreadyRecorded, Outcome::AlreadyTaken, Outcome::Accepted,
+            Outcome::NoSession, Outcome::Choose, Outcome::StaleChoice, Outcome::NotAuthorised,
+        ];
+        let mut texts: Vec<_> = all.iter().map(|o| o.as_str()).collect();
+        texts.sort_unstable();
+        texts.dedup();
+        assert_eq!(texts.len(), all.len());
+    }
 }

@@ -51,7 +51,7 @@ test('the office sees last week\'s cover on the group week and on the substitute
   await page.goto(`${group}/timetable`);
   await page.getByTestId('week-prev').click();
   await page.goto(`${page.url()}&day=2`);
-  const covered = page.locator('.wg-col[data-weekday="2"] [data-testid=session-row]').filter({ has: page.locator('.wg-mark', { hasText: 'تعويض' }) });
+  const covered = page.locator('td[data-weekday="2"] div[data-testid=session-row]').filter({ has: page.locator('.wg-mark', { hasText: 'تعويض' }) });
   await expect(covered).toHaveCount(1);
   const label = await page.getByTestId('week-label').innerText();
 

@@ -1,0 +1,440 @@
+/* Office redesign (feature 027, screens.md "Shared layout", design/mockups/027-office-redesign): white
+   panels of 17 px radius 20 px apart on the paper canvas, section titles in the heading face, hairline
+   rows, 46 px controls, an amber strip for what needs attention. Colours are 009 tokens, mixed where the
+   mockup uses a tint, so every school keeps its own palette (constitution VI). Logical properties, so
+   right to left is the default. The 46 px control height is local (`--office-control`): the shared
+   `--mb-control` is the native apps' too. */
+
+:root {
+  --office-radius: 17px;
+  --office-gap: 20px;
+}
+
+.of-page {
+  --office-control: 46px;
+  display: grid;
+  gap: var(--office-gap);
+  align-content: start;
+}
+
+.of-stack {
+  display: grid;
+  gap: var(--office-gap);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.of-panel {
+  min-inline-size: 0;
+  overflow: hidden;
+  background-color: var(--mb-surface);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--office-radius);
+  box-shadow: var(--mb-shadow-card);
+}
+
+.of-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  min-block-size: 78px;
+  padding: var(--mb-space-4) var(--mb-space-6);
+}
+
+.of-title {
+  margin: 0;
+  font-family: var(--mb-font-heading);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.of-pad {
+  padding: var(--mb-space-5) var(--mb-space-6);
+  margin: 0;
+}
+
+.of-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  margin: 0;
+  padding: var(--mb-space-4) 22px;
+  background-color: color-mix(in srgb, var(--mb-main) 7%, var(--mb-surface));
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+  color: var(--mb-main-text);
+}
+
+/* The two columns of the home: today's sessions, then the quick tasks and the fees. */
+.of-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(295px, 1fr);
+  gap: var(--office-gap);
+  align-items: start;
+}
+
+@media (max-width: 1190px) {
+  .of-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The amber strip: what needs a person now, with the one action; or the quiet line when nothing does. */
+.of-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-4);
+  padding: 18px 23px;
+  color: color-mix(in srgb, var(--mb-late) 85%, var(--mb-fg));
+  background-color: color-mix(in srgb, var(--mb-second) 26%, var(--mb-surface));
+  border: var(--mb-hair) solid color-mix(in srgb, var(--mb-second) 70%, var(--mb-surface));
+  border-radius: 15px;
+}
+
+.of-strip[data-tone="ok"] {
+  color: var(--mb-main-text);
+  background-color: color-mix(in srgb, var(--mb-main) 7%, var(--mb-surface));
+  border-color: color-mix(in srgb, var(--mb-main) 22%, var(--mb-surface));
+}
+
+.of-strip-main {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-4);
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+}
+
+.of-strip-main h2,
+.of-strip-main p {
+  margin: 0;
+}
+
+.of-strip-main h2 {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.of-tile {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 46px;
+  block-size: 46px;
+  border-radius: 13px;
+  color: var(--mb-main-text);
+  background-color: color-mix(in srgb, var(--mb-main-text) 16%, var(--mb-surface));
+}
+
+.of-strip:not([data-tone="ok"]) .of-tile {
+  color: var(--mb-late);
+  background-color: color-mix(in srgb, var(--mb-late) 18%, var(--mb-surface));
+}
+
+/* A row of the quick tasks: a tile, a bold title with a muted line under it, and a chevron. */
+.of-short {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-block-size: 78px;
+  padding: var(--mb-space-4) 21px;
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+  color: inherit;
+  text-decoration: none;
+}
+
+.of-short-text {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.of-short-text b {
+  color: var(--mb-main-text);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.of-short-text small {
+  color: var(--mb-fg2);
+  font-size: 16px;
+}
+
+.of-short > svg:last-child {
+  margin-inline-start: auto;
+  color: var(--mb-main-text);
+}
+
+.of-more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--office-control);
+  padding-inline: var(--mb-space-3);
+  color: var(--mb-main-text);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--mb-radius-control);
+}
+
+/* The table of the panels: a shaded head, 67 px rows, hairlines. On a phone the head goes and each
+   row stacks its cells with their names (the `data-label` of the cell). */
+.of-scroll {
+  overflow: auto;
+  scrollbar-width: auto;
+}
+
+.of-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.of-table th,
+.of-table td {
+  padding: 12px 20px;
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.of-table th {
+  background-color: var(--mb-sunken);
+  color: var(--mb-fg2);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.of-table td {
+  block-size: 67px;
+}
+
+.of-table .of-open {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+
+.of-table td > a.of-link {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  color: var(--mb-main-text);
+}
+
+.of-table .of-group {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.of-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+/* The row a person came back to (the `#row-…` of the return link) is easy to find again. */
+.of-table tr:target {
+  background-color: var(--mb-main-tint);
+  outline: var(--mb-focus-width) solid var(--mb-main);
+  outline-offset: -2px;
+}
+
+@media (max-width: 740px) {
+  .of-table thead {
+    display: none;
+  }
+
+  .of-table,
+  .of-table tbody {
+    display: block;
+  }
+
+  .of-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 15px;
+    padding: 13px;
+    border-block-start: var(--mb-hair) solid var(--mb-line);
+  }
+
+  .of-table td {
+    block-size: auto;
+    padding: 0;
+    border: 0;
+    inline-size: auto;
+  }
+
+  .of-table td:first-child {
+    inline-size: 100%;
+    font-weight: 600;
+  }
+
+  .of-table td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--mb-fg2);
+    font-size: 15px;
+  }
+
+  .of-table .of-open {
+    inline-size: auto;
+  }
+}
+
+/* A control of the office pages is 46 px high. */
+.of-page .btn,
+.of-page .field-input,
+.of-page .search,
+.of-page .search input,
+.of-page select.field-input {
+  min-block-size: var(--office-control);
+}
+
+/* Tabs of the daily-operations pages, kept as quiet tabs under the header (they reach pages the
+   rail does not list). */
+.of-page .tabs {
+  margin: 0;
+}
+
+/* Range chips of the late registers: today, this week, a chosen period. */
+.office-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.office-range a[aria-current="true"] {
+  background-color: var(--mb-main-tint);
+  color: var(--mb-main-text);
+  border-color: var(--mb-main);
+  font-weight: 600;
+}
+
+.office-range-custom {
+  flex: 1 1 100%;
+}
+
+/* The review dialog of a reminder: who gets it and what it says. */
+.office-review dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.office-review blockquote {
+  margin: 0;
+  padding: var(--mb-space-3) var(--mb-space-4);
+  border-inline-start: 4px solid var(--mb-main);
+  background-color: var(--mb-bg);
+  border-radius: var(--mb-radius-control);
+}
+
+/* The search form is one wrapping row: from, to, the text field, the button (the mockup's `.filters`). */
+.of-page .date-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.of-page .filter-bar > .date {
+  flex: 2 1 22rem;
+}
+
+.of-page .filter-bar > .search {
+  flex: 2 1 14rem;
+}
+
+.of-filter-help {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--mb-fg2);
+}
+
+/* The base field caps its width; in this row the two dates share the line and fill it. */
+.of-page .date-fields > .field {
+  flex: 1 1 11rem;
+  max-inline-size: none;
+}
+
+/* Text links in the tables are touch targets too (44 px, no wider than their text). */
+.of-open .td-actions {
+  flex-wrap: nowrap;
+  gap: var(--mb-space-6);
+}
+
+.of-table .of-link,
+.of-open .td-actions > a,
+.of-launch > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+}
+
+/* The session page: its facts, the roster actions and the review list. */
+.of-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--mb-space-4);
+  margin: 0;
+  padding: var(--mb-space-4) var(--mb-space-6);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.of-facts dt {
+  color: var(--mb-fg2);
+}
+
+.of-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.of-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-3);
+}
+
+.of-reg-list > * {
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+  padding-inline: var(--mb-space-6);
+}
+
+.of-back {
+  margin: 0;
+}
+
+.of-week th[data-today],th[data-today] .cell-sub{background:var(--mb-main);color:var(--mb-on-main)}
+.of-lesson { display: grid; padding: 4px; border: var(--mb-hair) solid var(--mb-line); border-radius: 12px; background-color: var(--mb-main-tint); color: var(--mb-main-text); text-align: center; text-decoration: none; }
+.of-lesson[data-many] { color: color-mix(in srgb, var(--mb-late) 85%, var(--mb-fg)); background-color: color-mix(in srgb, var(--mb-second) 26%, var(--mb-surface)); }
+.of-lesson[data-cancelled] { text-decoration: line-through; }
+
+.of-links{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--mb-space-3) var(--mb-space-6)}
+.of-message{white-space:pre-wrap;margin:0;padding:var(--mb-space-3);background:var(--mb-main-tint);border-radius:var(--mb-radius-control)}
+.of-group-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(16rem,22rem);gap:var(--office-gap);align-items:start}
+@media (max-width:60rem){.of-group-page{grid-template-columns:minmax(0,1fr)}}
+.of-filter{display:flex;flex-wrap:wrap;align-items:end;gap:var(--mb-space-3);padding:0 var(--mb-space-4) var(--mb-space-4)}
+.of-filter .search{flex:1 1 14rem}
+.of-link-row{display:flex;align-items:center;gap:var(--mb-space-3);text-decoration:none;color:inherit}
+.of-year-head h3 .t-small{margin-inline-start:var(--mb-space-2);color:var(--mb-fg2)}
+.of-week{inline-size:100%;border-collapse:collapse}
+.of-week th,.of-week td{padding:4px;text-align:center;border-block-start:var(--mb-hair) solid var(--mb-line)}
+.of-lesson+.of-lesson{margin-block-start:4px}
+.of-lesson bdi{white-space:nowrap}
+.of-week th:first-child{position:sticky;inset-inline-start:0;z-index:1}
+.of-scroll::-webkit-scrollbar{
+display:block;
+block-size:10px}
+::-webkit-scrollbar-thumb{background:var(--mb-line-strong)}
+.of-week th{white-space:nowrap;background:var(--mb-sunken)}
+.of-link-row small,.of-lesson small{display:block;color:var(--mb-fg2)}
+.of-group-side{display:grid;gap:var(--office-gap);align-content:start}
+#roster>p{padding-inline:var(--mb-space-4)}
+.of-lesson a{color:inherit;text-decoration:none}
+a.of-lesson:hover,.of-lesson:has(a:hover){border-color:var(--mb-main)}

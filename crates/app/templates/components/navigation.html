@@ -95,9 +95,10 @@
 
 {# Side navigation #20 (012 FR-014, FR-015): from 600 px, inside the shell's rail. `groups` is a list
    of nav::NavGroup: the unsectioned entries (empty label) then one run per labelled section. #}
-{% macro side_nav(label, groups) %}
+{% macro side_nav(label, groups, more_label="") %}
 <nav class="side-nav" aria-label="{{ label }}">
   {% for g in groups %}
+  {% if g.fold_start %}<details{% if g.fold_open %} open{% endif %}><summary class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="#i-ellipsis"/></svg><span class="side-label">{{ more_label }}</span></summary>{% endif %}
   {% if !g.label.is_empty() %}<p class="side-h">{{ g.label }}</p>{% endif %}
   <ul class="side-items">
     {% for i in g.items %}
@@ -106,6 +107,7 @@
     </a></li>
     {% endfor %}
   </ul>
+  {% if g.fold_end %}</details>{% endif %}
   {% endfor %}
 </nav>
 {% endmacro %}

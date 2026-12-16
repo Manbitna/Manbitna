@@ -185,22 +185,24 @@ struct RegisterPage {
     marked_hint: String,
     empty_text: String,
     group_href: String,
+    /// 027: the class scanner of this register, empty unless the caller may scan it now.
+    scan_href: String,
     digits: String,
 }
 
 /// The progress card of a register (data-model.md `RegisterView.progress`; FR-028).
-struct Progress {
-    marked: String,
-    of_total: String,
-    rest: String,
-    rest_template: String,
-    done_text: String,
-    cells: Vec<String>,
-    counts: Vec<crate::ui::Stat>,
-    unmarked: usize,
-    unmarked_text: String,
-    marked_count: usize,
-    foot_info: String,
+pub(crate) struct Progress {
+    pub(crate) marked: String,
+    pub(crate) of_total: String,
+    pub(crate) rest: String,
+    pub(crate) rest_template: String,
+    pub(crate) done_text: String,
+    pub(crate) cells: Vec<String>,
+    pub(crate) counts: Vec<crate::ui::Stat>,
+    pub(crate) unmarked: usize,
+    pub(crate) unmarked_text: String,
+    pub(crate) marked_count: usize,
+    pub(crate) foot_info: String,
 }
 
 /// The place of a mark in the register's order: unmarked, absent, late, excused, present (FR-028).
@@ -215,7 +217,7 @@ fn mark_rank(mark: Option<&str>) -> u8 {
 }
 
 /// The roster in the register's order, stable within each mark.
-fn ordered<T>(mut rows: Vec<T>, mark: impl Fn(&T) -> Option<&str>) -> Vec<T> {
+pub(crate) fn ordered<T>(mut rows: Vec<T>, mark: impl Fn(&T) -> Option<&str>) -> Vec<T> {
     rows.sort_by_key(|r| mark_rank(mark(r)));
     rows
 }
@@ -223,10 +225,16 @@ fn ordered<T>(mut rows: Vec<T>, mark: impl Fn(&T) -> Option<&str>) -> Vec<T> {
 /// The progress card: counts per state and one cell per pupil, present first then absent, late,
 /// excused and unmarked (as the bar of the reference). `rest_template` keeps `{n}` for register.js.
 fn progress(roster: &[PupilRow], words: &crate::ui::AttendanceWords, fmt: &SchoolFormat, tr: Translator) -> Progress {
-    let count = |k: &str| roster.iter().filter(|p| p.mark == k).count();
+    let marks: Vec<&str> = roster.iter().map(|p| p.mark.as_str()).collect();
+    progress_of(&marks, words, fmt, tr)
+}
+
+/// The same card from the marks alone (the office register shares it).
+pub(crate) fn progress_of(marks: &[&str], words: &crate::ui::AttendanceWords, fmt: &SchoolFormat, tr: Translator) -> Progress {
+    let count = |k: &str| marks.iter().filter(|m| **m == k).count();
     let kinds = ["present", "absent", "late", "excused"];
     let marked: usize = kinds.iter().map(|k| count(k)).sum();
-    let total = roster.len();
+    let total = marks.len();
     let rest = total - marked;
     let n = |v: usize| fmt.digits(&v.to_string());
     let mut cells: Vec<String> = kinds.iter().flat_map(|k| std::iter::repeat_n(k.to_string(), count(k))).collect();
@@ -328,6 +336,15 @@ async fn list_mine(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// The register page of this caller's role, with the page it was opened from kept (027 FR-007).
+pub(crate) fn register_path(auth: &Auth, actor: &db::context::Actor, session_id: Uuid, query: &str) -> String {
+    let base = school_path(&actor.school.slug, format_args!("/{}/sessions/{session_id}/register{query}", actor.role.as_str()));
+    match auth.return_to(&actor.school.slug) {
+        Some(r) => crate::page::with_return(&base, &r.href),
+        None => base,
+    }
+}
+
 async fn render_register_page(
     req: &db::context::Request<'_>,
     auth: &Auth,
@@ -340,6 +357,12 @@ async fn render_register_page(
     status: StatusCode,
     headers: &HeaderMap,
 ) -> Result<Response, Problem> {
+    if req.actor.role.is_office() {
+        return crate::web::office::attendance::registers::render_register_page(
+            req, auth, view, notice, problem, undo_ids, correction, corrected_id, status, headers, false,
+        )
+        .await;
+    }
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let words = attendance_words(&tr, &view.labels);
@@ -421,6 +444,7 @@ async fn render_register_page(
         marked_hint: tr.t("register-marked-hint"),
         empty_text: tr.t("register-empty-roster"),
         group_href: school_path(slug, "/teacher/groups"),
+        scan_href: if view.can_scan_cards { crate::web::office::scan::session_href(&req.actor, sid) } else { String::new() },
         digits: req.actor.school.digit_system.clone(),
     };
     let response = render(status, &page, headers)?;
@@ -492,6 +516,8 @@ pub(crate) async fn submit_nojs(
         }
     }
     let do_submit = form.get("submit").is_some_and(|v| !v.is_empty());
+    // 027 FR-012: "review and send" saves the marks as a draft and opens the review; only "confirm" submits.
+    let to_review = form.get("review").is_some_and(|v| !v.is_empty());
     let batch = SyncBatchInput {
         session_id,
         batch_id: uuid_v7((config.now_ms)()),
@@ -505,11 +531,12 @@ pub(crate) async fn submit_nojs(
         now,
     };
 
-    let slug = req.actor.school.slug.clone();
     match registers::sync_batch(&req, &batch).await {
         Ok(_) => {
+            let tail = if to_review { "?review=1" } else { "?notice=register-submitted-toast" };
+            let to = register_path(&auth, &req.actor, session_id, tail);
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(private_no_store(see_other(&school_path(&slug, format_args!("/teacher/sessions/{session_id}/register?notice=register-submitted-toast")))))
+            Ok(private_no_store(see_other(&to)))
         }
         Err(Refusal::RosterIncomplete { missing, roster }) => {
             let tr = crate::page::translator_for_actor(&req.actor);
@@ -572,7 +599,7 @@ async fn mark_remaining_nojs(
         });
     }
     let undo: String = to_mark.iter().map(Uuid::to_string).collect::<Vec<_>>().join(",");
-    let school_slug = req.actor.school.slug.clone();
+    let to = register_path(&auth, &req.actor, session_id, &format!("?undo={undo}"));
     if !ops.is_empty() {
         let batch = SyncBatchInput {
             session_id,
@@ -587,7 +614,7 @@ async fn mark_remaining_nojs(
             .map_err(|r| map_register_refusal(r, &auth))?;
         req.commit().await.map_err(|e| auth.internal(e))?;
     }
-    Ok(private_no_store(see_other(&school_path(&school_slug, format_args!("/teacher/sessions/{session_id}/register?undo={undo}")))))
+    Ok(private_no_store(see_other(&to)))
 }
 
 async fn clear_nojs(
@@ -614,7 +641,7 @@ async fn clear_nojs(
             marked_at: now,
         })
         .collect();
-    let slug = req.actor.school.slug.clone();
+    let to = register_path(&auth, &req.actor, session_id, "");
     if !ops.is_empty() {
         let batch = SyncBatchInput {
             session_id,
@@ -629,7 +656,7 @@ async fn clear_nojs(
             .map_err(|r| map_register_refusal(r, &auth))?;
         req.commit().await.map_err(|e| auth.internal(e))?;
     }
-    Ok(private_no_store(see_other(&school_path(&slug, format_args!("/teacher/sessions/{session_id}/register")))))
+    Ok(private_no_store(see_other(&to)))
 }
 
 /// The island uses the API batch format and adds the school-formatted receipt text.
@@ -801,11 +828,6 @@ async fn corrections(
         reason: reason.chars().take(280).collect(),
         replacement: replacement.into(),
     };
-    if req.actor.role.is_office() {
-        return crate::web::office::attendance::registers::render_register_page(
-            &req, &auth, &view, None, Some(correction), String::new(), status, &headers,
-        ).await;
-    }
     render_register_page(&req, &auth, &view, None, None, String::new(), Some(correction), String::new(), status, &headers).await
 }
 

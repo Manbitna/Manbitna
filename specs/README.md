@@ -35,6 +35,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 024 | [School profile photos](024-profile-photos/spec.md) | Optional student, teacher and staff photos on profiles, creation and invitation forms, and student attendance cards | 001–003, 009, 010, 017, 018, 020 | 0 |
 | 025 | [Interactive search](025-interactive-search/spec.md) | Automatically update school search results and action pickers as users type | 001–024 | 0 |
 | 026 | [Manbitna MCP server (director role)](026-mcp-server/spec.md) | Remote hosted MCP server with director web-app parity, authenticated via revocable per-membership personal access tokens | 001–006, 010, 012–014, 018–021, 025 | 0 |
+| 027 | [Office redesign and student card attendance](027-office-redesign/spec.md) | In progress (web office pages first: shell, Home, Today, late registers, search, session page) · Arabic office screens, dated session attendance and entrance or class scanning on web, Android and iPhone | 001–006, 009–015, 017–020, 024, 025 | 0 |
 
 **023 status (2026-12-12).** Implemented school-specific desktop installation for the existing
 web app, with an invitation note, first-home setup and sidebar retry. Android and iPhone

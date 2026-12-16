@@ -163,20 +163,7 @@ pub fn week_grid_with_holidays(
                 .filter(|v| v.date == date)
                 .map(|v| {
                     let r = row(v, tr, fmt, "");
-                    let mut marks = Vec::new();
-                    if v.status == "cancelled" {
-                        marks.push(SessionMark::Cancelled);
-                    }
-                    for mark in v.marks() {
-                        marks.push(match mark {
-                            Mark::Room { .. } => SessionMark::RoomChanged,
-                            Mark::Time { .. } => SessionMark::TimeChanged,
-                            Mark::Teacher { .. } => SessionMark::Substitute,
-                        });
-                    }
-                    if v.cover {
-                        marks.push(SessionMark::Cover);
-                    }
+                    let mut marks = session_marks(v);
                     let CellLinks { primary, subjects, overlap } = links(v);
                     if overlap {
                         marks.push(SessionMark::Overlap);
@@ -249,6 +236,15 @@ pub struct Row {
     /// Where the office changes this session; empty off the office pages.
     pub change_href: String,
     pub editable: bool,
+    /// The office pages' own links (027 FR-007): the dated session page and the group's week, each
+    /// carrying the page it is on as its return. Empty elsewhere.
+    pub open_href: String,
+    pub group_href: String,
+    /// The register's state chip (kind and word); empty for a cancelled or register-less session.
+    pub register_kind: &'static str,
+    pub register_label: String,
+    /// A second chip when the register is overdue.
+    pub register_overdue: String,
 }
 
 /// A day of a week view.
@@ -337,7 +333,93 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
         needs: needs_word(tr, &view.needs_teacher),
         change_href: change_href.to_string(),
         editable: view.editable,
+        ..Row::default()
     }
+}
+
+/// What changed about one session: cancelled, moved, another teacher, cover.
+pub(crate) fn session_marks(v: &SessionView) -> Vec<SessionMark> {
+    let mut marks = Vec::new();
+    if v.status == "cancelled" {
+        marks.push(SessionMark::Cancelled);
+    }
+    for mark in v.marks() {
+        marks.push(match mark {
+            Mark::Room { .. } => SessionMark::RoomChanged,
+            Mark::Time { .. } => SessionMark::TimeChanged,
+            Mark::Teacher { .. } => SessionMark::Substitute,
+        });
+    }
+    if v.cover {
+        marks.push(SessionMark::Cover);
+    }
+    marks
+}
+
+/// The register of a session as the office rows show it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RegisterInfo {
+    pub state: domain::attendance::RegisterState,
+    pub overdue: bool,
+}
+
+/// The registers of a date range, found from a session: by the anchor session of the register, or by
+/// group and date for a daily register shared by several lessons (FR-010).
+#[derive(Clone, Debug, Default)]
+pub struct RegisterIndex {
+    by_session: std::collections::HashMap<Uuid, RegisterInfo>,
+    by_day: std::collections::HashMap<(Uuid, NaiveDate), RegisterInfo>,
+}
+
+impl RegisterIndex {
+    pub fn new(states: &[db::registers::DayRegisterState]) -> Self {
+        let mut index = Self::default();
+        for s in states {
+            let info = RegisterInfo { state: s.state, overdue: s.overdue };
+            index.by_session.insert(s.session_id, info);
+            if s.scope == domain::attendance::Scope::Day {
+                index.by_day.insert((s.group_id, s.date), info);
+            }
+        }
+        index
+    }
+
+    pub fn of(&self, view: &SessionView) -> Option<RegisterInfo> {
+        self.by_session.get(&view.id).or_else(|| self.by_day.get(&(view.group_id, view.date))).copied()
+    }
+}
+
+/// One session of an office page (Today, the search): the plain row plus its register state and the
+/// links to its dated page and its group's week, each with `here` (the page's own address, query
+/// included) as the return. `root` is `/s/{slug}/{role}`; `now_local` is the school's clock, which
+/// tells a lesson still to come from a register nobody has opened.
+pub fn office_row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, root: &str, here: &str, register: Option<RegisterInfo>, now_local: chrono::NaiveDateTime) -> Row {
+    use domain::attendance::RegisterState;
+    let mut row = row(view, tr, fmt, &format!("{root}/office/sessions/{}/change", view.id));
+    row.open_href = crate::page::with_return(&format!("{root}/sessions/{}/register", view.id), here);
+    row.group_href = crate::page::with_return(&format!("{root}/office/groups/{}/timetable?week={}", view.group_id, view.date), here);
+    if view.status == "cancelled" {
+        return row;
+    }
+    let started = view.date.and_time(view.start) <= now_local;
+    match register {
+        Some(RegisterInfo { state: RegisterState::Untouched, overdue }) if !started && !overdue => {
+            (row.register_kind, row.register_label) = ("neutral", tr.t("office-register-upcoming"));
+        }
+        Some(RegisterInfo { state, overdue }) => {
+            row.register_kind = match state {
+                RegisterState::Submitted => "present",
+                RegisterState::InProgress => "late",
+                RegisterState::Untouched => "unmarked",
+            };
+            row.register_label = tr.t(state.message_key());
+            if overdue {
+                row.register_overdue = tr.t("outstanding-overdue");
+            }
+        }
+        None => {}
+    }
+    row
 }
 
 /// The days of `[from, to)` that have something to show (a session or a holiday), in date order, each with
@@ -404,6 +486,32 @@ pub fn session_json(v: &SessionView) -> serde_json::Value {
         // The teacher of record is the substitute when it comes from cover (004 T073); 019 shows it as cover.
         "cover": v.teacher_id.filter(|_| v.cover).map(|id| json!({ "staff_id": id, "name": v.teacher_name })),
     })
+}
+
+/// Overdue registers of the office (027 FR-003): the one count Home, Today and the late registers
+/// page agree on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Overdue {
+    /// Expected, unsubmitted registers strictly past their deadline in the window.
+    pub count: i64,
+    /// Of those, the ones whose teacher already got a reminder (FR-004).
+    pub reminded: i64,
+}
+
+/// The window the office counts overdue registers in: the six days before `date` and `date` itself,
+/// as the half-open range the register queries take (research R10).
+pub fn overdue_window(date: NaiveDate) -> (NaiveDate, NaiveDate) {
+    (date - chrono::Duration::days(db::registers::OVERDUE_LOOKBACK_DAYS), date + chrono::Duration::days(1))
+}
+
+/// `schedule::overdue_registers(date, now)` of 027 T008: reads the count through the same SQL
+/// definition (`db::registers::overdue_clause`) the office home's one statement embeds. Grace, daily
+/// cutoff and the exclusion of cancelled and withdrawn sessions live in `app.expected_registers`; the
+/// access suite `overdue_registers` covers them against a database.
+pub async fn overdue_registers(tx: &impl db::tokio_postgres::GenericClient, date: NaiveDate, now: chrono::DateTime<chrono::Utc>) -> db::Result<Overdue> {
+    let (from, to) = overdue_window(date);
+    let page = db::registers::overdue(tx, from, to, None, None, now, 1, 0).await?;
+    Ok(Overdue { count: page.overdue_total, reminded: page.reminded_total })
 }
 
 /// What the role homes show of the schedule (T115): one read per role.
@@ -655,6 +763,32 @@ mod tests {
         assert_eq!(entries.len(), 1, "the office calendar keeps the cancelled dated session selectable");
         assert_eq!(entries[0].href, "/session");
         assert!(entries[0].cancelled);
+    }
+
+    #[test]
+    fn an_office_row_opens_its_dated_session_and_returns_to_its_page() {
+        let (tr, fmt) = setup();
+        let v = view();
+        let here = "/s/sidr/director/office/today";
+        let now = v.date.and_time(v.start) - chrono::Duration::hours(1);
+        let upcoming = office_row(&v, tr, &fmt, "/s/sidr/director", here, Some(RegisterInfo { state: domain::attendance::RegisterState::Untouched, overdue: false }), now);
+        assert!(upcoming.open_href.starts_with(&format!("/s/sidr/director/sessions/{}/register?ret=%2Fs%2Fsidr%2Fdirector%2Foffice%2Ftoday", v.id)), "{}", upcoming.open_href);
+        assert_eq!(upcoming.register_label, tr.t("office-register-upcoming"), "a lesson to come is not an untouched register");
+        let late = office_row(&v, tr, &fmt, "/s/sidr/director", here, Some(RegisterInfo { state: domain::attendance::RegisterState::Untouched, overdue: true }), now);
+        assert_eq!((late.register_kind, late.register_overdue.as_str()), ("unmarked", tr.t("outstanding-overdue").as_str()));
+        let mut cancelled = v.clone();
+        cancelled.status = "cancelled".into();
+        let c = office_row(&cancelled, tr, &fmt, "/s/sidr/director", here, None, now);
+        assert!(c.register_label.is_empty() && !c.open_href.is_empty(), "a cancelled lesson still opens its page, with no register chip");
+    }
+
+    #[test]
+    fn the_overdue_window_is_the_six_days_before_and_the_day() {
+        let day = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        assert_eq!(overdue_window(day), (NaiveDate::from_ymd_opt(2026, 12, 9).unwrap(), NaiveDate::from_ymd_opt(2026, 12, 16).unwrap()));
+        let clause = db::registers::overdue_clause("$2");
+        assert!(clause.contains("e.due_at < $2") && !clause.contains("<="), "strictly past the deadline: {clause}");
+        assert!(clause.contains("<> 'submitted'"));
     }
 
     #[test]

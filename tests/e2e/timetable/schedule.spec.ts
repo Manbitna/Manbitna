@@ -91,12 +91,14 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     // --- the director's today: the groups in time order, one session needs a teacher and links to its dialog
     await director.goto(`/s/sidr/director/office/today?date=${tuesday}`);
     await expectRtl(director);
-    await expect(director.getByTestId('today-group').first()).toBeVisible();
-    const times = await director.locator('[data-testid=today-group]').evaluateAll((groups) => groups.map((g) => g.querySelector('.tt-time')?.textContent ?? ''));
-    expect(times.length, 'the groups of the day').toBeGreaterThanOrEqual(3);
+    // 027: one table of the day's sessions, in time order (it replaced the per-group blocks).
+    const rows = director.getByTestId('today-groups').getByTestId('session-row');
+    await expect(rows.first()).toBeVisible();
+    const times = await rows.locator('.tt-time').evaluateAll((cells) => cells.map((c) => c.textContent ?? ''));
+    expect(times.length, 'the sessions of the day').toBeGreaterThanOrEqual(3);
     expect([...times].sort(), 'in time order').toEqual(times);
-    const needs = director.getByTestId('needs-teacher-list');
-    await expect(needs.getByTestId('session-row')).toHaveCount(1);
+    const needs = rows.filter({ has: director.getByTestId('needs-teacher') });
+    await expect(needs).toHaveCount(1);
     await expect(needs).toContainText('الثالثة أ');
     await expect(needs.getByTestId('needs-teacher')).toContainText('بلا معلّم');
     await needs.getByTestId('session-change-link').click();
@@ -114,6 +116,6 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     await draftChange(director, 'تغيير المعلّم', { teacher_id: AMINA }, 'عادت المعلّمة');
     await publishAll(director);
     await director.goto(`/s/sidr/director/office/today?date=${tuesday}`);
-    await expect(director.getByTestId('needs-teacher-list').getByTestId('session-row')).toHaveCount(0);
+    await expect(director.getByTestId('today-groups').getByTestId('needs-teacher')).toHaveCount(0);
   });
 });

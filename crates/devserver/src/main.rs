@@ -173,6 +173,15 @@ fn demo_mode() -> Result<bool, String> {
     }
 }
 
+/// Files served from `static/` carry no version in their URL: without this a browser keeps the old
+/// stylesheet after an update. The Worker's static assets already answer this way.
+async fn revalidate_static(mut res: axum::response::Response) -> axum::response::Response {
+    if res.headers().contains_key("last-modified") {
+        res.headers_mut().insert("cache-control", axum::http::HeaderValue::from_static("no-cache"));
+    }
+    res
+}
+
 /// The address to listen on: `MANBITNA_BIND` (a host, or host:port), else the loopback.
 fn listen_address(port: &str) -> String {
     match std::env::var("MANBITNA_BIND").ok().filter(|v| !v.trim().is_empty()) {
@@ -756,6 +765,7 @@ async fn serve(root: &Path) -> Result<(), String> {
     let static_files = ServeDir::new(root.join("static")).call_fallback_on_method_not_allowed(true).fallback(router.clone());
     let mut router = router
         .fallback_service(static_files)
+        .layer(axum::middleware::map_response(revalidate_static))
         .layer(axum::Extension(services))
         .layer(axum::Extension(asset_links))
         .layer(axum::Extension(apple_app_ids))

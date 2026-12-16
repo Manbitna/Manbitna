@@ -6,17 +6,22 @@
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
 {% if let Some(message) = error %}<p role="alert">{{ message }}</p>{% endif %}
 {% if let Some(p) = summary %}
-<section class="stack" aria-labelledby="inbox-preview-title" data-testid="inbox-preview">
-  <h2 class="t-heading" id="inbox-preview-title">{{ tr.t("inbox-preview") }}</h2>
-  <p><bdi>{{ p.school }}</bdi> · {{ p.count }}</p>
-  {% if !p.classes.is_empty() %}
-  <ul>{% for label in p.classes %}<li><bdi>{{ label }}</bdi></li>{% endfor %}</ul>
-  {% endif %}
-  <form method="post" action="{{ action }}/publish" class="form-body" data-inbox-publish>
+<section class="of-panel of-pad stack" aria-labelledby="inbox-preview-title" data-testid="inbox-preview">
+  <h2 class="t-heading" id="inbox-preview-title">{{ tr.t("inbox-review-title") }}</h2>
+  <h3 class="t-title" data-testid="inbox-preview-title" dir="auto">{{ p.title }}</h3>
+  <dl class="of-facts">
+    <div><dt>{{ tr.t("inbox-audience") }}</dt><dd><bdi>{{ p.audience }}</bdi></dd></div>
+    <div><dt>{{ tr.t("inbox-school") }}</dt><dd><bdi>{{ p.school }}</bdi></dd></div>
+  </dl>
+  <p class="t-body-strong" data-testid="inbox-preview-count">{{ p.count }}</p>
+  {% if !p.classes.is_empty() %}<ul>{% for label in p.classes %}<li><bdi>{{ label }}</bdi></li>{% endfor %}</ul>{% endif %}
+  <p class="of-message" dir="auto" data-testid="inbox-preview-body">{{ p.body }}</p>
+  <form method="post" action="{{ action }}/publish" class="form-body of-actions" data-inbox-publish>
     <input type="hidden" name="command" value="{{ publish_key }}">
     <input type="hidden" name="revision" value="{{ p.revision }}">
     <input type="hidden" name="digest" value="{{ p.digest }}">
     <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-publish") }}</button>
+    <a class="btn" data-variant="secondary" href="{{ action }}" data-testid="inbox-edit-notice">{{ tr.t("inbox-edit-notice") }}</a>
   </form>
 </section>
 {% endif %}
@@ -27,7 +32,8 @@
   <input type="hidden" name="revision" value="{{ draft.revision }}">
   <div class="field">
     <label class="field-label" for="inbox-body">{{ tr.t("inbox-body") }}</label>
-    <div class="field-wrap"><textarea class="field-input" id="inbox-body" name="body" dir="auto" rows="6">{{ draft.content.body }}</textarea></div>
+    <div class="field-wrap"><textarea class="field-input" id="inbox-body" name="body" dir="auto" rows="6" aria-describedby="inbox-title-hint">{{ draft.content.body }}</textarea></div>
+    <p class="t-small" id="inbox-title-hint">{{ tr.t("inbox-title-hint") }}</p>
   </div>
   <div class="field" data-inbox-mode-fallback>
     <label class="field-label" for="inbox-mode">{{ tr.t("inbox-audience") }}</label>

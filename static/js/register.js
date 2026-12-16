@@ -25,7 +25,7 @@
   const banner = root.querySelector('[data-register-banner]');
   const KINDS = ['present', 'absent', 'late', 'excused'];
   const pendingWrites = new Map();
-  let submitIntent;
+  let submitIntent, reviewHref;
   let revision = Number(d.revision || 0);
   let timer;
   let sending, again, retry, ended;
@@ -160,7 +160,6 @@
     if (!writes.length && !intent) return;
     await queue(({ marks, batches }) => {
       for (const mark of writes) marks[mark.student_id] = mark;
-      // The marks outlive a rejected batch.
       if (['roster_incomplete', 'batch_id_reused', 'validation_failed'].includes(batches.marks?.problem?.code)) delete batches.marks;
       if (intent && !batches.marks?.body.submit) batches.submit = intent;
     });
@@ -280,7 +279,6 @@
     const pending = Object.values(marks).filter(isPending);
     const ops = pending.slice(0, 200).map(({ op_id, student_id, mark, marked_at }) => ({ op_id, student_id, mark, marked_at }));
     if (!ops.length && !intent) return null;
-    // Keep the submit intent until all its marks fit.
     const submit = pending.length <= 200 && intent?.submit;
     const sealed = batch('marks', { batch_id: uuid(), base_revision: revision, ops, ...(submit && { submit }) });
     if (submit) delete batches.submit;
@@ -373,7 +371,6 @@
         return await refuse(b, data);
       }
     } catch {}
-    // No usable receipt: retry the same sealed body.
     if (ended) return false;
     b.problem = undefined;
     b.attempts = retry ? 1 : b.attempts + 1;
@@ -403,7 +400,8 @@
       }
       for (;;) {
         const b = await queue(sealOrRead);
-        if (!b || !await send(b)) break;
+        if (!b) { if (reviewHref) location.assign(reviewHref); break; }
+        if (!await send(b)) break;
       }
     } catch {
       markStorageFailure();
@@ -439,6 +437,8 @@
         }
         root.querySelector('[data-undo-remaining]').hidden = !bulk.length;
         refresh();
+      } else if (e.submitter?.matches('[data-review]')) {
+        reviewHref = e.submitter.dataset.reviewHref;
       } else {
         submitIntent = { kind: 'submit', created_at: Date.now(), submit: {
           submitted_at: new Date().toISOString(), student_ids: [...rows.keys()],

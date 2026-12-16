@@ -48,7 +48,7 @@ export async function withOneOffRegister(
   browser: Browser,
   page: Page,
   baseURL: string,
-  start: '00:05' | '00:20' | '00:35',
+  start: '00:05' | '00:20' | '00:35' | '00:50' | '01:05' | '01:20' | '01:35',
   run: (fixture: OneOffRegister) => Promise<void>,
 ): Promise<void> {
   await withLock(portOf(baseURL), 'nour-settings', async () => {
@@ -70,7 +70,7 @@ export async function withOneOffRegister(
         group_id: '01930000-0000-7000-8000-0000000c0031',
         teacher_id: '01930000-0000-7000-8000-0000000b0031',
         session_date: day, start_time: start,
-        end_time: { '00:05': '00:15', '00:20': '00:30', '00:35': '00:45' }[start],
+        end_time: { '00:05': '00:15', '00:20': '00:30', '00:35': '00:45', '00:50': '01:00', '01:05': '01:15', '01:20': '01:30', '01:35': '01:45' }[start],
       },
     });
     expect(draft.status(), await draft.text()).toBe(201);

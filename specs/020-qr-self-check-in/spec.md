@@ -50,6 +50,8 @@ pupil opens the card, and that no other role or school context can open it.
 
 ## Functional requirements
 
+> **Extended by [027](../027-office-redesign/spec.md).** FR-001 (who may scan: delegated staff holding the `card_scanning` grant, and an entrance mode that resolves the register automatically), FR-005 (roster check: an entrance scan resolves the pupil's eligible register instead of a selected one) and FR-017 (scanning also ships on the web with a camera) are extended by 027 FR-014–FR-023. The rest of this specification is unchanged.
+
 - **FR-001** The camera action belongs to the selected, writable register. The current teacher of
   record, director or administrator can scan. Access is checked again when the scan is recorded.
 - **FR-002** A reusable code identifies one student in one school. It carries no readable name,
@@ -114,3 +116,5 @@ without accounts participate. Physical card handling and replacement remain with
 ## Follow-up scope
 
 Feature 024 supplies private student portraits for the printed cards.
+
+> **Extended by 027** (delegated staff with a `card_scanning` grant, automatic register resolution at the entrance, web cameras): FR-001, FR-005 and FR-017 above still govern the scoped scan; the entrance mode is specified in `specs/027-office-redesign`.

@@ -136,6 +136,7 @@ permission-tuition = التعامل مع الرسوم الدراسية
 permission-salary-visibility = الاطّلاع على الرواتب
 permission-contact-visibility = الاطّلاع على أرقام الهواتف
 permission-cover-announcements = نشر إعلانات التغطية
+permission-card-scanning = مسح بطاقات الطلاب عند المدخل
 permission-contact-visibility-hint = أرقام هواتف أولياء الأمور والموظفين.
 permission-salary-visibility-hint = لا تُمنح تلقائيًا لأي دور، حتى المدير.
 
@@ -1813,7 +1814,7 @@ sessions-title = الحصص
 sessions-week-view = الجدول الأسبوعي للحصص
 sessions-list-view = قائمة الحصص
 sessions-filter = التصفية
-sessions-filter-apply = عرض
+sessions-filter-apply = عرض الحصص
 sessions-field-from = من
 sessions-field-to-help = آخر يوم معروض، بحدّ أقصى 31 يومًا.
 sessions-field-group = المجموعة
@@ -1824,7 +1825,7 @@ sessions-all-groups = كل المجموعات
 sessions-all-teachers = كل المعلّمين
 sessions-all-rooms = كل الغرف
 sessions-all-statuses = كل الحالات
-today-title = اليوم
+today-title = حصص اليوم
 today-groups = المجموعات التي تجتمع اليوم
 today-groups-count = عدد المجموعات التي تجتمع اليوم: { $count }.
 today-needs-teacher = تحتاج إلى معلّم
@@ -2237,7 +2238,7 @@ register-corrected-flag = عُدِّل
 register-history-title = سجل التصحيحات
 register-history-empty = لا توجد تصحيحات على هذا السجل.
 register-stale-unsent = توجد علامات غير مرسلة منذ أكثر من ٧٢ ساعة. أرسلها الآن أو احذفها يدويًا.
-outstanding-title = السجلات الناقصة
+outstanding-title = سجلات الحضور المتأخرة
 outstanding-empty = أُرسلت جميع السجلات المتوقعة.
 outstanding-overdue = متأخر
 outstanding-remind = تذكير
@@ -2306,7 +2307,7 @@ records-cover-end-absence_withdrawn = انتهى بسحب الغياب
 records-cover-end-absence_amended = انتهى بتعديل الغياب
 
 # Feature 005
-inbox-title = صندوق رسائل المدرسة
+inbox-title = رسائل المدرسة
 inbox-office = إدارة المدرسة
 inbox-received = الوارد
 inbox-sent = المرسل
@@ -2339,11 +2340,11 @@ inbox-important = مهم
 inbox-pinned = مثبّت
 inbox-request-ack = اطلب تأكيد الاطّلاع
 inbox-pin-until = التثبيت حتى تاريخ
-inbox-preview = معاينة المستلمين
+inbox-preview = مراجعة قبل الإرسال
 inbox-preview-count = عدد المستلمين: { $count }
 inbox-preview-unavailable = أكمل نص الإعلان واختر مستلمين ضمن صلاحيتك.
-inbox-publish = نشر الإعلان
-inbox-save = حفظ المسودة
+inbox-publish = تأكيد الإرسال
+inbox-save = حفظ كمسودة
 inbox-saved = حُفظت المسودة
 inbox-pending = بانتظار الحفظ
 inbox-notice = إعلان المدرسة
@@ -2473,7 +2474,7 @@ ops-tab-absences = غياب الموظفين
 ops-tab-release = إصدار الحضور
 ops-tab-settings = إعدادات الحضور
 
-inbox-new-notice = إشعار جديد
+inbox-new-notice = كتابة إعلان
 enrol-guardian-2-toggle = إضافة وليّ أمر ثانٍ (اختياري)
 enrol-guardian-3-toggle = إضافة وليّ أمر ثالث (اختياري)
 roster-ended-toggle = العضويات السابقة المنتهية
@@ -2559,7 +2560,7 @@ home-greeting-morning = صباح الخير، { $name }
 home-greeting-evening = مساء الخير، { $name }
 home-now = الآن { $time }
 home-action-enrol = تسجيل طالب
-home-action-new-notice = إعلان جديد
+home-action-new-notice = كتابة إعلان
 home-decisions-title = ما يحتاج متابعتك
 home-decisions-calm = لا شيء يحتاجك الآن، كل شيء على ما يرام.
 home-decision-registers = سجلات حضور لم تُرسل هذا الأسبوع
@@ -3114,6 +3115,261 @@ profile-photo-unavailable = تعذّر حفظ الصورة أو عرضها ال�
 
 attendance-card-label = بطاقة التلميذ
 attendance-card-provider = منبتنا
+
+# Office rail and return destinations (feature 027)
+nav-section-office = المكتب
+nav-section-daily = المتابعة اليومية
+nav-section-planning = التخطيط
+nav-section-comms = التواصل والإدارة
+nav-sessions-search = البحث في الحصص
+nav-sessions-short = الحصص
+nav-late-short = المتأخرة
+nav-group-week = جدول المجموعة
+nav-group-week-short = جدول مجموعة
+return-home = العودة إلى الرئيسية
+return-late-registers = العودة إلى سجلات الحضور المتأخرة
+return-today = العودة إلى حصص اليوم
+return-sessions = العودة إلى البحث في الحصص
+return-timetables = العودة إلى الجدول الأسبوعي
+return-group-week = العودة إلى جدول المجموعة
+
+# Group week picker (feature 027)
+groups-pick-week = اختر مجموعة لعرض جدولها الأسبوعي.
+
+# Office home (feature 027)
+home-quick-title = مهام سريعة
+home-quick-group = فتح مجموعة
+home-quick-week = جدول الأسبوع
+
+# Office session rows (feature 027)
+office-register-upcoming = لم تبدأ بعد
+office-open-session = فتح الحصة
+office-col-register = السجل
+
+# Office today (feature 027)
+today-overdue = { $count } سجلات حضور متأخرة تحتاج إلى مراجعة.
+today-overdue-none = لا توجد سجلات حضور متأخرة. أُرسلت كل السجلات المستحقة.
+today-search-other-day = البحث في يوم آخر
+today-summary = ملخص اليوم
+today-recent-entrances = آخر عمليات الدخول
+today-recent-entrances-empty = لم تُسجَّل أي عملية دخول بعد.
+
+# Late registers (feature 027)
+outstanding-range-label = الفترة
+outstanding-range-today = اليوم
+outstanding-range-week = آخر { $days } أيام
+outstanding-range-custom = تحديد فترة
+outstanding-range-day = الفترة: { $date }
+outstanding-range = الفترة: من { $from } إلى { $to }
+outstanding-range-invalid = الفترة غير صحيحة. اختر بداية قبل النهاية في مدة لا تتجاوز { $max } يومًا. عُرضت آخر { $days } أيام.
+outstanding-total = سجلات متأخرة: { $count }
+outstanding-reminded-total = تم تذكير المعلّمين: { $count }
+outstanding-reminded = تم التذكير
+outstanding-reminded-at = { $when }
+outstanding-empty-period = لا توجد سجلات حضور متأخرة في هذه الفترة. كل السجلات المستحقة أُرسلت.
+outstanding-col-progress = التقدّم
+outstanding-review-title = مراجعة التذكير
+outstanding-review-to = المعلّم الذي سيصله التذكير
+outstanding-review-message = نص الرسالة
+outstanding-review-note = التذكير لا يسجّل الحضور ولا يرسل السجل.
+outstanding-review-send = إرسال التذكير
+
+# Session search (feature 027)
+sessions-search-label = المجموعة أو المعلّم
+sessions-search-more = بحث حسب القاعة أو الحالة
+sessions-reset = إعادة ضبط البحث
+sessions-result-count = عدد الحصص: { $count }
+sessions-no-results = لا توجد حصص تطابق هذا البحث.
+sessions-no-results-detail = غيّر التاريخ أو الكلمة، أو أعد ضبط البحث لعرض حصص اليوم.
+
+# office home as in the mockup (feature 027)
+home-quick-enrol-hint = فتح ملف جديد
+home-quick-group-hint = القائمة والجدول
+home-quick-week-hint = مواعيد كل المجموعات
+home-alert-registers = سجلات الحضور المتأخرة ({ $count })
+home-alert-registers-text = انتهت حصص ولم تصل سجلاتها بعد.
+home-alert-clear = لا توجد سجلات حضور متأخرة.
+home-open-details = عرض التفاصيل
+home-day-hint = اختر اسم المجموعة لفتح الحصة وسجل الحضور.
+home-fees-clear = لا توجد رسوم متأخرة.
+
+# office pages as in the mockup (feature 027)
+outstanding-sub = تظهر هنا الحصص التي انتهت ولم يرسل المعلّم سجلّها.
+outstanding-col-reminder = التذكير
+outstanding-foot = يصل التذكير إلى المعلّم وحده. يبقى السجل هنا حتى يرسله.
+today-hint = اختر «فتح الحصة» لعرض قائمة الطلاب وتسجيل الحضور.
+sessions-sub = اختر الفترة أو اكتب اسم المجموعة أو المعلّم.
+
+# today panel title (feature 027)
+today-panel-title = حصص اليوم ({ $count })
+
+# Office home fees panel (feature 027) (feature 027)
+home-fees-title = الرسوم الدراسية
+
+# 027: card scanners (entrance and class)
+scan-entrance-title = مسح البطاقات عند المدخل
+scan-entrance-auto = تحديد الحصة تلقائيًا
+scan-class-title = مسح بطاقات مجموعة
+scan-open-action = مسح بطاقات الطلاب
+scan-start = بدء المسح
+scan-stop = إيقاف المسح
+scan-frame-hint = ضع البطاقة داخل الإطار
+scan-camera-label = الكاميرا
+scan-sound = الصوت
+scan-online = متصل بالإنترنت
+scan-offline = لا يوجد اتصال. لن يُسجَّل أي مسح حتى يعود الاتصال.
+scan-pending = لم يتأكد التسجيل بعد. جارٍ التحقق دون تسجيل مرتين.
+scan-denied = الكاميرا غير مسموح بها. فعّل إذن الكاميرا من إعدادات المتصفح ثم اضغط بدء المسح.
+scan-unsupported = هذا الجهاز أو المتصفح لا يدعم المسح بالكاميرا. استخدم جهازًا آخر أو أكمل السجل يدويًا إن كان ذلك مسموحًا لك.
+scan-busy = الكاميرا مستخدمة في تطبيق آخر أو غير متاحة.
+scan-ready = الكاميرا جاهزة
+scan-stopped = توقف المسح
+scan-retry = إعادة المحاولة
+scan-result-accepted = تم تسجيل حضور
+scan-result-invalid = بطاقة غير معروفة
+scan-result-not-on-roster = البطاقة خارج قائمة الحصة
+scan-result-no-session = لا توجد حصة متاحة لهذه البطاقة
+scan-result-closed = الحصة ملغاة أو سبق إرسال سجل الحضور
+scan-result-recorded = سبق تسجيل البطاقة أو الحالة
+scan-result-choose = أيّ حصة يحضرها الطالب؟
+scan-result-stale = تغيّرت الحصص المتاحة. اختر من جديد.
+scan-result-disabled = المسح بالبطاقات متوقف في هذه المدرسة
+scan-result-not-authorised = لم يعد لديك إذن بمسح البطاقات
+scan-choice-dismiss = إلغاء دون تسجيل
+scan-class-closed = انتهى المسح عند { $time }. يمكنك إكمال السجل يدويًا.
+scan-class-not-open = يبدأ المسح عند { $time }.
+scan-class-cancelled = الحصة ملغاة. لا يمكن المسح.
+scan-class-submitted = سبق إرسال سجل الحضور. لا يمكن المسح.
+scan-manual-fallback = إكمال السجل يدويًا
+scan-recent-title = آخر عمليات الدخول
+scan-recent-count = عدد البطاقات: { $count }
+scan-recent-empty = لا توجد عمليات مسح بعد
+scan-recent-open = فتح الحصة
+
+# Office session page and register (feature 027 view 10) (feature 027)
+session-title = حصة { $group }
+session-manage = إدارة الحصة
+session-roster-title = قائمة الطلاب
+session-upcoming-note = لم تبدأ الحصة بعد. القائمة للاطلاع، ويُفتح التسجيل عند موعد الحصة.
+session-cancelled-title = الحصة ملغاة
+session-cancelled-text = لا يُسجَّل حضور في هذه الحصة ولا يُنسب إليها غياب.
+session-cancel-reason-office = أُلغيت من المكتب.
+session-cancel-reason-teacher_absence = أُلغيت بسبب غياب المعلّم.
+session-scan-opens = يفتح مسح البطاقات عند { $time }.
+session-scan-closed = انتهى المسح عند { $time }. يمكنك إكمال السجل يدويًا.
+register-review-open = مراجعة وإرسال
+register-review-title = مراجعة السجل قبل الإرسال
+register-review-exceptions = الاستثناءات
+register-review-none = لا استثناءات: الجميع حاضرون.
+register-review-unmarked = لم يُسجَّل بعد: { $count }. سجّلهم قبل الإرسال.
+register-review-confirm = تأكيد الإرسال
+register-review-back = العودة إلى التعديل
+register-origin-entrance = بطاقة عند الدخول
+register-origin-session = بطاقة في الحصة
+register-origin-manual = يدوي
+register-origin-title = كيف سُجّل
+
+# Office register facts (feature 027) (feature 027)
+records-scope = نوع السجل
+
+# weekly overview (feature 027)
+tt-overview-count =
+    { $count ->
+        [zero] لا حصص
+        [one] حصة واحدة
+        [two] حصتان
+        [few] { $count } حصص
+        [many] { $count } حصة
+       *[other] { $count } حصة
+    }
+tt-overview-details = عرض الأسماء
+tt-overview-hint = اختر أي موعد لرؤية الحصص المتزامنة.
+tt-overview-hint-empty = لا توجد حصص هذا الأسبوع.
+tt-overview-pick-title = حصص { $day }
+tt-overview-cancelled = ملغاة
+tt-overview-group-week = جدول المجموعة
+tt-overview-groups = عرض جدول مجموعة
+tt-overview-today = اليوم
+tt-overview-title = { $count } في { $groups }
+tt-overview-more = المسودات والجداول القادمة
+tt-overview-past = الجداول السابقة وسجل النشر
+scan-offline-state = دون اتصال
+scan-sound-on = الصوت مفعّل
+scan-sound-off = الصوت متوقف
+scan-recent-title-class = آخر البطاقات الممسوحة
+scan-class-progress = سُجّل الحضور لـ { $marked } من { $total }
+scan-next-ready = جاهز للبطاقة التالية
+scan-choose-body = لم يُسجّل الحضور بعد. اختر حصة واحدة.
+
+# session dialog (feature 027)
+session-stale = تغيّرت الحصة منذ فتح هذه الصفحة. راجع حالتها الحالية ثم أعد المحاولة.
+session-apply-note = يُطبَّق التغيير على هذه الحصة وحدها ولا يمس الجدول المتكرر، ويبقى سجله مع السبب.
+session-apply-confirm = تأكيد التغيير
+session-changed-notice = تم تطبيق التغيير على الحصة.
+
+# group week (feature 027)
+subject-week-no-class-today = لا توجد حصة اليوم لهذه المجموعة. اختر حصة من الأسبوع لفتح تفاصيلها وسجل الحضور.
+
+# session state (feature 027)
+session-upcoming-title = الحصة لم تبدأ بعد
+session-no-teacher = بلا معلّم
+session-no-room = بلا قاعة
+
+# school messages (US4) (feature 027)
+inbox-empty-received = لا توجد رسائل واردة
+inbox-empty-received-hint = ستظهر هنا الإعلانات الموجّهة إليك. للاطّلاع على ما أرسلته للأسر، افتح المرسل.
+inbox-empty-sent = لم يُرسل أي إعلان بعد
+inbox-empty-sent-hint = تظهر هنا الإعلانات التي أرسلتها مع حالة اطّلاع المستلمين. ابدأ بمسودة جديدة.
+inbox-empty-archived = الأرشيف فارغ
+inbox-empty-archived-hint = تنتقل الإعلانات التي أرشفتها إلى هنا وتبقى متاحة للقراءة.
+inbox-empty-drafts-hint = تُحفظ هنا الإعلانات التي لم ترسلها بعد، فتعود إليها وتكمل كتابتها.
+inbox-open-sent = فتح المرسل
+inbox-open-received = فتح الوارد
+inbox-open-drafts = فتح المسودات
+inbox-settings-below = إعدادات الرسائل والتنبيهات
+inbox-review-title = مراجعة قبل الإرسال
+inbox-school = المدرسة
+inbox-edit-notice = تعديل الإعلان
+
+# group page (US4) (feature 027)
+groups-info-title = معلومات المجموعة
+groups-current-teacher = المعلّم المسؤول
+groups-no-teacher = لا يوجد معلّم مكلّف حاليًا.
+groups-manage = إدارة المجموعة
+groups-manage-hint = تعديل الاسم والسعة وتكليف المعلّم وأرشفة المجموعة. يبقى عمل القائمة اليومي في الأعلى.
+groups-choose-other = اختيار مجموعة أخرى
+groups-days-none = لا حصص مجدولة قريبًا
+groups-roster-search = البحث باسم الطالب
+
+# calendar (US4) (feature 027)
+calendar-year-edit = تعديل السنة
+calendar-state-current = حالي
+calendar-state-upcoming = قادم
+calendar-state-past = منتهٍ
+
+# group week (US4) (feature 027)
+groups-back-to-group = العودة إلى المجموعة
+
+# threads empty (US4) (feature 027)
+inbox-empty-threads-hint = تظهر هنا المحادثات الخاصة مع الأسر والعاملين. تبدأ المحادثة من ملف الطالب أو من رد على إعلان.
+
+# group week view 7 (feature 027)
+schedule-week-prev-label = الأسبوع السابق
+schedule-week-this-label = هذا الأسبوع
+schedule-week-next-label = الأسبوع التالي
+
+# membership review (US4) (feature 027)
+groups-review-title = مراجعة قبل التأكيد
+groups-review-pupil = الطالب
+groups-review-group = المجموعة
+groups-review-back = رجوع
+groups-review-confirm-transfer = تأكيد النقل
+groups-review-confirm-end = تأكيد إنهاء العضوية
+groups-review-transfer-effect = تنتهي عضويته في { $from } وتبدأ في { $to } في التاريخ { $date }. تبقى بقية مجموعاته كما هي ويُحفظ السجل السابق.
+groups-review-end-effect = تنتهي عضوية الطالب في { $group } في التاريخ { $date }. يبقى سجله السابق محفوظًا.
+
+# compose title (US4) (feature 027)
+inbox-title-hint = السطر الأول من النص هو عنوان الإعلان في المراجعة.
 
 # Receipts (006, receipts milestone). Arabic is the source; the layout is the one approved on 2026-12-15.
 receipt-number = رقم الوصل

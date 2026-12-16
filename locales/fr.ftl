@@ -128,6 +128,7 @@ permission-tuition = Gérer les frais de scolarité
 permission-salary-visibility = Voir les salaires
 permission-contact-visibility = Voir les numéros de téléphone
 permission-cover-announcements = Publier les annonces de remplacement
+permission-card-scanning = Scanner les cartes des élèves à l’entrée
 permission-contact-visibility-hint = Numéros de téléphone des responsables légaux et du personnel.
 permission-salary-visibility-hint = Jamais accordée automatiquement, même au directeur.
 
@@ -1763,7 +1764,7 @@ sessions-title = Séances
 sessions-week-view = Calendrier hebdomadaire des séances
 sessions-list-view = Liste des séances
 sessions-filter = Filtres
-sessions-filter-apply = Afficher
+sessions-filter-apply = Afficher les séances
 sessions-field-from = Du
 sessions-field-to-help = Dernier jour affiché, 31 jours au plus.
 sessions-field-group = Groupe
@@ -1774,7 +1775,7 @@ sessions-all-groups = Tous les groupes
 sessions-all-teachers = Tous les enseignants
 sessions-all-rooms = Toutes les salles
 sessions-all-statuses = Tous les statuts
-today-title = Aujourd'hui
+today-title = Séances du jour
 today-groups = Groupes qui se réunissent aujourd'hui
 today-groups-count = { $count } groupes se réunissent aujourd'hui.
 today-needs-teacher = Besoin d'un enseignant
@@ -2171,7 +2172,7 @@ register-corrected-flag = Corrigé
 register-history-title = Historique des corrections
 register-history-empty = Aucune correction sur ce registre.
 register-stale-unsent = Des marques non envoyées datent de plus de 72 h. Envoyez-les ou supprimez-les.
-outstanding-title = Registres manquants
+outstanding-title = Registres de présence en retard
 outstanding-empty = Tous les registres attendus ont été envoyés.
 outstanding-overdue = En retard
 outstanding-remind = Rappeler
@@ -2240,7 +2241,7 @@ records-cover-end-absence_withdrawn = Terminée après retrait de l’absence
 records-cover-end-absence_amended = Terminée après modification de l’absence
 
 # Feature 005
-inbox-title = Boîte de réception de l’école
+inbox-title = Messages de l’école
 inbox-office = Administration de l’école
 inbox-received = Reçus
 inbox-sent = Envoyés
@@ -2273,11 +2274,11 @@ inbox-important = Important
 inbox-pinned = Épinglé
 inbox-request-ack = Demander une confirmation de lecture
 inbox-pin-until = Épingler jusqu’au
-inbox-preview = Aperçu des destinataires
+inbox-preview = Vérifier avant l’envoi
 inbox-preview-count = Nombre de destinataires : { $count }
 inbox-preview-unavailable = Complétez le texte et choisissez des destinataires autorisés.
-inbox-publish = Publier l’annonce
-inbox-save = Enregistrer le brouillon
+inbox-publish = Confirmer l’envoi
+inbox-save = Enregistrer comme brouillon
 inbox-saved = Brouillon enregistré
 inbox-pending = Enregistrement en attente
 inbox-notice = Annonce de l’école
@@ -2407,7 +2408,7 @@ ops-tab-absences = Absences du personnel
 ops-tab-release = Publication des présences
 ops-tab-settings = Paramètres de présence
 
-inbox-new-notice = Nouvel avis
+inbox-new-notice = Écrire une annonce
 enrol-guardian-2-toggle = Ajouter un deuxième responsable (facultatif)
 enrol-guardian-3-toggle = Ajouter un troisième responsable (facultatif)
 roster-ended-toggle = Inscriptions précédentes terminées
@@ -2493,7 +2494,7 @@ home-greeting-morning = Bonjour, { $name }
 home-greeting-evening = Bonsoir, { $name }
 home-now = Maintenant { $time }
 home-action-enrol = Inscrire un élève
-home-action-new-notice = Nouvelle annonce
+home-action-new-notice = Écrire une annonce
 home-decisions-title = Ce qui attend votre action
 home-decisions-calm = Rien ne vous attend pour l'instant, tout va bien.
 home-decision-registers = Registres d'appel non envoyés cette semaine
@@ -3050,6 +3051,256 @@ profile-photo-unavailable = Impossible d’enregistrer ou d’afficher la photo 
 
 attendance-card-label = Carte élève
 attendance-card-provider = Manbitna
+
+# Office rail and return destinations (feature 027)
+nav-section-office = Bureau
+nav-section-daily = Suivi quotidien
+nav-section-planning = Planification
+nav-section-comms = Communication et administration
+nav-sessions-search = Recherche de séances
+nav-sessions-short = Séances
+nav-late-short = En retard
+nav-group-week = Semaine d’un groupe
+nav-group-week-short = Semaine groupe
+return-home = Retour à l’accueil
+return-late-registers = Retour aux registres en retard
+return-today = Retour aux séances du jour
+return-sessions = Retour à la recherche de séances
+return-timetables = Retour à l’emploi du temps
+return-group-week = Retour à la semaine du groupe
+
+# Group week picker (feature 027)
+groups-pick-week = Choisissez un groupe pour voir sa semaine.
+
+# Office home (feature 027)
+home-quick-title = Tâches rapides
+home-quick-group = Ouvrir un groupe
+home-quick-week = Emploi du temps de la semaine
+
+# Office session rows (feature 027)
+office-register-upcoming = Pas encore commencée
+office-open-session = Ouvrir la séance
+office-col-register = Registre
+
+# Office today (feature 027)
+today-overdue = { $count } registres de présence en retard à vérifier.
+today-overdue-none = Aucun registre en retard. Tous les registres dus sont envoyés.
+today-search-other-day = Chercher un autre jour
+today-summary = Résumé du jour
+today-recent-entrances = Dernières entrées
+today-recent-entrances-empty = Aucune entrée enregistrée pour le moment.
+
+# Late registers (feature 027)
+outstanding-range-label = Période
+outstanding-range-today = Aujourd’hui
+outstanding-range-week = { $days } derniers jours
+outstanding-range-custom = Choisir une période
+outstanding-range-day = Période : { $date }
+outstanding-range = Période : du { $from } au { $to }
+outstanding-range-invalid = Période invalide : choisissez un début avant la fin, sur { $max } jours au plus. Les { $days } derniers jours sont affichés.
+outstanding-total = Registres en retard : { $count }
+outstanding-reminded-total = Enseignants relancés : { $count }
+outstanding-reminded = Rappel envoyé
+outstanding-reminded-at = { $when }
+outstanding-empty-period = Aucun registre en retard sur cette période. Tous les registres dus sont envoyés.
+outstanding-col-progress = Avancement
+outstanding-review-title = Vérifier le rappel
+outstanding-review-to = Enseignant destinataire
+outstanding-review-message = Texte du message
+outstanding-review-note = Le rappel ne marque ni n’envoie le registre.
+outstanding-review-send = Envoyer le rappel
+
+# Session search (feature 027)
+sessions-search-label = Groupe ou enseignant
+sessions-search-more = Chercher par salle ou statut
+sessions-reset = Réinitialiser la recherche
+sessions-result-count = Séances : { $count }
+sessions-no-results = Aucune séance ne correspond à cette recherche.
+sessions-no-results-detail = Changez la date ou le mot, ou réinitialisez pour revoir aujourd’hui.
+
+# office home as in the mockup (feature 027)
+home-quick-enrol-hint = Ouvrir un nouveau dossier
+home-quick-group-hint = Liste et emploi du temps
+home-quick-week-hint = Les horaires de tous les groupes
+home-alert-registers = Registres de présence en retard ({ $count })
+home-alert-registers-text = Des séances sont terminées et leur registre n'est pas encore arrivé.
+home-alert-clear = Aucun registre de présence en retard.
+home-open-details = Voir le détail
+home-day-hint = Choisissez un groupe pour ouvrir la séance et son registre.
+home-fees-clear = Aucun frais en retard.
+
+# office pages as in the mockup (feature 027)
+outstanding-sub = Les séances terminées dont l'enseignant n'a pas envoyé le registre apparaissent ici.
+outstanding-col-reminder = Rappel
+outstanding-foot = Le rappel n'est envoyé qu'à l'enseignant. Le registre reste ici jusqu'à son envoi.
+today-hint = Choisissez « Ouvrir la séance » pour voir la liste des élèves et enregistrer la présence.
+sessions-sub = Choisissez la période ou saisissez le nom d'un groupe ou d'un enseignant.
+
+# today panel title (feature 027)
+today-panel-title = Séances du jour ({ $count })
+
+# Office home fees panel (feature 027) (feature 027)
+home-fees-title = Frais de scolarité
+
+# 027: card scanners (entrance and class)
+scan-entrance-title = Scan des cartes à l’entrée
+scan-entrance-auto = Séance choisie automatiquement
+scan-class-title = Scan des cartes du groupe
+scan-open-action = Scanner les cartes des élèves
+scan-start = Démarrer le scan
+scan-stop = Arrêter le scan
+scan-frame-hint = Placez la carte dans le cadre
+scan-camera-label = Caméra
+scan-sound = Son
+scan-online = En ligne
+scan-offline = Pas de connexion. Aucun scan ne sera enregistré tant qu’elle n’est pas rétablie.
+scan-pending = Enregistrement pas encore confirmé. Vérification en cours, sans doublon.
+scan-denied = La caméra est bloquée. Autorisez-la dans les réglages du navigateur puis appuyez sur Démarrer.
+scan-unsupported = Cet appareil ne permet pas le scan par caméra. Utilisez un autre appareil ou complétez le registre à la main si vous y êtes autorisé.
+scan-busy = La caméra est utilisée par une autre application ou indisponible.
+scan-ready = Caméra prête
+scan-stopped = Scan arrêté
+scan-retry = Réessayer
+scan-result-accepted = Présence enregistrée
+scan-result-invalid = Carte inconnue
+scan-result-not-on-roster = Carte hors de la liste de la séance
+scan-result-no-session = Aucune séance disponible pour cette carte
+scan-result-closed = Séance annulée ou registre déjà envoyé
+scan-result-recorded = Carte ou statut déjà enregistré
+scan-result-choose = Quelle séance l’élève suit-il ?
+scan-result-stale = Les séances disponibles ont changé. Choisissez à nouveau.
+scan-result-disabled = Le scan des cartes est désactivé dans cette école
+scan-result-not-authorised = Vous n’êtes plus autorisé à scanner les cartes
+scan-choice-dismiss = Annuler sans enregistrer
+scan-class-closed = Le scan a pris fin à { $time }. Vous pouvez compléter le registre à la main.
+scan-class-not-open = Le scan commence à { $time }.
+scan-class-cancelled = La séance est annulée. Le scan est impossible.
+scan-class-submitted = Le registre a déjà été envoyé. Le scan est impossible.
+scan-manual-fallback = Compléter le registre à la main
+scan-recent-title = Derniers passages
+scan-recent-count = Cartes : { $count }
+scan-recent-empty = Aucun scan pour le moment
+scan-recent-open = Ouvrir la séance
+
+# Office session page and register (feature 027 view 10) (feature 027)
+session-title = Séance { $group }
+session-manage = Gérer la séance
+session-roster-title = Liste des élèves
+session-upcoming-note = La séance n'a pas commencé. La liste est en lecture seule jusqu'à l'heure de la séance.
+session-cancelled-title = Séance annulée
+session-cancelled-text = Aucune présence n'est saisie et aucune absence n'est comptée.
+session-cancel-reason-office = Annulée par le bureau.
+session-cancel-reason-teacher_absence = Annulée pour absence de l'enseignant.
+session-scan-opens = Le scan s'ouvre à { $time }.
+session-scan-closed = Le scan s'est terminé à { $time }. Vous pouvez compléter le registre à la main.
+register-review-open = Vérifier et envoyer
+register-review-title = Vérifier le registre avant l'envoi
+register-review-exceptions = Exceptions
+register-review-none = Aucune exception : tout le monde est présent.
+register-review-unmarked = Pas encore saisis : { $count }. Saisissez-les avant l'envoi.
+register-review-confirm = Confirmer l'envoi
+register-review-back = Revenir à la saisie
+register-origin-entrance = Carte à l'entrée
+register-origin-session = Carte en séance
+register-origin-manual = Manuel
+register-origin-title = Saisie
+
+# Office register facts (feature 027) (feature 027)
+records-scope = Type de registre
+
+# weekly overview (feature 027)
+tt-overview-count =
+    { $count ->
+       *[other] { $count } cours
+    }
+tt-overview-details = Voir le détail
+tt-overview-hint = Choisissez un créneau pour voir les cours simultanés.
+tt-overview-hint-empty = Aucune séance cette semaine.
+tt-overview-pick-title = Séances du { $day }
+tt-overview-cancelled = Annulée
+tt-overview-group-week = Planning du groupe
+tt-overview-groups = Voir le planning d'un groupe
+tt-overview-today = Aujourd'hui
+tt-overview-title = { $count } pour { $groups }
+tt-overview-more = Brouillons et plannings à venir
+tt-overview-past = Anciens plannings et journal de publication
+scan-offline-state = Hors ligne
+scan-sound-on = Son activé
+scan-sound-off = Son coupé
+scan-recent-title-class = Derniers scans
+scan-class-progress = Présence enregistrée pour { $marked } sur { $total }
+scan-next-ready = Prêt pour la carte suivante
+scan-choose-body = Rien n’est encore enregistré. Choisissez une séance.
+
+# session dialog (feature 027)
+session-stale = La séance a changé depuis l'ouverture de cette page. Vérifiez son état actuel puis réessayez.
+session-apply-note = Le changement s'applique à cette séance seule, pas à l'emploi du temps, et reste consigné avec son motif.
+session-apply-confirm = Confirmer le changement
+session-changed-notice = Le changement a été appliqué à la séance.
+
+# group week (feature 027)
+subject-week-no-class-today = Pas de séance aujourd'hui pour ce groupe. Choisissez une séance de la semaine pour ouvrir son détail et son registre.
+
+# session state (feature 027)
+session-upcoming-title = La séance n'a pas commencé
+session-no-teacher = Sans enseignant
+session-no-room = Sans salle
+
+# school messages (US4) (feature 027)
+inbox-empty-received = Aucun message reçu
+inbox-empty-received-hint = Les annonces qui vous sont adressées apparaissent ici. Pour voir ce que vous avez envoyé aux familles, ouvrez les envois.
+inbox-empty-sent = Aucune annonce envoyée
+inbox-empty-sent-hint = Les annonces envoyées apparaissent ici avec leur état de lecture. Commencez par un brouillon.
+inbox-empty-archived = Archives vides
+inbox-empty-archived-hint = Les annonces archivées sont rangées ici et restent consultables.
+inbox-empty-drafts-hint = Les annonces non envoyées sont gardées ici pour les reprendre.
+inbox-open-sent = Ouvrir les envois
+inbox-open-received = Ouvrir la réception
+inbox-open-drafts = Ouvrir les brouillons
+inbox-settings-below = Réglages des messages et alertes
+inbox-review-title = Vérification avant l’envoi
+inbox-school = École
+inbox-edit-notice = Modifier l’annonce
+
+# group page (US4) (feature 027)
+groups-info-title = Informations du groupe
+groups-current-teacher = Enseignant responsable
+groups-no-teacher = Aucun enseignant affecté pour le moment.
+groups-manage = Gérer le groupe
+groups-manage-hint = Nom, capacité, affectation et archivage. Le travail courant sur la liste reste plus haut.
+groups-choose-other = Choisir un autre groupe
+groups-days-none = Aucune séance prévue prochainement
+groups-roster-search = Rechercher un élève par nom
+
+# calendar (US4) (feature 027)
+calendar-year-edit = Modifier l’année
+calendar-state-current = En cours
+calendar-state-upcoming = À venir
+calendar-state-past = Terminé
+
+# group week (US4) (feature 027)
+groups-back-to-group = Retour au groupe
+
+# threads empty (US4) (feature 027)
+inbox-empty-threads-hint = Les conversations privées avec les familles et l’équipe apparaissent ici. On en ouvre une depuis la fiche d’un élève ou en réponse à une annonce.
+
+# group week view 7 (feature 027)
+schedule-week-prev-label = Semaine précédente
+schedule-week-this-label = Cette semaine
+schedule-week-next-label = Semaine suivante
+
+# membership review (US4) (feature 027)
+groups-review-title = Vérification avant confirmation
+groups-review-pupil = Élève
+groups-review-group = Groupe
+groups-review-back = Retour
+groups-review-confirm-transfer = Confirmer le transfert
+groups-review-confirm-end = Confirmer la fin de l’adhésion
+groups-review-transfer-effect = Son adhésion à { $from } prend fin et celle de { $to } commence le { $date }. Ses autres groupes ne changent pas et l’historique est conservé.
+groups-review-end-effect = L’adhésion à { $group } prend fin le { $date }. L’historique reste conservé.
+
+# compose title (US4) (feature 027)
+inbox-title-hint = La première ligne du texte sert de titre à la vérification.
 
 # Receipts (006, receipts milestone). The layout is the one approved on 2026-12-15.
 receipt-number = N° du reçu

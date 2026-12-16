@@ -6,10 +6,40 @@
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, false, true) }}
 {% if !versions.is_empty() %}<div data-testid="version-switch">{{ nav::tabs(tr.t("subject-week-versions"), versions) }}</div>{% endif %}
+{% if let Some(gw) = group_week %}
+<div class="of-page">
+<section class="of-panel" aria-labelledby="week-h" data-testid="subject-week">
+  <h2 class="visually-hidden" id="week-h">{{ title }}</h2>
+  <div class="of-panel-head">
+    <p class="t-heading" data-testid="week-label"><bdi>{{ gw.range }}</bdi></p>
+    <nav class="of-actions" aria-label="{{ tr.t("schedule-week-nav") }}" data-testid="week-nav">
+      <a class="btn" data-variant="secondary" href="{{ gw.nav.previous }}" data-testid="week-prev"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg><span class="btn-label">{{ tr.t("schedule-week-prev-label") }}</span></a>
+      <a class="btn" data-variant="secondary" href="{{ gw.nav.current }}" data-testid="week-current">{{ tr.t("schedule-week-this-label") }}</a>
+      <a class="btn" data-variant="secondary" href="{{ gw.nav.next }}" data-testid="week-next"><span class="btn-label">{{ tr.t("schedule-week-next-label") }}</span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-arrow-right"/></svg></a>
+    </nav>
+  </div>
+  {% if inactive %}<p class="t-small of-pad" data-testid="subject-week-inactive">{{ tr.t("subject-week-inactive") }}</p>{% endif %}
+  <div class="table-responsive-wrap"><table class="table of-week" aria-label="{{ title }}">
+    <thead><tr><th scope="col">{{ tr.t("wg-time-axis") }}</th>{% for d in gw.days %}<th scope="col"{% if d.is_today %} data-today{% endif %}>{{ d.name }}<span class="cell-sub">{{ d.date }}</span>{% if !d.reason.is_empty() %}<span class="cell-sub">{{ d.reason }}</span>{% endif %}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in gw.rows %}
+    <tr><th scope="row"><bdi>{{ r.time }}</bdi></th>
+      {% for cell in r.cells %}<td data-weekday="{{ gw.days[loop.index0].weekday }}">{% if cell.is_empty() %}{{ tr.t("ui-empty-cell") }}{% endif %}{% for l in cell %}<div class="of-lesson" data-testid="session-row"{% if l.cancelled %} data-cancelled{% endif %}>{% if l.href.is_empty() %}<strong>{{ l.group }}</strong>{% else %}<a href="{{ l.href }}"><strong>{{ l.group }}</strong></a>{% endif %}<bdi>{{ l.time }}</bdi>{% if !l.teacher.is_empty() %}<small>{% if let Some(h) = l.teacher_href %}<a data-testid="subject-link" href="{{ h }}">{{ l.teacher }}</a>{% else %}{{ l.teacher }}{% endif %}</small>{% endif %}{% if !l.room.is_empty() %}<small>{% if let Some(h) = l.room_href %}<a data-testid="subject-link" href="{{ h }}">{{ l.room }}</a>{% else %}{{ l.room }}{% endif %}</small>{% endif %}{% for m in l.marks %}<small class="wg-mark">{{ m }}</small>{% endfor %}</div>{% endfor %}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if empty %}<p class="t-small of-pad" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% endif %}
+  {% if today_empty %}<p class="of-foot t-small" data-testid="group-no-class-today">{{ tr.t("subject-week-no-class-today") }}</p>{% endif %}
+</section>
+</div>
+{% else %}
 <section class="stack" aria-labelledby="week-h" data-testid="subject-week">
   <h2 class="t-heading visually-hidden" id="week-h">{{ title }}</h2>
   {% if inactive %}<p class="t-small" data-testid="subject-week-inactive">{{ tr.t("subject-week-inactive") }}</p>{% endif %}
   {% if empty %}<p class="t-small" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% endif %}
   {% call wg::week_grid(grid) %}{% endcall %}
+  {% if today_empty %}<p class="t-small" data-testid="group-no-class-today">{{ tr.t("subject-week-no-class-today") }}</p>{% endif %}
 </section>
+{% endif %}
 {% endblock %}

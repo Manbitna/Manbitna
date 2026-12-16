@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use askama::Template;
 use axum::body::Bytes;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
@@ -61,6 +61,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{o}/sessions/{{id}}"), get(detail))
         .route(&format!("{o}/sessions/{{id}}/change"), get(change_form))
         .route(&format!("{o}/sessions/{{id}}/changes"), axum::routing::post(draft_change))
+        .route(&format!("{o}/sessions/{{id}}/apply"), axum::routing::post(apply))
 }
 
 #[derive(Template)]
@@ -83,7 +84,7 @@ async fn week(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let w = crate::web::teacher::schedule::window(actor, tr, today, query.get("week").map(String::as_str), &base);
     let views = db::timetable::reads::office_sessions(&req.tx, w.from, w.to, &Filter::default()).await.map_err(|e| auth.internal(e))?;
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Office, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
-    let grid = schedule::week_grid_with_holidays(&views, &calendar, w.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| format!("{root}/sessions/{}", v.id).into(), true);
+    let grid = schedule::week_grid_with_holidays(&views, &calendar, w.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| crate::page::with_return(&school_path(&actor.school.slug, format_args!("/{}/sessions/{}/register", actor.role.as_str(), v.id)), &format!("{base}?week={}", w.from)).into(), true);
     let page = SessionsWeekPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/sessions"), ops_tabs: super::daily_ops_tabs(actor, tr, "sessions"), grid };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -224,13 +225,25 @@ struct ListPage {
     statuses: Vec<Choice>,
     status_value: String,
     days: Vec<Day>,
+    /// What was typed in the live search (FR-005), and the address that resets everything to today.
+    q: String,
+    reset_href: String,
+    /// Open the room and status filters when one is set.
+    more_open: bool,
+    result_count: String,
 }
 
 fn uuid_param(query: &HashMap<String, String>, key: &str) -> Option<Uuid> {
     query.get(key).and_then(|v| Uuid::parse_str(v.trim()).ok())
 }
 
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+/// Whether `needle` is in `haystack`, ignoring what Arabic spelling varies (hamza, ta marbuta, diacritics,
+/// digit forms) and case (FR-005); both sides go through `arabic::normalise`.
+fn matches_text(haystack: &str, needle: &str) -> bool {
+    arabic::normalise(haystack).to_lowercase().contains(&arabic::normalise(needle).to_lowercase())
+}
+
+async fn list(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewSchedule);
     let actor = &req.actor;
     let title = crate::page::translator_for_actor(actor).t("sessions-title");
@@ -245,7 +258,8 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         .and_then(|d| parse_date(d).ok())
         .map(exclusive_end)
         .filter(|to| *to > from)
-        .unwrap_or(from + chrono::Duration::days(7))
+        // Today only until the office asks for more (FR-005).
+        .unwrap_or(from + chrono::Duration::days(1))
         .min(from + chrono::Duration::days(31));
     let filter = Filter {
         group_id: uuid_param(&query, "group"),
@@ -253,9 +267,30 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         room_id: uuid_param(&query, "room"),
         status: query.get("status").filter(|s| ["scheduled", "changed", "cancelled", "taught"].contains(&s.as_str())).cloned(),
     };
-    let views = db::timetable::reads::office_sessions(&req.tx, from, to, &filter).await.map_err(internal)?;
+    let mut views = db::timetable::reads::office_sessions(&req.tx, from, to, &filter).await.map_err(internal)?;
+    // The group or the teacher, as the office types it (FR-005): Arabic spelling variants match.
+    let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
+    if !q.is_empty() {
+        views.retain(|v| matches_text(&v.group_label, &q) || v.teacher_name.as_deref().is_some_and(|t| matches_text(t, &q)));
+    }
     let root = office_root(actor);
-    let days = schedule::days(&views, from, to, today, tr, &fmt, |v: &SessionView| if v.editable { format!("{root}/sessions/{}/change", v.id) } else { String::new() });
+    let role_root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
+    let now = crate::web::attendance_ui::now_utc(&config);
+    let registers = schedule::RegisterIndex::new(&db::registers::day_states(&req.tx, from, to, now).await.map_err(internal)?);
+    // This page's own address with its query: the return of every row, and what a reload restores.
+    let mut here = format!("{role_root}/office/sessions?from={from}&from_to={}", inclusive_end(to));
+    for (key, value) in [("q", q.clone()), ("group", filter.group_id.map(|g| g.to_string()).unwrap_or_default()), ("teacher", filter.teacher_id.map(|g| g.to_string()).unwrap_or_default()), ("room", filter.room_id.map(|g| g.to_string()).unwrap_or_default()), ("status", filter.status.clone().unwrap_or_default())] {
+        if !value.is_empty() {
+            here.push_str(&format!("&{key}={}", crate::forms::url_encode(&value)));
+        }
+    }
+    let mut days = schedule::days(&views, from, to, today, tr, &fmt, |_: &SessionView| String::new());
+    let by_id: HashMap<String, &SessionView> = views.iter().map(|v| (v.id.to_string(), v)).collect();
+    let now_local = fmt.local(now);
+    for day in &mut days {
+        day.rows = day.rows.iter().filter_map(|r| by_id.get(&r.id)).map(|v| schedule::office_row(v, tr, &fmt, &role_root, &here, registers.of(v), now_local)).collect();
+    }
+    let session_count = views.iter().filter(|v| !v.is_holiday()).count() as i64;
     let choices = load_choices(&req, today, from, [tr.t("sessions-all-groups"), tr.t("sessions-all-teachers"), tr.t("sessions-all-rooms")]).await.map_err(internal)?;
     let (changes_n, exceptions_n) = db::changes::drafts::draft_counts(&req.tx).await.map_err(internal)?;
     let drafts = changes_n + exceptions_n;
@@ -267,8 +302,8 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         layout,
         tr,
         shell,
-        title: tr.t("sessions-title"),
-        no_actions: Vec::new(),
+        title: tr.t("nav-sessions-search"),
+        no_actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("changes-new-session"), href: format!("{root}/sessions/new") }],
         back_href: String::new(),
         ops_tabs: super::daily_ops_tabs(actor, tr, "sessions"),
         notice: query.get("notice").and_then(|n| notice_text(tr, n)),
@@ -291,6 +326,10 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         statuses,
         status_value: filter.status.clone().unwrap_or_default(),
         days,
+        more_open: filter.room_id.is_some() || filter.status.is_some(),
+        q,
+        reset_href: format!("{root}/sessions"),
+        result_count: tr.t_args("sessions-result-count", &i18n::Args::new().str("count", fmt.digits(&session_count.to_string()))),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -327,6 +366,11 @@ struct DialogPage {
     groups: Vec<Choice>,
     teachers: Vec<Choice>,
     rooms: Vec<Choice>,
+    /// What the page showed when it opened: a write against another state is refused (FR-009).
+    seen: String,
+    can_apply: bool,
+    /// Where "save as a draft" posts, to be published with other changes in one go.
+    draft_action: String,
 }
 
 /// The kinds a session can be given now: the three field changes only while it has not started, a cancel
@@ -384,7 +428,9 @@ async fn build_dialog(
         ("session_date", String::new()),
         ("reason", String::new()),
     ];
+    let can_apply = session_id.is_some() && crate::page::may(actor, Action::PublishChanges);
     let action = match session_id {
+        Some(id) if can_apply => format!("{root}/sessions/{id}/apply"),
         Some(id) => format!("{root}/sessions/{id}/changes"),
         None => format!("{root}/sessions/new"),
     };
@@ -404,8 +450,11 @@ async fn build_dialog(
         shell,
         title: title.clone(),
         no_actions: Vec::new(),
-        back_href: format!("{root}/sessions"),
+        back_href: session_id.map_or_else(|| format!("{root}/sessions"), |id| school_path(&actor.school.slug, format_args!("/{}/sessions/{id}/register", actor.role.as_str()))),
         problem,
+        draft_action: session_id.map(|id| format!("{root}/sessions/{id}/changes")).unwrap_or_default(),
+        seen: view.as_ref().map(seen_of).unwrap_or_default(),
+        can_apply,
         session_label: view.as_ref().map(|v| format!("{} · {}", fmt.date(v.date), v.group_label)).unwrap_or_default(),
         session: row,
         no_kinds: !adding && kinds.is_empty(),
@@ -418,6 +467,63 @@ async fn build_dialog(
         teachers: choices.teachers,
         rooms: choices.rooms,
     })
+}
+
+/// The state of a session as the dialog saw it: another change or a cancellation in between makes the page stale.
+fn seen_of(v: &SessionView) -> String {
+    format!("{}|{:?}|{:?}|{}|{}", v.status, v.room_id, v.teacher_id, v.start, v.end)
+}
+
+/// Drafts and publishes one change in one transaction (FR-009): the clash, availability and authority checks of
+/// the publication run now, and a refusal keeps nothing. A page opened before another change is refused.
+async fn apply(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(queue): Extension<crate::jobs::TimetableQueue>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = id_of(&params, "id", &auth)?;
+    let form = Form::parse(&body);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManageSessionChanges)?;
+    allow(&auth, &req.actor, Action::PublishChanges)?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let now = (config.now_ms)();
+    let done_to = crate::web::teacher::attendance::registers::register_path(&auth, &req.actor, session_id, "?notice=session-changed-notice");
+    let view = db::timetable::reads::office_session(&req.tx, session_id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let refused = if seen_of(&view) != form.text("seen") {
+        drop(req);
+        Some((StatusCode::CONFLICT, BTreeMap::new(), tr.t("session-stale")))
+    } else {
+        let id = uuid_v7(now);
+        let input = change_form_of(&form, &form.text("kind"), session_id.to_string());
+        match changes::draft(&req, id, &input).await {
+            Err(failed) => {
+                drop(req);
+                let s = shown(failed, tr, &auth)?;
+                Some((s.status, s.errors, s.banner))
+            }
+            Ok(_) => {
+                let set = changes::SetForm { session_change_ids: vec![id.to_string()], calendar_exception_ids: Vec::new() };
+                match changes::publish(req, queue.as_ref(), uuid_v7(now + 1), &set).await {
+                    Ok(_) => return Ok(see_other(&done_to)),
+                    Err(failed) => {
+                        let s = shown(failed, tr, &auth)?;
+                        let req = auth.begin(&mut conn).await?;
+                        let page = build_dialog(&req, &auth, Some(session_id), Some((&form, s.errors)), Some(s.banner)).await?;
+                        return Ok(no_store(render(s.status, &page, &HeaderMap::new())?));
+                    }
+                }
+            }
+        }
+    };
+    let (status, errors, banner) = refused.expect("only a refusal reaches here");
+    let req = auth.begin(&mut conn).await?;
+    let page = build_dialog(&req, &auth, Some(session_id), Some((&form, errors)), Some(banner)).await?;
+    Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
 async fn change_form(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {

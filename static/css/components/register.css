@@ -166,30 +166,6 @@
   gap: var(--mb-space-3);
 }
 
-.att-table {
-  inline-size: 100%;
-  border-collapse: collapse;
-}
-
-.att-table th,
-.att-table td {
-  text-align: start;
-  padding: var(--mb-space-2) var(--mb-space-3);
-  border-block-end: var(--mb-hair) solid var(--mb-line);
-}
-
-@media (max-width: 48rem) {
-  .att-table-desktop {
-    display: none;
-  }
-}
-
-@media (min-width: 48.01rem) {
-  .att-list-mobile {
-    display: none;
-  }
-}
-
 /* ---- The register as a focused task (012 US2): band, overlapping progress, two sections ---- */
 .register {
   max-inline-size: 52rem;
@@ -286,7 +262,6 @@
 }
 
 .record-facts,
-.record-summary,
 .record-change {
   display: flex;
   flex-wrap: wrap;
@@ -310,35 +285,9 @@
   gap: var(--mb-space-2);
 }
 
-.record-summary {
-  padding: var(--mb-space-3) var(--mb-space-4);
-}
 
-.record-summary-title {
-  margin-inline-end: auto;
-  font-weight: var(--mb-body-strong-weight);
-}
 
-.record-summary .chip {
-  font-size: var(--mb-body-size);
-}
 
-.record-status .banner-text {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
 
-.record-status strong {
-  font-size: var(--mb-heading-size);
-  line-height: var(--mb-heading-line);
-}
 
-.record-status p {
-  margin-block-start: var(--mb-space-1);
-}
 
-@media (max-width: 599px) {
-  .record-summary-title {
-    flex-basis: 100%;
-  }
-}

@@ -1,8 +1,8 @@
 {% extends "layouts/app.html" %}
-{# The sessions of a period (feature 003 US5 T100; web-routes.md "One-off changes"; FR-014): a day or week list with
-   its status chips (مجدولة · معدّلة · ملغاة), filters by group, teacher, room and status, and a "تعديل" link on each
-   session that can still change. A holiday or closure is a banner on its day. The link to the drafts waiting to
-   be published carries their count (#25). Office only. #}
+{# The search of sessions (feature 003 US5 T100, redesigned by 027 FR-005, FR-007; screens.md view 4): from and
+   through dates (today by default, 1 to 31 days), a live search by group or teacher, the room and status
+   filters in a disclosure, a reset, then the days found under dated headings in the same table as Today.
+   Every row opens its one dated session page and returns here. Office only. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/date.html" as dates %}
 {% import "components/actions.html" as actions %}
@@ -12,38 +12,50 @@
 {% import "schedule/_session_row.html" as sr %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+<div class="of-page">
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), tr.t("sessions-sub"), false, true) }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
-<p class="stack" data-testid="changes-links">
-  <a class="link" href="{{ action }}/week">{{ tr.t("sessions-week-view") }}</a>
-  <a class="link" data-testid="drafts-link" href="{{ changes_href }}">{{ tr.t("changes-drafts-link") }}{% if drafts_count > 0 %} <span data-testid="drafts-count">{{ content::badge(drafts_count_text, drafts_count_label) }}</span>{% endif %}</a>
-  <a class="link" data-testid="new-session-link" href="{{ new_href }}">{{ tr.t("changes-new-session") }}</a>
-</p>
-
-<section class="stack" aria-labelledby="sess-filter-h" data-testid="sessions-filter">
-  <h2 class="t-heading visually-hidden" id="sess-filter-h">{{ tr.t("sessions-filter") }}</h2>
-  <form method="get" action="{{ action }}" class="filter-bar" novalidate>
-    {% call dates::date("from", tr.t("sessions-field-from"), date_cfg, from_value, true, to_value, tr.t("sessions-field-to-help"), "", false) %}{% endcall %}
-    {% call inputs::select("group", tr.t("sessions-field-group"), groups, group_value) %}{% endcall %}
-    {% call inputs::select("teacher", tr.t("sessions-field-teacher"), teachers, teacher_value) %}{% endcall %}
-    {% call inputs::select("room", tr.t("sessions-field-room"), rooms, room_value) %}{% endcall %}
-    {% call inputs::select("status", tr.t("sessions-field-status"), statuses, status_value) %}{% endcall %}
-    {% call actions::button(tr.t("sessions-filter-apply"), "secondary", "submit") %}{% endcall %}
+<section class="of-panel" aria-labelledby="sess-filter-h" data-testid="sessions-filter">
+  <h2 class="visually-hidden" id="sess-filter-h">{{ tr.t("sessions-filter") }}</h2>
+  {#- The latest query wins (hx-sync replace); the address follows it so a reload or a return restores it. -#}
+  <form method="get" action="{{ action }}" class="filter-bar of-pad" role="search" hx-get="{{ action }}" hx-trigger="input changed delay:250ms, change, search" hx-target="#session-results" hx-select="#session-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" novalidate>
+    {% call dates::date("from", tr.t("sessions-field-from"), date_cfg, from_value, true, to_value, "", "", false) %}{% endcall %}
+    {{ inputs::search("q", tr.t("sessions-search-label"), "", "", q, tr.t("action-close")) }}
+    {% call actions::button(tr.t("sessions-filter-apply"), "primary", "submit") %}{% endcall %}
+    <p class="t-small of-filter-help">{{ tr.t("sessions-field-to-help") }}</p>
+    <details class="office-range-custom"{% if more_open %} open{% endif %}>
+      <summary>{{ tr.t("sessions-search-more") }}</summary>
+      <div class="filter-bar">
+        {% call inputs::select("group", tr.t("sessions-field-group"), groups, group_value) %}{% endcall %}
+        {% call inputs::select("teacher", tr.t("sessions-field-teacher"), teachers, teacher_value) %}{% endcall %}
+        {% call inputs::select("room", tr.t("sessions-field-room"), rooms, room_value) %}{% endcall %}
+        {% call inputs::select("status", tr.t("sessions-field-status"), statuses, status_value) %}{% endcall %}
+      </div>
+    </details>
   </form>
+  <p class="of-foot" data-testid="changes-links">
+    <a class="link" href="{{ action }}/week">{{ tr.t("sessions-week-view") }}</a>
+    <a class="link" data-testid="drafts-link" href="{{ changes_href }}">{{ tr.t("changes-drafts-link") }}{% if drafts_count > 0 %} <span data-testid="drafts-count">{{ content::badge(drafts_count_text, drafts_count_label) }}</span>{% endif %}</a>
+    <a class="link" data-testid="new-session-link" href="{{ new_href }}">{{ tr.t("changes-new-session") }}</a>
+  </p>
 </section>
 
-<section class="stack" aria-labelledby="sess-list-h" data-testid="sessions-list">
-  <h2 class="t-heading visually-hidden" id="sess-list-h">{{ title }}</h2>
-  {% if days.is_empty() %}{{ fb::empty(tr.t("sched-empty-sessions"), "", "", "", "calendar") }}{% endif %}
+<div id="session-results" class="of-stack" aria-live="polite">
+  <p class="t-small" data-testid="sessions-count">{{ result_count }}</p>
+  {% if days.is_empty() %}
+  <section class="of-panel" data-testid="sessions-list"><p class="of-pad">{{ tr.t("sessions-no-results") }}<br><span class="t-small">{{ tr.t("sessions-no-results-detail") }}</span></p><p class="of-pad"><a class="btn" data-variant="secondary" href="{{ reset_href }}" data-testid="sessions-reset">{{ tr.t("sessions-reset") }}</a></p></section>
+  {% endif %}
   {% for d in days %}
-  <section class="stack" data-testid="schedule-day" data-date="{{ d.date }}"{% if d.today %} data-today="true"{% endif %}>
-    <h2 class="t-heading">{{ d.label }}</h2>
+  <section class="of-panel" data-testid="schedule-day" data-date="{{ d.date }}"{% if d.today %} data-today="true"{% endif %}>
+    <div class="of-panel-head"><h2 class="of-title">{{ d.label }}</h2></div>
     {% if let Some(b) = d.banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
-    {% call sr::session_table(&d.rows, tr) %}{% endcall %}
+    {% call sr::office_table(&d.rows, tr) %}{% endcall %}
   </section>
   {% endfor %}
-</section>
+  {% if !days.is_empty() %}<p><a class="btn" data-variant="secondary" href="{{ reset_href }}" data-testid="sessions-reset">{{ tr.t("sessions-reset") }}</a></p>{% endif %}
+</div>
+</div>
 {% endblock %}

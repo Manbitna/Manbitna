@@ -321,6 +321,21 @@ pub async fn office_sessions(tx: &impl GenericClient, from: NaiveDate, to: Naive
     rows.iter().map(view_of).collect()
 }
 
+/// Slot id to session id over `[from, to)`: where a published slot's link leads (027 FR-007). Withdrawn
+/// sessions and holiday or closure days have no page to open.
+pub async fn slot_sessions(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate, slots: &[Uuid]) -> Result<std::collections::HashMap<Uuid, Uuid>> {
+    let rows = tx
+        .query_typed(
+            "SELECT timetable_slot_id, id FROM sessions \
+              WHERE school_id = (SELECT app.current_school_id()) AND session_date >= $1 AND session_date < $2 \
+                AND timetable_slot_id = ANY($3) AND status <> 'withdrawn' \
+                AND (cancel_reason IS NULL OR cancel_reason::text NOT IN ('holiday', 'closure'))",
+            &[(&from, Type::DATE), (&to, Type::DATE), (&slots, Type::UUID_ARRAY)],
+        )
+        .await?;
+    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).collect()
+}
+
 /// One session, for the office (any), as the API shows it.
 pub async fn office_session(tx: &impl GenericClient, id: Uuid) -> Result<Option<SessionView>> {
     let rows = tx.query_typed(&format!("SELECT {COLUMNS} FROM {FROM} WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1 AND s.status <> 'withdrawn'"), &[(&id, Type::UUID)]).await?;

@@ -18,6 +18,7 @@ pub mod calendar;
 pub mod changes;
 pub mod groups;
 pub mod inventory;
+pub mod scan;
 pub mod sessions;
 pub mod staff;
 pub mod timetable;
@@ -71,4 +72,5 @@ pub fn routes() -> Router<Config> {
         .merge(sessions::routes())
         .merge(changes::routes())
         .merge(today::routes())
+        .merge(scan::routes())
 }
