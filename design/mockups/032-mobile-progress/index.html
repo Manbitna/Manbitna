@@ -1,0 +1,1620 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>منبتنا · متابعة التقدّم على الهاتف</title>
+<style>
+@font-face{font-family:Plex;src:url(../../../static/fonts/plex-arabic-400.woff2)}
+@font-face{font-family:Plex;font-weight:600;src:url(../../../static/fonts/plex-arabic-600.woff2)}
+@font-face{font-family:Kufi;src:url(../../../static/fonts/noto-kufi-arabic.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#f7f6f0;color:#203730;font:17px/1.6 Plex,sans-serif;--green:#10594f;--line:#e4e3da;--soft:#e6f3eb;--gold:#edb455}
+h1,h2,h3,p{margin:0}
+h1,h2,.brand,.num{font:600 19px/1.6 Kufi,sans-serif}
+h1{font-size:27px}
+button,select{cursor:pointer;background:white;border:1px solid #d5dad3;color:var(--green);font:600 16px Plex;border-radius:10px;padding:9px 14px;min-height:44px}
+button:hover,select:hover{background:#eef6ef;border-color:#98b3aa}
+:focus-visible{outline:3px solid #c88322;outline-offset:3px}
+svg{width:21px;height:21px;vertical-align:middle;flex:none}
+.sprite{position:absolute;width:0;height:0}
+main,nav{max-width:1180px;padding:0 32px;margin:auto}
+main{padding-bottom:50px}
+.row,.line,button,.brand,.tabs{display:flex;align-items:center;gap:10px}
+.line{justify-content:space-between}
+header,section,dialog{background:#fffefa}
+header{border-bottom:1px solid var(--line)}
+nav{min-height:77px}
+.brand{color:var(--green);font-size:18px}
+.brand svg{height:36px;width:40px}
+small,.muted,footer{font-size:15px;color:#60716b}
+.tabs{gap:3px;background:#eeeee7;border-radius:12px;padding:4px}
+.tabs button{background:transparent;color:#4e6059;border:1px solid transparent;min-height:38px;padding:5px 17px}
+.tabs button:hover{background:#ffffff80}
+.tabs [aria-pressed=true]{color:var(--green);background:white;box-shadow:0 2px 4px #20362617;border-color:#dee1d8}
+.title{margin:28px 0 20px}
+.hero{background:#0d534a;color:#fffefa;border-radius:21px;overflow:hidden;position:relative;isolation:isolate;padding:26px 34px}
+.art{position:absolute;left:0;bottom:0;height:100%;width:auto;z-index:-1}
+.avatar{display:grid;place-items:center;background:#ffedc5;color:#795622;border-radius:50%;width:58px;height:58px;font:600 20px Kufi;flex:none}
+.hero h2{font-size:23px}
+.hero .row{gap:16px}
+.hero small{color:#d2e7db;font-size:16px}
+.stats{display:flex;margin-top:22px}
+.stats button{background:none;color:white;border:0;border-radius:0;padding:0 3vw;display:grid;gap:1px;text-align:right}
+.stats button:first-child{padding-right:0}
+.stats button+button{border-right:1px solid #ffffff36}
+.stats button:hover span:last-child{text-decoration:underline}
+.stats button span:last-child{color:#ffdc95;font-size:15px}
+.stats svg{width:17px}
+.num{font-size:26px;direction:ltr;justify-self:start}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:20px}
+section{margin-top:20px;border:1px solid var(--line);border-radius:18px;padding:22px 25px;box-shadow:0 4px 12px #243a2904;min-width:0}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--green);margin-left:5px}
+.gold{background:var(--gold)}
+.plot{position:relative;margin:32px 38px 40px 0;height:160px;display:flex}
+.axis{position:absolute;width:100%;border-top:1px dashed #dedfd6}
+.axis bdi{position:absolute;right:-40px;top:-12px;font-size:14px;color:#68756f}
+.bar{flex:1;display:flex;align-items:end;justify-content:center;position:relative;gap:5%;border-bottom:1px solid var(--line)}
+.bar i{width:min(27%,32px);border-radius:6px 6px 0 0;background:#187365}
+.bar i+i{background:var(--gold)}
+.bar small{position:absolute;top:104%;white-space:nowrap}
+.bar:is(:hover,:focus) bdi{display:block}
+.bar bdi{display:none;position:absolute;top:25%;background:white;box-shadow:0 2px 15px #18382933;padding:6px;border-radius:6px;z-index:1;white-space:nowrap}
+.note p{margin:13px 0;line-height:1.8}
+.note .avatar{width:42px;height:42px;font-size:15px;background:var(--soft);color:var(--green)}
+.tip{background:#f9f2de;padding:12px 15px;border-radius:12px;color:#684918}
+.tip b{display:block;margin-bottom:3px}
+.entry{border-top:1px solid var(--line);padding:14px 0;margin-top:10px}
+.entry:last-child{padding-bottom:0}
+.entry small{display:block}
+.link{border:none;background:none;padding:5px}
+.primary,.primary:hover{color:white;background:var(--green)}
+footer{text-align:center;margin:24px}
+dialog{border:none;border-radius:20px;width:min(510px,94%);max-height:85dvh;color:inherit;padding:22px}
+dialog::backdrop{background:#0c282563}
+.tag{color:var(--green);background:var(--soft);padding:4px 10px;border-radius:9px;font-size:15px}
+@media screen{
+.art{left:-90px}
+.stats button{padding-inline:20px}
+.grid{grid-template-columns:1fr 1fr}
+section>.line{flex-wrap:wrap}
+}
+@media screen{
+main,nav{padding-inline:16px}
+nav,.title{flex-wrap:wrap;padding-block:12px}
+.title{margin:5px 0}
+.grid{display:block}
+.hero{padding:20px}
+.art{opacity:.55;left:-125px}
+.roles{width:100%;justify-content:space-between}
+h1{font-size:22px}
+section{padding:18px;margin-top:14px}
+}
+@media screen{
+.art{height:120px;top:0;left:-43px;mask-image:linear-gradient(to top,transparent,#000 36%);opacity:.85}
+.hero h2{font-size:18px}
+.hero small,.stats button span:last-child{font-size:14px}
+.hero .row{gap:9px}
+.avatar{width:42px;height:42px;font-size:15px}
+.stats{justify-content:space-between;margin-top:30px}
+.stats button{padding:0 10px}
+.stats button:last-child{padding-left:0}
+.num{font-size:19px}
+.tabs button{padding-inline:11px;font-size:15px}
+.title>.row{width:100%;justify-content:space-between}
+.bar small{font-size:12px}
+.year small{writing-mode:vertical-rl}
+.year{margin-bottom:70px}
+.entry{flex-wrap:wrap}
+h2{font-size:17px}
+}
+@media(max-width:370px){
+.roles small{display:none}
+.roles .tabs{width:100%;justify-content:space-between}
+.tabs button{padding-inline:7px}
+.hero{padding-inline:12px}
+.stats button{padding-inline:5px}
+.stats svg{display:none}
+.art{left:-75px}
+}
+@media print{
+@page{margin:10mm;size:A4}
+body{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.roles,.title .row,footer,.link,.stats svg,select,dialog{display:none!important}
+main,nav{padding:0}
+.art{opacity:.55}
+.hero{padding:15px}
+.grid{display:block}
+section{padding:10px;margin-top:10px;break-inside:avoid}
+.plot{height:100px;margin-top:15px}
+.entry{margin:0;padding:6px}
+.note p,.title{margin:6px 0}
+nav{min-height:50px}
+.stats button span:last-child{display:none}
+.stats button:first-child span:last-child,.stats button:last-child span:last-child{display:block}
+.art{height:170px;left:-60px}
+.hero{background:#0d534a}
+.bar small{font-size:12px}
+}
+.switch{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0}
+.switch .tabs{flex:1}
+.switch .tabs button{flex:1;justify-content:center;white-space:nowrap}
+.goal{margin:16px 0}
+progress{appearance:none;display:block;margin-top:8px;height:10px;border:none;border-radius:6px;overflow:hidden;background:#eceee6;width:100%;accent-color:var(--green)}
+progress::-webkit-progress-bar{background:#eceee6}
+progress::-webkit-progress-value{background:#22806b;border-radius:6px}
+.goal+.goal progress::-webkit-progress-value{background:#e3a23d}
+.suggest{border-top:1px solid var(--line);padding-top:12px;color:var(--green)}
+.suggest .entry{color:#24342d;border:0;padding:0;margin:6px 0}
+.comparison{display:grid;grid-template-columns:1.4fr 1fr 1fr;align-items:center;text-align:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.comparison>:first-child{text-align:right}
+.comparison>:nth-child(2){font-weight:600;color:var(--green)}
+.comparison:last-child{border:0}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:600}
+summary bdi{float:left;color:var(--green)}
+form label,form p,fieldset{margin:10px 0}
+fieldset{border:0;padding:0}
+input,form select{border:1px solid #b2bdb6;border-radius:9px;font:600 17px Plex;padding:6px 12px;width:90px;min-height:42px}
+form select{width:100%}
+dialog button.primary{margin-top:14px;width:100%;justify-content:center}
+.medal{display:grid;place-items:center;background:#ffedc5;border:3px double #c5963a;color:#835600;border-radius:50%;height:46px;width:46px}
+.locked{background:#eeeee9;color:#606861;border-color:#ccc}
+.certificate{border:6px double #cfab5c;padding:26px 8px;text-align:center;margin-top:16px;color:var(--green);background:#fffaf0}
+.certificate .medal{margin:auto}
+.certificate h2,.certificate h1{margin:12px 0}
+@media screen{
+.switch .tabs{flex-wrap:wrap}
+.switch .tabs button{padding-inline:7px}
+.parts{grid-template-columns:repeat(6,1fr)}
+}
+@media screen{
+.switch .tabs{display:grid;grid-template-columns:repeat(3,1fr);flex-basis:100%}
+.parts{grid-template-columns:repeat(5,1fr);gap:5px}
+.switch{gap:3px}
+.switch .tabs button{font-size:14px;padding-inline:1px}
+.key{gap:6px 10px}
+.comparison{font-size:14px}
+.stats .num{font-size:17px}
+.entry>div{min-width:0}
+.entry .row{flex-wrap:wrap}
+section>.line h2{font-size:16px}
+}
+@media(max-width:380px){.stats .num{font-size:15px}.stats button span:last-child{font-size:12px}}
+@media print{
+.switch,[role=status]{display:none}
+.goal{margin:6px 0}
+.comparison{padding:3px 0}
+.suggest{padding:5px 0}
+body.printing main,body.printing header,body.printing dialog>.line,body.printing dialog button.primary{display:none!important}
+body.printing dialog[open]{display:block;position:static;width:100%;margin:0;max-height:none;max-width:none;overflow:visible}
+dialog::backdrop{background:transparent}
+.certificate{padding:80px 20px;font-size:24px}
+.certificate h2,.certificate h1{font-size:34px;margin:32px 0}
+}
+#printCopy{display:none}
+.certificate{position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#fffefb 35%,#f9edca);outline:1px solid #b68b3d;outline-offset:-14px}
+.certificate:before,.certificate:after{content:'';position:absolute;inset:-72px auto auto -72px;width:144px;height:144px;border-radius:20%;transform:rotate(45deg);background:#12574d;box-shadow:0 0 0 5px #f4d28c,0 0 0 8px #12574d}
+.certificate:after{inset:auto -72px -72px auto}
+.certificate .medal{width:72px;height:72px}
+.certificate svg{width:42px;height:42px}
+.key .dot{border-radius:50%}
+.mapstats{display:flex;flex-wrap:wrap;gap:12px 25px;margin:12px 0}
+.mapstats strong{font:600 19px Kufi;color:var(--green)}
+@media print{
+body.printing dialog[open]{display:none!important}
+body.printing #printCopy{display:block;margin:60px auto}
+body.printing{background:white}
+.grid:has(.suggest){display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid:has(.suggest) section{font-size:15px}
+.grid:has(.suggest) .tag{font-size:13px}
+.hero .stats button span:last-child{display:none}
+.title{padding:0}
+.compare{font-size:15px}
+}
+#assessment h3{margin:12px 0 6px;color:var(--green)}
+.counter{direction:ltr;margin:10px 0;gap:4px}
+.counter button{padding-inline:10px}
+.stats .num{white-space:nowrap}
+@media(max-width:410px){.hero .stats button{padding-inline:4px}.hero .stats .num{font-size:15px}.hero .stats button span:last-child{font-size:12px}}
+@media print{.hero .stats button span:last-child{display:block}.grid:has(.suggest) .entry{padding-block:4px}}
+
+/* The gold geometry and page ticks share a scale with the numbered sectors. */
+.title{margin:17px 0 12px}
+nav{min-height:66px}
+.atlas{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;align-items:start}
+.atlas section{margin:0}
+.lapis{--glaze:#205777;--deep:#081d34;--near:#163a52;--ridge:#24546b;--accent:#163f61;--pale:#eaf1f6}
+.jade{--glaze:#176956;--deep:#052f2f;--near:#0f4743;--ridge:#1c5f55;--accent:#0e584e;--pale:#ebf4ec}
+.night{position:relative;background:radial-gradient(ellipse at 50% 37%,var(--glaze) 15%,var(--deep) 74%);isolation:isolate;color:#fff4d8;text-align:center;padding:0 0 23px;border:0;box-shadow:0 7px 25px #0e333721}
+.night:after{content:'';position:absolute;inset:8px;pointer-events:none;border:1px solid #edcb8345;border-radius:13px}
+.scene{position:relative;display:grid;justify-items:center;padding-top:7px}
+.sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.dial{width:91%;height:auto;max-height:551px;overflow:visible}
+.sector{cursor:pointer;outline:none;color:#ddc491;touch-action:manipulation}
+.tile{stroke:#c9b48191;fill:var(--near);transition:fill .16s}
+.sector text,.seal{fill:#fff6e2;font:600 19px Kufi;pointer-events:none}
+.sector.active .tile{fill:var(--glaze);stroke:#f6cb80}
+.sector:hover .tile,.sector:focus-visible .tile{fill:var(--glaze);stroke:white;stroke-width:2}
+.sector[aria-pressed=true] .tile{fill:url(#foil);stroke:#fff3be;stroke-width:2}
+.sector[aria-pressed=true]{color:var(--deep)}
+.sector[aria-pressed=true] text{fill:var(--deep)}
+.seal{font:600 21px Plex}
+.seal .bigNum{fill:#ffdf94;font:600 46px Kufi}
+.mapKey{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;margin:3px 20px;font-size:15px}
+.mapKey i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:6px}
+.night p{color:#c0d3d4;font-size:14px;margin:6px 16px 0}
+.leaves{padding:14px 18px 0;color:var(--accent)}
+.turn button{border:1px solid var(--line);border-radius:50%;min-height:40px;padding:8px}
+.turn button:first-child svg{transform:rotate(180deg)}
+.leaves{overflow:hidden}
+.atlas .leaves{box-shadow:0 6px 22px #14352908}
+.turn select{color:inherit;border:0;background:transparent;font:600 19px Kufi;padding:0 8px}
+.leaves .tabs{margin:11px 0 8px}
+.leaves .tabs button{flex:1;justify-content:center}
+.leaves .tabs [aria-pressed=true]{background:var(--accent);color:white}
+.leafSummary{font-size:15px;padding:4px 5px 10px}
+.leafSummary bdi{font-weight:600}
+.leafList{max-height:416px;overflow:auto;scrollbar-width:thin;scrollbar-color:#b3c5bf transparent;border-block:1px solid var(--line)}
+.pageRow{width:100%;border:0;border-bottom:1px solid #e8e8e1;border-radius:0;padding:3px 4px;min-height:41px;background:none;color:var(--accent);text-align:right}
+.pageRow:last-child{border:0}
+.pageRow:is(:hover,:focus-visible){background:var(--pale);outline-offset:-3px}
+.pageRow svg{width:17px}
+.folio{display:grid;place-items:center;position:relative;width:33px;height:33px;isolation:isolate;flex:none;font-size:14px}
+.folio:before,.folio:after{content:'';position:absolute;inset:3px;border:1px solid #c7a969;border-radius:6px;z-index:-2}
+.folio:after{transform:rotate(45deg);background:#fcf5e4;z-index:-1}
+.verse{flex:1;color:#203730;line-height:1.5}
+.state{font-weight:400;font-size:14px;color:#51655f}
+.state.level1{color:#225b92}.state.level2{color:#865000}.state.level3,.state.level4{color:#0a6655}
+.meter{display:grid;text-align:center;min-width:60px;font-size:15px;font-weight:600}
+.meter progress{height:5px;margin:1px 0 3px}
+.level2 progress::-webkit-progress-value{background:#d79635}
+.nextPage{background:var(--pale);margin-inline:-18px;padding:11px 18px;font-size:15px;font-weight:600;flex-wrap:wrap}
+.nextPage .primary{background:var(--accent);padding:8px 13px}
+.extras{margin-top:18px}
+.extras>details{background:#fffefa;padding:16px 22px}
+.assignment{margin:10px 0 18px}
+.assignment .entry{padding-block:6px}
+dialog small{display:block;margin-top:12px}
+@media screen{
+.atlas{grid-template-columns:100%;gap:12px}
+.scene{max-height:none}
+.dial{max-height:480px}
+.leafList{max-height:none}
+.switch .tabs{display:grid;grid-template-columns:repeat(4,1fr)}
+.switch .tabs button{white-space:normal;line-height:1.3}
+}
+@media screen{
+main,nav{padding-inline:11px}
+.title{padding:0;margin:13px 0;gap:6px}
+.title h1{font-size:21px}
+.title .row .tabs{flex:1}
+.title .row .tabs button{flex:1;justify-content:center}
+.switch{margin:9px 0}
+.switch .tabs button{font-size:14px}
+.mapKey{font-size:13px;gap:3px 9px;margin:5px 12px}
+.night p{font-size:12px}
+.dial{width:96%}
+.sector text{font-size:22px}
+.seal{font-size:23px}
+.leaves{padding:12px 12px 0}
+.nextPage{margin-inline:-12px;padding:10px 12px}
+.pageRow{min-height:51px;gap:7px;font-size:15px}
+.turn select{font-size:17px}
+.night{padding-bottom:17px}
+}
+@media print{.extras{display:none}}
+
+.unitButton{border-color:#b9d1c5;background:#f2f8f4;gap:8px;font-weight:400;padding:9px 13px}
+.unitButton svg:last-child{width:16px;transform:rotate(-90deg)}
+.unitButton:hover{background:#e4f2e9}
+#units p{font-size:16px;color:#425650}
+#units{margin-top:12px}
+#units .choiceList{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:6px 0 15px}
+#units .fractions{grid-template-columns:repeat(4,1fr)}
+#units .unitChoice{position:relative;margin:0;cursor:pointer}
+.unitChoice input{position:absolute;opacity:0;width:1px;min-height:1px;padding:0}
+.unitChoice span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:16px;border:1px solid var(--line);border-radius:11px;padding:13px 3px;color:#34574b}
+.unitChoice svg{width:26px;height:26px}
+.unitChoice:hover span{background:#f3f5ef}
+.unitChoice input:checked+span{background:var(--green);border-color:var(--green);color:white}
+.unitChoice input:focus-visible+span{outline:3px solid #d59d41;outline-offset:2px}
+#sizeControl{padding:1px 14px 12px;background:var(--soft);border-radius:10px;margin-bottom:12px}
+#sizeControl small{margin:0}
+#units .link{margin:10px auto 0}
+#units .tip{margin-top:14px}
+#units output{display:block;max-height:80px;overflow:auto}
+.verse small{display:block;font-weight:400}
+.mode0 .verse{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.mode0 small{font-size:14px}
+.mode0 .pageRow,.mode1 .pageRow{min-height:48px}
+:is(.mode3,.mode4,.mode5,.mode6) .pageRow{min-height:68px;padding-block:9px}
+:is(.mode3,.mode4,.mode5,.mode6) .folio{width:37px;height:37px}
+.leafList.mode3{max-height:none}
+.mode3 .pageRow{min-height:44px;padding-block:3px}
+.mode3 .verse{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.mode3 .verse b{font-size:15px}
+.mode3 .verse small{font-size:14px}
+.fractionGuide{margin:16px 0;color:var(--accent)}
+.fractionBar{display:flex;gap:5px;margin:5px 0}
+.fractionBar button{display:flex;flex:1;gap:3px;padding:5px;background:var(--pale);border:1px solid transparent;min-height:40px}
+.fractionBar button:hover{border-color:var(--accent)}
+.fractionBar i{flex:1;height:24px;border-radius:4px}
+.exact{background:var(--soft);padding:4px 12px;border-radius:12px}
+.exact legend{font-weight:600}
+.exact label{font-size:14px}
+.exact input{width:78px}
+#assessment .exact .line{flex-wrap:wrap}
+.leafList.mode0,.leafList.mode1{max-height:426px}
+@media screen{.leafList.mode0,.leafList.mode1{max-height:none}}
+@media screen{
+.title>.options:has(.unitButton){width:100%;flex-wrap:wrap}
+.unitButton{width:100%;justify-content:center;min-height:40px;padding:6px}
+.title>.options:has(.unitButton) .tabs{flex-basis:100%}
+#units .fractions{grid-template-columns:repeat(2,1fr)}
+.unitChoice span{font-size:14px;text-align:center;padding:8px 2px}
+#units .fractions span{flex-direction:row}
+.unitChoice svg{width:21px;height:21px}
+.exact label{flex:1;flex-direction:column;gap:3px}
+.mode0 .verse{display:block}
+}
+#units .jump:not([hidden]){display:flex;align-items:center;gap:8px;margin:6px 0 15px;color:var(--green);cursor:pointer}
+.jump input{width:20px;min-height:20px;accent-color:var(--green)}
+@media screen{
+ #units .choiceList{margin-bottom:10px}
+ #units .tip{margin-top:7px}
+ #units p{font-size:15px}
+ #assessment .exact{min-width:0}
+ .exact .line{flex-wrap:wrap}
+}
+@media print{#review,#progressNav,#globalNav,#globalPage,.drawerToggle,#toast,.caption,.options button,.sources,body.printing .phone{display:none!important}}
+@media screen{
+body{--paper:#fffefa;--bg:#f7f6f0;--tap:44px;overflow:hidden;height:100dvh;background:var(--bg);font-size:16px}
+body.android{--tap:48px}
+.phone{height:100dvh;background:var(--bg);position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.phone nav,main{margin:0;width:100%;min-width:0}
+main{padding:9px 14px 28px;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;outline:0!important}
+.phone header nav{min-height:0;padding:calc(6px + env(safe-area-inset-top)) 18px 6px;flex-wrap:nowrap}
+.brand{font-size:15px;gap:6px}.brand svg{width:32px;height:30px}
+.roles{width:auto}
+.phone button,dialog button,select,input:not([type=checkbox],[type=radio]),summary{min-height:var(--tap)}
+.rolePicker,.person,.flat,.compact{background:none;border:none;padding:0 4px;gap:6px;font-size:15px}
+.rolePicker svg,.person svg,.unitButton svg:last-child,.periodPick svg:last-child{width:15px;transform:none}
+.caption,.options{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.person{padding:0;margin:-6px 0 -4px}.caption h1{font-size:20px}
+.compact{width:var(--tap);justify-content:center}
+.options{margin:8px 0 12px;flex-wrap:wrap}
+.options button{width:auto;padding:5px 9px;justify-content:center;font-size:14px;gap:6px}
+.options svg{width:18px}
+.options small{font-size:14px}
+main{scroll-padding-top:calc(var(--tap) + 12px)}
+.phone #progressNav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:nowrap;gap:2px;min-height:0;overflow-x:auto;scrollbar-width:none;background:#ecece4;border-radius:13px;padding:4px;box-shadow:0 0 0 7px var(--bg),0 -7px 0 7px var(--bg)}
+.phone #progressNav button{background:none;color:#52655e;border:1px solid transparent;flex:1 0 auto;padding:4px 7px;font-size:14px;justify-content:center;white-space:nowrap}
+.phone #progressNav [aria-pressed=true]{color:var(--green);background:var(--paper);border-color:var(--line);box-shadow:0 2px 4px #20362617}
+.phone #progressNav button:focus-visible{outline-offset:-3px}
+.dark .phone #progressNav{background:#0e1e1b}
+.dark .phone #progressNav button[aria-pressed=false]{color:#ccddd5}
+.caption{margin-bottom:8px}
+.caption .person,.caption .flat{font-size:16px}
+#globalNav:not([hidden]){display:flex;min-height:0;align-items:stretch;background:var(--paper);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom);box-shadow:0 -3px 14px #14352907}
+.phone #globalNav button{flex:1;display:flex;flex-direction:column;justify-content:flex-start;background:none;border:0;border-top:3px solid transparent;border-radius:0;color:#586962;padding:7px 2px 8px;gap:2px;font:400 14px/1.45 Plex}
+.phone #globalNav button[aria-current]{color:var(--green);border-color:var(--green);font-weight:600}
+.dark .phone #globalNav button{color:#c6ddd6}
+#globalNav span{position:relative}
+#globalNav svg{width:24px;height:24px}
+#globalNav b{position:absolute;top:-5px;right:-10px;background:#a53824;color:white;min-width:17px;border-radius:12px;font:600 12px/17px Plex}
+#globalNav button:focus-visible{outline-offset:-4px}
+#globalPage{padding:16px;overflow:auto}
+#globalPage h1{font-size:22px;margin-top:16px}
+#globalPage .link{padding-inline:0}
+#globalPage p{margin-block:12px}
+.phone header nav:has(.drawerToggle){padding-inline:10px;gap:4px}
+.drawerToggle{min-width:var(--tap);justify-content:center}
+.phone [hidden]{display:none!important}
+.phone header .brand{margin-inline-end:auto}
+@media(max-width:355px){.phone header nav:has(.drawerToggle) .brand{font-size:13px}.phone #globalNav button{font-size:13px}}
+
+.phone{overflow:clip}#globalNav{flex-wrap:nowrap}
+.dial{width:96%;max-height:405px}
+.atlas .leafList{max-height:none;overflow:visible}
+.pageRow.current{box-shadow:inset -3px 0 var(--accent)}
+.sources{margin:14px auto;font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#toast:not(:empty){position:absolute;inset:auto 16px calc(85px + env(safe-area-inset-bottom));background:#17433d;color:white;padding:10px 16px;text-align:center;border-radius:14px;pointer-events:none;z-index:4}
+dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:none;max-height:92dvh;border-radius:24px 24px 0 0;padding:0 18px calc(22px + env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
+dialog>.line:first-child{position:sticky;top:0;background:var(--paper);padding:12px 0 8px;z-index:3}
+dialog h2,h2{font-size:17px}
+.close{justify-content:center;width:var(--tap)}
+.stack{display:grid;gap:6px;margin-block:12px}
+textarea,input,select{min-width:0;max-width:100%;font:16px Plex;color:inherit;padding:7px;border-radius:10px;border:1px solid #cfd9d4;background:var(--paper)}
+textarea{min-height:85px;resize:vertical}
+.sheetList{display:grid;gap:6px;margin-bottom:16px}
+.sheetList button,.child{width:100%;justify-content:space-between}
+.child{margin-bottom:7px}
+.child .avatar,.studentCard .avatar{width:40px;height:40px;font-size:15px}
+.problem{color:#932017;background:#fff0dd;border-radius:12px;padding:12px}
+.studentCard{display:grid;width:100%;margin:12px 0;text-align:right;padding:14px;border:1px solid var(--line);border-radius:16px}
+.studentCard small{display:block;font-weight:400}.studentCard svg{margin-right:auto}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);font-size:14px;color:inherit;text-align:center}
+.trio bdi{display:block;font-size:16px}.trio span+span{border-right:1px solid var(--line)}
+#review{display:none}
+.dark{color:#edf6f1;--bg:#112320;--paper:#1b322e;--line:#38544e;--green:#a4e4cb;--soft:#27524a}
+.dark :is(header,section:not(.night),dialog,details,button:not(.primary,.stats button),.tabs,select,input,textarea,.extras summary){background-color:var(--paper);color:inherit;border-color:var(--line)}
+.dark :is(small,.muted,.pageRow,.entry,.unitChoice,a,.sources,#progressNav button,.leaves,.tag,.link){color:#c6ddd6}
+.dark :is(.tabs button[aria-pressed=true],.unitButton,.pageRow:hover,.unitChoice:has(:checked),.tag){background:var(--soft);color:var(--green)}
+.dark .primary{background:#126859;color:white}
+.dark .hero{background:#0d534a}.dark .stats button{color:white}
+}
+@media screen and (max-width:355px){main{padding-inline:10px}.options button{padding-inline:5px;gap:3px}.options small{font-size:12px}}
+@media screen and (min-width:800px){
+body{--pw:390px;--ph:min(844px,100dvh - 60px);--gap:clamp(35px,6vw,96px);--side:305px;display:grid;grid-template-columns:var(--side) var(--pw);gap:var(--gap);align-items:center;justify-content:center;background:radial-gradient(ellipse at 30% 45%,#d1e4da,transparent 58%),#f5f4ed}
+body.dark{background:#10201e}
+body.android{--pw:360px;--ph:min(800px,100dvh - 60px)}
+.phone{width:var(--pw);height:var(--ph);border-radius:36px;box-shadow:0 0 0 7px #182523,0 0 0 9px #72817a,0 24px 64px #0f393637}
+.android .phone{border-radius:25px}
+.phone header nav{padding-inline:24px}
+#review{display:block;max-height:95dvh;overflow:auto}
+.eyebrow,.reviewLabel{font-weight:600;color:var(--green)}
+#review h2{font-size:26px;margin:10px 0}
+#review p{line-height:1.9}
+#review .tabs{background:#80978920;margin:6px 0 20px}
+#review .tabs button{flex:1;justify-content:center;min-height:44px;padding:4px;font-size:15px}
+.reviewLabel{margin-top:23px}
+#review .line{border-top:1px solid var(--line);padding:12px 0}
+dialog{inset:auto auto calc((100dvh - var(--ph))/2) calc(50% - (var(--pw) + var(--gap) + var(--side))/2);width:var(--pw);max-height:calc(var(--ph) - 25px);border-radius:26px;margin:0}
+}
+@media screen{
+dialog input[type=date]{width:165px;direction:ltr}
+dialog form select,dialog .unitChoice span,.phone select{min-height:var(--tap)}
+dialog form select,.phone .filters select{appearance:auto}
+dialog :is(button,input,textarea,select){scroll-margin-block:72px 16px}
+dialog .close:focus-visible:not(:hover){outline-offset:-3px}
+.dark .unitChoice input:checked+span{background:#96d6c3;color:#12382d}
+.dark :is(.fractionGuide,.tip,.exact,.suggest,.certificate){color:#593f22;background:#fbf2da}
+.dark .phone .person,.dark .phone .compact,.dark .phone .flat{background:none;color:var(--green)}
+.dark .night{color:#fff4d8}
+.dark .leaves .tabs [aria-pressed=true]{background:#98d9ca;color:#12372c}
+.dark .pageRow:hover{color:white}
+.dark .explain,.dark .assignment{color:inherit;background:var(--paper)}
+.dark dialog input,.dark dialog select{color-scheme:dark}
+#periodPrint{display:none}
+}
+@media print{#periodPrint{display:block;font-weight:600;margin-bottom:6px}.options,.suggest{display:none!important}}
+</style>
+<body>
+<!-- GENERATED by tools/tokens — do not edit -->
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" class="sprite">
+
+<symbol id="i-chevron-left" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+
+
+
+
+
+
+
+<symbol id="i-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+
+
+
+<symbol id="i-house" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+
+<symbol id="i-users" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+
+
+
+<symbol id="i-printer" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+
+<symbol id="i-calendar-days" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></symbol>
+
+
+
+
+
+<symbol id="i-circle-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+
+
+
+<symbol id="i-lock" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+
+<symbol id="i-layout-grid" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+
+
+<symbol id="i-chevron-down" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-chevron-right" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol><symbol id="i-file-text" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol><symbol id="i-undo-2" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol><symbol id="i-ellipsis" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol><symbol id="i-moon" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol><symbol id="i-school" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M18 4.933V21"/><path d="m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6"/><path d="m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11"/><path d="M6 4.933V21"/><circle cx="12" cy="9" r="2"/></symbol><symbol id="i-user" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol><symbol id="i-clipboard-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol><symbol id="i-list" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol><symbol id="i-plus" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol><symbol id="i-info" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol><symbol id="i-circle-alert" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol><symbol id="i-settings" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-inbox" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol><symbol id="i-menu" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol></svg>
+<aside id="review"></aside>
+<div class="phone"><header><nav class="line"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="7 13 50 45" width="50" height="45">
+<title>Manbitna · مَنبِتنا</title>
+<!-- Master icon: an open book whose inner page edges form an arch. Geometry unchanged from the
+     original kit (gateway-mark.svg). Do not redraw it. tools/brand recolours it by id. -->
+<path id="book" fill="currentColor" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/>
+<path id="pages" fill="currentColor" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/>
+</svg>
+مدرسة المنار</div><div class="row roles" id="roles"></div></nav></header>
+<main tabindex="-1"></main><div id="globalPage" hidden tabindex="-1"></div><nav id="globalNav"></nav><div role="status" id="toast"></div></div>
+<dialog></dialog>
+<script>
+const art = `<svg class="art" aria-hidden="true" viewBox="0 0 510 240">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#16645a"/><stop offset="1" stop-color="#88b296"/></linearGradient>
+ <linearGradient id="fade"><stop offset=".38" stop-color="#0d534a" stop-opacity="0"/><stop offset="1" stop-color="#0d534a"/></linearGradient>
+ <g id="tree"><path fill="#093f38" d="M0 0C-22 0 -7 -76 0 -89C8 -76 22 0 0 0"/><path stroke="#518476" fill="none" d="M0 6V-67M0 -29L6 -42M0 -18L-6 -31"/></g>
+ <path id="arch" fill="#125449" d="M0 0V-21Q0 -30 10 -36Q20 -30 20 -21V0"/>
+ <path id="star" fill="#ffe1a0" d="M0 -5L1 -1L5 0L1 1L0 5L-1 1L-5 0L-1 -1Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0H510V240H0Z"/>
+<circle cx="221" cy="85" r="44" fill="#ffda8b"/>
+<circle cx="221" cy="85" r="52" stroke="#ffe2a0" stroke-opacity=".46" fill="none"/>
+<g stroke="#c7ddbd" stroke-width="1" fill="none" opacity=".55"><path d="M0 58H73M146 91H280M184 97H338M265 70H322M13 44H34"/></g>
+<use href="#star" x="48" y="24"/><use href="#star" x="147" y="44"/><use href="#star" x="310" y="29"/><use href="#star" x="24" y="89"/>
+<path stroke="#0f5147" stroke-width="2" fill="none" d="M264 41q7 -2 10 5q2 -8 10 -9M289 53q5 -2 8 3q2 -5 7 -6M135 82q6 -2 10 4q2 -6 8 -6"/>
+<path fill="#70a18b" d="M0 126Q45 84 127 119T279 110T510 105V240H0"/>
+<path fill="#418775" d="M0 143Q100 99 206 148Q306 94 510 147V240H0"/>
+<path fill="#246d5f" d="M0 160Q80 125 205 164T510 118V240H0"/>
+<path fill="#d9b677" d="M82 187V68H107V187M79 67H110V73H79M84 62Q78 52 94 41Q111 52 105 62"/>
+<path fill="#ffe3a3" d="M82 73H96V170H82M79 67H110V63H79M94 41V29H95V41"/>
+<path fill="#19564b" d="M87 95V84Q90 76 93 84V95"/>
+<path fill="#e1ae62" d="M117 132C99 103 144 88 159 69C176 88 219 103 201 132"/>
+<path fill="#ffe0a0" d="M117 132C99 103 144 88 159 69C141 91 182 104 168 132M158 70V56H160V70"/>
+<path fill="#fbe2af" d="M49 195V147H110V133H207V148H267V195"/>
+<path fill="#bd945e" d="M207 133L229 148H207M110 129H207V135H110M47 144H110V150H47M207 144H270V150H207"/>
+<g transform="translate(0 193)"><use href="#arch" x="59"/><use href="#arch" x="86"/><use href="#arch" x="118"/><use href="#arch" x="180"/><use href="#arch" x="211"/><use href="#arch" x="238"/><use href="#arch" transform="translate(144) scale(1.5)"/></g>
+<use href="#tree" x="43" y="194"/><use href="#tree" transform="translate(24 201) scale(1.5)"/><use href="#tree" x="269" y="203"/><use href="#tree" transform="translate(292 200) scale(.8)"/>
+<path fill="#0b453e" d="M0 180Q95 204 162 188T331 181L510 230V240H0"/>
+<path fill="#307364" d="M0 207Q120 237 231 204T510 183V240H0"/>
+<path fill="#103f39" d="M0 203Q124 194 255 240H0"/>
+<path fill="url(#fade)" d="M0 0H510V240H0Z"/>
+</svg>`
+
+const ar = {
+ roles:['وليّ الأمر','المعلّم','الإدارة'], preview:'معاينة بصفة', title:'تقرير التقدّم', roster:'متابعة التلاميذ',
+ periods:['شهري','فصلي','سنوي'], dates:['جوان 2026','الفصل الثالث · 2026','السنة الدراسية 2025 – 2026'],
+ months:['أكتوبر','نوفمبر','ديسمبر','جانفي','فيفري','مارس','أفريل','ماي','جوان'],
+ weeks:['الأسبوع 1','الأسبوع 2','الأسبوع 3','الأسبوع 4'],
+ group:'السنة الرابعة · فوج الأمل', print:'طباعة', attendance:'الحضور', absence:'أيام الغياب', work:'الواجبات',
+ submitted:'الواجبات المسلّمة', chart:'تطوّر الأداء', teacher:'الأستاذة مريم سعدي', note:'ملاحظة المعلّمة',
+ home:'نشاط مقترح في البيت', subjects:['اللغة العربية','الرياضيات','العلوم'],
+ tasks:['تلخيص قصة قصيرة','مسائل الكسور','دورة الماء','كتابة رسالة','قياس الأطوال','أجزاء النبتة'],
+ skills:['فهم المقروء','حلّ المسائل','الملاحظة والتجريب'], learning:'المهارات المكتسبة',
+ days:'يومًا', of:'من', details:'عرض التفاصيل', missing:'لم يُسلّم', received:'تسجيل الاستلام',
+ done:'سُلّمت كل الواجبات', present:'لا غياب خلال هذه الفترة', excuse:'بعذر', other:'دون عذر',
+ filters:['كل التلاميذ','واجبات ناقصة','غياب متكرّر (مرّتان فأكثر)'], empty:'لا توجد حالات تطابق هذا الاختيار',
+ rosterLink:'قائمة التلاميذ', open:'فتح التقرير', close:'إغلاق', pupil:'التلميذ',
+ footer:'منبتنا  ·  مدرسة تجريبية ببيانات خيالية', skillsUnit:'مهارات', recorded:'تمّ تسجيل الاستلام',
+ notes:[
+ ['أصبح ياسين يقرأ بطلاقة أكبر ويستدلّ بجمل من النصّ عند الإجابة. ما زال يحتاج إلى بعض التمهّل عند مقارنة الكسور.',
+ 'تحسّن ياسين في تلخيص القصص خلال الفصل. ساعده رسم الأشكال على فهم الكسور المتكافئة.',
+ 'انتقل ياسين من قراءة جمل قصيرة إلى تلخيص قصة كاملة بأسلوبه. أودّ أن يواصل القراءة في العطلة.'],
+ ['تشرح سلمى خطوات الحلّ لزميلاتها بوضوح. لنشجّعها على مراجعة الإملاء قبل تسليم النصّ.',
+ 'كتبت سلمى قصصًا مترابطة وبدأت تراجع علامات الترقيم بنفسها.','أصبحت سلمى واثقة في عرض تجاربها العلمية أمام الفوج.'],
+ ['أتقن آدم قياس الأطوال. نعمل الآن على تحويل الوحدات.','يتحقق آدم من الحلّ بطريقة ثانية ويشرح اختياره.','تقدّم آدم في الحساب الذهني وقراءة الجداول.'],
+ ['تقرأ نور الحوار بتعبير جميل وتنتبه إلى علامات الوقف.','تكتب نور نهاية جديدة لكلّ قصة تقرؤها.','تربط نور بين ما تقرؤه وتجاربها اليومية.']
+ ],
+ tips:[['قسّما رغيفًا إلى أجزاء متساوية وقارنا بين النصف والربع.','ارسما دائرتين ولوّنا النصف في واحدة وربعين في الأخرى.','اختارا قصة كل أسبوع وتحدّثا عن نهايتها.'],
+ ['اكتبا معًا قائمة المشتريات وراجعا الإملاء.','اكتبا حوارًا قصيرًا مع علامات الترقيم.','راقبا نموّ نبتة وسجّلا التغيّرات.'],
+ ['قيسا طول الطاولة بالسنتيمتر ثمّ بالمتر.','جرّبا طريقتين لجمع أسعار الفواكه.','اقرآ جدول الرحلات واحسبا مدة الرحلة.'],
+ ['تبادلا الأدوار في قراءة حوار قصير.','تخيّلا نهاية مختلفة لحكاية مألوفة.','اختارا وصفة واقرآ خطواتها معًا.']]
+}
+ar.roles.push('التلميذ')
+const ui={
+ preview:'معاينة الهاتف',title:'دفتر الحفظ والمتابعة',school:'مدرسة المنار',child:'اختيار التلميذ',roles:'تبديل الدور',today:'28 جوان 2026',
+ device:['iPhone','Android'],mode:'المظهر',day:'فاتح',night:'داكن',restart:'البدء من جديد',demo:'بيانات تجريبية · تُمسح عند إعادة التحميل',
+ nav:'متابعة التقدّم',period:'الفترة',back:'رجوع',more:'خيارات التقرير',date:'التاريخ',edit:'تعديل',note:'ملاحظة الفصل',privacy:'لا تكتب معلومات صحية.',create:'إضافة واجب',withdraw:'سحب الواجب',subject:'المادة',due:'آخر أجل',exercise:'عنوان الواجب',save:'حفظ',done:'تمّ التسليم',reason:'السبب',correct:'تصحيح التسميع',void:'إلغاء التسميع',cancel:'إلغاء',voided:'أُلغي التسميع',corrected:'تمّ تصحيح التسميع',discard:'هل تريد تجاهل التغييرات؟',blocked:'لا يمكن تسجيل التسميع في يوم غياب.',demoDate:'في هذه المعاينة، اختر يومًا من جوان حتى 28 جوان.',try:'جرّب الخريطتين',guide:'اختر جزءًا من الدائرة، ثم افتح المقطع وبدّل الخريطة لمقارنة الحفظ بالتكرار.',source:'مصادر الخريطة',rights:'حدود الأثمان من المصحف المحمدي، بترخيص CC BY 4.0. حُوّلت إلى مواضع الآيات مع تمييز أجزاء الآية.',attribution:'نوردين الأحمدي · المصحف المحمدي',book:'جداول ورش · Quran Center',empty:'لا توجد نتائج',current:'المقطع المحدّد',noAccess:'لا تملك صلاحية التعديل.',report:'التقرير',retry:'إعادة المحاولة',fail:'تعذّر الحفظ. بقيت البيانات في النموذج.',network:'محاكاة انقطاع الاتصال',online:'الاتصال متاح',leave:'متابعة التحرير',drop:'تجاهل التغييرات',submitted:'المسلّمة',open:'المتبقّية',print:'طباعة التقرير',action:'التفاصيل',by:'المعلّمة',dayText:'جوان 2026',dateError:'تحقّق من التاريخ.',kind:'نوع التسميع',previewUnit:'معاينة محلية',ungraded:'لم يُقيّم',steps:'الدور التجريبي',control:'تجربة الهاتف',tasks:'متابعة الواجبات',newTask:'واجب جديد',noChange:'العلامات مستقلة عن الواجبات',choose:'اختيار',next:'التالي',reasonRequired:'اكتب سببًا قبل الحفظ.',clear:'إزالة',switch:'تبديل',header:'ملف التلميذ',level:'المستوى',children:[0,1]
+}
+
+const pupils=['ياسين بن عمر','سلمى منصوري','آدم حمدي','نور بوزيد']
+const absences=[[2,6,11,15,20,21,24,30,32,34],[6,14,30,33,35],[0,9,21,26,34],[]]
+const overdue=[[0,4,7,9,10,14,18,19,23,26,29,30,32,33,34],[1,15,17,25],[7,15,23,27,30,32,35],[]]
+const receipts=new Set()
+const notes=[],exercises=[],corrections=[],withdrawals=[]
+let dirty=false, dark=matchMedia('(prefers-color-scheme:dark)').matches
+let platform=location.hash==='#android'?1:0
+let rosterScroll=0, focusKey=''
+const escapeHTML=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const main=document.querySelector('main'), dialog=document.querySelector('dialog')
+let role=0, period=0, pupil=0, roster=false, filter=0
+const icon=name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`
+const button=(action,label,cls='')=>`<button data-action="${action}" class="${cls}">${label}</button>`
+const tabs=(action,items,current)=>`<div class="tabs">${items.map((s,i)=>`<button data-action="${action}:${i}" aria-pressed="${i===current}">${s}</button>`).join('')}</div>`
+const initials=i=>`<span class="avatar">${pupils[i].split(' ').map(s=>s[0]).slice(0,2).join(' ')}</span>`
+const start=()=>[32,24,0][period]
+function summary(i,from=start(),to=36){
+ const inRange=w=>w>=from&&w<to
+ const absent=absences[i].filter(inRange)
+ if(inRange(35)&&away(i))absent.push(35.5)
+ const missing=overdue[i].filter(w=>inRange(w)&&!receipts.has(i+'-'+w))
+ const days=(to-from)*5, tasks=(to-from)*4
+ return {absent,missing,days,tasks,attendance:Math.round(100*(days-absent.length)/days),work:Math.round(100*(tasks-missing.length)/tasks)}
+}
+function group(){
+ const rows=pupils.map((name,i)=>{
+ const s=summary(i),m=result(i)
+ if(filter===4&&m.credit===m.target||filter===3&&!needs(i).length||filter===1&&!outstanding(i)||filter===2&&s.absent.length<2)return ''
+ return button('open:'+i,`<span class="row">${initials(i)}<span><b>${name}</b><small>${unitName(students[i].pref)}</small></span>${icon('chevron-left')}</span>
+ <span class="trio">${[q.absence,q.hifz,q.repeat].map((k,j)=>`<span>${k}<bdi>${[m.absences,m.mark+' / 20',ratio(m.credit,m.target)][j]}</bdi></span>`).join('')}</span>`,'studentCard')
+ }).join('')
+ return `<div class="line filters"><select aria-label="${ar.roster}">${option(ar.filters,filter)}</select>${role===2?button('rules',q.settings,'link'):''}</div>${rows||ui.empty}`
+}
+// Warsh numerical boundaries and surah names from quran-center/quran-meta 7.1.0.
+// https://github.com/quran-center/quran-meta
+/*
+MIT License
+
+Copyright (c) 2020 Quran-Center
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+const [pages,halves,suras]=[[1,8,12,23,31,36,44,55,64,68,76,83,90,95,100,108,112,119,126,133,141,148,152,160,170,176,183,188,193,197,203,208,216,221,225,230,236,239,243,251,254,258,263,266,271,276,281,288,289,293,302,308,315,322,330,338,344,353,362,369,375,383,393,401,408,414,425,433,441,446,450,458,466,473,479,487,493,499,504,507,512,516,519,526,530,537,543,551,557,566,571,578,583,586,593,597,605,613,619,626,632,639,646,654,662,667,671,674,678,682,687,693,701,706,711,715,720,727,734,740,747,753,760,765,773,778,783,790,799,809,818,826,835,843,850,858,864,872,881,885,892,901,909,915,921,928,933,937,942,948,957,967,978,985,992,999,1007,1013,1023,1029,1037,1043,1051,1060,1076,1086,1094,1100,1106,1112,1116,1120,1127,1135,1144,1152,1163,1171,1179,1188,1196,1203,1209,1216,1225,1233,1239,1245,1252,1259,1265,1270,1275,1279,1286,1293,1300,1307,1312,1319,1326,1333,1339,1346,1351,1357,1362,1369,1375,1383,1389,1394,1402,1411,1422,1430,1439,1447,1457,1466,1475,1483,1490,1497,1506,1515,1523,1531,1539,1548,1558,1566,1575,1586,1595,1603,1613,1621,1629,1636,1642,1651,1662,1668,1677,1685,1694,1702,1710,1716,1724,1730,1739,1745,1753,1761,1767,1775,1780,1789,1798,1808,1823,1839,1859,1878,1898,1913,1921,1933,1941,1949,1961,1971,1979,1986,1994,2000.0,2009,2017,2025,2035,2042,2052,2062,2073,2084,2093,2101,2110,2121,2131,2139,2149,2160,2165,2172,2179,2189,2197,2205,2218,2227,2238,2250,2260,2274,2287,2301,2314,2327,2346,2360,2385,2399,2412,2424,2435,2445,2459,2472,2483,2493,2507,2518,2527,2540,2554,2563,2572,2583,2594,2599,2609,2615,2622,2630,2638,2647,2656,2664,2670,2687,2697,2712,2730,2745,2760,2775,2789,2799,2809,2816,2820,2825,2831,2840,2845,2848,2853,2862,2871,2883,2894,2906,2918,2928,2946,2966,2988,3011,3039,3064,3087,3111,3134,3154,3167,3176,3190,3200,3211,3219,3232,3244,3253,3261,3269,3277,3284,3292,3299,3308,3319,3326,3333,3342,3350,3359,3367,3375,3382,3389,3400,3410,3420,3429,3437,3446,3455,3465,3475,3483,3492,3498,3509,3518,3528,3534,3543,3550,3558,3563,3571,3578,3582,3590,3601,3608,3615,3623,3632,3640,3649,3658,3666,3673,3685,3693,3700,3712,3727,3740,3754,3770,3783,3807,3834,3859,3885,3909,3936,3965,3980,3990,4006,4025,4047,4057,4062,4071,4081,4088,4095,4104,4115,4122,4129,4138,4148,4156,4163,4172,4181,4189,4199,4207,4217,4226,4235,4244,4252,4260,4268,4273,4280,4289,4301,4308,4319,4331,4342,4356,4370,4383,4399,4416,4436,4455,4467,4476,4486,4495,4504,4510,4518,4525,4537,4545,4555,4564,4573,4579,4587,4592,4597,4604,4611,4626,4646,4662,4686,4707,4728,4745,4763,4789,4806,4830,4851,4873,4895,4919,4947,4974,5009,5035,5058,5066,5072,5078,5083,5089,5094,5103,5107,5113,5120,5128,5133,5139,5146,5155,5163,5170,5177,5186,5195,5200,5207,5214,5219,5232,5246,5266,5292,5309,5337,5364,5394,5408,5428,5441,5456,5473,5492,5520,5547,5573,5593,5618,5649,5679,5705,5734,5774,5805,5828,5857,5884,5907,5934,5965,5993,6019,6045,6070,6096,6114,6131,6155,6172,6186,6200,6215],[1,82,148,208,258,307,383,463,516,578,639,692,751,826,901,960,1043,1127,1203,1272,1332,1394,1483,1560,1651,1730,1808,1957,2035,2133,2218,2349,2483,2594,2670,2809,2871,3038,3211,3299,3382,3485,3558,3624,3727,3927,4081,4163,4252,4332,4491,4581,4686,4879,5083,5155,5219,5428,5649,5924,6215],[[1,"الفَاتِحة"],[8,"البَقَرَة"],[293,"آل عِمران"],[493,"النِّسَاء"],[668,"المَائدة"],[790,"الأنعَام"],[957,"الأعرَاف"],[1163,"الأنفَال"],[1239,"التوبَة"],[1369,"يُونس"],[1478,"هُود"],[1599,"يُوسُف"],[1710,"الرَّعد"],[1754,"إبراهِيم"],[1808,"الحِجر"],[1907,"النَّحل"],[2035,"الإسرَاء"],[2145,"الكَهف"],[2250,"مَريَم"],[2349,"طه"],[2483,"الأنبيَاء"],[2594,"الحج"],[2670,"المؤمنُون"],[2789,"النور"],[2851,"الفُرقَان"],[2928,"الشعراء"],[3154,"النَّمل"],[3249,"القَصَص"],[3337,"العَنكبُوت"],[3406,"الرُّوم"],[3465,"لُقمَان"],[3498,"السَّجدة"],[3528,"الأحزَاب"],[3601,"سَبإ"],[3655,"فَاطِر"],[3701,"يسٓ"],[3783,"الصَّافَات"],[3965,"صٓ"],[4051,"الزُّمَر"],[4123,"غَافِر"],[4207,"فُصِّلَت"],[4260,"الشُّورى"],[4310,"الزُّخرُف"],[4399,"الدُّخان"],[4455,"الجاثِية"],[4491,"الأحقَاف"],[4525,"مُحمد"],[4564,"الفَتح"],[4593,"الحُجُرَات"],[4611,"قٓ"],[4656,"الذَّاريَات"],[4716,"الطُّور"],[4763,"النَّجم"],[4824,"القَمَر"],[4879,"الرَّحمٰن"],[4956,"الوَاقِعة"],[5055,"الحدِيد"],[5083,"المُجَادلة"],[5104,"الحَشر"],[5128,"المُمتَحنَة"],[5141,"الصَّف"],[5155,"الجُمعَة"],[5166,"المُنَافِقُونَ"],[5177,"التغَابُن"],[5195,"الطَّلَاق"],[5207,"التَّحرِيم"],[5219,"المُلك"],[5250,"القَلَم"],[5302,"الحَاقة"],[5354,"المَعَارج"],[5398,"نُوح"],[5428,"الجِن"],[5456,"المُزمل"],[5474,"المُدثر"],[5529,"القِيَامة"],[5568,"الإنسَان"],[5599,"المُرسَلات"],[5649,"النَّبَإ"],[5689,"النَّازعَات"],[5734,"عَبَسَ"],[5776,"التَّكوير"],[5805,"الانفِطَار"],[5824,"المُطَففين"],[5860,"الانشِقَاق"],[5885,"البُرُوج"],[5907,"الطَّارق"],[5924,"الأعلى"],[5943,"الغَاشِية"],[5969,"الفَجر"],[6001,"البَلَد"],[6021,"الشَّمس"],[6036,"اللَّيل"],[6057,"الضُّحى"],[6068,"الشَّرح"],[6076,"التِّين"],[6084,"العَلَق"],[6104,"القَدر"],[6109,"البَينَة"],[6117,"الزَّلزَلة"],[6126,"العَاديَات"],[6137,"القَارعَة"],[6147,"التَّكاثُر"],[6155,"العَصر"],[6158,"الهُمَزة"],[6167,"الفِيل"],[6172,"قُرَيش"],[6177,"المَاعُون"],[6183,"الكَوثر"],[6186,"الكافِرون"],[6192,"النَّصر"],[6195,"المَسَد"],[6200,"الإخلَاص"],[6204,"الفَلَق"],[6209,"النَّاس"],[6215,""]]]
+const q={
+ eightHint:'كلّ خانة تمثّل ثُمنًا. اختر مجموعة لعرض حدود المقطع.',oneVerse:'آية واحدة',twoVerses:'آيتان',verseNoun:'آية',units:['سورة كاملة','مقطع من سورة','صفحة','ثُمن حزب','رُبع حزب','نصف حزب','حزب كامل'],
+ unitCount:['سورة محفوظة','مقطعًا محفوظًا','صفحة محفوظة','ثُمنًا محفوظًا','رُبعًا محفوظًا','نصف حزب','حزبًا محفوظًا'],
+ unitShort:['سورة','آيات','صفحة','الثُّمن','الرُّبع','النصف','الحزب'],
+ setting:'وحدة التعلّم',viewUnit:'وحدة العرض',standard:'اعتماد للتلميذ',applyView:'تطبيق العرض',resetView:'اتباع إعداد المعلّم',
+ lesson:'المقطع',sampleUnit:'مثال من الخريطة',numberOfVerses:'عدد الآيات في المقطع',example:'مثال',
+ scope:'يسري الاختيار على الحفظ والتكرار لهذا التلميذ. تبقى التكليفات السابقة بحدودها الأصلية.',
+ previewOnly:'هذا التغيير للعرض فقط. يحدّد المعلّم أو الإدارة وحدة التعلّم.',
+ jump:'البدء من قصار السور · الحزب 60',smallUnits:'السور والآيات والصفحات',largeUnits:'تقسيم الحزب',exact:'حدود المقطع',startVerse:'من الآية',endVerse:'إلى الآية',chapter:'السورة',
+ verse:'الآية',endFirst:'بداية الآية',startLast:'بقية الآية',groupNote:'ينتهي كل مقطع عند آخر آية في السورة كحدّ أقصى.',
+ warsh:'رواية ورش',ref:'المصحف المحمدي · ورش',assignedRef:'التكليف الأصلي',locationRule:'يظهر كل تكليف عند بداية مقطعه، ويُحتسب مرّة واحدة فقط.',
+ fullUnit:'يشمل التكليف المقطع المحدّد كاملًا.',seeShort:'قصار السور',unitPlan:'خطة التعلّم',mixed:'مقاطع منجزة',
+ invalidRange:'اختر نهاية لا تسبق البداية.',title:'دفتر الحفظ والمتابعة',today:'28 جوان 2026',edition:'رواية ورش · 604 صفحات',
+ nav:['الحصيلة','الغياب','خريطة الحفظ','خريطة التكرار'],
+ awards:'الإنجازات',study:'الدراسة',practiceMap:'خريطة التكرار',goPart:'اختر الجزء',goPage:'انتقل إلى الصفحة',
+ repStates:['غير مكلّف','لم يبدأ','قيد التكرار','مكتمل'],toDo:'التكرار المتبقّي',allDone:'اكتمل التكرار المطلوب',
+ covered:'صفحة محفوظة',repeatCount:'تكرارًا',nextPractice:'المقطع التالي',addReps:'تسجيل التكرار',
+ newPractice:'تكليف جديد',moreReps:'تكرارات إضافية',pageFull:'يُسجّل التكرار للصفحة كاملة.',
+ mapHelp:'اختر رقم الجزء لاستعراض المقاطع',mapTotal:'الحفظ الكلّي',practiceTotal:'إنجاز التكرار',
+ assignedPages:'مقاطع التكرار',recited:'المقاطع المحفوظة',dateCurrent:'حتى 28 جوان 2026',pageList:'صفحات الحزب',missing:'المتبقّي',
+ onPage:'هذه الصفحة',openSchedule:'خطة التسميع',overview:'التقرير',hizbTotal:'حصيلة الحزب',
+ previousPart:'الجزء السابق',nextPart:'الجزء التالي',savePractice:'حفظ التكرار',
+ state:['لم يبدأ','قيد الحفظ','يحتاج إلى مراجعة','محفوظ','متقن'],
+ absence:'الغياب',hifz:'الحفظ',repeat:'التكرار',penalty:'الخصم',cost:'الخصم لكل يوم دون عذر',
+ mark:'علامة الحفظ من 20',deduct:'خصم الغياب',grades:'تفاصيل التقييم',noMark:'دون تقييم',
+ assigned:'التكرار المطلوب',done:'التكرار المنجز',sessions:'المقاطع المقيّمة',summaryReps:'التكرار المحتسب',
+ memo:'متوسط علامات الحفظ فقط. لا يدخل المقطع غير المقيّم في المتوسط.',
+ practice:'يُحتسب التكرار حتى هدف كل مقطع. لا يعوّض تكرار مقطع عن آخر.',
+ zero:'ضع صفرًا في المطلوب إذا لم تُكلّف التلميذ بالتكرار.',only:'لا تدخل الواجبات والمهارات الدراسية في التقييم.',
+ extra:'المنجز الفعلي',repFilter:'تكرار غير مكتمل',allRecords:'جميع المقاطع',recent:'آخر المقاطع',untasked:'غير مطلوب',
+ types:['الحفظ الجديد','المراجعة القريبة','المراجعة البعيدة'],
+ levels:['ممتاز','جيد جدًا','جيد','يحتاج إلى مراجعة','لم يُسمّع'],
+ prizes:['نجم المواظبة','حافظ الجزء','بطل المراجعة','إتقان بلا أخطاء','تقدّم ملحوظ'],
+ criteria:['حضور 90٪ من الأيام','حفظ جزء كامل','بلوغ هدف المراجعة','تسميع متقن بلا خطأ أو تلقين','تجاوز عدد المقاطع المحفوظة في الفترة السابقة'],
+ previous:['ماي 2026','الفصل الثاني','2024 – 2025'],
+ score:'علامة الحفظ',review:'للمراجعة',next:'المراجعة المقترحة',compare:'مقارنة بالفترة السابقة',
+ goal:'أهداف الفترة',nextGoal:'الهدف القادم',edit:'تعديل الهدف',open:'استكشاف الخريطة',map:'خريطة الحفظ',part:'الجزء',half:'الحزب',
+ page:'الصفحة',unit:'صفحة',from:'من',days:'أيام منذ آخر تسميع',errors:'أخطاء',hints:'مرّات التلقين',
+ register:'تسجيل التسميع',record:'سجلّ التسميع',save:'حفظ',settings:'ضبط خصم الغياب',
+ rule:'يُخصم عن كل يوم غياب دون عذر فقط. الغياب بعذر لا يخصم أي نقاط، ولا يتأثر الحفظ أو التكرار.',
+ ungraded:'غياب دون تقييم',none:'لا توجد صفحات تحتاج إلى مراجعة.',absent:'الغياب لا يغيّر تقييم الحفظ.',
+ cert:'شهادة تقدير',certFor:'تمنح مدرسة المنار هذه الشهادة للتلميذ(ة)',because:'تقديرًا لإنجاز',print:'طباعة الشهادة',
+ sample:'نموذج تجريبي',current:'الفترة الحالية',all:'كل الصفحات',saved:'تمّ الحفظ',detail:'تفاصيل الصفحة',plan:'خطة اليوم',
+ upcoming:'هدف الفترة المقبلة',logged:'تمّ التسجيل',
+ empty:'لم يبدأ حفظ هذه الصفحة بعد.', summary:'ملخّص الحفظ',rate:'تقييم المقطع',present:'حاضر',attend:'الحضور اليوم',
+ progress:'تقدّم الحفظ',adjust:'ضبط أهداف الفترة',weekly:'مراجعة الأسبوع',incomplete:'لم يتحقق بعد',
+ reviewFilter:'مقاطع تحتاج إلى مراجعة',cycle:'حصيلة الفترة',
+ notes:['انتبه ياسين إلى مواضع الوقف في سورة الملك. لنُثبّت الآيات المتشابهة في المراجعة البعيدة قبل الانتقال إلى مقطع جديد.',
+ 'تقرأ سلمى بتمهّل وتحافظ على مخارج الحروف. نواصل ربط المقاطع القصيرة.',
+ 'تحسّن أداء آدم في المراجعة البعيدة. يحتاج إلى التدرّب على بدايات المقاطع.',
+ 'تسترجع نور المقاطع السابقة باستقلالية وتنتبه لأحكام المدّ.'],
+ tip:'خصّصوا عشر دقائق بعد المغرب لتسميع المقطع المقترح، ثم أعيدوا موضع التردّد بهدوء.',
+ pace:'مقاطع الحفظ',rev:'مقاطع المراجعة',status:'حالة الصفحة',
+}
+ar.filters.push(q.reviewFilter,q.repFilter)
+let deduction=1
+const students=pupils.map((_,i)=>({events:[],practice:[],pref:{mode:[2,0,1,3][i],size:3},upcoming:[[9,45],[24,125],[42,340]],targets:[[8,42],[22,120],[38,320]],first:[553,566,581,524][i]}))
+let view=location.hash==='#report'?0:location.hash==='#practice'?3:2,part=29,half=56,notice=''
+const student=()=>students[pupil]
+const away=i=>students[i].events.find(e=>e.absent)
+const excused=(w,i=pupil)=>w===35.5?away(i)?.absent===8:!!(w%4)
+const option=(items,index)=>items.map((s,i)=>`<option value="${i}" ${index===i?'selected':''}>${s}</option>`).join('')
+const tag=s=>`<span class="tag">${s}</span>`
+const heading=(title,extra='')=>`<div class="line"><h2>${title}</h2>${extra}</div>`
+const entry=(title,extra)=>`<div class="line entry"><div>${title}</div>${extra}</div>`
+function popup(title,body){
+ dirty=false
+ dialog.setAttribute('aria-label',title)
+ dialog.innerHTML=heading(title,`<button class="link close" aria-label="${ar.close}" data-action="close">${icon('x')}</button>`)+body
+ if(!dialog.open)dialog.showModal()
+ dialog.scrollTop=0
+ dialog.querySelector('.close')?.focus({preventScroll:true})
+}
+
+// Warsh eighth starts adapted to verse IDs and within-verse offsets from
+// Noureddine El-Ahmadi, ma-mushaf-muhammadi-data v1.0.0 (2026), CC BY 4.0.
+// https://github.com/ELAHMADI/ma-mushaf-muhammadi-data
+// https://creativecommons.org/licenses/by/4.0/
+const eighths=[1000,23000,32000,40000,48000,60000,66000,73000,82000,91151,98000,107000,112000,120000,130000,139000,148000,154000,164000,172000,183000,191000,195000,202392,208000,218000,224000,232000,238000,240238,248000,253000,258000,264000,269000,273000,278000,286000,289000,297000,307000,315000,325000,334000,343000,355000,366000,372186,383000,395000,405000,413000,425000,436000,445000,452000,463000,473000,478000,488000,498000,503000,505000,511207,516000,521000,528000,537000,549000,556000,565000,570000,578000,583414,591000,596000,605000,615000,621000,631000,639000,648088,657000,665000,671000,674000,680000,686000,692000,701234,710000,714000,718000,727000,736000,742000,751000,759000,766000,775000,780000,790000,803000,816000,826000,838000,849000,859000,870000,881000,885000,893000,901000,910000,917000,925000,930000,935000,941000,948000,960000,976000,986000,994000,1002000,1012000,1024000,1032000,1043000,1055000,1072000,1087000,1098000,1105000,1112000,1119000,1127000,1135000,1144000,1155000,1167000,1177000,1184000,1193000,1203000,1211000,1223000,1234000,1243000,1250000,1257000,1266000,1272000,1278000,1284000,1293000,1299000,1308000,1314000,1324000,1332000,1340000,1350000,1356000,1362000,1371000,1379000,1387000,1394000,1405000,1417000,1429000,1439000,1451000,1461000,1472000,1483000,1492000,1501000,1509000,1518000,1530000,1538000,1549000,1560000,1570000,1582000,1594000,1608000,1621000,1631000,1640000,1651000,1664000,1675000,1686000,1699000,1709000,1714000,1724000,1730000,1740000,1745000,1754000,1766000,1775000,1783000,1794000,1808000,1829000,1856000,1885000,1907000,1921000,1936000,1944000,1957000,1969000,1977000,1985000,1996000,2004000,2017000,2026000,2035000,2045000,2057000,2070000,2084000,2095000,2104000,2119000,2133000,2145000,2161000,2167000,2174000,2185000,2193000,2202000,2218000,2229000,2242000,2255000,2270000,2289000,2308000,2324000,2349000,2383000,2402000,2419000,2429000,2443000,2456000,2472000,2483000,2497000,2512000,2524000,2533000,2554000,2568000,2582000,2594000,2604000,2612000,2621000,2629000,2640000,2651000,2663000,2670000,2693000,2708000,2727000,2745000,2763000,2785000,2799000,2809000,2818000,2823000,2830000,2839000,2846000,2849000,2860000,2871000,2885000,2895000,2911000,2928000,2951000,2977000,3009000,3038000,3073000,3108000,3137000,3159000,3170000,3180000,3195000,3211000,3221000,3237000,3249000,3259000,3269000,3277000,3287000,3299000,3311000,3324000,3331000,3343000,3352000,3361000,3372000,3382000,3396000,3413000,3426000,3434000,3445000,3458000,3474000,3485000,3496000,3508000,3518000,3528000,3536000,3545000,3552000,3558000,3564223,3576000,3580000,3587000,3601000,3610000,3618000,3624000,3637000,3646000,3662000,3669000,3685000,3695000,3706000,3727000,3745000,3759000,3779000,3804000,3833000,3865000,3896000,3927000,3965000,3984000,3994000,4015000,4047000,4059000,4070000,4081000,4090000,4101000,4114000,4123000,4132000,4143000,4152000,4163000,4175000,4188000,4200000,4214000,4222000,4230000,4243000,4252000,4262000,4270000,4277000,4284000,4298000,4307000,4319000,4332000,4351000,4372000,4394000,4422000,4455000,4467000,4478000,4491000,4504000,4510000,4522000,4535000,4545000,4558000,4571000,4581000,4589000,4593000,4601000,4606000,4619000,4637000,4656000,4686000,4711000,4737000,4757000,4788000,4808000,4833000,4860000,4879000,4918000,4956000,5007000,5033000,5061000,5069000,5075000,5083000,5090000,5096000,5105261,5114000,5128000,5134000,5141000,5155000,5166000,5174000,5183000,5195000,5200278,5207000,5214000,5219000,5238000,5268000,5297000,5319000,5354000,5393000,5412000,5428000,5450049,5473000,5504000,5529000,5568000,5586000,5614000,5649000,5689000,5729000,5776000,5805000,5837000,5875000,5896000,5924000,5959000,6001000,6036000,6068000,6109000,6134000,6172000,6215000]
+const scale=1000
+// Stable lesson IDs keep the original bounds when a different unit is displayed.
+// IDs 1–604 are pages. Surahs and hizb fractions each have their own thousand.
+// Verse ranges use the first global verse and the number of verses in the span.
+const book=new Map()
+const pageStarts=pages.map(n=>n*scale)
+const chapterStarts=suras.map(([n])=>n*scale)
+const hizbStarts=halves.map(n=>n*scale)
+const blocks=[1,2,4,8]
+const cut=(starts,pos)=>starts.findLastIndex(n=>n<=pos)
+const chapterAt=pos=>cut(chapterStarts,pos)
+const nameOf=i=>suras[i][1]
+const reference=(a,b)=>{
+ const first=chapterAt(a),last=chapterAt(b-1)
+ const verse=pos=>Math.floor((pos-chapterStarts[chapterAt(pos)])/scale)+1
+ const begin=(a%scale?q.startLast+' ':'')+verse(a)
+ const end=(b%scale?q.endFirst+' ':'')+verse(b-1)
+ if(first===last)return nameOf(first)+' '+begin+(verse(a)===verse(b-1)?'':' – '+end)
+ return nameOf(first)+' '+begin+' – '+nameOf(last)+' '+end
+}
+function remember(id,mode,a,b,number){
+ if(!book.has(id))book.set(id,{id,mode,a,b,number})
+ return id
+}
+function span(a,b){
+ return remember(10000+Math.floor(a/scale)*1000+(b-a)/scale,1,a,b,(a-chapterStarts[chapterAt(a)])/scale+1)
+}
+function partition(mode,size){
+ if(mode===1){
+ const ids=[]
+ for(let j=0;j<114;j++){
+ for(let a=chapterStarts[j];a<chapterStarts[j+1];a+=size*scale)
+ ids.push(span(a,Math.min(a+size*scale,chapterStarts[j+1])))
+ }
+ return ids
+ }
+ const step=blocks[mode-3]
+ const bounds=mode===0?chapterStarts:mode===2?pageStarts:eighths.filter((_,k)=>k%step===0)
+ return bounds.slice(0,-1).map((a,i)=>remember((mode===2?0:mode===0?1000:(mode-1)*1000)+i+1,mode,a,bounds[i+1],i+1))
+}
+const pageIds=partition(2)
+const shortIds=partition(0).slice(-12)
+const kinds=partition(3).slice(-48)
+const verseIds=partition(1,3).slice(-18)
+const range=h=>pageIds.filter(p=>pages[p]>halves[h]&&pages[p-1]<halves[h+1])
+let preview=null
+if(location.hash==='#short'){
+ students[0].pref.mode=0
+ part=30
+ half=59
+}
+const preference=()=>!role&&preview?preview:student().pref
+const verseText=n=>n===1?q.oneVerse:n===2?q.twoVerses:n+' '+(n>2&&n<=10?q.unitShort[1]:q.verseNoun)
+const unitName=({mode,size})=>mode===1?q.units[mode]+' · '+verseText(size):q.units[mode]
+let unitIds=[],groups=[],juzPages=[],layoutKey='',starts=[]
+function useUnits(){
+ const {mode,size}=preference(),key=mode+'-'+size
+ if(key===layoutKey)return
+ layoutKey=key
+ unitIds=partition(mode,size)
+ starts=unitIds.map(id=>book.get(id).a)
+ groups=Array.from({length:60},(_,h)=>{
+ const list=[]
+ for(let k=cut(starts,hizbStarts[h]);k<unitIds.length&&starts[k]<hizbStarts[h+1];k++)list.push(unitIds[k])
+ return list
+ })
+ juzPages=Array.from({length:30},(_,j)=>[...new Set(groups[2*j].concat(groups[2*j+1]))])
+}
+const containing=pos=>unitIds[cut(starts,pos)]
+const displayed=id=>containing(book.get(id).a)
+const unitIndex=u=>u.mode<3||u.mode===6?u.number:(u.number-1)%(8/blocks[u.mode-3])+1
+function unitTitle(id){
+ const u=book.get(id),n=unitIndex(u)
+ if(u.mode===0)return q.chapter+' '+nameOf(n-1)
+ if(u.mode===1)return reference(u.a,u.b)
+ return q.unitShort[u.mode]+' '+n+(u.mode>=3&&u.mode<6?' · '+q.half+' '+(cut(hizbStarts,u.a)+1):'')
+}
+function pageLabel(id){
+ const u=book.get(id)
+ return unitTitle(id)+(u.mode<2?'':' · '+reference(u.a,u.b))
+}
+function unitRow(id){
+ const u=book.get(id),n=unitIndex(u),text=reference(u.a,u.b)
+ if(u.mode===0)return `<b>${nameOf(n-1)}</b><small>${verseText((u.b-u.a)/scale)}</small>`
+ if(u.mode<3)return text
+ return `<b>${q.unitShort[u.mode]} ${n}</b><small>${text}</small>`
+}
+function baseMark(i,page){
+ const n=page-students[i].first
+ if(n<0)return {state:n===-1?1:0,days:0,errors:0,hints:0}
+ const errors=n<28&&n%9===2?3:page%2,days=(n*7+3)%31+1
+ return {state:errors>1?2:n<10||n%7===1?3:4,errors,days,hints:errors>1?2:0}
+}
+// A mark replaces only the covered interval in this read model. Keep the event log intact.
+function latest(i,id){
+ const {a,b}=book.get(id),events=effective(i).filter(e=>e.mark!=null)
+ const cuts=[a,b]
+ for(const e of events){
+ const r=book.get(e.page)
+ if(a<r.a&&r.a<b)cuts.push(r.a)
+ if(a<r.b&&r.b<b)cuts.push(r.b)
+ }
+ for(let k=cut(pageStarts,a)+1;pageStarts[k]<b;k++)cuts.push(pageStarts[k])
+ cuts.sort((x,y)=>x-y)
+ const parts=cuts.slice(0,-1).map(pos=>{
+ const last=events.findLast(e=>{const r=book.get(e.page);return r.a<=pos&&pos<r.b})
+ return last?{...last,days:0,state:last.mark<14||last.errors>1?2:last.mark>=18?4:3}:baseMark(i,cut(pageStarts,pos)+1)
+ })
+ const worst=parts.reduce((a,b)=>a.state<=b.state?a:b)
+ const state=worst.state===0&&parts.some(r=>r.state>0)?1:worst.state
+ return {...worst,state,mark:worst.page===id?worst.mark:null}
+}
+function needs(i){
+ return pages.slice(0,-1).map((_,j)=>j+1).filter(p=>latest(i,p).state===2)
+ .sort((a,b)=>{const priority=p=>{const r=latest(i,p);return r.errors*5+r.hints*2+r.days};return priority(b)-priority(a)})
+}
+
+function pageRow(p){
+ const r=latest(pupil,p)
+ return entry(`<b>${pageLabel(p)}</b><small>${r.days} ${q.days} · ${q.errors} ${r.errors} · ${q.hints} ${r.hints}</small>`,button('page:'+p,ar.details,'link'))
+}
+const revision=(i,e)=>corrections.findLast(x=>x.pupil===i&&x.id===e.id)||e
+const effective=i=>students[i].events.map(e=>revision(i,e)).filter(e=>!e.voided)
+function examplePassage(i,seed){
+ if(i===1)return shortIds[seed%shortIds.length]
+ if(i===2)return verseIds[seed%verseIds.length]
+ if(i===3)return kinds[seed%kinds.length]
+ // A few earlier tasks used short surahs. All retain their assigned ranges.
+ if(seed>=204&&seed<207)return shortIds[seed-195]
+ return students[i].first+seed%18
+}
+// Each example week has three assessed passages. New teacher entries belong to June.
+function sessions(i,from=start(),to=36){
+ // The page field now refers to the original lesson ID, including non-page lessons.
+ const s=students[i],list=[]
+ for(let w=from;w<to;w++){
+ for(let j=0;j<3;j++){
+ const month=Math.floor(w/4),day=3+w%4*7+j
+ const date=day+' '+ar.months[(month+9)%9]+' '+(2026+Math.floor((month-3)/9))
+ const seed=108+w*3+j+i
+ list.push({id:3*w+j,date,page:examplePassage(i,seed),type:j,mark:15+(seed*3+i)%5,errors:seed%3,hints:seed%2,
+  done:i===3?10:Math.max(0,10-(seed+i)%4-i-(month===8?0:1)),target:10})
+ }
+ }
+ const all=(to===36?s.events.filter(e=>e.page).reverse():[]).concat(list.reverse())
+ return all.map(e=>revision(i,e)).filter(e=>!e.voided).map(e=>({...e,done:e.done+s.practice.reduce((n,x)=>n+(x.id===e.id?x.count:0),0)}))
+}
+const ratio=(done,target)=>target?done+' / '+target:q.untasked
+// Capping each assignment separately keeps the report and both maps consistent.
+function totals(list){
+ const done=list.reduce((a,e)=>a+e.done,0)
+ const credit=list.reduce((a,e)=>a+Math.min(e.done,e.target),0)
+ const target=list.reduce((a,e)=>a+e.target,0)
+ return {done,credit,target,remaining:target-credit,percent:target?(credit===target?100:Math.min(99,Math.round(100*credit/target)))+'%':'—'}
+}
+function result(i,from=start(),to=36){
+ const list=sessions(i,from,to),graded=list.filter(e=>e.mark!=null)
+ const mark=graded.length?(graded.reduce((a,e)=>a+e.mark,0)/graded.length).toFixed(2):'—'
+ const absent=from<0?Array.from({length:8+i},(_,w)=>w):summary(i,from,to).absent
+ const unexcused=absent.filter(w=>!excused(w,i)).length
+ return {mark,graded:graded.length,...totals(list),
+  absences:absent.length,unexcused,loss:-unexcused*deduction}
+}
+function metrics(){
+ const m=result(pupil),past=result(pupil,[28,12,-36][period],start())
+ const s=student(),graded=effective(pupil).filter(e=>e.mark!=null)
+ const fresh=new Set(graded.filter(e=>e.type===0&&latest(pupil,e.page).state>=3).map(e=>e.page))
+ const added=[7,20,36][period]-[0,2,4,1][pupil]+fresh.size
+ const reviewed=[41,117,315][period]-pupil+graded.filter(e=>e.type!==0).length
+ const rows=[[q.absence,m.absences,past.absences],[q.hifz,m.mark+' / 20',past.mark+' / 20'],
+  [q.repeat,ratio(m.credit,m.target),ratio(past.credit,past.target)]]
+ return {...m,rows,added,reviewed}
+}
+
+// Both dials share a selection. The ring marks follow the learner's current unit.
+const repeatColors=['#526c7c','#ffa58a','#f7bd63','#65e8c1']
+const memoryColors=['#50726c','#91c7fa','#ffb365','#5cdbc0','#ffe395']
+const practiceState=t=>!t.target?0:!t.credit?1:t.remaining?2:3
+const series=(n,draw)=>Array.from({length:n},(_,k)=>draw(k)).join('')
+const point=(radius,degrees)=>{
+ const a=degrees*Math.PI/180
+ return [radius*Math.sin(a),-radius*Math.cos(a)].map(x=>+x.toFixed(2))
+}
+function star(cx,cy,r,n=8){
+ const vertices=series(n*2,i=>{
+ const [x,y]=point(i%2?r*.62:r,180*i/n)
+ return (x+cx)+','+(y+cy)+' '
+ })
+ return `<polygon points="${vertices}"/>`
+}
+// Eightfold manuscript ornament, with two interwoven layers around a central seal.
+function rosette(){
+ return `<defs>
+ <linearGradient id="foil" x2="0.9" y2="1"><stop stop-color="#ffeac1"/><stop offset=".31" stop-color="#c88e42"/><stop offset=".55" stop-color="#ffeba8"/><stop offset=".82" stop-color="#cf9d57"/><stop offset="1" stop-color="#ffeac1"/></linearGradient>
+ <radialGradient id="jewel"><stop stop-color="var(--glaze)"/><stop offset="1" stop-color="var(--deep)"/></radialGradient>
+ <g id="vine" fill="none" stroke="url(#foil)" stroke-width="1">
+ <path fill="var(--glaze)" d="M0 -189C-12 -169 -45 -155 -24 -133Q0 -117 24 -133C45 -155 12 -169 0 -189Z"/>
+ <path d="M0 -180C-9 -165 -36 -152 -19 -138Q0 -128 19 -138C36 -152 9 -165 0 -180Z"/>
+ <path fill="var(--deep)" d="M0 -172Q-5 -161 -16 -153Q-21 -143 0 -135Q21 -143 16 -153Q5 -161 0 -172Z"/>
+ <path fill="url(#foil)" d="M0 -165Q-2 -158 -8 -153Q-3 -152 0 -142Q3 -152 8 -153Q2 -158 0 -165Z"/>
+ <path d="M0 -134Q-6 -121 0 -111Q6 -121 0 -134M-20 -133Q0 -126 20 -133"/>
+ </g>
+ <g id="bud"><path d="M0 -172Q-13 -145 0 -136Q13 -145 0 -172M0 -150L0 -179" stroke="#e0b56e" stroke-width="1" fill="var(--deep)"/>
+ <circle cy="-177" r="2.8" fill="#ffda8b"/></g>
+ </defs>
+ <circle r="193" fill="var(--deep)" stroke="url(#foil)"/>
+ <circle r="186" fill="none" stroke="#ebcc90" stroke-dasharray="1 5" opacity=".8"/>
+ ${series(16,i=>`<use href="#bud" transform="rotate(${i*22.5+11.25})"/><use href="#vine" transform="rotate(${i*22.5})"/>`)}
+ <g stroke="url(#foil)" fill="var(--deep)" stroke-width="1.6">${star(0,0,151,8)}</g>
+ <g stroke="url(#foil)" stroke-width="1.2" fill="none" transform="rotate(22.5)">${star(0,0,144,8)}</g>
+ <circle r="117" fill="url(#jewel)" stroke="url(#foil)" stroke-width="2"/>
+ <circle r="111" stroke="#eac17f" stroke-width="1" stroke-dasharray="1.2 4" fill="none"/>
+ <g fill="#f3ce83">${star(0,-83,9)}${star(0,85,6)}</g>`
+}
+function dial(states,colors,repeat,m,learned){
+ const segments=juzPages.map((list,j)=>{
+ const angle=j*12,chosen=part===j+1
+ const [x,y]=point(229,angle)
+ const ticks=list.map((p,k)=>{
+ const rotation=angle-5.45+10.9*(k+.5)/list.length
+ return `<path transform="rotate(${rotation})" d="M0 -263v${states[p]?13:8}" stroke="${colors[states[p]]}" stroke-width="${Math.min(17,44/list.length)}"/>`
+ }).join('')
+ const marked=list.filter(p=>repeat?states[p]>0:states[p]>=3).length
+ const label=q.part+' '+(j+1)+' · '+(repeat?q.assignedPages:q.recited)+' · '+marked+' '+ar.of+' '+list.length
+ const active=list.some(p=>states[p]>0)
+ return `<g class="sector ${active?'active':''}" data-action="part:${j+1}" tabindex="0" role="button" aria-label="${label}" aria-pressed="${chosen}">
+ <title>${label}</title>
+ <g transform="rotate(${angle})">
+ <path class="tile" d="M-25 -248L-20 -202Q-10 -202 0 -192Q10 -202 20 -202L25 -248Q0 -252 -25 -248Z"/>
+ <path fill="none" stroke="currentColor" opacity=".56" d="M-15 -210Q0 -209 0 -201Q0 -209 15 -210"/>
+ <circle cy="-212" r="1.8" fill="currentColor"/>
+ </g>
+ ${ticks}
+ <text x="${x}" y="${y+7}" text-anchor="middle">${j+1}</text></g>`
+ }).join('')
+ return `<svg class="dial" viewBox="-283 -283 566 566" role="group" aria-label="${q.mapHelp}">
+ ${rosette()}
+ <g fill="none" stroke="url(#foil)"><circle r="267" stroke-width="1.4"/><circle r="271" opacity=".55"/></g>
+ <g fill="#f3d599">${series(30,i=>`<g transform="rotate(${i*12+6})">${star(0,-269,i%5===0?8:4,4)}</g>`)}</g>
+ ${segments}
+ <g transform="rotate(-90)" fill="none" stroke-width="5">
+ <circle r="105" stroke="#ffffff1f"/>
+ <circle r="105" pathLength="100" stroke="${repeat?'#76dfca':'#f3c775'}" stroke-linecap="round"
+ stroke-dasharray="${repeat?100*m.credit/(m.target||1):100*learned/unitIds.length} 100"/></g>
+ <g class="seal" text-anchor="middle">
+ <text y="-43">${repeat?q.practiceTotal:q.mapTotal}</text>
+ <text y="15" class="bigNum" direction="ltr">${repeat?m.percent:learned}</text>
+ <text y="55" direction="auto">${repeat?m.credit+' '+ar.of+' '+m.target:q.unitCount[preference().mode]}</text>
+ </g></svg>`
+}
+function night(){
+ const sky=series(106,i=>{
+ const x=(i*167.4+31)%700,y=(i*i*3.1+27)%550
+ return i%7===0?star(x,y,3+i%5,4):`<circle cx="${x}" cy="${y}" r="${.5+i%3*.45}"/>`
+ })
+ return `<svg class="sky" viewBox="0 0 700 570" preserveAspectRatio="none" aria-hidden="true">
+ <g fill="#ffe5aa" opacity=".67">${sky}</g>
+ <g fill="#ffde96"><path d="M61 33A30 30 0 1 0 92 76A27 27 0 0 1 61 33Z"/>${star(83,48,7,4)}</g>
+ <g stroke="#efd092" stroke-width="1" fill="none" opacity=".68">
+ <path d="M645 0V80m-32 -80v42m-591 190v126M678 210v145"/>
+ <path d="M645 70l9 15 -9 18 -9 -18Z M613 37l5 8 -5 10 -5 -10Z"/>
+ </g>
+ <path fill="var(--ridge)" d="M0 437Q83 386 204 469T470 484Q625 383 700 409V571H0"/>
+ <path fill="var(--near)" d="M0 500Q80 460 180 500T430 532Q520 453 700 478V571H0"/>
+ <g fill="var(--deep)">
+ <path id="minaret" d="M0 0v-83h-3v-6h4v-23l5-17 5 17v23h4v6h-3V0Z"/>
+ <g transform="translate(30 535)"><use href="#minaret"/><use href="#minaret" transform="translate(98 10) scale(.8)"/>
+ <path d="M10 0V-45H27C18 -75 53 -78 57 -98C61 -78 96 -75 87 -45H100V0Z"/>
+ <g fill="#e1b368">${series(5,i=>`<path transform="translate(${28+i*13} -30)" d="M0 0Q3 -9 6 0V10H0Z"/>`)}</g></g>
+ <g transform="translate(685 527) scale(-.84 .84)"><use href="#minaret"/><use href="#minaret" x="85" y="12"/><path d="M5 0V-46H18Q2 -63 47 -94Q90 -63 77 -46H91V0Z"/></g>
+ <path d="M0 509Q200 547 341 546Q556 561 700 495V570H0Z"/></g></svg>`
+}
+
+function practicePages(){
+ const byPage=new Map()
+ for(const e of sessions(pupil)){
+ if(!e.target)continue
+ const key=displayed(e.page)
+ if(!byPage.has(key))byPage.set(key,[])
+ byPage.get(key).push(e)
+ }
+ return byPage
+}
+function mapView(){
+ const repeat=view===3,byPage=practicePages(),m=result(pupil)
+ const colors=repeat?repeatColors:memoryColors,labels=repeat?q.repStates:q.state
+ const list=groups[half]
+ const states={}
+ for(const p of unitIds)states[p]=repeat?practiceState(totals(byPage.get(p)||[])):latest(pupil,p).state
+ const learned=Object.values(states).filter(n=>n>=3).length
+ const tasks=list.flatMap(p=>byPage.get(p)||[]),group=totals(tasks)
+ const count=list.filter(p=>states[p]>=3).length
+ const missing=Object.values(states).filter(n=>n===1||n===2).length
+ const shown=preference().mode===0&&half===59?[...list].reverse():list
+ const rows=shown.map(p=>{
+ const n=states[p],t=totals(byPage.get(p)||[])
+ const status=repeat&&n?`<span class="meter"><span class="sr">${labels[n]}</span><bdi>${ratio(t.credit,t.target)}</bdi><progress max="${t.target}" value="${t.credit}"></progress></span>`:`<span>${labels[n]}</span>`
+ const u=book.get(p)
+ const badge=u.mode===1?u.number:u.mode>=3&&u.mode<6?unitIndex(u)+'/'+(8/blocks[u.mode-3]):unitIndex(u)
+ return button('page:'+p,`<span class="folio" dir="ltr">${badge}</span><span class="verse">${unitRow(p)}</span>
+ <span class="state level${n}">${status}</span>${icon('chevron-left')}`,'pageRow')
+ }).join('')
+ return `<div class="atlas ${repeat?'lapis':'jade'}">
+ <section class="night">
+ <div class="scene">${night()}${dial(states,colors,repeat,m,learned)}</div>
+ <div class="mapKey">${labels.map((text,k)=>`<span><i style="background:${colors[k]}"></i>${text}</span>`).join('')}</div>
+ <span class="sr">${repeat?m.percent:learned} · ${q.mapHelp}</span></section>
+ <section class="leaves" id="passages">
+ <div class="line turn"><button aria-label="${q.previousPart}" data-action="part:${part===1?30:part-1}">${icon('chevron-left')}</button>
+ <select aria-label="${q.goPart}" id="partChoice">${series(30,j=>`<option value="${j+1}" ${part===j+1?'selected':''}>${q.part} ${j+1}</option>`)}</select>
+ <button aria-label="${q.nextPart}" data-action="part:${part===30?1:part+1}">${icon('chevron-left')}</button></div>
+ ${tabs('half',[q.half+' '+(part*2-1),q.half+' '+part*2],half%2)}
+ <div class="line leafSummary"><b>${q.hizbTotal} · ${repeat?q.repeat:q.hifz}</b><bdi>${repeat?ratio(group.credit,group.target):count+' / '+list.length}</bdi></div>
+ <div class="leafList mode${preference().mode}">${rows}</div>
+ ${preference().mode>=3?fractionGuide(list,states,colors):''}
+ <div class="line nextPage">${repeat?`<span>${missing?q.toDo+' · '+m.remaining:q.allDone}</span>${missing?button('next',q.nextPractice+icon('chevron-left'),'primary'):icon('circle-check')}`:
+ `<span>${q.review} · ${needs(pupil).length}</span>${button('plan',q.openSchedule+icon('chevron-left'),'primary')}`}</div>
+ </section></div>${repeat?`<section class="explain">${heading(q.repeat,tag(m.percent))}${entry(q.extra,m.done)}${entry(q.summaryReps,'<bdi>'+ratio(m.credit,m.target)+'</bdi>')}<p>${q.practice} ${q.locationRule}</p></section>`:`<div id="plan">${schedule()}</div>`}`
+}
+function pageDialog(p){
+ activePassage=p
+ if(view>=2)focusKey='page:'+p
+ const r=latest(pupil,p),repeat=view===3,assignments=practicePages().get(p)||[]
+ const available=role===1&&!away(pupil)
+ const practice=assignments.map(e=>{
+ const t=totals([e])
+ const action=available&&t.remaining?button('practice:'+e.id,q.addReps,'primary'):''
+ return `<div class="assignment">${entry(e.date+' · '+q.types[e.type]+'<small>'+pageLabel(e.page)+'</small>',tag(q.repStates[practiceState(t)]))}
+ <progress max="${t.target}" value="${t.credit}"></progress>
+ ${entry(q.done,'<bdi>'+ratio(e.done,e.target)+'</bdi>')}${action}</div>`
+ }).join('')
+ popup(unitTitle(p),`<small>${repeat?q.practiceMap+' · '+ar.dates[period]:q.map}</small><p>${book.get(p).mode===1?'':reference(book.get(p).a,book.get(p).b)}</p>
+ ${repeat?practice||tag(q.untasked):tag(q.state[r.state])+
+ (r.state>=2?entry(q.days,r.days)+entry(q.errors,r.errors)+entry(q.hints,r.hints):'')+
+ (r.mark!=null?entry(q.score,r.mark+' / 20'):'')}
+ ${available?button('assess:'+p,repeat?q.newPractice:q.rate,repeat&&practice?'link':'primary'):''}
+ <small>${repeat?q.locationRule:q.fullUnit}</small>
+ ${button('alternate:'+p,(repeat?q.map:q.practiceMap)+icon('chevron-left'),'link')}`)
+}
+function practiceForm(id){
+ const e=sessions(pupil).find(x=>x.id===id)
+ if(!e||e.done>=e.target||role!==1||away(pupil))return
+ const left=e.target-e.done
+ popup(q.addReps,form('practice',`<p>${pupils[pupil]} · ${pageLabel(e.page)}</p>
+ ${entry(q.done,'<bdi>'+ratio(e.done,e.target)+'</bdi>')}
+ ${field(q.moreReps,'count',left,1,left)}
+ <input type="hidden" name="assignment" value="${id}">`))
+}
+function gotoPart(j){
+ part=j
+ half=2*j-2
+ if(view===3){
+ const data=practicePages()
+ const unfinished=h=>groups[h].some(p=>totals(data.get(p)||[]).remaining)
+ if(!unfinished(half)&&(unfinished(half+1)||!groups[half].some(p=>data.has(p))&&groups[half+1].some(p=>data.has(p))))half++
+ }
+}
+function findNext(){
+ const tasks=practicePages(),todo=unitIds.filter(p=>totals(tasks.get(p)||[]).remaining)
+ const p=todo.find(p=>groups[half].includes(p))||todo.find(p=>book.get(p).a>=hizbStarts[half])||todo[0]
+ if(!p)return flash(ar.done)
+ if(!groups[half].includes(p))half=groups.findIndex(list=>list.includes(p))
+ part=Math.floor(half/2)+1
+ render()
+ pageDialog(p)
+}
+function goalRows(m){
+ return [m.added,m.reviewed].map((n,i)=>{
+ const target=student().targets[period][i]
+ return `<div class="goal"><div class="line"><b>${i?q.rev:q.pace}</b><bdi>${n} / ${target}</bdi></div><progress max="${target}" value="${n}"></progress></div>`
+ }).join('')
+}
+function overview(){
+ const m=metrics(),next=displayed(needs(pupil)[0]||student().first)
+ const stat=(action,label,value,hint)=>button(action,`<small>${label}</small><bdi class="num">${value}</bdi><span>${hint} ${icon('chevron-left')}</span>`)
+ return `<div id="periodPrint">${ar.periods[period]} · ${ar.dates[period]}</div><div class="hero">${art}<div class="row">${initials(pupil)}<div><h2>${pupils[pupil]}</h2><small>${ar.group}</small></div></div>
+ <div class="stats">${stat('view:1',q.absence,m.absences,ar.other+' · '+m.unexcused)}${stat('view:2',q.hifz,m.mark+' / 20',q.map)}${stat('view:3',q.repeat,ratio(m.credit,m.target),m.percent)}</div></div>
+ <section class="note">${heading(ar.note,role===1?button('note',icon('pencil')+ui.edit,'link'):tag(ar.teacher))}
+ <p>${escapeHTML(feedback().note)}</p><div class="tip"><b>${icon('house')} ${ar.home}</b>${escapeHTML(feedback().tip)}</div></section>
+ <section>${heading(q.grades)}
+ ${entry(q.deduct,tag('<bdi>'+m.loss+'</bdi>'))}
+ ${entry(q.setting,tag(unitName(student().pref)))}
+ ${entry(q.sessions,tag(m.graded))}
+ <div class="goal"><div class="line"><b>${q.summaryReps}</b><bdi>${m.percent}</bdi></div><progress max="${m.target}" value="${m.credit}"></progress></div>
+ <div class="suggest"><b>${icon('book-open')} ${q.next}</b>${pageRow(next)}</div></section>
+ <section class="compare">${heading(q.compare)}
+ <div class="comparison muted"><span>${q.cycle}</span><b>${ar.dates[period]}</b><span>${q.previous[period]}</span></div>
+ ${m.rows.map(([name,n,p,unit=''])=>`<div class="comparison"><span>${name}</span><bdi>${n}${unit}</bdi><bdi>${p}${unit}</bdi></div>`).join('')}</section>`
+}
+function recordRows(list){
+ return list.map((e,i)=>entry(`<b>${pageLabel(e.page)}</b><small>${e.date} · ${q.types[e.type]}</small>`,
+  button('record:'+i,`<span>${q.hifz} <bdi>${e.mark==null?'—':e.mark+'/20'}</bdi></span><span>${q.repeat} <bdi>${ratio(e.done,e.target)}</bdi></span>${icon('chevron-left')}`,'link'))).join('')
+}
+function schedule(){
+ const s=student(),base=[s.first-1,s.first+1,needs(pupil)[0]||s.first+15]
+ const proposed=preference().mode===0&&half===59?[...groups[half]].reverse():groups[half]
+ const list=preference().mode===2?base:proposed.slice(0,3)
+ const rows=list.map((p,i)=>entry(`<b>${q.types[i]}</b><small>${pageLabel(p)}</small>`,effective(pupil).some(e=>e.page===p)?tag(q.logged):role===1&&!away(pupil)?button('assess:'+p,q.register,'primary'):button('page:'+p,ar.details,'link'))).join('')
+ const log=sessions(pupil)
+ return `<section>${heading(q.plan+' · '+q.today,'')}
+ ${away(pupil)?tag(q.absence+' · '+(excused(35.5)?ar.excuse:ar.other)):rows}</section>
+ <section>${heading(q.record,tag(q.hifz+' · '+result(pupil).mark+' / 20'))}
+ ${recordRows(log.slice(0,5))}<details><summary>${q.allRecords} (${log.length})</summary>${recordRows(log)}</details></section>`
+}
+const field=(label,key,n,min=0,max=20)=>`<label class="line">${label}<input required type="number" min="${min}" max="${max}" name="${key}" value="${n}"></label>`
+const form=(name,body)=>`<form id="${name}">${body}<button class="primary submit">${q.save} ${icon('check')}</button></form>`
+function assess(p){
+ const list=preference().mode===0&&half===59?[...groups[half]].reverse():groups[half]
+ const type=preference().mode===2?(p<student().first?0:p===student().first+1?1:2):Math.max(0,Math.min(2,list.indexOf(p)))
+ popup(view===3?q.newPractice:q.register,form('assessment',`<p><b>${pupils[pupil]}</b> · <span id="lessonRef">${pageLabel(p)}</span></p>
+ ${book.get(p).mode===1?verseForm(p):''}
+ <label class="line">${ui.date}<input required type="date" name="date" value="2026-06-28" min="2026-06-01" max="2026-06-28"></label>
+ <select name="kind" aria-label="${q.register}">${option(q.types,type)}</select>
+ <h3>${q.hifz}</h3>
+ <select name="level" aria-label="${q.score}"><option value="-1">${q.score}</option>${option(q.levels,1)}</select>
+ <fieldset>${field(q.mark,'mark',17)}
+ <details><summary>${q.errors} · ${q.hints}</summary>${field(q.errors,'errors',1,0,99)}${field(q.hints,'hints',1,0,99)}</details></fieldset>
+ <h3>${q.repeat}</h3>
+ ${field(q.assigned,'target',10,0,999)}${field(q.done,'done',0,0,999)}
+ <div class="line counter"><button type="button" data-action="step:-1">−1</button><button type="button" data-action="step:1">+1</button><button type="button" data-action="step:5">+5</button><output class="tag">0%</output></div>
+ <small>${q.zero}</small><input type="hidden" name="page" value="${p}">`))
+}
+
+function absenceView(){
+ const m=result(pupil)
+ return `<section>${heading(q.absence,role===2?button('rules',q.settings):'')}
+ ${entry(ar.excuse,m.absences-m.unexcused)}${entry(ar.other,m.unexcused)}
+ ${entry(q.penalty,tag('<bdi>'+m.unexcused+' × '+deduction+' = '+m.loss+'</bdi>'))}<p class="muted">${q.rule}</p></section>
+ <section>${heading(ar.absence)}${summary(pupil).absent.slice().reverse().map(w=>entry(registerDate(w,false),tag(excused(w)?ar.excuse:ar.other))).join('')||ar.present}</section>`
+}
+function registerDate(w,work){
+ const month=Math.floor(w/4)
+ return w===35.5?q.today:(2+w%4*7+(work?2:0))+' '+ar.months[month]+' '+(month<3?2025:2026)
+}
+function awards(){
+ const m=metrics(),s=student()
+ return [summary(pupil).attendance>=90,[...range(58),...range(59)].every(p=>latest(pupil,p).state>=3),m.reviewed>=s.targets[period][1],
+ effective(pupil).some(e=>e.mark>=18&&!e.errors&&!e.hints),m.added>[6,17,32][period]]
+}
+function achievements(){
+ const wins=awards()
+ return `<section>${heading(q.goal,[1,2].includes(role)?button('goals',q.edit):'')}${goalRows(metrics())}
+ ${entry(q.upcoming,tag(q.pace+' · '+student().upcoming[period][0])+tag(q.rev+' · '+student().upcoming[period][1]))}</section>
+ <section>${heading(q.awards,tag(wins.filter(Boolean).length+' / 5'))}${wins.map((win,i)=>entry(`<div class="row"><span class="medal ${win?'':'locked'}">${icon(win?'circle-check':'lock')}</span><div><b>${q.prizes[i]}</b><small>${q.criteria[i]}</small></div></div>`,win?button('certificate:'+i,q.cert):tag(q.incomplete))).join('')}</section>`
+}
+
+function fractionGuide(list,states,colors){
+ const per=8/list.length
+ return `<div class="fractionGuide"><div class="line"><b>${q.largeUnits}</b><span>${q.half} ${half+1}</span></div>
+ <div class="fractionBar">${list.map(p=>`<button data-action="page:${p}" aria-label="${unitTitle(p)}">
+ ${series(per,()=>`<i style="background:${colors[states[p]]}"></i>`)}</button>`).join('')}</div>
+ <small>${q.eightHint}</small></div>`
+}
+function verseForm(p){
+ const u=book.get(p),j=chapterAt(u.a)
+ return `<fieldset class="exact"><legend>${q.exact}</legend>
+ <select name="chapter" aria-label="${q.chapter}">${option(suras.slice(0,114).map(([n,name],i)=>(i+1)+' · '+name),j)}</select>
+ <div class="line">${field(q.startVerse,'firstVerse',u.number,1,verseCount(j))}${field(q.endVerse,'lastVerse',(u.b-chapterStarts[j])/scale,1,verseCount(j))}</div></fieldset>`
+}
+const verseCount=j=>(chapterStarts[j+1]-chapterStarts[j])/scale
+function adjustVerses(f,reset=false){
+ const j=Number(f.elements.chapter.value),a=f.elements.firstVerse,b=f.elements.lastVerse
+ const max=verseCount(j)
+ a.max=b.max=max
+ if(reset){a.value=1;b.value=Math.min(max,preference().size)}
+ const first=Number(a.value),last=Number(b.value)
+ b.setCustomValidity(first>last?q.invalidRange:'')
+ if(!a.validity.valid||!b.validity.valid)return
+ const id=span(chapterStarts[j]+(first-1)*scale,chapterStarts[j]+last*scale)
+ f.elements.page.value=id
+ f.querySelector('#lessonRef').textContent=pageLabel(id)
+}
+function picker(){
+ const pref=preference()
+ const units=(from,to)=>q.units.slice(from,to).map((text,j)=>{
+ const k=from+j
+ return `<label class="unitChoice"><input type="radio" name="mode" value="${k}" ${pref.mode===k?'checked':''}>
+ <span>${unitIcon(k)}${text}</span></label>`
+ }).join('')
+ popup(role?q.setting:q.viewUnit,`<form id="units">
+ <p><b>${pupils[pupil]}</b> · ${role?q.scope:q.previewOnly}</p>
+ <b>${q.smallUnits}</b><div class="choiceList">${units(0,3)}</div>
+ <label class="jump"><input type="checkbox" name="jump">${q.jump}</label><div id="sizeControl">${field(q.numberOfVerses,'size',pref.size,1,286)}<small>${q.groupNote}</small></div>
+ <b>${q.largeUnits}</b><div class="choiceList fractions">${units(3,7)}</div>
+ <div class="tip"><b>${q.sampleUnit}</b><output></output></div>
+ <button class="primary">${role?q.standard:q.applyView} ${icon('check')}</button>
+ ${!role&&preview?`<button type="button" class="link" data-action="resetUnit">${q.resetView}</button>`:''}</form>`)
+ unitPreview(dialog.querySelector('form'))
+}
+function unitIcon(k){
+ if(k===0)return icon('book-open')
+ if(k===1)return icon('layout-grid')
+ if(k===2)return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>`
+ return `<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" stroke="currentColor" fill="none"/><circle cx="12" cy="12" r="4.7" fill="none" stroke="currentColor" stroke-width="9.4" pathLength="8" stroke-dasharray="${blocks[k-3]} 8" transform="rotate(-90 12 12)"/></svg>`
+}
+function unitPreview(f){
+ const mode=Number(f.elements.mode.value),size=f.elements.size
+ f.querySelector('.jump').hidden=mode>1||half===59
+ f.querySelector('#sizeControl').hidden=size.disabled=mode!==1
+ if(mode===1&&!size.validity.valid){f.querySelector('output').value='—';return}
+ const jump=mode<2&&f.elements.jump.checked
+ const a=(jump||half===59)&&mode===0?chapterStarts[113]:hizbStarts[jump?59:half]
+ const example=partition(mode,Number(size.value)).find(p=>book.get(p).b>a)
+ f.querySelector('output').value=pageLabel(example)
+}
+const phone=document.querySelector('.phone')
+let bar
+const shell={
+ label:'التنقل الرئيسي',back:'العودة إلى المتابعة',drawer:'القائمة الرئيسية',
+ home:['الرئيسية','house'],attendance:['الحضور','clipboard-check'],week:['الأسبوع','calendar-days'],
+ messages:['الرسائل','inbox'],registers:['السجلات','clipboard-check'],suggestions:['صندوق الاقتراحات','inbox'],
+ preview:'معاينة مختصرة للتنقّل',unread:'رسالتان غير مقروءتين',
+ messageExamples:['لقاء أولياء الأمور','برنامج الأسبوع المقبل'],weekExamples:['الأحد · 08:00','الإثنين · 08:00'],
+ subjects:['القرآن الكريم','اللغة العربية'],empty:'لا توجد اقتراحات بعد',progress:'متابعة التقدّم'
+}
+const globalNav=document.querySelector('#globalNav'),globalPage=document.querySelector('#globalPage')
+let destination='',returnOffset=0
+// Fictional school grants the suggestion box to teachers. The office uses its drawer.
+const destinations=()=>role===1?['home','registers','messages','suggestions']:role===2?['home','messages','suggestions']:['home','attendance','week','messages']
+function shellButtons(){
+ return destinations().map(key=>{
+ const [label,glyph]=shell[key],messages=key==='messages'
+ return `<button data-action="global:${key}" ${key===(destination||'home')?'aria-current="page"':''} aria-label="${label}${messages?' · '+shell.unread:''}"><span>${icon(glyph)}${messages?'<b>2</b>':''}</span>${label}</button>`
+ }).join('')
+}
+function renderShell(){
+ const top=phone.querySelector('header nav')
+ top.querySelector('.drawerToggle')?.remove()
+ if(role===2)top.insertAdjacentHTML('afterbegin',`<button class="flat drawerToggle" data-action="drawer" aria-label="${shell.drawer}">${icon('menu')}</button>`)
+ globalNav.hidden=role===2
+ globalNav.setAttribute('aria-label',shell.label)
+ globalNav.innerHTML=role===2?'':shellButtons()
+ main.hidden=!!destination
+ globalPage.hidden=!destination
+ if(!destination){globalPage.replaceChildren();revealTab();return}
+ const rows={
+ home:()=>entry(roster?ar.group:pupils[pupil],button('returnProgress',shell.progress,'link')),
+ registers:()=>entry(ar.group,tag(ui.today)),
+ attendance:()=>entry(pupils[pupil],tag(q.absence+' · '+result(pupil).absences))+entry(ar.dates[period],button('returnProgress',shell.progress,'link')),
+ week:()=>shell.weekExamples.map((d,i)=>entry(d,shell.subjects[i])).join(''),
+ messages:()=>shell.messageExamples.map(t=>entry(t,icon('inbox'))).join(''),
+ suggestions:()=>shell.empty
+ }
+ globalPage.innerHTML=button('returnProgress',icon('chevron-right')+shell.back,'link')+
+ `<h1>${shell[destination][0]}</h1><section>${rows[destination]()}</section><p><small>${shell.preview}</small></p>`
+}
+function resumeProgress(){
+ destination='';renderShell();main.scrollTop=returnOffset
+ ;(bar?.querySelector('[aria-pressed=true]')||main).focus({preventScroll:true})
+}
+function revealTab(){
+ const tab=bar?.querySelector('[aria-pressed=true]')
+ if(!tab)return
+ const bounds=bar.getBoundingClientRect(),item=tab.getBoundingClientRect()
+ if(item.left<bounds.left+4||item.right>bounds.right-4)bar.scrollLeft+=item.left+item.width/2-bounds.left-bounds.width/2
+}
+
+
+const review=document.querySelector('#review')
+let offline=false,toastTimer,scrolls={},activePassage=0
+const staff=()=>role===1||role===2
+const feedback=()=>notes.findLast(n=>n.pupil===pupil)||{note:q.notes[pupil],tip:q.tip}
+const compact=(action,label,svg)=>`<button class="compact" aria-label="${label}" data-action="${action}">${icon(svg)}</button>`
+const permitted=()=>role===0?ui.children:role===3?[0]:pupils.map((_,i)=>i)
+function dismiss(){
+ if(dirty&&dialog.querySelector('form')&&!confirm(ui.discard))return
+ dialog.close()
+}
+function flash(text){
+ const toast=document.querySelector('#toast')
+ clearTimeout(toastTimer)
+ toast.textContent=text
+ toastTimer=setTimeout(()=>toast.textContent='',2100)
+}
+function changePupil(i){
+ if(!permitted().includes(i))return
+ pupil=i;preview=null;roster=false;scrolls={};activePassage=0
+ half=i===0?(students[i].pref.mode===0?59:56):cut(hizbStarts,book.get(sessions(i)[0].page).a)
+ part=Math.floor(half/2)+1
+}
+function panel(){
+ popup(ui.roles,`<div class="sheetList">${ar.roles.map((name,i)=>button('role:'+i,name+(role===i?icon('check'):''))).join('')}</div>
+ <div class="line">${ui.mode}${button('theme',dark?ui.day:ui.night)}</div>
+ ${button('network',(offline?ui.online:ui.network),'link')}
+ ${button('reset',ui.restart+icon('refresh-cw'),'link')}<small>${ui.demo}</small>`)
+}
+function selectChild(){
+ popup(ui.child,permitted().map(i=>button('child:'+i,initials(i)+pupils[i]+(i===pupil?icon('check'):''),'child')).join(''))
+}
+function controls(){
+ const context=roster?ar.group:pupils[pupil]
+ const person=role===3||roster?`<b>${context}</b>`:button(staff()?'roster':'children',context+icon(staff()?'users':'chevron-down'),'person')
+ const headingTitle=roster?ar.roster:q.nav[view]
+ const unit=role===3?tag(unitName(preference())):button('units',unitIcon(preference().mode)+unitName(preference())+icon('chevron-down'),'unitButton')
+ const periodControl=button('periods',icon('calendar-days')+ar.dates[period]+icon('chevron-down'),'periodPick')
+ return `<div class="caption"><div>${person}<h1 class="${roster?'':'sr'}">${headingTitle}</h1></div>
+ ${roster?'':view===0?compact('print',ui.print,'printer'):view===2?button('plan',icon('book-open')+q.plan,'flat'):view===3?button('next',ui.next+icon('chevron-left'),'flat'):''}</div>
+ ${roster?'':'<nav id="progressNav"></nav>'}
+ <div class="options">${view===2&&!roster?`<small>${q.dateCurrent}</small>`:periodControl}${!roster&&view>=2?unit:''}</div>`
+}
+window.addEventListener('resize',revealTab)
+function render(){
+ useUnits()
+ const old=main.scrollTop
+ document.body.classList.toggle('dark',dark)
+ document.body.classList.toggle('android',!!platform)
+ phone.dataset.view=roster?'group':view
+ document.querySelector('#roles').innerHTML=button('panel',ar.roles[role]+icon('chevron-down'),'rolePicker')
+ review.innerHTML=`<div class="eyebrow">${ui.school} · ${ui.preview}</div><h2>${ui.title}</h2><p>${ui.guide}</p>
+ <div class="reviewLabel">${ui.control}</div>${tabs('device',ui.device,platform)}
+ <div class="reviewLabel">${ui.steps}</div>${tabs('role',ar.roles,role)}
+ <div class="line">${button('theme',icon(dark?'sun':'moon')+(dark?ui.day:ui.night),'link')}${button('reset',icon('refresh-cw')+ui.restart,'link')}</div>
+ <small>${ui.demo}</small>`
+ const reportView=()=>overview()+`<div class="extras"><details><summary>${q.awards}</summary>${achievements()}</details><details><summary>${q.study} · ${ar.work} (${outstanding(pupil)})</summary>${workView()}</details></div>`
+ main.innerHTML=controls()+(roster?group():[reportView,absenceView,mapView,mapView][view]())+
+ (view>=2&&!roster?button('sources',icon('info')+ui.source+' · '+q.warsh,'link sources'):'')
+ bar=main.querySelector('#progressNav')
+ if(bar){
+ bar.setAttribute('aria-label',ui.nav)
+ bar.innerHTML=q.nav.map((label,j)=>`<button data-action="view:${j}" aria-pressed="${view===j}">${label}</button>`).join('')
+ }
+ renderShell()
+ if(!roster&&activePassage)main.querySelector('[data-action="page:'+activePassage+'"]')?.classList.add('current')
+ main.scrollTop=old
+ if(notice){flash(notice);notice=''}
+}
+const currentExercises=()=>exercises.filter(x=>!withdrawals.some(w=>w.id===x.id))
+const outstanding=i=>summary(i).missing.length+currentExercises().filter(x=>x.due<'2026-06-28'&&!receipts.has(i+'x'+x.id)).length
+function workView(){
+ const s=summary(pupil)
+ const list=currentExercises()
+ const tally=ar.subjects.map((title,k)=>{
+ const missed=s.missing.filter(w=>(w+pupil)%3===k).length
+ const tasks=list.filter(x=>x.subject===k),handed=tasks.filter(x=>receipts.has(pupil+'x'+x.id)).length
+ const total=Math.floor(s.tasks/3)+(k<s.tasks%3?1:0)
+ return entry(title,tag('<bdi>'+ratio(total-missed+handed,total+tasks.length)+'</bdi>'))
+ }).join('')
+ return `<section>${heading(ui.tasks,role===1?button('exercise',icon('plus')+ui.create,'link'):'')}<small>${q.only}</small>
+ ${tally}</section><section>${heading(ar.work)}
+ ${list.map(x=>entry(`<b>${escapeHTML(x.title)}</b><small>${ar.subjects[x.subject]} · <bdi>${x.due}</bdi></small>`,
+ `<div>${receipts.has(pupil+'x'+x.id)?tag(ui.done):role===1?button('handin:'+x.id,ar.received):tag(ar.missing)}
+ ${role===1?button('withdraw:'+x.id,ui.withdraw,'link'):''}</div>`)).join('')}
+ ${s.missing.map(w=>entry(`${ar.tasks[(w+pupil)%6]}<small>${registerDate(w,true)}</small>`,role===1?button('receive:'+w,ar.received):tag(ar.missing))).join('')}
+ ${!outstanding(pupil)&&!list.length?ar.done:''}</section>`
+}
+const textField=(label,key,value='',max=280)=>`<label class="stack">${label}<textarea maxlength="${max}" required name="${key}">${escapeHTML(value)}</textarea></label>`
+function revisionForm(index,voided){
+ const r=sessions(pupil)[index]
+ if(!r||role!==1)return
+ popup(voided?ui.void:ui.correct,form(voided?'voidLesson':'correct',`<p>${pageLabel(r.page)}</p>
+ <input type="hidden" name="lesson" value="${r.id}">
+ ${voided?'':`<label class="line">${q.mark}<input type="number" name="mark" min="0" max="20" placeholder="—" value="${r.mark??''}"></label>
+ ${field(q.errors,'errors',r.errors,0,999)}${field(q.hints,'hints',r.hints,0,999)}`}
+ ${textField(ui.reason,'why')}`))
+}
+function showFailure(message){
+ let el=dialog.querySelector('.problem')
+ if(!el){el=document.createElement('p');el.className='problem';el.setAttribute('role','alert');dialog.querySelector('form').append(el)}
+ el.textContent=message
+ if(offline)el.innerHTML+=button('reconnect',ui.retry,'link')
+ el.scrollIntoView({block:'nearest'})
+}
+
+
+dialog.addEventListener('close',()=>{
+ if(dialog.open)return
+ dialog.replaceChildren()
+ if(focusKey){
+ const anchor=main.querySelector('[data-action="'+focusKey+'"]')
+ if(anchor){anchor.focus({preventScroll:true});anchor.scrollIntoView({block:'nearest'})}
+ }
+ focusKey=''
+})
+function updateCounter(f){
+ const target=Number(f.elements.target.value),done=f.elements.done
+ done.disabled=!target
+ f.querySelector('output').value=target?Math.min(100,Math.round(Number(done.value)*100/target))+'%':q.untasked
+}
+document.addEventListener('change',e=>{
+ const f=e.target.form
+ if(f?.id==='units')return unitPreview(f)
+ if(e.target.name==='chapter')return adjustVerses(f,true)
+ if(e.target.id==='partChoice'){activePassage=0;gotoPart(Number(e.target.value));render();main.querySelector('#partChoice').focus({preventScroll:true});return}
+ if(!f){filter=Number(e.target.value);render();main.querySelector('select')?.focus({preventScroll:true});return}
+ if(e.target.name==='level'){
+ const n=Number(e.target.value)
+ f.querySelector('fieldset:not(.exact)').disabled=n===4
+ f.querySelector('fieldset:not(.exact)').hidden=n===4
+ if(n>=0&&n<4){
+ f.elements.mark.value=[19,17,15,11][n]
+ f.elements.errors.value=[0,1,2,4][n]
+ f.elements.hints.value=[0,1,2,3][n]
+ }
+ }
+})
+dialog.addEventListener('input',()=>dirty=true)
+dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
+dialog.addEventListener('click',e=>{if(e.target===dialog&&e.clientY<dialog.getBoundingClientRect().top)dismiss()})
+document.addEventListener('input',e=>{
+ const f=e.target.form
+ if(f?.id==='units'&&e.target.name==='size')return unitPreview(f)
+ if(f?.id!=='assessment')return
+ if(['firstVerse','lastVerse'].includes(e.target.name))adjustVerses(f)
+ if(e.target.name==='mark')f.elements.level.value='-1'
+ updateCounter(f)
+})
+document.addEventListener('submit',e=>{
+ e.preventDefault()
+ const f=e.target,s=student(),val=k=>Number(f.elements[k].value),str=k=>f.elements[k].value.trim()
+ if(offline&&!(f.id==='units'&&role===0))return showFailure(ui.fail)
+ if([...f.querySelectorAll('textarea')].some(x=>!x.value.trim()))return showFailure(ui.reasonRequired)
+ if(f.id==='units'&&role!==3){
+ const pref={mode:val('mode'),size:val('mode')===1?val('size'):preference().size}
+ if(pref.mode<2&&f.elements.jump.checked){part=30;half=59}
+ if(role){s.pref=pref;preview=null}
+ else preview=pref
+ activePassage=0
+ }else if(f.id==='rules'&&role===2)deduction=val('penalty')
+ else if(f.id==='goals'&&staff()){s.targets[period]=[val('a'),val('b')];s.upcoming[period]=[val('c'),val('d')]}
+ else if(role!==1)return showFailure(ui.noAccess)
+ else if(f.id==='practice'){
+ const id=val('assignment'),count=val('count'),task=sessions(pupil).find(x=>x.id===id)
+ if(!task||count<1||count>task.target-task.done)return showFailure(ui.fail)
+ s.practice.push({id,count})
+ }else if(f.id==='assessment'){
+ const day=Number(str('date').slice(-2))
+ if(absences[pupil].some(w=>w>=32&&day===2+w%4*7))return showFailure(ui.blocked)
+ const key=displayed(val('page'))
+ if(!groups[half].includes(key)){half=cut(hizbStarts,book.get(val('page')).a);part=Math.floor(half/2)+1}
+ s.events.push({id:108+s.events.length,page:val('page'),date:day+' '+ui.dayText,type:val('kind'),mark:val('level')===4?null:val('mark'),
+ target:val('target'),done:val('target')?val('done'):0,errors:val('errors'),hints:val('hints')})
+ activePassage=key
+ }else if(f.id==='note')notes.push({pupil,note:str('note'),tip:str('tip')})
+ else if(f.id==='exercise')exercises.push({id:exercises.length,title:str('exercise'),due:str('due'),subject:val('subject')})
+ else if(f.id==='withdraw')withdrawals.push({id:val('exercise'),why:str('why')})
+ else if(['correct','voidLesson'].includes(f.id)){
+ const r=sessions(pupil).find(x=>x.id===val('lesson'))
+ if(!r)return
+ const initial=s.practice.reduce((a,x)=>a+(x.id===r.id?x.count:0),0)
+ const change=f.id==='correct'?{mark:str('mark')===''?null:val('mark'),errors:val('errors'),hints:val('hints')}:{voided:true}
+ corrections.push({...r,done:r.done-initial,pupil,why:str('why'),...change})
+ }
+ dirty=false;dialog.close();notice=q.saved;render()
+ if(f.id==='goals')main.querySelector('.extras details').open=true
+ if(['withdraw','exercise'].includes(f.id))openWork()
+})
+function openWork(){
+ const box=main.querySelector('.extras details:last-child')
+ if(box){box.open=true;box.scrollIntoView({block:'start'})}
+}
+dialog.addEventListener('close',()=>{
+ document.body.classList.remove('printing')
+ document.querySelector('#printCopy')?.remove()
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!dialog.open&&destination)return resumeProgress()
+ if(e.key==='Escape'&&!dialog.open&&[1,2].includes(role)&&!roster){roster=true;render();main.scrollTop=rosterScroll}
+ if(e.target.matches('.sector')&&['Enter',' '].includes(e.key)){
+ e.preventDefault()
+ e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))
+ }
+})
+document.addEventListener('click',e=>{
+ const action=e.target.closest('[data-action]')?.dataset.action
+ if(!action)return
+ const [type,id]=action.split(':'),i=Number(id),s=student()
+ if(!dialog.open)focusKey=main.contains(e.target)?action:''
+ switch(type){
+ case 'drawer':return popup(shell.drawer,'<div class="sheetList">'+shellButtons()+'</div>')
+ case 'global':
+ if(!destinations().includes(id))return
+ if(!destination)returnOffset=main.scrollTop
+ focusKey='';dialog.close();destination=id;renderShell();globalPage.focus({preventScroll:true});return
+ case 'returnProgress':return resumeProgress()
+ case 'panel':return panel()
+ case 'children':return selectChild()
+ case 'periods':return popup(ui.period,ar.dates.map((date,j)=>button('period:'+j,ar.periods[j]+' · '+date+(period===j?icon('check'):''),'child')).join(''))
+ case 'theme':dark=!dark;dialog.close();break
+ case 'network':offline=!offline;dialog.close();flash(offline?ui.network:ui.online);return
+ case 'reconnect':{
+ e.preventDefault()
+ const f=e.target.closest('form')
+ offline=false;f.querySelector('.problem')?.remove();f.requestSubmit()
+ return
+ }
+ case 'device':platform=i;break
+ case 'reset':return location.reload()
+ case 'sources':return popup(ui.source,`<p>${q.edition}</p><p><a href="https://github.com/quran-center/quran-meta">${ui.book}</a> · MIT</p>
+ <p>${ui.rights}</p><a href="https://github.com/ELAHMADI/ma-mushaf-muhammadi-data">${ui.attribution}</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>`)
+ case 'units':if(role!==3)picker();return
+ case 'resetUnit':preview=null;dialog.close();render();return
+ case 'role':destination='';returnOffset=0;focusKey='';role=i;dialog.close();filter=0;rosterScroll=0;preview=null;scrolls={}
+ changePupil(permitted().includes(pupil)?pupil:0)
+ roster=role===2
+ break
+ case 'period':focusKey='';period=i;dialog.close();scrolls={};break
+ case 'view':
+ if(!roster)scrolls[view]=main.scrollTop
+ const follow=view>=2&&i>=2&&i!==view&&activePassage
+ view=i;render();main.scrollTop=scrolls[i]||0
+ if(follow)main.querySelector('.pageRow.current')?.scrollIntoView({block:'center'})
+ bar.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+ return
+ case 'roster':if(staff())roster=true;break
+ case 'child':case 'open':focusKey='';
+ if(roster)rosterScroll=main.scrollTop
+ dialog.close();changePupil(i);break
+ case 'close':return dismiss()
+ case 'print':return window.print()
+ case 'note':if(role===1)popup(ui.note,form('note',`<p>${ar.periods[1]} · ${ar.dates[1]}</p>${textField(ar.note,'note',feedback().note)}${textField(ar.home,'tip',feedback().tip)}<small>${ui.privacy}</small>`));return
+ case 'exercise':if(role===1)popup(ui.create,form('exercise',`<p>${ar.group}</p>${textField(ui.exercise,'exercise','',100)}
+ <label class="stack">${ui.subject}<select name="subject">${option(ar.subjects,0)}</select></label>
+ <label class="stack">${ui.due}<input type="date" name="due" required value="2026-06-27" min="2026-06-01" max="2026-06-28"></label>`));return
+ case 'withdraw':if(role===1)popup(ui.withdraw,form('withdraw',`<p>${escapeHTML(exercises[i].title)}</p><input type="hidden" name="exercise" value="${i}">${textField(ui.reason,'why')}`));return
+ case 'receive':case 'handin':
+ if(role===1){receipts.add(pupil+(type==='handin'?'x':'-')+i);notice=ar.recorded;render();openWork()}
+ return
+ case 'correct':case 'voidLesson':return revisionForm(i,type==='voidLesson')
+ case 'part':activePassage=0;gotoPart(i);break
+ case 'plan':return document.querySelector('#plan').scrollIntoView()
+ case 'next':return findNext()
+ case 'practice':return practiceForm(i)
+ case 'half':activePassage=0;half=2*part-2+i;break
+ case 'alternate':
+ view=view===3?2:3
+ activePassage=i
+ if(!groups[half].includes(i))half=groups.findIndex(h=>h.includes(i))
+ part=Math.floor(half/2)+1
+ render()
+ main.querySelector('.pageRow.current')?.scrollIntoView({block:'center'})
+ pageDialog(i)
+ dialog.querySelector('button').focus()
+ return
+ case 'page':main.querySelector('.pageRow.current')?.classList.remove('current');e.target.closest('.pageRow')?.classList.add('current');return pageDialog(i)
+ case 'assess':if(role===1&&!away(pupil)){
+ assess(i)
+ if(view===3){
+ const level=dialog.querySelector('[name=level]')
+ level.value='4'
+ level.dispatchEvent(new Event('change',{bubbles:true}))
+ }
+ }
+ return
+ case 'step':{
+ const f=dialog.querySelector('form'),done=f.elements.done
+ dirty=true
+ if(!done.disabled)done.value=Math.max(0,Math.min(999,Number(done.value)+i))
+ return updateCounter(f)
+ }
+ case 'record':{
+ const r=sessions(pupil)[i]
+ return popup(q.record,`<p>${r.date} · ${pageLabel(r.page)}</p>`+entry(q.hifz,r.mark==null?q.noMark:r.mark+' / 20')+entry(q.repeat,ratio(r.done,r.target))+(r.mark==null?'':entry(q.errors,r.errors)+entry(q.hints,r.hints))+(role===1?button('correct:'+i,ui.correct,'primary')+button('voidLesson:'+i,ui.void,'link'):''))
+ }
+ case 'goals':return popup(q.adjust,form('goals',field(q.pace,'a',s.targets[period][0],1,6214)+field(q.rev,'b',s.targets[period][1],1,2000)+heading(q.upcoming)+field(q.pace,'c',s.upcoming[period][0],1,6214)+field(q.rev,'d',s.upcoming[period][1],1,2000)))
+ case 'rules':if(role===2)popup(q.settings,form('rules',`<p>${q.rule}</p>`+field(q.cost,'penalty',deduction)+entry(ar.excuse,0)));return
+ case 'certificate':
+ if(awards()[i]){
+ document.body.classList.add('printing')
+ popup(q.cert,`<div class="certificate"><div class="medal">${icon('circle-check')}</div><h1>${q.cert}</h1>${q.certFor}<h2>${pupils[pupil]}</h2>${q.because}<h2>${q.prizes[i]}</h2><p>${ar.dates[period]}</p><small>${ar.teacher} · ${q.sample}</small></div>${button('print',q.print,'primary')}`)
+ const copy=dialog.querySelector('.certificate').cloneNode(true)
+ copy.id='printCopy'
+ document.body.append(copy)
+ }
+ return
+ }
+ render()
+ const target=phone.querySelector('[data-action="'+action+'"]')
+ target?.focus({preventScroll:true})
+ if(['period','view','role','open','child'].includes(type))main.scrollTop=0
+ if(type==='roster')main.scrollTop=rosterScroll
+ if(type==='part')document.querySelector('#passages').scrollIntoView({block:'start'})
+})
+render()
+</script>
+</body></html>
