@@ -85,6 +85,8 @@ fun MbWeekTable(
     /** Identifies the week; changing it resets the selected day and lesson. */
     weekKey: String = "",
     initialDay: Int? = null,
+    /** When set, a tap on a lesson opens it (028 FR-005); only an overflow cell still expands. */
+    onOpen: ((String) -> Unit)? = null,
 ) {
     if (days.isEmpty()) return
     val colors = LocalMbColors.current
@@ -103,12 +105,15 @@ fun MbWeekTable(
         ?: 0
     var dayIndex by rememberSaveable(weekKey) { mutableIntStateOf(firstShown.coerceIn(days.indices)) }
     var selection by rememberSaveable(weekKey) { mutableStateOf<String?>(null) }
+    val select: (String?) -> Unit = { id ->
+        if (onOpen != null && id != null && !id.startsWith(CLUSTER_PREFIX)) onOpen(id) else selection = id
+    }
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val wide = maxWidth >= WIDE_FROM
         Column(verticalArrangement = Arrangement.spacedBy(space.s3)) {
             if (wide) {
-                WideTable(days, byDay, hours, hourHeight, selection) { selection = it }
+                WideTable(days, byDay, hours, hourHeight, selection, select)
             } else {
                 BasicText(
                     stringResource(R.string.wg_choose_day),
@@ -131,7 +136,7 @@ fun MbWeekTable(
                             shaded = day.restDay,
                             today = day.isToday,
                             selection = selection,
-                            onSelect = { selection = it },
+                            onSelect = select,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -140,7 +145,7 @@ fun MbWeekTable(
             val shown = selectedLessons(selection, byDay)
             if (shown.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
-                    shown.forEach { lesson -> LessonDetails(lesson) }
+                    shown.forEach { lesson -> LessonDetails(lesson, onOpen?.let { open -> { open(lesson.id) } }) }
                 }
             }
         }
@@ -459,7 +464,7 @@ private fun OverflowCell(count: Int, selected: Boolean, shape: RoundedCornerShap
 }
 
 @Composable
-private fun LessonDetails(lesson: MbLesson) {
+private fun LessonDetails(lesson: MbLesson, onOpen: (() -> Unit)? = null) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
@@ -467,6 +472,7 @@ private fun LessonDetails(lesson: MbLesson) {
         Modifier
             .fillMaxWidth()
             .mbCard()
+            .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier)
             .padding(space.s4),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

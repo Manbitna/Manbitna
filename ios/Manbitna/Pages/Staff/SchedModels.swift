@@ -93,6 +93,7 @@ enum Sched {
         var effectiveFrom: String
         var effectiveTo: String?
         var slotCount: Int
+        var publishedAt: String? = nil
     }
 
     struct Slot: Identifiable, Equatable, Sendable {
@@ -126,6 +127,7 @@ enum Sched {
     struct Warning: Equatable, Sendable {
         var code: String
         var message: String
+        var slotIds: [String] = []
     }
 
     struct Check: Equatable, Sendable {
@@ -167,6 +169,7 @@ enum Sched {
         var roomName: String?
         var teacherId: String?
         var teacherName: String?
+        var cancelled = false
     }
 
     struct Change: Identifiable, Equatable, Sendable {
@@ -262,6 +265,7 @@ protocol GroupsService: Sendable {
         studentId: String, from: String, to: String, effectiveOn: String, reason: String, capacityOverrideReason: String?
     ) async throws
     func searchStudents(_ query: String) async throws -> [Sched.Ref]
+    func sessions(from: String, to: String) async throws -> [Sched.Session]
 }
 
 /// 003 US4: timetable versions, the draft editor, the publish preview and publication.

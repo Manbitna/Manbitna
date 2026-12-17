@@ -45,4 +45,30 @@ enum NavSections {
     static func pages(for access: SchoolAccess) -> [SchoolPage] {
         sections(for: access).flatMap(\.pages)
     }
+
+    /// المزيد (028 FR-028; Android `moreSections`): people search first (drawn apart from the service filter),
+    /// then the services by task with the suggestion box beside the messages. A drawer page no task names still
+    /// follows, under its own section, so nothing is lost. Home is in the bottom bar.
+    static func directory(for access: SchoolAccess) -> [Section] {
+        guard access.allows(.More) else { return [] }
+        let tasks: [(String, [SchoolPage])] = [
+            ("nav-section-today", [
+                .Today, .Outstanding, .Week, .Calendar, .AbsentPupils, .OfficeAbsences, .CoverDesk, .ReleaseQueue,
+                .Timetables, .Changes,
+            ]),
+            ("nav-section-community", [.Students, .Groups, .Inbox, .Suggestions]),
+            ("nav-section-admin", [.Tuition, .AttendanceSettings]),
+        ]
+        let drawer = sections(for: access)
+        let named = Set(tasks.flatMap(\.1))
+        var result = [Section(titleKey: nil, pages: [.Search].filter(access.allows))]
+        result += tasks.map { key, pages in
+            let rest = drawer.filter { $0.titleKey == key }.flatMap(\.pages).filter { !named.contains($0) }
+            return Section(titleKey: key, pages: pages.filter(access.allows) + rest)
+        }
+        result += drawer.filter { section in !tasks.contains { $0.0 == section.titleKey } }
+            .map { Section(titleKey: $0.titleKey, pages: $0.pages.filter { !named.contains($0) }) }
+        result.append(Section(titleKey: nil, pages: [.Account]))
+        return result.filter { !$0.pages.isEmpty }
+    }
 }

@@ -201,6 +201,8 @@ pub struct RegisterView {
     pub server_time: DateTime<Utc>,
     /// Whether this caller can scan cards now.
     pub can_scan_cards: bool,
+    /// After this instant a scan in this register no longer sends the arrival alert (028 FR-027).
+    pub arrival_alert_until: DateTime<Utc>,
 }
 
 #[derive(Clone, Debug)]
@@ -279,6 +281,18 @@ pub async fn list_mine(
         .collect()
 }
 
+/// Marked and enrolled pupils of each session's register (028 research R7), in one query: `(marked, total)`.
+/// A daily register counts for every session of its group and day. The caller checks who may read registers.
+pub async fn progress_of(tx: &impl GenericClient, sessions: &[Uuid]) -> Result<HashMap<Uuid, (i64, i64)>> {
+    let rows = tx
+        .query_typed(
+            "SELECT s.id,                     (SELECT count(*) FROM registers r                        JOIN attendance_marks m ON m.school_id = r.school_id AND m.register_id = r.id AND m.mark IS NOT NULL                       WHERE r.school_id = s.school_id AND r.group_id = s.group_id AND r.register_date = s.session_date                         AND (r.session_id = s.id OR r.scope = 'day')),                     (SELECT count(*) FROM group_enrolments ge                        JOIN students st ON st.school_id = ge.school_id AND st.id = ge.student_id AND st.status = 'enrolled'                       WHERE ge.school_id = s.school_id AND ge.group_id = s.group_id                         AND ge.starts_on <= s.session_date AND (ge.ends_on IS NULL OR s.session_date < ge.ends_on))                FROM sessions s               WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = ANY($1)",
+            &[(&sessions, Type::UUID_ARRAY)],
+        )
+        .await?;
+    rows.iter().map(|r| Ok((r.try_get(0)?, (r.try_get(1)?, r.try_get(2)?)))).collect()
+}
+
 pub(crate) struct SessionContext {
     pub(crate) session: SessionRefRow,
     pub(crate) register_id: Option<Uuid>,
@@ -316,6 +330,29 @@ impl SessionContext {
             && matches!(self.session.status.as_str(), "scheduled" | "changed")
             && check_in::scan_open(
                 self.scope == Scope::Day, self.starts_at, self.ends_at, self.due_at, self.check_in_lead_minutes as u8, now)
+    }
+
+    /// The scan decision inside this one register (028 research R2): like [`Self::card_scan_open`], and after
+    /// the window while the actor may still mark by hand. The caller has checked who may scan here.
+    pub(crate) fn scoped_scan(&self, office: bool, now: DateTime<Utc>) -> check_in::ScopedScan {
+        let submitted = self.register_status == Some(RegisterStatus::Submitted);
+        let may_mark_by_hand = !submitted && (office || (self.is_teacher_of_record && self.window_end.is_some_and(|w| now < w)));
+        check_in::scoped_scan(&check_in::ScopedScanInput {
+            switch_on: self.self_check_in,
+            cancelled: !matches!(self.session.status.as_str(), "scheduled" | "changed"),
+            submitted,
+            day_scope: self.scope == Scope::Day,
+            starts_at: self.starts_at,
+            ends_at: self.ends_at,
+            due_at: self.due_at,
+            lead_minutes: self.check_in_lead_minutes as u8,
+            may_mark_by_hand,
+            now,
+        })
+    }
+
+    pub(crate) fn arrival_alert_until(&self) -> DateTime<Utc> {
+        check_in::arrival_alert_until(self.scope == Scope::Day, self.ends_at, self.due_at)
     }
 }
 
@@ -551,7 +588,9 @@ pub async fn get_register(
     };
 
     Ok(RegisterView {
-        can_scan_cards: (is_office || ctx.is_teacher_of_record) && ctx.card_scan_open(now),
+        can_scan_cards: (is_office || ctx.is_teacher_of_record)
+            && matches!(ctx.scoped_scan(is_office, now), check_in::ScopedScan::Accepted { .. }),
+        arrival_alert_until: ctx.arrival_alert_until(),
         register_id: ctx.register_id,
         session: ctx.session,
         scope: ctx.scope,

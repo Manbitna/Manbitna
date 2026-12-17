@@ -3713,6 +3713,158 @@ suggestions-error-explanation = اكتب توضيحًا من 1 إلى 1000 حر�
 suggestions-error-reason = اكتب السبب.
 audit-action-suggestion-participation-changed = تغيير من يمكنه إرسال اقتراح
 
+## 028 mobile redesign
+nav-timetable = الجدول
+more-search-hint = ابحث في الخدمات
+more-no-results = لا توجد نتائج
+more-clear-search = مسح البحث
+today-sessions-title = حصص اليوم
+fees-follow-up-title = متابعة الرسوم
+week-schedule-title = الجدول الأسبوعي
+school-messages-title = رسائل المدرسة
+absent-today-title = الغائبون اليوم
+home-running-title = تجري الآن
+home-running-tag = الآن
+home-running-until = حتى { $time }
+home-registers-done = سجلات مكتملة
+home-registers-done-count = { $done } من { $expected }
+home-running-count =
+    { $count ->
+        [zero] لا حصص الآن
+        [one] حصة واحدة الآن
+        [two] حصتان الآن
+        [few] { $count } حصص الآن
+        [many] { $count } حصة الآن
+       *[other] { $count } حصة الآن
+    }
+
+# 028: office attendance screens on the phones.
+home-overdue-ended = انتهت الحصص عند { $time }
+home-review = مراجعة
+today-all-covered = لكل حصة معلّم
+today-earlier = حصص سابقة
+session-done = مكتمل
+session-upcoming = قادمة
+outstanding-open = فتح السجل
+outstanding-late-count = متأخرة: { $number }
+outstanding-remind-send = إرسال التذكير
+week-today = اليوم
+week-published = منشور
+week-no-sessions = لا حصص في هذا اليوم
+week-back-to-today = العودة إلى اليوم
+week-warnings = تنبيهات التخطيط
+week-warnings-count = عدد التنبيهات: { $number }
+week-warnings-note = يمكن حفظ الجدول ونشره مع هذه التنبيهات.
+week-year-published = العام الدراسي { $year } · منشور منذ { $date }
+more-people-search = البحث عن شخص
+more-people-search-detail = الطلاب والأسر والموظفون
+register-not-open-yet = لم يبدأ وقت تسجيل الحضور بعد.
+register-roster-title = قائمة الطلاب
+home-overdue-count =
+    { $count ->
+        [zero] لا سجلات تحتاج إلى إكمال
+        [one] سجل واحد يحتاج إلى إكمال
+        [two] سجلان يحتاجان إلى إكمال
+        [few] { $count } سجلات تحتاج إلى إكمال
+        [many] { $count } سجلًا يحتاج إلى إكمال
+        *[other] { $count } سجل يحتاج إلى إكمال
+    }
+sessions-count =
+    { $count ->
+        [zero] لا حصص
+        [one] حصة واحدة
+        [two] حصّتان
+        [few] { $count } حصص
+        [many] { $count } حصة
+        *[other] { $count } حصة
+    }
+register-pupils-count =
+    { $count ->
+        [zero] لا طلاب
+        [one] طالب واحد
+        [two] طالبان
+        [few] { $count } طلاب
+        [many] { $count } طالبًا
+        *[other] { $count } طالب
+    }
+register-title = تسجيل الحضور
+
+# 028: messages, composer and recipient picker.
+inbox-options = خيارات
+inbox-announcements = الإعلانات
+inbox-choose-recipients = اختر المستلمين
+inbox-change-recipients = تغيير المستلمين
+inbox-confirm-selection = تأكيد الاختيار
+inbox-search-recipients = ابحث بالاسم
+inbox-back-to-received = العودة إلى الوارد
+
+# 028: messages review action.
+inbox-review-action = مراجعة
+
+# 028 (iPhone): composer review, fee statement and groups.
+inbox-review-notice-title = مراجعة الإعلان
+
+# 028: fee follow-up.
+tuition-no-match = لا توجد رسوم تطابق هذا البحث
+
+# 028: late scan context (FR-027).
+scan-late = انتهت الحصة عند { $time }. المسح ما زال يسجّل الحضور في هذا السجل.
+scan-late-no-alert = انتهت الحصة عند { $time }. المسح ما زال يسجّل الحضور، لكن لن يُرسل تنبيه الوصول.
+
+# 028: groups list.
+groups-totals = عدد المجموعات: { $groups } · المقاعد المشغولة: { $seats }
+groups-search-or-teacher = ابحث باسم المجموعة أو المعلّم
+suggestions-board-title = اقتراحات المدرسة
+suggestions-directors-only = للمديرين فقط
+suggestions-oldest-first = الأقدم أولًا
+suggestions-newest-first = الأحدث قرارًا أولًا
+suggestions-follow-up = متابعة الاقتراح
+suggestions-private-reply = الرد خاص بصاحب الاقتراح ومديري المدرسة.
+suggestions-action-adopt = اعتماد الاقتراح
+suggestions-action-defer = تأجيل
+suggestions-adopt-note = الاعتماد التزام بتنفيذ الفكرة. وضّح الخطوة المقبلة.
+suggestions-defer-note = وضّح سبب التأجيل لصاحب الاقتراح.
+
+# 028: pupil profile.
+students-tab-manage = إدارة
+group-next-lessons = الحصص القادمة
+students-photo-action = تغيير الصورة
+students-attendance-register = سجل الحضور
+subject-timetable-action-pupil = جدول الطالب
+students-tab-brief = نبذة
+students-tab-family = الأسرة
+calendar-programmes-title = البرامج الدراسية
+calendar-programme-different-days = تحديد أيام مختلفة
+calendar-programme-days-required = اختر يومًا واحدًا على الأقل.
+calendar-programme-save = حفظ البرنامج
+tuition-school-total = إجمالي المتبقي للمدرسة
+tuition-summary-overdue-part = منه متأخر
+tuition-student-file = ملف الطالب
+groups-no-match = لا توجد مجموعة تطابق هذا البحث
+
+inbox-new-announcement = إعلان جديد
+
+# 028: scanner on the phone.
+nav-scan = المسح
+scan-camera-denied = لا يمكن تشغيل الكاميرا دون إذن. اسمح بها من إعدادات الهاتف ثم أعد المحاولة، أو أكمل السجل يدويًا.
+scan-camera-missing = لا توجد كاميرا في هذا الهاتف. أكمل السجل يدويًا.
+scan-camera-failed = تعذّر تشغيل الكاميرا.
+scan-camera-switch = تبديل الكاميرا
+scan-reconcile = تحقق من النتيجة
+
+## 028 iPhone scanner (wave B)
+scan-attendance = مسح الحضور
+scan-this-class = مسح بطاقات هذه الحصة
+home-start-attendance = بدء الحضور
+register-remaining-of = بقي { $remaining } من { $total }
+
+## 028 iPhone wave C
+register-mark-rest = تسجيل الباقين حاضرين
+scan-late-no-alert-manual = انتهت الحصة. يمكنك المسح دون إرسال إشعار وصول، أو إكمال السجل يدويًا.
+
+# 028: group page.
+groups-lessons-title = الحصص القادمة
+groups-lessons-empty = لا حصص مجدولة في الأسبوعين القادمين
 # Feature 031: school conversations
 conversations-title = التواصل
 conversations-nav = التواصل

@@ -11,6 +11,7 @@ import com.manbitna.app.R
 @StringRes
 internal fun framedPageTitle(route: SchoolRoute): Int = when (route.page) {
     SchoolPage.Home -> R.string.home_title
+    SchoolPage.More -> R.string.nav_more
     SchoolPage.Account -> R.string.nav_account
     SchoolPage.DemoMailbox -> R.string.demo_mailbox_title
     SchoolPage.PeopleAdmin, SchoolPage.MembershipManage -> R.string.admin_nav_people
@@ -44,6 +45,8 @@ internal fun framedPageTitle(route: SchoolRoute): Int = when (route.page) {
     SchoolPage.Statement -> R.string.tuition_statement_title
     SchoolPage.Inventory -> R.string.inventory_title
     SchoolPage.Suggestions -> R.string.suggestions_title
+    SchoolPage.Week -> R.string.week_schedule_title
+    SchoolPage.Scan -> R.string.scan_entrance_title
     SchoolPage.Conversations, SchoolPage.ConversationDetail -> R.string.conversations_title
     else -> R.string.home_title
 }

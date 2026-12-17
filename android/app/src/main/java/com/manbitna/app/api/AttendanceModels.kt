@@ -184,7 +184,24 @@ data class TeacherOfRecordDto(
 )
 
 /** The teacher's key for this session's changing code (feature 020), sent only to the teacher of record. */
-data class CheckInResultDto(val outcome: String, val studentName: String? = null)
+data class CheckInResultDto(
+    val outcome: String,
+    val studentName: String? = null,
+    val target: ScanTargetDto? = null,
+    val choices: List<ScanChoiceDto> = emptyList(),
+)
+
+/** The register an accepted scan marked (027 entrance-scan). */
+data class ScanTargetDto(val sessionId: String, val group: String, val room: String?, val startsAt: String, val endsAt: String)
+
+/** One register a card could belong to; the operator picks (M05). */
+data class ScanChoiceDto(val sessionId: String, val group: String, val teacher: String?, val room: String?, val startsAt: String, val endsAt: String)
+
+data class ScanCapabilitiesDto(val entrance: Boolean, val sessionScope: Boolean, val scanEnabled: Boolean)
+
+data class RecentScanDto(val studentName: String, val group: String?, val operator: String?, val at: String, val sessionId: String?)
+
+data class RecentScansDto(val count: Int, val items: List<RecentScanDto>)
 
 data class AttendanceCardDto(
     val schoolName: String,
@@ -209,6 +226,8 @@ data class RegisterViewDto(
     val can: RegisterCanDto,
     val serverTime: String,
     val canScanCards: Boolean = false,
+    /** No arrival alert is sent for a scan after this moment (RFC 3339); null when the server sends none. */
+    val arrivalAlertUntil: String? = null,
 )
 
 data class MyRegisterItemDto(

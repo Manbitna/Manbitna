@@ -118,7 +118,7 @@ struct DemoSteps {
     }
 
     /// Puts the persona named `name` in, from the demo entrance or through the demo bar's role change, and
-    /// waits for the role's shell (a bottom bar, or the drawer button of the office roles).
+    /// waits for the role's shell (the header says who is in).
     func enter(_ name: String) throws {
         // By identifier: the demo may open in the school's language, not the one the app was started in.
         let role = app.buttons["demo-bar.role"]
@@ -175,8 +175,10 @@ extension DemoSteps {
         let demoRole = app.buttons["demo-bar.role"]
         if demoRole.exists, frame.maxY <= demoRole.frame.maxY + 40 { return true }
         if switcher.exists, frame.maxY <= switcher.frame.maxY + 60, frame.minY >= (demoRole.exists ? demoRole.frame.minY - 40 : 0) { return true }
-        // The bottom bar: the last 130 points of the screen (its items carry no identifier, so that tests find them by label).
-        if frame.minY >= app.windows.firstMatch.frame.maxY - 130 { return true }
+        // The bottom bar: the last 180 points of the screen (its items carry no identifier, so that tests find them by label).
+        if frame.minY >= app.windows.firstMatch.frame.maxY - 180 { return true }
+        // The office page title is shell chrome, capped like the header and the bottom bar (028 FR-024).
+        if issue.element?.identifier == "shell.title" { return true }
         return false
     }
 

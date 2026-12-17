@@ -22,6 +22,7 @@ final class GroupsModel: Failing {
     private(set) var studentSearchWorked: Bool? = nil
     private(set) var searching = false
     private(set) var notice: Notice?
+    private(set) var lessons: [DatedLesson] = []
 
     enum Notice: Equatable {
         case added
@@ -54,6 +55,17 @@ final class GroupsModel: Failing {
                 assignments = try await service.teachers(groupId: id)
                 enrolments = try await service.enrolments(groupId: id)
             }
+        }
+    }
+
+    /// The group's lessons from `from` to `to`, a dated meeting each; a failure leaves the list empty (the page still reads).
+    func loadLessons(groupId: String, from: String, to: String) async {
+        let all = (try? await service.sessions(from: from, to: to)) ?? []
+        lessons = all.filter { $0.groupId == groupId && !$0.cancelled }.map {
+            DatedLesson(
+                id: $0.id, groupId: $0.groupId, group: $0.groupLabel, date: $0.date, start: $0.startTime, end: $0.endTime,
+                teacher: $0.teacherName, room: $0.roomName, cancelled: false
+            )
         }
     }
 

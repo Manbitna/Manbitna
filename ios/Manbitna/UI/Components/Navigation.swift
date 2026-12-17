@@ -18,6 +18,8 @@ struct MbSchoolHeader<Logo: View, Actions: View>: View {
     /// The switch trigger's name; "switch school or role" when nil.
     var switchLabel: String?
     var hasLogo = false
+    /// Off to read `roleAndPerson` out without drawing it (the office header of 028).
+    var showsRole = true
     let onSwitch: () -> Void
     let logo: Logo
     let actions: Actions
@@ -25,11 +27,12 @@ struct MbSchoolHeader<Logo: View, Actions: View>: View {
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.mbSurfaceFill) private var surfaceFill
     @ScaledMetric(relativeTo: .body) private var target = Tokens.Size.touchTarget
 
     init(
         schoolName: String, roleAndPerson: String = "", variant: MbSchoolHeaderVariant = .full,
-        switchLabel: String? = nil, hasLogo: Bool = false, onSwitch: @escaping () -> Void,
+        switchLabel: String? = nil, hasLogo: Bool = false, showsRole: Bool = true, onSwitch: @escaping () -> Void,
         @ViewBuilder logo: () -> Logo, @ViewBuilder actions: () -> Actions
     ) {
         self.schoolName = schoolName
@@ -37,6 +40,7 @@ struct MbSchoolHeader<Logo: View, Actions: View>: View {
         self.variant = variant
         self.switchLabel = switchLabel
         self.hasLogo = hasLogo
+        self.showsRole = showsRole
         self.onSwitch = onSwitch
         self.logo = logo()
         self.actions = actions()
@@ -78,7 +82,7 @@ struct MbSchoolHeader<Logo: View, Actions: View>: View {
         .padding(.horizontal, Tokens.Space.s4)
         .padding(.vertical, Tokens.Space.s2)
         .frame(maxWidth: .infinity)
-        .background(colors.bg)
+        .background(surfaceFill ?? colors.bg)
     }
 
     private func switchRow(pressed: Bool) -> some View {
@@ -86,7 +90,7 @@ struct MbSchoolHeader<Logo: View, Actions: View>: View {
         return HStack(spacing: Tokens.Space.s2) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: schoolName).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg).mbLineLimit(2)
-                if variant == .full, !roleAndPerson.isEmpty {
+                if variant == .full, showsRole, !roleAndPerson.isEmpty {
                     Text(verbatim: roleAndPerson).mbText(theme.type.small).foregroundStyle(colors.fg2).mbLineLimit(2)
                 }
             }
@@ -331,8 +335,11 @@ struct MbNavItem: Identifiable, Equatable, Sendable {
     let icon: String
     var badgeCount: Int?
     var badgeDescription: String?
+    /// Filled with the school colour (the scanner, 028 M01).
+    var emphasised = false
 
-    init(id: String, label: String, icon: String, badgeCount: Int? = nil, badgeDescription: String? = nil) {
+    init(id: String, label: String, icon: String, badgeCount: Int? = nil, badgeDescription: String? = nil, emphasised: Bool = false) {
+        self.emphasised = emphasised
         self.id = id
         self.label = label
         self.icon = icon
@@ -382,31 +389,32 @@ private struct MbBottomBarContent: View {
             HStack(spacing: 0) {
                 ForEach(items) { item in self.item(item) }
             }
+            .padding(.horizontal, Tokens.Space.s2)
+            .padding(.vertical, Tokens.Space.s2)
         }
-        .background(colors.bg.ignoresSafeArea(edges: .bottom))
+        .background(colors.raised.ignoresSafeArea(edges: .bottom))
         .accessibilityElement(children: .contain)
     }
 
     private func item(_ item: MbNavItem) -> some View {
         let colors = theme.colors
         let selected = item.id == selectedId
-        let ink = selected ? colors.fg : colors.fg2
+        let ink = item.emphasised ? colors.onMain : selected ? colors.mainText : colors.fg2
+        let fill = item.emphasised ? colors.main : selected ? colors.mainTint : .clear
+        let shape = RoundedRectangle(cornerRadius: theme.radius.control)
         return Button { onSelect(item.id) } label: {
-            VStack(spacing: 0) {
-                Rectangle().fill(selected ? colors.main : .clear).frame(height: Tokens.Size.tabIndicator)
-                Spacer().frame(height: 6)
+            VStack(spacing: 2) {
                 MbIconImage(name: item.icon, size: Tokens.Size.iconLg, color: ink)
                     .overlay(alignment: .topTrailing) {
                         if let count = item.badgeCount, count > 0 { MbBadge(count: count).offset(x: 8, y: -4) }
                     }
-                Spacer().frame(height: 2)
                 Text(verbatim: item.label)
                     .mbText(theme.type.caption).foregroundStyle(ink)
                     .lineLimit(2).multilineTextAlignment(.center)
                     .padding(.horizontal, 2)
-                Spacer().frame(height: 6)
             }
-            .frame(maxWidth: .infinity, minHeight: itemHeight, alignment: .top)
+            .frame(maxWidth: .infinity, minHeight: itemHeight)
+            .background(fill, in: shape)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

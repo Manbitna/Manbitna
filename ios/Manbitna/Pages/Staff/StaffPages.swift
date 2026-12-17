@@ -13,7 +13,7 @@ enum StaffPages: PageArea {
     private static func pageView(_ context: PageContext) -> AnyView? {
         let route = context.route
         switch route.page {
-        case .Staff, .Employees, .StaffDetail, .OwnStaff, .Groups, .GroupDetail, .Timetables, .Timetable, .Calendar, .Changes, .SubjectWeek: break
+        case .Staff, .Employees, .StaffDetail, .OwnStaff, .Groups, .GroupDetail, .Week, .Timetables, .Timetable, .Calendar, .Changes, .SubjectWeek: break
         default: return nil
         }
         guard let school = context.app.context else { return nil }
@@ -57,8 +57,15 @@ enum StaffPages: PageArea {
             guard let id = route.id else { return nil }
             return AnyView(GroupDetailView(
                 model: GroupsModel(service: service), groupId: id, teacherMode: teacherMode, monthNames: monthNames,
-                onOpenWeek: { open(SubjectWeekRoute.route(.group, id: id)) }
+                zone: TimeZone(identifier: school.school.timezone) ?? .current,
+                onOpenWeek: { open(SubjectWeekRoute.route(.group, id: id)) }, onOpenLesson: { open($0) }
             ) { open(SchoolRoute(.StudentRecord, id: $0)) })
+        case .Week:
+            let attendance = LiveOfficeService(
+                attendance: context.app.api.attendance, scheduling: context.app.api.scheduling,
+                students: StudentsService.live(context.app, membershipId: school.membershipId), membershipId: school.membershipId
+            )
+            return AnyView(WeekAgendaView(service: service, registers: attendance, setting: AbsencePageSetting(context.app), open: open))
         case .Timetables:
             return AnyView(TimetablesView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), monthNames: monthNames) {
                 open(SchoolRoute(.Timetable, id: $0))

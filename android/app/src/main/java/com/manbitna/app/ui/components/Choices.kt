@@ -277,7 +277,7 @@ fun MbSwitch(
     }
 }
 
-/** #13 Segmented control · مفاتيح مجزّأة. 2–4 equal segments, fg/bg when selected. */
+/** #13 Segmented control · مفاتيح مجزّأة. 2–4 equal segments, tinted when selected. */
 @Composable
 fun MbSegmented(
     options: List<MbOption>,
@@ -306,7 +306,7 @@ fun MbSegmented(
                     .weight(1f)
                     .fillMaxHeight()
                     .defaultMinSize(minHeight = space.control)
-                    .background(if (isSelected) colors.fg else colors.bg)
+                    .background(if (isSelected) colors.mainTint else colors.bg)
                     .clickable(
                         enabled = segEnabled,
                         role = Role.RadioButton,
@@ -322,7 +322,7 @@ fun MbSegmented(
                     style = type.bodyStrong.copy(
                         color = when {
                             !segEnabled -> colors.stone
-                            isSelected -> colors.bg
+                            isSelected -> colors.mainText
                             else -> colors.fg
                         },
                     ),

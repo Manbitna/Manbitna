@@ -21,13 +21,11 @@ enum OfficeAttendancePages: PageArea {
         let open = context.open
         switch route.page {
         case .Today:
-            return AnyView(OfficeTodayView(service: service, setting: setting, date: route.date) { session, date in
-                open(SchoolRoute(.Changes, id: session.id, date: date))
-            })
+            return AnyView(OfficeTodayView(service: service, registers: service, setting: setting, date: route.date, open: open))
         case .AttendanceSettings:
             return AnyView(OfficeSettingsView(service: service))
         case .Outstanding:
-            return AnyView(OutstandingView(service: service, setting: setting) { open(SchoolRoute(.Register, id: $0)) })
+            return AnyView(OutstandingView(service: service, setting: setting, open: open))
         case .ReleaseQueue:
             return AnyView(ReleaseQueueView(service: service, setting: setting) { open(SchoolRoute(.Register, id: $0)) })
         case .AbsentPupils:

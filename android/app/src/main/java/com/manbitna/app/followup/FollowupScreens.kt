@@ -1,5 +1,36 @@
 package com.manbitna.app.followup
 
+import java.time.LocalDate
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.uiLanguage
+import com.manbitna.app.ui.problemText
+import com.manbitna.app.ui.isolate
+import com.manbitna.app.ui.formatDayDate
+import com.manbitna.app.ui.components.MbSkeleton
+import com.manbitna.app.ui.components.MbListCard
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbBottomSheet
+import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.api.OutstandingItemDto
+import com.manbitna.app.api.AttendanceSessionRef
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,40 +65,165 @@ import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import kotlinx.coroutines.launch
 
-/** US4 T121: office outstanding registers screen. */
+/** السجلات الناقصة (004 US4, 028 M02): the overdue registers by date, oldest first, with the reminder reviewed. */
 @Composable
 fun OutstandingRegistersScreen(
     vm: OutstandingRegistersViewModel,
-    onOpenRegister: (String) -> Unit,
+    today: LocalDate,
+    onOpenRegister: (AttendanceSessionRef) -> Unit,
     modifier: Modifier = Modifier,
+    monthNames: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     var loaded by remember { mutableStateOf(false) }
-    LaunchedEffect(vm) { vm.load(); loaded = true }
+    var attempt by remember { mutableIntStateOf(0) }
+    var reviewing by rememberSaveable { mutableStateOf<String?>(null) }
+    var sending by remember { mutableStateOf(false) }
+    LaunchedEffect(vm, today, attempt) {
+        val (from, to) = overdueWindow(today)
+        vm.load(from, to)
+        loaded = true
+    }
 
-    FollowupColumn(modifier) {
-        Text(stringResource(R.string.outstanding_title))
-        if (!loaded) CircularProgressIndicator()
-        FollowupProblem(vm.problem)
-        if (loaded && vm.items.isEmpty() && vm.problem == null) {
-            MbEmptyState(text = stringResource(R.string.outstanding_empty))
-        } else {
-            vm.items.forEach { item ->
-                val teacher = item.teacher
-                val teacherName = teacher?.name ?: stringResource(R.string.schedule_no_teacher)
-                MbListRow(
-                    primary = "${item.session.group.label} · $teacherName",
-                    secondary = "\u2066${item.session.sessionDate} ${item.session.startTime}-${item.session.endTime}\u2069",
-                    trailing = {
-                        if (teacher != null) {
-                            OutlinedButton(onClick = { scope.launch { vm.remind(item.session.id) } }) {
-                                Text(stringResource(R.string.outstanding_remind))
-                            }
-                        }
-                    },
-                    onClick = { onOpenRegister(item.session.id) },
+    OutstandingContent(
+        items = vm.items.takeIf { loaded },
+        reminded = vm.reminded,
+        failure = vm.problem?.takeIf { reviewing == null }?.let { problemText(it) },
+        onRetry = { attempt++ },
+        onOpenRegister = onOpenRegister,
+        onRemind = { reviewing = it },
+        modifier = modifier,
+        monthNames = monthNames,
+    )
+    val item = vm.items.firstOrNull { it.session.id == reviewing } ?: return
+    ReminderSheet(
+        item = item,
+        failure = vm.problem?.let { problemText(it) },
+        sending = sending,
+        onSend = {
+            sending = true
+            scope.launch {
+                try {
+                    if (vm.remind(item.session.id)) reviewing = null
+                } finally {
+                    sending = false
+                }
+            }
+        },
+        onDismiss = { reviewing = null },
+        monthNames = monthNames,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun OutstandingContent(
+    items: List<OutstandingItemDto>?,
+    reminded: Set<String>,
+    failure: String?,
+    onRetry: () -> Unit,
+    onOpenRegister: (AttendanceSessionRef) -> Unit,
+    onRemind: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    monthNames: String? = null,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val type = LocalMbType.current
+    val digits = LocalMbDigits.current
+    val language = uiLanguage()
+    Column(
+        modifier.fillMaxSize().background(colors.bg).verticalScroll(rememberScrollState()).padding(space.s4),
+        verticalArrangement = Arrangement.spacedBy(space.s3),
+    ) {
+        failure?.let {
+            MbBanner(MbBannerKind.Error, it, actionLabel = stringResource(R.string.sync_retry), onAction = onRetry)
+        }
+        if (items == null) {
+            MbSkeleton(rows = 4)
+            return@Column
+        }
+        val late = items.filter { it.overdue }
+            .sortedWith(compareBy({ it.session.sessionDate }, { it.session.startTime }, { it.session.group.label }))
+        if (late.isEmpty() && failure == null) MbEmptyState(text = stringResource(R.string.outstanding_empty))
+        late.groupBy { it.session.sessionDate }.forEach { (date, sameDay) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                BasicText(
+                    runCatching { LocalDate.parse(date) }.getOrNull()?.let { formatDayDate(it, language, monthNames, digits) } ?: date,
+                    Modifier.weight(1f).semantics { heading() },
+                    style = type.heading.copy(color = colors.fg),
+                )
+                MbStatusChip(
+                    MbStatusKind.Late, stringResource(R.string.outstanding_late_count, digits.format(sameDay.size)), showIcon = false,
                 )
             }
+            sameDay.forEach { item ->
+                val id = item.session.id
+                val teacher = item.teacher?.name ?: stringResource(R.string.schedule_no_teacher)
+                MbListCard {
+                    MbListRow(
+                        primary = item.session.group.label,
+                        secondary = "$teacher · ${isolate(digits.format("${item.session.startTime.take(5)} – ${item.session.endTime.take(5)}"))}",
+                        chevron = true,
+                        showDivider = false,
+                        onClick = { onOpenRegister(item.session) },
+                    )
+                    FlowRow(
+                        Modifier.padding(start = space.s4, end = space.s4, bottom = space.s3),
+                        horizontalArrangement = Arrangement.spacedBy(space.s2),
+                        verticalArrangement = Arrangement.spacedBy(space.s2),
+                    ) {
+                        val button = Modifier.weight(1f).widthIn(min = 130.dp)
+                        MbButton(stringResource(R.string.outstanding_open), { onOpenRegister(item.session) }, button)
+                        if (item.lastRemindedAt != null || id in reminded) {
+                            Box(button.defaultMinSize(minHeight = space.touchTarget), contentAlignment = Alignment.Center) {
+                                MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.outstanding_reminded), showIcon = false)
+                            }
+                        } else if (item.teacher != null) {
+                            MbButton(stringResource(R.string.home_remind), { onRemind(id) }, button, MbButtonVariant.Secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Who is reminded, about which class, and the sentence they receive, before anything is sent (FR-006). */
+@Composable
+private fun ReminderSheet(
+    item: OutstandingItemDto,
+    failure: String?,
+    sending: Boolean,
+    onSend: () -> Unit,
+    onDismiss: () -> Unit,
+    monthNames: String?,
+) {
+    val space = LocalMbSpacing.current
+    val type = LocalMbType.current
+    val colors = LocalMbColors.current
+    val digits = LocalMbDigits.current
+    val language = uiLanguage()
+    val date = runCatching { LocalDate.parse(item.session.sessionDate) }.getOrNull()
+        ?.let { formatDayDate(it, language, monthNames, digits) } ?: item.session.sessionDate
+    MbBottomSheet(onDismiss = onDismiss, title = stringResource(R.string.home_remind)) {
+        Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            MbListCard {
+                MbListRow(
+                    primary = item.teacher?.name.orEmpty(),
+                    secondary = "${item.session.group.label} · $date · " +
+                        isolate(digits.format("${item.session.startTime.take(5)} – ${item.session.endTime.take(5)}")),
+                    icon = R.drawable.ic_user,
+                    showDivider = false,
+                )
+                BasicText(
+                    stringResource(R.string.inbox_att_register_reminder, item.session.group.label, date),
+                    Modifier.padding(start = space.s4, end = space.s4, bottom = space.s4),
+                    style = type.body.copy(color = colors.fg),
+                )
+            }
+            failure?.let { MbBanner(MbBannerKind.Error, it) }
+            MbButton(stringResource(R.string.outstanding_remind_send), onSend, Modifier.fillMaxWidth(), loading = sending)
         }
     }
 }

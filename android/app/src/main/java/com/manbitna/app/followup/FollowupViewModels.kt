@@ -14,7 +14,12 @@ import com.manbitna.app.api.OutstandingTotalsDto
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.api.StudentAttendanceDto
 import com.manbitna.app.api.isRetryable
+import java.time.LocalDate
 import java.util.UUID
+
+/** The days a register stays listed as missing: today and the six before, as on the web home. `to` is exclusive. */
+internal fun overdueWindow(today: LocalDate): Pair<String, String> =
+    today.minusDays(6).toString() to today.plusDays(1).toString()
 
 /** US4 T121: office outstanding registers and hourly reminder. */
 class OutstandingRegistersViewModel(private val api: AttendanceApi) {
@@ -31,8 +36,13 @@ class OutstandingRegistersViewModel(private val api: AttendanceApi) {
         totals = page.totals
     }
 
+    /** Reminded since the list was loaded; the school's `lastRemindedAt` covers the earlier ones. */
+    var reminded by mutableStateOf<Set<String>>(emptySet())
+        private set
+
     suspend fun remind(sessionId: String): Boolean = runCatchingProblem {
         api.remindRegisterTeacher(sessionId)
+        reminded = reminded + sessionId
     }
 
     private suspend fun runCatchingProblem(block: suspend () -> Unit): Boolean {

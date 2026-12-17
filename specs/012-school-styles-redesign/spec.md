@@ -391,7 +391,7 @@ palette still passes contrast in Daftar light and dark.
 
 **Homes**
 
-- **FR-021**: The director home MUST show, in this order: greeting with name and date (and a
+- **FR-021** (on the phone apps the order and blocks are those of 028 FR-025; this list applies to the web): The director home MUST show, in this order: greeting with name and date (and a
   primary "new notice" and "enrol a student" action); a decision block with counts for outstanding
   registers, enrolment requests, uncovered sessions and, where the viewer may see them, overdue
   tuition, with families who have not read the latest notice and contracts ending within 120 days

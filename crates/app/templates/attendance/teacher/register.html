@@ -82,7 +82,8 @@
   {% else if can_write %}
   <form method="post" action="{{ submit_url }}" class="stack" data-register-form data-testid="register-form" novalidate>
     <div data-testid="roster-rows">
-      {% if !scan_href.is_empty() %}<p><a class="btn" data-variant="tinted" href="{{ scan_href }}" data-testid="btn-scan"><svg class="icon icon-md" aria-hidden="true"><use href="#i-camera"/></svg><span class="btn-label">{{ tr.t("scan-open-action") }}</span></a></p>{% endif %}
+      {% if !scan_href.is_empty() %}<p><a class="btn" data-variant="tinted" href="{{ scan_href }}" data-testid="btn-scan"><svg class="icon icon-md" aria-hidden="true"><use href="#i-camera"/></svg><span class="btn-label">{{ tr.t("scan-open-action") }}</span></a></p>
+      {% if !scan_late.is_empty() %}<p class="of-foot" data-testid="scan-late-note">{{ scan_late }}</p>{% endif %}{% endif %}
       {% if progress.unmarked > 0 %}
       <div class="reg-sec">
         <h2 class="reg-sec-title">{{ unmarked_title }} <span class="count">{{ progress.unmarked_text }}</span></h2>

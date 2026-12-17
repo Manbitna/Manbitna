@@ -256,7 +256,7 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
     private static func mapTimetable(_ item: SC.Timetable) -> Sched.Timetable {
         .init(
             id: item.id, kind: item.kind.rawValue, label: item.label, status: item.status.rawValue,
-            effectiveFrom: item.effectiveFrom, effectiveTo: item.effectiveTo, slotCount: item.slotCount
+            effectiveFrom: item.effectiveFrom, effectiveTo: item.effectiveTo, slotCount: item.slotCount, publishedAt: item.publishedAt.map { "\($0)" }
         )
     }
 
@@ -273,7 +273,7 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
     }
 
     private static func mapWarning(_ warning: SC.Warning) -> Sched.Warning {
-        .init(code: warning.code.rawValue, message: warning.message)
+        .init(code: warning.code.rawValue, message: warning.message, slotIds: warning.slotIds ?? [])
     }
 
     private static func mapPublication(_ publication: SC.Publication) -> Sched.Publication {
@@ -291,7 +291,8 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
                 .init(
                     id: $0.id, groupId: $0.group.id, groupLabel: $0.group.label, date: $0.sessionDate,
                     startTime: $0.startTime, endTime: $0.endTime, roomId: $0.room?.id, roomName: $0.room?.name,
-                    teacherId: $0.teacher?.id, teacherName: $0.teacher?.name
+                    teacherId: $0.teacher?.id, teacherName: $0.cover?.name ?? $0.teacher?.name,
+                    cancelled: $0.status == .cancelled
                 )
             }
     }

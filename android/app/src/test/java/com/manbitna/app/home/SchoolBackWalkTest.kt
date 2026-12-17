@@ -46,7 +46,7 @@ class SchoolBackWalkTest {
                 val navigation = SchoolNavigation.restore("scope", saved.orEmpty())
                 current = navigation
                 navigator = schoolNavigator(
-                    navigation, SchoolAccess(role, permissions, verifiedCoverCoordinator = true),
+                    navigation, SchoolAccess(role, permissions, verifiedCoverCoordinator = true, scanEntrance = true),
                     updateNavigation = { saved = it.save() },
                     removeState = { removed += it },
                     dropDraft = {},
@@ -66,7 +66,7 @@ class SchoolBackWalkTest {
     @Test
     fun everyPageIsReachedByAtLeastOneRole() {
         val unreachable = SchoolPage.entries.filter { page ->
-            roles.none { SchoolAccess(it, permissions, true).allows(page) }
+            roles.none { SchoolAccess(it, permissions, true, scanEntrance = true).allows(page) }
         }
         assertTrue("no role opens $unreachable", unreachable.isEmpty())
     }
@@ -75,7 +75,7 @@ class SchoolBackWalkTest {
     fun backRemovesExactlyOneEntryOnEveryPage() {
         for (role in roles) {
             host(role)
-            val access = SchoolAccess(role, permissions, true)
+            val access = SchoolAccess(role, permissions, true, scanEntrance = true)
             for (page in SchoolPage.entries.filter { it != SchoolPage.Home && access.allows(it) }) {
                 rule.runOnUiThread { navigator.open(route(page)) }
                 rule.waitForIdle()

@@ -7,6 +7,7 @@ extension SchoolPage {
         switch self {
         case .Home: "nav-home"
         case .Account: "nav-account"
+        case .More: "nav-more"
         case .Inbox: "inbox-title"
         case .Suggestions: "suggestions-title"
         case .Conversations, .ConversationDetail: "conversations-title"
@@ -33,6 +34,8 @@ extension SchoolPage {
         case .Staff: "teachers-directory-title"
         case .Employees: "employees-directory-title"
         case .Groups: role == "teacher" ? "groups-teacher-title" : "groups-title"
+        case .Week: "week-schedule-title"
+        case .Scan: "scan-attendance"
         case .Timetables: "timetable-title"
         case .Calendar: "calendar-title"
         case .Changes: "changes-title"
@@ -127,6 +130,8 @@ struct RoleHomeView: View {
     let app: AppModel
     let home: HomeModel
     var officeHome: OfficeHomeModel?
+    /// Opens the entrance scanner; nil until the school allows it.
+    var scanEntrance: (() -> Void)?
     let open: (SchoolRoute) -> Void
 
     @Environment(\.mbTheme) private var theme
@@ -149,11 +154,14 @@ struct RoleHomeView: View {
         let access = app.access
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                MbHeaderBand {
-                    if let role = app.context?.role {
-                        MbBandMeta(text: roleTitle(role, formOfAddress: app.formOfAddress, l10n))
+                // The office home draws its own hero card (028 M02).
+                if officeHome == nil {
+                    MbHeaderBand {
+                        if let role = app.context?.role {
+                            MbBandMeta(text: roleTitle(role, formOfAddress: app.formOfAddress, l10n))
+                        }
+                        MbBandTitle(text: greeting)
                     }
-                    MbBandTitle(text: greeting)
                 }
                 if let failure = home.failure {
                     MbBanner(
@@ -168,7 +176,7 @@ struct RoleHomeView: View {
                 if let officeHome {
                     OfficeHomeView(
                         model: officeHome, money: SchoolMoney(school: app.context?.school),
-                        monthNames: app.context?.school.monthNames, open: open,
+                        monthNames: app.context?.school.monthNames, greeting: greeting, scanEntrance: scanEntrance, open: open,
                         openWeb: { if let url = API.webURL(path: $0) { openURL(url) } }
                     )
                     // Without an answer from the school the old shortcuts stay, so nobody is stranded.
@@ -260,7 +268,7 @@ struct RoleHomeView: View {
                 MbListRow(
                     primary: l10n.t(page.titleKey(role: access.role) ?? "nav-home"),
                     onTap: { open(SchoolRoute(page, id: linkId(for: page))) },
-                    trailing: { HomeChevron() }
+                    trailing: { MbChevron() }
                 )
             }
         }
@@ -320,7 +328,7 @@ struct RoleHomeView: View {
                 if session.cancelled {
                     MbStatusChip(kind: .neutral, label: l10n.t("schedule-chip-cancelled"))
                 } else if opens {
-                    HomeChevron()
+                    MbChevron()
                 }
             }
         )
@@ -331,18 +339,8 @@ struct RoleHomeView: View {
         return MbListRow(
             primary: person.name, secondary: person.detail.map { isolate(digits.format($0)) },
             onTap: opens ? { open(SchoolRoute(.FamilyAttendance, id: person.id)) } : nil,
-            trailing: { if opens { HomeChevron() } }
+            trailing: { if opens { MbChevron() } }
         )
-    }
-}
-
-/// A chevron that points to the end of the line in either direction.
-private struct HomeChevron: View {
-    @Environment(\.mbTheme) private var theme
-    @Environment(\.layoutDirection) private var direction
-
-    var body: some View {
-        MbIconImage(name: direction == .rightToLeft ? "chevron-left" : "chevron-right", color: theme.colors.fg2)
     }
 }
 

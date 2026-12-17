@@ -16,7 +16,10 @@ enum InboxPages: PageArea {
         switch context.route.page {
         case .Inbox:
             AnyView(InboxPageHost(app: context.app, showsBar: !isTab(context)) { env in
-                InboxView(env: env, route: context.route, onOpen: context.open, onExit: context.back)
+                InboxView(
+                    env: env, route: context.route, suggestions: context.app.access?.allows(.Suggestions) ?? false,
+                    onOpen: context.open, onExit: context.back
+                )
             })
         case .Enquiry:
             AnyView(InboxPageHost(app: context.app) { env in
@@ -69,6 +72,7 @@ enum InboxRoute: Hashable {
     case thread(String, review: Bool, canAssign: Bool)
     case preferences
     case settings
+    case suggestions
 }
 
 /// The inbox: its list and every screen reached from it (Android `InboxScreen`). Each screen is a page of the shell's
@@ -76,6 +80,7 @@ enum InboxRoute: Hashable {
 struct InboxView: View {
     let env: InboxEnv
     let route: InboxRoute
+    let suggestions: Bool
     let onOpen: (SchoolRoute) -> Void
     let onExit: () -> Void
 
@@ -83,9 +88,13 @@ struct InboxView: View {
     @State private var child: String?
     @State private var threadView = InboxThreadView.mine
 
-    init(env: InboxEnv, route: SchoolRoute, onOpen: @escaping (SchoolRoute) -> Void, onExit: @escaping () -> Void) {
+    init(
+        env: InboxEnv, route: SchoolRoute, suggestions: Bool = false,
+        onOpen: @escaping (SchoolRoute) -> Void, onExit: @escaping () -> Void
+    ) {
         self.env = env
         self.route = InboxRoute(route)
+        self.suggestions = suggestions
         self.onOpen = onOpen
         self.onExit = onExit
     }
@@ -101,7 +110,16 @@ struct InboxView: View {
     @ViewBuilder private var screen: some View {
         switch route {
         case .list:
-            InboxListView(env: env, view: $view, child: $child, onBack: onExit) { go($0) }
+            InboxListView(env: env, view: $view, child: $child, suggestions: suggestions, onBack: onExit) { go($0) }
+                .toolbar {
+                    // A plain link in the header, not the system's floating circle.
+                    if #available(iOS 26.0, *) {
+                        ToolbarItem(placement: .topBarTrailing) { InboxOptionsMenu(env: env) { go($0) } }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) { InboxOptionsMenu(env: env) { go($0) } }
+                    }
+                }
         case .drafts:
             DraftsView(env: env, onOpen: { go(.compose($0)) }, onBack: onExit)
         case .compose(let id):
@@ -128,6 +146,8 @@ struct InboxView: View {
             NotificationPreferencesView(env: env, onBack: onExit)
         case .settings:
             InboxSettingsView(env: env, onBack: onExit)
+        case .suggestions:
+            EmptyView()
         }
     }
 }
@@ -163,6 +183,7 @@ extension InboxRoute {
             SchoolRoute(.Inbox, id: id, relatedId: "thread" + (review ? "-review" : "") + (canAssign ? "-assign" : ""))
         case .preferences: SchoolRoute(.Inbox, relatedId: "preferences")
         case .settings: SchoolRoute(.Inbox, relatedId: "settings")
+        case .suggestions: SchoolRoute(.Suggestions)
         }
     }
 }
@@ -178,34 +199,122 @@ private struct InboxListView: View {
     let env: InboxEnv
     @Binding var view: InboxNoticeView
     @Binding var child: String?
+    let suggestions: Bool
     let onBack: () -> Void
     let open: (InboxRoute) -> Void
 
     @Environment(\.l10n) private var l10n
+    /// The notice and the composer open over the list and close back onto it (028 M06, M07).
+    @State private var sheet: ListSheet?
+    /// Bumped when a sheet closes, so the folder shows what it changed.
+    @State private var refresh = 0
 
-    private var views: [InboxNoticeView] { InboxNoticeView.allCases.filter { $0 != .sent || env.canCompose } }
+    private enum ListSheet: Identifiable, Hashable {
+        case notice(String)
+        case compose(String?)
+
+        var id: String {
+            switch self {
+            case .notice(let id): "notice-\(id)"
+            case .compose(let id): "compose-\(id ?? "new")"
+            }
+        }
+    }
+
+    /// The folders of M06: drafts are one of them, so they open in place.
+    private var folders: [MbOption] {
+        var all = [MbOption(id: "received", label: l10n.t("inbox-received"))]
+        if env.canCompose {
+            all += [MbOption(id: "sent", label: l10n.t("inbox-sent")), MbOption(id: "drafts", label: l10n.t("inbox-drafts"))]
+        }
+        return all + [MbOption(id: "archived", label: l10n.t("inbox-archive"))]
+    }
 
     var body: some View {
-        InboxPage(title: l10n.t("inbox-title"), onBack: onBack) {
-            InboxButton(l10n.t("inbox-threads")) { open(.threads) }
-            InboxButton(l10n.t("inbox-alert-preferences")) { open(.preferences) }
-            if env.canEditSettings { InboxButton(l10n.t("inbox-settings")) { open(.settings) } }
-            if env.canCompose { InboxButton(l10n.t("inbox-drafts")) { open(.drafts) } }
-            if env.role == "guardian" { GuardianFilter(env: env, child: $child) }
-            VStack(spacing: 0) {
-                ForEach(views, id: \.self) { choice in
-                    InboxChoice(label: l10n.t(choice.titleKey), selected: view == choice) { view = choice }
+        list.sheet(item: $sheet, onDismiss: { refresh += 1 }) { item in
+            InboxSheetFrame(onClose: { sheet = nil }) { sheetContent(item) }
+        }
+    }
+
+    private var list: some View {
+        InboxPage(onBack: onBack) {
+            // Only the entry: nothing of the box itself is read outside it (FR-029), and the folder below stays as it is.
+            if suggestions {
+                MbListCard {
+                    MbListRow(
+                        primary: l10n.t("suggestions-title"), showDivider: false,
+                        onTap: { open(.suggestions) },
+                        leading: { MbIconTile(icon: "message-circle") }, trailing: { MbChevron() }
+                    )
+                    .accessibilityIdentifier("inbox.suggestions")
                 }
             }
-            NoticeList(env: env, view: view, child: view == .sent ? nil : child) { open(.notice($0)) }
-                .id(NoticeListKey(view: view, child: child))
+            MbSectionHeader(
+                text: l10n.t("inbox-announcements"),
+                actionLabel: env.canCompose ? l10n.t("inbox-new-announcement") : nil, onAction: { sheet = .compose(nil) }
+            )
+            .padding(.horizontal, -Tokens.Space.s4)
+            if env.role == "guardian" { GuardianFilter(env: env, child: $child) }
+            MbSegmented(options: folders, selectedId: showsDrafts ? "drafts" : view.rawValue) { id in
+                drafts = id == "drafts"
+                if let choice = InboxNoticeView(rawValue: id) { view = choice }
+            }
+            if showsDrafts {
+                DraftsList(env: env) { sheet = .compose($0) }.id(refresh)
+            } else {
+                NoticeList(env: env, view: view, child: view == .sent ? nil : child) { sheet = .notice($0) }
+                    .id(NoticeListKey(view: view, child: child, refresh: refresh))
+            }
+            MbListCard {
+                MbListRow(
+                    primary: l10n.t("inbox-threads"), showDivider: false, onTap: { open(.threads) },
+                    leading: { MbIconTile(icon: "message-circle") }, trailing: { MbChevron() }
+                )
+                .accessibilityIdentifier("inbox.threads")
+            }
         }
+    }
+
+    @State private var drafts = false
+
+    @ViewBuilder private func sheetContent(_ item: ListSheet) -> some View {
+        switch item {
+        case .notice(let id):
+            NoticeView(
+                env: env, id: id, onBack: { sheet = nil },
+                onHistory: { sheet = nil; open(.history(id)) }, onStatus: { sheet = nil; open(.status(id)) },
+                onThread: { thread in sheet = nil; open(.thread(thread, review: false, canAssign: false)) }
+            )
+        case .compose(let id):
+            ComposeNoticeView(env: env, routeId: id, onBack: { sheet = nil }) { sent in sheet = .notice(sent) }
+        }
+    }
+    private var showsDrafts: Bool { drafts && env.canCompose }
+}
+
+/// خيارات: alert preferences, and the inbox settings for whoever may edit them.
+private struct InboxOptionsMenu: View {
+    let env: InboxEnv
+    let open: (InboxRoute) -> Void
+    @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        Menu {
+            Button(l10n.t("inbox-alert-preferences")) { open(.preferences) }
+            if env.canEditSettings { Button(l10n.t("inbox-settings")) { open(.settings) } }
+        } label: {
+            Text(verbatim: l10n.t("inbox-options")).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.mainText)
+                .frame(minHeight: Tokens.Size.touchTarget)
+        }
+        .accessibilityIdentifier("inbox.options")
     }
 }
 
 private struct NoticeListKey: Hashable {
     var view: InboxNoticeView
     var child: String?
+    var refresh = 0
 }
 
 private struct GuardianFilter: View {

@@ -1,5 +1,11 @@
 package com.manbitna.app.home
 
+import java.time.ZoneId
+import java.time.LocalDateTime
+import com.manbitna.app.schedule.WeekAgendaScreen
+import com.manbitna.app.api.SessionView
+import com.manbitna.app.attendance.UpcomingLesson
+import com.manbitna.app.api.OutstandingItemDto
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -90,7 +96,7 @@ import kotlinx.coroutines.coroutineScope
 internal val schedulingPages = setOf(
     SchoolPage.Today, SchoolPage.Staff, SchoolPage.Employees, SchoolPage.StaffDetail, SchoolPage.OwnStaff,
     SchoolPage.Calendar, SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Timetables,
-    SchoolPage.Timetable, SchoolPage.Changes, SchoolPage.SubjectWeek,
+    SchoolPage.Timetable, SchoolPage.Changes, SchoolPage.SubjectWeek, SchoolPage.Week,
 )
 
 @Composable
@@ -173,20 +179,39 @@ internal fun SchedulingDestination(
     back: () -> Unit,
     modifier: Modifier = Modifier,
     weekendDays: List<Int> = emptyList(),
+    attendance: AttendanceApi? = null,
+    zone: ZoneId = ZoneId.systemDefault(),
+    monthNames: String? = null,
 ) {
+    val outstanding: suspend (String, String) -> List<OutstandingItemDto> = { from, to ->
+        requireNotNull(attendance).listOutstandingRegisters(from, to).items
+    }
     when (route.page) {
         SchoolPage.Today -> {
             val vm = remember(api) { ScheduleViewModel(api) }
             OfficeTodayScreen(
                 vm, today.toString(), arabicIndic,
-                onOpenSessionChange = { open(SchoolRoute(SchoolPage.Changes, id = it, date = today.toString())) },
+                now = { LocalDateTime.now(zone) },
+                loadOutstanding = outstanding,
+                onOpenSession = { open(sessionRoute(it)) },
+                onOpenOutstanding = { open(SchoolRoute(SchoolPage.Outstanding)) },
+                onOpenCover = { open(SchoolRoute(SchoolPage.CoverDesk)) },
                 onBack = back,
                 modifier = modifier,
+                monthNames = monthNames,
             )
         }
+        SchoolPage.Week -> WeekAgendaScreen(
+            api, now = { LocalDateTime.now(zone) }, weekendDays = weekendDays, monthNames = monthNames,
+            loadOutstanding = outstanding,
+            onOpenSession = { open(sessionRoute(it)) },
+            onOpenTimetable = { open(SchoolRoute(SchoolPage.Timetable, it)) },
+            modifier = modifier,
+            onBack = back,
+        )
         SchoolPage.Staff, SchoolPage.Employees -> {
             val directory = if (route.page == SchoolPage.Staff) StaffDirectory.Teachers else StaffDirectory.Employees
-            val vm = remember(api, directory) { StaffViewModel(api, directory) }
+            val vm = rememberScreenDraft("staff-$directory") { StaffViewModel(api, directory) }
             StaffDirectoryScreen(vm, { open(SchoolRoute(SchoolPage.StaffDetail, it)) }, back, modifier)
         }
         SchoolPage.StaffDetail, SchoolPage.OwnStaff -> {
@@ -199,7 +224,7 @@ internal fun SchedulingDestination(
             )
         }
         SchoolPage.Groups -> {
-            val vm = remember(api) { GroupsViewModel(api) }
+            val vm = rememberScreenDraft("groups") { GroupsViewModel(api) }
             GroupsListScreen(vm, !access.office, { open(SchoolRoute(SchoolPage.GroupDetail, it)) }, back, modifier)
         }
         SchoolPage.GroupDetail -> {
@@ -208,6 +233,12 @@ internal fun SchedulingDestination(
                 vm, route.requiredId, !access.office, back, modifier,
                 onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
                 onOpenWeek = { open(subjectWeek(SubjectKind.Group, route.requiredId)) },
+                loadLessons = {
+                    api.listSubjectSessions(com.manbitna.app.api.WeekSubject(SubjectKind.Group, route.requiredId), today.toString(), today.plusDays(14).toString())
+                        .sortedWith(compareBy({ it.sessionDate }, { it.startTime }))
+                },
+                onOpenSession = { open(sessionRoute(it)) },
+                monthNames = monthNames,
                 searchStudents = if (!access.office) null else { query ->
                     val result = studentRequest { students.listStudents(membershipId, q = query, statuses = listOf(StudentStatus.Enrolled), limit = 25) }
                     when (result) {
@@ -243,6 +274,7 @@ internal fun SchedulingDestination(
                     }
                 },
                 onOpenSubject = { open(subjectWeek(it.kind, it.id)) },
+                onOpenSession = if (access.allows(SchoolPage.Register)) ({ open(sessionRoute(it)) }) else null,
                 onBack = back,
                 modifier = modifier,
             )
@@ -275,6 +307,29 @@ internal fun SchedulingDestination(
         else -> error("Not a scheduling destination: ${route.page}")
     }
 }
+
+/** The lesson and pupils behind a route that names its group and date, for a day with no register yet (028 R3). */
+internal fun upcomingLesson(api: SchedulingApi, route: SchoolRoute, role: String): (suspend () -> UpcomingLesson?)? {
+    val date = route.date ?: return null
+    val group = route.relatedId ?: return null
+    return {
+        val next = LocalDate.parse(date).plusDays(1).toString()
+        val sessions = if (role == "teacher") api.getMySessions(date, next) else api.listSessions(date, next, group)
+        sessions.firstOrNull { it.id == route.id }?.let { session ->
+            val roster = try {
+                api.getGroupRoster(group, date).entries
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            UpcomingLesson(session, roster)
+        }
+    }
+}
+
+/** A dated lesson opens its own screen; the date and group describe it before its register exists. */
+internal fun sessionRoute(s: SessionView) = SchoolRoute(SchoolPage.Register, s.id, s.group.id, s.sessionDate)
 
 internal fun subjectWeek(kind: SubjectKind, id: String) = SchoolRoute(SchoolPage.SubjectWeek, id, SubjectKindRoute.name(kind))
 
@@ -389,8 +444,11 @@ internal fun AttendanceWorkDestination(
             CoverHistoryScreen(vm, route.requiredId, modifier)
         }
         SchoolPage.Outstanding -> {
-            val vm = remember(api) { OutstandingRegistersViewModel(api) }
-            OutstandingRegistersScreen(vm, { open(SchoolRoute(SchoolPage.Register, it)) }, modifier)
+            val vm = rememberScreenDraft("outstanding") { OutstandingRegistersViewModel(api) }
+            OutstandingRegistersScreen(
+                vm, LocalDate.now(ZoneId.of(schoolTimeZone)),
+                { open(SchoolRoute(SchoolPage.Register, it.id, it.group.id, it.sessionDate)) }, modifier, monthNames = monthNames,
+            )
         }
         SchoolPage.ReleaseQueue -> {
             val vm = remember(api) { ReleaseQueueViewModel(api) }

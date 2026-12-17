@@ -51,7 +51,7 @@ internal fun StudentsNavGraph(
     if (!access.allows(route.page)) return
     when (route.page) {
         SchoolPage.Students -> {
-            val vm = remember(api, membershipId, access) {
+            val vm = rememberScreenDraft("students") {
                 StudentDirectoryViewModel(api, membershipId, isOffice = access.office, hasContactVisibility = access.contacts)
             }
             StudentDirectoryScreen(

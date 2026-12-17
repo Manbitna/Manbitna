@@ -3640,6 +3640,141 @@ suggestions-error-explanation = Write an explanation of 1 to 1000 characters.
 suggestions-error-reason = Give the reason.
 audit-action-suggestion-participation-changed = Changed who can send suggestions
 
+## 028 mobile redesign
+nav-timetable = Timetable
+more-search-hint = Search services
+more-no-results = No results
+more-clear-search = Clear search
+today-sessions-title = Today's classes
+fees-follow-up-title = Fee follow-up
+week-schedule-title = Weekly timetable
+school-messages-title = School messages
+absent-today-title = Absent today
+home-running-title = Happening now
+home-running-tag = Now
+home-running-until = Until { $time }
+home-registers-done = Completed registers
+home-registers-done-count = { $done } of { $expected }
+home-running-count =
+    { $count ->
+        [one] { $count } class now
+       *[other] { $count } classes now
+    }
+
+# 028: office attendance screens on the phones.
+home-overdue-ended = Classes ended at { $time }
+home-review = Review
+today-all-covered = Every class has a teacher
+today-earlier = Earlier classes
+session-done = Completed
+session-upcoming = Upcoming
+outstanding-open = Open register
+outstanding-late-count = Overdue: { $number }
+outstanding-remind-send = Send reminder
+week-today = Today
+week-published = Published
+week-no-sessions = No classes on this day
+week-back-to-today = Back to today
+week-warnings = Planning warnings
+week-warnings-count = Warnings: { $number }
+week-warnings-note = The timetable can be saved and published with these warnings.
+week-year-published = School year { $year } · published on { $date }
+more-people-search = Find a person
+more-people-search-detail = Pupils, families and staff
+register-not-open-yet = Attendance is not open yet.
+register-roster-title = Pupil list
+home-overdue-count =
+    { $count ->
+        [one] { $count } register to complete
+        *[other] { $count } registers to complete
+    }
+sessions-count =
+    { $count ->
+        [one] { $count } class
+        *[other] { $count } classes
+    }
+register-pupils-count =
+    { $count ->
+        [one] { $count } pupil
+        *[other] { $count } pupils
+    }
+register-title = Attendance
+
+# 028: messages, composer and recipient picker.
+inbox-options = Options
+inbox-announcements = Announcements
+inbox-choose-recipients = Choose recipients
+inbox-change-recipients = Change recipients
+inbox-confirm-selection = Confirm selection
+inbox-search-recipients = Search by name
+inbox-back-to-received = Back to inbox
+
+# 028: messages review action.
+inbox-review-action = Review
+
+# 028 (iPhone): composer review, fee statement and groups.
+inbox-review-notice-title = Review the notice
+
+# 028: fee follow-up.
+tuition-no-match = No fees match this search
+
+# 028: late scan context (FR-027).
+scan-late = The class ended at { $time }. A scan still records attendance in this register.
+scan-late-no-alert = The class ended at { $time }. A scan still records attendance, but no arrival alert will be sent.
+
+# 028: groups list.
+groups-totals = { $groups } groups · { $seats } seats taken
+groups-search-or-teacher = Search by group or teacher
+suggestions-board-title = School suggestions
+suggestions-directors-only = Directors only
+suggestions-oldest-first = Oldest first
+suggestions-newest-first = Latest decision first
+suggestions-follow-up = Follow up
+suggestions-private-reply = The reply is private to the author and the school directors.
+suggestions-action-adopt = Adopt the suggestion
+suggestions-action-defer = Defer
+suggestions-adopt-note = Adopting is a commitment to carry the idea out. Explain the next step.
+suggestions-defer-note = Tell the author why it is deferred.
+
+# 028: pupil profile.
+students-tab-manage = Manage
+group-next-lessons = Upcoming classes
+students-photo-action = Change photo
+students-attendance-register = Attendance record
+subject-timetable-action-pupil = Pupil timetable
+students-tab-brief = Summary
+students-tab-family = Family
+calendar-programmes-title = Study programmes
+calendar-programme-different-days = Choose different days
+calendar-programme-days-required = Choose at least one day.
+calendar-programme-save = Save programme
+tuition-school-total = Total remaining for the school
+tuition-summary-overdue-part = of which overdue
+tuition-student-file = Pupil record
+groups-no-match = No group matches this search
+inbox-new-announcement = New announcement
+
+# 028: scanner on the phone.
+nav-scan = Scan
+scan-camera-denied = Camera access is off. Allow it in the phone settings and try again, or complete the register by hand.
+scan-camera-missing = This phone has no camera. Complete the register by hand.
+scan-camera-failed = The camera did not start.
+scan-camera-switch = Switch camera
+scan-reconcile = Check the result
+
+## 028 iPhone scanner (wave B)
+scan-attendance = Scan attendance
+scan-this-class = Scan cards for this class
+home-start-attendance = Start attendance
+register-remaining-of = { $remaining } of { $total } left
+
+## 028 iPhone wave C
+register-mark-rest = Mark the rest present
+scan-late-no-alert-manual = The class ended. You can scan without an arrival alert being sent, or complete the register by hand.
+
+# 028: group page.
+groups-lessons-title = Upcoming lessons
+groups-lessons-empty = No lessons in the next two weeks
 # Feature 031: school conversations
 conversations-title = Conversations
 conversations-nav = Conversations

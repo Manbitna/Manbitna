@@ -139,6 +139,18 @@ open class FakeAttendanceApi : AttendanceApi {
         return checkInResult
     }
 
+    val entranceScans = mutableListOf<Triple<String, String, String?>>()
+    var entranceResult = CheckInResultDto("accepted", "عمر")
+    var capabilities = ScanCapabilitiesDto(entrance = true, sessionScope = true, scanEnabled = true)
+    var recent = RecentScansDto(0, emptyList())
+    override suspend fun entranceCheckIn(scanId: String, code: String, sessionId: String?): CheckInResultDto {
+        maybeThrow()
+        entranceScans += Triple(scanId, code, sessionId)
+        return entranceResult
+    }
+    override suspend fun scanCapabilities(): ScanCapabilitiesDto { maybeThrow(); return capabilities }
+    override suspend fun recentScans(entrance: Boolean, sessionId: String?): RecentScansDto { maybeThrow(); return recent }
+
     override suspend fun getRegister(sessionId: String): RegisterViewDto { maybeThrow(); return registers.getValue(sessionId) }
     override suspend fun syncRegister(sessionId: String, request: SyncRequestDto): SyncResultDto {
         maybeThrow()

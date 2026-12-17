@@ -39,6 +39,9 @@ interface AttendanceApi {
     suspend fun listMyRegisters(from: String, to: String): List<MyRegisterItemDto>
     suspend fun getRegister(sessionId: String): RegisterViewDto
     suspend fun checkIn(scanId: String, sessionId: String, code: String): CheckInResultDto
+    suspend fun entranceCheckIn(scanId: String, code: String, sessionId: String? = null): CheckInResultDto
+    suspend fun scanCapabilities(): ScanCapabilitiesDto
+    suspend fun recentScans(entrance: Boolean, sessionId: String? = null): RecentScansDto
     suspend fun getMyAttendanceCard(): AttendanceCardDto
     suspend fun syncRegister(sessionId: String, request: SyncRequestDto): SyncResultDto
     suspend fun correctRegister(sessionId: String, request: CorrectionRequestDto): CorrectionResultDto
@@ -412,7 +415,43 @@ class HttpAttendanceApi(
     override suspend fun checkIn(scanId: String, sessionId: String, code: String): CheckInResultDto {
         val input = JSONObject().put("scan_id", scanId).put("session_id", sessionId).put("code", code)
         val result = request("POST", "/check-ins", input)!!
-        return CheckInResultDto(result.getString("outcome"), optStr(result, "student_name"))
+        return parseScan(result)
+    }
+
+    override suspend fun entranceCheckIn(scanId: String, code: String, sessionId: String?): CheckInResultDto {
+        val input = JSONObject().put("scan_id", scanId).put("code", code).apply { sessionId?.let { put("session_id", it) } }
+        return parseScan(request("POST", "/check-ins/entrance", input)!!)
+    }
+
+    override suspend fun scanCapabilities(): ScanCapabilitiesDto {
+        val o = request("GET", "/me/scan-capabilities")!!
+        return ScanCapabilitiesDto(o.optBoolean("entrance"), o.optBoolean("session_scope"), o.optBoolean("scan_enabled", true))
+    }
+
+    override suspend fun recentScans(entrance: Boolean, sessionId: String?): RecentScansDto {
+        val scope = if (entrance) "scope=entrance" else "scope=register&session_id=$sessionId"
+        val o = request("GET", "/check-ins/recent?$scope&limit=20")!!
+        val items = o.optJSONArray("items")
+        return RecentScansDto(
+            o.optInt("count"),
+            List(items?.length() ?: 0) {
+                val r = items!!.getJSONObject(it)
+                RecentScanDto(r.getString("student_name"), optStr(r, "group"), optStr(r, "operator"), r.getString("at"), optStr(r, "session_id"))
+            },
+        )
+    }
+
+    private fun parseScan(o: JSONObject): CheckInResultDto {
+        val choices = o.optJSONArray("choices")
+        return CheckInResultDto(
+            o.getString("outcome"),
+            optStr(o, "student_name"),
+            o.optJSONObject("target")?.let { ScanTargetDto(it.getString("session_id"), it.getString("group"), optStr(it, "room"), it.getString("starts_at"), it.getString("ends_at")) },
+            List(choices?.length() ?: 0) {
+                val c = choices!!.getJSONObject(it)
+                ScanChoiceDto(c.getString("session_id"), c.getString("group"), optStr(c, "teacher"), optStr(c, "room"), c.getString("starts_at"), c.getString("ends_at"))
+            },
+        )
     }
 
     override suspend fun getMyAttendanceCard(): AttendanceCardDto {
@@ -446,6 +485,7 @@ class HttpAttendanceApi(
             can = RegisterCanDto(can.getBoolean("write"), can.getBoolean("submit"), can.getBoolean("correct"), can.getBoolean("release"), can.getBoolean("submit_late")),
             serverTime = o.getString("server_time"),
             canScanCards = o.optBoolean("can_scan_cards"),
+            arrivalAlertUntil = optStr(o, "arrival_alert_until"),
         )
     }
 

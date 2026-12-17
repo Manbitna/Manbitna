@@ -13,9 +13,13 @@ internal enum class SchoolPage {
     AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian,
     Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek,
     // 022: global search, tuition desk (006), guardian statement, inventory (021).
-    Search, Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory,
+    Search, More, Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory,
     // 030: the suggestion box.
     Suggestions,
+    // 028: the office week agenda.
+    Week,
+    // 028: the card scanner at the entrance.
+    Scan,
     // 031: school conversations.
     Conversations, ConversationDetail,
 }
@@ -52,6 +56,10 @@ internal data class SchoolAccess(
     val verifiedCoverCoordinator: Boolean = false,
     /** 030: the school offers this person the box; decides the navigation entry only, the server gates the page. */
     val suggestionBox: Boolean = false,
+    /** 028: `/me/scan-capabilities` says this person may scan at the entrance; the server checks again on every scan. */
+    val scanEntrance: Boolean = false,
+    /** 028: and may scan inside a register. */
+    val scanSession: Boolean = false,
 ) {
     val office: Boolean get() = role == "director" || role == "administrator"
     val contacts: Boolean get() = "contact_visibility" in permissions
@@ -64,6 +72,7 @@ internal data class SchoolAccess(
     fun allows(page: SchoolPage): Boolean = when (page) {
         SchoolPage.Home, SchoolPage.Account, SchoolPage.DemoMailbox -> true
         SchoolPage.Inbox -> role != "operator"
+        SchoolPage.More -> role in DRAWER_ROLES
         SchoolPage.PeopleAdmin, SchoolPage.Settings, SchoolPage.Campuses, SchoolPage.Grants,
         SchoolPage.Audit, SchoolPage.Support, SchoolPage.MembershipManage -> office && "manage_roles" in permissions
         SchoolPage.Students, SchoolPage.StudentRecord -> directory
@@ -71,7 +80,7 @@ internal data class SchoolAccess(
         SchoolPage.Duplicates, SchoolPage.Import, SchoolPage.ImportHistory,
         SchoolPage.Staff, SchoolPage.Employees, SchoolPage.StaffDetail, SchoolPage.Timetables, SchoolPage.Timetable, SchoolPage.Calendar,
         SchoolPage.Changes, SchoolPage.Today, SchoolPage.PickAbsentTeacher, SchoolPage.ReportTeacherAbsence,
-        SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils -> office
+        SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils, SchoolPage.Week -> office
         SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Register, SchoolPage.Correction,
         SchoolPage.PupilAttendance, SchoolPage.SubjectWeek -> office || role == "teacher"
         SchoolPage.OwnStaff -> role == "teacher" || role == "finance_officer"
@@ -88,6 +97,7 @@ internal data class SchoolAccess(
         SchoolPage.Statement -> role == "guardian"
         SchoolPage.Inventory -> office
         SchoolPage.Suggestions -> role != "student" && role != "operator"
+        SchoolPage.Scan -> scanEntrance && (office || role == "teacher")
         SchoolPage.Conversations, SchoolPage.ConversationDetail -> role != "student" && role != "operator"
     }
 
@@ -101,7 +111,8 @@ internal object SubjectKindRoute {
     fun of(value: String?): com.manbitna.app.api.SubjectKind? = com.manbitna.app.api.SubjectKind.entries.firstOrNull { name(it) == value }
 }
 
-internal data class SchoolEntry(val key: Int, val route: SchoolRoute)
+/** [root]: reached from the bottom bar or the side menu, so its header has no back (028 M01). */
+internal data class SchoolEntry(val key: Int, val route: SchoolRoute, val root: Boolean = false)
 
 /**
  * The scope uses the exact session, not just a role: returning to the same school with another
@@ -127,15 +138,15 @@ internal class SchoolNavigation private constructor(
         else SchoolNavigation(scope, entries + SchoolEntry(nextKey, route), nextKey + 1)
 
     /**
-     * A top-level destination of the drawer: the stack becomes the home and that page, so Back from
-     * it returns to the home and the drawer never builds a long stack (022 FR-003).
+     * A top-level destination (bottom bar, side menu): the stack becomes the home and that page, so Back
+     * from it returns to the home and switching never builds a long stack (022 FR-003).
      */
     fun jump(route: SchoolRoute): SchoolNavigation {
         val home = entries.first()
         return when {
             route.page == SchoolPage.Home -> if (entries.size == 1) this else SchoolNavigation(scope, listOf(home), nextKey)
-            !route.hasRequiredArguments() || entries.size == 2 && current.route == route -> this
-            else -> SchoolNavigation(scope, listOf(home, SchoolEntry(nextKey, route)), nextKey + 1)
+            !route.hasRequiredArguments() || entries.size == 2 && current.root && current.route == route -> this
+            else -> SchoolNavigation(scope, listOf(home, SchoolEntry(nextKey, route, root = true)), nextKey + 1)
         }
     }
 
@@ -143,24 +154,26 @@ internal class SchoolNavigation private constructor(
         if (hasPrevious) SchoolNavigation(scope, entries.dropLast(1), nextKey) else this
 
     fun save(): ArrayList<String> = arrayListOf(scope, nextKey.toString()).apply {
-        entries.forEach { (key, route) ->
+        entries.forEach { (key, route, root) ->
             add(key.toString())
             add(route.page.name)
             add(route.id.orEmpty())
             add(route.relatedId.orEmpty())
             add(route.date.orEmpty())
+            add(if (root) "1" else "")
         }
     }
 
     companion object {
         fun restore(scope: String, saved: List<String>): SchoolNavigation {
             val args = saved.drop(2)
-            if (saved.firstOrNull() != scope || args.isEmpty() || args.size % 5 != 0) return SchoolNavigation(scope)
+            if (saved.firstOrNull() != scope || args.isEmpty() || args.size % 6 != 0) return SchoolNavigation(scope)
             val nextKey = saved[1].toIntOrNull() ?: return SchoolNavigation(scope)
-            val entries = args.chunked(5).map { (key, page, id, relatedId, date) ->
+            val entries = args.chunked(6).map { fields ->
+                val (key, page, id, relatedId, date) = fields
                 val destination = SchoolPage.entries.firstOrNull { it.name == page } ?: return SchoolNavigation(scope)
                 val sequence = key.toIntOrNull() ?: return SchoolNavigation(scope)
-                SchoolEntry(sequence, SchoolRoute(destination, id.ifEmpty { null }, relatedId.ifEmpty { null }, date.ifEmpty { null }))
+                SchoolEntry(sequence, SchoolRoute(destination, id.ifEmpty { null }, relatedId.ifEmpty { null }, date.ifEmpty { null }), root = fields[5] == "1")
             }
             if (entries.first().route.page != SchoolPage.Home || entries.first().key != 0 ||
                 entries.last().key >= nextKey || entries.zipWithNext().any { (a, b) -> a.key >= b.key }

@@ -1,5 +1,9 @@
 package com.manbitna.app.suggestions
 
+import com.manbitna.app.ui.components.MbListCard
+import com.manbitna.app.ui.components.MbBottomSheet
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -191,9 +195,11 @@ private fun SuggestionBox(
             )
         } else item(key = "mine") { MbSectionHeader(stringResource(R.string.suggestions_mine)) }
         items(rows, key = { it.id }) { item ->
+            MbListCard {
             MbListRow(
                 primary = isolate(item.text),
                 secondary = metaOf(item, identity),
+                chevron = true, showDivider = false,
                 trailing = {
                     Column(verticalArrangement = Arrangement.spacedBy(space.s1)) {
                         if (item.unseen) MbStatusChip(MbStatusKind.Late, stringResource(R.string.suggestions_unseen))
@@ -202,6 +208,7 @@ private fun SuggestionBox(
                 },
                 onClick = { onOpen(item.id) },
             )
+            }
         }
         failure?.let { error ->
             item(key = "failure") {
@@ -353,31 +360,39 @@ private fun SuggestionDetailView(state: SuggestionDetail, identity: SuggestionId
             )
         }
         item(key = "decide") {
+            var sheet by rememberSaveable { mutableStateOf(false) }
             Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
                 MbSectionHeader(stringResource(if (item.decided) R.string.suggestions_correct else R.string.suggestions_decide))
-                MbSegmented(
-                    options = listOf(MbOption("adopted", stateLabel("adopted")), MbOption("deferred", stateLabel("deferred"))),
-                    selectedId = state.choice, onSelect = { state.choice = it }, enabled = !state.busy,
-                )
-                MbTextArea(
-                    state.explanation, { state.explanation = it }, stringResource(R.string.suggestions_explanation),
-                    enabled = !state.busy, error = state.errors["explanation"],
-                )
-                Remaining(state.explanation)
-                if (item.decided) {
-                    MbTextField(
-                        state.reason, { state.reason = it.take(MAX_SUGGESTION_CHARS) },
-                        stringResource(R.string.suggestions_correction_reason),
-                        enabled = !state.busy, error = state.errors["correctionReason"],
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                    MbButton(stateLabel("adopted"), { state.choice = "adopted"; sheet = true }, Modifier.weight(1f), enabled = !state.busy)
+                    MbButton(stateLabel("deferred"), { state.choice = "deferred"; sheet = true }, Modifier.weight(1f),
+                        variant = MbButtonVariant.Secondary, enabled = !state.busy)
                 }
                 if (state.saved) MbBanner(MbBannerKind.Success, stringResource(R.string.suggestions_decision_saved))
-                MbButton(
-                    stringResource(R.string.suggestions_save), { scope.launch { state.decide() } }, Modifier.fillMaxWidth(),
-                    enabled = state.choice.isNotEmpty() && state.explanation.isNotBlank() && !state.busy &&
-                        (!item.decided || state.reason.isNotBlank()) && lengthOf(state.explanation) <= MAX_SUGGESTION_CHARS,
-                    loading = state.busy,
-                )
+            }
+            // The decision sheet (028 FR-030): the private explanation, and the reason when correcting.
+            if (sheet) MbBottomSheet(onDismiss = { sheet = false }, title = stateLabel(state.choice)) {
+                Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                    MbTextArea(
+                        state.explanation, { state.explanation = it }, stringResource(R.string.suggestions_explanation),
+                        enabled = !state.busy, error = state.errors["explanation"],
+                    )
+                    Remaining(state.explanation)
+                    if (item.decided) {
+                        MbTextField(
+                            state.reason, { state.reason = it.take(MAX_SUGGESTION_CHARS) },
+                            stringResource(R.string.suggestions_correction_reason),
+                            enabled = !state.busy, error = state.errors["correctionReason"],
+                        )
+                    }
+                    MbButton(
+                        stringResource(R.string.suggestions_save), { scope.launch { state.decide(); if (state.saved) sheet = false } },
+                        Modifier.fillMaxWidth(),
+                        enabled = state.choice.isNotEmpty() && state.explanation.isNotBlank() && !state.busy &&
+                            (!item.decided || state.reason.isNotBlank()) && lengthOf(state.explanation) <= MAX_SUGGESTION_CHARS,
+                        loading = state.busy,
+                    )
+                }
             }
         }
     }

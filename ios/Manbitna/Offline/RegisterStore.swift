@@ -185,11 +185,14 @@ struct RegisterSnapshot: Codable, Equatable, Sendable {
     var dueAt: String?
     var serverTime: String?
     var canScanCards: Bool?
+    /// The scan window's close plus 30 minutes: a scan after it records the mark with no arrival alert (028 R2).
+    var arrivalAlertUntil: String?
 
     enum CodingKeys: String, CodingKey {
         case session, scope, status, revision, teacherOfRecord = "teacher_of_record", labels, roster
         case submittedAt = "submitted_at", correctionWindowEndsAt = "correction_window_ends_at", can
         case dueAt = "due_at", serverTime = "server_time", canScanCards = "can_scan_cards"
+        case arrivalAlertUntil = "arrival_alert_until"
     }
 }
 

@@ -98,15 +98,18 @@ struct StudentDirectoryPage: View {
                 ScrollView { emptyState.frame(maxWidth: .infinity, minHeight: 320) }
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(model.items, id: \.studentId) { item in row(item) }
+                    LazyVStack(spacing: Tokens.Space.s3) {
+                        MbListCard {
+                            ForEach(model.items, id: \.studentId) { item in row(item, last: item.studentId == model.items.last?.studentId) }
+                        }
                         if model.nextCursor != nil {
                             MbButton(l10n.t("students-more"), variant: .secondary, size: .wide, enabled: !model.loading) {
                                 Task { await model.loadMore() }
                             }
-                            .padding(Tokens.Space.s4)
                         }
                     }
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.vertical, Tokens.Space.s2)
                 }
             }
         }
@@ -131,8 +134,15 @@ struct StudentDirectoryPage: View {
                         )
                     }, title: l10n.t("students-directory-title"))
                     MbIconButton(icon: "plus", label: l10n.t("students-new-title")) { page.open(.Enrol) }
-                    MbIconButton(icon: "upload", label: l10n.t("import-action")) { page.open(.Import) }
-                    MbIconButton(icon: "list", label: l10n.t("duplicates-title")) { page.open(.Duplicates) }
+                    // Three buttons and the print one made the bar overflow at large text.
+                    Menu {
+                        Button(l10n.t("import-action")) { page.open(.Import) }
+                        Button(l10n.t("duplicates-title")) { page.open(.Duplicates) }
+                    } label: {
+                        MbIconImage(name: "ellipsis", size: Tokens.Size.iconLg, color: theme.colors.fg)
+                            .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
+                    }
+                    .accessibilityLabel(Text(verbatim: l10n.t("nav-more")))
                 }
             }
         }
@@ -142,7 +152,7 @@ struct StudentDirectoryPage: View {
         VStack(spacing: Tokens.Space.s3) {
             MbSearchField(
                 label: l10n.t(model.hasContactVisibility ? "students-directory-search-label-contact" : "students-directory-search-label"),
-                query: $model.query, loading: model.loading, clearLabel: l10n.t("action-close")
+                query: $model.query, loading: model.loading, clearLabel: l10n.t("action-close"), showsLabel: false
             )
             MbSegmented(
                 options: [
@@ -186,7 +196,7 @@ struct StudentDirectoryPage: View {
         )
     }
 
-    private func row(_ item: StudentSchemas.StudentSummary) -> some View {
+    private func row(_ item: StudentSchemas.StudentSummary, last: Bool) -> some View {
         var parts = [studentIsolate(item.schoolNumber)]
         if item.matchedVia == .guardianName, let via = item.viaGuardian {
             parts.append(l10n.t("students-via-name", relationshipWord(via.relationship), via.name))
@@ -197,8 +207,9 @@ struct StudentDirectoryPage: View {
         }
         for attention in item.attention ?? [] { parts.append(StudentLabels.attention(attention, l10n)) }
         return MbListRow(
-            primary: item.displayName, secondary: parts.joined(separator: " · "),
+            primary: item.displayName, secondary: parts.joined(separator: " · "), showDivider: !last,
             onTap: { page.open(.StudentRecord, id: item.studentId) },
+            leading: { MbIconTile(icon: "graduation-cap") },
             trailing: { MbStatusChip(kind: .neutral, label: StudentLabels.status(item.status, l10n)) }
         )
     }

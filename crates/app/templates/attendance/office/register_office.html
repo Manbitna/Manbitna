@@ -99,6 +99,7 @@
       </span>
     </div>
     {% if !scan_note.is_empty() %}<p class="of-foot" id="scan-note" data-testid="scan-closed-note">{{ scan_note }}</p>{% endif %}
+    {% if !scan_late.is_empty() %}<p class="of-foot" data-testid="scan-late-note">{{ scan_late }}</p>{% endif %}
     <div class="of-reg-list">
       {% for p in roster %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.origin) }}{% endfor %}
       {% if roster.is_empty() %}<p class="of-pad" data-testid="register-roster-empty">{{ tr.t("records-no-pupils") }}</p>{% endif %}

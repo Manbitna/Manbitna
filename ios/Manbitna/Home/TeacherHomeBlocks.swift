@@ -59,9 +59,10 @@ struct TeacherWeekSelector: View {
         let days = SchoolWeek.days(anchor: today, weekendDays: weekendDays).filter { !weekendDays.contains(SchoolWeek.isoWeekday($0)) }
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             MbSectionHeader(text: l10n.t("nav-week"))
+            // One row: the days share the width, and scroll when large text makes them wider.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Tokens.Space.s2) { buttons(days) }
-                MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) { buttons(days) }
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: Tokens.Space.s2) { buttons(days) } }
             }
             .padding(.horizontal, Tokens.Space.s4)
         }
@@ -76,8 +77,9 @@ struct TeacherWeekSelector: View {
                     Text(verbatim: digits.format(day.day)).mbText(theme.type.bodyStrong)
                 }
                 .foregroundStyle(isToday ? theme.colors.onMain : theme.colors.fg)
-                .frame(minWidth: 52, minHeight: 56)
-                .padding(.horizontal, Tokens.Space.s2)
+                .lineLimit(1)
+                .frame(minWidth: 44, maxWidth: .infinity, minHeight: 56)
+                .padding(.horizontal, Tokens.Space.s1)
                 .background(isToday ? theme.colors.main : theme.colors.raised, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(theme.colors.line))
             }

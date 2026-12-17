@@ -21,7 +21,8 @@ final class DemoTests: ManbitnaUITestCase {
 
     /// Back to the page the demo bar sits above, with no navigation bar left to go back from.
     private func backToHome() throws {
-        for _ in 0..<6 where app.navigationBars.firstMatch.exists { try steps.goBack() }
+        // The office bar is on every page but a register, and returns home in one tap.
+        try steps.tap(steps.tab("nav-home"), "the Home tab")
     }
 
     override func tearDown() async throws {
@@ -37,16 +38,14 @@ final class DemoTests: ManbitnaUITestCase {
         XCTAssertTrue(steps.any("demo-bar-warning").exists, "and not to type real data")
 
         // Change role three times: each shell is the role's own (a guardian and a teacher have a bottom bar,
-        // with Attendance or Registers; the office has the drawer button instead).
-        try changeRole(to: guardian, marker: steps.tab("nav-attendance"), absent: [steps.tab("nav-registers"), steps.button("nav-label")])
-        try changeRole(to: teacher, marker: steps.tab("nav-registers"), absent: [steps.tab("nav-attendance"), steps.button("nav-label")])
-        try changeRole(to: director, marker: steps.button("nav-label"), absent: [])
+        // with Attendance or Registers; the office has More).
+        try changeRole(to: guardian, marker: steps.tab("nav-attendance"), absent: [steps.tab("nav-registers"), steps.button("nav-more")])
+        try changeRole(to: teacher, marker: steps.tab("nav-registers"), absent: [steps.tab("nav-attendance"), steps.button("nav-more")])
+        try changeRole(to: director, marker: steps.button("nav-more"), absent: [])
 
         // The director sends a notice to every guardian.
         let marker = "V9-\(UUID().uuidString.prefix(8))"
-        // The office home shows blocks, not links (017 FR-036): the inbox is the first entry of the drawer.
-        try steps.tap(steps.button("nav-label"), "the menu button")
-        try steps.tap(steps.button("inbox-title"), "the inbox entry of the drawer")
+        try steps.tap(steps.tab("nav-messages"), "the Messages tab")
         try steps.tap(steps.button("inbox-drafts"), "drafts")
         try steps.tap(steps.button("inbox-new-draft"), "new draft")
         try steps.tap(steps.any("inbox-all-guardians"), "the audience: every guardian")
@@ -86,7 +85,7 @@ final class DemoTests: ManbitnaUITestCase {
         XCTAssertTrue(steps.any("demo-start-over-title").waitForExistence(timeout: 10), "the confirmation")
         let confirm = app.buttons.matching(NSPredicate(format: "label == %@", labels.t("demo-start-over-confirm")))
         confirm.element(boundBy: max(0, confirm.count - 1)).tap()
-        try steps.wait("the fresh copy opens on the same role", timeout: 40) { self.steps.button("nav-label").exists }
+        try steps.wait("the fresh copy opens on the same role", timeout: 40) { self.steps.button("nav-more").exists }
         try steps.openDemoMenuItem("demo-bar-mailbox")
         XCTAssertTrue(steps.any("demo-mailbox-empty").waitForExistence(timeout: 20), "a fresh copy has sent nothing")
         XCTAssertFalse(push.exists || email.exists)

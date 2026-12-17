@@ -1,5 +1,35 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.ui.theme.MbTokens
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.MbSegmented
+import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbSectionHeader
+import com.manbitna.app.ui.components.MbListCard
+import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbBottomSheet
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import com.manbitna.app.ui.components.LocalMbShell
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +51,6 @@ import com.manbitna.app.ui.components.MbListRow
 
 private sealed interface InboxRoute {
     data object List : InboxRoute
-    data object Drafts : InboxRoute
     data class Compose(val id: String?) : InboxRoute
     data class Notice(val id: String) : InboxRoute
     data class History(val id: String) : InboxRoute
@@ -35,7 +64,6 @@ private sealed interface InboxRoute {
 /** Ids are UUIDs, so `:` never occurs inside one; nothing but the route's identity is kept. */
 private fun InboxRoute.encode(): String = when (this) {
     InboxRoute.List -> "list"
-    InboxRoute.Drafts -> "drafts"
     is InboxRoute.Compose -> "compose:${id.orEmpty()}"
     is InboxRoute.Notice -> "notice:$id"
     is InboxRoute.History -> "history:$id"
@@ -50,7 +78,6 @@ private fun decodeInboxRoute(saved: String): InboxRoute {
     val parts = saved.split(':')
     val id = parts.getOrNull(1).orEmpty()
     return when (parts.first()) {
-        "drafts" -> InboxRoute.Drafts
         "compose" -> InboxRoute.Compose(id.ifEmpty { null })
         "notice" -> InboxRoute.Notice(id)
         "history" -> InboxRoute.History(id)
@@ -69,11 +96,15 @@ private val InboxRouteSaver = Saver<InboxRoute, String>(save = { it.encode() }, 
 enum class NoticeView(val query: String, val label: Int) {
     Received("received", R.string.inbox_received),
     Sent("sent", R.string.inbox_sent),
+    Drafts("drafts", R.string.inbox_drafts),
     Archived("archived", R.string.inbox_archive),
 }
 
 /** Marks a route id as "open this notice's read status" rather than the notice itself. */
 const val STATUS_PREFIX = "status:"
+
+/** Marks a route id as "open the composer" (Home's announcement action). */
+const val COMPOSE_ID = "compose"
 
 @Composable
 fun InboxScreen(
@@ -83,6 +114,8 @@ fun InboxScreen(
     initialNotice: String?,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    suggestions: Boolean = false,
+    onSuggestions: () -> Unit = {},
 ) {
     val membership = remember(api, context.membershipId, token) {
         api.inbox.withSession(token).forMembership(context.membershipId)
@@ -95,6 +128,7 @@ fun InboxScreen(
         mutableStateOf<InboxRoute>(
             when {
                 initialNotice == null -> InboxRoute.List
+                initialNotice == COMPOSE_ID -> InboxRoute.Compose(null)
                 // Home opens "who has not read it" straight on the notice's status (022 FR-010).
                 initialNotice.startsWith(STATUS_PREFIX) -> InboxRoute.Status(initialNotice.removePrefix(STATUS_PREFIX))
                 else -> InboxRoute.Notice(initialNotice)
@@ -108,7 +142,7 @@ fun InboxScreen(
     val canCompose = office || context.role == "teacher"
     val back: () -> Unit = {
         route = when (val current = route) {
-            is InboxRoute.Compose -> InboxRoute.Drafts
+            is InboxRoute.Compose -> if (initialNotice == COMPOSE_ID) { onExit(); current } else InboxRoute.List
             // A notice opened from outside the inbox (Home, a link, a push) returns to where it came from,
             // not to an inbox list the person never visited.
             is InboxRoute.Notice -> if (current.id == initialNotice) { onExit(); current } else InboxRoute.List
@@ -121,35 +155,41 @@ fun InboxScreen(
     }
     BackHandler(onBack = back)
     val openThread: (String) -> Unit = { route = InboxRoute.Thread(it, false) }
-    key(route) {
+    // The list stays loaded under the composer and the reader, which are sheets (028 M06, M07).
+    key(if (route is InboxRoute.List || route is InboxRoute.Compose || route is InboxRoute.Notice) "list" else route) {
         when (val current = route) {
-            InboxRoute.List -> InboxPage(R.string.inbox_title, modifier, back) {
-                InboxButton(R.string.inbox_threads) { route = InboxRoute.Threads }
-                InboxButton(R.string.inbox_alert_preferences) { route = InboxRoute.Preferences }
-                if (office && (context.role == "director" || "manage_roles" in context.permissions)) {
-                    InboxButton(R.string.inbox_settings) { route = InboxRoute.Settings }
-                }
-                if (canCompose) InboxButton(R.string.inbox_drafts) { route = InboxRoute.Drafts }
-                if (context.role == "guardian") {
-                    GuardianFilter(api, context.membershipId, child) { child = it }
-                }
-                for (choice in NoticeView.entries.filter { it != NoticeView.Sent || canCompose }) {
-                    InboxChoice(stringResource(choice.label), selected = view == choice) { view = choice }
-                }
-                key(view, child) {
-                    NoticeList(membership, view, child, context.settings.timezone) { route = InboxRoute.Notice(it) }
+            InboxRoute.List, is InboxRoute.Compose, is InboxRoute.Notice -> {
+                InboxList(
+                    api, membership, context, view, { view = it }, child, { child = it }, canCompose, office,
+                    suggestions, onSuggestions,
+                    onCompose = { route = InboxRoute.Compose(null) },
+                    onOpen = { route = InboxRoute.Notice(it) },
+                    onOpenDraft = { route = InboxRoute.Compose(it) },
+                    onThreads = { route = InboxRoute.Threads },
+                    onPreferences = { route = InboxRoute.Preferences },
+                    onSettings = { route = InboxRoute.Settings }.takeIf { office && (context.role == "director" || "manage_roles" in context.permissions) },
+                    // As a bottom-bar root the list hands the header the navigator's own back, which it hides (028 M01).
+                    back = if (onExit === LocalMbShell.current.rootBack) onExit else back,
+                    modifier = modifier,
+                )
+                key(route) {
+                    when (val sheet = route) {
+                        is InboxRoute.Compose -> ComposeNoticeScreen(membership, recovery, sheet.id, office, back) { route = InboxRoute.Notice(it) }
+                        is InboxRoute.Notice -> MbBottomSheet(onDismiss = back, title = stringResource(R.string.inbox_notice)) {
+                            Column(Modifier.padding(LocalMbSpacing.current.s4)) {
+                                NoticeScreen(
+                                    membership, sheet.id, context.settings.timezone, Modifier, back,
+                                    onHistory = { route = InboxRoute.History(sheet.id) },
+                                    onStatus = { route = InboxRoute.Status(sheet.id) },
+                                    onThread = openThread,
+                                    sheet = true,
+                                )
+                            }
+                        }
+                        else -> Unit
+                    }
                 }
             }
-            InboxRoute.Drafts -> DraftsScreen(membership, { route = InboxRoute.Compose(it) }, modifier, back)
-            is InboxRoute.Compose -> ComposeNoticeScreen(
-                membership, recovery, current.id, office, modifier, back,
-            ) { route = InboxRoute.Notice(it) }
-            is InboxRoute.Notice -> NoticeScreen(
-                membership, current.id, context.settings.timezone, modifier, back,
-                onHistory = { route = InboxRoute.History(current.id) },
-                onStatus = { route = InboxRoute.Status(current.id) },
-                onThread = openThread,
-            )
             is InboxRoute.History -> NoticeHistoryScreen(membership, current.id, context.settings.timezone, modifier, back)
             is InboxRoute.Status -> NoticeStatusScreen(membership, current.id, modifier, back)
             InboxRoute.Threads -> OfficeThreadsScreen(
@@ -161,6 +201,111 @@ fun InboxScreen(
             )
             InboxRoute.Preferences -> NotificationPreferencesScreen(membership, context.membershipId, token, modifier, back)
             InboxRoute.Settings -> InboxSettingsScreen(membership, modifier, back)
+        }
+    }
+}
+
+@Composable
+private fun InboxList(
+    api: KtorManbitnaApi,
+    membership: InboxApi.Membership,
+    context: MembershipContext,
+    view: NoticeView,
+    onView: (NoticeView) -> Unit,
+    child: String?,
+    onChild: (String?) -> Unit,
+    canCompose: Boolean,
+    office: Boolean,
+    suggestions: Boolean,
+    onSuggestions: () -> Unit,
+    onCompose: () -> Unit,
+    onOpen: (String) -> Unit,
+    onOpenDraft: (String) -> Unit,
+    onThreads: () -> Unit,
+    onPreferences: () -> Unit,
+    onSettings: (() -> Unit)?,
+    back: () -> Unit,
+    modifier: Modifier,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    var options by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().background(colors.bg)) {
+        MbTopBar(
+            title = stringResource(R.string.inbox_title),
+            onBack = back,
+            actions = {
+                val label = stringResource(R.string.inbox_options)
+                Row(
+                    Modifier
+                        .defaultMinSize(minWidth = space.touchTarget, minHeight = space.touchTarget)
+                        .clickable(role = Role.Button) { options = true }
+                        .semantics(mergeDescendants = true) { contentDescription = label }
+                        .padding(horizontal = space.s2),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(space.s1),
+                ) {
+                    BasicText(label, style = LocalMbType.current.bodyStrong.copy(color = colors.mainText))
+                }
+            },
+        )
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = space.s3),
+            verticalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            // Only the entry: no count, author or excerpt of the box shows here (030, 028 FR-029).
+            if (suggestions) {
+                MbListCard(Modifier.padding(horizontal = space.s4)) {
+                    MbListRow(
+                        primary = stringResource(R.string.suggestions_title), icon = R.drawable.ic_message_circle,
+                        chevron = true, showDivider = false, onClick = onSuggestions,
+                    )
+                }
+            }
+            MbSectionHeader(
+                stringResource(R.string.inbox_announcements),
+                actionLabel = if (canCompose) stringResource(R.string.inbox_new_notice) else null,
+                onAction = onCompose.takeIf { canCompose },
+            )
+            if (context.role == "guardian") {
+                Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                    GuardianFilter(api, context.membershipId, child, onChild)
+                }
+            }
+            val folders = NoticeView.entries.filter { canCompose || it == NoticeView.Received || it == NoticeView.Archived }
+            // A light segmented control, not the heavy tab strip (028 M06).
+            MbSegmented(
+                folders.map { MbOption(it.name, stringResource(it.label)) }, view.name, { id -> onView(NoticeView.valueOf(id)) },
+                Modifier.padding(horizontal = space.s4),
+            )
+            Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                key(view, child) {
+                    if (view == NoticeView.Drafts) DraftList(membership, onOpenDraft)
+                    else NoticeList(membership, view, child, context.settings.timezone, { onView(NoticeView.Received) }, onOpen)
+                }
+            }
+            MbListCard(Modifier.padding(horizontal = space.s4)) {
+                MbListRow(
+                    primary = stringResource(R.string.inbox_threads), icon = R.drawable.ic_message_circle,
+                    chevron = true, showDivider = false, onClick = onThreads,
+                )
+            }
+        }
+    }
+    if (options) {
+        MbBottomSheet(onDismiss = { options = false }, title = stringResource(R.string.inbox_options)) {
+            MbListCard(Modifier.padding(space.s4)) {
+                MbListRow(
+                    primary = stringResource(R.string.inbox_alert_preferences), icon = R.drawable.ic_settings, chevron = true,
+                    showDivider = onSettings != null, onClick = { options = false; onPreferences() },
+                )
+                onSettings?.let {
+                    MbListRow(
+                        primary = stringResource(R.string.inbox_settings), icon = R.drawable.ic_settings, chevron = true,
+                        showDivider = false, onClick = { options = false; it() },
+                    )
+                }
+            }
         }
     }
 }
@@ -180,11 +325,40 @@ private fun GuardianFilter(api: KtorManbitnaApi, id: String, child: String?, onS
 }
 
 @Composable
+private fun DraftList(membership: InboxApi.Membership, onOpen: (String) -> Unit) {
+    val actions = rememberInboxActions()
+    var nextCursor by remember { mutableStateOf<String?>(null) }
+    var additional by remember { mutableStateOf<List<com.manbitna.api.inbox.generated.models.Draft>>(emptyList()) }
+    InboxLoad(actions, { membership.drafts().also { nextCursor = it.nextCursor } }) { firstPage, _ ->
+        val drafts = (firstPage.items + additional).distinctBy { it.id }
+        if (drafts.isEmpty()) MbEmptyState(stringResource(R.string.inbox_no_drafts))
+        else MbListCard {
+            drafts.forEachIndexed { i, draft ->
+                MbListRow(
+                    draft.content.body.ifBlank { stringResource(R.string.inbox_empty_draft) },
+                    icon = R.drawable.ic_mail, chevron = true, showDivider = i < drafts.lastIndex, onClick = { onOpen(draft.id) },
+                )
+            }
+        }
+        nextCursor?.let { cursor ->
+            InboxButton(R.string.inbox_more, !actions.busy) {
+                actions.run {
+                    val page = membership.drafts(cursor)
+                    additional = additional + page.items
+                    nextCursor = page.nextCursor
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun NoticeList(
     membership: InboxApi.Membership,
     view: NoticeView,
     child: String?,
     timezone: String,
+    onReceived: () -> Unit,
     open: (String) -> Unit,
 ) {
     val actions = rememberInboxActions()
@@ -196,18 +370,28 @@ private fun NoticeList(
     }) { firstPage, _ ->
         if (view == NoticeView.Received) InboxText(stringResource(R.string.inbox_unread, firstPage.unreadCount))
         val items = (firstPage.items + additional).distinctBy { it.id }
-        if (items.isEmpty()) InboxText(stringResource(R.string.inbox_no_notices))
-        items.forEach { item ->
-            val summary = listOf(
-                item.attribution.label,
-                inboxDate(item.publishedAt, timezone),
-                *noticeBadges(item).toTypedArray(),
-                *if (view == NoticeView.Received && item.state == NoticeItem.State.NOT_OPENED) {
-                    arrayOf(stringResource(R.string.inbox_not_opened))
-                } else emptyArray(),
-                *item.classLabels.toTypedArray(),
-            ).joinToString(" · ")
-            MbListRow(item.summary, secondary = summary, onClick = { open(item.id) })
+        if (items.isEmpty()) {
+            MbEmptyState(
+                stringResource(R.string.inbox_no_notices),
+                actionLabel = stringResource(R.string.inbox_back_to_received).takeIf { view != NoticeView.Received },
+                onAction = onReceived.takeIf { view != NoticeView.Received },
+            )
+        } else MbListCard {
+            items.forEachIndexed { i, item ->
+                val summary = listOf(
+                    item.attribution.label,
+                    inboxDate(item.publishedAt, timezone),
+                    *noticeBadges(item).toTypedArray(),
+                    *if (view == NoticeView.Received && item.state == NoticeItem.State.NOT_OPENED) {
+                        arrayOf(stringResource(R.string.inbox_not_opened))
+                    } else emptyArray(),
+                    *item.classLabels.toTypedArray(),
+                ).joinToString(" · ")
+                MbListRow(
+                    item.summary, secondary = summary, icon = R.drawable.ic_mail, chevron = true,
+                    showDivider = i < items.lastIndex, onClick = { open(item.id) },
+                )
+            }
         }
         nextCursor?.let { cursor ->
             InboxButton(R.string.inbox_more, !actions.busy) {

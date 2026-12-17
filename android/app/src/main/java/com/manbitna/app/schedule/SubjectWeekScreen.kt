@@ -61,6 +61,7 @@ fun SubjectWeekScreen(
     monthNames: String? = null,
     loadHeading: suspend () -> SubjectHeading? = { null },
     onOpenSubject: (WeekSubject) -> Unit = {},
+    onOpenSession: ((com.manbitna.app.api.SessionView) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -180,6 +181,8 @@ fun SubjectWeekScreen(
                     monthNames = monthNames,
                     digits = digits,
                     markOverlaps = true,
+                    // A draft's lessons are not dated sessions yet, so nothing opens from them.
+                    onOpenSession = onOpenSession.takeIf { draftId == null },
                     modifier = Modifier.padding(horizontal = space.s4),
                 )
                 vm.answer == Answer.Received -> MbEmptyState(text = stringResource(R.string.subject_week_empty))

@@ -146,7 +146,8 @@ final class OutstandingModel {
     private(set) var loaded = false
     private(set) var items: [OutstandingRegister] = []
     private(set) var problem: APIError?
-    private(set) var reminded = false
+    /// The registers whose teacher was reminded on this page.
+    private(set) var remindedIds: Set<String> = []
     private(set) var busyId: String?
 
     private let service: any OfficeRegistersService
@@ -169,12 +170,11 @@ final class OutstandingModel {
     func remind(_ sessionId: String) async {
         guard busyId == nil else { return }
         problem = nil
-        reminded = false
         busyId = sessionId
         defer { busyId = nil }
         do throws(APIError) {
             try await service.remind(sessionId: sessionId)
-            reminded = true
+            remindedIds.insert(sessionId)
         } catch {
             problem = error
         }

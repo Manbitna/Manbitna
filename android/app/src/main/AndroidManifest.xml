@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- A phone without a camera still installs: the scanner explains and offers the register by hand. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:name=".ManbitnaApp"
@@ -60,9 +63,9 @@
                 android:name="autoStoreLocales"
                 android:value="true" />
         </service>
-        <!-- 020: Play services fetches the code scanner when the app is installed, not at the first scan. -->
+        <!-- 028: Play services fetches the barcode model when the app is installed, not at the first scan. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="barcode_ui" />
+            android:value="barcode" />
     </application>
 </manifest>

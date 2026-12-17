@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DrawerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.runtime.Composable
@@ -72,6 +71,7 @@ internal fun officeDrawer(access: SchoolAccess): List<DrawerSection> {
         DrawerSection(
             R.string.nav_section_today,
             listOf(
+                e(SchoolPage.Week, R.string.week_schedule_title, R.drawable.ic_calendar_days),
                 e(SchoolPage.Timetables, R.string.timetable_title, R.drawable.ic_calendar_days),
                 e(SchoolPage.Calendar, R.string.calendar_title, R.drawable.ic_calendar),
                 e(SchoolPage.Changes, R.string.changes_title, R.drawable.ic_refresh_cw),
@@ -196,8 +196,55 @@ private fun DrawerRow(@StringRes label: Int, @DrawableRes icon: Int, current: Bo
     }
 }
 
-/** Close the drawer, then go (the drawer is modal: it must be gone before the page changes under it). */
-internal suspend fun DrawerState.closeThen(go: () -> Unit) {
-    close()
-    go()
+/** The office's bottom bar (028 M01), first item on the right in Arabic. The scanner shows only when the school lets this person scan (T028). */
+internal fun officeTabs(access: SchoolAccess): List<DrawerEntry> = listOf(
+    DrawerEntry(SchoolPage.Home, R.string.nav_home, R.drawable.ic_house),
+    DrawerEntry(SchoolPage.Week, R.string.nav_timetable, R.drawable.ic_calendar_days),
+    DrawerEntry(SchoolPage.Scan, R.string.nav_scan, R.drawable.ic_camera),
+    DrawerEntry(SchoolPage.Inbox, R.string.nav_messages, R.drawable.ic_inbox),
+    DrawerEntry(SchoolPage.More, R.string.nav_more, R.drawable.ic_layout_grid),
+).filter { access.allows(it.page) }
+
+/**
+ * المزيد (028 FR-028): the services by task, with the suggestion box beside the messages. An entry of
+ * [officeDrawer] that no task names still follows, under its own section, so nothing is lost.
+ */
+internal fun moreSections(access: SchoolAccess): List<DrawerSection> {
+    fun e(page: SchoolPage, @StringRes label: Int, @DrawableRes icon: Int) = DrawerEntry(page, label, icon)
+    val menu = officeDrawer(access)
+    val offered = menu.flatMap { it.entries }.associateBy { it.page }
+    val tasks = listOf(
+        R.string.nav_section_today to listOf(
+            e(SchoolPage.Today, R.string.today_sessions_title, R.drawable.ic_sun),
+            e(SchoolPage.Outstanding, R.string.outstanding_title, R.drawable.ic_clipboard_check),
+            e(SchoolPage.Week, R.string.week_schedule_title, R.drawable.ic_calendar_days),
+            e(SchoolPage.Calendar, R.string.calendar_title, R.drawable.ic_calendar),
+            e(SchoolPage.AbsentPupils, R.string.absent_today_title, R.drawable.ic_user),
+            e(SchoolPage.OfficeAbsences, R.string.absence_office_title, R.drawable.ic_clock),
+            e(SchoolPage.CoverDesk, R.string.cover_desk_title, R.drawable.ic_users),
+            e(SchoolPage.ReleaseQueue, R.string.release_queue_title, R.drawable.ic_log_out),
+            e(SchoolPage.Timetables, R.string.timetable_title, R.drawable.ic_calendar_days),
+            e(SchoolPage.Changes, R.string.changes_title, R.drawable.ic_refresh_cw),
+        ),
+        R.string.nav_section_community to listOf(
+            e(SchoolPage.Students, R.string.students_directory_title, R.drawable.ic_graduation_cap),
+            e(SchoolPage.Groups, R.string.groups_title, R.drawable.ic_users),
+            e(SchoolPage.Inbox, R.string.school_messages_title, R.drawable.ic_inbox),
+            e(SchoolPage.Suggestions, R.string.suggestions_title, R.drawable.ic_message_circle),
+        ),
+        R.string.nav_section_admin to listOf(
+            e(SchoolPage.Tuition, R.string.fees_follow_up_title, R.drawable.ic_wallet),
+            e(SchoolPage.AttendanceSettings, R.string.attendance_settings_title, R.drawable.ic_settings),
+        ),
+    )
+    val named = tasks.flatMap { it.second }.map { it.page }.toSet() + SchoolPage.Home
+    val sections = tasks.map { (label, entries) ->
+        val rest = menu.filter { it.label == label }.flatMap { it.entries }.filter { it.page !in named }
+        DrawerSection(label, entries.filter { it.page in offered } + rest)
+    }
+    // Menu sections that are not one of the three tasks (the daily operations) keep their leftovers.
+    val others = menu.filter { s -> s.label !in tasks.map { it.first } }
+        .map { s -> s.copy(entries = s.entries.filter { it.page !in named }) }
+    val account = DrawerSection(null, listOf(e(SchoolPage.Account, R.string.nav_account, R.drawable.ic_user)))
+    return (sections + others + account).filter { it.entries.isNotEmpty() }
 }

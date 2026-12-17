@@ -478,3 +478,29 @@ async fn the_web_session_scanner_is_for_office_and_the_teacher_of_record() {
     let office = f.site.web(Who::Director, Method::GET, &format!("/s/sidr/director/sessions/{theirs}/scan"), None).await;
     assert_eq!(office.status, StatusCode::OK, "{}", office.body);
 }
+
+/// 028 FR-027: an ended register that may still be marked by hand takes late scans only from inside it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_ended_but_editable_register_is_never_reached_from_the_entrance() {
+    let Some(f) = fixture().await else { return };
+    let session = f.session(f.group, staff::STAFF_SIDR_AMINA).await;
+    // Ended 10 minutes ago (start at midnight), with the window closing at the end.
+    f.site.db.owner.batch_execute("UPDATE attendance_settings SET daily_cutoff_time = TIME '00:00'").await.unwrap();
+    f.site
+        .db
+        .owner
+        .execute(
+            "UPDATE sessions SET start_time = TIME '00:00', \
+                    end_time = greatest(TIME '00:01', ((now() - interval '10 minutes') AT TIME ZONE 'Africa/Algiers')::time) \
+              WHERE id = $1",
+            &[&session],
+        )
+        .await
+        .unwrap();
+    let code = f.card();
+    let plain = f.scan(Who::Director, &code, None).await;
+    assert_eq!(plain["outcome"], "no_session", "{plain}");
+    let chosen = f.scan(Who::Director, &code, Some(session)).await;
+    assert!(matches!(chosen["outcome"].as_str(), Some("closed" | "stale_choice" | "no_session")), "{chosen}");
+    assert_eq!(f.marks(session).await, 0);
+}

@@ -145,6 +145,8 @@ struct OfficeRegisterPage {
     /// The class scanner: enabled when `scan_href` is set, shown disabled with `scan_note` when the window is closed.
     scan_href: String,
     scan_note: String,
+    /// The late context next to an open scanner after the class ended (028 FR-027).
+    scan_late: String,
     change_href: String,
     words: crate::ui::AttendanceWords,
     correction: CorrectionFeedback,
@@ -450,6 +452,11 @@ pub(crate) async fn render_register_page(
         .unwrap_or_default();
     // The class scanner: enabled in its window, or the same place with the reason when the window is closed
     // for someone who may scan (never the entrance mode from here; screens.md view 10).
+    let scan_late = if view.can_scan_cards {
+        crate::web::office::scan::late_note(&tr, &fmt, view.arrival_alert_until, view.server_time)
+    } else {
+        String::new()
+    };
     let (scan_href, scan_note) = if view.can_scan_cards {
         (crate::web::office::scan::session_href(&req.actor, session_id), String::new())
     } else if let Some(sc) = scan.filter(|sc| !sc.open && !sc.cancelled && !sc.submitted) {
@@ -514,6 +521,7 @@ pub(crate) async fn render_register_page(
         undo_ids,
         scan_href,
         scan_note,
+        scan_late,
         change_href,
         words,
         correction: correction.unwrap_or_default(),

@@ -43,6 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.checkin.ScanContext
+import com.manbitna.app.checkin.lateScan
+import com.manbitna.app.checkin.lateContext
+import java.time.ZonedDateTime
 import com.manbitna.app.checkin.CheckInScreen
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.MyRegisterItemDto
@@ -86,6 +90,7 @@ import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -206,12 +211,32 @@ fun RegisterScreen(
     monthNames: String? = null,
     modifier: Modifier = Modifier,
     timezone: String? = null,
+    /** Describes a lesson of a later day, which has no register to open yet (028 M04). */
+    loadUpcoming: (suspend () -> UpcomingLesson?)? = null,
+    onOpenStudent: ((String) -> Unit)? = null,
+    /** `/me/scan-capabilities` allows scanning inside a register (028 T028). */
+    scanAllowed: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val digits = LocalMbDigits.current
     LaunchedEffect(sessionId) { if (vm.register?.session?.id != sessionId) vm.open(sessionId) }
     val reg = vm.register?.takeIf { it.session.id == sessionId }
+    var upcoming by remember(sessionId) { mutableStateOf<UpcomingLesson?>(null) }
+    val early = reg == null && vm.problem?.code == "session_in_future"
+    LaunchedEffect(sessionId, early) {
+        if (early) upcoming = try {
+            loadUpcoming?.invoke()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
     if (reg == null) {
+        upcoming?.takeIf { early }?.let {
+            UpcomingLessonContent(it, language, monthNames, onBack, modifier, onOpenStudent)
+            return
+        }
         RegisterLoading(
             problem = vm.problem?.let { problemText(it) },
             onRetry = { scope.launch { vm.open(sessionId) } },
@@ -235,13 +260,24 @@ fun RegisterScreen(
     val receivedAt = vm.lastReceivedAt?.let { clockOf(it, timezone, digits) }
 
     var showScanner by rememberSaveable(sessionId) { mutableStateOf(false) }
-    val canScanCards = reg.canScanCards && reg.can.write && vm.savedCopyAtMs == null
+    val canScanCards = scanAllowed && reg.canScanCards && reg.can.write && vm.savedCopyAtMs == null
     if (showScanner && canScanCards) {
         val scanner = remember(vm, sessionId) { vm.cardScanner(sessionId) }
+        val zone = remember(timezone) { timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault() }
+        val late = lateScan(reg.session.sessionDate, reg.session.endTime, reg.arrivalAlertUntil, ZonedDateTime.now(zone), zone)
         CheckInScreen(
             scanner,
             onBack = { showScanner = false; scope.launch { vm.open(sessionId) } },
             modifier = modifier,
+            context = ScanContext(
+                group = reg.session.group.label,
+                whenText = listOfNotNull(
+                    date?.let { formatDayDate(it, language, monthNames, digits) },
+                    isolate(digits.format("${reg.session.startTime}–${reg.session.endTime}")),
+                ).joinToString(" · "),
+                room = reg.session.room?.name,
+                late = if (late.late) lateContext(reg.session.endTime, late.noAlert) else null,
+            ),
         )
         return
     }

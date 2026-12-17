@@ -67,6 +67,8 @@ private struct MbLattice: View {
 /// Draws behind the status bar; `content` sits below it.
 struct MbHeaderBand<Content: View>: View {
     var bottomPadding: CGFloat = Tokens.Space.s5
+    /// The inset rounded hero (028 M02) instead of the full-bleed band under the status bar.
+    var card = false
     @ViewBuilder var content: () -> Content
     @Environment(\.mbTheme) private var theme
 
@@ -82,8 +84,9 @@ struct MbHeaderBand<Content: View>: View {
                     theme.colors.main
                     if alpha > 0 { MbLattice(tint: theme.colors.second, alpha: alpha) }
                 }
-                .ignoresSafeArea(edges: .top)
+                .ignoresSafeArea(edges: card ? [] : .top)
             }
+            .clipShape(RoundedRectangle(cornerRadius: card ? theme.radius.panel : 0))
     }
 }
 

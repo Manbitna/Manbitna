@@ -1,5 +1,10 @@
 package com.manbitna.app.home
 
+import com.manbitna.app.ui.components.MbListCard
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -109,9 +114,34 @@ private fun ChargeRowItem(charge: TuitionCharge, currency: String, onClick: (() 
     )
 }
 
+/** M10 headline: what is left, how much of it is late, and what was collected. */
+@Composable
+internal fun FeeSummary(s: TuitionSummary, currency: String, modifier: Modifier = Modifier) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(space.radiusCard)).background(colors.main).padding(space.s4),
+        verticalArrangement = Arrangement.spacedBy(space.s2),
+    ) {
+        BasicText(stringResource(R.string.tuition_outstanding), style = type.caption.copy(color = colors.onMain))
+        BasicText(moneyText(s.outstanding, currency), style = type.heading.copy(color = colors.onMain))
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                BasicText(stringResource(R.string.tuition_summary_overdue), style = type.caption.copy(color = colors.onMain))
+                BasicText(moneyText(s.overdue, currency), style = type.bodyStrong.copy(color = colors.onMain))
+            }
+            Column(Modifier.weight(1f)) {
+                BasicText(stringResource(R.string.tuition_summary_collected), style = type.caption.copy(color = colors.onMain))
+                BasicText(moneyText(s.collectedThisMonth, currency), style = type.bodyStrong.copy(color = colors.onMain))
+            }
+        }
+    }
+}
+
 /** The finance follow-up list (006 FR-014, 022 FR-007): the figures, a status filter, a name search, the charges. */
 @Composable
-internal fun TuitionScreen(api: TuitionApi, currency: String, version: Int, onOpenPayer: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun TuitionScreen(api: TuitionApi, currency: String, version: Int, onOpenCharge: (String) -> Unit, modifier: Modifier = Modifier) {
     val space = LocalMbSpacing.current
     var status by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
@@ -144,11 +174,7 @@ internal fun TuitionScreen(api: TuitionApi, currency: String, version: Int, onOp
     LazyColumn(modifier.fillMaxSize()) {
         summary?.let { s ->
             item(key = "summary") {
-                Column(Modifier.padding(horizontal = space.s4, vertical = space.s2)) {
-                    Figure(stringResource(R.string.tuition_outstanding), s.outstanding, currency)
-                    Figure(stringResource(R.string.tuition_summary_overdue), s.overdue, currency, late = s.overdue > 0)
-                    Figure(stringResource(R.string.tuition_summary_collected), s.collectedThisMonth, currency)
-                }
+                FeeSummary(s, currency, Modifier.padding(horizontal = space.s4, vertical = space.s2))
             }
         }
         item(key = "filters") {
@@ -170,10 +196,17 @@ internal fun TuitionScreen(api: TuitionApi, currency: String, version: Int, onOp
             item(key = "failure") { MbBanner(MbBannerKind.Error, failureText(it), Modifier.padding(space.s4)) }
         }
         if (loaded && failure == null && rows.isEmpty()) {
-            item(key = "empty") { MbEmptyState(stringResource(R.string.tuition_followup_empty), Modifier.padding(space.s4)) }
+            item(key = "empty") {
+                val filtered = status.isNotEmpty() || query.isNotBlank()
+                MbEmptyState(stringResource(if (filtered) R.string.tuition_no_match else R.string.tuition_followup_empty), Modifier.padding(space.s4))
+            }
         }
-        items(rows, key = { it.id }) { charge ->
-            ChargeRowItem(charge, currency, charge.payerId?.let { id -> { onOpenPayer(id) } })
+        item(key = "rows") {
+            if (rows.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4, vertical = space.s2)) {
+                rows.forEach { charge ->
+                    key(charge.id) { ChargeRowItem(charge, currency) { onOpenCharge(charge.id) } }
+                }
+            }
         }
         if (next != null) {
             item(key = "more") {
@@ -386,13 +419,18 @@ internal fun PaymentForm(api: TuitionApi, account: PayerAccount, currency: Strin
 
 /** One charge: what it was for, its amounts, the adjustments made to it and the payments applied (006 FR-004). */
 @Composable
-internal fun TuitionChargeScreen(api: TuitionApi, chargeId: String, currency: String, version: Int, modifier: Modifier = Modifier) {
-    Loaded(chargeId to version, { api.charge(chargeId) }) { detail, _ -> ChargeView(detail, currency, modifier) }
+internal fun TuitionChargeScreen(
+    api: TuitionApi, chargeId: String, currency: String, version: Int, modifier: Modifier = Modifier,
+    onOpenPayer: ((String) -> Unit)? = null,
+) {
+    Loaded(chargeId to version, { api.charge(chargeId) }) { detail, _ ->
+        ChargeView(detail, currency, modifier, detail.charge.payerId?.let { id -> onOpenPayer?.let { open -> { open(id) } } })
+    }
 }
 
 /** The charge with its adjustments and allocations; apart from the load so a snapshot can draw it from fixed data. */
 @Composable
-internal fun ChargeView(detail: com.manbitna.app.api.ChargeDetail, currency: String, modifier: Modifier = Modifier) {
+internal fun ChargeView(detail: com.manbitna.app.api.ChargeDetail, currency: String, modifier: Modifier = Modifier, onOpenPayer: (() -> Unit)? = null) {
     val space = LocalMbSpacing.current
     run {
         val c = detail.charge
@@ -402,12 +440,21 @@ internal fun ChargeView(detail: com.manbitna.app.api.ChargeDetail, currency: Str
                     BasicText(c.studentName, Modifier.semantics { heading() }, style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg))
                     BasicText(listOfNotNull(c.description, c.payerName, c.groupName).joinToString(" · "), style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg2))
                     MbStatusChip(statusKind(c.status), stringResource(statusLabel(c.status)))
-                    Figure(stringResource(R.string.tuition_amount), detail.amount, currency)
-                    Figure(stringResource(R.string.tuition_adjusted_amount), c.adjustedAmount, currency)
-                    Figure(stringResource(R.string.tuition_paid_amount), c.paidAmount, currency)
-                    Figure(stringResource(R.string.tuition_outstanding), c.outstanding, currency, late = c.overdueAmount > 0)
+                }
+                // The statement (028 FR-031): charge, collected and remaining to the minor unit.
+                MbListCard(Modifier.padding(horizontal = space.s4, vertical = space.s2)) {
+                    Column(Modifier.padding(space.s4)) {
+                        Figure(stringResource(R.string.tuition_amount), detail.amount, currency)
+                        Figure(stringResource(R.string.tuition_adjusted_amount), c.adjustedAmount, currency)
+                        Figure(stringResource(R.string.tuition_paid_amount), c.paidAmount, currency)
+                        Figure(stringResource(R.string.tuition_outstanding), c.outstanding, currency, late = c.overdueAmount > 0)
+                    }
+                }
+                onOpenPayer?.let { open ->
+                    MbButton(stringResource(R.string.tuition_payer_title), open, Modifier.fillMaxWidth().padding(horizontal = space.s4), variant = MbButtonVariant.Secondary)
                 }
             }
+            item(key = "pad") { }
             item(key = "adj-h") { MbSectionHeader(stringResource(R.string.tuition_adjustments)) }
             if (detail.adjustments.isEmpty()) item(key = "adj-e") { MbEmptyState(stringResource(R.string.tuition_adjustments_empty), Modifier.padding(space.s4)) }
             items(detail.adjustments.size, key = { "a$it" }) { i ->

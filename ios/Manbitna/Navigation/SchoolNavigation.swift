@@ -16,7 +16,13 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek
     // 017 FR-034 to FR-039 (UX audit 2026-12-12; parity P42 to P48).
     case Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory, Search
+    // 028 M01: the office roles' full directory.
+    case More
     case Suggestions
+    // 028: the office week agenda.
+    case Week
+    // 028 M05: the card scanner at the entrance.
+    case Scan
     case Conversations, ConversationDetail
 }
 
@@ -72,9 +78,12 @@ struct SchoolAccess: Sendable, Equatable {
     func allows(_ page: SchoolPage) -> Bool {
         switch page {
         case .Home, .Account, .DemoMailbox: true
+        case .More: ["director", "administrator", "finance_officer"].contains(role)
         case .Inbox: role != "operator"
         // 030 FR-001: the school decides per person; never a student.
         case .Suggestions: suggestionBox && role != "student" && role != "operator"
+        // 027: the school decides who may scan (`/me/scan-capabilities`); a family membership never does.
+        case .Scan: office || role == "teacher"
         // 031 FR-004: adults only; students keep 005 private enquiries.
         case .Conversations, .ConversationDetail: role != "student" && role != "operator"
         case .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support, .MembershipManage:
@@ -82,7 +91,7 @@ struct SchoolAccess: Sendable, Equatable {
         case .Students, .StudentRecord: directory
         case .Enrol, .EditStudent, .Guardians, .GuardianRecord, .Duplicates, .Import, .ImportHistory,
              .Staff, .Employees, .StaffDetail, .Timetables, .Timetable, .Calendar, .Changes, .Today, .PickAbsentTeacher,
-             .ReportTeacherAbsence, .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils:
+             .ReportTeacherAbsence, .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils, .Week:
             office
         case .Groups, .GroupDetail, .Register, .Correction, .PupilAttendance, .SubjectWeek: office || role == "teacher"
         case .OwnStaff: role == "teacher" || role == "finance_officer"

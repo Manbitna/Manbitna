@@ -120,6 +120,7 @@ fn register_view_json(v: &RegisterView, tr: &Translator) -> Value {
         "submitted_at": v.submitted_at.map(|t| t.to_rfc3339()),
         "released_at": v.released_at.map(|t| t.to_rfc3339()),
         "correction_window_ends_at": v.correction_window_ends_at.to_rfc3339(),
+        "arrival_alert_until": v.arrival_alert_until.to_rfc3339(),
         "can": {
             "write": v.can.write,
             "submit": v.can.submit,

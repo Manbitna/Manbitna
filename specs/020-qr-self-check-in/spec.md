@@ -70,7 +70,9 @@ pupil opens the card, and that no other role or school context can open it.
   requests and repeated scans do not overwrite marks or send another arrival.
 - **FR-007** Scans are accepted in the register's school-time scan window, until session close or
   submission. A daily register uses its anchor and can accept scans until its daily cutoff if that
-  is later than the anchor session's end. Cancelled or withdrawn sessions cannot accept scans.
+  is later than the anchor session's end. Cancelled or withdrawn sessions cannot accept scans. Amended 2026-12-16 (028 FR-012): a scan made
+  inside an explicitly selected register is also accepted after that window while the operator may
+  still mark the register by hand. Entrance scans keep the window.
 - **FR-008** Authorized scan attempts retain the actor, target register or session, time and outcome
   under the existing retention policy. Unknown cards are logged without attributing them to a pupil.
 - **FR-009** The operator receives localized feedback on each result. A refused card reveals no
@@ -82,7 +84,8 @@ pupil opens the card, and that no other role or school context can open it.
 - **FR-012** A scan does not submit a register. The existing absence and release rules still apply.
 - **FR-013** The register and scan history retain who marked attendance and when.
 - **FR-014** The existing arrival setting sends an inbox alert and optional push only to currently
-  linked, flagged guardians when a scan is accepted, regardless of release policy.
+  linked, flagged guardians when a scan is accepted, regardless of release policy. Amended 2026-12-16
+  (028 FR-013): no alert for a scan accepted more than 30 minutes after the scan window closed.
 - **FR-015** Lock-screen alerts keep the existing discreet wording.
 - **FR-016** The demo uses its local mailbox for arrival alerts.
 - **FR-017** Scanning ships on Android and iPhone. The office prints from the web student directory.

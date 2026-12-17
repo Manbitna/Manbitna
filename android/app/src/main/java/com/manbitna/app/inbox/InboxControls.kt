@@ -119,8 +119,14 @@ internal fun InboxPage(
     @StringRes title: Int,
     modifier: Modifier = Modifier,
     back: (() -> Unit)? = null,
+    /** False inside a sheet, which brings its own title and scroll. */
+    framed: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (!framed) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        return
+    }
     Column(modifier.fillMaxSize()) {
         // The page's header is the one header of the app (022 FR-001), not a full-width Back button.
         back?.let { MbTopBar(title = stringResource(title), onBack = it) }

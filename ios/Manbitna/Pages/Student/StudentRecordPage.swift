@@ -18,6 +18,7 @@ struct StudentRecordPage: View {
     @State private var statusTarget: StudentSchemas.StudentStatus?
     @State private var moveFailure: StudentFailure?
     @State private var photoFailure: APIError?
+    @State private var editingPhoto = false
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var digits
@@ -27,17 +28,11 @@ struct StudentRecordPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                header
                 if let failure, detail == nil { MbBanner(kind: .error, text: failure.message(l10n)).padding(Tokens.Space.s4) }
                 if failure == nil && detail == nil { MbSkeleton().padding(Tokens.Space.s4) }
                 if let current = detail {
-                    MbProfilePortrait(name: current.displayName, photo: current.photo).padding(.horizontal, Tokens.Space.s4)
                     if let photoFailure {
                         MbBanner(kind: .error, text: photoFailure.userMessage(l10n)).padding(.horizontal, Tokens.Space.s4)
-                    }
-                    if tab == "overview", current.permissions.canEdit {
-                        MbProfilePhotoEditor(hasPhoto: current.photo != nil, save: updatePhoto)
-                            .padding(.horizontal, Tokens.Space.s4)
                     }
                     content(current)
                 }
@@ -46,10 +41,18 @@ struct StudentRecordPage: View {
         .background(theme.colors.bg)
         .task(id: studentId) { await load() }
         .toolbar {
-            if detail?.permissions.canEdit == true {
-                ToolbarItem(placement: .topBarTrailing) {
-                    MbIconButton(icon: "pencil", label: l10n.t("students-edit-action")) { page.open(.EditStudent, id: studentId) }
+            if let current = detail, current.permissions.canEdit {
+                ToolbarItem(placement: .topBarTrailing) { manage(current) }
+            }
+        }
+        .mbBottomSheet(isPresented: $editingPhoto, title: l10n.t("students-photo-action")) {
+            if let detail {
+                MbProfilePhotoEditor(hasPhoto: detail.photo != nil) { photo in
+                    let saved = await updatePhoto(photo)
+                    if saved { editingPhoto = false }
+                    return saved
                 }
+                .padding(Tokens.Space.s4)
             }
         }
         .studentSheet($callTarget, title: { _ in l10n.t("call-sheet-title") }) { link in
@@ -124,47 +127,66 @@ struct StudentRecordPage: View {
 
     // MARK: Header
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: detail?.displayName ?? l10n.t("students-directory-title"))
-                .mbText(theme.type.title).foregroundStyle(theme.colors.fg)
-                .accessibilityAddTraits(.isHeader)
-            if let detail {
-                Text(verbatim: studentIsolate(detail.schoolNumber)).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Tokens.Space.s4)
-        .padding(.top, Tokens.Space.s2)
-    }
-
-    @ViewBuilder private func content(_ current: StudentSchemas.StudentDetail) -> some View {
-        HStack(spacing: Tokens.Space.s2) {
-            MbStatusChip(kind: .neutral, label: StudentLabels.status(current.status, sex: current.sex, l10n))
-            if current.summary.adultLearner == true {
-                MbStatusChip(kind: .neutral, label: l10n.t("students-adult-chip"))
-            }
-        }
-        .padding(.horizontal, Tokens.Space.s4)
-        .padding(.vertical, Tokens.Space.s2)
-
-        if current.permissions.canEdit {
-            MbChipFlowLayout {
-                ForEach(StudentStatusWording.targets(from: current.status), id: \.rawValue) { target in
-                    MbButton(
-                        l10n.t(StudentStatusWording.actionKey(from: current.status, to: target)),
-                        variant: target == .withdrawn ? .danger : .secondary
-                    ) { statusTarget = target }
+    /// إدارة: editing and the photo, then, apart, graduation and withdrawal (each asks its named confirmation).
+    private func manage(_ current: StudentSchemas.StudentDetail) -> some View {
+        Menu {
+            Button(l10n.t("students-edit-action")) { page.open(.EditStudent, id: studentId) }
+            Button(l10n.t("students-photo-action")) { editingPhoto = true }
+            Divider()
+            ForEach(StudentStatusWording.targets(from: current.status), id: \.rawValue) { target in
+                Button(l10n.t(StudentStatusWording.actionKey(from: current.status, to: target)), role: target == .withdrawn ? .destructive : nil) {
+                    statusTarget = target
                 }
             }
-            .padding(.horizontal, Tokens.Space.s4)
-            .padding(.vertical, Tokens.Space.s1)
+        } label: {
+            Text(verbatim: l10n.t("students-tab-manage"))
         }
+        .accessibilityIdentifier("student.manage")
+    }
+
+    /// The pupil once: initial, name, number and status, then the two things the office opens first.
+    @ViewBuilder private func content(_ current: StudentSchemas.StudentDetail) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            MbListCard {
+                VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                    HStack(spacing: Tokens.Space.s3) {
+                        MbAvatar(name: current.displayName, size: 56)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: current.displayName).mbText(theme.type.title).foregroundStyle(theme.colors.fg)
+                                .accessibilityAddTraits(.isHeader)
+                            Text(verbatim: [l10n.t("students-detail-school-number"), studentIsolate(current.schoolNumber)].joined(separator: " "))
+                                .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        MbStatusChip(kind: .neutral, label: StudentLabels.status(current.status, sex: current.sex, l10n), showsIcon: false)
+                    }
+                    if current.summary.adultLearner == true {
+                        MbStatusChip(kind: .neutral, label: l10n.t("students-adult-chip"), showsIcon: false)
+                    }
+                    HStack(spacing: Tokens.Space.s2) {
+                        if page.access.allows(.PupilAttendance) {
+                            MbButton(l10n.t("students-attendance-register"), size: .wide) {
+                                page.open(.PupilAttendance, id: current.studentId)
+                            }
+                            .accessibilityIdentifier("student.attendance")
+                        }
+                        if page.access.allows(.SubjectWeek) {
+                            MbButton(l10n.t("subject-timetable-action-pupil"), variant: .secondary, size: .wide) {
+                                page.page.open(SubjectWeekRoute.route(.student, id: current.studentId))
+                            }
+                            .accessibilityIdentifier("student.timetable")
+                        }
+                    }
+                }
+                .padding(Tokens.Space.s4)
+            }
+        }
+        .padding(Tokens.Space.s4)
 
         MbTabs(
             tabs: [
-                MbTabItem(id: "overview", label: l10n.t("students-tab-overview")),
-                MbTabItem(id: "guardians", label: l10n.t("students-tab-guardians")),
+                MbTabItem(id: "overview", label: l10n.t("students-tab-brief")),
+                MbTabItem(id: "guardians", label: l10n.t("students-tab-family")),
                 MbTabItem(id: "groups", label: l10n.t("students-tab-groups")),
                 MbTabItem(id: "history", label: l10n.t("students-tab-history")),
             ],
@@ -199,14 +221,6 @@ struct StudentRecordPage: View {
         ))
         return VStack(alignment: .leading, spacing: Tokens.Space.s4) {
             MbDetails(rows: rows)
-            if page.access.allows(.PupilAttendance) {
-                MbButton(l10n.t("pupil-attendance-title")) { page.open(.PupilAttendance, id: current.studentId) }
-            }
-            if page.access.allows(.SubjectWeek) {
-                MbButton(l10n.t("subject-timetable-action"), variant: .secondary) {
-                    page.page.open(SubjectWeekRoute.route(.student, id: current.studentId))
-                }
-            }
         }
         .padding(Tokens.Space.s4)
     }

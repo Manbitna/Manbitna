@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
@@ -34,7 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -301,9 +306,11 @@ data class MbNavItem(
     @DrawableRes val icon: Int,
     val badgeCount: Int? = null,
     val badgeDescription: String? = null,
+    /** Filled in the school colour whether selected or not (the scanner, 028 M01). */
+    val emphasized: Boolean = false,
 )
 
-/** #19 Bottom tab bar · شريط التنقل السفلي. 3–5 destinations, 2 dp top main indicator. */
+/** #19 Bottom tab bar · شريط التنقل السفلي. 3–5 destinations, the current one on a tinted tile. */
 @Composable
 fun MbBottomBar(
     items: List<MbNavItem>,
@@ -318,7 +325,7 @@ fun MbBottomBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.bg)
+            .background(colors.raised)
             .navigationBarsPadding(),
     ) {
         Box(
@@ -327,10 +334,14 @@ fun MbBottomBar(
                 .height(space.hair)
                 .background(colors.line),
         )
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
             items.forEach { item ->
                 val isSelected = item.id == selectedId
-                val itemColor = if (isSelected) colors.fg else colors.fg2
+                val itemColor = when {
+                    item.emphasized -> colors.onMain
+                    isSelected -> colors.mainText
+                    else -> colors.fg2
+                }
                 val unreadWord = stringResource(R.string.android_unread_count, item.badgeCount ?: 0)
                 val a11yName = item.badgeDescription ?: if (item.badgeCount != null && item.badgeCount > 0) {
                     "${item.label}، $unreadWord"
@@ -341,20 +352,23 @@ fun MbBottomBar(
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 56.dp)
+                        .clip(RoundedCornerShape(space.radiusControl))
+                        .background(
+                            when {
+                                item.emphasized -> colors.main
+                                isSelected -> colors.mainTint
+                                else -> Color.Transparent
+                            },
+                        )
                         .clickable(role = Role.Tab) { onSelect(item.id) }
                         .semantics(mergeDescendants = true) {
                             selected = isSelected
                             contentDescription = a11yName
-                        },
+                        }
+                        .padding(3.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(MbTokens.Size.tabIndicator)
-                            .background(if (isSelected) colors.main else Color.Transparent),
-                    )
-                    Spacer(Modifier.height(6.dp))
                     Box {
                         Icon(
                             painter = painterResource(item.icon),
@@ -363,22 +377,17 @@ fun MbBottomBar(
                             modifier = Modifier.size(MbTokens.Size.iconLg),
                         )
                         if (item.badgeCount != null && item.badgeCount > 0) {
-                            Box(
-                                modifier = Modifier.align(Alignment.TopEnd),
-                            ) {
+                            Box(modifier = Modifier.align(Alignment.TopEnd)) {
                                 MbBadge(count = item.badgeCount)
                             }
                         }
                     }
-                    Spacer(Modifier.height(2.dp))
                     BasicText(
                         text = item.label,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         style = type.caption.copy(color = itemColor, textAlign = TextAlign.Center),
-                        modifier = Modifier.padding(horizontal = 2.dp),
                     )
-                    Spacer(Modifier.height(6.dp))
                 }
             }
         }
@@ -495,6 +504,8 @@ data class MbShell(
     /** Opens the page's printable web version in the system browser's share and print flow (018, 022 FR-009). */
     val onPrint: (() -> Unit)? = null,
     val printLabel: String = "",
+    /** The back action of a page reached from the bottom bar: its header shows none (028 M01). */
+    val rootBack: (() -> Unit)? = null,
 )
 
 val LocalMbShell = compositionLocalOf { MbShell() }
@@ -513,15 +524,15 @@ fun MbTopBar(
     onBack: (() -> Unit)? = null,
     backLabel: String = stringResource(R.string.action_back),
     scrolled: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
     actions: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val shell = LocalMbShell.current
-    val crowded = actions != null && shell.onPrint != null
 
-    Column(modifier = modifier.fillMaxWidth().background(colors.bg)) {
+    Column(modifier = modifier.fillMaxWidth().background(colors.raised)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -530,14 +541,26 @@ fun MbTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(space.s2),
         ) {
-            if (onBack != null) {
-                MbIconButton(
-                    icon = R.drawable.ic_arrow_left,
-                    contentDescription = backLabel,
-                    onClick = onBack,
-                )
+            if (onBack != null && onBack !== shell.rootBack) {
+                Row(
+                    Modifier
+                        .defaultMinSize(minWidth = space.touchTarget, minHeight = space.touchTarget)
+                        .clickable(role = Role.Button, onClick = onBack)
+                        .clearAndSetSemantics {
+                            contentDescription = backLabel
+                            role = Role.Button
+                            onClick { onBack(); true }
+                        }
+                        .padding(horizontal = space.s2),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(space.s1),
+                ) {
+                    Icon(painterResource(R.drawable.ic_arrow_left), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(MbTokens.Size.iconMd))
+                    BasicText(backLabel, style = type.bodyStrong.copy(color = colors.mainText))
+                }
             } else {
                 Spacer(Modifier.width(space.s2))
+                leading?.invoke()
             }
             Column(modifier = Modifier.weight(1f)) {
                 shell.identity?.let {
@@ -551,7 +574,7 @@ fun MbTopBar(
                 BasicText(
                     text = title,
                     // Four or more icons leave a title no room: it steps down a size instead of breaking inside the word.
-                    style = (if (home) type.display else if (crowded) type.heading else type.title).copy(color = colors.fg),
+                    style = (if (home) type.title else type.heading).copy(color = colors.fg),
                     modifier = Modifier.semantics { heading() },
                 )
                 if (!subtitle.isNullOrEmpty()) {
@@ -576,13 +599,11 @@ fun MbTopBar(
                 }
             }
         }
-        if (scrolled) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(space.hair)
-                    .background(colors.line),
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(space.hair)
+                .background(colors.line),
+        )
     }
 }

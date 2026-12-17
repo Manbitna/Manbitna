@@ -228,7 +228,7 @@ optional.
 
 - **Use**: 2 to 4 mutually exclusive views or filters (day/week, child A/child B).
 - **Anatomy**: a 1 px `stone` outline split into equal segments.
-- **States**: `selected` (`fg` fill, `bg` text); `pressed`; `focus`.
+- **States**: `selected` (`fg` fill, `bg` text; on the phone apps `main-tint` fill, `main-text` text, 028 FR-024); `pressed`; `focus`.
 - **Web**: radio inputs styled as segments (`role="radiogroup"`). **Android**: `MbSegmented(options, selected, onSelect)`.
 
 ### 14. Attendance control · تسجيل الحضور

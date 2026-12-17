@@ -240,14 +240,28 @@ final class RegisterModel {
         await persist(reg.session.id, Dictionary(uniqueKeysWithValues: unmarked.map { ($0, RegisterMark?.some(.present)) }))
     }
 
-    /// Reverts the last "mark remaining present" only.
+    /// Reverts the last "mark remaining present" only, and never a mark that is no longer that tap's: a card
+    /// the school accepted since (read again from the school), a mark another tap or a correction changed
+    /// (028 FR-026).
     func undoMarkRemaining() async {
         guard let reg = register, !undoIds.isEmpty else { return }
-        let reverted = Dictionary(uniqueKeysWithValues: undoIds.map { ($0, RegisterMark?.none) })
-        for id in undoIds { marks.removeValue(forKey: id) }
+        var scanned = Set<String>()
+        if let fresh = try? await reader.register(reg.session.id) {
+            scanned = Set(fresh.snapshot.roster.filter { $0.mark != nil && $0.source?.hasPrefix("check_in_") == true }.map(\.studentId))
+        }
+        let ids = Self.undoable(undoIds, marks: marks, conflicts: conflicts, scanned: scanned)
+        let reverted = Dictionary(uniqueKeysWithValues: ids.map { ($0, RegisterMark?.none) })
+        for id in ids { marks.removeValue(forKey: id) }
         undoIds = []
+        guard !ids.isEmpty else { return }
         syncState = .savedLocal
         await persist(reg.session.id, reverted)
+    }
+
+    /// The pupils of the last "mark remaining" that still hold the present it set.
+    nonisolated static func undoable(_ ids: [String], marks: [String: RegisterMark], conflicts: [SyncConflict], scanned: Set<String>) -> [String] {
+        let lost = Set(conflicts.map(\.studentId)).union(scanned)
+        return ids.filter { marks[$0] == .present && !lost.contains($0) }
     }
 
     private func persist(_ sessionId: String, _ taps: [String: RegisterMark?]) async {

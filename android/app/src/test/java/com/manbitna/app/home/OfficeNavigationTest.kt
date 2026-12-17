@@ -66,4 +66,16 @@ class OfficeNavigationTest {
         assertEquals(1, jumped.pop().entries.size)
         assertEquals(1, jumped.jump(SchoolRoute(SchoolPage.Home)).entries.size)
     }
+
+    /** SC-008: the box shows as a destination only, and only to people the school offers it to. */
+    @Test fun theSuggestionBoxIsADestinationWithNoDataOfItsOwn() {
+        fun entries(a: SchoolAccess) = moreSections(a).flatMap { it.entries }.filter { it.page == SchoolPage.Suggestions }
+        assertTrue(entries(SchoolAccess("director", listOf("manage_roles"))).isEmpty())
+        val offered = entries(SchoolAccess("director", listOf("manage_roles"), suggestionBox = true)).single()
+        // The entry is a page, a label and an icon: no count, author or excerpt travels with it.
+        val (page, _, _) = offered
+        assertEquals(SchoolPage.Suggestions, page)
+        assertTrue(officeTabs(SchoolAccess("director", emptyList(), suggestionBox = true)).none { it.page == SchoolPage.Suggestions })
+        assertTrue(!SchoolAccess("student", emptyList(), suggestionBox = true).allows(SchoolPage.Suggestions))
+    }
 }

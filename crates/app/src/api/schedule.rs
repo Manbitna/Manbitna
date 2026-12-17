@@ -272,6 +272,21 @@ async fn today(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Has
     };
     let views = db::timetable::reads::office_today(&req.tx, date).await.map_err(internal)?;
     let data = crate::schedule::today_of(&views);
+    // Register progress per class (028 R7), for those who may read every register: the office.
+    let progress = if req.actor.role.is_office() {
+        let ids: Vec<uuid::Uuid> = views.iter().map(|v| v.id).collect();
+        db::registers::progress_of(&req.tx, &ids).await.map_err(internal)?
+    } else {
+        HashMap::new()
+    };
+    let with_progress = |v: &SessionView| {
+        let mut json = session_json(v);
+        if let Some((marked, total)) = progress.get(&v.id) {
+            json["marked"] = serde_json::json!(marked);
+            json["total"] = serde_json::json!(total);
+        }
+        json
+    };
     let closure = db::calendar::exceptions::list(&req.tx, Some("published"), Some(date), Some(date.succ_opt().unwrap_or(date)))
         .await
         .map_err(internal)?
@@ -285,7 +300,7 @@ async fn today(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Has
         "closure": closure.as_ref().map(crate::api::calendar::exception_json),
         "groups": data.groups.iter().map(|(id, label, views)| json!({
             "group": { "id": id, "label": label },
-            "sessions": views.iter().map(session_json).collect::<Vec<_>>(),
+            "sessions": views.iter().map(with_progress).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "needs_teacher": data.needs_teacher.iter().map(session_json).collect::<Vec<_>>(),
         "counts": { "scheduled": data.scheduled, "changed": data.changed, "cancelled": data.cancelled },

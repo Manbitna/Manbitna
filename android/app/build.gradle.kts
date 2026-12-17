@@ -96,7 +96,10 @@ android {
 dependencies {
     implementation(project(":api"))
     implementation(libs.ktor.client.okhttp)
-    implementation(libs.play.services.code.scanner)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.play.services.mlkit.barcode)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

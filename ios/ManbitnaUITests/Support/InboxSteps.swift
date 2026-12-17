@@ -271,14 +271,8 @@ class InboxUITestCase: ManbitnaUITestCase {
 
     // MARK: Inbox
 
-    func openInbox(office: Bool) {
-        if office {
-            // The office home shows blocks, not links (017 FR-036): the inbox is the first entry of the drawer.
-            tap(button("nav-label"), "the menu button")
-            tap(button("inbox-title"), "the inbox entry of the drawer")
-        } else {
-            tap(button("nav-messages", prefix: true), "the Messages tab")
-        }
+    func openInbox() {
+        tap(button("nav-messages", prefix: true), "the Messages tab")
     }
 
     /// The office writes a notice for `audience` (a Fluent id of the audience choices), asking for an
@@ -289,7 +283,7 @@ class InboxUITestCase: ManbitnaUITestCase {
     /// the form, and a test cannot drag it away the way a thumb does. The form is read-only while a save is under
     /// way, so each change waits for the save it triggers.
     func publishNotice(body: String, audience: String) {
-        openInbox(office: true)
+        openInbox()
         tap(button("inbox-drafts"), "drafts")
         tap(button("inbox-new-draft"), "new draft")
         tap(button(audience), "the audience choice")
@@ -313,7 +307,7 @@ class InboxUITestCase: ManbitnaUITestCase {
 
     /// Opens the notice named by `marker` from the person's inbox list.
     func openNotice(_ marker: String, office: Bool) {
-        openInbox(office: office)
+        openInbox()
         // The office finds what it published under Sent; a recipient finds it in the inbox.
         if office { tap(button("inbox-sent"), "the Sent list") }
         let row = app.descendants(matching: .any).matching(identifier: "inbox.notice")

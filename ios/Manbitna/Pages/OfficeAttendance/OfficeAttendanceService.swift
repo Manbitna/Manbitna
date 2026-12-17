@@ -36,6 +36,10 @@ struct OfficeSession: Equatable, Sendable, Identifiable {
     /// `none`, `unassigned`, `teacher_ended` or `absent_uncovered`.
     var needsTeacher: String
     var changes: [OfficeSessionMark]
+    var groupId = ""
+    /// Pupils marked and enrolled, only for the office (028 R7); nil elsewhere.
+    var marked: Int?
+    var total: Int?
 }
 
 struct OfficeClosure: Equatable, Sendable {
@@ -89,6 +93,10 @@ struct OutstandingRegister: Equatable, Sendable, Identifiable {
     /// The teacher of record; nil when the session has none (nobody to remind).
     var teacherName: String?
     var hasTeacher: Bool
+    var groupId = ""
+    var overdue = true
+    /// The school already reminded the teacher.
+    var reminded = false
 
     var id: String { sessionId }
 }
@@ -351,7 +359,8 @@ private extension OfficeSession {
                     field: mark.field.rawValue, usualRoom: mark.usualRoom, usualStartTime: mark.usualStartTime,
                     usualEndTime: mark.usualEndTime, usualTeacher: mark.usualTeacher
                 )
-            }
+            },
+            groupId: view.group.id, marked: view.marked, total: view.total
         )
     }
 }
@@ -374,7 +383,8 @@ private extension OutstandingRegister {
         self.init(
             sessionId: item.session.id, groupLabel: item.session.group.label, sessionDate: item.session.sessionDate,
             startTime: item.session.startTime, endTime: item.session.endTime,
-            teacherName: item.teacher.id == nil ? nil : item.teacher.name, hasTeacher: item.teacher.id != nil
+            teacherName: item.teacher.id == nil ? nil : item.teacher.name, hasTeacher: item.teacher.id != nil,
+            groupId: item.session.group.id, overdue: item.overdue, reminded: item.lastRemindedAt != nil
         )
     }
 }

@@ -3910,6 +3910,14 @@ components:
               type: string
           description: 'Reserved for feature 004: the covering substitute, when `app.session_teacher_of_record` has source `cover`
             (then `teacher` is the same person and `changes` carries a `teacher` mark with the usual teacher). Always null in 003.'
+        marked:
+          type: integer
+          description: 'Added by 028 (research R7), only in `groups[].sessions[]` of `/today` and only for callers who may read
+            the register (the office): pupils of this session''s register with a mark. A daily register counts for every
+            session of its group and day. Absent elsewhere.'
+        total:
+          type: integer
+          description: 'Added by 028 (research R7), beside `marked`: the pupils enrolled in the group on the session date.'
     GroupRef:
       type: object
       required:

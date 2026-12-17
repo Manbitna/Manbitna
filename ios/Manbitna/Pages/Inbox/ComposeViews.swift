@@ -205,6 +205,13 @@ final class ComposeModel {
         }
     }
 
+    /// Back to editing from the review: the text stays, the preview goes.
+    func discardPreview() {
+        guard var current = edit, current.preview != nil else { return }
+        current.preview = nil
+        update(current)
+    }
+
     /// After a revision conflict: the school's latest revision, keeping what the person typed.
     func reloadLatestKeepingEdits() async {
         guard let value = edit, let id = value.id else { return }
@@ -245,6 +252,17 @@ final class ComposeModel {
     }
 }
 
+extension NoticeDraftSelection {
+    /// Whether an audience is picked: a new notice starts with none, and a restricted choice needs its targets (FR-015).
+    var isChosen: Bool {
+        switch mode {
+        case .allStaff, .teachersOnly, .allGuardians: true
+        case .selectedStaff: !(staffMembershipIds ?? []).isEmpty
+        case .groups: groupRecipients != nil && !(groupIds ?? []).isEmpty
+        }
+    }
+}
+
 // MARK: Drafts list
 
 struct DraftsView: View {
@@ -252,13 +270,27 @@ struct DraftsView: View {
     let onOpen: (String?) -> Void
     let onBack: () -> Void
 
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        InboxPage(title: l10n.t("inbox-drafts"), onBack: onBack) {
+            InboxButton(l10n.t("inbox-new-draft")) { onOpen(nil) }
+            DraftsList(env: env, onOpen: onOpen)
+        }
+    }
+}
+
+/// The school's drafts, a folder of the list and the page of its own.
+struct DraftsList: View {
+    let env: InboxEnv
+    let onOpen: (String?) -> Void
+
     @State private var pager: InboxPager<InboxSchemas.Draft>
     @Environment(\.l10n) private var l10n
 
-    init(env: InboxEnv, onOpen: @escaping (String?) -> Void, onBack: @escaping () -> Void) {
+    init(env: InboxEnv, onOpen: @escaping (String?) -> Void) {
         self.env = env
         self.onOpen = onOpen
-        self.onBack = onBack
         _pager = State(initialValue: InboxPager(actions: InboxActions(onFailure: env.onFailure), identity: { $0.id }) { cursor in
             let page = try await env.service.drafts(cursor: cursor)
             return (page.items, page.nextCursor)
@@ -266,16 +298,16 @@ struct DraftsView: View {
     }
 
     var body: some View {
-        InboxPage(title: l10n.t("inbox-drafts"), onBack: onBack) {
-            InboxButton(l10n.t("inbox-new-draft")) { onOpen(nil) }
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             InboxFeedback(actions: pager.actions, fallback: pager.loaded ? nil : { Task { await pager.reload() } })
             if pager.loaded {
                 if pager.items.isEmpty { InboxText(text: l10n.t("inbox-no-drafts")) }
-                VStack(spacing: 0) {
+                MbListCard {
                     ForEach(pager.items, id: \.id) { draft in
                         MbListRow(
                             primary: draft.content.body.isEmpty ? l10n.t("inbox-empty-draft") : draft.content.body,
-                            onTap: { onOpen(draft.id) }
+                            showDivider: draft.id != pager.items.last?.id, onTap: { onOpen(draft.id) },
+                            leading: { MbIconTile(icon: "mail") }, trailing: { MbChevron() }
                         )
                     }
                 }
@@ -321,7 +353,10 @@ struct ComposeNoticeView: View {
     let onPublished: (String) -> Void
 
     @State private var model: ComposeModel
+    @State private var picking = false
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.schoolDigits) private var digits
 
     init(env: InboxEnv, routeId: String?, onBack: @escaping () -> Void, onPublished: @escaping (String) -> Void) {
         self.env = env
@@ -333,7 +368,7 @@ struct ComposeNoticeView: View {
     }
 
     /// The audience choices of an office role, in the school's order.
-    private static let modes: [NoticeDraftSelection.Mode] = [.allStaff, .teachersOnly, .selectedStaff, .allGuardians, .groups]
+    fileprivate static let modes: [NoticeDraftSelection.Mode] = [.allStaff, .teachersOnly, .selectedStaff, .allGuardians, .groups]
 
     private struct AutosaveKey: Equatable {
         var content: NoticeDraftContent?
@@ -344,6 +379,23 @@ struct ComposeNoticeView: View {
         InboxPage(title: l10n.t("inbox-compose"), onBack: close) {
             InboxFeedback(actions: model.actions, fallback: model.edit == nil ? { Task { await model.loadExisting() } } : nil)
             if let edit = model.edit { form(edit) }
+        }
+        .sheet(isPresented: $picking) {
+            if let edit = model.edit {
+                RecipientPicker(view: self, selection: edit.content.selection) { selection in
+                    var next = edit.content
+                    next.selection = selection
+                    model.change(next)
+                }
+            }
+        }
+        .mbBottomSheet(
+            isPresented: Binding(get: { model.edit?.preview != nil }, set: { if !$0 { model.discardPreview() } }),
+            title: l10n.t("inbox-review-notice-title"), detents: [.fraction(0.9)]
+        ) {
+            if let preview = model.edit?.preview { review(preview, body: model.edit?.content.body ?? "") }
+        } footer: {
+            if let preview = model.edit?.preview { reviewButtons(preview) }
         }
         .task { await model.start() }
         .task(id: AutosaveKey(content: model.edit?.content, dirty: model.edit?.dirty ?? false)) {
@@ -362,26 +414,22 @@ struct ComposeNoticeView: View {
     @ViewBuilder private func form(_ edit: ComposeModel.Edit) -> some View {
         let content = edit.content
         let canEdit = model.canEdit
+        InboxHeading(text: l10n.t("inbox-audience"))
+        MbListCard {
+            MbListRow(
+                primary: content.selection.isChosen ? summary(content.selection) : l10n.t("inbox-choose-recipients"),
+                secondary: content.selection.isChosen ? l10n.t("inbox-change-recipients") : nil,
+                showDivider: false, onTap: { picking = true },
+                leading: { MbIconTile(icon: "users") }, trailing: { MbChevron() }
+            )
+            .accessibilityIdentifier("compose.recipients")
+        }
+        .disabled(!canEdit)
         MbTextArea(
             label: l10n.t("inbox-body"),
             text: Binding(get: { content.body }, set: { var next = content; next.body = $0; model.change(next) }),
             maxChars: 4000, enabled: canEdit
         )
-        InboxHeading(text: l10n.t("inbox-audience"))
-        if env.office {
-            MbRadioGroup(
-                legend: l10n.t("inbox-audience"),
-                options: Self.modes.map { MbOption(id: $0.rawValue, label: modeLabel($0)) },
-                selectedId: content.selection.mode.rawValue, enabled: canEdit
-            ) { id in
-                guard let mode = NoticeDraftSelection.Mode(rawValue: id) else { return }
-                var next = content
-                next.selection = NoticeDraftSelection(mode: mode)
-                model.change(next)
-            }
-        }
-        if content.selection.mode == .groups { groups(content, canEdit: canEdit) }
-        if content.selection.mode == .selectedStaff { staff(content, canEdit: canEdit) }
         InboxHeading(text: l10n.t("inbox-display-options"))
         MbCheckbox(
             label: l10n.t("inbox-important"),
@@ -418,25 +466,58 @@ struct ComposeNoticeView: View {
         InboxButton(l10n.t("inbox-save"), enabled: canEdit && model.pinIsValid) { Task { await model.persist(preview: false) } }
         InboxButton(
             l10n.t("inbox-preview"),
-            enabled: canEdit && model.pinIsValid && !content.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            enabled: canEdit && model.pinIsValid && content.selection.isChosen
+                && !content.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         ) { Task { await model.persist(preview: true) } }
-        if let preview = edit.preview { previewSection(preview) }
         if model.offersReload {
             InboxButton(l10n.t("inbox-reload-draft"), enabled: !model.actions.busy) { Task { await model.reloadLatestKeepingEdits() } }
         }
     }
 
-    @ViewBuilder private func previewSection(_ preview: InboxSchemas.Preview) -> some View {
-        InboxHeading(text: l10n.t("inbox-preview"))
-        InboxText(text: preview.schoolName)
-        ForEach(preview.classLabels, id: \.self) { InboxText(text: $0) }
-        InboxText(text: l10n.t("inbox-preview-count", preview.recipientCount))
-        InboxButton(l10n.t("inbox-publish"), enabled: !model.actions.busy && !model.actions.canRetry) {
-            Task { await model.publish() }
+    /// مراجعة الإعلان: what will go out, to whom, and the count after duplicates are removed.
+    private func review(_ preview: InboxSchemas.Preview, body: String) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            MbListCard {
+                VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                    Text(verbatim: preview.schoolName).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                    if !preview.classLabels.isEmpty {
+                        Text(verbatim: preview.classLabels.joined(separator: "، ")).mbText(theme.type.small)
+                            .foregroundStyle(theme.colors.fg2)
+                    }
+                    MbStatusChip(kind: .neutral, label: l10n.t("inbox-preview-count", preview.recipientCount), showsIcon: false)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(Tokens.Space.s4)
+            }
+            MbListCard {
+                Text(verbatim: body).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(Tokens.Space.s4)
+            }
+            InboxFeedback(actions: model.actions)
+        }
+        .padding(Tokens.Space.s4)
+    }
+
+    private func reviewButtons(_ preview: InboxSchemas.Preview) -> some View {
+        VStack(spacing: Tokens.Space.s2) {
+            MbButton(l10n.t("inbox-publish"), size: .wide, enabled: !model.actions.busy && !model.actions.canRetry) {
+                Task { await model.publish() }
+            }
+            .accessibilityIdentifier("compose.confirm")
+            MbButton(l10n.t("inbox-edit-notice"), variant: .secondary, size: .wide) { model.discardPreview() }
+            MbButton(l10n.t("inbox-save"), variant: .quiet, size: .wide) { model.discardPreview() }
         }
     }
 
-    private func groups(_ content: NoticeDraftContent, canEdit: Bool) -> some View {
+    private func summary(_ selection: NoticeDraftSelection) -> String {
+        let count: Int? = switch selection.mode {
+        case .selectedStaff: selection.staffMembershipIds?.count
+        case .groups: selection.groupIds?.count
+        default: nil
+        }
+        return [modeLabel(selection.mode), count.map { digits.format("\($0)") }].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    fileprivate func groups(_ selection: Binding<NoticeDraftSelection>, search: String) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             MbRadioGroup(
                 legend: l10n.t("inbox-group-recipients"),
@@ -445,54 +526,44 @@ struct ComposeNoticeView: View {
                     MbOption(id: "students", label: l10n.t("inbox-students")),
                     MbOption(id: "both", label: l10n.t("inbox-both")),
                 ],
-                selectedId: content.selection.groupRecipients?.rawValue, enabled: canEdit
-            ) { id in
-                var next = content
-                next.selection.groupRecipients = NoticeDraftSelection.GroupRecipients(rawValue: id)
-                model.change(next)
-            }
+                selectedId: selection.wrappedValue.groupRecipients?.rawValue
+            ) { id in selection.wrappedValue.groupRecipients = NoticeDraftSelection.GroupRecipients(rawValue: id) }
             InboxOptionsView(env: env, kind: .groups) { options in
-                ForEach(options.groups, id: \.id) { group in
-                    let selected = content.selection.groupIds ?? []
+                ForEach(options.groups.filter { ArabicSearch.matches($0.label, search) }, id: \.id) { group in
+                    let selected = selection.wrappedValue.groupIds ?? []
                     MbCheckbox(
                         label: group.label,
                         isOn: Binding(
                             get: { selected.contains(group.id) },
                             set: { checked in
-                                var next = content
-                                next.selection.groupIds = checked ? selected + [group.id] : selected.filter { $0 != group.id }
-                                model.change(next)
+                                selection.wrappedValue.groupIds = checked ? selected + [group.id] : selected.filter { $0 != group.id }
                             }
-                        ),
-                        enabled: canEdit
+                        )
                     )
                 }
             }
         }
     }
 
-    private func staff(_ content: NoticeDraftContent, canEdit: Bool) -> some View {
+    fileprivate func staff(_ selection: Binding<NoticeDraftSelection>, search: String) -> some View {
         InboxOptionsView(env: env, kind: .staff) { options in
-            ForEach(options.staff, id: \.membershipId) { member in
-                let selected = content.selection.staffMembershipIds ?? []
+            ForEach(options.staff.filter { ArabicSearch.matches($0.label, search) }, id: \.membershipId) { member in
+                let selected = selection.wrappedValue.staffMembershipIds ?? []
                 MbCheckbox(
                     label: member.label,
                     isOn: Binding(
                         get: { selected.contains(member.membershipId) },
                         set: { checked in
-                            var next = content
-                            next.selection.staffMembershipIds = checked
+                            selection.wrappedValue.staffMembershipIds = checked
                                 ? selected + [member.membershipId] : selected.filter { $0 != member.membershipId }
-                            model.change(next)
                         }
-                    ),
-                    enabled: canEdit
+                    )
                 )
             }
         }
     }
 
-    private func modeLabel(_ mode: NoticeDraftSelection.Mode) -> String {
+    fileprivate func modeLabel(_ mode: NoticeDraftSelection.Mode) -> String {
         switch mode {
         case .groups: l10n.t("inbox-groups")
         case .allStaff: l10n.t("inbox-all-staff")
@@ -500,5 +571,74 @@ struct ComposeNoticeView: View {
         case .selectedStaff: l10n.t("inbox-selected-staff")
         case .allGuardians: l10n.t("inbox-all-guardians")
         }
+    }
+}
+
+/// اختر المستلمين: the five choices an office role has (a teacher's is groups), then the targets of the one picked.
+/// Nothing is kept until تأكيد الاختيار, and إلغاء leaves the notice as it was (028 M07).
+private struct RecipientPicker: View {
+    let view: ComposeNoticeView
+    let original: NoticeDraftSelection
+    let onConfirm: (NoticeDraftSelection) -> Void
+
+    @State private var selection: NoticeDraftSelection
+    @State private var touched: Bool
+    @State private var search = ""
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
+
+    init(view: ComposeNoticeView, selection: NoticeDraftSelection, onConfirm: @escaping (NoticeDraftSelection) -> Void) {
+        self.view = view
+        self.original = selection
+        self.onConfirm = onConfirm
+        _selection = State(initialValue: selection)
+        _touched = State(initialValue: selection.isChosen || !view.env.office)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(verbatim: l10n.t("inbox-choose-recipients")).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(l10n.t("action-cancel")) { dismiss() }.mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.mainText)
+            }
+            .padding(Tokens.Space.s4)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                    if view.env.office {
+                        MbRadioGroup(
+                            legend: l10n.t("inbox-audience"),
+                            options: ComposeNoticeView.modes.map { MbOption(id: $0.rawValue, label: view.modeLabel($0)) },
+                            selectedId: touched ? selection.mode.rawValue : nil
+                        ) { id in
+                            guard let mode = NoticeDraftSelection.Mode(rawValue: id) else { return }
+                            touched = true
+                            search = ""
+                            selection = NoticeDraftSelection(mode: mode)
+                        }
+                    } else {
+                        InboxHeading(text: view.modeLabel(.groups))
+                    }
+                    if touched, selection.mode == .groups || selection.mode == .selectedStaff {
+                        MbSearchField(label: l10n.t("inbox-search-recipients"), query: $search, clearLabel: l10n.t("action-close"))
+                    }
+                    if touched, selection.mode == .groups { view.groups($selection, search: search) }
+                    if touched, selection.mode == .selectedStaff { view.staff($selection, search: search) }
+                }
+                .padding(Tokens.Space.s4)
+            }
+            MbHairline()
+            MbButton(l10n.t("inbox-confirm-selection"), size: .wide, enabled: touched && selection.isChosen) {
+                onConfirm(selection)
+                dismiss()
+            }
+            .accessibilityIdentifier("recipients.confirm")
+            .padding(Tokens.Space.s4)
+        }
+        .background(theme.colors.raised)
+        .presentationDetents([.fraction(0.9)])
+        .presentationDragIndicator(.visible)
     }
 }

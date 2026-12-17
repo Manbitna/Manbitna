@@ -323,6 +323,8 @@ struct MbSearchField: View {
     var loading = false
     /// The clear button's name; "clear filter" when nil.
     var clearLabel: String?
+    /// Off to show the label inside the empty field only (028 M01).
+    var showsLabel = true
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -332,15 +334,17 @@ struct MbSearchField: View {
     var body: some View {
         let colors = theme.colors
         VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-            Text(verbatim: label).mbText(theme.type.caption).foregroundStyle(colors.fg)
-                .accessibilityHidden(true)
+            if showsLabel {
+                Text(verbatim: label).mbText(theme.type.caption).foregroundStyle(colors.fg)
+                    .accessibilityHidden(true)
+            }
             HStack(spacing: Tokens.Space.s2) {
                 if loading {
                     MbSpinner(size: Tokens.Size.iconMd, color: colors.main)
                 } else {
                     MbIconImage(name: "search", color: colors.fg2)
                 }
-                TextField("", text: $query)
+                TextField("", text: $query, prompt: showsLabel ? nil : Text(verbatim: label).foregroundStyle(colors.fg2))
                     .focused($focused)
                     .submitLabel(.search)
                     .mbText(theme.type.body)
@@ -387,12 +391,7 @@ struct MbSelect: View {
 
     /// Options matching `search` in their label or detail, ignoring case and diacritics.
     nonisolated static func filter(_ options: [MbOption], search: String) -> [MbOption] {
-        let needle = search.trimmingCharacters(in: .whitespaces)
-        guard !needle.isEmpty else { return options }
-        func matches(_ text: String?) -> Bool {
-            text?.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        }
-        return options.filter { matches($0.label) || matches($0.detail) }
+        return options.filter { ArabicSearch.matches($0.label, search) || ArabicSearch.matches($0.detail ?? "", search) }
     }
 
     private var hasError: Bool { !(error ?? "").isEmpty }

@@ -92,7 +92,17 @@ struct SchoolNavigationTests {
 
     /// Same case set as Android's `SchoolPage` (FR-003); `tools/tokens` parity compares the sources.
     @Test func pageCountMatchesAndroid() {
-        // 58 + Search, Tuition, TuitionPayer, RecordPayment, Statement, Inventory, TuitionCharge, ReversePayment, Suggestions, Conversations, ConversationDetail (agreed with Android).
-        #expect(SchoolPage.allCases.count == 69)
+        // 58 + Search, Tuition, TuitionPayer, RecordPayment, Statement, Inventory, TuitionCharge, ReversePayment, Suggestions, Conversations, ConversationDetail (agreed with Android)
+        // + More (028 M01), Week (028 M03), Scan (028 M05).
+        #expect(SchoolPage.allCases.count == 72)
+    }
+
+    /// 028 T015: back from a dated register returns to the screen it came from, after a process restart too.
+    @Test func backFromADatedRegisterReturnsToItsOrigin() {
+        let origin = SchoolNavigation(scope: "scope").push(SchoolRoute(.Today, date: "2026-12-15"))
+        let register = origin.push(SchoolRoute(.Register, id: "session-a"))
+        let restored = SchoolNavigation.restore(scope: "scope", from: register.save())
+        #expect(restored == register)
+        #expect(restored.pop().current == origin.current)
     }
 }

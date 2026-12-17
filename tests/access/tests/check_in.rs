@@ -121,7 +121,8 @@ async fn a_scan_records_presence_once_and_never_over_the_teacher() {
     assert_eq!(scan(&site, Who::Director, session, &card(ids::NOUR, student)).await, "invalid");
     let elsewhere = open_session_of(&site, other, today, staff::STAFF_SIDR_SAID).await;
     assert_eq!(scan(&site, Who::Director, elsewhere, &code).await, "not_on_roster");
-    let past = open_session(&site, group, today - Duration::days(1)).await;
+    // Past the teacher's correction window (028 FR-027: before it, a late scan is still taken).
+    let past = open_session(&site, group, today - Duration::days(30)).await;
     assert_eq!(scan(&site, Who::Amina, past, &code).await, "closed");
     site.db.owner.batch_execute("UPDATE attendance_settings SET self_check_in = false").await.unwrap();
     assert_eq!(scan(&site, Who::Amina, session, &code).await, "disabled");
@@ -254,6 +255,80 @@ async fn only_the_current_cover_can_scan() {
         assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
     }
     assert_eq!(scan(&site, Who::Afternoon, session, &code).await, "accepted");
+}
+
+/// Moves a session to half an hour ending `minutes` ago (time of day), so its scan window is over.
+async fn end_ago(site: &AttendanceSite, session: Uuid, minutes: i32) {
+    site.db
+        .owner
+        .execute(
+            "UPDATE sessions SET start_time = e - interval '30 minutes', end_time = e \
+               FROM (SELECT date_trunc('second', (now() - make_interval(mins => $2)) AT TIME ZONE 'Africa/Algiers')::time AS e) n \
+              WHERE id = $1",
+            &[&session, &minutes],
+        )
+        .await
+        .unwrap();
+}
+
+/// The quickstart's late-scan table (028 FR-027, research R2). Submitted, cancelled, cover-ended, grant-only
+/// and other-school rows are asserted by the tests above and in `entrance_scan`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_late_scan_follows_the_hand_marking_rule_and_the_alert_leeway() {
+    let Some((site, today, _, group, other)) = omar().await else { return };
+    // shortcut: the ended sessions must fit in today; skipped in the first 2.5 hours after midnight in Algiers.
+    let early: bool = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::time < TIME '02:30'", &[]).await.unwrap().get(0);
+    if early {
+        return;
+    }
+    // The window closes at the end, not at a later daily cutoff.
+    site.db.owner.batch_execute("UPDATE attendance_settings SET daily_cutoff_time = TIME '00:00'").await.unwrap();
+    // The seed enrols from today; the week-old session needs its roster.
+    site.db.owner.execute("UPDATE group_enrolments SET starts_on = $1 WHERE group_id = $2", &[&(today - Duration::days(30)), &group]).await.unwrap();
+    let pupil_of = |g: Uuid, on: NaiveDate| {
+        let db = &site.db;
+        async move {
+            let row = db
+                .owner
+                .query_one(
+                    "SELECT st.id FROM group_enrolments ge JOIN students st ON st.id = ge.student_id AND st.status = 'enrolled' \
+                      WHERE ge.group_id = $1 AND ge.starts_on <= $2 AND (ge.ends_on IS NULL OR $2 < ge.ends_on) ORDER BY st.id LIMIT 1",
+                    &[&g, &on],
+                )
+                .await
+                .unwrap();
+            card(ids::SIDR, row.get(0))
+        }
+    };
+    let alerts = "SELECT count(*) FROM attendance_outbox WHERE kind = 'attendance.arrived'";
+    // Times are set before any scan: a session with a register is locked. One session per group and day
+    // (daily mode), so the two ended-today rows use two groups, both taught by Amina here.
+    let ten = open_session(&site, group, today).await;
+    end_ago(&site, ten, 10).await;
+    let two_hours = open_session(&site, other, today).await;
+    end_ago(&site, two_hours, 120).await;
+    let week = open_session(&site, group, today - Duration::days(7)).await;
+    end_ago(&site, week, 10).await;
+
+    let reg = site.api(Who::Amina, Method::GET, &format!("/sessions/{ten}/register"), None).await.json();
+    assert_eq!(reg["can_scan_cards"], true, "a late scan while she may mark by hand: {reg}");
+    let until = chrono::DateTime::parse_from_rfc3339(reg["arrival_alert_until"].as_str().unwrap()).unwrap();
+    assert!(until - Duration::minutes(30) < Utc::now() && Utc::now() < until, "{reg}");
+
+    // Teacher, 2 hours after the end: accepted, no alert.
+    assert_eq!(scan(&site, Who::Amina, two_hours, &pupil_of(other, today).await).await, "accepted");
+    assert_eq!(count(&site, alerts).await, 0);
+    // Teacher, 10 minutes after the end: accepted, one alert.
+    assert_eq!(scan(&site, Who::Amina, ten, &pupil_of(group, today).await).await, "accepted");
+    assert_eq!(count(&site, alerts).await, 1);
+
+    // A week later, unsubmitted: the teacher's correction window is over, the director is accepted without an alert.
+    let code = pupil_of(group, today - Duration::days(7)).await;
+    assert_eq!(scan(&site, Who::Amina, week, &code).await, "closed", "after the correction window");
+    let reg = site.api(Who::Director, Method::GET, &format!("/sessions/{week}/register"), None).await.json();
+    assert_eq!(reg["can_scan_cards"], true, "{reg}");
+    assert_eq!(scan(&site, Who::Director, week, &code).await, "accepted");
+    assert_eq!(count(&site, alerts).await, 1);
 }
 
 const SECRET: &str = "fictional-check-in-secret";

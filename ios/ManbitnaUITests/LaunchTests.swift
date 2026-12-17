@@ -7,7 +7,7 @@ import XCTest
 final class LaunchTests: ManbitnaUITestCase {
     private let director = "نبيلة حداد"
 
-    /// A copy of the school this phone holds opens straight on the home: cold launch until the menu button answers.
+    /// A copy of the school this phone holds opens straight on the home: cold launch until the More tab answers.
     func testColdLaunchUntilTheHomeIsHittable() throws {
         guard TestServer.mode == .demo else { throw XCTSkip("the demo school needs MANBITNA_TEST_MODE=demo") }
         try launch(AppLaunch(language: .ar))
@@ -16,12 +16,12 @@ final class LaunchTests: ManbitnaUITestCase {
         measure(metrics: [XCTApplicationLaunchMetric(waitUntilResponsive: true)]) { app.launch() }
     }
 
-    /// Until the home is drawn and its menu button can be tapped.
-    func testColdLaunchUntilTheMenuButtonIsHittable() throws {
+    /// Until the home is drawn and its More tab can be tapped.
+    func testColdLaunchUntilTheMoreTabIsHittable() throws {
         guard TestServer.mode == .demo else { throw XCTSkip("the demo school needs MANBITNA_TEST_MODE=demo") }
         try launch(AppLaunch(language: .ar))
         OfficeSteps(app: app).enterDemo(as: director)
-        let menu = app.buttons["التنقل الرئيس"]
+        let menu = app.buttons["المزيد"]
         measure(metrics: [XCTClockMetric()]) {
             app.terminate()
             app.launch()

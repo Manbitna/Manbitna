@@ -54,6 +54,7 @@ internal fun SessionWeekTable(
     digits: MbDigits,
     modifier: Modifier = Modifier,
     markOverlaps: Boolean = false,
+    onOpenSession: ((SessionView) -> Unit)? = null,
 ) {
     val language = uiLanguage()
     val overlap = stringResource(R.string.subject_week_overlap)
@@ -105,7 +106,10 @@ internal fun SessionWeekTable(
             notes = notes,
         )
     }
-    MbWeekTable(days = tableDays, lessons = lessons, modifier = modifier, weekKey = days.firstOrNull()?.toString().orEmpty())
+    MbWeekTable(
+        days = tableDays, lessons = lessons, modifier = modifier, weekKey = days.firstOrNull()?.toString().orEmpty(),
+        onOpen = onOpenSession?.let { open -> { id -> sessions.firstOrNull { it.id == id }?.let(open) } },
+    )
 }
 
 /**

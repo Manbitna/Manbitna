@@ -77,10 +77,24 @@ import Testing
 
     private final class Script: OfficeHomeService, @unchecked Sendable {
         var answers: [Result<HomeWire.HomeSummary, APIError>]
-        var reminders: [Result<Void, APIError>] = []
         init(_ answers: [Result<HomeWire.HomeSummary, APIError>]) { self.answers = answers }
         func summary() async throws(APIError) -> HomeWire.HomeSummary { try answers.removeFirst().get() }
-        func remind(sessionId: String) async throws(APIError) { try reminders.removeFirst().get() }
+        func today() async throws(APIError) -> OfficeToday {
+            func session(_ id: String, _ start: String, _ end: String, _ status: String = "scheduled") -> OfficeSession {
+                OfficeSession(id: id, groupLabel: id, startTime: start, endTime: end, status: status, extra: false, needsTeacher: "none", changes: [])
+            }
+            return OfficeToday(
+                date: "2026-12-12", needsTeacher: [],
+                sessions: [session("over", "00:00", "00:01"), session("running", "00:00", "23:59"), session("cancelled", "00:00", "23:59", "cancelled")]
+            )
+        }
+        func registers() async throws(APIError) -> RegisterProgress { RegisterProgress(submitted: 1, expected: 2) }
+        func outstanding() async throws(APIError) -> [OutstandingRegister] { [] }
+        func absentPupils() async throws(APIError) -> [AbsentPupil] {
+            ["absent", "late", "excused"].map {
+                AbsentPupil(studentId: $0, studentName: $0, groupLabel: "g", mark: $0, markId: $0, attempts: 0)
+            }
+        }
     }
 
     @Test func aFailedRefreshKeepsTheLastAnswerOnScreen() async throws {
@@ -94,15 +108,13 @@ import Testing
         #expect(model.refreshSeconds == 300)
     }
 
-    @Test func aReminderIsSentOnceAndARateLimitMeansAlreadyReminded() async {
-        let script = Script([])
-        let limited = APIProblem(status: 429, code: "rate_limited", title: "", errors: nil)
-        script.reminders = [.success(()), .failure(.problem(limited)), .failure(.transport(.offline))]
-        let model = OfficeHomeModel(service: script)
-        await model.remind("a")
-        await model.remind("b")
-        #expect(model.reminded == ["a", "b"] && model.remindFailure == nil)
-        await model.remind("c")
-        #expect(!model.reminded.contains("c") && model.remindFailure != nil)
+    @Test func onlySessionsUnderWayRunAndALateArrivalIsNotAbsent() async throws {
+        // A summary with a day: the sessions are read only when it has a timeline.
+        let day = Self.director.replacingOccurrences(of: #""uncoveredNone":true"#, with: #""timeline":{"now":"13:00","done":0,"doneGroups":[],"upcoming":[],"upcomingTotal":0,"target":{"screen":"office_today","webPath":"/t"}}"#)
+        let model = OfficeHomeModel(service: Script([.success(try decode(day))]))
+        await model.load()
+        #expect(model.running.map(\.id) == ["running"])
+        await model.loadAbsentees()
+        #expect(model.absentees?.map(\.mark) == ["absent", "excused"])
     }
 }

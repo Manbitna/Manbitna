@@ -3640,6 +3640,141 @@ suggestions-error-explanation = Écrivez une explication de 1 à 1000 caractère
 suggestions-error-reason = Indiquez la raison.
 audit-action-suggestion-participation-changed = Changement des auteurs de suggestions
 
+## 028 mobile redesign
+nav-timetable = Emploi du temps
+more-search-hint = Rechercher un service
+more-no-results = Aucun résultat
+more-clear-search = Effacer la recherche
+today-sessions-title = Séances du jour
+fees-follow-up-title = Suivi des frais
+week-schedule-title = Emploi du temps hebdomadaire
+school-messages-title = Messages de l'école
+absent-today-title = Absents aujourd'hui
+home-running-title = En cours
+home-running-tag = En cours
+home-running-until = Jusqu'à { $time }
+home-registers-done = Registres complétés
+home-registers-done-count = { $done } sur { $expected }
+home-running-count =
+    { $count ->
+        [one] { $count } séance en cours
+       *[other] { $count } séances en cours
+    }
+
+# 028: office attendance screens on the phones.
+home-overdue-ended = Les cours se sont terminés à { $time }
+home-review = Voir
+today-all-covered = Chaque séance a un enseignant
+today-earlier = Séances précédentes
+session-done = Terminé
+session-upcoming = À venir
+outstanding-open = Ouvrir la feuille
+outstanding-late-count = En retard : { $number }
+outstanding-remind-send = Envoyer le rappel
+week-today = Aujourd’hui
+week-published = Publié
+week-no-sessions = Aucune séance ce jour
+week-back-to-today = Revenir à aujourd’hui
+week-warnings = Alertes de planification
+week-warnings-count = Alertes : { $number }
+week-warnings-note = L’emploi du temps peut être enregistré et publié avec ces alertes.
+week-year-published = Année scolaire { $year } · publié le { $date }
+more-people-search = Rechercher une personne
+more-people-search-detail = Élèves, familles et personnel
+register-not-open-yet = L’appel n’est pas encore ouvert.
+register-roster-title = Liste des élèves
+home-overdue-count =
+    { $count ->
+        [one] { $count } feuille d’appel à compléter
+        *[other] { $count } feuilles d’appel à compléter
+    }
+sessions-count =
+    { $count ->
+        [one] { $count } séance
+        *[other] { $count } séances
+    }
+register-pupils-count =
+    { $count ->
+        [one] { $count } élève
+        *[other] { $count } élèves
+    }
+register-title = Appel
+
+# 028: messages, composer and recipient picker.
+inbox-options = Options
+inbox-announcements = Annonces
+inbox-choose-recipients = Choisir les destinataires
+inbox-change-recipients = Changer les destinataires
+inbox-confirm-selection = Confirmer le choix
+inbox-search-recipients = Rechercher par nom
+inbox-back-to-received = Revenir à la boîte de réception
+
+# 028: messages review action.
+inbox-review-action = Relire
+
+# 028 (iPhone): composer review, fee statement and groups.
+inbox-review-notice-title = Relire l'annonce
+
+# 028: fee follow-up.
+tuition-no-match = Aucun frais ne correspond à cette recherche
+
+# 028: late scan context (FR-027).
+scan-late = La séance s'est terminée à { $time }. Un scan enregistre encore la présence dans ce registre.
+scan-late-no-alert = La séance s'est terminée à { $time }. Un scan enregistre encore la présence, mais aucune alerte d'arrivée ne sera envoyée.
+
+# 028: groups list.
+groups-totals = { $groups } groupes · { $seats } places occupées
+groups-search-or-teacher = Rechercher un groupe ou un enseignant
+suggestions-board-title = Suggestions de l'école
+suggestions-directors-only = Direction uniquement
+suggestions-oldest-first = Les plus anciennes d'abord
+suggestions-newest-first = Dernière décision d'abord
+suggestions-follow-up = Suivi de la suggestion
+suggestions-private-reply = La réponse reste privée entre l'auteur et la direction.
+suggestions-action-adopt = Adopter la suggestion
+suggestions-action-defer = Reporter
+suggestions-adopt-note = Adopter engage à mettre l'idée en œuvre. Précisez la prochaine étape.
+suggestions-defer-note = Expliquez à l'auteur pourquoi la suggestion est reportée.
+
+# 028: pupil profile.
+students-tab-manage = Gestion
+group-next-lessons = Prochains cours
+students-photo-action = Changer la photo
+students-attendance-register = Registre de présence
+subject-timetable-action-pupil = Emploi du temps de l'élève
+students-tab-brief = Résumé
+students-tab-family = Famille
+calendar-programmes-title = Programmes d'études
+calendar-programme-different-days = Choisir d'autres jours
+calendar-programme-days-required = Choisissez au moins un jour.
+calendar-programme-save = Enregistrer le programme
+tuition-school-total = Total restant pour l'école
+tuition-summary-overdue-part = dont en retard
+tuition-student-file = Dossier de l'élève
+groups-no-match = Aucun groupe ne correspond à cette recherche
+inbox-new-announcement = Nouvelle annonce
+
+# 028: scanner on the phone.
+nav-scan = Scanner
+scan-camera-denied = La caméra est refusée. Autorisez-la dans les réglages du téléphone puis réessayez, ou complétez le registre à la main.
+scan-camera-missing = Ce téléphone n’a pas de caméra. Complétez le registre à la main.
+scan-camera-failed = La caméra n’a pas démarré.
+scan-camera-switch = Changer de caméra
+scan-reconcile = Vérifier le résultat
+
+## 028 iPhone scanner (wave B)
+scan-attendance = Scanner la présence
+scan-this-class = Scanner les cartes de ce cours
+home-start-attendance = Démarrer l’appel
+register-remaining-of = Reste { $remaining } sur { $total }
+
+## 028 iPhone wave C
+register-mark-rest = Marquer les autres présents
+scan-late-no-alert-manual = Le cours est terminé. Vous pouvez scanner sans envoi d’alerte d’arrivée, ou compléter le registre à la main.
+
+# 028: group page.
+groups-lessons-title = Prochaines séances
+groups-lessons-empty = Aucune séance dans les deux prochaines semaines
 # Feature 031: school conversations
 conversations-title = Conversations
 conversations-nav = Conversations
