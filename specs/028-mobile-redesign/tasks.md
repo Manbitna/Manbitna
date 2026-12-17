@@ -6,7 +6,7 @@
 
 **Paths**: `A/` = `android/app/src/main/java/com/manbitna/app/`, `AT/` = `android/app/src/test/java/com/manbitna/app/`, `I/` = `ios/Manbitna/`, `IT/` = `ios/ManbitnaTests/`. Strings go in `android/app/src/main/res/values{,-ar,-fr}/strings.xml` and `I/Resources/Localizable.xcstrings`, Arabic first.
 
-**Slices** are one pull request each (plan.md): S0 = Phase 2, S1 = T009–T022, S2 = register states, comparison and scanning (T023, T024 and US2), S3 = US3, S4 = US4, S5 = polish. T049 onwards were added with design v2 and name their slice.
+**Slices** are groups of commits in the one pull request #56 (plan.md): S0 = Phase 2, S1 = T009–T022, S2 = register states, comparison and scanning (T023, T024 and US2), S3 = US3, S4 = US4, S5 = polish. T049 onwards were added with design v2 and name their slice.
 
 ## Phase 1: Setup
 
@@ -147,4 +147,4 @@ all ─> Polish
 
 ## Implementation strategy
 
-MVP is S0 plus US1: the office finds any dated lesson and submits its register on both phones. Then scanning, messages, directories. Each slice merges with parity green.
+MVP is S0 plus US1: the office finds any dated lesson and submits its register on both phones. Then scanning, messages, directories. Each slice is pushed to the pull request with parity green.

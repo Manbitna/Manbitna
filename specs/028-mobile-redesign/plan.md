@@ -73,7 +73,7 @@ specs/004-attendance-and-cover/contracts/openapi.yaml   # descriptions only
 
 ## Delivery slices
 
-Each slice is one pull request, Android and iPhone together, parity check green.
+All slices land in the one pull request that holds the spec (#56), as separate commits, Android and iPhone together, parity check green at each push.
 
 | Slice | Content | Requirements |
 | --- | --- | --- |
