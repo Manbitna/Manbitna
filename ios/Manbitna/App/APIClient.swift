@@ -30,6 +30,9 @@ struct APIProblem: Error, Sendable, Equatable, Decodable {
     var code: String
     var title: String
     var errors: [String: String]?
+    /// 032 FR-014: the server's `X-Request-ID` of the failed call and the app's own `X-Client-Request-ID`.
+    var requestId: String?
+    var clientRequestId: String?
     // 004 `Problem` extras, present only with their code.
     /// `roster_incomplete`: pupils without a mark.
     var missing: [String]?
@@ -195,18 +198,41 @@ struct ManbitnaMiddleware: ClientMiddleware {
         if let token = await credentials.bearerToken() { request.headerFields[.authorization] = "Bearer \(token)" }
         if let language = await credentials.language() { request.headerFields[.acceptLanguage] = language }
         request.headerFields[.accept] = request.headerFields[.accept] ?? "application/json"
+        // 032 FR-014: one id per call, kept until the call ends.
+        let clientRequestId = UUID().uuidString.lowercased()
+        request.headerFields[.clientRequestID] = clientRequestId
         let (response, responseBody) = try await next(request, body, baseURL)
+        let requestId = response.headerFields[.requestID]
+        TelemetryHub.current.api(operation: operationID, status: Int(response.status.code))
         guard response.status.code >= 400 else { return (response, responseBody) }
         if response.status.code == 401 { await credentials.sessionRejected() }
         var data = Data()
         if let responseBody { data = try await Data(collecting: responseBody, upTo: 64 * 1024) }
         if var problem = try? JSONDecoder().decode(APIProblem.self, from: data) {
             problem.status = Int(response.status.code)
-            throw problem
+            throw Self.reported(problem, requestId: requestId, clientRequestId: clientRequestId)
         }
         // A proxy page or an empty error: keep the status so retry rules still apply.
-        throw APIProblem(status: Int(response.status.code), code: "http_\(response.status.code)", title: "", errors: nil)
+        let empty = APIProblem(status: Int(response.status.code), code: "http_\(response.status.code)", title: "", errors: nil)
+        throw Self.reported(empty, requestId: requestId, clientRequestId: clientRequestId)
     }
+
+    /// Carries both ids on the problem and reports server faults (5xx) as handled errors; a 4xx is the
+    /// person's own refusal, not a defect.
+    private static func reported(_ problem: APIProblem, requestId: String?, clientRequestId: String) -> APIProblem {
+        var problem = problem
+        problem.requestId = requestId
+        problem.clientRequestId = clientRequestId
+        if problem.status >= 500 {
+            TelemetryHub.current.capture(problem, requestId: requestId, clientRequestId: clientRequestId)
+        }
+        return problem
+    }
+}
+
+extension HTTPField.Name {
+    static let requestID = HTTPField.Name("X-Request-ID")!
+    static let clientRequestID = HTTPField.Name("X-Client-Request-ID")!
 }
 
 /// The server writes timestamps both as `2026-12-05T08:00:00.123+00:00` and `2026-12-05T08:00:00Z`

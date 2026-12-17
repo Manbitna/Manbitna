@@ -40,6 +40,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 029 | [Student progress and Qur’an learning](029-student-progress/spec.md) | Memorization marks, repetitions, paired maps, learning units, homework, reports and certificates; web first (amended 2026-12-16) | 002, 003, 004, 012 | 0 |
 | 030 | [School suggestion box](030-suggestion-box/spec.md) | Built · Private teacher suggestions and director decisions, with optional staff and guardian access | 001–004, 010, 012, 017 | 0 |
 | 031 | [School conversations](031-school-conversations/spec.md) | Built · Group chat, opt-in public notice discussions, moderation, live Cloudflare Durable Object (`SchoolLive`), web, API, Android and iPhone | 001–005, 010, 012, 017 | 0 |
+| 032 | [Observability](032-observability/spec.md) | In progress · Structured server logs per request and job, request-ID correlation, Sentry crash and error reporting on Android and iPhone | 001, 010, 017 | 0 |
 
 **031 status (2026-12-16).** Built across PostgreSQL (`0081`), Rust (`domain`, `db`, `app`, `worker`, `devserver`), OpenTofu/wrangler, Web (Askama + htmx + `conversations.js`), OpenAPI 3.0.3, Android, iPhone and demo seed (`VERSION = 17`). Pending before production rollout: the open items in [031's validation](031-school-conversations/checklists/validation.md), including staging Durable Object hibernation/CPU measurements, physical device checks and Arabic school review.
 

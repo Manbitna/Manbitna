@@ -1,0 +1,1007 @@
+//! Server logging (feature 032, `specs/032-observability/contracts/log-fields.md`).
+//!
+//! An [`Entry`] can only hold what the contract allows: numbers, UUIDs, enum names and a route
+//! template. There is no free-text field and no way to format a message into one, so a log line
+//! cannot carry a name, an address, SQL or a body by construction. Error text enters only as an
+//! [`ErrorClass`]. The port is [`LogSink`]; the Worker writes to Workers Logs, the demo build keeps
+//! its own ring ([`crate::demo::log`]), and tests collect lines in a [`MemorySink`].
+//!
+//! Nothing here depends on the Workers runtime, so the field set is tested natively.
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Map, Value};
+use uuid::Uuid;
+
+pub mod decorators;
+
+/// A log level. `Debug` is off unless an environment turns it on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Level {
+    Debug,
+    Info,
+    Warn,
+    Error,
+}
+
+impl Level {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Level::Debug => "debug",
+            Level::Info => "info",
+            Level::Warn => "warn",
+            Level::Error => "error",
+        }
+    }
+
+    /// Reads the `LOG_LEVEL` setting; anything unknown is `info`.
+    pub fn parse(text: &str) -> Level {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "debug" => Level::Debug,
+            "warn" => Level::Warn,
+            "error" => Level::Error,
+            _ => Level::Info,
+        }
+    }
+}
+
+/// The kind of entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    Request,
+    Job,
+    Send,
+    DbWait,
+    Error,
+}
+
+impl Kind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Kind::Request => "request",
+            Kind::Job => "job",
+            Kind::Send => "send",
+            Kind::DbWait => "db_wait",
+            Kind::Error => "error",
+        }
+    }
+}
+
+/// How a request ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Ok,
+    Refused,
+    Invalid,
+    Failed,
+    TimedOut,
+}
+
+impl Outcome {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Outcome::Ok => "ok",
+            Outcome::Refused => "refused",
+            Outcome::Invalid => "invalid",
+            Outcome::Failed => "failed",
+            Outcome::TimedOut => "timed_out",
+        }
+    }
+
+    /// The class of a response: by status, with the refusal and invalid-input codes told apart.
+    pub fn of_status(status: u16, timed_out: bool) -> Outcome {
+        match status {
+            _ if timed_out => Outcome::TimedOut,
+            408 | 504 => Outcome::TimedOut,
+            401 | 403 | 404 | 423 | 429 => Outcome::Refused,
+            400 | 409 | 410 | 413 | 415 | 422 => Outcome::Invalid,
+            s if s >= 500 => Outcome::Failed,
+            _ => Outcome::Ok,
+        }
+    }
+}
+
+/// What kind of failure an `error`, `job` or `send` entry stands for. Never the failure's text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ErrorClass {
+    BindingMissing,
+    Database,
+    Timeout,
+    Transport,
+    ProviderRefused,
+    Quota,
+    Unreadable,
+    Internal,
+}
+
+impl ErrorClass {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            ErrorClass::BindingMissing => "binding_missing",
+            ErrorClass::Database => "database",
+            ErrorClass::Timeout => "timeout",
+            ErrorClass::Transport => "transport",
+            ErrorClass::ProviderRefused => "provider_refused",
+            ErrorClass::Quota => "quota",
+            ErrorClass::Unreadable => "unreadable",
+            ErrorClass::Internal => "internal",
+        }
+    }
+}
+
+/// How a background job step ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobOutcome {
+    Done,
+    Retry,
+    GaveUp,
+    Failed,
+}
+
+impl JobOutcome {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            JobOutcome::Done => "done",
+            JobOutcome::Retry => "retry",
+            JobOutcome::GaveUp => "gave_up",
+            JobOutcome::Failed => "failed",
+        }
+    }
+}
+
+/// How an outbound send ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SendOutcome {
+    Sent,
+    Retry,
+    Refused,
+    Failed,
+}
+
+impl SendOutcome {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            SendOutcome::Sent => "sent",
+            SendOutcome::Retry => "retry",
+            SendOutcome::Refused => "refused",
+            SendOutcome::Failed => "failed",
+        }
+    }
+}
+
+/// The channel of an outbound send.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Channel {
+    Email,
+    WebPush,
+    Fcm,
+    Apns,
+    /// The demo build's own destination (nothing leaves the product).
+    Demo,
+}
+
+impl Channel {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Channel::Email => "email",
+            Channel::WebPush => "web_push",
+            Channel::Fcm => "fcm",
+            Channel::Apns => "apns",
+            Channel::Demo => "demo",
+        }
+    }
+}
+
+/// The deployment, from the `ENVIRONMENT` setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Environment {
+    Production,
+    Staging,
+    Demo,
+    Dev,
+}
+
+impl Environment {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Environment::Production => "production",
+            Environment::Staging => "staging",
+            Environment::Demo => "demo",
+            Environment::Dev => "dev",
+        }
+    }
+
+    pub fn parse(text: &str) -> Environment {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "production" => Environment::Production,
+            "staging" => Environment::Staging,
+            "demo" => Environment::Demo,
+            _ => Environment::Dev,
+        }
+    }
+}
+
+/// A matched route template such as `/s/{slug}/{role}/suggestions/{id}`. It is built only from the
+/// router's own match, never from the raw path, so it holds no identifier.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RouteTemplate(String);
+
+impl RouteTemplate {
+    pub fn matched(template: &str) -> RouteTemplate {
+        RouteTemplate(template.to_owned())
+    }
+
+    pub fn unmatched() -> RouteTemplate {
+        RouteTemplate("unmatched".to_owned())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A refusal's reason, placed on the response by the code that refused. `check` is the policy
+/// action name when a policy decision refused; `reason` is a fixed word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Refusal {
+    pub check: Option<&'static str>,
+    pub reason: &'static str,
+}
+
+/// One log entry. Private fields: the only way in is a typed method.
+#[derive(Clone, Debug)]
+pub struct Entry {
+    level: Level,
+    kind: Kind,
+    fields: BTreeMap<&'static str, Value>,
+}
+
+impl Entry {
+    pub fn new(level: Level, kind: Kind) -> Entry {
+        Entry {
+            level,
+            kind,
+            fields: BTreeMap::new(),
+        }
+    }
+
+    pub fn request(request_id: Uuid) -> Entry {
+        Entry::new(Level::Info, Kind::Request).uuid("req", request_id)
+    }
+
+    pub fn job(job: &'static str) -> Entry {
+        Entry::new(Level::Info, Kind::Job).text("job", job)
+    }
+
+    pub fn send(channel: Channel) -> Entry {
+        Entry::new(Level::Info, Kind::Send).text("channel", channel.as_str())
+    }
+
+    pub fn error(class: ErrorClass) -> Entry {
+        Entry::new(Level::Error, Kind::Error).text("class", class.as_str())
+    }
+
+    pub fn level(mut self, level: Level) -> Entry {
+        self.level = level;
+        self
+    }
+
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    pub fn get_level(&self) -> Level {
+        self.level
+    }
+
+    fn uuid(mut self, key: &'static str, id: Uuid) -> Entry {
+        self.fields.insert(key, Value::String(id.to_string()));
+        self
+    }
+
+    // Only `&'static str` values: a static string cannot be built from request data.
+    fn text(mut self, key: &'static str, value: &'static str) -> Entry {
+        self.fields.insert(key, Value::String(value.to_owned()));
+        self
+    }
+
+    fn number(mut self, key: &'static str, value: u64) -> Entry {
+        self.fields.insert(key, Value::from(value));
+        self
+    }
+
+    pub fn req(self, id: Uuid) -> Entry {
+        self.uuid("req", id)
+    }
+
+    pub fn client_req(self, id: Uuid) -> Entry {
+        self.uuid("creq", id)
+    }
+
+    pub fn school(self, id: Uuid) -> Entry {
+        self.uuid("school", id)
+    }
+
+    pub fn maybe_school(self, id: Option<Uuid>) -> Entry {
+        match id {
+            Some(id) => self.school(id),
+            None => self,
+        }
+    }
+
+    pub fn surface_web(self, web: bool) -> Entry {
+        self.text("surface", if web { "web" } else { "api" })
+    }
+
+    pub fn method(self, method: &str) -> Entry {
+        // A method outside the standard set is logged as `OTHER`, so a crafted verb is not echoed.
+        let known = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+        let name = known
+            .iter()
+            .find(|m| m.eq_ignore_ascii_case(method))
+            .copied()
+            .unwrap_or("OTHER");
+        self.text("method", name)
+    }
+
+    pub fn route(mut self, route: &RouteTemplate) -> Entry {
+        self.fields
+            .insert("route", Value::String(route.as_str().to_owned()));
+        self
+    }
+
+    pub fn status(self, status: u16) -> Entry {
+        self.number("status", u64::from(status))
+    }
+
+    pub fn ms(self, ms: u64) -> Entry {
+        self.number("ms", ms)
+    }
+
+    pub fn db(self, statements: u32, wait_ms: u64) -> Entry {
+        self.number("db_q", u64::from(statements))
+            .number("db_ms", wait_ms)
+    }
+
+    pub fn subrequests(self, count: u32) -> Entry {
+        self.number("sub", u64::from(count))
+    }
+
+    pub fn outcome(self, outcome: Outcome) -> Entry {
+        self.text("outcome", outcome.as_str())
+    }
+
+    pub fn job_outcome(self, outcome: JobOutcome) -> Entry {
+        self.text("outcome", outcome.as_str())
+    }
+
+    pub fn send_outcome(self, outcome: SendOutcome) -> Entry {
+        self.text("outcome", outcome.as_str())
+    }
+
+    pub fn class(self, class: ErrorClass) -> Entry {
+        self.text("class", class.as_str())
+    }
+
+    pub fn attempt(self, attempt: u32) -> Entry {
+        self.number("attempt", u64::from(attempt))
+    }
+
+    /// A fixed name for the thing a failure or step concerns (`timetable_queue`, `services`, a phase).
+    pub fn what(self, name: &'static str) -> Entry {
+        self.text("what", name)
+    }
+
+    pub fn problem_code(self, code: &'static str) -> Entry {
+        self.text("code", code)
+    }
+
+    pub fn refusal(self, refusal: Refusal) -> Entry {
+        let entry = self.text("deny", refusal.reason);
+        match refusal.check {
+            Some(check) => entry.text("check", check),
+            None => entry,
+        }
+    }
+
+    /// A database operation outstanding at a deadline: a fixed operation name, its elapsed time and
+    /// the hexadecimal FNV-1a of its statement template (never the statement).
+    pub fn operation(self, name: &'static str, ms: u64, fingerprint: u64) -> Entry {
+        self.text("operation", name)
+            .number("operation_ms", ms)
+            .fingerprint(fingerprint)
+    }
+
+    fn fingerprint(mut self, fingerprint: u64) -> Entry {
+        self.fields
+            .insert("fingerprint", Value::String(format!("{fingerprint:016x}")));
+        self
+    }
+
+    /// `n`: how many identical entries this one stands for.
+    fn repeated(self, n: u32) -> Entry {
+        if n > 1 {
+            self.number("n", u64::from(n))
+        } else {
+            self
+        }
+    }
+
+    fn signature(&self) -> String {
+        let mut signature = format!("{}|{}", self.kind.as_str(), self.level.as_str());
+        for (key, value) in &self.fields {
+            if *key != "req" && *key != "creq" {
+                signature.push_str(&format!("|{key}={value}"));
+            }
+        }
+        signature
+    }
+
+    fn render(&self, common: &Common) -> String {
+        let mut map = Map::new();
+        map.insert("ev".into(), Value::from(self.kind.as_str()));
+        map.insert("lvl".into(), Value::from(self.level.as_str()));
+        map.insert("env".into(), Value::from(common.environment.as_str()));
+        map.insert("rev".into(), Value::from(common.revision.as_str()));
+        for (key, value) in &self.fields {
+            map.insert((*key).to_owned(), value.clone());
+        }
+        Value::Object(map).to_string()
+    }
+}
+
+/// The one summary line of a request (feature 032 FR-001), built from the response the router
+/// produced and the facts the handlers left. `response` is `None` when the Worker itself failed.
+/// The Worker adapter calls it; so do the native tests, against the real router.
+#[allow(clippy::too_many_arguments)]
+pub fn request_summary<B>(
+    id: Uuid,
+    facts: &RequestFacts,
+    db: (u32, u64),
+    subrequests: u32,
+    method: &str,
+    path: &str,
+    response: Option<&axum::http::Response<B>>,
+    elapsed_ms: u64,
+    timed_out: bool,
+) -> Entry {
+    request_summary_denied(id, facts, db, subrequests, method, path, response, elapsed_ms, timed_out, None)
+}
+
+/// [`request_summary`] plus the first policy deny the request recorded with [`decided`].
+#[allow(clippy::too_many_arguments)]
+pub fn request_summary_denied<B>(
+    id: Uuid,
+    facts: &RequestFacts,
+    db: (u32, u64),
+    subrequests: u32,
+    method: &str,
+    path: &str,
+    response: Option<&axum::http::Response<B>>,
+    elapsed_ms: u64,
+    timed_out: bool,
+    denied: Option<Refusal>,
+) -> Entry {
+    let entry = Entry::request(id)
+        .maybe_school(facts.school())
+        .surface_web(crate::http::Surface::of_path(path) == crate::http::Surface::Web)
+        .method(method)
+        .ms(elapsed_ms)
+        .db(db.0, db.1)
+        .subrequests(subrequests);
+    let entry = match facts.client_request() {
+        Some(client) => entry.client_req(client),
+        None => entry,
+    };
+    let Some(response) = response else {
+        return entry
+            .route(&RouteTemplate::unmatched())
+            .status(500)
+            .outcome(Outcome::Failed);
+    };
+    let status = response.status().as_u16();
+    let route = response
+        .extensions()
+        .get::<RouteTemplate>()
+        .cloned()
+        .unwrap_or_else(RouteTemplate::unmatched);
+    let mut entry = entry
+        .route(&route)
+        .status(status)
+        .outcome(Outcome::of_status(status, timed_out));
+    if let Some(code) = response.extensions().get::<crate::http::LoggedCode>() {
+        entry = entry.problem_code(code.0);
+    }
+    match response.extensions().get::<Refusal>() {
+        Some(refusal) => entry.refusal(*refusal),
+        None if matches!(status, 403 | 404) => match denied {
+            Some(refusal) => entry.refusal(refusal),
+            None => entry,
+        },
+        None => entry,
+    }
+}
+
+/// Where lines go. The Worker's sink calls the console; the demo's keeps a ring; tests collect.
+pub trait LogSink: Send + Sync {
+    fn write(&self, level: Level, line: &str);
+}
+
+struct Common {
+    environment: Environment,
+    revision: String,
+}
+
+/// The logger handlers and the Worker adapter use: a sink, a minimum level and the two fixed values
+/// every line carries.
+#[derive(Clone)]
+pub struct Logger {
+    sink: Arc<dyn LogSink>,
+    min: Level,
+    common: Arc<Common>,
+    clock: fn() -> u64,
+}
+
+impl Logger {
+    /// `revision` is kept only when it is a short hexadecimal commit; anything else becomes `unknown`.
+    pub fn new(
+        sink: Arc<dyn LogSink>,
+        min: Level,
+        environment: Environment,
+        revision: &str,
+    ) -> Logger {
+        let revision = revision.trim();
+        let valid = !revision.is_empty()
+            && revision.len() <= 40
+            && revision.bytes().all(|b| b.is_ascii_hexdigit());
+        Logger {
+            sink,
+            min,
+            clock: || 0,
+            common: Arc::new(Common {
+                environment,
+                revision: if valid {
+                    revision.to_ascii_lowercase()
+                } else {
+                    "unknown".to_owned()
+                },
+            }),
+        }
+    }
+
+    /// The clock handlers use to time their own work (the Worker has no `Instant`); zero until set.
+    pub fn with_clock(mut self, clock: fn() -> u64) -> Logger {
+        self.clock = clock;
+        self
+    }
+
+    pub fn now_ms(&self) -> u64 {
+        (self.clock)()
+    }
+
+    pub fn emit(&self, entry: &Entry) {
+        if entry.level >= self.min {
+            let line = entry.render(&self.common);
+            // A sink that panics must never change the response (FR-007).
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.sink.write(entry.level, &line)
+            }));
+        }
+    }
+
+    /// Writes collapsed entries, each with `n` when it stands for more than one.
+    pub fn emit_all(&self, collapse: Collapse) {
+        for entry in collapse.finish() {
+            self.emit(&entry);
+        }
+    }
+}
+
+/// Collects entries and merges the ones that are identical apart from their request ids.
+#[derive(Default)]
+pub struct Collapse {
+    order: Vec<String>,
+    seen: BTreeMap<String, (Entry, u32)>,
+}
+
+impl Collapse {
+    pub fn push(&mut self, entry: Entry) {
+        let signature = entry.signature();
+        match self.seen.get_mut(&signature) {
+            Some((_, n)) => *n += 1,
+            None => {
+                self.order.push(signature.clone());
+                self.seen.insert(signature, (entry, 1));
+            }
+        }
+    }
+
+    pub fn finish(mut self) -> Vec<Entry> {
+        self.order
+            .into_iter()
+            .filter_map(|signature| self.seen.remove(&signature))
+            .map(|(entry, n)| entry.repeated(n))
+            .collect()
+    }
+}
+
+/// Counters the Worker adapter fills during one request. Cloned handles share the same counts.
+#[derive(Clone, Debug, Default)]
+pub struct Counters(Arc<CounterCells>);
+
+#[derive(Debug, Default)]
+struct CounterCells {
+    statements: AtomicU32,
+    db_wait_ms: AtomicU64,
+    subrequests: AtomicU32,
+    denied: Mutex<Option<Refusal>>,
+}
+
+impl Counters {
+    pub fn statement(&self) {
+        self.0.statements.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn db_wait(&self, ms: u64) {
+        self.0.db_wait_ms.fetch_add(ms, Ordering::Relaxed);
+    }
+
+    pub fn subrequest(&self) {
+        self.0.subrequests.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn statements(&self) -> u32 {
+        self.0.statements.load(Ordering::Relaxed)
+    }
+
+    pub fn db_wait_ms(&self) -> u64 {
+        self.0.db_wait_ms.load(Ordering::Relaxed)
+    }
+
+    pub fn subrequests(&self) -> u32 {
+        self.0.subrequests.load(Ordering::Relaxed)
+    }
+
+    /// The first policy deny of the request, if any (see [`decided`]).
+    pub fn denied(&self) -> Option<Refusal> {
+        self.0.denied.lock().ok().and_then(|d| *d)
+    }
+
+    fn deny(&self, refusal: Refusal) {
+        if let Ok(mut slot) = self.0.denied.lock() {
+            slot.get_or_insert(refusal);
+        }
+    }
+}
+
+/// Passes a policy decision through and, when it denies, remembers the action and the reason for the
+/// request's summary line (FR-003). Best effort: the summary attaches it only to a 403 or 404 that no
+/// handler explained itself, and it is the first deny of the request.
+pub fn decided(action: domain::Action, decision: domain::Decision) -> domain::Decision {
+    if let domain::Decision::Deny(reason) = decision {
+        let name = intern(format!("{action:?}").split(['(', ' ', '{']).next().unwrap_or("unknown"));
+        let reason = match reason {
+            domain::DenyReason::OtherSchool => "other_school",
+            domain::DenyReason::RoleNotAllowed => "role_not_allowed",
+            domain::DenyReason::MissingGrant(_) => "missing_grant",
+            domain::DenyReason::NoRelationship => "no_relationship",
+            domain::DenyReason::NoSupportGrant => "no_support_grant",
+            domain::DenyReason::WrongResource => "wrong_resource",
+        };
+        CURRENT.with(|c| {
+            if let Some(counters) = c.borrow().as_ref() {
+                counters.deny(Refusal { check: Some(name), reason });
+            }
+        });
+    }
+    decision
+}
+
+/// A variant name as a `&'static str`. The set of policy actions is fixed, so the table stays small.
+fn intern(name: &str) -> &'static str {
+    thread_local! {
+        static NAMES: std::cell::RefCell<BTreeMap<String, &'static str>> = const { std::cell::RefCell::new(BTreeMap::new()) };
+    }
+    NAMES.with(|names| {
+        *names
+            .borrow_mut()
+            .entry(name.to_owned())
+            .or_insert_with(|| Box::leak(name.to_owned().into_boxed_str()))
+    })
+}
+
+thread_local! {
+    static CURRENT: std::cell::RefCell<Option<Counters>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs a future with `counters` as the current request's counters on every poll, so an adapter can
+/// call [`subrequest`] without being handed anything. A Workers isolate interleaves requests on one
+/// thread; setting the value during each poll keeps each request's count its own (the same device
+/// as the CSP nonce in `http`).
+pub struct WithCounters<F> {
+    counters: Counters,
+    inner: std::pin::Pin<Box<F>>,
+}
+
+impl<F> WithCounters<F> {
+    pub fn new(counters: Counters, inner: F) -> WithCounters<F> {
+        WithCounters {
+            counters,
+            inner: Box::pin(inner),
+        }
+    }
+}
+
+impl<F: std::future::Future> std::future::Future for WithCounters<F> {
+    type Output = F::Output;
+
+    fn poll(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<F::Output> {
+        let this = &mut *self;
+        let previous = CURRENT.with(|c| c.replace(Some(this.counters.clone())));
+        let out = this.inner.as_mut().poll(cx);
+        CURRENT.with(|c| *c.borrow_mut() = previous);
+        out
+    }
+}
+
+/// Counts one subrequest (outbound HTTP, queue send, Durable Object call) for the request being
+/// handled. Outside a request it does nothing.
+pub fn subrequest() {
+    CURRENT.with(|c| {
+        if let Some(counters) = c.borrow().as_ref() {
+            counters.subrequest();
+        }
+    });
+}
+
+/// What the request's code tells the Worker about itself: the school (from the request context
+/// only) and the client's request id. Shared with the adapter through a request extension.
+#[derive(Clone, Debug, Default)]
+pub struct RequestFacts(Arc<Mutex<Facts>>);
+
+#[derive(Debug, Default)]
+struct Facts {
+    school: Option<Uuid>,
+    client_request: Option<Uuid>,
+}
+
+impl RequestFacts {
+    pub fn set_school(&self, school: Uuid) {
+        if let Ok(mut facts) = self.0.lock() {
+            facts.school = Some(school);
+        }
+    }
+
+    pub fn set_client_request(&self, id: Uuid) {
+        if let Ok(mut facts) = self.0.lock() {
+            facts.client_request = Some(id);
+        }
+    }
+
+    pub fn school(&self) -> Option<Uuid> {
+        self.0.lock().ok().and_then(|facts| facts.school)
+    }
+
+    pub fn client_request(&self) -> Option<Uuid> {
+        self.0.lock().ok().and_then(|facts| facts.client_request)
+    }
+}
+
+/// Collects every line in memory. For tests and for the demo ring.
+#[derive(Clone, Default)]
+pub struct MemorySink {
+    lines: Arc<Mutex<Vec<String>>>,
+    limit: Option<usize>,
+}
+
+impl MemorySink {
+    pub fn new() -> MemorySink {
+        MemorySink::default()
+    }
+
+    /// A ring that keeps only the latest `limit` lines.
+    pub fn ring(limit: usize) -> MemorySink {
+        MemorySink {
+            lines: Arc::default(),
+            limit: Some(limit),
+        }
+    }
+
+    pub fn lines(&self) -> Vec<String> {
+        self.lines
+            .lock()
+            .map(|lines| lines.clone())
+            .unwrap_or_default()
+    }
+}
+
+impl LogSink for MemorySink {
+    fn write(&self, _level: Level, line: &str) {
+        if let Ok(mut lines) = self.lines.lock() {
+            lines.push(line.to_owned());
+            if let Some(limit) = self.limit
+                && lines.len() > limit
+            {
+                lines.remove(0);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn logger(min: Level) -> (Logger, MemorySink) {
+        let sink = MemorySink::new();
+        (
+            Logger::new(Arc::new(sink.clone()), min, Environment::Staging, "ABCDEF1"),
+            sink,
+        )
+    }
+
+    fn parse(line: &str) -> Map<String, Value> {
+        serde_json::from_str::<Value>(line)
+            .unwrap()
+            .as_object()
+            .unwrap()
+            .clone()
+    }
+
+    #[test]
+    fn a_request_entry_has_exactly_the_contract_keys() {
+        let (log, sink) = logger(Level::Info);
+        let req = Uuid::from_u128(7);
+        let route = RouteTemplate::matched("/s/{slug}/{role}/suggestions/{id}");
+        log.emit(
+            &Entry::request(req)
+                .client_req(Uuid::from_u128(8))
+                .school(Uuid::from_u128(9))
+                .surface_web(true)
+                .method("get")
+                .route(&route)
+                .status(403)
+                .ms(12)
+                .db(4, 3)
+                .subrequests(1)
+                .outcome(Outcome::Refused)
+                .problem_code("forbidden")
+                .refusal(Refusal {
+                    check: Some("ViewChild"),
+                    reason: "no_relationship",
+                }),
+        );
+        let line = parse(&sink.lines()[0]);
+        let mut keys: Vec<&str> = line.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "check", "code", "creq", "db_ms", "db_q", "deny", "env", "ev", "lvl", "method",
+                "ms", "outcome", "req", "rev", "route", "school", "status", "sub", "surface"
+            ]
+        );
+        assert_eq!(line["method"], "GET");
+        assert_eq!(line["rev"], "abcdef1");
+        assert_eq!(line["env"], "staging");
+    }
+
+    #[test]
+    fn a_crafted_method_and_revision_are_not_echoed() {
+        let (log, sink) = {
+            let sink = MemorySink::new();
+            (
+                Logger::new(
+                    Arc::new(sink.clone()),
+                    Level::Info,
+                    Environment::Dev,
+                    "not a commit; secret",
+                ),
+                sink,
+            )
+        };
+        log.emit(&Entry::request(Uuid::nil()).method("PRIVATE-NAME"));
+        let line = parse(&sink.lines()[0]);
+        assert_eq!(line["method"], "OTHER");
+        assert_eq!(line["rev"], "unknown");
+    }
+
+    #[test]
+    fn debug_is_dropped_at_info_and_kept_at_debug() {
+        let (log, sink) = logger(Level::Info);
+        log.emit(&Entry::job("x").level(Level::Debug));
+        assert!(sink.lines().is_empty());
+        let (log, sink) = logger(Level::Debug);
+        log.emit(&Entry::job("x").level(Level::Debug));
+        assert_eq!(sink.lines().len(), 1);
+    }
+
+    #[test]
+    fn identical_entries_collapse_into_one_with_a_count() {
+        let (log, sink) = logger(Level::Info);
+        let mut collapse = Collapse::default();
+        for n in 0..3 {
+            collapse.push(Entry::error(ErrorClass::Database).req(Uuid::from_u128(n)));
+        }
+        collapse.push(Entry::error(ErrorClass::Timeout));
+        log.emit_all(collapse);
+        let lines = sink.lines();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(parse(&lines[0])["n"], 3);
+        assert!(!parse(&lines[1]).contains_key("n"));
+    }
+
+    #[test]
+    fn outcome_classes_follow_the_status() {
+        assert_eq!(Outcome::of_status(200, false), Outcome::Ok);
+        assert_eq!(Outcome::of_status(303, false), Outcome::Ok);
+        assert_eq!(Outcome::of_status(403, false), Outcome::Refused);
+        assert_eq!(Outcome::of_status(404, false), Outcome::Refused);
+        assert_eq!(Outcome::of_status(422, false), Outcome::Invalid);
+        assert_eq!(Outcome::of_status(500, false), Outcome::Failed);
+        assert_eq!(Outcome::of_status(200, true), Outcome::TimedOut);
+    }
+
+    #[test]
+    fn a_ring_keeps_only_the_latest_lines() {
+        let sink = MemorySink::ring(2);
+        for n in 0..4 {
+            sink.write(Level::Info, &n.to_string());
+        }
+        assert_eq!(sink.lines(), ["2", "3"]);
+    }
+
+    #[tokio::test]
+    async fn subrequests_count_for_the_request_that_made_them() {
+        let (one, two) = (Counters::default(), Counters::default());
+        let a = WithCounters::new(one.clone(), async {
+            subrequest();
+            tokio::task::yield_now().await;
+            subrequest();
+        });
+        let b = WithCounters::new(two.clone(), async {
+            subrequest();
+        });
+        tokio::join!(a, b);
+        subrequest(); // outside any request: ignored
+        assert_eq!((one.subrequests(), two.subrequests()), (2, 1));
+    }
+
+    #[tokio::test]
+    async fn the_first_policy_deny_of_a_request_is_remembered_with_its_action() {
+        let counters = Counters::default();
+        WithCounters::new(counters.clone(), async {
+            let allowed = decided(domain::Action::ViewInbox, domain::Decision::Allow);
+            assert_eq!(allowed, domain::Decision::Allow);
+            decided(domain::Action::ViewInbox, domain::Decision::Deny(domain::DenyReason::RoleNotAllowed));
+            decided(domain::Action::ViewRoster, domain::Decision::Deny(domain::DenyReason::OtherSchool));
+        })
+        .await;
+        let denied = counters.denied().expect("a deny");
+        assert_eq!((denied.check, denied.reason), (Some("ViewInbox"), "role_not_allowed"));
+        assert!(Counters::default().denied().is_none());
+    }
+
+    #[test]
+    fn counters_share_across_clones() {
+        let counters = Counters::default();
+        let clone = counters.clone();
+        clone.statement();
+        clone.statement();
+        clone.subrequest();
+        clone.db_wait(5);
+        assert_eq!(
+            (
+                counters.statements(),
+                counters.subrequests(),
+                counters.db_wait_ms()
+            ),
+            (2, 1, 5)
+        );
+    }
+}

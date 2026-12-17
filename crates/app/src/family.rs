@@ -35,7 +35,7 @@ pub async fn allows(req: &Request<'_>, action: Action, student_id: Uuid, today: 
     let provider = Relationships::new(&req.tx);
     let actor = domain::Actor::Member(member(&req.actor));
     let resource = Resource::Student { school_id: req.actor.school_id, student_id };
-    domain::can_with(&actor, action, &resource, &provider, today).await == Decision::Allow
+    crate::obs::decided(action, domain::can_with(&actor, action, &resource, &provider, today).await) == Decision::Allow
 }
 
 /// The children linked to the guardian today, in the order of the links. Empty for any other role.
@@ -101,7 +101,7 @@ pub async fn load_child(req: &Request<'_>, student_id: Uuid) -> db::Result<Resul
     };
     let actor = domain::Actor::Member(member(&req.actor));
     let resource = Resource::Student { school_id: req.actor.school_id, student_id };
-    if domain::can_with(&actor, Action::ViewChild, &resource, &snapshot, today).await != Decision::Allow {
+    if crate::obs::decided(Action::ViewChild, domain::can_with(&actor, Action::ViewChild, &resource, &snapshot, today).await) != Decision::Allow {
         return Ok(Err(Refusal::Forbidden));
     }
     Ok(Ok(Child {

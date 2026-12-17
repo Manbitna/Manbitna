@@ -8,6 +8,7 @@ struct ManbitnaApp: App {
     @State private var inbox: InboxCoordinator
 
     init() {
+        TelemetryHub.start() // 032: crash reports only when this build has a DSN and is not the demo
         let model = AppModel()
         // 017 US1: background task, path monitoring, sign-out question, account lifecycle hooks.
         model.offline.install()

@@ -180,6 +180,7 @@ private struct ShellContent: View {
             logo = await SchoolLogoLoader.load(path: logoPath)
         }
         // The Messages tab refreshes whenever the page changes, as on Android.
+        .onChange(of: navigation.current.route.page, initial: true) { _, page in TelemetryHub.current.screen(page.rawValue) }
         .task(id: navigation.current.route.page) { await loadUnread() }
         .task(id: navigation.current.route.page) { await SuggestionAccessCheck.verify(app: app) }
         .task(id: navigation.current.route.page) { await loadScanAccess() }

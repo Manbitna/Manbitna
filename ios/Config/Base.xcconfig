@@ -19,3 +19,6 @@ CODE_SIGN_STYLE = Automatic
 // Real push and associated domains need the Apple team (infra/README.md, "Apple developer account").
 CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*] = Manbitna/Manbitna.entitlements
 MANBITNA_BUNDLE_ID = com.manbitna.app
+// 032 R15: crash reports go nowhere while this is empty. Only the release job or the git-ignored
+// Local.xcconfig sets it. Write `//` as `/$()/` (xcconfig reads `//` as a comment), e.g. https:/$()/key@host/1.
+MANBITNA_SENTRY_DSN =

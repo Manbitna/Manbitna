@@ -8,4 +8,5 @@ plugins {
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.openapi.generator) apply false
     alias(libs.plugins.paparazzi) apply false
+    alias(libs.plugins.sentry.android.gradle) apply false
 }

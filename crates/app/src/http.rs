@@ -264,7 +264,11 @@ pub fn accept_language(header: Option<&str>) -> Lang {
     let mut best: Option<(f32, Lang)> = None;
     for part in header.unwrap_or_default().split(',') {
         let mut pieces = part.trim().split(';');
-        let tag = pieces.next().unwrap_or_default().trim().to_ascii_lowercase();
+        let tag = pieces
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
         let primary = tag.split('-').next().unwrap_or_default();
         let weight = pieces
             .find_map(|p| p.trim().strip_prefix("q="))
@@ -320,14 +324,16 @@ impl Surface {
         let role_path = if let Some(legacy) = path.strip_prefix("/s/") {
             legacy.split_once('/').map(|(_, role_path)| role_path)
         } else {
-            path.strip_prefix('/').filter(|_| crate::school_host::is_role_path(path))
+            path.strip_prefix('/')
+                .filter(|_| crate::school_host::is_role_path(path))
         };
         if let Some(path) = role_path {
             let mut segments = path.split('/');
             if segments.nth(1) == Some("sessions") && segments.nth(1) == Some("register") {
                 let action = segments.next();
                 if segments.next().is_none()
-                    && (action == Some("sync") || (action == Some("corrections") && is_json_request(headers)))
+                    && (action == Some("sync")
+                        || (action == Some("corrections") && is_json_request(headers)))
                 {
                     return Surface::Api;
                 }
@@ -490,7 +496,9 @@ impl ProblemCode {
 
     /// The ledger refusal of a `db::tuition` problem code, if it is one of 006's.
     pub fn of_tuition(code: &str) -> Option<ProblemCode> {
-        ProblemCode::FEATURE_006.into_iter().find(|c| c.as_str() == code)
+        ProblemCode::FEATURE_006
+            .into_iter()
+            .find(|c| c.as_str() == code)
     }
 
     /// The `code` of the JSON body.
@@ -586,7 +594,9 @@ impl ProblemCode {
             ProblemCode::NotFound => StatusCode::NOT_FOUND,
             ProblemCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             ProblemCode::RequestTimeout => StatusCode::GATEWAY_TIMEOUT,
-            ProblemCode::DatabaseUnavailable | ProblemCode::ProfilePhotoUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+            ProblemCode::DatabaseUnavailable | ProblemCode::ProfilePhotoUnavailable => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
             ProblemCode::EffectiveDateInPast => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::SlotClash => StatusCode::CONFLICT,
             ProblemCode::TeacherNotAssigned => StatusCode::CONFLICT,
@@ -625,7 +635,9 @@ impl ProblemCode {
             ProblemCode::OverrideReasonRequired => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::GuardianLinkEnded => StatusCode::CONFLICT,
             ProblemCode::OutcomeAlreadyRecorded => StatusCode::CONFLICT,
-            ProblemCode::InboxRevisionConflict | ProblemCode::InboxAudienceChanged | ProblemCode::InboxKeyReused
+            ProblemCode::InboxRevisionConflict
+            | ProblemCode::InboxAudienceChanged
+            | ProblemCode::InboxKeyReused
             | ProblemCode::InboxAcknowledgementUnavailable => StatusCode::CONFLICT,
             ProblemCode::AmountInvalid => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::AllocationExceedsPayment => StatusCode::UNPROCESSABLE_ENTITY,
@@ -702,7 +714,9 @@ impl ProblemCode {
             ProblemCode::InboxRevisionConflict => "problem-inbox-revision",
             ProblemCode::InboxAudienceChanged => "problem-inbox-audience",
             ProblemCode::InboxKeyReused => "problem-inbox-key-reused",
-            ProblemCode::InboxAcknowledgementUnavailable => "problem-inbox-acknowledgement-unavailable",
+            ProblemCode::InboxAcknowledgementUnavailable => {
+                "problem-inbox-acknowledgement-unavailable"
+            }
             ProblemCode::AmountInvalid => "problem-amount-invalid",
             ProblemCode::AllocationExceedsPayment => "problem-allocation-exceeds-payment",
             ProblemCode::AllocationExceedsOutstanding => "problem-allocation-exceeds-outstanding",
@@ -721,20 +735,31 @@ impl ProblemCode {
     fn page_keys(self) -> (&'static str, &'static str) {
         match self {
             ProblemCode::NotFound => ("not-found-title", "not-found-body"),
-            ProblemCode::Forbidden | ProblemCode::MembershipEnded | ProblemCode::SchoolSuspended => {
-                ("forbidden-title", "forbidden-body")
-            }
+            ProblemCode::Forbidden
+            | ProblemCode::MembershipEnded
+            | ProblemCode::SchoolSuspended => ("forbidden-title", "forbidden-body"),
             ProblemCode::InvitationUnavailable => ("invitation-gone-title", "invitation-gone-body"),
             ProblemCode::RateLimited => ("rate-limited-title", "rate-limited-body"),
             ProblemCode::Internal => ("server-error-title", "server-error-body"),
             ProblemCode::RequestTimeout => ("request-timeout-title", "request-timeout-read"),
-            ProblemCode::DatabaseUnavailable => ("database-unavailable-title", "request-timeout-read"),
-            ProblemCode::ProfilePhotoUnavailable => ("server-error-title", "profile-photo-unavailable"),
+            ProblemCode::DatabaseUnavailable => {
+                ("database-unavailable-title", "request-timeout-read")
+            }
+            ProblemCode::ProfilePhotoUnavailable => {
+                ("server-error-title", "profile-photo-unavailable")
+            }
             // A refusal of the timetable: its own title over a shared hint, never the generic error.
-            code if ProblemCode::FEATURE_003.contains(&code) || ProblemCode::FEATURE_004.contains(&code)
+            code if ProblemCode::FEATURE_003.contains(&code)
+                || ProblemCode::FEATURE_004.contains(&code)
                 || ProblemCode::FEATURE_006.contains(&code)
-                || matches!(code, ProblemCode::InboxRevisionConflict | ProblemCode::InboxAudienceChanged
-                    | ProblemCode::InboxKeyReused | ProblemCode::InboxAcknowledgementUnavailable) => {
+                || matches!(
+                    code,
+                    ProblemCode::InboxRevisionConflict
+                        | ProblemCode::InboxAudienceChanged
+                        | ProblemCode::InboxKeyReused
+                        | ProblemCode::InboxAcknowledgementUnavailable
+                ) =>
+            {
                 (code.title_key(), "problem-page-body")
             }
             _ => ("server-error-title", "server-error-body"),
@@ -746,6 +771,10 @@ impl ProblemCode {
 /// into HTTP bodies or headers).
 #[derive(Clone, Debug)]
 pub struct InternalCause(pub String);
+
+/// The machine code of a problem response, for the request's summary line (feature 032).
+#[derive(Clone, Copy, Debug)]
+pub struct LoggedCode(pub &'static str);
 
 /// An error answered as problem details (API) or an Arabic page (web).
 #[derive(Clone, Debug)]
@@ -772,6 +801,8 @@ pub struct Problem {
     pub details: serde_json::Map<String, serde_json::Value>,
     internal_cause: Option<String>,
     page_body_key: Option<&'static str>,
+    /// Why a refusal happened, for the log only (feature 032). Never in the response.
+    refusal: Option<crate::obs::Refusal>,
 }
 
 impl Problem {
@@ -789,7 +820,26 @@ impl Problem {
             details: serde_json::Map::new(),
             internal_cause: None,
             page_body_key: None,
+            refusal: None,
         }
+    }
+
+    /// Records the reason of a refusal for the log: a fixed word, no data.
+    pub fn refused(mut self, reason: &'static str) -> Problem {
+        self.refusal = Some(crate::obs::Refusal {
+            check: None,
+            reason,
+        });
+        self
+    }
+
+    /// Records a policy refusal for the log: the action that was checked and why it said no.
+    pub fn refused_by(mut self, check: &'static str, reason: &'static str) -> Problem {
+        self.refusal = Some(crate::obs::Refusal {
+            check: Some(check),
+            reason,
+        });
+        self
     }
 
     /// Attaches a server-side cause for logging. Never exposed in the HTTP response body or headers.
@@ -805,15 +855,20 @@ impl Problem {
 
     /// For the answers built from request headers alone.
     pub fn for_request(code: ProblemCode, path: &str, headers: &axum::http::HeaderMap) -> Problem {
-        Problem::new(code, Surface::for_problem(path, headers), translator_for(headers))
+        Problem::new(
+            code,
+            Surface::for_problem(path, headers),
+            translator_for(headers),
+        )
     }
 
     /// The localised title.
     pub fn title(&self) -> String {
         match (self.code, &self.size) {
-            (ProblemCode::FileTooLarge, Some(size)) => self
-                .translator
-                .t_args(self.code.title_key(), &Args::new().str("size", size.clone())),
+            (ProblemCode::FileTooLarge, Some(size)) => self.translator.t_args(
+                self.code.title_key(),
+                &Args::new().str("size", size.clone()),
+            ),
             _ => self.translator.t(self.code.title_key()),
         }
     }
@@ -876,8 +931,10 @@ impl IntoResponse for Problem {
         if self.surface == Surface::Web && self.code == ProblemCode::Unauthenticated {
             return (
                 StatusCode::SEE_OTHER,
-                [(header::LOCATION, HeaderValue::from_static("/sign-in")),
-                 (header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
+                [
+                    (header::LOCATION, HeaderValue::from_static("/sign-in")),
+                    (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+                ],
             )
                 .into_response();
         }
@@ -892,7 +949,9 @@ impl IntoResponse for Problem {
             }
             Surface::Web => self.page().unwrap_or_else(|_| status.into_response()),
         };
-        response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        response
+            .headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
         if let Some(seconds) = self.retry_after
             && let Ok(v) = HeaderValue::from_str(&seconds.to_string())
         {
@@ -901,12 +960,22 @@ impl IntoResponse for Problem {
         if let Some(cause) = self.internal_cause {
             response.extensions_mut().insert(InternalCause(cause));
         }
+        // For the request's summary line (032): the code's name and the refusal's reason.
+        response
+            .extensions_mut()
+            .insert(LoggedCode(self.code.as_str()));
+        if let Some(refusal) = self.refusal {
+            response.extensions_mut().insert(refusal);
+        }
         response
     }
 }
 
 fn status_is_forbidden(code: ProblemCode) -> bool {
-    matches!(code, ProblemCode::Forbidden | ProblemCode::MembershipEnded | ProblemCode::SchoolSuspended)
+    matches!(
+        code,
+        ProblemCode::Forbidden | ProblemCode::MembershipEnded | ProblemCode::SchoolSuspended
+    )
 }
 
 impl Problem {
@@ -934,7 +1003,11 @@ impl Problem {
             body: tr.t(body_key),
             home_label: tr.t("action-return-home"),
             reference_label: tr.t("request-reference"),
-            reference: self.details.get("request_id").and_then(serde_json::Value::as_str).map(str::to_owned),
+            reference: self
+                .details
+                .get("request_id")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
         };
         let html = page.render()?;
         Ok((self.code.status(), axum::response::Html(html)).into_response())
@@ -957,10 +1030,7 @@ fn is_unsafe(method: &Method) -> bool {
 /// a browser that can be tricked into sending it, but the contract refuses it too: only
 /// `/api/` (bearer tokens, no ambient credentials) is exempt.
 pub fn is_same_origin(headers: &axum::http::HeaderMap) -> bool {
-    if let Some(site) = headers
-        .get("sec-fetch-site")
-        .and_then(|v| v.to_str().ok())
-    {
+    if let Some(site) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) {
         return matches!(site, "same-origin" | "none");
     }
     let origin = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
@@ -985,9 +1055,23 @@ pub fn content_security_policy(nonce: &str) -> String {
 
 /// The outermost layer: request id, nonce, same-origin check, security headers.
 pub async fn secure(State(config): State<Config>, mut request: Request, next: Next) -> Response {
-    let request_id = request.extensions().get::<RequestId>().map_or_else(|| uuid_v7((config.now_ms)()), |id| id.0);
+    let request_id = request
+        .extensions()
+        .get::<RequestId>()
+        .map_or_else(|| uuid_v7((config.now_ms)()), |id| id.0);
     let nonce = fresh_nonce();
     request.extensions_mut().insert(RequestId(request_id));
+    // What this request tells the log (032). The Worker adapter puts its own handle there first, so it
+    // can read what the handlers wrote; anywhere else a fresh one is harmless.
+    let facts = request
+        .extensions()
+        .get::<crate::obs::RequestFacts>()
+        .cloned()
+        .unwrap_or_default();
+    if let Some(client) = client_request_id(request.headers()) {
+        facts.set_client_request(client);
+    }
+    request.extensions_mut().insert(facts);
 
     let path = request.uri().path().to_string();
     let refused = is_unsafe(request.method())
@@ -998,7 +1082,9 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
         Box::pin(WithNonce {
             nonce: nonce.clone(),
             inner: Box::pin(async move {
-                Problem::for_request(ProblemCode::Forbidden, &path, &headers).into_response()
+                Problem::for_request(ProblemCode::Forbidden, &path, &headers)
+                    .refused("cross_origin")
+                    .into_response()
             }),
         })
     } else {
@@ -1012,17 +1098,63 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
     response
 }
 
+/// The longest value `X-Client-Request-ID` may have: a UUID in its canonical form.
+const CLIENT_REQUEST_ID_LEN: usize = 36;
+
+/// The apps' per-call ID (feature 032, `contracts/correlation.md`). Only a well-formed UUID counts;
+/// anything else is ignored. It is logged beside the server's own ID and never replaces it.
+pub fn client_request_id(headers: &axum::http::HeaderMap) -> Option<Uuid> {
+    let value = headers.get("x-client-request-id")?.to_str().ok()?;
+    if value.len() != CLIENT_REQUEST_ID_LEN {
+        return None;
+    }
+    Uuid::parse_str(value).ok()
+}
+
+/// Copies the router's matched route template onto the response, so the Worker's summary line names
+/// the route and never the path with its identifiers (032 R3). A request no route matched gets
+/// `unmatched`.
+pub async fn route_template(request: Request, next: Next) -> Response {
+    let template = request
+        .extensions()
+        .get::<axum::extract::MatchedPath>()
+        .map_or_else(crate::obs::RouteTemplate::unmatched, |m| {
+            crate::obs::RouteTemplate::matched(m.as_str())
+        });
+    let mut response = next.run(request).await;
+    response.extensions_mut().insert(template);
+    response
+}
+
 /// Renders a deadline or transport failure without accessing the database again.
-pub async fn interrupted_response(code: ProblemCode, request_id: RequestId, method: &Method, path: &str, headers: &axum::http::HeaderMap) -> Response {
+pub async fn interrupted_response(
+    code: ProblemCode,
+    request_id: RequestId,
+    method: &Method,
+    path: &str,
+    headers: &axum::http::HeaderMap,
+) -> Response {
     let nonce = fresh_nonce();
     let mut problem = Problem::for_request(code, path, headers);
-    let detail = if is_unsafe(method) { "request-timeout-write" } else { "request-timeout-read" };
+    let detail = if is_unsafe(method) {
+        "request-timeout-write"
+    } else {
+        "request-timeout-read"
+    };
     problem = problem.with_page_body(detail);
-    problem.details.insert("detail".into(), problem.translator.t(detail).into());
-    problem.details.insert("request_id".into(), request_id.0.to_string().into());
-    let toast = headers.contains_key("hx-request").then(|| crate::web::office::timetable::toast(
-        &format!("{}. {}", problem.title(), problem.translator.t(detail))
-    ));
+    problem
+        .details
+        .insert("detail".into(), problem.translator.t(detail).into());
+    problem
+        .details
+        .insert("request_id".into(), request_id.0.to_string().into());
+    let toast = headers.contains_key("hx-request").then(|| {
+        crate::web::office::timetable::toast(&format!(
+            "{}. {}",
+            problem.title(),
+            problem.translator.t(detail)
+        ))
+    });
     let mut response = WithNonce {
         nonce: nonce.clone(),
         inner: Box::pin(async move { problem.into_response() }),
@@ -1039,15 +1171,27 @@ fn secure_headers(response: &mut Response, request_id: Uuid, nonce: &str) {
     let headers = response.headers_mut();
     // A handler that serves untrusted bytes (a school's logo) sets a stricter policy of its own.
     if !headers.contains_key(header::CONTENT_SECURITY_POLICY) {
-        set(headers, header::CONTENT_SECURITY_POLICY, &content_security_policy(nonce));
+        set(
+            headers,
+            header::CONTENT_SECURITY_POLICY,
+            &content_security_policy(nonce),
+        );
     }
     set(headers, header::REFERRER_POLICY, "same-origin");
     set(headers, header::X_FRAME_OPTIONS, "DENY");
     set(headers, header::X_CONTENT_TYPE_OPTIONS, "nosniff");
-    set(headers, HeaderName::from_static("x-request-id"), &request_id.to_string());
+    set(
+        headers,
+        HeaderName::from_static("x-request-id"),
+        &request_id.to_string(),
+    );
     // A demo build is never indexed (feature 010 FR-015).
     #[cfg(feature = "demo")]
-    set(headers, HeaderName::from_static("x-robots-tag"), "noindex, nofollow");
+    set(
+        headers,
+        HeaderName::from_static("x-robots-tag"),
+        "noindex, nofollow",
+    );
 }
 
 fn set(headers: &mut axum::http::HeaderMap, name: HeaderName, value: &str) {
@@ -1067,7 +1211,10 @@ mod tests {
     fn headers(pairs: &[(&str, &str)]) -> HeaderMap {
         let mut h = HeaderMap::new();
         for (k, v) in pairs {
-            h.insert(HeaderName::try_from(*k).unwrap(), HeaderValue::from_str(v).unwrap());
+            h.insert(
+                HeaderName::try_from(*k).unwrap(),
+                HeaderValue::from_str(v).unwrap(),
+            );
         }
         h
     }
@@ -1084,10 +1231,19 @@ mod tests {
 
     #[test]
     fn same_origin_rules() {
-        assert!(is_same_origin(&headers(&[("sec-fetch-site", "same-origin")])));
+        assert!(is_same_origin(&headers(&[(
+            "sec-fetch-site",
+            "same-origin"
+        )])));
         assert!(is_same_origin(&headers(&[("sec-fetch-site", "none")])));
-        assert!(!is_same_origin(&headers(&[("sec-fetch-site", "cross-site")])));
-        assert!(!is_same_origin(&headers(&[("sec-fetch-site", "same-site")])));
+        assert!(!is_same_origin(&headers(&[(
+            "sec-fetch-site",
+            "cross-site"
+        )])));
+        assert!(!is_same_origin(&headers(&[(
+            "sec-fetch-site",
+            "same-site"
+        )])));
         // Sec-Fetch-Site wins over Origin.
         assert!(!is_same_origin(&headers(&[
             ("sec-fetch-site", "cross-site"),
@@ -1102,7 +1258,10 @@ mod tests {
             ("origin", "https://evil.example"),
             ("host", "manbitna.com"),
         ])));
-        assert!(!is_same_origin(&headers(&[("origin", "null"), ("host", "manbitna.com")])));
+        assert!(!is_same_origin(&headers(&[
+            ("origin", "null"),
+            ("host", "manbitna.com")
+        ])));
         assert!(!is_same_origin(&headers(&[])));
     }
 
@@ -1140,28 +1299,70 @@ mod tests {
         let fr = Translator::new(Lang::Fr, DigitSystem::Latn);
         let p = Problem::new(ProblemCode::Forbidden, Surface::Api, fr);
         assert_eq!(p.title(), fr.t("problem-forbidden"));
-        assert_ne!(p.title(), "problem-forbidden", "the catalog has the message");
+        assert_ne!(
+            p.title(),
+            "problem-forbidden",
+            "the catalog has the message"
+        );
     }
 
     #[tokio::test]
     async fn interrupted_responses_keep_the_support_reference_and_explain_uncertain_writes() {
         let id = RequestId(uuid_v7(1));
         let request_headers = headers(&[("accept-language", "en"), ("hx-request", "true")]);
-        let response = interrupted_response(ProblemCode::RequestTimeout, id, &Method::POST, "/api/v1/example", &request_headers).await;
+        let response = interrupted_response(
+            ProblemCode::RequestTimeout,
+            id,
+            &Method::POST,
+            "/api/v1/example",
+            &request_headers,
+        )
+        .await;
         assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
-        assert_eq!(response.headers()["x-request-id"].to_str().unwrap(), id.0.to_string());
-        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/problem+json");
-        assert!(response.headers()["hx-trigger"].to_str().unwrap().contains("Check whether the change was saved"));
-        let body = axum::body::to_bytes(response.into_body(), 4096).await.unwrap();
+        assert_eq!(
+            response.headers()["x-request-id"].to_str().unwrap(),
+            id.0.to_string()
+        );
+        assert_eq!(
+            response.headers()[header::CONTENT_TYPE],
+            "application/problem+json"
+        );
+        assert!(
+            response.headers()["hx-trigger"]
+                .to_str()
+                .unwrap()
+                .contains("Check whether the change was saved")
+        );
+        let body = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
         let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(body["code"], "request_timeout");
         assert_eq!(body["request_id"], id.0.to_string());
-        assert!(body["detail"].as_str().unwrap().contains("Check whether the change was saved"));
+        assert!(
+            body["detail"]
+                .as_str()
+                .unwrap()
+                .contains("Check whether the change was saved")
+        );
 
-        let response = interrupted_response(ProblemCode::DatabaseUnavailable, id, &Method::GET, "/director/office/timetables", &request_headers).await;
+        let response = interrupted_response(
+            ProblemCode::DatabaseUnavailable,
+            id,
+            &Method::GET,
+            "/director/office/timetables",
+            &request_headers,
+        )
+        .await;
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-        assert!(response.headers().contains_key(header::CONTENT_SECURITY_POLICY));
-        let body = axum::body::to_bytes(response.into_body(), 256 * 1024).await.unwrap();
+        assert!(
+            response
+                .headers()
+                .contains_key(header::CONTENT_SECURITY_POLICY)
+        );
+        let body = axum::body::to_bytes(response.into_body(), 256 * 1024)
+            .await
+            .unwrap();
         let html = std::str::from_utf8(&body).unwrap();
         assert!(html.contains(&id.0.to_string()));
         assert!(html.contains("Try again in a moment."));
@@ -1204,17 +1405,29 @@ mod tests {
     fn the_003_codes_have_stable_names_statuses_and_extras() {
         let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
         let expected = [
-            (ProblemCode::EffectiveDateInPast, "effective_date_in_past", 422),
+            (
+                ProblemCode::EffectiveDateInPast,
+                "effective_date_in_past",
+                422,
+            ),
             (ProblemCode::SlotClash, "slot_clash", 409),
             (ProblemCode::TeacherNotAssigned, "teacher_not_assigned", 409),
-            (ProblemCode::OutsideTeachingDays, "outside_teaching_days", 409),
+            (
+                ProblemCode::OutsideTeachingDays,
+                "outside_teaching_days",
+                409,
+            ),
             (ProblemCode::StaleRevision, "stale_revision", 409),
             (ProblemCode::TimetableStale, "timetable_stale", 409),
             (ProblemCode::CapacityExceeded, "capacity_exceeded", 409),
             (ProblemCode::GroupInUse, "group_in_use", 409),
             (ProblemCode::SessionNotEditable, "session_not_editable", 409),
             (ProblemCode::SessionHasMarks, "session_has_marks", 409),
-            (ProblemCode::TermHasTaughtSessions, "term_has_taught_sessions", 409),
+            (
+                ProblemCode::TermHasTaughtSessions,
+                "term_has_taught_sessions",
+                409,
+            ),
             (ProblemCode::TeacherInactive, "teacher_inactive", 409),
             (ProblemCode::DraftExists, "draft_exists", 409),
             (ProblemCode::NotADraft, "not_a_draft", 409),
@@ -1247,22 +1460,50 @@ mod tests {
             (ProblemCode::ScanIdReused, "scan_id_reused", 422),
             (ProblemCode::SessionCancelled, "session_cancelled", 409),
             (ProblemCode::SessionInFuture, "session_in_future", 422),
-            (ProblemCode::NoRegisterForSession, "no_register_for_session", 404),
+            (
+                ProblemCode::NoRegisterForSession,
+                "no_register_for_session",
+                404,
+            ),
             (ProblemCode::RegisterSubmitted, "register_submitted", 409),
-            (ProblemCode::RegisterNotSubmitted, "register_not_submitted", 409),
+            (
+                ProblemCode::RegisterNotSubmitted,
+                "register_not_submitted",
+                409,
+            ),
             (ProblemCode::RosterIncomplete, "roster_incomplete", 422),
-            (ProblemCode::CorrectionWindowClosed, "correction_window_closed", 423),
+            (
+                ProblemCode::CorrectionWindowClosed,
+                "correction_window_closed",
+                423,
+            ),
             (ProblemCode::CoverAccessEnded, "cover_access_ended", 403),
             (ProblemCode::MarkChanged, "mark_changed", 409),
             (ProblemCode::AbsenceOverlaps, "absence_overlaps", 409),
-            (ProblemCode::AbsenceStatusInvalid, "absence_status_invalid", 409),
+            (
+                ProblemCode::AbsenceStatusInvalid,
+                "absence_status_invalid",
+                409,
+            ),
             (ProblemCode::LateReasonRequired, "late_reason_required", 422),
             (ProblemCode::ReasonRequired, "reason_required", 422),
             (ProblemCode::CoverConflict, "cover_conflict", 409),
-            (ProblemCode::SubstituteUnavailable, "substitute_unavailable", 422),
-            (ProblemCode::OverrideReasonRequired, "override_reason_required", 422),
+            (
+                ProblemCode::SubstituteUnavailable,
+                "substitute_unavailable",
+                422,
+            ),
+            (
+                ProblemCode::OverrideReasonRequired,
+                "override_reason_required",
+                422,
+            ),
             (ProblemCode::GuardianLinkEnded, "guardian_link_ended", 409),
-            (ProblemCode::OutcomeAlreadyRecorded, "outcome_already_recorded", 409),
+            (
+                ProblemCode::OutcomeAlreadyRecorded,
+                "outcome_already_recorded",
+                409,
+            ),
         ];
         assert_eq!(expected.len(), ProblemCode::FEATURE_004.len());
         for (code, name, status) in expected {
@@ -1272,19 +1513,37 @@ mod tests {
             // A title in each language, and the shared page body for the web.
             for lang in [Lang::Ar, Lang::Fr, Lang::En] {
                 let tr = Translator::new(lang, DigitSystem::Latn);
-                assert_ne!(tr.t(code.title_key()), code.title_key(), "{name} in {lang:?}");
+                assert_ne!(
+                    tr.t(code.title_key()),
+                    code.title_key(),
+                    "{name} in {lang:?}"
+                );
             }
-            assert_eq!(code.page_keys(), (code.title_key(), "problem-page-body"), "{name}");
+            assert_eq!(
+                code.page_keys(),
+                (code.title_key(), "problem-page-body"),
+                "{name}"
+            );
         }
         // The extra properties ride along but never replace a standard one.
         let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
         let mut p = Problem::new(ProblemCode::AbsenceOverlaps, Surface::Api, tr);
-        p.details.insert("existing_absence_id".into(), serde_json::json!("0193-existing"));
+        p.details.insert(
+            "existing_absence_id".into(),
+            serde_json::json!("0193-existing"),
+        );
         p.details.insert("status".into(), serde_json::json!(1));
         let body = p.body();
         assert_eq!(body["existing_absence_id"], "0193-existing");
-        assert_eq!(body["status"], 409, "a detail never overrides a standard property");
-        assert!(Problem::new(ProblemCode::NotFound, Surface::Api, tr).body().get("existing_absence_id").is_none());
+        assert_eq!(
+            body["status"], 409,
+            "a detail never overrides a standard property"
+        );
+        assert!(
+            Problem::new(ProblemCode::NotFound, Surface::Api, tr)
+                .body()
+                .get("existing_absence_id")
+                .is_none()
+        );
     }
-
 }

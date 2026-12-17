@@ -353,7 +353,7 @@ pub async fn may_view_roster(req: &Request<'_>, group_id: Uuid, on: NaiveDate) -
     let provider = Relationships::new(&req.tx);
     let subject = domain::Actor::Member(member(actor));
     let resource = Resource::Group { school_id: actor.school_id, group_id };
-    domain::can_with(&subject, Action::ViewRoster, &resource, &provider, on).await == Decision::Allow
+    crate::obs::decided(Action::ViewRoster, domain::can_with(&subject, Action::ViewRoster, &resource, &provider, on).await) == Decision::Allow
 }
 
 /// Loads a group for the actor, with the roster on `on` (today by default). The office reads any group
@@ -391,7 +391,7 @@ pub async fn student_history(req: &Request<'_>, student_id: Uuid) -> std::result
     let provider = Relationships::new(&req.tx);
     let subject = domain::Actor::Member(member(actor));
     let resource = Resource::Student { school_id: actor.school_id, student_id };
-    if domain::can_with(&subject, Action::ViewStudent, &resource, &provider, today).await != Decision::Allow {
+    if crate::obs::decided(Action::ViewStudent, domain::can_with(&subject, Action::ViewStudent, &resource, &provider, today).await) != Decision::Allow {
         return Err(LoadError::Forbidden);
     }
     let name = crate::page::display_name(record.name_ar.as_deref(), record.name_latin.as_deref());

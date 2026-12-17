@@ -1,5 +1,7 @@
 package com.manbitna.app.imports
 
+import com.manbitna.app.obs.Obs
+import com.manbitna.app.obs.action
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -201,6 +203,7 @@ class ImportWizardViewModel(
     }
 
     fun confirmAndApply(skipErrors: Boolean) {
+        Obs.telemetry.action("import_apply")
         val batchId = uiState.batch?.batchId ?: return
         uiState = uiState.copy(busy = true, errorCode = null, errorMessage = null)
         when (val r = api.confirmImport(membershipId, batchId, skipErrors)) {

@@ -1,5 +1,7 @@
 package com.manbitna.app.attendance
 
+import com.manbitna.app.obs.Obs
+import com.manbitna.app.obs.action
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -291,6 +293,7 @@ class RegisterViewModel(
      * the background job and tried at once. True only when the school accepted it (004 R3).
      */
     suspend fun submit(lateReason: String? = null): Boolean {
+        Obs.telemetry.action("register_save")
         val v = register ?: return false
         val missing = v.roster.map { it.studentId }.filter { marks[it] == null }
         if (missing.isNotEmpty()) {

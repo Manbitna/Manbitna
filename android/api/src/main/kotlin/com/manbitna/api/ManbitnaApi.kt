@@ -8,6 +8,7 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -19,6 +20,7 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.request
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.URLBuilder
@@ -27,6 +29,7 @@ import io.ktor.http.encodedPath
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import java.util.UUID
 
 /** Contract of the 001 JSON API (`specs/001-school-workspace-access/contracts/openapi.yaml`). */
 interface ManbitnaApi {
@@ -99,12 +102,27 @@ val manbitnaJson: Json = Json {
     explicitNulls = false
 }
 
+/** Sees every finished call of [KtorManbitnaApi]: route template and status only (032 FR-011, FR-014). */
+fun interface ApiObserver {
+    fun onCall(route: String, status: Int, requestId: String?, clientRequestId: String?)
+}
+
+const val CLIENT_REQUEST_ID = "X-Client-Request-ID"
+const val REQUEST_ID = "X-Request-ID"
+
+private val idSegment = Regex("^([0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}|[0-9a-fA-F]{16,})$")
+
+/** `/m/<uuid>/students/42` becomes `/m/:id/students/:id`, so no identifier reaches a report. */
+fun routeTemplate(path: String): String =
+    path.split('/').joinToString("/") { if (idSegment.matches(it)) ":id" else it }
+
 /** Ktor implementation of [ManbitnaApi] with bearer auth, Accept-Language, and RFC 9457 error decoding. */
 class KtorManbitnaApi(
     baseUrl: String,
     engine: HttpClientEngine,
     private val tokenProvider: suspend () -> String?,
     private val languageProvider: () -> String = { "ar" },
+    observer: ApiObserver? = null,
 ) : ManbitnaApi {
     private val base = baseUrl.trimEnd('/')
 
@@ -113,6 +131,17 @@ class KtorManbitnaApi(
         install(ContentNegotiation) {
             json(manbitnaJson)
         }
+        install(createClientPlugin("ClientRequestId") {
+            onRequest { request, _ -> request.header(CLIENT_REQUEST_ID, UUID.randomUUID().toString()) }
+            onResponse { response ->
+                observer?.onCall(
+                    routeTemplate(response.request.url.encodedPath),
+                    response.status.value,
+                    response.headers[REQUEST_ID],
+                    response.request.headers[CLIENT_REQUEST_ID],
+                )
+            }
+        })
     }
 
     val inbox = InboxApi(base, client, tokenProvider, languageProvider)
@@ -146,7 +175,7 @@ class KtorManbitnaApi(
                     code = "http_${response.status.value}",
                 )
             }
-            throw ProblemException(problem)
+            throw ProblemException(problem, response.headers[REQUEST_ID])
         }
         return response.body()
     }
