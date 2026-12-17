@@ -556,7 +556,6 @@ fun MbTopBar(
                     horizontalArrangement = Arrangement.spacedBy(space.s1),
                 ) {
                     Icon(painterResource(R.drawable.ic_arrow_left), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(MbTokens.Size.iconMd))
-                    BasicText(backLabel, style = type.bodyStrong.copy(color = colors.mainText))
                 }
             } else {
                 Spacer(Modifier.width(space.s2))

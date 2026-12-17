@@ -25,6 +25,9 @@ import com.manbitna.app.attendance.MyRegistersScreen
 import com.manbitna.app.attendance.RegisterDueCard
 import com.manbitna.app.attendance.RegisterViewModel
 import com.manbitna.app.context.roleLabel
+import com.manbitna.app.conversations.ConversationsListScreen
+import com.manbitna.app.suggestions.SuggestionIdentity
+import com.manbitna.app.suggestions.SuggestionsScreen
 import com.manbitna.app.family.ChildAttendanceScreen
 import com.manbitna.app.family.ChildAttendanceViewModel
 import com.manbitna.app.family.MyAttendanceScreen
@@ -47,7 +50,11 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 
 internal val SHELL_ROLES = setOf("teacher", "guardian", "student")
-internal val shellPages = setOf(SchoolPage.Home, SchoolPage.Registers, SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek, SchoolPage.Inbox, SchoolPage.Scan)
+internal val shellPages = setOf(
+    SchoolPage.Home, SchoolPage.Registers, SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek, SchoolPage.Inbox, SchoolPage.Scan,
+    // 032: the School tab and the Messages segments keep the bar.
+    SchoolPage.School, SchoolPage.Conversations, SchoolPage.Suggestions,
+)
 
 private const val HOME_LIST_LIMIT = 5
 
@@ -74,16 +81,7 @@ internal fun RoleShell(
 ) {
     val mId = context.membershipId
     val page = route.page
-    var unread by remember(mId, session) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(mId, session, page) {
-        unread = try {
-            api.inbox.withSession(session).forMembership(mId).notices("received", null).unreadCount
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
-    }
+    val summary by rememberMessagesSummary(api, clients, mId, session, access, page)
     val openMessages: (String?) -> Unit = { open(SchoolRoute(SchoolPage.Inbox, it)) }
     val openAccount = { open(SchoolRoute(SchoolPage.Account)) }
     var childResult by remember(mId, session) { mutableStateOf<Result<List<ChildSummary>>?>(null) }
@@ -101,29 +99,9 @@ internal fun RoleShell(
     val children = childResult?.getOrNull().orEmpty()
     val child = children.firstOrNull { it.studentId == selectedChildId } ?: children.firstOrNull()
     val isGuardian = context.role == "guardian"
-    val items = if (context.role == "teacher") listOf(
-        MbNavItem(SchoolPage.Home.name, stringResource(R.string.nav_home), R.drawable.ic_house),
-        MbNavItem(SchoolPage.Registers.name, stringResource(R.string.nav_registers), R.drawable.ic_clipboard_check),
-    ) + listOfNotNull(
-        MbNavItem(SchoolPage.Scan.name, stringResource(R.string.nav_scan), R.drawable.ic_camera).takeIf { access.allows(SchoolPage.Scan) },
-    ) + listOf(
-        MbNavItem(SchoolPage.Inbox.name, stringResource(R.string.nav_messages), R.drawable.ic_inbox, badgeCount = unread),
-    ) else listOf(
-        MbNavItem(SchoolPage.Home.name, stringResource(R.string.nav_home), R.drawable.ic_house),
-        MbNavItem(SchoolPage.FamilyAttendance.name, stringResource(R.string.nav_attendance), R.drawable.ic_clipboard_check),
-        MbNavItem(SchoolPage.FamilyWeek.name, stringResource(R.string.nav_week), R.drawable.ic_calendar_days),
-        MbNavItem(SchoolPage.Inbox.name, stringResource(R.string.nav_messages), R.drawable.ic_inbox, badgeCount = unread),
-    )
-    val tabs = buildList {
-        addAll(items)
-        // 031: beside the inbox for eligible adult roles (teachers and guardians; never students).
-        if (access.allows(SchoolPage.Conversations) && size < 5) {
-            add(MbNavItem(SchoolPage.Conversations.name, stringResource(R.string.conversations_nav), R.drawable.ic_message_circle))
-        }
-        // 030: beside the inbox when the school offers it. It opens as a framed page, not a shell tab.
-        if (access.suggestionBox && size < 5) {
-            add(MbNavItem(SchoolPage.Suggestions.name, stringResource(R.string.suggestions_title), R.drawable.ic_inbox))
-        }
+    val tabs = barPages(access).map { p ->
+        val entry = barEntry(p)
+        MbNavItem(p.name, stringResource(entry.label), entry.icon, badgeCount = summary.total.takeIf { p == messagesRoot(access) })
     }
     val plain = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)
 
@@ -242,11 +220,33 @@ internal fun RoleShell(
                     }
                 }
                 SchoolPage.Inbox -> Box(plain) { InboxScreen(api, context, session, route.id, back) }
+                SchoolPage.Conversations -> Column(plain) {
+                    MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
+                    ConversationsListScreen(
+                        api = clients.conversations, schoolId = context.school.slug, role = context.role,
+                        onOpenConversation = { id -> open(SchoolRoute(SchoolPage.ConversationDetail, id = id)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                SchoolPage.Suggestions -> Column(plain) {
+                    MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
+                    SuggestionsScreen(
+                        clients.suggestions,
+                        SuggestionIdentity(
+                            context.school.nameAr, context.role, context.personName, context.person?.formOfAddress,
+                            context.settings.timezone, context.settings.monthNames,
+                        ),
+                        Modifier.weight(1f),
+                    )
+                }
+                SchoolPage.School -> SchoolHubScreen(
+                    schoolSections(access), favouriteEntries(access), { open(SchoolRoute(it)) }, onSwitchContext, plain,
+                )
                 SchoolPage.Scan -> com.manbitna.app.checkin.EntranceScanPage(clients.attendance, mId + session, {}, back, plain)
                 else -> error("Not a phone shell destination: $page")
             }
         }
-        MbBottomBar(items = tabs, selectedId = page.name, onSelect = { id ->
+        MbBottomBar(items = tabs, selectedId = barOwner(page, access).name, onSelect = { id ->
             val target = SchoolPage.valueOf(id)
             if (target != page) {
                 val studentId = if (isGuardian && target in setOf(SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek)) child?.studentId else null

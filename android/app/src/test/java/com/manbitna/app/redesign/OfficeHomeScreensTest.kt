@@ -25,13 +25,14 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density as ResourceDensity
 import com.manbitna.app.R
-import com.manbitna.app.home.MoreScreen
+import com.manbitna.app.home.SchoolHubScreen
+import com.manbitna.app.home.favouriteEntries
 import com.manbitna.app.home.OfficeFixtures
 import com.manbitna.app.home.OfficeHomeContent
 import com.manbitna.app.home.RegisterCount
 import com.manbitna.app.home.SchoolAccess
 import com.manbitna.app.home.SchoolPage
-import com.manbitna.app.home.moreSections
+import com.manbitna.app.home.schoolSections
 import com.manbitna.app.home.officeTabs
 import com.manbitna.app.ui.components.MbBottomBar
 import com.manbitna.app.ui.components.MbMark
@@ -90,9 +91,9 @@ class OfficeHomeScreensTest {
     )
 
     @Composable
-    private fun More() = Column(Modifier.fillMaxSize()) {
-        MbTopBar(title = stringResource(R.string.nav_more))
-        MoreScreen(moreSections(access), {}, {})
+    private fun School() = Column(Modifier.fillMaxSize()) {
+        MbTopBar(title = stringResource(R.string.nav_school))
+        SchoolHubScreen(schoolSections(access), favouriteEntries(access), {}, {})
     }
 
     @Test fun homeLight() = snap("office_home_390_light", SchoolPage.Home, MbAppearance.Light) { Home() }
@@ -102,11 +103,11 @@ class OfficeHomeScreensTest {
     @Test fun homeFull() = snap("office_home_390_full", SchoolPage.Home, MbAppearance.Light, height = 3200) { Home() }
     @Test fun homeDark() = snap("office_home_390_dark", SchoolPage.Home, MbAppearance.Dark) { Home() }
     @Test fun homeAt200Percent() = snap("office_home_390_light_200", SchoolPage.Home, MbAppearance.Light, 2f) { Home() }
-    @Test fun moreLight() = snap("office_more_390_light", SchoolPage.More, MbAppearance.Light, height = 4600) { More() }
+    @Test fun schoolLight() = snap("office_school_390_light", SchoolPage.School, MbAppearance.Light, height = 3600) { School() }
 
     private val now = LocalDateTime.of(2026, 12, 15, 18, 5)
 
-    @Test fun todayLight() = snap("office_today_390_light", SchoolPage.More, MbAppearance.Light, height = 3200) {
+    @Test fun todayLight() = snap("office_today_390_light", SchoolPage.School, MbAppearance.Light, height = 3200) {
         OfficeTodayContent(OfficeFixtures.today, OfficeFixtures.outstanding, now, null, null, {}, {}, {}, {}, {})
     }
 
@@ -123,7 +124,7 @@ class OfficeHomeScreensTest {
         )
     }
 
-    @Test fun outstandingLight() = snap("office_outstanding_390_light", SchoolPage.More, MbAppearance.Light) {
+    @Test fun outstandingLight() = snap("office_outstanding_390_light", SchoolPage.School, MbAppearance.Light) {
         Column(Modifier.fillMaxSize()) {
             MbTopBar(title = stringResource(R.string.outstanding_title))
             OutstandingContent(OfficeFixtures.outstanding, emptySet(), null, {}, {}, {}, monthNames = "maghreb")

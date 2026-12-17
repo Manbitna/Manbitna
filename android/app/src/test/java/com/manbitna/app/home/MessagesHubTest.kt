@@ -1,0 +1,53 @@
+package com.manbitna.app.home
+
+import com.manbitna.app.api.ConversationSummary
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** 032 FR-015 to FR-018: one Messages tab, segments by role and opt-in, one unread total. */
+class MessagesHubTest {
+    private fun room(unread: Int, muted: Boolean = false) = ConversationSummary(
+        "r$unread", "group", null, "n", "p", "open", "m", 3, unread, muted, true, false, false, false,
+        null, null, null, 0, 0, "2026-12-15T10:00:00Z",
+    )
+
+    @Test fun theTabCountAddsUnreadAnnouncementsAndUnreadUnmutedRooms() {
+        assertEquals(5, roomUnread(listOf(room(2), room(3), room(40, muted = true))))
+        assertEquals(7, MessagesSummary(inboxUnread = 2, roomUnread = 5).total)
+    }
+
+    @Test fun theCountWaitsForTheInboxRatherThanShowingAWrongNumber() {
+        assertNull(MessagesSummary(inboxUnread = null, roomUnread = 5).total)
+    }
+
+    @Test fun segmentsFollowTheRoleAndTheSchoolOptIns() {
+        val guardian = SchoolAccess("guardian", emptyList(), suggestionBox = true)
+        assertEquals(listOf(SchoolPage.Conversations, SchoolPage.Suggestions), messageSegments(guardian))
+        // the school did not enable group chat: no chat segment, announcements unchanged
+        assertEquals(
+            listOf(SchoolPage.Suggestions),
+            messageSegments(guardian, MessagesSummary(chatEnabled = false)),
+        )
+        // a guardian whose school offers no suggestion box has chat and announcements
+        assertEquals(listOf(SchoolPage.Conversations), messageSegments(SchoolAccess("guardian", emptyList())))
+    }
+
+    @Test fun aStudentHasOnlyAnnouncementsSoNoRowIsShown() {
+        assertEquals(emptyList<SchoolPage>(), messageSegments(SchoolAccess("student", emptyList(), suggestionBox = true)))
+    }
+
+    @Test fun suggestionsAreNeverPartOfTheCount() {
+        // the summary has no field for them: nothing a suggestion does can change the badge
+        assertFalse(MessagesSummary::class.java.declaredFields.any { it.name.contains("suggest", ignoreCase = true) })
+    }
+
+    @Test fun theSegmentsAreOneBarTab() {
+        val teacher = SchoolAccess("teacher", emptyList())
+        assertEquals(SchoolPage.Conversations, barOwner(SchoolPage.Inbox, teacher))
+        assertEquals(SchoolPage.Conversations, barOwner(SchoolPage.Suggestions, teacher))
+        assertEquals(SchoolPage.Inbox, barOwner(SchoolPage.Inbox, SchoolAccess("student", emptyList())))
+        assertEquals(SchoolPage.Week, barOwner(SchoolPage.Week, teacher))
+    }
+}
