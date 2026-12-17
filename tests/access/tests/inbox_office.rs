@@ -30,6 +30,7 @@ async fn office_audiences_and_pins_follow_the_addressed_role_and_school_day() {
                 important: true,
                 request_acknowledgement: true,
                 pin_until: Some(pin_until),
+                discussion_enabled: false,
             },
             selection,
         };

@@ -155,6 +155,9 @@ suggestion box.
 | U01 | Suggestion box: send and own entries, or the director's queue (030 FR-002 to FR-005) | `030:getSuggestionAccess`, `030:sendSuggestion`, `030:listSuggestions` | `SuggestionsScreen` | `SuggestionsView` | built |
 | U02 | One suggestion: dated answers, review, decision, correction (030 FR-004, FR-006) | `030:getSuggestion`, `030:actOnSuggestion` | `SuggestionsScreen` | `SuggestionDetailView` | built |
 | U03 | Who may send a suggestion (030 FR-001) | `030:setSuggestionParticipation` | `SuggestionsScreen` | `SuggestionsView` | built |
+| V01 | School conversations list, filters and Arabic search (031 FR-004, FR-005, FR-007) | `031:listConversations`, `031:searchConversations`, `031:getConversationOptions` | `ConversationsListScreen` | `ConversationsListView` | built |
+| V02 | Notice discussions and group rooms: posts, quotes, official answers, polls, votes, mute (031 FR-001 to FR-005, FR-009) | `031:getConversationChanges`, `031:createConversationPost`, `031:voteOnConversationPost`, `031:updateConversationParticipation` | `ConversationDetailScreen` | `ConversationDetailView` | built |
+| V03 | Moderation, reporting, corrections and school opt-in settings (031 FR-006, FR-011) | `031:reportConversationPost`, `031:performConversationAction`, `031:updateConversationSettings` | `ConversationDetailScreen` | `ConversationDetailView` | built |
 
 ## Shared building blocks
 

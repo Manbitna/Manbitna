@@ -96,6 +96,8 @@ import com.manbitna.app.home.OfficeWorkShortcuts
 import com.manbitna.app.home.RoleShell
 import com.manbitna.app.home.SHELL_ROLES
 import com.manbitna.app.home.InventoryScreen
+import com.manbitna.app.conversations.ConversationDetailScreen
+import com.manbitna.app.conversations.ConversationsListScreen
 import com.manbitna.app.suggestions.SuggestionIdentity
 import com.manbitna.app.suggestions.SuggestionsScreen
 import com.manbitna.app.home.RecordPaymentScreen
@@ -663,6 +665,14 @@ private fun SignedInSchool(
                         ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
                     }
                     route.page == SchoolPage.Inbox -> InboxScreen(api, context, session, route.id, back, detailInsets)
+                    route.page == SchoolPage.ConversationDetail -> ConversationDetailScreen(
+                        api = clients.conversations,
+                        schoolId = context.school.slug,
+                        role = context.role,
+                        conversationId = route.requiredId,
+                        onBack = backAction,
+                        modifier = detailInsets,
+                    )
                     else -> SchoolFrame(route, backAction, detailInsets) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
@@ -701,6 +711,13 @@ private fun SignedInSchool(
                                     context.settings.timezone, context.settings.monthNames,
                                 ),
                                 modifier,
+                            )
+                            SchoolPage.Conversations -> ConversationsListScreen(
+                                api = clients.conversations,
+                                schoolId = context.school.slug,
+                                role = context.role,
+                                onOpenConversation = { id -> open(SchoolRoute(SchoolPage.ConversationDetail, id = id)) },
+                                modifier = modifier,
                             )
                             SchoolPage.Statement -> StatementScreen(clients.tuition, context.settings.currency, modifier)
                             SchoolPage.Search -> SearchScreen(

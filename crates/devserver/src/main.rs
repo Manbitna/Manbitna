@@ -690,6 +690,127 @@ async fn fresh_database(port: &str) -> Result<String, String> {
     Ok(app_url)
 }
 
+/// In-process WebSocket hub for local dev and E2E testing (031 contracts/live.md).
+/// Mirrors `SchoolLive` Durable Object semantics: generic refresh frames only, close 1008 on
+/// unexpected client frames, and immediate close on session invalidation.
+struct LocalLiveHub {
+    tx: tokio::sync::broadcast::Sender<(app::jobs::Uuid, String, &'static str)>,
+}
+
+impl LocalLiveHub {
+    fn new() -> Self {
+        let (tx, _) = tokio::sync::broadcast::channel(256);
+        Self { tx }
+    }
+}
+
+impl app::conversations::LiveNotifier for LocalLiveHub {
+    fn is_enabled(&self) -> bool {
+        true
+    }
+
+    fn wake_memberships<'a>(
+        &'a self,
+        school_id: app::jobs::Uuid,
+        membership_tags: &'a [String],
+    ) -> app::http::BoxFuture<'a, ()> {
+        let tags = membership_tags.to_vec();
+        Box::pin(async move {
+            for tag in tags {
+                let _ = self.tx.send((school_id, tag, "refresh"));
+            }
+        })
+    }
+
+    fn invalidate_sessions<'a>(
+        &'a self,
+        school_id: app::jobs::Uuid,
+        session_tags: &'a [String],
+    ) -> app::http::BoxFuture<'a, ()> {
+        let tags = session_tags.to_vec();
+        Box::pin(async move {
+            for tag in tags {
+                let _ = self.tx.send((school_id, tag, "invalidate"));
+            }
+        })
+    }
+}
+
+async fn live_ws(
+    auth: app::auth::Auth,
+    ws: axum::extract::ws::WebSocketUpgrade,
+    axum::Extension(db): axum::Extension<Db>,
+    axum::Extension(hub): axum::Extension<Arc<LocalLiveHub>>,
+    services: Option<axum::Extension<app::services::Services>>,
+) -> Result<axum::response::Response, app::http::Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if req.actor.role.as_str() == "student" {
+        return Err(auth.problem(app::http::ProblemCode::NotFound));
+    }
+    let school_id = req.actor.school_id;
+    let membership_id = req.actor.membership_id;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+
+    let secret = services
+        .map(|s| s.0.settings.otp_pepper.clone())
+        .unwrap_or_else(|| "dev-conversations-secret".to_string());
+    let m_tag = app::conversations::live::membership_tag(&secret, school_id, membership_id);
+    let mut rx = hub.tx.subscribe();
+
+    Ok(ws
+        .protocols([app::conversations::live::LIVE_SUBPROTOCOL])
+        .on_upgrade(move |mut socket| async move {
+            use axum::extract::ws::{CloseFrame, Message};
+            if socket
+                .send(Message::Text(app::conversations::live::FRAME_READY.into()))
+                .await
+                .is_err()
+            {
+                return;
+            }
+            loop {
+                tokio::select! {
+                    msg = rx.recv() => {
+                        match msg {
+                            Ok((sid, tag, kind)) if sid == school_id && tag == m_tag => {
+                                if kind == "invalidate" {
+                                    let _ = socket.send(Message::Close(Some(CloseFrame {
+                                        code: 4401,
+                                        reason: "session invalidated".into(),
+                                    }))).await;
+                                    break;
+                                }
+                                if socket.send(Message::Text(app::conversations::live::FRAME_REFRESH.into())).await.is_err() {
+                                    break;
+                                }
+                            }
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                            _ => {}
+                        }
+                    }
+                    incoming = socket.recv() => {
+                        match incoming {
+                            Some(Ok(Message::Ping(p))) => {
+                                let _ = socket.send(Message::Pong(p)).await;
+                            }
+                            Some(Ok(Message::Pong(_))) => {}
+                            Some(Ok(Message::Close(_))) | None => break,
+                            // Reject any unexpected client application frame with close code 1008.
+                            Some(Ok(_)) | Some(Err(_)) => {
+                                let _ = socket.send(Message::Close(Some(CloseFrame {
+                                    code: 1008,
+                                    reason: "unexpected client frame".into(),
+                                }))).await;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }))
+}
+
 async fn serve(root: &Path) -> Result<(), String> {
     let config = Config {
         design_reference: true,
@@ -735,7 +856,17 @@ async fn serve(root: &Path) -> Result<(), String> {
         }
         None => Arc::new(app::jobs::UnavailableEvents),
     };
-    let router = app::router(config);
+    let live_hub = Arc::new(LocalLiveHub::new());
+    let live_handle = app::conversations::LiveHandle(live_hub.clone());
+    let router = app::router(config)
+        .route(
+            "/api/v1/m/{membershipId}/conversations/live",
+            axum::routing::get(live_ws),
+        )
+        .route(
+            "/s/{slug}/{role}/conversations/live",
+            axum::routing::get(live_ws),
+        );
     #[cfg(not(feature = "demo"))]
     let router = router.route(
         "/dev/outbox",
@@ -771,6 +902,8 @@ async fn serve(root: &Path) -> Result<(), String> {
         .layer(axum::Extension(apple_app_ids))
         .layer(axum::Extension(timetable))
         .layer(axum::Extension(events))
+        .layer(axum::Extension(live_hub))
+        .layer(axum::Extension(live_handle))
         .layer(axum::middleware::from_fn(local_webkit_cookies));
     match db {
         Some(db) => router = router.layer(axum::Extension(db)),

@@ -421,6 +421,7 @@ struct ComposePage {
     summary: Option<Summary>,
     error: Option<String>,
     recovery_key: String,
+    discussions_allowed: bool,
 }
 
 fn choices<'a>(
@@ -545,6 +546,9 @@ async fn compose_page(
         }),
         error,
         recovery_key: auth.token.inbox_draft_key(req.actor.membership_id),
+        discussions_allowed: db::conversations::settings::get(req)
+            .await
+            .is_ok_and(|s| s.notice_discussions_enabled),
     })
 }
 
@@ -639,6 +643,7 @@ fn form_content(form: &Form, auth: &Auth) -> Result<Content, Problem> {
             important: form.get("important").is_some(),
             request_acknowledgement: form.get("request_acknowledgement").is_some(),
             pin_until,
+            discussion_enabled: form.get("discussion_enabled").is_some(),
         },
     })
 }
@@ -748,6 +753,7 @@ struct NoticePage {
     action: String,
     reply_children: Vec<Choice>,
     staff_reply: bool,
+    discussion_href: Option<String>,
 }
 
 /// A request a browser makes on its own guess, ahead of any tap: a prefetch or prerender from the
@@ -850,6 +856,12 @@ async fn notice(
         reminded: row.last_reminded_at.map(|at| fmt.datetime(at)),
         action: format!("{}/notices/{}", base(&req.actor), row.reference.id),
         command: uuid_v7((cfg.now_ms)()),
+        discussion_href: row.discussion_conversation_id.map(|cid| {
+            school_path(
+                &req.actor.school.slug,
+                format_args!("/{}/conversations/{cid}", req.actor.role.as_str()),
+            )
+        }),
         notice: row,
     };
     req.commit().await.map_err(|e| auth.internal(e))?;

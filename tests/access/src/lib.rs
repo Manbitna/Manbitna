@@ -94,6 +94,23 @@ pub const TIMETABLE_TABLES: [(&str, &str); 5] = [
 /// Fixtures fill both schools; who reads what is the suggestion suite's.
 pub const PRIVATE_TABLES: [(&str, &str); 2] = [("suggestions", "school_id"), ("suggestion_events", "school_id")];
 
+/// Feature 031's tenant tables. The conversations suite verifies isolation and live eligibility.
+pub const CONVERSATION_TABLES: [(&str, &str); 13] = [
+    ("conversation_settings", "school_id"),
+    ("conversations", "school_id"),
+    ("conversation_segments", "school_id"),
+    ("conversation_member_windows", "school_id"),
+    ("conversation_posts", "school_id"),
+    ("conversation_poll_options", "school_id"),
+    ("conversation_votes", "school_id"),
+    ("conversation_changes", "school_id"),
+    ("conversation_participation", "school_id"),
+    ("conversation_reports", "school_id"),
+    ("conversation_moderation_events", "school_id"),
+    ("conversation_write_receipts", "school_id"),
+    ("conversation_delivery_outbox", "school_id"),
+];
+
 /// Feature 029's tenant data. The progress suite supplies its own rows.
 pub const PROGRESS_TABLES: [(&str, &str); 8] = [
     ("progress_lessons", "school_id"),

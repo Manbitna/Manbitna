@@ -23,6 +23,7 @@ pub mod admin;
 pub mod attendance_ui;
 pub mod auth;
 pub mod context;
+pub mod conversations;
 mod directory_print;
 pub mod family;
 pub mod finance;
@@ -59,6 +60,7 @@ pub fn routes() -> Router<Config> {
         .merge(home::routes())
         .merge(search::routes())
         .merge(inbox::routes())
+        .merge(conversations::routes())
         .merge(admin::routes())
         .merge(students::routes())
         .merge(office::routes())

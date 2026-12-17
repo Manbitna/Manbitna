@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 /// Uuid columns whose value names no row: a request id, and the key a slot hands its sessions.
 /// They are mapped like every uuid, so they must not equal the template's either.
-const IDENTITIES: [(&str, &str); 10] = [
+const IDENTITIES: [(&str, &str); 11] = [
     ("audit_events", "request_id"),
     ("timetable_slots", "slot_key"),
     ("sessions", "slot_key"),
@@ -32,6 +32,7 @@ const IDENTITIES: [(&str, &str); 10] = [
     ("attendance_corrections", "batch_id"),
     ("attendance_corrections", "op_id"),
     ("inbox_command_receipts", "command_key"),
+    ("conversation_write_receipts", "client_id"),
     ("check_in_attempts", "scan_id"),
 ];
 
@@ -222,7 +223,12 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
             // `updated_at` and `received_at`, which the generic copy moves like every timestamp. 006's
             // `tuition_settings` is the same: one row keyed by the school, with only `updated_at`. 030's
             // `suggestion_events` is keyed by suggestion and version.
-            if ["student_number_counters", "attendance_settings", "register_syncs", "tuition_settings", "suggestion_events"].contains(&table.as_str()) {
+            if [
+                "student_number_counters", "attendance_settings", "register_syncs", "tuition_settings",
+                "suggestion_events", "conversation_settings", "conversation_member_windows",
+                "conversation_votes", "conversation_changes", "conversation_participation",
+                "conversation_write_receipts",
+            ].contains(&table.as_str()) {
                 continue;
             }
             let key = |alias: &str| format!("{alias}.id");

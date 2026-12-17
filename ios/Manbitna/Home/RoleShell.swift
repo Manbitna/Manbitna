@@ -9,6 +9,7 @@ extension SchoolPage {
         switch self {
         case .Home: "house"
         case .Inbox, .Suggestions: "inbox"
+        case .Conversations, .ConversationDetail: "message-circle"
         case .Account: "user"
         case .Registers, .FamilyAttendance, .Outstanding: "clipboard-check"
         case .FamilyWeek, .Calendar, .Timetables: "calendar-days"
@@ -131,7 +132,11 @@ private struct ShellContent: View {
                     .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
                         destination(for: entry)
-                            .navigationTitle(entry.route.page.titleKey(role: access.role).map { l10n.t($0) } ?? "")
+                            .navigationTitle(
+                                entry.route.page == .ConversationDetail
+                                    ? ""
+                                    : (entry.route.page.titleKey(role: access.role).map { l10n.t($0) } ?? "")
+                            )
                             .navigationBarTitleDisplayMode(.inline)
                             .toolbarBackground(theme.colors.bg, for: .navigationBar)
                             .toolbarBackground(.visible, for: .navigationBar)
@@ -288,8 +293,10 @@ private struct ShellContent: View {
         } else {
             [navItem(.Home), navItem(.FamilyAttendance), navItem(.FamilyWeek), navItem(.Inbox, label: "nav-messages", badge: unread)]
         }
-        // 030 FR-001: beside the inbox.
-        if access.allows(.Suggestions) { items.append(navItem(.Suggestions)) }
+        // 031: beside the inbox for eligible adult roles (teachers and guardians; never students).
+        if access.allows(.Conversations) && items.count < 5 { items.append(navItem(.Conversations)) }
+        // 030 FR-001: beside the inbox when room remains within the 5-tab ceiling (012 FR-017).
+        if access.allows(.Suggestions) && items.count < 5 { items.append(navItem(.Suggestions)) }
         return MbBottomBar(items: items, selectedId: navigation.current.route.page.rawValue) { id in
             if let page = SchoolPage(rawValue: id), page != navigation.current.route.page { go(to: page) }
         }

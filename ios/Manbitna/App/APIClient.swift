@@ -11,6 +11,7 @@ import Tuition006
 import Home012
 import Inventory021
 import Suggestions030
+import Conversations031
 import Directories018
 import Workspace001
 
@@ -236,6 +237,7 @@ struct API: Sendable {
     let inventory: Inventory021.Client
     let directories: Directories018.Client
     let suggestions: Suggestions030.Client
+    let conversations: Conversations031.Client
     private let baseURL: URL
     private let transport: URLSessionTransport
     private let middleware: ManbitnaMiddleware
@@ -269,6 +271,7 @@ struct API: Sendable {
         inventory = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         directories = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         suggestions = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        conversations = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
     }
 
     enum PortraitSubject: String, Sendable {
@@ -295,6 +298,21 @@ struct API: Sendable {
             }
             guard response.status.code == 204 else { throw APIError.transport(.unrecognized) }
         }
+    }
+
+    /// Authenticated WebSocket request for 031 school conversations live refresh signals (`manbitna.live.v1`).
+    func conversationsLiveRequest(membershipId: String) async -> URLRequest? {
+        guard let token = await middleware.credentials.bearerToken(),
+              var parts = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
+        else { return nil }
+        parts.scheme = parts.scheme == "https" ? "wss" : "ws"
+        let basePath = parts.path.hasSuffix("/") ? String(parts.path.dropLast()) : parts.path
+        parts.path = "\(basePath)/m/\(membershipId)/conversations/live"
+        guard let url = parts.url else { return nil }
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("manbitna.live.v1", forHTTPHeaderField: "Sec-WebSocket-Protocol")
+        return req
     }
 
     /// `ManbitnaAPIURL` from Info.plist, set per configuration in `ios/Config/*.xcconfig`. A UI test

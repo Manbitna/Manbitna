@@ -51,6 +51,7 @@ pub mod changes;
 pub mod check_in;
 pub mod contact;
 pub mod context;
+pub mod conversations;
 pub mod cover;
 #[cfg(feature = "demo")]
 pub mod demo;

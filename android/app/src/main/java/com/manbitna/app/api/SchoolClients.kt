@@ -18,6 +18,7 @@ class SchoolClients(
     val tuition: TuitionApi = HttpTuitionApi(apiBaseUrl, membershipId, token, language)
     val inventory: InventoryApi = HttpInventoryApi(apiBaseUrl, membershipId, token, language)
     val suggestions: SuggestionsApi = HttpSuggestionsApi(apiBaseUrl, membershipId, token, language)
+    val conversations: ConversationsApi = HttpConversationsApi(apiBaseUrl, membershipId, token, language)
     val directories: DirectoryPrintApi = HttpDirectoryPrintApi(apiBaseUrl, membershipId, token, language)
 }
 

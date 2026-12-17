@@ -16,6 +16,8 @@ internal enum class SchoolPage {
     Search, Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory,
     // 030: the suggestion box.
     Suggestions,
+    // 031: school conversations.
+    Conversations, ConversationDetail,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -36,7 +38,8 @@ internal data class SchoolRoute(
         SchoolPage.ChildProfile, SchoolPage.StaffDetail, SchoolPage.GroupDetail, SchoolPage.Timetable,
         SchoolPage.MyAbsence, SchoolPage.OfficeAbsence, SchoolPage.ReportTeacherAbsence,
         SchoolPage.CoverHistory, SchoolPage.PupilAttendance, SchoolPage.CallGuardian, SchoolPage.Register,
-        SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge -> id != null
+        SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge,
+        SchoolPage.ConversationDetail -> id != null
         SchoolPage.ReversePayment -> id != null && relatedId != null
         else -> true
     }
@@ -85,6 +88,7 @@ internal data class SchoolAccess(
         SchoolPage.Statement -> role == "guardian"
         SchoolPage.Inventory -> office
         SchoolPage.Suggestions -> role != "student" && role != "operator"
+        SchoolPage.Conversations, SchoolPage.ConversationDetail -> role != "student" && role != "operator"
     }
 
     fun awaitsCoordinator(page: SchoolPage): Boolean =

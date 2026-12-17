@@ -65,6 +65,21 @@ def main():
             {"binding": "LOGOS", "bucket_name": deploy["logos_bucket"]},
             {"binding": "PROFILE_PHOTOS", "bucket_name": deploy["profile_photos_bucket"]},
         ]
+        assert config["durable_objects"] == {
+            "bindings": [{"name": "CHAT_LIVE", "class_name": "SchoolLive"}],
+        }
+        assert config["migrations"] == [
+            {"tag": "v1-school-live", "new_sqlite_classes": ["SchoolLive"]},
+        ]
+        assert "CONVERSATIONS_LIVE_ENABLED" not in config["vars"]
+        deploy["chat_live"] = {
+            "binding": "CHAT_LIVE",
+            "class_name": "SchoolLive",
+            "migration_tag": "v1-school-live",
+            "enabled": True,
+        }
+        assert render(deploy)["vars"]["CONVERSATIONS_LIVE_ENABLED"] == "true"
+        del deploy["chat_live"]
         observability = {
             "logs": {"enabled": True, "invocation_logs": True},
             "traces": {"enabled": True},
