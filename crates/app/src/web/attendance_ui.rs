@@ -23,7 +23,7 @@ use crate::{Config, Relationships};
 pub async fn allow_action(req: &Request<'_>, action: Action, resource: &Resource, today: NaiveDate) -> bool {
     let actor = domain::Actor::Member(member(&req.actor));
     let rel = Relationships::new(&req.tx);
-    can_with(&actor, action, resource, &rel, today).await == Decision::Allow
+    crate::obs::decided(action, can_with(&actor, action, resource, &rel, today).await) == Decision::Allow
 }
 
 pub fn now_utc(config: &Config) -> DateTime<Utc> {

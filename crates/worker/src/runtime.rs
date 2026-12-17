@@ -61,7 +61,7 @@ fn logger_with(env: &Env, sink: Arc<dyn app::obs::LogSink>) -> app::obs::Logger 
         .map(|v| app::obs::Environment::parse(&v))
         .unwrap_or(app::obs::Environment::Dev);
     let revision = setting(env, "GIT_REVISION").unwrap_or_default();
-    app::obs::Logger::new(sink, level, environment, &revision)
+    app::obs::Logger::new(sink, level, environment, &revision).with_clock(now_ms)
 }
 
 /// A secret or variable by name. `.dev.vars` entries and deployed secrets are both strings on

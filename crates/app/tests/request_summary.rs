@@ -4,6 +4,8 @@
 //! router returns, so the field set, the route template and the refusal reasons are checked without a
 //! Workers runtime or a database (the routes below answer before they need one).
 
+#![cfg(not(feature = "demo"))] // a demo build serves a different sign-in; its logger is checked by demo_logs.rs
+
 use app::obs::{Counters, Environment, Level, Logger, MemorySink, RequestFacts, request_summary};
 use app::{Config, router};
 use axum::body::Body;
@@ -212,8 +214,14 @@ async fn a_marker_in_the_url_headers_or_cookie_never_reaches_the_line() {
 #[tokio::test]
 async fn a_marker_in_a_form_or_json_body_never_reaches_the_line() {
     for (content_type, body) in [
-        ("application/x-www-form-urlencoded", format!("email={MARKER}%40example.test&code={MARKER}")),
-        ("application/json", format!("{{\"name\":\"{MARKER}\",\"message\":\"{MARKER}\"}}")),
+        (
+            "application/x-www-form-urlencoded",
+            format!("email={MARKER}%40example.test&code={MARKER}"),
+        ),
+        (
+            "application/json",
+            format!("{{\"name\":\"{MARKER}\",\"message\":\"{MARKER}\"}}"),
+        ),
     ] {
         let facts = RequestFacts::default();
         let request = Request::builder()
@@ -227,8 +235,72 @@ async fn a_marker_in_a_form_or_json_body_never_reaches_the_line() {
             .unwrap();
         let response = router(Config::default()).oneshot(request).await.unwrap();
         let sink = MemorySink::new();
-        let log = Logger::new(Arc::new(sink.clone()), Level::Info, Environment::Dev, "abc1234");
-        log.emit(&request_summary(fresh_id(), &facts, (0, 0), 0, "POST", "/sign-in", Some(&response), 1, false));
-        assert!(!sink.lines().join("\n").contains("marker"), "{content_type}");
+        let log = Logger::new(
+            Arc::new(sink.clone()),
+            Level::Info,
+            Environment::Dev,
+            "abc1234",
+        );
+        log.emit(&request_summary(
+            fresh_id(),
+            &facts,
+            (0, 0),
+            0,
+            "POST",
+            "/sign-in",
+            Some(&response),
+            1,
+            false,
+        ));
+        assert!(
+            !sink.lines().join("\n").contains("marker"),
+            "{content_type}"
+        );
     }
+}
+
+struct PanickingSink;
+
+impl app::obs::LogSink for PanickingSink {
+    fn write(&self, _level: Level, _line: &str) {
+        panic!("the sink is broken");
+    }
+}
+
+#[tokio::test]
+async fn a_failing_sink_never_changes_the_response() {
+    let facts = RequestFacts::default();
+    let request = || {
+        Request::builder()
+            .uri("/sign-in")
+            .extension(facts.clone())
+            .body(Body::empty())
+            .unwrap()
+    };
+    let before = router(Config::default()).oneshot(request()).await.unwrap();
+    let (status, id) = (
+        before.status(),
+        before.headers().get("x-request-id").is_some(),
+    );
+    let log = Logger::new(
+        Arc::new(PanickingSink),
+        Level::Info,
+        Environment::Dev,
+        "abc1234",
+    );
+    log.emit(&request_summary(
+        fresh_id(),
+        &facts,
+        (0, 0),
+        0,
+        "GET",
+        "/sign-in",
+        Some(&before),
+        1,
+        false,
+    ));
+    // The response is still intact after the broken sink was asked to write.
+    assert_eq!(before.status(), status);
+    assert_eq!(before.status(), StatusCode::OK);
+    assert!(id);
 }

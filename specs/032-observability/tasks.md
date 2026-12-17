@@ -25,23 +25,23 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 
 **Test**: fail a request on staging, search its `X-Request-ID`, read one summary line with route template, outcome and reason.
 
-- [ ] T010 [US1] `Problem::into_response` in `crates/app/src/http.rs` puts its `ProblemCode` and optional `DenyReason` on the response extensions; the sites that turn a `domain::policy::Decision` deny into `Forbidden` or `NotFound` pass the `Action` as `check` and the `DenyReason` as `deny` (R7, FR-003)
+- [X] T010 [US1] `Problem::into_response` in `crates/app/src/http.rs` puts its `ProblemCode` and optional `DenyReason` on the response extensions; the sites that turn a `domain::policy::Decision` deny into `Forbidden` or `NotFound` pass the `Action` as `check` and the `DenyReason` as `deny` (R7, FR-003)
 - [X] T011 [US1] Inner `route_layer` in `crates/app/src/lib.rs` copying axum's `MatchedPath` into the response extensions; unmatched logs `unmatched` (R3)
 - [X] T012 [US1] `fetch` in `crates/worker/src/lib.rs` emits the `ev=request` summary after the deadline race for every result, including timeouts and connection failures; every `console_*` call in `crates/worker/src` and `crates/app/src` moves to the sink: the staff-save, internal-cause and `db_wait` lines (with `req` and `school` added in `db_trace.rs` `log`), the binding-missing lines in `fetch_inner` (database, timetable queue, events queue, services, demo startup guard) as `ev=error` with `ErrorClass` `binding_missing`, and the ones in `live.rs`, `push.rs` and `runtime.rs` (FR-001, FR-002)
-- [ ] T013 [US1] A throwing or failing sink never changes a response: test in `crates/app/tests/request_summary.rs` with a sink that errors (spec edge case)
+- [X] T013 [US1] A throwing or failing sink never changes a response: test in `crates/app/tests/request_summary.rs` with a sink that errors (spec edge case)
 - [X] T014 [US1] `crates/app/tests/request_summary.rs`: field set and types match `contracts/log-fields.md`; a path holding a UUID logs its template; outcome classes for ok, refused, invalid, failed and timed out; refusal carries `code`, `check` and `deny`
-- [ ] T015 [US1] `crates/app/tests/log_privacy.rs`: marker values placed in web form fields, API bodies, query strings, headers and cookies never appear in any captured line (FR-006, SC-003)
-- [ ] T016 [US1] `crates/app/tests/no_raw_console.rs`: fails when `console_log!`, `console_error!` or `println!` appears in `crates/app/src` or `crates/worker/src` outside the sink modules, and when any template or route under `crates/app/src/web` imports `obs` log data (FR-010)
-- [ ] T017 [US1] `infra/README.md`: replace the "Worker traces" search paragraph with the field list link, how to search by `req` or `creq`, levels and how to turn `debug` on per environment (R1)
+- [X] T015 [US1] `crates/app/tests/log_privacy.rs`: marker values placed in web form fields, API bodies, query strings, headers and cookies never appear in any captured line (FR-006, SC-003)
+- [X] T016 [US1] `crates/app/tests/no_raw_console.rs`: fails when `console_log!`, `console_error!` or `println!` appears in `crates/app/src` or `crates/worker/src` outside the sink modules, and when any template or route under `crates/app/src/web` imports `obs` log data (FR-010)
+- [X] T017 [US1] `infra/README.md`: replace the "Worker traces" search paragraph with the field list link, how to search by `req` or `creq`, levels and how to turn `debug` on per environment (R1)
 
 ## Phase 4: US2 — See what the server does outside requests (P1)
 
 **Test**: run an import, a cron tick and an outbound send in the demo build; force one failure each; read the lines.
 
-- [ ] T018 [US2] Job entries (kind, school, attempt from the message's delivery count, `ms`, outcome, class) in `crates/worker/src/queue.rs`, `consumer.rs`, `events.rs` and `schedule.rs`, and for import chunks in `crates/app/src/imports.rs` (start, complete, fail), replacing their `console_*` lines; the cron table logs each job's result line as a count, never a name (FR-005)
+- [X] T018 [US2] Job entries (kind, school, attempt from the message's delivery count, `ms`, outcome, class) in `crates/worker/src/queue.rs`, `consumer.rs`, `events.rs` and `schedule.rs`, and for import chunks in `crates/app/src/imports.rs` (start, complete, fail), replacing their `console_*` lines; the cron table logs each job's result line as a count, never a name (FR-005)
 - [X] T019 [P] [US2] `LoggedMailer` decorator in `crates/app/src/obs/decorators.rs`, wired around the real and the demo `Mailer` in `crates/worker/src/runtime.rs`; logs channel, school, outcome and `ErrorClass` from `MailError` only (FR-005, R8)
 - [X] T020 [P] [US2] `LoggedPush` for web push, FCM and APNs in `crates/worker/src/push.rs` and `crates/app/src/inbox/delivery.rs`; never the token or endpoint
-- [ ] T021 [US2] `crates/app/tests/job_send_logs.rs`: a materialise job, an import chunk, a failing send and a retry produce the right `ev=job` and `ev=send` lines; a marker address and a marker subject never appear; extend `log_privacy.rs` with the queue and send paths (FR-006)
+- [X] T021 [US2] `crates/app/tests/job_send_logs.rs`: a materialise job, an import chunk, a failing send and a retry produce the right `ev=job` and `ev=send` lines; a marker address and a marker subject never appear; extend `log_privacy.rs` with the queue and send paths (FR-006)
 - [X] T022 [US2] Demo check in `crates/app/tests/demo_logs.rs`: demo sends and jobs land in `DemoLog` only
 
 ## Phase 5: US3 — Know when an app crashes (P1)

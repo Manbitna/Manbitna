@@ -264,7 +264,7 @@ pub async fn set_contact(req: &Request<'_>, id: Uuid, number_e164: &str, reason_
 /// Whether the actor may do a staff action on the record of `person_id` (research R8).
 pub fn may_on_record(actor: &Actor, action: Action, person_id: Uuid) -> bool {
     matches!(
-        domain::can(&domain::Actor::Member(member(actor)), action, &Resource::Staff { school_id: actor.school_id, person_id }),
+        crate::obs::decided(action, domain::can(&domain::Actor::Member(member(actor)), action, &Resource::Staff { school_id: actor.school_id, person_id })),
         Decision::Allow
     )
 }

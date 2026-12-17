@@ -150,13 +150,27 @@ uses the plan-review and manual apply flow above. No dashboard change or paid up
 The free observability allowance is shared across logs and traces: 0.5 GB/day, after which ingestion
 stops until 00:00 UTC ([Cloudflare pricing](https://developers.cloudflare.com/observability/pricing/)).
 
-For an HTTP timeout or database disconnect, search Worker logs for the response's `X-Request-ID`
-(also visible on the error page). The `db_wait` line gives the operation outstanding at the deadline
-or the operation whose connection failed, and its elapsed wall time. The statement fingerprint is
-hexadecimal FNV-1a of the outgoing statement template (up to the 16 KiB protocol capture limit,
-excluding its framing and terminator). Compare it against a candidate query from the deployed revision. The line contains no
-SQL text, bind values or results. `http_wait` with `db_operation=none` means the timer fired with no
-database operation outstanding. Queue and scheduled jobs use their existing tracing and retry policy.
+Every Worker log line is one JSON object with fixed keys, listed in
+[`specs/032-observability/contracts/log-fields.md`](../specs/032-observability/contracts/log-fields.md).
+Workers Logs indexes each key, so filter on a field, not on text.
+
+- One request: filter `req` equal to the response's `X-Request-ID` (also on the error page). It returns
+  the `request` summary line and any `error`, `db_wait`, `job` or `send` line of that request.
+- From an app report: the apps send their own `X-Client-Request-ID`; filter `creq` equal to it, then read `req`
+  from the line to follow the request.
+- A refusal: the `request` line carries `outcome`, `code`, and for a policy refusal `check` and `deny`.
+- A database timeout or disconnect: the `db_wait` line gives the operation outstanding at the deadline (or the
+  one whose connection failed) and its wall time, with a fingerprint of the statement template (hexadecimal
+  FNV-1a, up to the 16 KiB protocol capture limit). Compare it against a candidate query from the deployed
+  revision. The line holds no SQL text, bind values or results. `db_operation=none` means the timer fired with
+  no database operation outstanding.
+- Queue and scheduled jobs log `ev=job` with `job`, `attempt` and `outcome`.
+
+Levels are `error`, `warn`, `info` and `debug`. `info` is the default and the only level the pilot needs. To turn
+`debug` on for one environment, set `log_level = "debug"` on the Cloudflare module call in
+`infra/envs/<env>/`, apply through CI and deploy (the value flows through the deploy output into
+`wrangler.jsonc` as `LOG_LEVEL`, the same path as the observability flag above). Set it back to `info` after
+the investigation; no code change is involved. Lines never hold names, addresses, SQL or request bodies.
 
 ### Production school hosts (014 FR-001, FR-005)
 

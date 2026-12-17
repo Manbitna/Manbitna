@@ -467,6 +467,23 @@ pub fn request_summary<B>(
     elapsed_ms: u64,
     timed_out: bool,
 ) -> Entry {
+    request_summary_denied(id, facts, db, subrequests, method, path, response, elapsed_ms, timed_out, None)
+}
+
+/// [`request_summary`] plus the first policy deny the request recorded with [`decided`].
+#[allow(clippy::too_many_arguments)]
+pub fn request_summary_denied<B>(
+    id: Uuid,
+    facts: &RequestFacts,
+    db: (u32, u64),
+    subrequests: u32,
+    method: &str,
+    path: &str,
+    response: Option<&axum::http::Response<B>>,
+    elapsed_ms: u64,
+    timed_out: bool,
+    denied: Option<Refusal>,
+) -> Entry {
     let entry = Entry::request(id)
         .maybe_school(facts.school())
         .surface_web(crate::http::Surface::of_path(path) == crate::http::Surface::Web)
@@ -499,6 +516,10 @@ pub fn request_summary<B>(
     }
     match response.extensions().get::<Refusal>() {
         Some(refusal) => entry.refusal(*refusal),
+        None if matches!(status, 403 | 404) => match denied {
+            Some(refusal) => entry.refusal(refusal),
+            None => entry,
+        },
         None => entry,
     }
 }
@@ -520,6 +541,7 @@ pub struct Logger {
     sink: Arc<dyn LogSink>,
     min: Level,
     common: Arc<Common>,
+    clock: fn() -> u64,
 }
 
 impl Logger {
@@ -537,6 +559,7 @@ impl Logger {
         Logger {
             sink,
             min,
+            clock: || 0,
             common: Arc::new(Common {
                 environment,
                 revision: if valid {
@@ -548,9 +571,23 @@ impl Logger {
         }
     }
 
+    /// The clock handlers use to time their own work (the Worker has no `Instant`); zero until set.
+    pub fn with_clock(mut self, clock: fn() -> u64) -> Logger {
+        self.clock = clock;
+        self
+    }
+
+    pub fn now_ms(&self) -> u64 {
+        (self.clock)()
+    }
+
     pub fn emit(&self, entry: &Entry) {
         if entry.level >= self.min {
-            self.sink.write(entry.level, &entry.render(&self.common));
+            let line = entry.render(&self.common);
+            // A sink that panics must never change the response (FR-007).
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.sink.write(entry.level, &line)
+            }));
         }
     }
 
@@ -599,6 +636,7 @@ struct CounterCells {
     statements: AtomicU32,
     db_wait_ms: AtomicU64,
     subrequests: AtomicU32,
+    denied: Mutex<Option<Refusal>>,
 }
 
 impl Counters {
@@ -625,6 +663,53 @@ impl Counters {
     pub fn subrequests(&self) -> u32 {
         self.0.subrequests.load(Ordering::Relaxed)
     }
+
+    /// The first policy deny of the request, if any (see [`decided`]).
+    pub fn denied(&self) -> Option<Refusal> {
+        self.0.denied.lock().ok().and_then(|d| *d)
+    }
+
+    fn deny(&self, refusal: Refusal) {
+        if let Ok(mut slot) = self.0.denied.lock() {
+            slot.get_or_insert(refusal);
+        }
+    }
+}
+
+/// Passes a policy decision through and, when it denies, remembers the action and the reason for the
+/// request's summary line (FR-003). Best effort: the summary attaches it only to a 403 or 404 that no
+/// handler explained itself, and it is the first deny of the request.
+pub fn decided(action: domain::Action, decision: domain::Decision) -> domain::Decision {
+    if let domain::Decision::Deny(reason) = decision {
+        let name = intern(format!("{action:?}").split(['(', ' ', '{']).next().unwrap_or("unknown"));
+        let reason = match reason {
+            domain::DenyReason::OtherSchool => "other_school",
+            domain::DenyReason::RoleNotAllowed => "role_not_allowed",
+            domain::DenyReason::MissingGrant(_) => "missing_grant",
+            domain::DenyReason::NoRelationship => "no_relationship",
+            domain::DenyReason::NoSupportGrant => "no_support_grant",
+            domain::DenyReason::WrongResource => "wrong_resource",
+        };
+        CURRENT.with(|c| {
+            if let Some(counters) = c.borrow().as_ref() {
+                counters.deny(Refusal { check: Some(name), reason });
+            }
+        });
+    }
+    decision
+}
+
+/// A variant name as a `&'static str`. The set of policy actions is fixed, so the table stays small.
+fn intern(name: &str) -> &'static str {
+    thread_local! {
+        static NAMES: std::cell::RefCell<BTreeMap<String, &'static str>> = const { std::cell::RefCell::new(BTreeMap::new()) };
+    }
+    NAMES.with(|names| {
+        *names
+            .borrow_mut()
+            .entry(name.to_owned())
+            .or_insert_with(|| Box::leak(name.to_owned().into_boxed_str()))
+    })
 }
 
 thread_local! {
@@ -885,6 +970,21 @@ mod tests {
         tokio::join!(a, b);
         subrequest(); // outside any request: ignored
         assert_eq!((one.subrequests(), two.subrequests()), (2, 1));
+    }
+
+    #[tokio::test]
+    async fn the_first_policy_deny_of_a_request_is_remembered_with_its_action() {
+        let counters = Counters::default();
+        WithCounters::new(counters.clone(), async {
+            let allowed = decided(domain::Action::ViewInbox, domain::Decision::Allow);
+            assert_eq!(allowed, domain::Decision::Allow);
+            decided(domain::Action::ViewInbox, domain::Decision::Deny(domain::DenyReason::RoleNotAllowed));
+            decided(domain::Action::ViewRoster, domain::Decision::Deny(domain::DenyReason::OtherSchool));
+        })
+        .await;
+        let denied = counters.denied().expect("a deny");
+        assert_eq!((denied.check, denied.reason), (Some("ViewInbox"), "role_not_allowed"));
+        assert!(Counters::default().denied().is_none());
     }
 
     #[test]

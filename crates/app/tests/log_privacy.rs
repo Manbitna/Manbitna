@@ -1,0 +1,94 @@
+//! Private values never reach a log line (feature 032 FR-006, SC-003), across the real router.
+//!
+//! Marker values go into web form fields, API bodies, query strings, headers and cookies of several
+//! routes; every captured line is searched for them. Helpers are copied from `request_summary.rs`
+//! (each test file is its own binary).
+
+use app::obs::{Environment, Level, Logger, MemorySink, RequestFacts, request_summary};
+use app::{Config, router};
+use axum::body::Body;
+use axum::http::{Method, Request};
+use std::sync::Arc;
+use tower::ServiceExt;
+use uuid::Uuid;
+
+const MARKER: &str = "marker-private-value";
+
+const ROUTES: &[(Method, &str)] = &[
+    (Method::GET, "/sign-in"),
+    (Method::POST, "/sign-in"),
+    (Method::POST, "/sign-out"),
+    (
+        Method::GET,
+        "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/children",
+    ),
+    (
+        Method::POST,
+        "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/children",
+    ),
+    (Method::GET, "/s/some-school/office/students"),
+    (Method::POST, "/s/some-school/office/students"),
+    (Method::GET, "/no/such/page"),
+];
+
+const BODIES: &[(&str, &str)] = &[
+    (
+        "application/x-www-form-urlencoded",
+        "email=marker-private-value%40example.test&name=marker-private-value&code=marker-private-value",
+    ),
+    (
+        "application/json",
+        r#"{"name":"marker-private-value","message":"marker-private-value","email":"marker-private-value@example.test"}"#,
+    ),
+];
+
+#[tokio::test]
+async fn markers_in_any_part_of_a_request_never_reach_a_captured_line() {
+    let sink = MemorySink::new();
+    let log = Logger::new(
+        Arc::new(sink.clone()),
+        Level::Debug,
+        Environment::Dev,
+        "abc1234",
+    );
+    let mut n = 0u128;
+    for (method, path) in ROUTES {
+        for (content_type, body) in BODIES {
+            n += 1;
+            let facts = RequestFacts::default();
+            let uri = format!("{path}?q={MARKER}&email={MARKER}%40example.test");
+            let request = Request::builder()
+                .method(method.clone())
+                .uri(&uri)
+                .header("content-type", *content_type)
+                .header("host", "manbitna.com")
+                .header("origin", "https://manbitna.com")
+                .header("cookie", format!("session={MARKER}; other={MARKER}"))
+                .header("authorization", format!("Bearer {MARKER}"))
+                .header("x-custom", MARKER)
+                .header("user-agent", MARKER)
+                .header("referer", format!("https://manbitna.com/?x={MARKER}"))
+                .extension(facts.clone())
+                .body(Body::from(*body))
+                .unwrap();
+            let response = router(Config::default()).oneshot(request).await.unwrap();
+            log.emit(&request_summary(
+                Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0000 | n),
+                &facts,
+                (0, 0),
+                0,
+                method.as_str(),
+                path,
+                Some(&response),
+                1,
+                false,
+            ));
+        }
+    }
+    let lines = sink.lines();
+    assert_eq!(lines.len(), ROUTES.len() * BODIES.len());
+    for line in &lines {
+        assert!(!line.contains("marker"), "{line}");
+        assert!(!line.contains("example.test"), "{line}");
+    }
+}

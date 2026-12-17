@@ -113,7 +113,7 @@ async fn fetch(
         }
         Some(result) => (result, false),
     };
-    log.emit(&app::obs::request_summary(
+    log.emit(&app::obs::request_summary_denied(
         id.0,
         &facts,
         trace.statements(),
@@ -123,6 +123,7 @@ async fn fetch(
         result.as_ref().ok(),
         elapsed,
         timed_out,
+        counters.denied(),
     ));
     result
 }
@@ -176,6 +177,7 @@ async fn fetch_inner(
     // fail with a 500 (a missing extension) and the log says which binding is missing.
     req.extensions_mut().insert(id);
     req.extensions_mut().insert(facts);
+    req.extensions_mut().insert(log.clone());
     match runtime::http_db(&env, ctx.clone(), trace.clone(), abort) {
         Ok(db) => {
             req.extensions_mut().insert(db);

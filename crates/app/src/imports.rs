@@ -294,6 +294,32 @@ pub async fn apply(req: &Request<'_>, batch_id: Uuid) -> Result<Batch, Failure> 
     Ok(db::imports::apply(&req.tx, batch_id).await?)
 }
 
+/// The `ev=job` entry of one import chunk (feature 032 FR-005): the school, how long, how it ended.
+/// A failure carries its class only; the batch, the file and the rows never reach the log.
+pub fn chunk_entry(school: Uuid, ms: u64, failure: Option<&Failure>) -> crate::obs::Entry {
+    use crate::obs::{Entry, ErrorClass, JobOutcome, Level};
+    let entry = Entry::job("import_chunk").school(school).attempt(1).ms(ms);
+    match failure {
+        None => entry.job_outcome(JobOutcome::Done),
+        Some(f) => entry.level(Level::Error).job_outcome(JobOutcome::Failed).class(
+            if matches!(f, Failure::Db(_)) { ErrorClass::Database } else { ErrorClass::Internal },
+        ),
+    }
+}
+
+/// [`apply`] plus its job line, timed with the logger's clock (no `Instant` on the Worker).
+pub async fn apply_logged(
+    req: &Request<'_>,
+    batch_id: Uuid,
+    log: &crate::obs::Logger,
+) -> Result<Batch, Failure> {
+    let started = log.now_ms();
+    let result = apply(req, batch_id).await;
+    let ms = log.now_ms().saturating_sub(started);
+    log.emit(&chunk_entry(req.actor.school_id, ms, result.as_ref().err()));
+    result
+}
+
 /// `POST …/cancel`: before confirmation; nothing was created.
 pub async fn cancel(req: &Request<'_>, batch_id: Uuid) -> Result<Batch, Failure> {
     guard(req)?;

@@ -80,3 +80,60 @@ fn no_server_source_writes_to_the_console_outside_the_log_module() {
         offenders.join("\n")
     );
 }
+
+/// `obs::` as a path segment, not the tail of `jobs::`.
+fn names_obs(text: &str) -> bool {
+    // `obs::decided` only records a policy decision on the way out; it returns nothing a page could show.
+    // `obs::Logger` is the write side: web code may emit a line, never read one.
+    let text = text.replace("obs::decided(", "").replace("obs::Logger", "");
+    text.match_indices("obs::").any(|(i, _)| {
+        !text[..i]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_')
+    })
+}
+
+/// FR-010: log data stays out of pages. No template or route under `crates/app/src/web` imports `obs`.
+#[test]
+fn no_web_template_or_route_imports_log_data() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    rust_files(&root.join("src/web"), &mut files);
+    assert!(files.len() > 5, "the scan found the web sources");
+    let mut offenders = Vec::new();
+    for file in files {
+        for (number, line) in fs::read_to_string(&file).unwrap().lines().enumerate() {
+            let code = line.trim_start();
+            if !code.starts_with("//") && (names_obs(code) || code.starts_with("use crate::obs")) {
+                offenders.push(format!("{}:{}", file.display(), number + 1));
+            }
+        }
+    }
+    // Askama templates are not Rust files.
+    let templates = root.join("templates");
+    if templates.is_dir() {
+        let mut all = Vec::new();
+        fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+            for e in fs::read_dir(dir).unwrap() {
+                let p = e.unwrap().path();
+                if p.is_dir() {
+                    walk(&p, out)
+                } else {
+                    out.push(p)
+                }
+            }
+        }
+        walk(&templates, &mut all);
+        for file in all {
+            if fs::read_to_string(&file).is_ok_and(|t| names_obs(&t)) {
+                offenders.push(file.display().to_string());
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "web code reads log data:\n{}",
+        offenders.join("\n")
+    );
+}

@@ -30,7 +30,7 @@ templates. A key not in this list MUST NOT be added without changing this file a
 | `sub` | integer | subrequests (outbound HTTP, queue sends, Durable Object calls) |
 | `outcome` | `ok`, `refused`, `invalid`, `failed`, `timed_out` | outcome class |
 | `code` | text | `ProblemCode` name when the response was a problem |
-| `check` | text | `domain::policy::Action` name when `domain::policy::can` refused |
+| `check` | text | `domain::policy::Action` variant name of the first policy deny of the request, on a 403 or 404 that no handler explained itself (best effort: only the gating checks report it) |
 | `deny` | text | `DenyReason` name when `domain::policy::can` refused |
 
 ## `ev=job`
