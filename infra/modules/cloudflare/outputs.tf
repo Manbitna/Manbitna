@@ -35,7 +35,7 @@ output "deploy" {
       migration_tag = "v1-school-live"
       enabled       = var.conversations_live_enabled
     }
-    observability  = var.observability
+    observability = var.observability
   }
 }
 
