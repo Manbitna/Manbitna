@@ -4,8 +4,8 @@
 /* Full-viewport chat workspace layout (scoped strictly to pages containing .conv-frame).
    Works cleanly with or without the demo strip, across desktop (grid) and phones (flex column). */
 body:has(.conv-frame) {
-  height: 100dvh;
-  max-height: 100dvh;
+  block-size: 100dvh;
+  max-block-size: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -13,7 +13,7 @@ body:has(.conv-frame) {
 
 .app-shell:has(.conv-frame) {
   flex: 1 1 0;
-  min-height: 0;
+  min-block-size: 0;
   min-block-size: 0;
   overflow: hidden;
 }
@@ -24,7 +24,7 @@ body:has(.conv-frame) {
   }
 
   .app-shell:has(.conv-frame) > .app-main {
-    height: 100%;
+    block-size: 100%;
     min-block-size: 0;
     overflow: hidden;
   }
@@ -38,7 +38,7 @@ body:has(.conv-frame) {
 
   .app-shell:has(.conv-frame) > .app-main {
     flex: 1 1 0;
-    min-height: 0;
+    min-block-size: 0;
     min-block-size: 0;
     overflow: hidden;
   }
@@ -46,9 +46,9 @@ body:has(.conv-frame) {
 
 .app-main:has(.conv-frame) > .app-page {
   flex: 1 1 0;
-  min-height: 0;
-  max-width: none;
-  width: 100%;
+  min-block-size: 0;
+  max-inline-size: none;
+  inline-size: 100%;
   padding: var(--mb-space-4);
   display: flex;
   flex-direction: column;
@@ -62,7 +62,7 @@ body:has(.conv-frame) {
   flex: 1;
   display: grid;
   grid-template-columns: clamp(304px, 31%, 376px) minmax(0, 1fr);
-  min-height: 0;
+  min-block-size: 0;
   background: var(--mb-raised);
   border: var(--mb-hair) solid var(--mb-line);
   border-radius: var(--mb-radius-panel);
@@ -74,8 +74,8 @@ body:has(.conv-frame) {
 .conv-pane {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  min-width: 0;
+  min-block-size: 0;
+  min-inline-size: 0;
 }
 
 .conv-aside {
@@ -116,7 +116,7 @@ body:has(.conv-frame) {
   border: var(--mb-hair) solid var(--mb-line-strong);
   border-radius: var(--mb-radius-control);
   padding-inline: var(--mb-space-3);
-  min-height: var(--mb-control);
+  min-block-size: var(--mb-control);
   color: var(--mb-stone);
   transition: border-color var(--mb-dur-fast) var(--mb-ease),
     background var(--mb-dur-fast) var(--mb-ease);
@@ -124,7 +124,7 @@ body:has(.conv-frame) {
 
 .conv-search-box input {
   flex: 1;
-  min-width: 0;
+  min-inline-size: 0;
   border: 0;
   background: transparent;
   padding: var(--mb-space-2) 0;
@@ -167,7 +167,7 @@ body:has(.conv-frame) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-block-size: 36px;
   padding: var(--mb-space-1) var(--mb-space-2);
   border-radius: var(--mb-radius-control);
   font-size: var(--mb-small-size);
@@ -191,7 +191,7 @@ body:has(.conv-frame) {
 
 .conv-nav {
   flex: 1;
-  overflow-y: auto;
+  overflow-block: auto;
   overscroll-behavior: contain;
   padding: var(--mb-space-2);
   display: flex;
@@ -224,7 +224,7 @@ body:has(.conv-frame) {
 
 .conv-entry-body {
   flex: 1;
-  min-width: 0;
+  min-inline-size: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -236,12 +236,12 @@ body:has(.conv-frame) {
   align-items: center;
   justify-content: space-between;
   gap: var(--mb-space-2);
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .conv-entry-name {
   flex: 1;
-  min-width: 0;
+  min-inline-size: 0;
   font-weight: 600;
   font-size: var(--mb-body-strong-size);
   line-height: 1.4;
@@ -261,7 +261,7 @@ body:has(.conv-frame) {
 
 .conv-entry-excerpt {
   flex: 1;
-  min-width: 0;
+  min-inline-size: 0;
   font-size: var(--mb-small-size);
   line-height: 1.4;
   color: var(--mb-fg2);
@@ -273,8 +273,8 @@ body:has(.conv-frame) {
 .conv-unread {
   display: inline-grid;
   place-items: center;
-  min-width: 22px;
-  height: 22px;
+  min-inline-size: 22px;
+  block-size: 22px;
   padding-inline: 6px;
   border-radius: var(--mb-radius-pill);
   background: var(--mb-main);
@@ -295,26 +295,26 @@ body:has(.conv-frame) {
 }
 
 .conv-tile {
-  width: 44px;
-  height: 44px;
+  inline-size: 44px;
+  block-size: 44px;
   border-radius: 14px;
 }
 
 .conv-tile svg {
-  width: 22px;
-  height: 22px;
+  inline-size: 22px;
+  block-size: 22px;
 }
 
 .conv-avatar {
-  width: 34px;
-  height: 34px;
+  inline-size: 34px;
+  block-size: 34px;
   border-radius: var(--mb-radius-pill);
   font-size: var(--mb-small-size);
 }
 
 .conv-avatar.sm {
-  width: 26px;
-  height: 26px;
+  inline-size: 26px;
+  block-size: 26px;
   font-size: var(--mb-caption-size);
 }
 
@@ -359,7 +359,7 @@ body:has(.conv-frame) {
 
 .conv-bar-info {
   flex: 1;
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .conv-bar-title {
@@ -406,7 +406,7 @@ body:has(.conv-frame) {
   border-radius: var(--mb-radius-control);
   cursor: pointer;
   text-decoration: none;
-  min-height: 38px;
+  min-block-size: 38px;
   transition: background var(--mb-dur-fast) var(--mb-ease),
     border-color var(--mb-dur-fast) var(--mb-ease);
 }
@@ -427,15 +427,15 @@ body:has(.conv-frame) {
 }
 
 .conv-ghost-btn svg {
-  width: 18px;
-  height: 18px;
+  inline-size: 18px;
+  block-size: 18px;
   flex: none;
 }
 
 /* Stream canvas */
 .conv-stream {
   flex: 1;
-  overflow-y: auto;
+  overflow-block: auto;
   overscroll-behavior: contain;
   background: var(--mb-raised);
 }
@@ -445,7 +445,7 @@ body:has(.conv-frame) {
 }
 
 .conv-inner {
-  max-width: 780px;
+  max-inline-size: 780px;
   margin: 0 auto;
   padding: var(--mb-space-5) var(--mb-space-6) var(--mb-space-6);
 }
@@ -522,8 +522,8 @@ body:has(.conv-frame) {
 }
 
 .conv-mode-btn svg {
-  width: 18px;
-  height: 18px;
+  inline-size: 18px;
+  block-size: 18px;
 }
 
 /* Pinned context, closure & guardian privacy banners */
@@ -542,8 +542,8 @@ body:has(.conv-frame) {
 }
 
 .conv-pin svg {
-  width: 18px;
-  height: 18px;
+  inline-size: 18px;
+  block-size: 18px;
   color: var(--mb-second-ui);
   flex: none;
 }
@@ -593,8 +593,8 @@ body:has(.conv-frame) {
 }
 
 .conv-official svg {
-  width: 14px;
-  height: 14px;
+  inline-size: 14px;
+  block-size: 14px;
 }
 
 .conv-time {
@@ -635,7 +635,7 @@ body:has(.conv-frame) {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 32px;
+  block-size: 32px;
   line-height: 1;
   border: 0;
   background: transparent;
@@ -651,7 +651,7 @@ body:has(.conv-frame) {
 }
 
 .conv-icon-act {
-  width: 32px;
+  inline-size: 32px;
   padding: 0;
 }
 
@@ -661,8 +661,8 @@ body:has(.conv-frame) {
 }
 
 .conv-act-btn svg {
-  width: 16px;
-  height: 16px;
+  inline-size: 16px;
+  block-size: 16px;
 }
 
 .conv-answers {
@@ -695,9 +695,9 @@ body:has(.conv-frame) {
   border: var(--mb-hair) solid var(--mb-line);
   padding: var(--mb-space-3) var(--mb-space-4);
   border-radius: var(--mb-radius-card) 4px var(--mb-radius-card) var(--mb-radius-card);
-  width: fit-content;
-  max-width: 82%;
-  min-width: 248px;
+  inline-size: fit-content;
+  max-inline-size: 82%;
+  min-inline-size: 248px;
   margin: 0 0 var(--mb-space-3);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--mb-ink) 4%, transparent);
 }
@@ -767,7 +767,7 @@ body:has(.conv-frame) {
   border: var(--mb-hair) solid var(--mb-line);
   border-radius: var(--mb-radius-card);
   padding: var(--mb-space-4);
-  width: min(100%, 400px);
+  inline-size: min(100%, 400px);
   margin: 0 0 var(--mb-space-4);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--mb-ink) 4%, transparent);
 }
@@ -788,7 +788,7 @@ body:has(.conv-frame) {
 .conv-poll-opt {
   position: relative;
   overflow: hidden;
-  width: 100%;
+  inline-size: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -804,7 +804,7 @@ body:has(.conv-frame) {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  min-height: var(--mb-control);
+  min-block-size: var(--mb-control);
   text-align: start;
   transition: border-color var(--mb-dur-fast) var(--mb-ease);
 }
@@ -812,8 +812,8 @@ body:has(.conv-frame) {
 .conv-poll-meter {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  inline-size: 100%;
+  block-size: 100%;
   border: 0;
   background: transparent;
   appearance: none;
@@ -866,8 +866,8 @@ body:has(.conv-frame) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  inline-size: 32px;
+  block-size: 32px;
   border-radius: 8px;
   color: var(--mb-stone);
   transition: background var(--mb-dur-fast) var(--mb-ease),
@@ -889,9 +889,9 @@ body:has(.conv-frame) {
   inset-inline-end: 0;
   top: calc(100% + 4px);
   z-index: var(--mb-z-dialog);
-  min-width: 256px;
-  max-height: min(65dvh, 420px);
-  overflow-y: auto;
+  min-inline-size: 256px;
+  max-block-size: min(65dvh, 420px);
+  overflow-block: auto;
   background: var(--mb-raised);
   border: var(--mb-hair) solid var(--mb-line-strong);
   border-radius: var(--mb-radius-card);
@@ -957,8 +957,8 @@ body:has(.conv-frame) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--mb-control);
-  height: var(--mb-control);
+  inline-size: var(--mb-control);
+  block-size: var(--mb-control);
   border: 0;
   border-radius: var(--mb-radius-control);
   background: var(--mb-main);
@@ -977,15 +977,15 @@ body:has(.conv-frame) {
 }
 
 .conv-composer-btn svg {
-  width: 20px;
-  height: 20px;
+  inline-size: 20px;
+  block-size: 20px;
 }
 
 .conv-send-row textarea {
   flex: 1;
-  min-width: 0;
-  min-height: var(--mb-control);
-  max-height: 120px;
+  min-inline-size: 0;
+  min-block-size: var(--mb-control);
+  max-block-size: 120px;
   padding: 10px var(--mb-space-3);
   border: var(--mb-hair) solid var(--mb-line-strong);
   border-radius: var(--mb-radius-control);
@@ -1015,8 +1015,8 @@ body:has(.conv-frame) {
 }
 
 .conv-footer-hint svg {
-  width: 15px;
-  height: 15px;
+  inline-size: 15px;
+  block-size: 15px;
   flex: none;
 }
 
@@ -1046,7 +1046,7 @@ body:has(.conv-frame) {
   .conv-frame {
     display: flex;
     flex: 1;
-    min-height: 0;
+    min-block-size: 0;
     border-radius: 0;
     border-inline: 0;
     box-shadow: none;
@@ -1054,7 +1054,7 @@ body:has(.conv-frame) {
 
   .conv-aside,
   .conv-pane {
-    width: 100%;
+    inline-size: 100%;
     border-inline-end: 0;
   }
 
@@ -1068,8 +1068,8 @@ body:has(.conv-frame) {
 
   .conv-back {
     display: inline-flex;
-    min-width: var(--mb-target);
-    min-height: var(--mb-target);
+    min-inline-size: var(--mb-target);
+    min-block-size: var(--mb-target);
   }
 
   .conv-bar {
@@ -1090,12 +1090,12 @@ body:has(.conv-frame) {
   }
 
   .conv-bubble {
-    max-width: 92%;
-    min-width: 0;
+    max-inline-size: 92%;
+    min-inline-size: 0;
   }
 
   .conv-poll-card {
-    width: 100%;
+    inline-size: 100%;
   }
 
   .conv-footer {

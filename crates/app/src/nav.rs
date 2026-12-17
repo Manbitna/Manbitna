@@ -339,12 +339,12 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "suggestions", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "conversations", "suggestions", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "suggestions", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "conversations", "suggestions", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
         );
         // Both office roles get Employees and the inventory. Settings and People still need their own grant.
         assert_eq!(ids(Role::Administrator, &[]), ids(Role::Director, &[]));
@@ -379,7 +379,7 @@ mod tests {
             for office in ["students", "staff", "groups", "timetable", "calendar", "inventory", "people", "settings", "tuition", "pay"] {
                 assert!(!got.contains(&office.to_string()), "{office} for a teacher with {grants:?}");
             }
-            assert_eq!(got, ["home", "inbox", "my-week", "my-groups", "my-record", "suggestions"]);
+            assert_eq!(got, ["home", "inbox", "my-week", "my-groups", "my-record", "conversations", "suggestions"]);
         }
         let hrefs: Vec<String> = items(&member(Role::Teacher, &[]), "sidr").into_iter().map(|e| e.href).collect();
         assert!(hrefs.iter().all(|h| !h.contains("/office/") && !h.contains("/admin/")), "{hrefs:?}");
@@ -389,7 +389,7 @@ mod tests {
     fn a_guardian_gets_no_child_entries() {
         // 012 FR-017: children are a switcher on the guardian's page, never navigation entries; 019 US4 adds
         // one entry to their weeks.
-        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "inbox", "children-timetable", "suggestions"]);
+        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "inbox", "children-timetable", "conversations", "suggestions"]);
     }
 
     #[test]
@@ -399,9 +399,9 @@ mod tests {
 
     #[test]
     fn a_finance_officer_sees_what_their_grants_open() {
-        assert_eq!(ids(Role::FinanceOfficer, &[]), ["home", "inbox", "suggestions"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["home", "inbox", "students", "suggestions", "tuition"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["home", "inbox", "suggestions", "pay"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[]), ["home", "inbox", "conversations", "suggestions"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["home", "inbox", "students", "conversations", "suggestions", "tuition"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["home", "inbox", "conversations", "suggestions", "pay"]);
     }
 
     #[test]
@@ -458,21 +458,21 @@ mod tests {
         let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr");
         mark(&mut list, "/s/sidr/director/admin/settings");
         let v = view(&list, tr).unwrap();
-        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 16);
+        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 17);
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 16 - (BAR_MAX - 1));
+        assert_eq!(v.more.as_ref().unwrap().items.len(), 17 - (BAR_MAX - 1));
         // Few entries: no folding.
         let guardian = items(&member(Role::Guardian, &[]), "sidr");
         let v = view(&guardian, tr).unwrap();
-        assert_eq!(v.bar.len(), 4);
+        assert_eq!(v.bar.len(), 5);
         assert!(v.more.is_none());
-        // A teacher with the suggestion box has six entries: the last ones fold (030 FR-001).
+        // A teacher with conversations and the suggestion box has seven entries: the last ones fold (030, 031).
         let v = view(&items(&member(Role::Teacher, &[]), "sidr"), tr).unwrap();
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 2);
-        // Finance roles also have an inbox for staff notices.
-        assert_eq!(view(&items(&member(Role::FinanceOfficer, &[]), "sidr"), tr).unwrap().bar.len(), 3);
+        assert_eq!(v.more.as_ref().unwrap().items.len(), 3);
+        // Finance roles also have an inbox and conversations for staff notices.
+        assert_eq!(view(&items(&member(Role::FinanceOfficer, &[]), "sidr"), tr).unwrap().bar.len(), 4);
     }
 
     #[test]
@@ -488,7 +488,7 @@ mod tests {
                 (tr.t("nav-section-office"), 1),
                 (tr.t("nav-section-daily"), 2),
                 (tr.t("nav-section-planning"), 3),
-                (tr.t("nav-section-comms"), 3),
+                (tr.t("nav-section-comms"), 4),
                 (String::new(), 1),
                 (tr.t("nav-section-community"), 3),
                 (tr.t("nav-section-admin"), 4),
