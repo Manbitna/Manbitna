@@ -241,6 +241,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("period", "3")
         .str("subject", "3")
         .str("all", "3")
+        // Register progress on the phones (feature 028).
+        .str("remaining", "3")
+        .str("total", "3")
         // Attendance notices in the inbox (feature 005 FR-028).
         .str("child", "سارة")
         .str("mark", "غائب")
