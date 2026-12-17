@@ -19,7 +19,8 @@ class OfficeShellTest {
 
     @Test fun everyDrawerDestinationIsInTheBarOrInMoreAndNothingElseIsRefused() {
         for (access in roles) {
-            val menu = officeDrawer(access).flatMap { it.entries }.map { it.page } + SchoolPage.Search + SchoolPage.Account
+            val menu = officeDrawer(access).flatMap { it.entries }.map { it.page } + SchoolPage.Account
+            // البحث عن شخص is the screen's own first row, above the service search.
             val reachable = officeTabs(access).map { it.page } + more(access)
             assertEquals("${access.role} ${access.permissions}", emptyList<SchoolPage>(), menu.filter { access.allows(it) && it !in reachable })
             assertTrue(reachable.all { access.allows(it) })
@@ -30,16 +31,16 @@ class OfficeShellTest {
     @Test fun moreStartsInThePrototypeOrder() {
         assertEquals(
             listOf(
-                SchoolPage.Today, SchoolPage.Outstanding, SchoolPage.Students, SchoolPage.Groups, SchoolPage.Calendar, SchoolPage.Tuition,
-                SchoolPage.Timetables, SchoolPage.Inbox, SchoolPage.AbsentPupils, SchoolPage.OfficeAbsences, SchoolPage.CoverDesk,
-                SchoolPage.AttendanceSettings,
+                SchoolPage.Today, SchoolPage.Outstanding, SchoolPage.Week, SchoolPage.Calendar, SchoolPage.AbsentPupils,
+                SchoolPage.OfficeAbsences, SchoolPage.CoverDesk, SchoolPage.ReleaseQueue, SchoolPage.Timetables, SchoolPage.Changes,
+                SchoolPage.Students, SchoolPage.Groups, SchoolPage.Inbox,
             ),
-            more(roles.first()).take(12),
+            more(roles.first()).take(13),
         )
     }
 
     @Test fun theBarHidesWhatTheRoleCannotOpen() {
-        assertEquals(listOf(SchoolPage.Home, SchoolPage.Timetables, SchoolPage.Inbox, SchoolPage.More), officeTabs(roles.first()).map { it.page })
+        assertEquals(listOf(SchoolPage.Home, SchoolPage.Week, SchoolPage.Inbox, SchoolPage.More), officeTabs(roles.first()).map { it.page })
         assertEquals(listOf(SchoolPage.Home, SchoolPage.Inbox, SchoolPage.More), officeTabs(roles.last()).map { it.page })
         assertFalse(SchoolAccess("teacher", emptyList()).allows(SchoolPage.More))
     }

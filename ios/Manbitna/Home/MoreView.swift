@@ -15,17 +15,25 @@ struct MoreView: View {
 
     var body: some View {
         let sections = NavSections.directory(for: access).compactMap { section -> NavSections.Section? in
-            let pages = section.pages.filter { matches(name($0)) }
+            let pages = section.pages.filter { $0 != .Search && matches(name($0)) }
             return pages.isEmpty ? nil : NavSections.Section(titleKey: section.titleKey, pages: pages)
         }
         let switches = matches(l10n.t("nav-switch-context"))
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                if access.allows(.Search) {
+                    MbListCard {
+                        row(l10n.t("more-people-search"), detail: l10n.t("more-people-search-detail"), icon: "search", last: true) {
+                            open(SchoolRoute(.Search))
+                        }
+                        .accessibilityIdentifier("more.Search")
+                    }
+                }
                 MbSearchField(
                     label: l10n.t("more-search-hint"), query: $query,
                     clearLabel: l10n.t("more-clear-search"), showsLabel: false
                 )
-                ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                ForEach(sections, id: \.pages) { section in
                     if let key = section.titleKey { MbSectionHeader(text: l10n.t(key)) }
                     MbListCard {
                         ForEach(section.pages, id: \.self) { page in
@@ -52,17 +60,8 @@ struct MoreView: View {
         .background(theme.colors.bg)
     }
 
-    /// The prototype's names where they differ from the page's own title.
     private func name(_ page: SchoolPage) -> String {
-        let key: String? = switch page {
-        case .Today: "today-sessions-title"
-        case .Tuition: "fees-follow-up-title"
-        case .Timetables: "week-schedule-title"
-        case .Inbox: "school-messages-title"
-        case .AbsentPupils: "absent-today-title"
-        default: page.titleKey(role: access.role)
-        }
-        return key.map { l10n.t($0) } ?? page.rawValue
+        page.serviceName(role: access.role).map { l10n.t($0) } ?? page.rawValue
     }
 
     private func matches(_ name: String) -> Bool {
@@ -75,5 +74,20 @@ struct MoreView: View {
             primary: title, secondary: detail, showDivider: !last, onTap: action,
             leading: { MbIconTile(icon: icon) }, trailing: { MbChevron() }
         )
+    }
+}
+
+extension SchoolPage {
+    /// The office's name of a page, the prototype's where it differs from the page's own; also its top bar title.
+    func serviceName(role: String) -> String? {
+        switch self {
+        case .Today: "today-sessions-title"
+        case .Tuition: "fees-follow-up-title"
+        case .Week: "week-schedule-title"
+        case .Inbox: "school-messages-title"
+        case .AbsentPupils: "absent-today-title"
+        case .Register: "register-title"
+        default: titleKey(role: role)
+        }
     }
 }

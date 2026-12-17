@@ -3660,3 +3660,42 @@ home-running-count =
         [one] { $count } séance en cours
        *[other] { $count } séances en cours
     }
+
+# 028: office attendance screens on the phones.
+home-overdue-ended = Les cours se sont terminés à { $time }
+home-review = Voir
+today-all-covered = Chaque séance a un enseignant
+today-earlier = Séances précédentes
+session-done = Terminé
+session-upcoming = À venir
+outstanding-open = Ouvrir la feuille
+outstanding-late-count = En retard : { $number }
+outstanding-remind-send = Envoyer le rappel
+week-today = Aujourd’hui
+week-published = Publié
+week-no-sessions = Aucune séance ce jour
+week-back-to-today = Revenir à aujourd’hui
+week-warnings = Alertes de planification
+week-warnings-count = Alertes : { $number }
+week-warnings-note = L’emploi du temps peut être enregistré et publié avec ces alertes.
+week-year-published = Année scolaire { $year } · publié le { $date }
+more-people-search = Rechercher une personne
+more-people-search-detail = Élèves, familles et personnel
+register-not-open-yet = L’appel n’est pas encore ouvert.
+register-roster-title = Liste des élèves
+home-overdue-count =
+    { $count ->
+        [one] { $count } feuille d’appel à compléter
+        *[other] { $count } feuilles d’appel à compléter
+    }
+sessions-count =
+    { $count ->
+        [one] { $count } séance
+        *[other] { $count } séances
+    }
+register-pupils-count =
+    { $count ->
+        [one] { $count } élève
+        *[other] { $count } élèves
+    }
+register-title = Appel

@@ -19,6 +19,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     // 028 M01: the office roles' full directory.
     case More
     case Suggestions
+    // 028: the office week agenda.
+    case Week
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -82,7 +84,7 @@ struct SchoolAccess: Sendable, Equatable {
         case .Students, .StudentRecord: directory
         case .Enrol, .EditStudent, .Guardians, .GuardianRecord, .Duplicates, .Import, .ImportHistory,
              .Staff, .Employees, .StaffDetail, .Timetables, .Timetable, .Calendar, .Changes, .Today, .PickAbsentTeacher,
-             .ReportTeacherAbsence, .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils:
+             .ReportTeacherAbsence, .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils, .Week:
             office
         case .Groups, .GroupDetail, .Register, .Correction, .PupilAttendance, .SubjectWeek: office || role == "teacher"
         case .OwnStaff: role == "teacher" || role == "finance_officer"

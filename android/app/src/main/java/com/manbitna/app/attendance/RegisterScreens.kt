@@ -86,6 +86,7 @@ import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -206,12 +207,30 @@ fun RegisterScreen(
     monthNames: String? = null,
     modifier: Modifier = Modifier,
     timezone: String? = null,
+    /** Describes a lesson of a later day, which has no register to open yet (028 M04). */
+    loadUpcoming: (suspend () -> UpcomingLesson?)? = null,
+    onOpenStudent: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val digits = LocalMbDigits.current
     LaunchedEffect(sessionId) { if (vm.register?.session?.id != sessionId) vm.open(sessionId) }
     val reg = vm.register?.takeIf { it.session.id == sessionId }
+    var upcoming by remember(sessionId) { mutableStateOf<UpcomingLesson?>(null) }
+    val early = reg == null && vm.problem?.code == "session_in_future"
+    LaunchedEffect(sessionId, early) {
+        if (early) upcoming = try {
+            loadUpcoming?.invoke()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
     if (reg == null) {
+        upcoming?.takeIf { early }?.let {
+            UpcomingLessonContent(it, language, monthNames, onBack, modifier, onOpenStudent)
+            return
+        }
         RegisterLoading(
             problem = vm.problem?.let { problemText(it) },
             onRetry = { scope.launch { vm.open(sessionId) } },

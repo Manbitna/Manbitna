@@ -51,7 +51,8 @@ import Testing
             for held in permissions {
                 let access = SchoolAccess(role: role, permissions: held)
                 let more = NavSections.directory(for: access).flatMap(\.pages)
-                let drawer = flat(access) + [SchoolPage.Search, .Account].filter(access.allows)
+                // The week agenda (028 M03) is new beside the drawer pages.
+                let drawer = flat(access) + [SchoolPage.Search, .Account, .Week].filter(access.allows)
                 #expect(Set(more) == Set(drawer), "\(role) \(held)")
                 #expect(more.count == Set(more).count, "\(role) \(held): a page twice")
                 #expect(more.allSatisfy(access.allows))

@@ -33,6 +33,7 @@ extension SchoolPage {
         case .Staff: "teachers-directory-title"
         case .Employees: "employees-directory-title"
         case .Groups: role == "teacher" ? "groups-teacher-title" : "groups-title"
+        case .Week: "week-schedule-title"
         case .Timetables: "timetable-title"
         case .Calendar: "calendar-title"
         case .Changes: "changes-title"

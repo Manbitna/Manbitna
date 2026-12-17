@@ -3347,4 +3347,50 @@
         <item quantity="many">%1$d حصة الآن</item>
         <item quantity="other">%1$d حصة الآن</item>
     </plurals>
+    <string name="home_overdue_ended">انتهت الحصص عند %1$s</string>
+    <string name="home_review">مراجعة</string>
+    <string name="today_all_covered">لكل حصة معلّم</string>
+    <string name="today_earlier">حصص سابقة</string>
+    <string name="session_done">مكتمل</string>
+    <string name="session_upcoming">قادمة</string>
+    <string name="outstanding_open">فتح السجل</string>
+    <string name="outstanding_late_count">متأخرة: %1$s</string>
+    <string name="outstanding_remind_send">إرسال التذكير</string>
+    <string name="week_today">اليوم</string>
+    <string name="week_published">منشور</string>
+    <string name="week_no_sessions">لا حصص في هذا اليوم</string>
+    <string name="week_back_to_today">العودة إلى اليوم</string>
+    <string name="week_warnings">تنبيهات التخطيط</string>
+    <string name="week_warnings_count">عدد التنبيهات: %1$s</string>
+    <string name="week_warnings_note">يمكن حفظ الجدول ونشره مع هذه التنبيهات.</string>
+    <string name="week_year_published">العام الدراسي %1$s · منشور منذ %2$s</string>
+    <string name="more_people_search">البحث عن شخص</string>
+    <string name="more_people_search_detail">الطلاب والأسر والموظفون</string>
+    <string name="register_not_open_yet">لم يبدأ وقت تسجيل الحضور بعد.</string>
+    <string name="register_roster_title">قائمة الطلاب</string>
+    <plurals name="home_overdue_count">
+        <item quantity="zero">لا سجلات تحتاج إلى إكمال</item>
+        <item quantity="one">سجل واحد يحتاج إلى إكمال</item>
+        <item quantity="two">سجلان يحتاجان إلى إكمال</item>
+        <item quantity="few">%1$d سجلات تحتاج إلى إكمال</item>
+        <item quantity="many">%1$d سجلًا يحتاج إلى إكمال</item>
+        <item quantity="other">%1$d سجل يحتاج إلى إكمال</item>
+    </plurals>
+    <plurals name="sessions_count">
+        <item quantity="zero">لا حصص</item>
+        <item quantity="one">حصة واحدة</item>
+        <item quantity="two">حصّتان</item>
+        <item quantity="few">%1$d حصص</item>
+        <item quantity="many">%1$d حصة</item>
+        <item quantity="other">%1$d حصة</item>
+    </plurals>
+    <plurals name="register_pupils_count">
+        <item quantity="zero">لا طلاب</item>
+        <item quantity="one">طالب واحد</item>
+        <item quantity="two">طالبان</item>
+        <item quantity="few">%1$d طلاب</item>
+        <item quantity="many">%1$d طالبًا</item>
+        <item quantity="other">%1$d طالب</item>
+    </plurals>
+    <string name="register_title">تسجيل الحضور</string>
 </resources>

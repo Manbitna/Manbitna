@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ internal fun MoreScreen(
 ) {
     val space = LocalMbSpacing.current
     var query by rememberSaveable { mutableStateOf("") }
+    val list = rememberLazyListState()
     val labels = sections.flatMap { it.entries }.associate { it.page to stringResource(it.label) }
     val needle = foldArabic(query)
     val matches = sections
@@ -55,14 +57,27 @@ internal fun MoreScreen(
 
     LazyColumn(
         modifier.fillMaxSize().background(LocalMbColors.current.bg),
+        state = list,
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
+        item(key = "people") {
+            MbListCard(Modifier.padding(start = space.s4, end = space.s4, top = space.s3)) {
+                MbListRow(
+                    primary = stringResource(R.string.more_people_search),
+                    secondary = stringResource(R.string.more_people_search_detail),
+                    icon = R.drawable.ic_search,
+                    chevron = true,
+                    showDivider = false,
+                    onClick = { onSelect(SchoolPage.Search) },
+                )
+            }
+        }
         item(key = "search") {
             MbSearchField(
                 query, { query = it },
                 label = stringResource(R.string.more_search_hint),
                 showsLabel = false,
-                modifier = Modifier.fillMaxWidth().padding(start = space.s4, end = space.s4, top = space.s3),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4),
             )
         }
         matches.forEach { section ->

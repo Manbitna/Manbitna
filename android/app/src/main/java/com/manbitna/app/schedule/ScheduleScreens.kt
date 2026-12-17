@@ -1,5 +1,13 @@
 package com.manbitna.app.schedule
 
+import java.time.LocalDateTime
+import com.manbitna.app.home.MbNotice
+import com.manbitna.app.api.OfficeToday
+import com.manbitna.app.api.OutstandingItemDto
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -338,28 +346,30 @@ fun FamilyWeekScreen(
     }
 }
 
-/** US6 Office today screen: closure banner, needs-a-teacher list, groups meeting today in time order. */
+/** حصص اليوم (028 M02): what waits, the current and coming intervals, then the earlier ones. */
 @Composable
-fun OfficeTodayScreen(
+internal fun OfficeTodayScreen(
     vm: ScheduleViewModel,
-    date: String? = null,
-    arabicIndic: Boolean = false,
-    onOpenSessionChange: ((String) -> Unit)? = null,
+    date: String,
+    arabicIndic: Boolean,
+    now: () -> LocalDateTime,
+    loadOutstanding: suspend (String, String) -> List<OutstandingItemDto>,
+    onOpenSession: (SessionView) -> Unit,
+    onOpenOutstanding: () -> Unit,
+    onOpenCover: () -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     monthNames: String? = null,
 ) {
-    val colors = LocalMbColors.current
-    val space = LocalMbSpacing.current
-    val language = uiLanguage()
-    val digits = if (arabicIndic) MbDigits(arabicIndic = true) else LocalMbDigits.current
     var failure by remember(vm) { mutableStateOf<Throwable?>(null) }
     var attempt by remember(vm) { mutableStateOf(0) }
+    var outstanding by remember(vm, date) { mutableStateOf<List<OutstandingItemDto>?>(null) }
 
     LaunchedEffect(vm, date, attempt) {
         failure = null
         try {
             vm.loadOfficeToday(date)
+            outstanding = loadOutstanding(date, LocalDate.parse(date).plusDays(1).toString())
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -367,124 +377,121 @@ fun OfficeTodayScreen(
         }
     }
 
-    val today = vm.officeToday
-
-    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        MbTopBar(
-            title = stringResource(R.string.today_title),
-            // The day as a date in the school's language and digits, not `2026-12-04`.
-            subtitle = today?.date?.let { raw ->
-                runCatching { LocalDate.parse(raw) }.getOrNull()?.let { formatFullDate(it, language, monthNames, digits) }
-            },
+    CompositionLocalProvider(LocalMbDigits provides if (arabicIndic) MbDigits(arabicIndic = true) else LocalMbDigits.current) {
+        OfficeTodayContent(
+            today = vm.officeToday,
+            outstanding = outstanding,
+            now = now(),
+            failure = failure?.let { failureText(it) },
+            problem = vm.problem?.let { problemText(it) },
+            onClearProblem = vm::clearProblem,
+            onRetry = { attempt++ },
+            onOpenSession = onOpenSession,
+            onOpenOutstanding = onOpenOutstanding,
+            onOpenCover = onOpenCover,
             onBack = onBack,
-            backLabel = stringResource(R.string.action_back),
+            modifier = modifier,
+            monthNames = monthNames,
         )
-        failure?.let { error ->
-            MbBanner(
-                kind = MbBannerKind.Error,
-                text = failureText(error),
-                actionLabel = stringResource(R.string.sync_retry),
-                onAction = { attempt++ },
-                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
-            )
-        }
-        vm.problem?.let { p ->
-            MbBanner(
-                kind = MbBannerKind.Error,
-                text = problemText(p),
-                onClose = vm::clearProblem,
-                closeLabel = stringResource(R.string.action_close),
-                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
-            )
-        }
-        if (today != null) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = space.s6),
-                verticalArrangement = Arrangement.spacedBy(space.s3),
-            ) {
-                today.closure?.let { ex ->
-                    val bannerKey = if (ex.kind == "closure") R.string.schedule_banner_closure else R.string.schedule_banner_holiday
-                    MbBanner(
-                        kind = MbBannerKind.Info,
-                        text = stringResource(bannerKey, ex.label),
-                        modifier = Modifier.padding(horizontal = space.s4),
-                    )
-                }
-
-                MbSectionHeader(text = stringResource(R.string.today_needs_teacher))
-                if (today.needsTeacher.isEmpty()) {
-                    MbListRow(primary = stringResource(R.string.today_needs_none), showDivider = false)
-                } else {
-                    today.needsTeacher.forEach { s ->
-                        val needsRes = if (s.needsTeacher == "teacher_ended") {
-                            R.string.schedule_needs_teacher_ended
-                        } else {
-                            R.string.schedule_needs_unassigned
-                        }
-                        MbListRow(
-                            primary = s.group.label,
-                            secondary = stringResource(needsRes),
-                            trailing = { BidiTimeText("${s.startTime}–${s.endTime}", arabicIndic = arabicIndic) },
-                            onClick = onOpenSessionChange?.let { cb -> { cb(s.id) } },
-                        )
-                    }
-                }
-
-                MbSectionHeader(text = stringResource(R.string.today_groups))
-                if (today.groups.isEmpty()) {
-                    MbEmptyState(text = stringResource(R.string.today_empty))
-                } else {
-                    today.groups.forEach { grp ->
-                        grp.sessions.forEach { s ->
-                            SessionRowItem(
-                                session = s,
-                                arabicIndic = arabicIndic,
-                                onClick = onOpenSessionChange?.let { cb -> { cb(s.id) } },
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
 @Composable
-private fun SessionRowItem(
-    session: SessionView,
-    arabicIndic: Boolean,
-    onClick: (() -> Unit)? = null,
+internal fun OfficeTodayContent(
+    today: OfficeToday?,
+    outstanding: List<OutstandingItemDto>?,
+    now: LocalDateTime,
+    failure: String?,
+    problem: String?,
+    onClearProblem: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenSession: (SessionView) -> Unit,
+    onOpenOutstanding: () -> Unit,
+    onOpenCover: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    monthNames: String? = null,
 ) {
-    val notes = buildList {
-        session.room?.name?.let { add(it) }
-        session.teacher?.name?.let { add(it) }
-        if (session.status == "cancelled" && !session.cancelNote.isNullOrBlank()) {
-            add(stringResource(R.string.schedule_cancel_note, session.cancelNote))
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val type = LocalMbType.current
+    val digits = LocalMbDigits.current
+    val language = uiLanguage()
+    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
+        MbTopBar(title = stringResource(R.string.today_title), onBack = onBack, backLabel = stringResource(R.string.action_back))
+        failure?.let {
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = it,
+                actionLabel = stringResource(R.string.sync_retry),
+                onAction = onRetry,
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            )
         }
-        session.changes.forEach { mark ->
-            add(formatMark(session, mark))
+        problem?.let {
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = it,
+                onClose = onClearProblem,
+                closeLabel = stringResource(R.string.action_close),
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            )
         }
-    }
-    val chipRes = when {
-        session.status == "cancelled" -> R.string.schedule_chip_cancelled
-        session.extra -> R.string.schedule_chip_extra
-        session.changes.isNotEmpty() || session.status == "changed" -> R.string.schedule_chip_changed
-        else -> null
-    }
-    MbListRow(
-        primary = session.group.label,
-        secondary = notes.joinToString(" · "),
-        trailing = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                chipRes?.let { MbStatusChip(MbStatusKind.Neutral, stringResource(it)) }
-                BidiTimeText("${session.startTime}–${session.endTime}", arabicIndic = arabicIndic)
+        if (today == null) {
+            if (failure == null && problem == null) MbSkeleton(rows = 4, modifier = Modifier.padding(space.s4))
+            return@Column
+        }
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = space.s3),
+            verticalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            val sessions = today.groups.flatMap { it.sessions }
+            Column(Modifier.padding(horizontal = space.s4)) {
+                runCatching { LocalDate.parse(today.date) }.getOrNull()?.let {
+                    BasicText(
+                        formatDayDate(it, language, monthNames, digits),
+                        Modifier.semantics { heading() },
+                        style = type.heading.copy(color = colors.fg),
+                    )
+                }
+                val count = digits.format(pluralStringResource(R.plurals.sessions_count, sessions.size, sessions.size))
+                BasicText(
+                    if (today.needsTeacher.isEmpty() && sessions.isNotEmpty()) "$count · ${stringResource(R.string.today_all_covered)}" else count,
+                    style = type.small.copy(color = colors.fg2),
+                )
             }
-        },
-        onClick = onClick,
-    )
+            today.closure?.let { ex ->
+                val key = if (ex.kind == "closure") R.string.schedule_banner_closure else R.string.schedule_banner_holiday
+                MbBanner(MbBannerKind.Info, stringResource(key, ex.label), Modifier.padding(horizontal = space.s4))
+            }
+            val late = outstanding?.count { it.overdue } ?: 0
+            Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                if (today.needsTeacher.isNotEmpty()) {
+                    MbNotice(
+                        R.drawable.ic_users, stringResource(R.string.home_decision_uncovered),
+                        today.needsTeacher.joinToString(" · ") { it.group.label },
+                        digits.format(today.needsTeacher.size), onOpenCover,
+                    )
+                }
+                if (late > 0) {
+                    MbNotice(
+                        R.drawable.ic_clipboard_check,
+                        digits.format(pluralStringResource(R.plurals.home_overdue_count, late, late)),
+                        null, stringResource(R.string.home_review), onOpenOutstanding,
+                    )
+                }
+            }
+            if (sessions.isEmpty()) MbEmptyState(text = stringResource(R.string.today_empty))
+            val time = "%02d:%02d".format(now.hour, now.minute)
+            val day = now.toLocalDate().toString()
+            val (earlier, rest) = sessions.partition { it.sessionDate < day || it.sessionDate == day && it.endTime.take(5) <= time }
+            SessionBlocks(rest, { sessionTag(it, now, outstanding) }, onOpenSession)
+            if (earlier.isNotEmpty()) {
+                if (rest.isNotEmpty()) MbSectionHeader(text = stringResource(R.string.today_earlier))
+                SessionBlocks(earlier, { sessionTag(it, now, outstanding) }, onOpenSession)
+            }
+        }
+    }
 }
 
 @Composable

@@ -44,14 +44,14 @@
 
 - [ ] T016 [P] [US1] Android: Home order and states of M02 in `A/home/OfficeHome.kt`, `A/home/OfficeHomeBlocks.kt`, `A/home/OfficeHomeSections.kt`; if a field is missing from `/home/summary`, add it with its test in `crates/app/src/api/home.rs` and `specs/012-school-styles-redesign/contracts/openapi.yaml`. Includes the الغائبون اليوم sheet and the header user action.
 - [ ] T017 [P] [US1] iPhone: the same in `I/Pages/OfficeHome/`.
-- [ ] T018 [US1] Today and outstanding registers grouped by date, oldest first, with reminder review sheet (teacher, date, time, class, text), success and retry via `…/register/remind`, in `A/followup/` and `I/Pages/OfficeAttendance/`.
-- [ ] T019 [US1] Week agenda of M03: seven-day strip, occupied intervals only, one row per occurrence, publication line, closures, planning warnings, one tap to the dated session, in `A/schedule/ScheduleScreens.kt`, `A/schedule/ScheduleViewModel.kt` and `I/Pages/Schedule/`. Includes the planning warnings sheet.
-- [ ] T020 [US1] Point every dated-lesson link (Home, Today, week, group, pupil timetable, outstanding, search) at the one session screen in `A/home/SchoolNavigation.kt` and `I/Home/SchoolPageRouter.swift`.
+- [X] T018 [US1] Today and outstanding registers grouped by date, oldest first, with reminder review sheet (teacher, date, time, class, text), success and retry via `…/register/remind`, in `A/followup/` and `I/Pages/OfficeAttendance/`.
+- [X] T019 [US1] Week agenda of M03: seven-day strip, occupied intervals only, one row per occurrence, publication line, closures, planning warnings, one tap to the dated session, in `A/schedule/ScheduleScreens.kt`, `A/schedule/ScheduleViewModel.kt` and `I/Pages/Schedule/`. Includes the planning warnings sheet.
+- [X] T020 [US1] Point every dated-lesson link (Home, Today, week, group, pupil timetable, outstanding, search) at the one session screen in `A/home/SchoolNavigation.kt` and `I/Home/SchoolPageRouter.swift`.
 
 ### Dated session, upcoming state (S1)
 
 - [ ] T021 [P] [US1] Tests for the M04 state mapping (upcoming, open, ended editable, submitted, unavailable) and bulk fill, undo and review in `AT/attendance/` and `IT/Pages/`.
-- [ ] T022 [US1] Upcoming state: lesson details from the occurrence plus `GET /groups/{groupId}/roster?on=`, details without names when the roster is refused (research.md R3), in `A/attendance/RegisterScreens.kt`, `A/attendance/RegisterViewModel.kt` and `I/Pages/Register/`.
+- [X] T022 [US1] Upcoming state: lesson details from the occurrence plus `GET /groups/{groupId}/roster?on=`, details without names when the roster is refused (research.md R3), in `A/attendance/RegisterScreens.kt`, `A/attendance/RegisterViewModel.kt` and `I/Pages/Register/`.
 
 ### Dated session and register (S2)
 
@@ -113,9 +113,9 @@
 ### S1
 
 - [ ] T050 [US1] Add `marked` and `total` per session to today, only for actors who may read the register, with role-negative tests (research.md R7), in `crates/app/src/api/` and the 004 contract.
-- [ ] T051 [P] [US1] Android Home of FR-025: date and time in the band, amber overdue row, live classes with progress tags, completion meter counting submitted registers, links to absent pupils, groups and pupils. Coverage and enrolment rows appear in amber only when not zero.
-- [ ] T052 [P] [US1] iPhone: the same as T051.
-- [ ] T053 [P] [US1] المزيد of FR-028 on both apps: people search row first, sections by task, صندوق الاقتراحات beside الرسائل, query and scroll restored on back.
+- [ ] T051 [P] [US1] Android Home of FR-025: date and time in the band, amber overdue row, live classes with progress tags, completion meter counting submitted registers, links to absent pupils, groups and pupils. Coverage and enrolment rows appear in amber only when not zero. (Built except progress tags, waiting on T050, and the entrance action, waiting on T028.)
+- [ ] T052 [P] [US1] iPhone: the same as T051. (Built except progress tags, waiting on T050, and the entrance action, waiting on T028.)
+- [X] T053 [P] [US1] المزيد of FR-028 on both apps: people search row first, sections by task, صندوق الاقتراحات beside الرسائل, query and scroll restored on back.
 - [X] T054 [US1] Retire the Home attendance bar, timeline, group tiles and last announcement: rows H02 and H04–H07 in `specs/017-ios-app/contracts/parity.md`, with unused components left in the showcase. `cargo run -p tokens -- parity` passes.
 
 ### S2

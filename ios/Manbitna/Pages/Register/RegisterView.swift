@@ -33,6 +33,8 @@ struct RegisterPage: View {
                     model: model, register: register, context: context,
                     onScanCard: canScanCards ? { openCardScanner() } : nil
                 )
+            } else if case .problem(let refusal) = model?.problem, refusal.code == "session_in_future" {
+                UpcomingLessonView(context: context, sessionId: sessionId)
             } else {
                 RegisterLoading(model: model, sessionId: sessionId, context: context)
             }

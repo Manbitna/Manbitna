@@ -3278,4 +3278,38 @@
         <item quantity="one">%1$d séance en cours</item>
         <item quantity="other">%1$d séances en cours</item>
     </plurals>
+    <string name="home_overdue_ended">Les cours se sont terminés à %1$s</string>
+    <string name="home_review">Voir</string>
+    <string name="today_all_covered">Chaque séance a un enseignant</string>
+    <string name="today_earlier">Séances précédentes</string>
+    <string name="session_done">Terminé</string>
+    <string name="session_upcoming">À venir</string>
+    <string name="outstanding_open">Ouvrir la feuille</string>
+    <string name="outstanding_late_count">En retard : %1$s</string>
+    <string name="outstanding_remind_send">Envoyer le rappel</string>
+    <string name="week_today">Aujourd’hui</string>
+    <string name="week_published">Publié</string>
+    <string name="week_no_sessions">Aucune séance ce jour</string>
+    <string name="week_back_to_today">Revenir à aujourd’hui</string>
+    <string name="week_warnings">Alertes de planification</string>
+    <string name="week_warnings_count">Alertes : %1$s</string>
+    <string name="week_warnings_note">L’emploi du temps peut être enregistré et publié avec ces alertes.</string>
+    <string name="week_year_published">Année scolaire %1$s · publié le %2$s</string>
+    <string name="more_people_search">Rechercher une personne</string>
+    <string name="more_people_search_detail">Élèves, familles et personnel</string>
+    <string name="register_not_open_yet">L’appel n’est pas encore ouvert.</string>
+    <string name="register_roster_title">Liste des élèves</string>
+    <plurals name="home_overdue_count">
+        <item quantity="one">%1$d feuille d’appel à compléter</item>
+        <item quantity="other">%1$d feuilles d’appel à compléter</item>
+    </plurals>
+    <plurals name="sessions_count">
+        <item quantity="one">%1$d séance</item>
+        <item quantity="other">%1$d séances</item>
+    </plurals>
+    <plurals name="register_pupils_count">
+        <item quantity="one">%1$d élève</item>
+        <item quantity="other">%1$d élèves</item>
+    </plurals>
+    <string name="register_title">Appel</string>
 </resources>

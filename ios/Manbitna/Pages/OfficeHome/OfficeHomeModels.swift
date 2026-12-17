@@ -50,6 +50,8 @@ protocol OfficeHomeService: Sendable {
     func today() async throws(APIError) -> OfficeToday
     func registers() async throws(APIError) -> RegisterProgress
     func absentPupils() async throws(APIError) -> [AbsentPupil]
+    /// The registers not yet sent, the same read as the missing-registers page.
+    func outstanding() async throws(APIError) -> [OutstandingRegister]
 }
 
 struct LiveOfficeHomeService: OfficeHomeService {
@@ -77,6 +79,8 @@ struct LiveOfficeHomeService: OfficeHomeService {
     }
 
     func absentPupils() async throws(APIError) -> [AbsentPupil] { try await office.absentPupils() }
+
+    func outstanding() async throws(APIError) -> [OutstandingRegister] { try await office.outstanding() }
 }
 
 /// The office home's state: the last answer stays on screen while the next one loads (a failed refresh never
@@ -86,6 +90,8 @@ final class OfficeHomeModel {
     private(set) var summary: HomeWire.HomeSummary?
     private(set) var today: OfficeToday?
     private(set) var registers: RegisterProgress?
+    /// nil when unread or refused: the summary's own registers line then stays.
+    private(set) var outstanding: [OutstandingRegister]?
     /// nil until the sheet's read answers, so it never shows "nobody" while loading.
     private(set) var absentees: [AbsentPupil]?
     private(set) var absenteesFailure: APIError?
@@ -105,6 +111,14 @@ final class OfficeHomeModel {
         }
     }
 
+    /// The next lessons to start today: those of the earliest later start.
+    var next: [OfficeSession] {
+        guard let now = summary?.now else { return [] }
+        let later = (today?.sessions ?? []).filter { $0.status != "cancelled" && String($0.startTime.prefix(5)) > now }
+        let first = later.map(\.startTime).min()
+        return later.filter { $0.startTime == first }
+    }
+
     func load() async {
         loading = true
         defer { loading = false }
@@ -113,7 +127,10 @@ final class OfficeHomeModel {
             self.summary = summary
             // Only roles with a day to show (not the finance officer) may read these.
             if summary.timeline != nil { today = try await service.today() }
-            if summary.attendance != nil { registers = try await service.registers() }
+            if summary.attendance != nil {
+                registers = try await service.registers()
+                outstanding = try? await service.outstanding()
+            }
             failure = nil
         } catch {
             if !Task.isCancelled { failure = error }

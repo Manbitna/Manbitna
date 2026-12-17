@@ -16,6 +16,8 @@ internal enum class SchoolPage {
     Search, More, Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory,
     // 030: the suggestion box.
     Suggestions,
+    // 028: the office week agenda.
+    Week,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -69,7 +71,7 @@ internal data class SchoolAccess(
         SchoolPage.Duplicates, SchoolPage.Import, SchoolPage.ImportHistory,
         SchoolPage.Staff, SchoolPage.Employees, SchoolPage.StaffDetail, SchoolPage.Timetables, SchoolPage.Timetable, SchoolPage.Calendar,
         SchoolPage.Changes, SchoolPage.Today, SchoolPage.PickAbsentTeacher, SchoolPage.ReportTeacherAbsence,
-        SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils -> office
+        SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils, SchoolPage.Week -> office
         SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Register, SchoolPage.Correction,
         SchoolPage.PupilAttendance, SchoolPage.SubjectWeek -> office || role == "teacher"
         SchoolPage.OwnStaff -> role == "teacher" || role == "finance_officer"

@@ -3660,3 +3660,42 @@ home-running-count =
         [one] { $count } class now
        *[other] { $count } classes now
     }
+
+# 028: office attendance screens on the phones.
+home-overdue-ended = Classes ended at { $time }
+home-review = Review
+today-all-covered = Every class has a teacher
+today-earlier = Earlier classes
+session-done = Completed
+session-upcoming = Upcoming
+outstanding-open = Open register
+outstanding-late-count = Overdue: { $number }
+outstanding-remind-send = Send reminder
+week-today = Today
+week-published = Published
+week-no-sessions = No classes on this day
+week-back-to-today = Back to today
+week-warnings = Planning warnings
+week-warnings-count = Warnings: { $number }
+week-warnings-note = The timetable can be saved and published with these warnings.
+week-year-published = School year { $year } · published on { $date }
+more-people-search = Find a person
+more-people-search-detail = Pupils, families and staff
+register-not-open-yet = Attendance is not open yet.
+register-roster-title = Pupil list
+home-overdue-count =
+    { $count ->
+        [one] { $count } register to complete
+        *[other] { $count } registers to complete
+    }
+sessions-count =
+    { $count ->
+        [one] { $count } class
+        *[other] { $count } classes
+    }
+register-pupils-count =
+    { $count ->
+        [one] { $count } pupil
+        *[other] { $count } pupils
+    }
+register-title = Attendance

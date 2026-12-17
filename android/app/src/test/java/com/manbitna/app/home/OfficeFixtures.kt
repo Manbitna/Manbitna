@@ -5,6 +5,12 @@ import com.manbitna.api.MembershipContext
 import com.manbitna.api.PaletteColours
 import com.manbitna.api.PaletteDto
 import com.manbitna.api.SchoolIdentity
+import com.manbitna.app.api.AttendanceSessionRef
+import com.manbitna.app.api.OutstandingItemDto
+import com.manbitna.app.api.StaffRef
+import com.manbitna.app.api.OfficeToday
+import com.manbitna.app.api.TodayCounts
+import com.manbitna.app.api.TodayGroup
 import com.manbitna.app.api.GroupRef
 import com.manbitna.app.api.NamedRef
 import com.manbitna.app.api.SessionView
@@ -47,7 +53,22 @@ object OfficeFixtures {
 
     val sessions = listOf(
         session("1", "سنابل الخير", "14:00", "16:00", "أمينة شريف", 1),
+        session("2", "أهل الذكر", "14:00", "16:00", "عمر سالم", 2),
+        session("3", "نور الهدى", "14:00", "16:00", "ليلى مراد", 3),
+        session("4", "الرياحين", "14:00", "16:00", "منى عيسى", 4),
         session("5", "الفجر", "18:00", "19:30", "خليل عادل", 1),
         session("6", "الإتقان", "18:00", "19:30", "سلمى ناصر", 2),
     )
+
+    /** The four past classes are late; the two running ones are not sent yet. */
+    val outstanding = sessions.map { s ->
+        val late = s.startTime == "14:00"
+        OutstandingItemDto(
+            AttendanceSessionRef(s.id, s.group, s.sessionDate, s.startTime, s.endTime),
+            scope = "session", status = "untouched", dueAt = "2026-12-15T15:30:00Z", overdue = late, cover = false,
+            teacher = StaffRef(s.teacher!!.id, s.teacher!!.name), lastRemindedAt = "2026-12-15T16:10:00Z".takeIf { s.id == "2" },
+        )
+    }
+
+    val today = OfficeToday("2026-12-15", true, null, sessions.map { TodayGroup(it.group, listOf(it)) }, emptyList(), TodayCounts(6))
 }

@@ -692,3 +692,39 @@ struct MbDataTable: View {
         }
     }
 }
+
+/// An amber row: what is waiting, and the way to it (028 M02; Android `MbNotice`).
+struct MbNoticeRow: View {
+    let icon: String
+    let title: String
+    var detail: String?
+    let action: String
+    let onTap: () -> Void
+
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: theme.radius.panel)
+        Button(action: onTap) {
+            HStack(spacing: Tokens.Space.s3) {
+                MbIconImage(name: icon, size: 22, color: theme.colors.late)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: title).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                    if let detail { Text(verbatim: detail).mbText(theme.type.small).foregroundStyle(theme.colors.fg2) }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: action).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.late)
+                MbChevron()
+            }
+            .padding(.horizontal, Tokens.Space.s4)
+            .padding(.vertical, Tokens.Space.s3)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(theme.colors.late.opacity(0.12), in: shape)
+            .background(theme.colors.raised, in: shape)
+            .overlay(shape.stroke(theme.colors.late.opacity(0.3)))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+    }
+}

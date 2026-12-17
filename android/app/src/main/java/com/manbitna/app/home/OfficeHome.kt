@@ -2,6 +2,14 @@ package com.manbitna.app.home
 
 import android.content.Intent
 import android.net.Uri
+import com.manbitna.app.api.OutstandingItemDto
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.border
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +65,7 @@ import com.manbitna.app.api.OfficeApi
 import com.manbitna.app.api.SchedulingApi
 import com.manbitna.app.api.SessionView
 import com.manbitna.app.api.Target
+import com.manbitna.app.followup.overdueWindow
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.*
 import com.manbitna.app.ui.failureText
@@ -101,12 +110,24 @@ internal fun routeFor(target: Target): SchoolRoute? = when (target.screen) {
 /** Today's registers: submitted out of expected. */
 internal data class RegisterCount(val done: Int, val expected: Int)
 
+/** The registers past their due time: how many, the oldest, and the last end time when all are today's. */
+internal data class LateRegisters(val count: Int, val endedAt: String?, val oldest: OutstandingItemDto?)
+
+internal fun lateRegisters(items: List<OutstandingItemDto>, today: String): LateRegisters {
+    val late = items.filter { it.overdue }
+    return LateRegisters(
+        late.size,
+        late.takeIf { all -> all.isNotEmpty() && all.all { it.session.sessionDate == today } }?.maxOf { it.session.endTime.take(5) },
+        late.minByOrNull { it.session.sessionDate + it.session.startTime },
+    )
+}
+
 /** Outstanding registers come back one page at a time; a fuller page means the count would be wrong. */
-private const val OUTSTANDING_PAGE = 100
+internal const val OUTSTANDING_PAGE = 100
 
 /**
- * The office home (028 M02; 012 FR-044 to FR-051): the school and the account, the greeting card, what
- * needs attention, the classes running now, the day in two lines and the three actions. A block the viewer
+ * The office home (028 M02, FR-025; 012 FR-044 to FR-051): the school and the account, the greeting card,
+ * what needs attention, the classes running now, the day's completion and the links and actions. A block the viewer
  * may not see is not in the payload or not asked for, so it is not drawn. The page asks again every
  * `refreshSeconds` while it is on screen, and when the app comes back.
  */
@@ -126,6 +147,7 @@ internal fun OfficeHomeScreen(
     var summary by remember(context.membershipId) { mutableStateOf<HomeSummary?>(null) }
     var sessions by remember(context.membershipId) { mutableStateOf<List<SessionView>?>(null) }
     var registers by remember(context.membershipId) { mutableStateOf<RegisterCount?>(null) }
+    var late by remember(context.membershipId) { mutableStateOf<LateRegisters?>(null) }
     var failure by remember(context.membershipId) { mutableStateOf<Throwable?>(null) }
     var attempt by remember(context.membershipId) { mutableIntStateOf(0) }
     var account by rememberSaveable { mutableStateOf(false) }
@@ -146,6 +168,9 @@ internal fun OfficeHomeScreen(
                         val page = attendance.listOutstandingRegisters(next.date, tomorrow)
                         registers = RegisterCount(page.totals.expected - page.items.size, page.totals.expected)
                             .takeIf { page.items.size < OUTSTANDING_PAGE }
+                        // The same range the missing-registers page loads, so the row and the page agree.
+                        val (from, to) = overdueWindow(LocalDate.parse(next.date))
+                        late = lateRegisters(attendance.listOutstandingRegisters(from, to).items, next.date)
                     }
                     failure = null
                 } catch (cancelled: CancellationException) {
@@ -173,6 +198,7 @@ internal fun OfficeHomeScreen(
         summary = summary,
         sessions = sessions,
         registers = registers,
+        late = late,
         failure = failure,
         logo = logo,
         allows = allows,
@@ -290,6 +316,7 @@ internal fun OfficeHomeContent(
     onOpen: (SchoolRoute) -> Unit,
     onTarget: (Target) -> Unit,
     modifier: Modifier = Modifier,
+    late: LateRegisters? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -334,7 +361,12 @@ internal fun OfficeHomeContent(
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s3)) {
             item(key = "hero") {
                 MbHeaderBand(Modifier.padding(start = space.s4, end = space.s4, top = space.s4), card = true) {
-                    date?.let { MbBandMeta(formatDayDate(it, language, context.settings.monthNames, digits), maxLines = 1) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                        date?.let {
+                            MbBandMeta(formatDayDate(it, language, context.settings.monthNames, digits), Modifier.weight(1f), maxLines = 1)
+                        }
+                        summary?.now?.let { MbBandMeta(isolate(digits.format(it.take(5))), maxLines = 1) }
+                    }
                     val hour = summary?.now?.take(2)?.toIntOrNull()
                     val greeting = if (hour != null && hour >= 14) R.string.home_greeting_evening else R.string.home_greeting_morning
                     MbBandTitle(stringResource(greeting, context.personName))
@@ -350,41 +382,35 @@ internal fun OfficeHomeContent(
                 item(key = "loading") { MbSkeleton(rows = 4, modifier = padded) }
             }
             if (summary != null) {
-                summary.decisions?.let { item(key = "decisions") { MbDecisionList(it, onTarget, padded) } }
-                day?.let { item(key = "now") { MbTimeline(it, onOpen) } }
-                val groups = summary.groups
-                if (registers != null || groups != null) {
-                    item(key = "summary") {
-                        Column {
-                            MbSectionHeader(stringResource(R.string.today_summary))
-                            MbListCard(padded) {
-                                registers?.let {
-                                    MbListRow(
-                                        primary = stringResource(R.string.home_registers_done),
-                                        secondary = stringResource(R.string.home_registers_done_count, digits.format(it.done), digits.format(it.expected)),
-                                        icon = R.drawable.ic_clipboard_check,
-                                        chevron = true,
-                                        showDivider = groups != null,
-                                        onClick = { onOpen(SchoolRoute(SchoolPage.Today)) },
-                                    )
-                                }
-                                groups?.let { MbGroupTiles(it, onTarget) }
-                            }
-                        }
+                summary.decisions?.let { all ->
+                    item(key = "decisions") {
+                        // With the register list at hand, the overdue row below replaces the server's registers line.
+                        val rest = all.filter { it.count > 0 && (late == null || it.id != "registers") }
+                        MbDecisionList(rest, onTarget, padded, late) { onOpen(SchoolRoute(SchoolPage.Outstanding)) }
                     }
                 }
+                day?.let { item(key = "now") { MbTimeline(it, onOpen) } }
                 val absent = allows(SchoolPage.AbsentPupils)
-                if (absent || summary.quickActions.isNotEmpty()) {
-                    item(key = "actions") {
-                        FlowRow(
-                            padded,
-                            horizontalArrangement = Arrangement.spacedBy(space.s2),
-                            verticalArrangement = Arrangement.spacedBy(space.s2),
-                        ) {
-                            val button = Modifier.weight(1f).widthIn(min = 100.dp).fillMaxRowHeight()
-                            if (absent) {
-                                MbButton(stringResource(R.string.absent_today_title), onAbsentees, button, MbButtonVariant.Secondary)
+                item(key = "summary") {
+                    Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                        if (registers != null || absent) {
+                            MbSectionHeader(
+                                stringResource(R.string.today_summary),
+                                actionLabel = if (absent) stringResource(R.string.absent_today_title) else null,
+                                onAction = if (absent) onAbsentees else null,
+                            )
+                        }
+                        registers?.let { MbCompletionMeter(it, padded) { onOpen(SchoolRoute(SchoolPage.Today)) } }
+                        val links = listOf(
+                            Triple(SchoolPage.Groups, R.string.groups_title, R.drawable.ic_users),
+                            Triple(SchoolPage.Students, R.string.students_directory_title, R.drawable.ic_graduation_cap),
+                        ).filter { allows(it.first) }
+                        ButtonRow(padded) { button ->
+                            links.forEach { (page, label, icon) ->
+                                MbButton(stringResource(label), { onOpen(SchoolRoute(page)) }, button, MbButtonVariant.Secondary, icon = icon)
                             }
+                        }
+                        ButtonRow(padded) { button ->
                             summary.quickActions.forEach { action ->
                                 MbButton(
                                     stringResource(if (action.id == "enrol_student") R.string.home_action_enrol else R.string.home_action_new_notice),
@@ -412,15 +438,18 @@ internal fun MbTimeline(day: DaySessions, onOpen: (SchoolRoute) -> Unit) {
     val digits = LocalMbDigits.current
     val running = day.current.isNotEmpty()
     val rows = day.current.ifEmpty { day.next }
+    // The interval the rows share, said once in the heading.
+    val shared = rows.map { it.startTime.take(5) to it.endTime.take(5) }.distinct().singleOrNull()
     Column {
+        val heading = stringResource(
+            when {
+                running -> R.string.home_running_tag
+                rows.isNotEmpty() -> R.string.section_next_session
+                else -> R.string.today_sessions_title
+            },
+        )
         MbSectionHeader(
-            stringResource(
-                when {
-                    running -> R.string.home_running_title
-                    rows.isNotEmpty() -> R.string.section_next_session
-                    else -> R.string.today_sessions_title
-                },
-            ),
+            shared?.let { "$heading · ${isolate(digits.format("${it.first} – ${it.second}"))}" } ?: heading,
             actionLabel = stringResource(R.string.home_open_today),
             onAction = { onOpen(SchoolRoute(SchoolPage.Today)) },
         )
@@ -436,16 +465,13 @@ internal fun MbTimeline(day: DaySessions, onOpen: (SchoolRoute) -> Unit) {
                     MbListRow(
                         primary = s.group.label,
                         secondary = listOfNotNull((s.cover ?: s.teacher)?.name, s.room?.name).joinToString(" · ").ifEmpty { null },
-                        trailing = {
-                            MbStatusChip(
-                                if (running) MbStatusKind.Present else MbStatusKind.Neutral,
-                                if (running) stringResource(R.string.home_running_tag) else isolate(digits.format(s.startTime.take(5))),
-                                showIcon = false,
-                            )
-                        },
+                        // Running rows carry no tag until the school sends each class's marked count (T050).
+                        trailing = if (running && shared != null) null else ({
+                            MbStatusChip(MbStatusKind.Neutral, isolate(digits.format(s.startTime.take(5))), showIcon = false)
+                        }),
                         chevron = true,
                         showDivider = i < rows.lastIndex,
-                        onClick = { onOpen(SchoolRoute(SchoolPage.Register, s.id)) },
+                        onClick = { onOpen(sessionRoute(s)) },
                     )
                 }
             }
@@ -453,19 +479,41 @@ internal fun MbTimeline(day: DaySessions, onOpen: (SchoolRoute) -> Unit) {
     }
 }
 
-/** M02's groups line (012 FR-026): how many, how full. */
+/** Submitted registers out of today's expected ones (FR-025). */
 @Composable
-internal fun MbGroupTiles(groups: GroupTiles, onTarget: (Target) -> Unit) {
+private fun MbCompletionMeter(registers: RegisterCount, modifier: Modifier, onClick: () -> Unit) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
-    MbListRow(
-        primary = stringResource(R.string.groups_title),
-        secondary = digits.format(stringResource(R.string.home_groups_count, groups.total)) + " · " +
-            stringResource(R.string.home_groups_seats, digits.format(groups.seatsTaken), digits.format(groups.groupsFull)),
-        icon = R.drawable.ic_users,
-        chevron = true,
-        showDivider = false,
-        onClick = { onTarget(groups.target) },
-    )
+    val label = stringResource(R.string.home_registers_done)
+    val count = stringResource(R.string.home_registers_done_count, digits.format(registers.done), digits.format(registers.expected))
+    MbListCard(modifier) {
+        Column(
+            Modifier.clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(space.s4),
+            verticalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicText(label, Modifier.weight(1f), style = LocalMbType.current.bodyStrong.copy(color = colors.fg))
+                MbStatusChip(MbStatusKind.Neutral, count, showIcon = false)
+            }
+            val done = if (registers.expected > 0) registers.done.toFloat() / registers.expected else 0f
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(colors.line)) {
+                Box(Modifier.fillMaxWidth(done.coerceIn(0f, 1f)).fillMaxHeight().background(colors.main))
+            }
+        }
+    }
+}
+
+/** Buttons side by side, wrapping when the text is large. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ButtonRow(modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+    val space = LocalMbSpacing.current
+    FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(space.s2),
+        verticalArrangement = Arrangement.spacedBy(space.s2),
+    ) { content(Modifier.weight(1f).widthIn(min = 120.dp).fillMaxRowHeight()) }
 }
 
 /** Today's live classes, else the next ones. */
@@ -502,40 +550,93 @@ private fun HeroStatus(day: DaySessions) {
     }
 }
 
-/** What needs the viewer (012 FR-045, FR-048) as the prototype's alert rows, or the calm sentence. */
+/** What needs the viewer (012 FR-045, FR-048) as amber rows (028 FR-025), or the calm sentence. */
 @Composable
-internal fun MbDecisionList(decisions: List<Decision>, onTarget: (Target) -> Unit, modifier: Modifier = Modifier) {
+internal fun MbDecisionList(
+    decisions: List<Decision>,
+    onTarget: (Target) -> Unit,
+    modifier: Modifier = Modifier,
+    late: LateRegisters? = null,
+    onLate: () -> Unit = {},
+) {
     val digits = LocalMbDigits.current
     val space = LocalMbSpacing.current
+    val language = uiLanguage()
+    val overdue = late?.takeIf { it.count > 0 }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(space.s2)) {
-        if (decisions.isEmpty()) {
+        if (overdue == null && decisions.isEmpty()) {
             BasicText(stringResource(R.string.home_decisions_calm), style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg2))
         }
-        decisions.forEach { d ->
-            MbListCard {
-                MbListRow(
-                    primary = stringResource(
-                        when (d.id) {
-                            "uncovered" -> R.string.home_decision_uncovered
-                            "registers" -> R.string.home_decision_registers
-                            else -> R.string.home_decision_enrolment
-                        },
-                    ),
-                    secondary = decisionDetail(d).ifEmpty { null },
-                    icon = when (d.id) {
-                        "uncovered" -> R.drawable.ic_users
-                        "registers" -> R.drawable.ic_clipboard_check
-                        else -> R.drawable.ic_user_plus
-                    },
-                    trailing = {
-                        MbStatusChip(if (d.overdue) MbStatusKind.Late else MbStatusKind.Neutral, digits.format(d.count), showIcon = false)
-                    },
-                    chevron = true,
-                    showDivider = false,
-                    onClick = { onTarget(d.action) },
-                )
-            }
+        overdue?.let {
+            val detail = it.endedAt?.let { end -> stringResource(R.string.home_overdue_ended, isolate(digits.format(end))) }
+                ?: it.oldest?.let { item ->
+                    val day = runCatching { LocalDate.parse(item.session.sessionDate) }.getOrNull()
+                    stringResource(
+                        R.string.home_decision_registers_oldest,
+                        item.session.group.label,
+                        day?.let { d -> formatShortDate(d, language, null, digits) } ?: item.session.sessionDate,
+                        isolate(digits.format("${item.session.startTime.take(5)}–${item.session.endTime.take(5)}")),
+                    )
+                }
+            MbNotice(
+                R.drawable.ic_clock,
+                digits.format(pluralStringResource(R.plurals.home_overdue_count, it.count, it.count)),
+                detail,
+                stringResource(R.string.home_review),
+                onLate,
+            )
         }
+        decisions.forEach { d ->
+            val title = stringResource(
+                when (d.id) {
+                    "uncovered" -> R.string.home_decision_uncovered
+                    "registers" -> R.string.home_decision_registers
+                    else -> R.string.home_decision_enrolment
+                },
+            )
+            MbNotice(
+                when (d.id) {
+                    "uncovered" -> R.drawable.ic_users
+                    "registers" -> R.drawable.ic_clipboard_check
+                    else -> R.drawable.ic_user_plus
+                },
+                title,
+                decisionDetail(d).ifEmpty { null },
+                digits.format(d.count),
+                { onTarget(d.action) },
+            )
+        }
+    }
+}
+
+/** An amber row: what is waiting, and the way to it. */
+@Composable
+internal fun MbNotice(@DrawableRes icon: Int, title: String, detail: String?, action: String, onClick: () -> Unit) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val type = LocalMbType.current
+    val shape = RoundedCornerShape(space.radiusCard)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.raised)
+            .background(colors.late.copy(alpha = 0.12f))
+            .border(space.hair, colors.late.copy(alpha = 0.3f), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .defaultMinSize(minHeight = 64.dp)
+            .padding(horizontal = space.s4, vertical = space.s3),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(space.s3),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = colors.late, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(title, style = type.bodyStrong.copy(color = colors.fg))
+            detail?.let { BasicText(it, style = type.small.copy(color = colors.fg2)) }
+        }
+        BasicText(action, style = type.bodyStrong.copy(color = colors.late))
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = colors.late, modifier = Modifier.size(MbTokens.Size.iconMd))
     }
 }
 

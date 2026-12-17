@@ -127,6 +127,7 @@ import com.manbitna.app.ui.components.MbBottomBar
 import com.manbitna.app.ui.components.MbNavItem
 import com.manbitna.app.home.routeFor
 import com.manbitna.app.home.SchedulingDestination
+import com.manbitna.app.home.upcomingLesson
 import com.manbitna.app.home.SchoolAccess
 import com.manbitna.app.home.schoolNavigator
 import com.manbitna.app.home.SchoolNavigation
@@ -592,7 +593,8 @@ private fun SignedInSchool(
         } else {
             SchedulingDestination(
                 clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
-                weekendDays = context.settings.weekendDays,
+                weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
+                monthNames = context.settings.monthNames,
             )
         }
     }
@@ -651,12 +653,15 @@ private fun SignedInSchool(
                     route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets)
                     route.page in schedulingPages -> SchedulingDestination(
                         clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
-                        weekendDays = context.settings.weekendDays,
+                        weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
+                        monthNames = context.settings.monthNames,
                     )
                     route.page == SchoolPage.Register -> RegisterScreen(
                         vm = requireNotNull(registerVm), sessionId = route.requiredId,
                         onCorrectPupil = { id, _ -> open(SchoolRoute(SchoolPage.Correction, route.requiredId, id)) },
                         onBack = back, language = state.effectiveLanguage, monthNames = context.settings.monthNames,
+                        loadUpcoming = upcomingLesson(clients.scheduling, route, context.role),
+                        onOpenStudent = if (access.allows(SchoolPage.StudentRecord)) ({ open(SchoolRoute(SchoolPage.StudentRecord, it)) }) else null,
                     )
                     route.page == SchoolPage.Enquiry -> EnquiryScreen(
                         api, context, session, route.id, back,

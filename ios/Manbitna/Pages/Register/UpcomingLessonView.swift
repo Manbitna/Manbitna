@@ -1,0 +1,97 @@
+import SwiftUI
+
+/// M04's upcoming state (028 R3; Android `UpcomingLessonContent`): the dated lesson and its pupils, with nothing
+/// to mark or scan, for a day that has no register yet. Without names when the school refuses the roster.
+struct UpcomingLessonView: View {
+    let context: PageContext
+    let sessionId: String
+
+    @State private var lesson: DatedLesson?
+    @State private var pupils: [Sched.Ref]?
+    @State private var loaded = false
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                if let lesson { header(lesson) }
+                if lesson?.cancelled != true {
+                    MbListCard {
+                        Text(verbatim: l10n.t("register-not-open-yet")).mbText(theme.type.body).foregroundStyle(theme.colors.mainText)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(Tokens.Space.s4)
+                    }
+                }
+                if let pupils {
+                    HStack {
+                        Text(verbatim: l10n.t("register-roster-title")).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+                            .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                        MbStatusChip(
+                            kind: .neutral, label: digits.format(l10n.t("register-pupils-count", pupils.count)), showsIcon: false
+                        )
+                    }
+                    MbListCard {
+                        ForEach(pupils) { pupil in
+                            let opens = context.app.access?.allows(.StudentRecord) == true
+                            MbListRow(
+                                primary: pupil.name, showDivider: pupil.id != pupils.last?.id,
+                                onTap: opens ? { context.open(SchoolRoute(.StudentRecord, id: pupil.id)) } : nil,
+                                leading: { MbIconTile(icon: "user") }, trailing: { if opens { MbChevron() } }
+                            )
+                        }
+                    }
+                } else if !loaded {
+                    MbSkeleton(rows: 4)
+                }
+            }
+            .padding(Tokens.Space.s4)
+        }
+        .background(theme.colors.bg)
+        .task { await load() }
+    }
+
+    private func header(_ lesson: DatedLesson) -> some View {
+        let day = LocalDate(iso: lesson.date).map {
+            formatDayDate($0, language: l10n.language.rawValue, monthNames: context.app.context?.school.monthNames, digits: digits)
+        }
+        let line = [day, AbsenceFormat.clock(lesson.start, lesson.end, digits: digits), lesson.room].compactMap { $0 }
+        return VStack(alignment: .leading, spacing: Tokens.Space.s1) {
+            HStack {
+                Text(verbatim: lesson.group).mbText(theme.type.title).foregroundStyle(theme.colors.fg)
+                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                MbStatusChip(
+                    kind: .neutral, label: l10n.t(lesson.cancelled ? "schedule-chip-cancelled" : "session-upcoming"), showsIcon: false
+                )
+            }
+            Text(verbatim: line.joined(separator: " · ")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            if let teacher = lesson.teacher { Text(verbatim: teacher).mbText(theme.type.small).foregroundStyle(theme.colors.fg2) }
+        }
+    }
+
+    /// The office reads the school's sessions of the route's date; a teacher their own registers.
+    private func load() async {
+        defer { loaded = true }
+        guard let date = context.route.date, let next = SchedDates.addingDays(1, to: date),
+              let membershipId = context.app.context?.membershipId else { return }
+        let service = LiveSchedulingService(api: context.app.api, membershipId: membershipId)
+        var groupId = context.route.relatedId
+        if context.app.access?.office == true,
+           let found = (try? await service.sessions(from: date, to: next))?.first(where: { $0.id == sessionId }) {
+            groupId = found.groupId
+            lesson = DatedLesson(
+                id: found.id, groupId: found.groupId, group: found.groupLabel, date: found.date, start: found.startTime,
+                end: found.endTime, teacher: found.teacherName, room: found.roomName, cancelled: found.cancelled
+            )
+        } else if let mine = RegisterModel.make(app: context.app), await mine.loadMine(from: date, to: next),
+                  let found = mine.myRegisters.first(where: { $0.session.id == sessionId })?.session {
+            groupId = found.group.id
+            lesson = DatedLesson(
+                id: found.id, groupId: found.group.id, group: found.group.label, date: found.sessionDate, start: found.startTime,
+                end: found.endTime, cancelled: false
+            )
+        }
+        if let groupId { pupils = (try? await service.roster(groupId: groupId, on: date))?.entries }
+    }
+}

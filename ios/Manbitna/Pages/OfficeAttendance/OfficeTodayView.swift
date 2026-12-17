@@ -1,107 +1,110 @@
 import SwiftUI
 
-// Today (feature 017 T069 family; parity P31; 003 office today). Port of Android `schedule/ScheduleScreens.kt`
-// `OfficeTodayScreen`: the closure banner, the sessions that need a teacher, then the groups meeting today in
-// time order. A row opens the changes of its session.
+// Today (feature 017 T069 family; parity P31; 028 M02; Android `schedule/ScheduleScreens.kt` `OfficeTodayScreen`):
+// what waits, the current and coming intervals, then the earlier ones. A row opens its dated session.
 
 struct OfficeTodayView: View {
     let setting: AbsencePageSetting
     let date: String?
-    let onOpenSession: (OfficeSession, String) -> Void
+    let registers: any OfficeRegistersService
+    let open: (SchoolRoute) -> Void
     @State private var model: OfficeTodayModel
+    /// nil until read, so nothing is claimed late or done.
+    @State private var outstanding: [OutstandingRegister]?
 
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
     @Environment(\.mbTheme) private var theme
 
-    init(service: any OfficeTodayService, setting: AbsencePageSetting, date: String?, onOpenSession: @escaping (OfficeSession, String) -> Void) {
+    init(
+        service: any OfficeTodayService, registers: any OfficeRegistersService, setting: AbsencePageSetting, date: String?,
+        open: @escaping (SchoolRoute) -> Void
+    ) {
+        self.registers = registers
         self.setting = setting
         self.date = date
-        self.onOpenSession = onOpenSession
+        self.open = open
         _model = State(initialValue: OfficeTodayModel(service: service))
     }
 
     var body: some View {
-        AbsenceScroll {
-            if let day = model.today.flatMap({ LocalDate(iso: $0.date) }) {
-                AbsenceLine(
-                    text: formatFullDate(day, language: l10n.language.rawValue, monthNames: setting.monthNames, digits: digits),
-                    muted: true
-                )
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                if let problem = model.problem {
+                    AbsenceProblemBanner(error: problem) { Task { await load() } }
+                }
+                if let today = model.today {
+                    content(today)
+                } else if !model.loaded {
+                    MbSkeleton(rows: 4)
+                }
             }
-            if let problem = model.problem {
-                AbsenceProblemBanner(error: problem) { Task { await model.load(date: date) } }
-            }
-            if let today = model.today {
-                content(today)
-            } else if !model.loaded {
-                MbSkeleton().padding(.horizontal, Tokens.Space.s4)
-            }
+            .padding(Tokens.Space.s4)
         }
-        .task { await model.load(date: date) }
-        .refreshable { await model.load(date: date) }
+        .background(theme.colors.bg)
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        await model.load(date: date)
+        outstanding = try? await registers.outstanding()
     }
 
     @ViewBuilder private func content(_ today: OfficeToday) -> some View {
+        let lessons = today.sessions.map { lesson($0, date: today.date) }
+        VStack(alignment: .leading, spacing: 0) {
+            if let day = LocalDate(iso: today.date) {
+                Text(verbatim: formatDayDate(day, language: l10n.language.rawValue, monthNames: setting.monthNames, digits: digits))
+                    .mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            let count = digits.format(l10n.t("sessions-count", lessons.count))
+            Text(verbatim: today.needsTeacher.isEmpty && !lessons.isEmpty ? "\(count) · \(l10n.t("today-all-covered"))" : count)
+                .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+        }
         if let closure = today.closure {
             MbBanner(
                 kind: .info,
                 text: l10n.t(closure.kind == "closure" ? "schedule-banner-closure" : "schedule-banner-holiday", closure.label)
             )
-            .padding(.horizontal, Tokens.Space.s4)
         }
-        MbSectionHeader(text: l10n.t("today-needs-teacher"))
-        if today.needsTeacher.isEmpty {
-            MbListRow(primary: l10n.t("today-needs-none"), showDivider: false)
-        } else {
-            ForEach(today.needsTeacher) { session in
-                MbListRow(
-                    primary: session.groupLabel,
-                    secondary: l10n.t(session.needsTeacher == "teacher_ended" ? "schedule-needs-teacher-ended" : "schedule-needs-unassigned"),
-                    onTap: { onOpenSession(session, today.date) },
-                    leading: { EmptyView() }, trailing: { clock(session) }
-                )
-            }
+        if !today.needsTeacher.isEmpty {
+            MbNoticeRow(
+                icon: "users", title: l10n.t("home-decision-uncovered"),
+                detail: today.needsTeacher.map(\.groupLabel).joined(separator: " · "),
+                action: digits.format(String(today.needsTeacher.count))
+            ) { open(SchoolRoute(.CoverDesk)) }
         }
-        MbSectionHeader(text: l10n.t("today-groups"))
-        if today.sessions.isEmpty {
-            MbEmptyState(text: l10n.t("today-empty"), icon: "calendar")
-        } else {
-            ForEach(today.sessions) { session in row(session, date: today.date) }
+        let late = outstanding?.filter { $0.overdue && $0.sessionDate == today.date }.count ?? 0
+        if late > 0 {
+            MbNoticeRow(
+                icon: "clipboard-check", title: digits.format(l10n.t("home-overdue-count", late)), action: l10n.t("home-review")
+            ) { open(SchoolRoute(.Outstanding)) }
         }
+        if lessons.isEmpty { MbEmptyState(text: l10n.t("today-empty"), icon: "calendar").frame(maxWidth: .infinity) }
+        let now = schoolClock(setting.zone)
+        let ended = { (l: DatedLesson) in l.date < now.date || l.date == now.date && l.to <= now.time }
+        let tag = { (l: DatedLesson) in lessonTag(l, today: now.date, time: now.time, outstanding: outstanding) }
+        let rest = lessons.filter { !ended($0) }
+        let earlier = lessons.filter(ended)
+        LessonBlocks(lessons: rest, tag: tag) { open($0.route) }
+        if !rest.isEmpty, !earlier.isEmpty {
+            MbSectionHeader(text: l10n.t("today-earlier")).padding(.horizontal, -Tokens.Space.s4)
+        }
+        LessonBlocks(lessons: earlier, tag: tag) { open($0.route) }
     }
 
-    private func clock(_ session: OfficeSession) -> some View {
-        Text(verbatim: AbsenceFormat.clock(session.startTime, session.endTime, digits: digits))
-            .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-    }
-
-    private func row(_ session: OfficeSession, date: String) -> some View {
-        var notes = [String]()
-        if let room = session.roomName { notes.append(room) }
-        if let teacher = session.teacherName { notes.append(teacher) }
+    private func lesson(_ session: OfficeSession, date: String) -> DatedLesson {
+        var notes = session.changes.map { mark($0, of: session) }
         if session.status == "cancelled", let note = session.cancelNote, !note.trimmingCharacters(in: .whitespaces).isEmpty {
             notes.append(l10n.t("schedule-cancel-note", note))
         }
-        notes += session.changes.map { mark($0, of: session) }
-        return MbListRow(
-            primary: session.groupLabel, secondary: notes.joined(separator: " · "),
-            onTap: { onOpenSession(session, date) },
-            leading: { EmptyView() },
-            trailing: {
-                HStack(spacing: Tokens.Space.s2) {
-                    if let chip = chip(session) { MbStatusChip(kind: .neutral, label: chip) }
-                    clock(session)
-                }
-            }
+        return DatedLesson(
+            id: session.id, groupId: session.groupId, group: session.groupLabel, date: date, start: session.startTime,
+            end: session.endTime, teacher: session.teacherName, room: session.roomName,
+            cancelled: session.status == "cancelled", notes: notes
         )
-    }
-
-    private func chip(_ session: OfficeSession) -> String? {
-        if session.status == "cancelled" { return l10n.t("schedule-chip-cancelled") }
-        if session.extra { return l10n.t("schedule-chip-extra") }
-        if !session.changes.isEmpty || session.status == "changed" { return l10n.t("schedule-chip-changed") }
-        return nil
     }
 
     /// What differs from the usual timetable, as one line.

@@ -177,6 +177,8 @@ extension DemoSteps {
         if switcher.exists, frame.maxY <= switcher.frame.maxY + 60, frame.minY >= (demoRole.exists ? demoRole.frame.minY - 40 : 0) { return true }
         // The bottom bar: the last 180 points of the screen (its items carry no identifier, so that tests find them by label).
         if frame.minY >= app.windows.firstMatch.frame.maxY - 180 { return true }
+        // The office page title is shell chrome, capped like the header and the bottom bar (028 FR-024).
+        if issue.element?.identifier == "shell.title" { return true }
         return false
     }
 

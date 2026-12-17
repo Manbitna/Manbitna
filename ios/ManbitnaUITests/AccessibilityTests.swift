@@ -84,8 +84,7 @@ final class AccessibilityTests: ManbitnaUITestCase {
         let moreTab = app.buttons[labels.t("nav-more")].firstMatch
         XCTAssertTrue(moreTab.waitForExistence(timeout: 40), "the director's More tab")
         try steps.wait("the home blocks load", timeout: 40) {
-            self.app.descendants(matching: .any).matching(identifier: "home.decision.registers").firstMatch.exists
-                || self.app.descendants(matching: .any).matching(identifier: "home.calm").firstMatch.exists
+            self.app.descendants(matching: .any).matching(identifier: "home.registers").firstMatch.exists
         }
         check("director home")
         swipeUp()
@@ -100,14 +99,14 @@ final class AccessibilityTests: ManbitnaUITestCase {
         try enterOffice("حورية خليفي")
         XCTAssertTrue(app.buttons[labels.t("nav-more")].firstMatch.waitForExistence(timeout: 40), "the finance officer's More tab")
         check("finance home")
-        try openFromMore("tuition-followup-title")
+        try openFromMore("Tuition")
         check("tuition follow-up")
         try goBack()
         try enterOffice("نبيلة حداد")
-        try openFromMore("inventory-title")
+        try openFromMore("Inventory")
         check("inventory")
         try goBack()
-        try openFromMore("students-directory-title")
+        try openFromMore("Students")
         check("students directory")
         try goBack()
         try enterOffice("أمينة بوزيد", office: false)
@@ -116,11 +115,12 @@ final class AccessibilityTests: ManbitnaUITestCase {
         check("teacher home scrolled")
     }
 
-    private func openFromMore(_ key: String) throws {
+    private func openFromMore(_ page: String) throws {
         app.buttons[labels.t("nav-more")].firstMatch.tap()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", labels.t(key))).firstMatch
-        try steps.tap(row, labels.t(key), aboveBars: false)
-        XCTAssertTrue(steps.backButton().waitForExistence(timeout: 30), "\(key): the page has a back button")
+        // المزيد keeps where it was scrolled to (028 FR-028), so go back to its top.
+        for _ in 0..<8 { swipeDown() }
+        try steps.tap(app.buttons["more.\(page)"], page, aboveBars: false)
+        XCTAssertTrue(steps.backButton().waitForExistence(timeout: 30), "\(page): the page has a back button")
     }
 
     /// 017 FR-041: every role's home in dark mode at the default text size, upright and then on its side

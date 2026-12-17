@@ -1,5 +1,16 @@
 package com.manbitna.app.redesign
 
+import java.time.LocalDateTime
+import java.time.LocalDate
+import com.manbitna.app.schedule.WeekAgendaData
+import com.manbitna.app.schedule.WeekAgendaContent
+import com.manbitna.app.schedule.PlanningWarning
+import com.manbitna.app.schedule.OfficeTodayContent
+import com.manbitna.app.home.lateRegisters
+import com.manbitna.app.followup.OutstandingContent
+import com.manbitna.app.attendance.UpcomingLessonContent
+import com.manbitna.app.attendance.UpcomingLesson
+import com.manbitna.app.api.RosterEntry
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,7 +57,7 @@ class OfficeHomeScreensTest {
         density = ResourceDensity.XXHIGH, xdpi = 480, ydpi = 480,
     )
 
-    private val access = SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility"))
+    private val access = SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility"), suggestionBox = true)
 
     private fun snap(name: String, tab: SchoolPage, appearance: MbAppearance, fontScale: Float = 1f, height: Int = 2532, content: @Composable () -> Unit) {
         paparazzi.unsafeUpdateConfig(phone.copy(screenHeight = height))
@@ -69,6 +80,7 @@ class OfficeHomeScreensTest {
         summary = OfficeFixtures.summary,
         sessions = OfficeFixtures.sessions,
         registers = RegisterCount(0, 6),
+        late = lateRegisters(OfficeFixtures.outstanding, "2026-12-15"),
         failure = null,
         logo = { MbMark(MbMarkKind.School, size = 36.dp) },
         allows = access::allows,
@@ -86,5 +98,41 @@ class OfficeHomeScreensTest {
     @Test fun homeFull() = snap("office_home_390_full", SchoolPage.Home, MbAppearance.Light, height = 3200) { Home() }
     @Test fun homeDark() = snap("office_home_390_dark", SchoolPage.Home, MbAppearance.Dark) { Home() }
     @Test fun homeAt200Percent() = snap("office_home_390_light_200", SchoolPage.Home, MbAppearance.Light, 2f) { Home() }
-    @Test fun moreLight() = snap("office_more_390_light", SchoolPage.More, MbAppearance.Light) { More() }
+    @Test fun moreLight() = snap("office_more_390_light", SchoolPage.More, MbAppearance.Light, height = 4600) { More() }
+
+    private val now = LocalDateTime.of(2026, 12, 15, 18, 5)
+
+    @Test fun todayLight() = snap("office_today_390_light", SchoolPage.More, MbAppearance.Light, height = 3200) {
+        OfficeTodayContent(OfficeFixtures.today, OfficeFixtures.outstanding, now, null, null, {}, {}, {}, {}, {})
+    }
+
+    @Test fun weekLight() = snap("office_week_390_light", SchoolPage.Week, MbAppearance.Light, height = 3200) {
+        WeekAgendaContent(
+            data = WeekAgendaData(
+                OfficeFixtures.sessions, OfficeFixtures.outstanding, yearLabel = "2026/2027",
+                publishedOn = LocalDate.of(2026, 12, 14), timetableId = "t1",
+                warnings = listOf(PlanningWarning("طلاب في مجموعتين تلتقيان في الوقت نفسه: 1", listOf("الفجر · الأربعاء · 18:00"))),
+            ),
+            days = (14..20).map { LocalDate.of(2026, 12, it) },
+            selected = now.toLocalDate(), now = now, monthNames = "maghreb", failure = null,
+            onRetry = {}, onSelect = {}, onToday = {}, onOpenSession = {}, onOpenTimetable = {},
+        )
+    }
+
+    @Test fun outstandingLight() = snap("office_outstanding_390_light", SchoolPage.More, MbAppearance.Light) {
+        Column(Modifier.fillMaxSize()) {
+            MbTopBar(title = stringResource(R.string.outstanding_title))
+            OutstandingContent(OfficeFixtures.outstanding, emptySet(), null, {}, {}, {}, monthNames = "maghreb")
+        }
+    }
+
+    @Test fun upcomingLight() = snap("office_upcoming_390_light", SchoolPage.Week, MbAppearance.Light) {
+        UpcomingLessonContent(
+            UpcomingLesson(
+                OfficeFixtures.sessions[4].copy(sessionDate = "2026-12-18"),
+                listOf("آدم منصور", "مريم أمين", "ياسين سالم", "هاجر ناصر").mapIndexed { i, n -> RosterEntry("p$i", n) },
+            ),
+            "ar", "maghreb", {}, onOpenStudent = {},
+        )
+    }
 }

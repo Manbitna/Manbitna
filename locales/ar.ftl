@@ -3737,3 +3737,54 @@ home-running-count =
         [many] { $count } حصة الآن
        *[other] { $count } حصة الآن
     }
+
+# 028: office attendance screens on the phones.
+home-overdue-ended = انتهت الحصص عند { $time }
+home-review = مراجعة
+today-all-covered = لكل حصة معلّم
+today-earlier = حصص سابقة
+session-done = مكتمل
+session-upcoming = قادمة
+outstanding-open = فتح السجل
+outstanding-late-count = متأخرة: { $number }
+outstanding-remind-send = إرسال التذكير
+week-today = اليوم
+week-published = منشور
+week-no-sessions = لا حصص في هذا اليوم
+week-back-to-today = العودة إلى اليوم
+week-warnings = تنبيهات التخطيط
+week-warnings-count = عدد التنبيهات: { $number }
+week-warnings-note = يمكن حفظ الجدول ونشره مع هذه التنبيهات.
+week-year-published = العام الدراسي { $year } · منشور منذ { $date }
+more-people-search = البحث عن شخص
+more-people-search-detail = الطلاب والأسر والموظفون
+register-not-open-yet = لم يبدأ وقت تسجيل الحضور بعد.
+register-roster-title = قائمة الطلاب
+home-overdue-count =
+    { $count ->
+        [zero] لا سجلات تحتاج إلى إكمال
+        [one] سجل واحد يحتاج إلى إكمال
+        [two] سجلان يحتاجان إلى إكمال
+        [few] { $count } سجلات تحتاج إلى إكمال
+        [many] { $count } سجلًا يحتاج إلى إكمال
+        *[other] { $count } سجل يحتاج إلى إكمال
+    }
+sessions-count =
+    { $count ->
+        [zero] لا حصص
+        [one] حصة واحدة
+        [two] حصّتان
+        [few] { $count } حصص
+        [many] { $count } حصة
+        *[other] { $count } حصة
+    }
+register-pupils-count =
+    { $count ->
+        [zero] لا طلاب
+        [one] طالب واحد
+        [two] طالبان
+        [few] { $count } طلاب
+        [many] { $count } طالبًا
+        *[other] { $count } طالب
+    }
+register-title = تسجيل الحضور

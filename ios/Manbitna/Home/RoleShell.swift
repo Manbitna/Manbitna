@@ -12,7 +12,7 @@ extension SchoolPage {
         case .Inbox, .Suggestions: "inbox"
         case .Account: "user"
         case .Registers, .FamilyAttendance, .Outstanding: "clipboard-check"
-        case .FamilyWeek, .Timetables: "calendar-days"
+        case .FamilyWeek, .Week, .Timetables: "calendar-days"
         case .Calendar: "calendar"
         case .Today: "sun"
         case .Changes: "clock"
@@ -118,7 +118,7 @@ private struct ShellContent: View {
     }
 
     /// The pages the office bar opens; as a tab they show no back button.
-    private static let officeTabs: [SchoolPage] = [.Timetables, .Inbox, .More]
+    private static let officeTabs: [SchoolPage] = [.Week, .Inbox, .More]
 
     private var logoPath: String? {
         guard let context = app.context else { return nil }
@@ -144,13 +144,14 @@ private struct ShellContent: View {
                     .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
                         destination(for: entry)
-                            .navigationTitle(entry.route.page.titleKey(role: access.role).map { l10n.t($0) } ?? "")
+                            .navigationTitle(pageTitle(entry.route))
                             .navigationBarTitleDisplayMode(.inline)
                             .navigationBarBackButtonHidden(
                                 isOffice && entry.key == navigation.path.first?.key && Self.officeTabs.contains(entry.route.page)
                             )
                             .toolbarBackground(isOffice ? theme.colors.raised : theme.colors.bg, for: .navigationBar)
                             .toolbarBackground(.visible, for: .navigationBar)
+                            .toolbar { officeTitle(entry.route) }
                     }
             }
             .accessibilityHidden(gateBlocksShell)
@@ -177,6 +178,31 @@ private struct ShellContent: View {
         // The Messages tab refreshes whenever the page changes, as on Android.
         .task(id: navigation.current.route.page) { await loadUnread() }
         .task(id: navigation.current.route.page) { await SuggestionAccessCheck.verify(app: app) }
+    }
+
+    private func pageTitle(_ route: SchoolRoute) -> String {
+        let key = isOffice ? route.page.serviceName(role: access.role) : route.page.titleKey(role: access.role)
+        return key.map { l10n.t($0) } ?? ""
+    }
+
+    /// The office title sits at the start of the bar in the heading font (028 FR-024). A notice or thread names
+    /// itself, so it keeps its own title. The empty principal item keeps the centred system title away.
+    @ToolbarContentBuilder private func officeTitle(_ route: SchoolRoute) -> some ToolbarContent {
+        if isOffice, !(route.page == .Inbox && (route.id != nil || route.relatedId != nil)) {
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarLeading) { titleText(route) }.sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarLeading) { titleText(route) }
+            }
+        }
+    }
+
+    private func titleText(_ route: SchoolRoute) -> some View {
+        Text(verbatim: pageTitle(route)).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+            .lineLimit(1).fixedSize()
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("shell.title")
     }
 
     // MARK: - Alerts
@@ -319,7 +345,7 @@ private struct ShellContent: View {
     private var bottomBar: some View {
         var items: [MbNavItem] = if isOffice {
             // 028 M01 order: Home, Week, Scan, Messages, More. Scan stays hidden until the scanner ships (T028).
-            [navItem(.Home)] + (access.allows(.Timetables) ? [navItem(.Timetables, label: "nav-timetable")] : [])
+            [navItem(.Home)] + (access.allows(.Week) ? [navItem(.Week, label: "nav-timetable")] : [])
                 + [navItem(.Inbox, label: "nav-messages", badge: unread), navItem(.More)]
         } else if access.role == "teacher" {
             [navItem(.Home), navItem(.Registers), navItem(.Inbox, label: "nav-messages", badge: unread)]

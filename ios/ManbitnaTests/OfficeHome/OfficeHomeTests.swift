@@ -89,6 +89,7 @@ import Testing
             )
         }
         func registers() async throws(APIError) -> RegisterProgress { RegisterProgress(submitted: 1, expected: 2) }
+        func outstanding() async throws(APIError) -> [OutstandingRegister] { [] }
         func absentPupils() async throws(APIError) -> [AbsentPupil] {
             ["absent", "late", "excused"].map {
                 AbsentPupil(studentId: $0, studentName: $0, groupLabel: "g", mark: $0, markId: $0, attempts: 0)
