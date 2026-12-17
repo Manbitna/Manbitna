@@ -34,6 +34,7 @@ extension SchoolPage {
         case .Employees: "employees-directory-title"
         case .Groups: role == "teacher" ? "groups-teacher-title" : "groups-title"
         case .Week: "week-schedule-title"
+        case .Scan: "scan-attendance"
         case .Timetables: "timetable-title"
         case .Calendar: "calendar-title"
         case .Changes: "changes-title"
@@ -128,6 +129,8 @@ struct RoleHomeView: View {
     let app: AppModel
     let home: HomeModel
     var officeHome: OfficeHomeModel?
+    /// Opens the entrance scanner; nil until the school allows it.
+    var scanEntrance: (() -> Void)?
     let open: (SchoolRoute) -> Void
 
     @Environment(\.mbTheme) private var theme
@@ -172,7 +175,7 @@ struct RoleHomeView: View {
                 if let officeHome {
                     OfficeHomeView(
                         model: officeHome, money: SchoolMoney(school: app.context?.school),
-                        monthNames: app.context?.school.monthNames, greeting: greeting, open: open,
+                        monthNames: app.context?.school.monthNames, greeting: greeting, scanEntrance: scanEntrance, open: open,
                         openWeb: { if let url = API.webURL(path: $0) { openURL(url) } }
                     )
                     // Without an answer from the school the old shortcuts stay, so nobody is stranded.

@@ -509,6 +509,7 @@ private fun SignedInSchool(
     var today by remember(zone) { mutableStateOf(LocalDate.now(zone)) }
     var coordinator by remember(stateKey) { mutableStateOf<Boolean?>(null) }
     var suggestionBox by remember(stateKey) { mutableStateOf(false) }
+    var scanCaps by remember(stateKey) { mutableStateOf<com.manbitna.app.api.ScanCapabilitiesDto?>(null) }
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(zone, clients, state.offline) {
         today = LocalDate.now(zone)
@@ -533,9 +534,22 @@ private fun SignedInSchool(
                 // Keep the last answer: a dropped request is not a withdrawn box.
             }
         } else null
-        onPauseOrDispose { verify?.cancel(); box?.cancel() }
+        val caps = if (context.role in listOf("director", "administrator", "teacher") && !state.offline) scope.launch {
+            try {
+                scanCaps = clients.attendance.scanCapabilities()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: com.manbitna.app.api.ProblemException) {
+                // The school says no (a grant ended): the entry goes away at once.
+                scanCaps = null
+            } catch (_: Exception) {
+                // Keep the last answer: a dropped request is not a withdrawn grant.
+            }
+        } else null
+        onPauseOrDispose { verify?.cancel(); box?.cancel(); caps?.cancel() }
     }
-    val access = SchoolAccess(context.role, context.permissions, coordinator == true && !state.offline, suggestionBox)
+    val access = SchoolAccess(context.role, context.permissions, coordinator == true && !state.offline, suggestionBox,
+        scanEntrance = scanCaps?.entrance == true, scanSession = scanCaps?.sessionScope == true)
     val draftScope = "$stateKey/${context.permissions.sorted().joinToString(",")}"
     SideEffect { drafts.entries.selectScope(draftScope) }
     val registerVm = if (access.allows(SchoolPage.Register)) {
@@ -629,6 +643,9 @@ private fun SignedInSchool(
                         onOpen = open,
                         allows = access::allows,
                     )
+                    route.page == SchoolPage.Scan && hasDrawer -> com.manbitna.app.checkin.EntranceScanPage(
+                        clients.attendance, stateKey, onSignInExpired, back, detailInsets,
+                    )
                     masterDetail -> {
                         // List and detail side by side (022 FR-014): the list keeps its place while a row is open.
                         val listPage = requireNotNull(masterOf(route.page))
@@ -660,6 +677,7 @@ private fun SignedInSchool(
                         vm = requireNotNull(registerVm), sessionId = route.requiredId,
                         onCorrectPupil = { id, _ -> open(SchoolRoute(SchoolPage.Correction, route.requiredId, id)) },
                         onBack = back, language = state.effectiveLanguage, monthNames = context.settings.monthNames,
+                        timezone = context.settings.timezone, scanAllowed = access.scanSession,
                         loadUpcoming = upcomingLesson(clients.scheduling, route, context.role),
                         onOpenStudent = if (access.allows(SchoolPage.StudentRecord)) ({ open(SchoolRoute(SchoolPage.StudentRecord, it)) }) else null,
                     )

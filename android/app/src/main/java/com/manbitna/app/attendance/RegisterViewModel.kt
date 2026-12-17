@@ -258,7 +258,9 @@ class RegisterViewModel(
     suspend fun undoMarkRemaining() {
         val v = register ?: return
         if (undoIds.isEmpty()) return
-        val reverted = undoIds.associateWith { null as String? }
+        // A card scanned since the fill is the school's mark, not ours to take back (028 FR-026).
+        val scanned = v.roster.filter { it.source?.startsWith("check_in_") == true }.mapTo(mutableSetOf()) { it.studentId }
+        val reverted = undoIds.filter { it !in scanned }.associateWith { null as String? }
         marks = marks + reverted
         undoIds = emptyList()
         syncState = SyncIndicatorState.SAVED_LOCAL

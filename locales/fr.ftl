@@ -3753,3 +3753,17 @@ tuition-summary-overdue-part = dont en retard
 tuition-student-file = Dossier de l'élève
 groups-no-match = Aucun groupe ne correspond à cette recherche
 inbox-new-announcement = Nouvelle annonce
+
+# 028: scanner on the phone.
+nav-scan = Scanner
+scan-camera-denied = La caméra est refusée. Autorisez-la dans les réglages du téléphone puis réessayez, ou complétez le registre à la main.
+scan-camera-missing = Ce téléphone n’a pas de caméra. Complétez le registre à la main.
+scan-camera-failed = La caméra n’a pas démarré.
+scan-camera-switch = Changer de caméra
+scan-reconcile = Vérifier le résultat
+
+## 028 iPhone scanner (wave B)
+scan-attendance = Scanner la présence
+scan-this-class = Scanner les cartes de ce cours
+home-start-attendance = Démarrer l’appel
+register-remaining-of = Reste { $remaining } sur { $total }

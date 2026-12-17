@@ -3352,4 +3352,14 @@
     <string name="tuition_student_file">Dossier de l\'élève</string>
     <string name="groups_no_match">Aucun groupe ne correspond à cette recherche</string>
     <string name="inbox_new_announcement">Nouvelle annonce</string>
+    <string name="nav_scan">Scanner</string>
+    <string name="scan_camera_denied">La caméra est refusée. Autorisez-la dans les réglages du téléphone puis réessayez, ou complétez le registre à la main.</string>
+    <string name="scan_camera_missing">Ce téléphone n’a pas de caméra. Complétez le registre à la main.</string>
+    <string name="scan_camera_failed">La caméra n’a pas démarré.</string>
+    <string name="scan_camera_switch">Changer de caméra</string>
+    <string name="scan_reconcile">Vérifier le résultat</string>
+    <string name="scan_attendance">Scanner la présence</string>
+    <string name="scan_this_class">Scanner les cartes de ce cours</string>
+    <string name="home_start_attendance">Démarrer l’appel</string>
+    <string name="register_remaining_of">Reste %1$s sur %2$s</string>
 </resources>

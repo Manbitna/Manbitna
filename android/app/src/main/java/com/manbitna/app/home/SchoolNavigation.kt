@@ -18,6 +18,8 @@ internal enum class SchoolPage {
     Suggestions,
     // 028: the office week agenda.
     Week,
+    // 028: the card scanner at the entrance.
+    Scan,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -51,6 +53,10 @@ internal data class SchoolAccess(
     val verifiedCoverCoordinator: Boolean = false,
     /** 030: the school offers this person the box; decides the navigation entry only, the server gates the page. */
     val suggestionBox: Boolean = false,
+    /** 028: `/me/scan-capabilities` says this person may scan at the entrance; the server checks again on every scan. */
+    val scanEntrance: Boolean = false,
+    /** 028: and may scan inside a register. */
+    val scanSession: Boolean = false,
 ) {
     val office: Boolean get() = role == "director" || role == "administrator"
     val contacts: Boolean get() = "contact_visibility" in permissions
@@ -88,6 +94,7 @@ internal data class SchoolAccess(
         SchoolPage.Statement -> role == "guardian"
         SchoolPage.Inventory -> office
         SchoolPage.Suggestions -> role != "student" && role != "operator"
+        SchoolPage.Scan -> scanEntrance && (office || role == "teacher")
     }
 
     fun awaitsCoordinator(page: SchoolPage): Boolean =

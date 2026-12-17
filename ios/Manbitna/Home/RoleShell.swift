@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The pages a phone shell shows with the bottom bar (Android `shellPages`).
-private let shellPages: Set<SchoolPage> = [.Home, .Registers, .FamilyAttendance, .FamilyWeek, .Inbox]
+private let shellPages: Set<SchoolPage> = [.Home, .Registers, .FamilyAttendance, .FamilyWeek, .Inbox, .Scan]
 
 extension SchoolPage {
     /// An icon from `Icons.xcassets` for the drawer and the bottom bar.
@@ -29,6 +29,7 @@ extension SchoolPage {
         case .Statement: "wallet"
         case .Inventory: "layout-grid"
         case .Search: "search"
+        case .Scan: "camera"
         case .Guardians, .FamilyProfiles: "users"
         case .OwnStaff, .OwnStudentProfile: "user"
         case .ReportMyAbsence, .MyAbsences: "file-text"
@@ -91,6 +92,8 @@ private struct ShellContent: View {
     /// Unread notices of the received inbox, for the Messages tab; nil until the school answers.
     @State private var unread: Int?
     @State private var logo: SchoolLogo?
+    /// What the person may scan; the scan entry shows only once the school said so (028 T028).
+    @State private var scanAccess = ScanAccess()
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -118,7 +121,7 @@ private struct ShellContent: View {
     }
 
     /// The pages the office bar opens; as a tab they show no back button.
-    private static let officeTabs: [SchoolPage] = [.Week, .Inbox, .More]
+    private static let officeTabs: [SchoolPage] = [.Week, .Scan, .Inbox, .More]
 
     private var logoPath: String? {
         guard let context = app.context else { return nil }
@@ -139,7 +142,7 @@ private struct ShellContent: View {
                     .accessibilityHidden(gateBlocksShell)
             }
             NavigationStack(path: $navigation.path) {
-                RoleHomeView(app: app, home: home, officeHome: officeHome, open: open)
+                RoleHomeView(app: app, home: home, officeHome: officeHome, scanEntrance: scanEntrance, open: open)
                     .toolbar(.hidden, for: .navigationBar)
                     .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
@@ -178,6 +181,7 @@ private struct ShellContent: View {
         // The Messages tab refreshes whenever the page changes, as on Android.
         .task(id: navigation.current.route.page) { await loadUnread() }
         .task(id: navigation.current.route.page) { await SuggestionAccessCheck.verify(app: app) }
+        .task(id: navigation.current.route.page) { await loadScanAccess() }
     }
 
     private func pageTitle(_ route: SchoolRoute) -> String {
@@ -228,7 +232,20 @@ private struct ShellContent: View {
         }
     }
 
+    // MARK: - Scanning
+
+    /// The Home action, once the school allows entrance scanning.
+    private var scanEntrance: (() -> Void)? {
+        scanAccess.entrance && access.allows(.Scan) ? { go(to: .Scan) } : nil
+    }
+
+    private func loadScanAccess() async {
+        guard access.allows(.Scan), let membershipId = app.context?.membershipId else { return }
+        await scanAccess.load(LiveCheckInAPI(api: app.api, membershipId: membershipId))
+    }
+
     // MARK: - Unread
+
 
     private func loadUnread() async {
         guard hasBottomBarRole || isOffice, let membershipId = app.context?.membershipId else { return }
@@ -326,7 +343,7 @@ private struct ShellContent: View {
             .background(theme.colors.bg)
         } else {
             switch page {
-            case .Home: RoleHomeView(app: app, home: home, officeHome: officeHome, open: open)
+            case .Home: RoleHomeView(app: app, home: home, officeHome: officeHome, scanEntrance: scanEntrance, open: open)
             case .Account: AccountView(model: app)
             case .More:
                 MoreView(access: access, person: personLine, open: open, onSwitchSchool: { showingSwitcher = true })
@@ -344,11 +361,13 @@ private struct ShellContent: View {
 
     private var bottomBar: some View {
         var items: [MbNavItem] = if isOffice {
-            // 028 M01 order: Home, Week, Scan, Messages, More. Scan stays hidden until the scanner ships (T028).
+            // 028 M01 order: Home, Week, Scan, Messages, More. Scan waits for the school's answer.
             [navItem(.Home)] + (access.allows(.Week) ? [navItem(.Week, label: "nav-timetable")] : [])
+                + (scanAccess.entrance ? [scanItem] : [])
                 + [navItem(.Inbox, label: "nav-messages", badge: unread), navItem(.More)]
         } else if access.role == "teacher" {
-            [navItem(.Home), navItem(.Registers), navItem(.Inbox, label: "nav-messages", badge: unread)]
+            [navItem(.Home), navItem(.Registers)] + (scanAccess.entrance ? [scanItem] : [])
+                + [navItem(.Inbox, label: "nav-messages", badge: unread)]
         } else {
             [navItem(.Home), navItem(.FamilyAttendance), navItem(.FamilyWeek), navItem(.Inbox, label: "nav-messages", badge: unread)]
         }
@@ -358,6 +377,11 @@ private struct ShellContent: View {
         return MbBottomBar(items: items, selectedId: navigation.current.route.page.rawValue) { id in
             if let page = SchoolPage(rawValue: id), page != navigation.current.route.page { go(to: page) }
         }
+    }
+
+    /// The scanner is the one filled item of the bar (028 M01).
+    private var scanItem: MbNavItem {
+        MbNavItem(id: SchoolPage.Scan.rawValue, label: l10n.t("nav-scan"), icon: SchoolPage.Scan.icon, emphasised: true)
     }
 
     private func navItem(_ page: SchoolPage, label: String? = nil, badge: Int? = nil) -> MbNavItem {

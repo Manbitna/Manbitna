@@ -71,7 +71,8 @@ struct RegisterReader: Sendable {
             submittedAt: v.submittedAt.map(WireTime.string),
             correctionWindowEndsAt: WireTime.string(v.correctionWindowEndsAt),
             can: RegisterCan(write: v.can.write, submit: v.can.submit, correct: v.can.correct, release: v.can.release, submitLate: v.can.submitLate),
-            dueAt: WireTime.string(v.dueAt), serverTime: WireTime.string(v.serverTime), canScanCards: v.canScanCards
+            dueAt: WireTime.string(v.dueAt), serverTime: WireTime.string(v.serverTime), canScanCards: v.canScanCards,
+            arrivalAlertUntil: v.arrivalAlertUntil.map(WireTime.string)
         )
         return OpenedRegister(
             snapshot: snapshot, corrected: Set(v.roster.filter { $0.corrected == true }.map(\.studentId)), room: v.session.room?.name

@@ -371,6 +371,13 @@ internal fun OfficeHomeContent(
                     val greeting = if (hour != null && hour >= 14) R.string.home_greeting_evening else R.string.home_greeting_morning
                     MbBandTitle(stringResource(greeting, context.personName))
                     day?.let { HeroStatus(it) }
+                    if (allows(SchoolPage.Scan)) {
+                        MbBandChip(
+                            stringResource(R.string.scan_entrance_title), R.drawable.ic_camera,
+                            Modifier.padding(top = space.s2).defaultMinSize(minHeight = space.touchTarget)
+                                .clickable(role = Role.Button) { onOpen(SchoolRoute(SchoolPage.Scan)) },
+                        )
+                    }
                 }
             }
             failure?.let { error ->
@@ -465,8 +472,14 @@ internal fun MbTimeline(day: DaySessions, onOpen: (SchoolRoute) -> Unit) {
                     MbListRow(
                         primary = s.group.label,
                         secondary = listOfNotNull((s.cover ?: s.teacher)?.name, s.room?.name).joinToString(" · ").ifEmpty { null },
-                        // Running rows carry no tag until the school sends each class's marked count (T050).
-                        trailing = if (running && shared != null) null else ({
+                        // A running class says how many pupils are marked (028 FR-025); without the count the row stays untagged.
+                        trailing = if (running && s.marked != null && s.total != null) ({
+                            MbStatusChip(
+                                if (s.total > 0 && s.marked >= s.total) MbStatusKind.Present else MbStatusKind.Neutral,
+                                stringResource(R.string.register_progress_marked, isolate(digits.format(s.marked)), isolate(digits.format(s.total))),
+                                showIcon = false,
+                            )
+                        }) else if (running && shared != null) null else ({
                             MbStatusChip(MbStatusKind.Neutral, isolate(digits.format(s.startTime.take(5))), showIcon = false)
                         }),
                         chevron = true,

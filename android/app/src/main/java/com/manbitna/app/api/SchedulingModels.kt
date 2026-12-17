@@ -347,6 +347,9 @@ data class SessionView(
     val needsTeacher: String = "none",
     /** The substitute when the teacher shown comes from cover (004; shown with the cover word in 019). */
     val cover: NamedRef? = null,
+    /** Pupils marked and on the roster, only for registers the reader may see (028 R7). */
+    val marked: Int? = null,
+    val total: Int? = null,
 )
 
 data class TodayGroup(

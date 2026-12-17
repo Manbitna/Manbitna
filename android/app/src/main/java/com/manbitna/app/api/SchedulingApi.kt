@@ -996,4 +996,6 @@ private fun parseSessionView(o: JSONObject) = SessionView(
     }.orEmpty(),
     needsTeacher = o.optString("needs_teacher", "none"),
     cover = o.optJSONObject("cover")?.let { NamedRef(it.getString("staff_id"), it.optString("name")) },
+    marked = if (o.has("marked") && !o.isNull("marked")) o.getInt("marked") else null,
+    total = if (o.has("total") && !o.isNull("total")) o.getInt("total") else null,
 )

@@ -3433,4 +3433,14 @@
     <string name="tuition_student_file">ملف الطالب</string>
     <string name="groups_no_match">لا توجد مجموعة تطابق هذا البحث</string>
     <string name="inbox_new_announcement">إعلان جديد</string>
+    <string name="nav_scan">المسح</string>
+    <string name="scan_camera_denied">لا يمكن تشغيل الكاميرا دون إذن. اسمح بها من إعدادات الهاتف ثم أعد المحاولة، أو أكمل السجل يدويًا.</string>
+    <string name="scan_camera_missing">لا توجد كاميرا في هذا الهاتف. أكمل السجل يدويًا.</string>
+    <string name="scan_camera_failed">تعذّر تشغيل الكاميرا.</string>
+    <string name="scan_camera_switch">تبديل الكاميرا</string>
+    <string name="scan_reconcile">تحقق من النتيجة</string>
+    <string name="scan_attendance">مسح الحضور</string>
+    <string name="scan_this_class">مسح بطاقات هذه الحصة</string>
+    <string name="home_start_attendance">بدء الحضور</string>
+    <string name="register_remaining_of">بقي %1$s من %2$s</string>
 </resources>

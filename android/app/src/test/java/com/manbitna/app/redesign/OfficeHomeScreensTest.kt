@@ -59,7 +59,7 @@ class OfficeHomeScreensTest {
 
     private val access = SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility"), suggestionBox = true)
 
-    private fun snap(name: String, tab: SchoolPage, appearance: MbAppearance, fontScale: Float = 1f, height: Int = 2532, content: @Composable () -> Unit) {
+    private fun snap(name: String, tab: SchoolPage, appearance: MbAppearance, fontScale: Float = 1f, height: Int = 2532, barAccess: SchoolAccess = access, content: @Composable () -> Unit) {
         paparazzi.unsafeUpdateConfig(phone.copy(screenHeight = height))
         paparazzi.snapshot(name = name) {
             val base = LocalDensity.current
@@ -67,23 +67,25 @@ class OfficeHomeScreensTest {
                 MbTheme(paletteId = "sidr", style = MbStyle.Waha, appearance = appearance, reducedMotion = true) {
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f)) { content() }
-                        MbBottomBar(officeTabs(access).map { MbNavItem(it.page.name, stringResource(it.label), it.icon) }, tab.name, {})
+                        MbBottomBar(officeTabs(barAccess).map { MbNavItem(it.page.name, stringResource(it.label), it.icon) }, tab.name, {})
                     }
                 }
             }
         }
     }
 
+    private val scanAccess = SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility"), suggestionBox = true, scanEntrance = true, scanSession = true)
+
     @Composable
-    private fun Home() = OfficeHomeContent(
+    private fun Home(scan: Boolean = false) = OfficeHomeContent(
         context = OfficeFixtures.context,
         summary = OfficeFixtures.summary,
-        sessions = OfficeFixtures.sessions,
+        sessions = if (scan) OfficeFixtures.sessions.map { it.copy(marked = 7, total = 12) } else OfficeFixtures.sessions,
         registers = RegisterCount(0, 6),
         late = lateRegisters(OfficeFixtures.outstanding, "2026-12-15"),
         failure = null,
         logo = { MbMark(MbMarkKind.School, size = 36.dp) },
-        allows = access::allows,
+        allows = (if (scan) scanAccess else access)::allows,
         onRetry = {}, onAccount = {}, onAbsentees = {}, onOpen = {}, onTarget = {},
     )
 
@@ -95,6 +97,8 @@ class OfficeHomeScreensTest {
 
     @Test fun homeLight() = snap("office_home_390_light", SchoolPage.Home, MbAppearance.Light) { Home() }
     /** The whole page, to see the actions below the fold. */
+    /** The entrance action in the band, the scan tab in the bar, and progress tags on the running classes. */
+    @Test fun homeWithScan() = snap("office_home_scan_390_light", SchoolPage.Home, MbAppearance.Light, barAccess = scanAccess) { Home(scan = true) }
     @Test fun homeFull() = snap("office_home_390_full", SchoolPage.Home, MbAppearance.Light, height = 3200) { Home() }
     @Test fun homeDark() = snap("office_home_390_dark", SchoolPage.Home, MbAppearance.Dark) { Home() }
     @Test fun homeAt200Percent() = snap("office_home_390_light_200", SchoolPage.Home, MbAppearance.Light, 2f) { Home() }

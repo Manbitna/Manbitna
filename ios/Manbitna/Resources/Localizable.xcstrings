@@ -26673,6 +26673,29 @@
         }
       }
     },
+    "home-start-attendance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدء الحضور"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start attendance"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer l’appel"
+          }
+        }
+      }
+    },
     "home-timeline-done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37309,6 +37332,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registres"
+          }
+        }
+      }
+    },
+    "nav-scan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المسح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanner"
           }
         }
       }
@@ -52170,6 +52216,29 @@
         }
       }
     },
+    "register-remaining-of" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بقي %1$@ من %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ left"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reste %1$@ sur %2$@"
+          }
+        }
+      }
+    },
     "register-review-back" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53918,6 +53987,29 @@
         }
       }
     },
+    "scan-attendance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسح الحضور"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan attendance"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanner la présence"
+          }
+        }
+      }
+    },
     "scan-busy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53941,6 +54033,52 @@
         }
       }
     },
+    "scan-camera-denied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن تشغيل الكاميرا دون إذن. اسمح بها من إعدادات الهاتف ثم أعد المحاولة، أو أكمل السجل يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera access is off. Allow it in the phone settings and try again, or complete the register by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La caméra est refusée. Autorisez-la dans les réglages du téléphone puis réessayez, ou complétez le registre à la main."
+          }
+        }
+      }
+    },
+    "scan-camera-failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تشغيل الكاميرا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The camera did not start."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La caméra n’a pas démarré."
+          }
+        }
+      }
+    },
     "scan-camera-label" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53960,6 +54098,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Caméra"
+          }
+        }
+      }
+    },
+    "scan-camera-missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد كاميرا في هذا الهاتف. أكمل السجل يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This phone has no camera. Complete the register by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce téléphone n’a pas de caméra. Complétez le registre à la main."
+          }
+        }
+      }
+    },
+    "scan-camera-switch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبديل الكاميرا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch camera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de caméra"
           }
         }
       }
@@ -54585,6 +54769,29 @@
         }
       }
     },
+    "scan-reconcile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحقق من النتيجة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the result"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier le résultat"
+          }
+        }
+      }
+    },
     "scan-result-accepted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -54972,6 +55179,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scan arrêté"
+          }
+        }
+      }
+    },
+    "scan-this-class" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسح بطاقات هذه الحصة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan cards for this class"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanner les cartes de ce cours"
           }
         }
       }

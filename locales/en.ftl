@@ -3753,3 +3753,17 @@ tuition-summary-overdue-part = of which overdue
 tuition-student-file = Pupil record
 groups-no-match = No group matches this search
 inbox-new-announcement = New announcement
+
+# 028: scanner on the phone.
+nav-scan = Scan
+scan-camera-denied = Camera access is off. Allow it in the phone settings and try again, or complete the register by hand.
+scan-camera-missing = This phone has no camera. Complete the register by hand.
+scan-camera-failed = The camera did not start.
+scan-camera-switch = Switch camera
+scan-reconcile = Check the result
+
+## 028 iPhone scanner (wave B)
+scan-attendance = Scan attendance
+scan-this-class = Scan cards for this class
+home-start-attendance = Start attendance
+register-remaining-of = { $remaining } of { $total } left

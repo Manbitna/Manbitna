@@ -46,5 +46,6 @@ internal fun framedPageTitle(route: SchoolRoute): Int = when (route.page) {
     SchoolPage.Inventory -> R.string.inventory_title
     SchoolPage.Suggestions -> R.string.suggestions_title
     SchoolPage.Week -> R.string.week_schedule_title
+    SchoolPage.Scan -> R.string.scan_entrance_title
     else -> R.string.home_title
 }

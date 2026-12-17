@@ -3843,3 +3843,17 @@ tuition-student-file = ملف الطالب
 groups-no-match = لا توجد مجموعة تطابق هذا البحث
 
 inbox-new-announcement = إعلان جديد
+
+# 028: scanner on the phone.
+nav-scan = المسح
+scan-camera-denied = لا يمكن تشغيل الكاميرا دون إذن. اسمح بها من إعدادات الهاتف ثم أعد المحاولة، أو أكمل السجل يدويًا.
+scan-camera-missing = لا توجد كاميرا في هذا الهاتف. أكمل السجل يدويًا.
+scan-camera-failed = تعذّر تشغيل الكاميرا.
+scan-camera-switch = تبديل الكاميرا
+scan-reconcile = تحقق من النتيجة
+
+## 028 iPhone scanner (wave B)
+scan-attendance = مسح الحضور
+scan-this-class = مسح بطاقات هذه الحصة
+home-start-attendance = بدء الحضور
+register-remaining-of = بقي { $remaining } من { $total }

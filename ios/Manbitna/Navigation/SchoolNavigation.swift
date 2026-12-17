@@ -21,6 +21,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case Suggestions
     // 028: the office week agenda.
     case Week
+    // 028 M05: the card scanner at the entrance.
+    case Scan
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -79,6 +81,8 @@ struct SchoolAccess: Sendable, Equatable {
         case .Inbox: role != "operator"
         // 030 FR-001: the school decides per person; never a student.
         case .Suggestions: suggestionBox && role != "student" && role != "operator"
+        // 027: the school decides who may scan (`/me/scan-capabilities`); a family membership never does.
+        case .Scan: office || role == "teacher"
         case .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support, .MembershipManage:
             office && permissions.contains("manage_roles")
         case .Students, .StudentRecord: directory

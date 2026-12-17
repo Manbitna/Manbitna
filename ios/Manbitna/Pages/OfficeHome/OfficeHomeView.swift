@@ -9,6 +9,7 @@ struct OfficeHomeView: View {
     let money: SchoolMoney
     let monthNames: String?
     let greeting: String
+    var scanEntrance: (() -> Void)?
     let open: (SchoolRoute) -> Void
     let openWeb: (String) -> Void
 
@@ -69,6 +70,11 @@ struct OfficeHomeView: View {
                     .padding(.top, Tokens.Space.s2)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("home.lesson")
+                }
+                if let scanEntrance {
+                    MbButton(l10n.t("scan-attendance"), variant: .secondary, icon: "camera", action: scanEntrance)
+                        .padding(.top, Tokens.Space.s3)
+                        .accessibilityIdentifier("home.scan")
                 }
             }
             .padding(.top, Tokens.Space.s2)
@@ -201,12 +207,22 @@ struct OfficeHomeView: View {
                         onTap: {
                             open(SchoolRoute(.Register, id: session.id, relatedId: session.groupId, date: date))
                         },
-                        trailing: { MbChevron() }
+                        trailing: {
+                            if let tag = progressTag(session) { MbStatusChip(kind: .neutral, label: tag, showsIcon: false) }
+                            MbChevron()
+                        }
                     )
                     .accessibilityIdentifier(running.isEmpty ? "home.next" : "home.running")
                 }
             }
         }
+    }
+
+    /// How far the class's register is: nothing marked yet says to start, then marked of enrolled. The
+    /// school sends both only to the office, so nothing shows without them.
+    private func progressTag(_ session: OfficeSession) -> String? {
+        guard let marked = session.marked, let total = session.total, total > 0 else { return nil }
+        return marked == 0 ? l10n.t("home-start-attendance") : l10n.t("home-registers-done-count", number(marked), number(total))
     }
 
     // MARK: - Summary

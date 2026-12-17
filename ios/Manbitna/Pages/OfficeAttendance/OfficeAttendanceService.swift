@@ -37,6 +37,9 @@ struct OfficeSession: Equatable, Sendable, Identifiable {
     var needsTeacher: String
     var changes: [OfficeSessionMark]
     var groupId = ""
+    /// Pupils marked and enrolled, only for the office (028 R7); nil elsewhere.
+    var marked: Int?
+    var total: Int?
 }
 
 struct OfficeClosure: Equatable, Sendable {
@@ -357,7 +360,7 @@ private extension OfficeSession {
                     usualEndTime: mark.usualEndTime, usualTeacher: mark.usualTeacher
                 )
             },
-            groupId: view.group.id
+            groupId: view.group.id, marked: view.marked, total: view.total
         )
     }
 }

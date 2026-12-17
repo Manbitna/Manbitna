@@ -194,10 +194,11 @@ private fun DrawerRow(@StringRes label: Int, @DrawableRes icon: Int, current: Bo
     }
 }
 
-/** The office's bottom bar (028 M01), first item on the right in Arabic. The scanner joins with T028. */
+/** The office's bottom bar (028 M01), first item on the right in Arabic. The scanner shows only when the school lets this person scan (T028). */
 internal fun officeTabs(access: SchoolAccess): List<DrawerEntry> = listOf(
     DrawerEntry(SchoolPage.Home, R.string.nav_home, R.drawable.ic_house),
     DrawerEntry(SchoolPage.Week, R.string.nav_timetable, R.drawable.ic_calendar_days),
+    DrawerEntry(SchoolPage.Scan, R.string.nav_scan, R.drawable.ic_camera),
     DrawerEntry(SchoolPage.Inbox, R.string.nav_messages, R.drawable.ic_inbox),
     DrawerEntry(SchoolPage.More, R.string.nav_more, R.drawable.ic_layout_grid),
 ).filter { access.allows(it.page) }

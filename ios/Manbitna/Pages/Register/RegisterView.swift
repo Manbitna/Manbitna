@@ -14,8 +14,10 @@ struct RegisterPage: View {
 
     @State private var model: RegisterModel?
     @State private var cardScanner: CheckInModel?
+    @State private var scanInfo: ScanClassInfo?
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.layoutDirection) private var direction
 
     init(context: PageContext, sessionId: String) {
         self.context = context
@@ -31,7 +33,7 @@ struct RegisterPage: View {
                 let canScanCards = register.canScanCards == true && register.can.write && model.savedCopyAt == nil
                 RegisterContent(
                     model: model, register: register, context: context,
-                    onScanCard: canScanCards ? { openCardScanner() } : nil
+                    onScanCard: canScanCards ? { openCardScanner($0) } : nil
                 )
             } else if case .problem(let refusal) = model?.problem, refusal.code == "session_in_future" {
                 UpcomingLessonView(context: context, sessionId: sessionId)
@@ -45,8 +47,10 @@ struct RegisterPage: View {
         ) {
             if let cardScanner {
                 NavigationStack {
-                    CheckInView(model: cardScanner, onBack: { self.cardScanner = nil })
+                    CheckInView(model: cardScanner, info: scanInfo, zone: context.app.context?.school.timezone, onBack: { self.cardScanner = nil })
                 }
+                // A cover does not inherit the reading direction of the page below it.
+                .environment(\.layoutDirection, direction)
             }
         }
         .task(id: offline.contentRevision) { await model?.open(sessionId) }
@@ -56,11 +60,14 @@ struct RegisterPage: View {
         }
         .onDisappear { model?.screenLeft() }
     }
-    private func openCardScanner() {
+    private func openCardScanner(_ info: ScanClassInfo) {
         guard let membershipId = context.app.context?.membershipId else { return }
+        scanInfo = info
         cardScanner = CheckInModel(
-            api: LiveCheckInAPI(api: context.app.api), membershipId: membershipId, sessionId: sessionId
+            api: LiveCheckInAPI(api: context.app.api, membershipId: membershipId), mode: .session(sessionId)
         )
+        // What waits on this phone goes first, so a card never meets a row the school still sees blank.
+        Task { await model?.retrySend() }
     }
 
 }
@@ -112,7 +119,7 @@ private struct RegisterContent: View {
     let model: RegisterModel
     let register: RegisterSnapshot
     let context: PageContext
-    let onScanCard: (() -> Void)?
+    let onScanCard: ((ScanClassInfo) -> Void)?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -152,12 +159,7 @@ private struct RegisterContent: View {
             .pullUp(Self.overlap)
             .accessibilityIdentifier("register-progress")
             EndedRoleNotice(offline: context.app.offline, monthNames: school?.monthNames)
-            if let onScanCard {
-                MbButton(l10n.t("check-in-scan"), size: .wide, action: onScanCard)
-                    .padding(.horizontal, Tokens.Space.s4)
-                    .padding(.top, Tokens.Space.s3)
-                    .accessibilityIdentifier("register-show-code")
-            }
+            if let onScanCard { scanAction(onScanCard) }
             ForEach(banners) { banner in
                 MbBanner(kind: banner.kind, text: banner.text, actionLabel: banner.actionLabel, onAction: banner.onAction)
                     .padding(.horizontal, Tokens.Space.s4)
@@ -165,17 +167,78 @@ private struct RegisterContent: View {
             }
             sections(words: words, counts: counts)
         } actionBar: {
-            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: remaining).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                        .lineLimit(largeText ? 3 : 1)
-                    syncLine(markedOfTotal: markedOfTotal)
-                }
-                if largeText && register.can.submit { submitButton(size: .wide) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if !largeText && register.can.submit { submitButton(size: .default) }
+            footer(counts: counts)
         }
+    }
+
+    // MARK: Scan action
+
+    /// The class scanner's entry (028 M04): a primary action while scanning is in its window; after the class
+    /// ended, the amber context first and the action secondary. Alerts are mentioned only past their deadline.
+    private func scanAction(_ onScanCard: @escaping (ScanClassInfo) -> Void) -> some View {
+        let info = scanInfo
+        return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            switch info.late {
+            case .none: EmptyView()
+            case .afterClose: MbBanner(kind: .warning, text: l10n.t("scan-late", info.endTime))
+            case .noArrivalAlert: MbBanner(kind: .warning, text: l10n.t("scan-late-no-alert", info.endTime))
+            }
+            MbButton(
+                l10n.t("scan-this-class"), variant: info.late == .none ? .primary : .secondary, icon: "camera", size: .wide
+            ) { onScanCard(info) }
+            .accessibilityIdentifier("register-show-code")
+        }
+        .padding(.horizontal, Tokens.Space.s4)
+        .padding(.top, Tokens.Space.s3)
+    }
+
+    private var scanInfo: ScanClassInfo {
+        let day = LocalDate(iso: register.session.sessionDate).map {
+            formatDayDate($0, language: l10n.language.rawValue, monthNames: school?.monthNames, digits: digits)
+        } ?? register.session.sessionDate
+        let time = isolate(digits.format("\(register.session.startTime)–\(register.session.endTime)"))
+        return ScanClassInfo(
+            group: register.session.group.label,
+            dateLine: [day, time, model.room].compactMap { $0 }.joined(separator: " · "),
+            teacher: register.teacherOfRecord.name.isEmpty ? nil : register.teacherOfRecord.name,
+            endTime: isolate(digits.format(String(register.session.endTime.prefix(5)))),
+            late: ScanLate.at(now: Date(), alertUntil: WireTime.date(register.arrivalAlertUntil))
+        )
+    }
+
+    // MARK: Footer
+
+    /// What is left, how far along, and the one action that moves on (028 FR-026): mark the rest present while
+    /// any are blank, send once none are. Undo reverts only that last mark-the-rest.
+    private func footer(counts: MbMarkCounts) -> some View {
+        let blank = counts.unmarked
+        let done = counts.total > 0 ? Double(counts.marked) / Double(counts.total) : 0
+        let canMarkRest = register.can.write && blank > 0
+        return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            GeometryReader { proxy in
+                Capsule().fill(theme.colors.line)
+                    .overlay(alignment: .leading) { Capsule().fill(theme.colors.main).frame(width: proxy.size.width * done) }
+            }
+            .frame(height: 6)
+            .accessibilityHidden(true)
+            Text(verbatim: blank > 0
+                ? l10n.t("register-remaining-of", digits.format(blank), digits.format(counts.total)) : l10n.t("register-all-marked"))
+                .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                .lineLimit(largeText ? 3 : 1)
+                .accessibilityIdentifier("register-remaining")
+            syncLine
+            if canMarkRest {
+                MbButton(l10n.t("register-mark-remaining"), size: .wide) { Task { await model.markRemainingPresent() } }
+                    .accessibilityIdentifier("register-mark-remaining")
+            } else if register.can.submit {
+                submitButton(size: .wide)
+            }
+            if register.can.write && !model.undoIds.isEmpty {
+                MbButton(l10n.t("register-undo"), variant: .quiet, icon: "undo-2") { Task { await model.undoMarkRemaining() } }
+                    .accessibilityIdentifier("register-undo")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Header
@@ -197,24 +260,19 @@ private struct RegisterContent: View {
     // MARK: Sticky bar
 
     /// What the bar says about delivery; "marked of total" until something was saved or sent.
-    @ViewBuilder private func syncLine(markedOfTotal: String) -> some View {
+    @ViewBuilder private var syncLine: some View {
         let receivedAt = model.lastReceivedAt.flatMap { registerClock($0, zone: school?.timezone, digits: digits) }
         let label = MbSyncState.registerLabel(
             state: MbSyncState(model.syncState), submitted: register.status == "submitted", receivedAt: receivedAt,
             hasReceipt: model.lastReceivedAt != nil, l10n: l10n
         )
-        Group {
-            if let label {
-                MbSyncIndicator(
-                    state: MbSyncState(model.syncState), textOverride: label,
-                    onRetry: { Task { await model.retrySend() } }
-                )
-            } else {
-                Text(verbatim: markedOfTotal).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
-                    .lineLimit(largeText ? 6 : 2)
-            }
+        if let label {
+            MbSyncIndicator(
+                state: MbSyncState(model.syncState), textOverride: label,
+                onRetry: { Task { await model.retrySend() } }
+            )
+            .accessibilityIdentifier("register-sync")
         }
-        .accessibilityIdentifier("register-sync")
     }
 
     private func submitButton(size: MbButtonSize) -> some View {
@@ -239,15 +297,7 @@ private struct RegisterContent: View {
                 title: l10n.t(counts.unmarked == first.count ? "register-section-unmarked" : "students-list-label"),
                 count: counts.unmarked == first.count ? counts.unmarked : nil
             ) {
-                if register.can.write && counts.unmarked > 0 {
-                    MbButton(l10n.t("register-mark-remaining"), variant: .tinted, icon: "check") {
-                        Task { await model.markRemainingPresent() }
-                    }
-                    .accessibilityIdentifier("register-mark-remaining")
-                } else if register.can.write && !model.undoIds.isEmpty {
-                    MbButton(l10n.t("register-undo"), variant: .quiet, icon: "undo-2") { Task { await model.undoMarkRemaining() } }
-                        .accessibilityIdentifier("register-undo")
-                }
+                EmptyView()
             }
             ForEach(first, id: \.self) { id in
                 pupilRow(id, pupil: byId[id], words: words, last: id == first.last, needsMark: needsMark.contains(id))

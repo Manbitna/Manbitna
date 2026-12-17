@@ -47,7 +47,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 
 internal val SHELL_ROLES = setOf("teacher", "guardian", "student")
-internal val shellPages = setOf(SchoolPage.Home, SchoolPage.Registers, SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek, SchoolPage.Inbox)
+internal val shellPages = setOf(SchoolPage.Home, SchoolPage.Registers, SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek, SchoolPage.Inbox, SchoolPage.Scan)
 
 private const val HOME_LIST_LIMIT = 5
 
@@ -104,6 +104,9 @@ internal fun RoleShell(
     val items = if (context.role == "teacher") listOf(
         MbNavItem(SchoolPage.Home.name, stringResource(R.string.nav_home), R.drawable.ic_house),
         MbNavItem(SchoolPage.Registers.name, stringResource(R.string.nav_registers), R.drawable.ic_clipboard_check),
+    ) + listOfNotNull(
+        MbNavItem(SchoolPage.Scan.name, stringResource(R.string.nav_scan), R.drawable.ic_camera).takeIf { access.allows(SchoolPage.Scan) },
+    ) + listOf(
         MbNavItem(SchoolPage.Inbox.name, stringResource(R.string.nav_messages), R.drawable.ic_inbox, badgeCount = unread),
     ) else listOf(
         MbNavItem(SchoolPage.Home.name, stringResource(R.string.nav_home), R.drawable.ic_house),
@@ -231,6 +234,7 @@ internal fun RoleShell(
                     }
                 }
                 SchoolPage.Inbox -> Box(plain) { InboxScreen(api, context, session, route.id, back) }
+                SchoolPage.Scan -> com.manbitna.app.checkin.EntranceScanPage(clients.attendance, mId + session, {}, back, plain)
                 else -> error("Not a phone shell destination: $page")
             }
         }

@@ -3352,4 +3352,14 @@
     <string name="tuition_student_file">Pupil record</string>
     <string name="groups_no_match">No group matches this search</string>
     <string name="inbox_new_announcement">New announcement</string>
+    <string name="nav_scan">Scan</string>
+    <string name="scan_camera_denied">Camera access is off. Allow it in the phone settings and try again, or complete the register by hand.</string>
+    <string name="scan_camera_missing">This phone has no camera. Complete the register by hand.</string>
+    <string name="scan_camera_failed">The camera did not start.</string>
+    <string name="scan_camera_switch">Switch camera</string>
+    <string name="scan_reconcile">Check the result</string>
+    <string name="scan_attendance">Scan attendance</string>
+    <string name="scan_this_class">Scan cards for this class</string>
+    <string name="home_start_attendance">Start attendance</string>
+    <string name="register_remaining_of">%1$s of %2$s left</string>
 </resources>

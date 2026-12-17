@@ -64,14 +64,14 @@
 
 **Goal**: FR-009–013 and 027's postponed T038–T042. **Independent test**: spec.md User Story 2. **Needs** Phase 2.
 
-- [ ] T025 [US2] Android: replace `play-services-code-scanner` with CameraX (`camera-camera2`, `camera-lifecycle`, `camera-view`) and `play-services-mlkit-barcode-scanning` in `android/gradle/libs.versions.toml`, `android/app/build.gradle.kts`, add the camera permission in `android/app/src/main/AndroidManifest.xml`; record APK size before and after in `specs/028-mobile-redesign/validation.md`.
-- [ ] T026 [P] [US2] Android: continuous scanner view with frame, rear camera by default, camera choice, denial and retry, stop on background, in new `A/checkin/CameraPreview.kt`.
-- [ ] T027 [P] [US2] iPhone: same behaviour by extending `ScannerController` out of `I/Pages/CheckIn/CheckInView.swift` into `I/Pages/CheckIn/CameraScanner.swift`; keep the `MANBITNA_SCAN_TEXT` debug hook.
-- [ ] T028 [US2] Read `/me/scan-capabilities` and show المسح (office bar and teacher bar) and the class scan action only when allowed, in `A/home/RoleShell.kt`, `A/checkin/CheckInViewModel.kt`, `I/Home/RoleShell.swift`, `I/Pages/CheckIn/CheckInModel.swift`; add the client calls in `android/api/src/main/kotlin/com/manbitna/api/`.
-- [ ] T029 [P] [US2] Tests for every row of the M05 table (one, several, daily dedupe, refusal, scoped, duplicate, uncertain result, background) in `AT/checkin/` and `IT/CheckInTests.swift`.
-- [ ] T030 [US2] Android entrance and class scanner screens: M05 results, choice sheet, `stale_choice`, recent list, resume, reconcile an unknown result with the same `scan_id`, clear on identity or grant change, in `A/checkin/CheckInScreen.kt`, `A/checkin/CheckInViewModel.kt`.
-- [ ] T031 [US2] iPhone: the same in `I/Pages/CheckIn/`.
-- [ ] T032 [US2] Entry points: المسح opens entrance mode; open and ended registers open class mode with group, date, time, room and late context, returning with marks intact, in `A/attendance/RegisterScreens.kt`, `I/Pages/Register/RegisterView.swift`.
+- [X] T025 [US2] Android: replace `play-services-code-scanner` with CameraX (`camera-camera2`, `camera-lifecycle`, `camera-view`) and `play-services-mlkit-barcode-scanning` in `android/gradle/libs.versions.toml`, `android/app/build.gradle.kts`, add the camera permission in `android/app/src/main/AndroidManifest.xml`; record APK size before and after in `specs/028-mobile-redesign/validation.md`. (Android done)
+- [X] T026 [P] [US2] Android: continuous scanner view with frame, rear camera by default, camera choice, denial and retry, stop on background, in new `A/checkin/CameraPreview.kt`. (Android done)
+- [ ] T027 [P] [US2] iPhone: same behaviour by extending `ScannerController` out of `I/Pages/CheckIn/CheckInView.swift` into `I/Pages/CheckIn/CameraScanner.swift`; keep the `MANBITNA_SCAN_TEXT` debug hook. (iPhone done: `CameraScanner.swift`, continuous, rear first, switch, stops off-screen and in the background; debug hook kept.)
+- [X] T028 [US2] Read `/me/scan-capabilities` and show المسح (office bar and teacher bar) and the class scan action only when allowed, in `A/home/RoleShell.kt`, `A/checkin/CheckInViewModel.kt`, `I/Home/RoleShell.swift`, `I/Pages/CheckIn/CheckInModel.swift`; add the client calls in `android/api/src/main/kotlin/com/manbitna/api/`. (Android done)
+- [ ] T029 [P] [US2] Tests for every row of the M05 table (one, several, daily dedupe, refusal, scoped, duplicate, uncertain result, background) in `AT/checkin/` and `IT/CheckInTests.swift`. (Android partial: view-model tests for one, several, pick, dismiss, stale choice, lost answer, revoked grant and the late wording; no camera-level or scoped-card tests) (iPhone done, few tests: one, several and cancel, stale, refusal, lost grant, scoped, repeat, unknown result, background, late boundary, undo.)
+- [X] T030 [US2] Android entrance and class scanner screens: M05 results, choice sheet, `stale_choice`, recent list, resume, reconcile an unknown result with the same `scan_id`, clear on identity or grant change, in `A/checkin/CheckInScreen.kt`, `A/checkin/CheckInViewModel.kt`. (Android done)
+- [ ] T031 [US2] iPhone: the same in `I/Pages/CheckIn/`. (iPhone done: entrance and class screens, M05 results, choice sheet, stale_choice, recent list, same-`scan_id` retry, clear on background. Accepted and choice screens seen only through unit tests: the simulator has no camera and no valid card.)
+- [X] T032 [US2] Entry points: المسح opens entrance mode; open and ended registers open class mode with group, date, time, room and late context, returning with marks intact, in `A/attendance/RegisterScreens.kt`, `I/Pages/Register/RegisterView.swift`. (Android done)
 - [ ] T033 [US2] The same comparison for the scanner and late-register screens (SC-006).
 
 **Checkpoint**: User Story 2 passes on both platforms with the demo cards.
@@ -113,14 +113,14 @@
 ### S1
 
 - [X] T050 [US1] Add `marked` and `total` per session to today, only for actors who may read the register, with role-negative tests (research.md R7), in `crates/app/src/api/` and the 004 contract.
-- [ ] T051 [P] [US1] Android Home of FR-025: date and time in the band, amber overdue row, live classes with progress tags, completion meter counting submitted registers, links to absent pupils, groups and pupils. Coverage and enrolment rows appear in amber only when not zero. (Built except progress tags, waiting on T050, and the entrance action, waiting on T028.)
-- [ ] T052 [P] [US1] iPhone: the same as T051. (Built except progress tags, waiting on T050, and the entrance action, waiting on T028.)
+- [X] T051 [P] [US1] Android Home of FR-025: date and time in the band, amber overdue row, live classes with progress tags, completion meter counting submitted registers, links to absent pupils, groups and pupils. Coverage and enrolment rows appear in amber only when not zero. (Built except progress tags, waiting on T050, and the entrance action, waiting on T028.) (Android done)
+- [ ] T052 [P] [US1] iPhone: the same as T051. (Built except progress tags, waiting on T050, and the entrance action, waiting on T028.) (iPhone done: progress tags from `marked`/`total`, entrance action in the band.)
 - [X] T053 [P] [US1] المزيد of FR-028 on both apps: people search row first, sections by task, صندوق الاقتراحات beside الرسائل, query and scroll restored on back.
 - [X] T054 [US1] Retire the Home attendance bar, timeline, group tiles and last announcement: rows H02 and H04–H07 in `specs/017-ios-app/contracts/parity.md`, with unused components left in the showcase. `cargo run -p tokens -- parity` passes.
 
 ### S2
 
-- [ ] T055 [US2] Register footer of FR-026 (remaining count, progress, undo that never removes a later scan) and the FR-027 late wording driven by `arrival_alert_until`, both apps.
+- [X] T055 [US2] Register footer of FR-026 (remaining count, progress, undo that never removes a later scan) and the FR-027 late wording driven by `arrival_alert_until`, both apps. (Android done)
 
 ### S3
 

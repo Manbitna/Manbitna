@@ -224,39 +224,41 @@ internal fun NoticeForm(
     onSave: () -> Unit,
     onReview: () -> Unit,
 ) {
-    val space = LocalMbSpacing.current
-    val selection = input.selection
-    val summary = if (!selection.isChosen()) stringResource(R.string.inbox_choose_recipients) else buildString {
-        append(stringResource(modeLabel(selection.mode)))
-        val n = when (selection.mode) {
-            Selection.Mode.GROUPS -> selection.groupIds?.size
-            Selection.Mode.SELECTED_STAFF -> selection.staffMembershipIds?.size
-            else -> null
+    Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s3)) {
+        val space = LocalMbSpacing.current
+        val selection = input.selection
+        val summary = if (!selection.isChosen()) stringResource(R.string.inbox_choose_recipients) else buildString {
+            append(stringResource(modeLabel(selection.mode)))
+            val n = when (selection.mode) {
+                Selection.Mode.GROUPS -> selection.groupIds?.size
+                Selection.Mode.SELECTED_STAFF -> selection.staffMembershipIds?.size
+                else -> null
+            }
+            if (n != null) append(" · ").append(LocalMbDigits.current.format(n.toString()))
         }
-        if (n != null) append(" · ").append(LocalMbDigits.current.format(n.toString()))
-    }
-    MbListCard {
-        MbListRow(
-            stringResource(R.string.inbox_audience), secondary = summary, chevron = true, showDivider = false,
-            enabled = canEdit, onClick = onPick,
+        MbListCard {
+            MbListRow(
+                stringResource(R.string.inbox_audience), secondary = summary, chevron = true, showDivider = false,
+                enabled = canEdit, onClick = onPick,
+            )
+        }
+        MbTextArea(input.body, { onChange(input.copy(body = it)) }, stringResource(R.string.inbox_body), maxChars = 4000, enabled = canEdit)
+        val flags = input.flags
+        MbCheckbox(flags.important, { onChange(input.copy(flags = flags.copy(important = it))) }, stringResource(R.string.inbox_important), enabled = canEdit)
+        MbCheckbox(flags.requestAcknowledgement, { onChange(input.copy(flags = flags.copy(requestAcknowledgement = it))) },
+            stringResource(R.string.inbox_request_ack), enabled = canEdit)
+        MbTextField(
+            flags.pinUntil.orEmpty(), { onChange(input.copy(flags = flags.copy(pinUntil = normaliseDigits(it).ifBlank { null }))) },
+            stringResource(R.string.inbox_pin_until), kind = MbFieldKind.Ltr, help = stringResource(R.string.inbox_pin_format),
+            error = if (invalidPin) stringResource(R.string.problem_validation_failed) else null, enabled = canEdit,
         )
-    }
-    MbTextArea(input.body, { onChange(input.copy(body = it)) }, stringResource(R.string.inbox_body), maxChars = 4000, enabled = canEdit)
-    val flags = input.flags
-    MbCheckbox(flags.important, { onChange(input.copy(flags = flags.copy(important = it))) }, stringResource(R.string.inbox_important), enabled = canEdit)
-    MbCheckbox(flags.requestAcknowledgement, { onChange(input.copy(flags = flags.copy(requestAcknowledgement = it))) },
-        stringResource(R.string.inbox_request_ack), enabled = canEdit)
-    MbTextField(
-        flags.pinUntil.orEmpty(), { onChange(input.copy(flags = flags.copy(pinUntil = normaliseDigits(it).ifBlank { null }))) },
-        stringResource(R.string.inbox_pin_until), kind = MbFieldKind.Ltr, help = stringResource(R.string.inbox_pin_format),
-        error = if (invalidPin) stringResource(R.string.problem_validation_failed) else null, enabled = canEdit,
-    )
-    if (saved) InboxText(stringResource(R.string.inbox_saved)) else if (dirty) InboxText(stringResource(R.string.inbox_pending))
-    Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
-        MbButton(stringResource(R.string.inbox_review_action), onReview, Modifier.fillMaxWidth(),
-            enabled = canEdit && !invalidPin && input.body.isNotBlank() && selection.isChosen())
-        MbButton(stringResource(R.string.inbox_save), onSave, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary,
-            enabled = canEdit && !invalidPin)
+        if (saved) InboxText(stringResource(R.string.inbox_saved)) else if (dirty) InboxText(stringResource(R.string.inbox_pending))
+        Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+            MbButton(stringResource(R.string.inbox_review_action), onReview, Modifier.fillMaxWidth(),
+                enabled = canEdit && !invalidPin && input.body.isNotBlank() && selection.isChosen())
+            MbButton(stringResource(R.string.inbox_save), onSave, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary,
+                enabled = canEdit && !invalidPin)
+        }
     }
 }
 
@@ -270,50 +272,55 @@ internal fun RecipientPicker(
     onConfirm: (Selection) -> Unit,
     onCancel: () -> Unit,
 ) {
-    val space = LocalMbSpacing.current
-    var pending by remember { mutableStateOf(initial) }
-    var query by remember { mutableStateOf("") }
-    if (office) {
-        MbListCard {
-            val modes = Selection.Mode.entries
-            modes.forEachIndexed { i, mode ->
-                MbListRow(
-                    stringResource(modeLabel(mode)), selected = pending.mode == mode, showDivider = i < modes.lastIndex,
-                    // A changed category starts empty: ticks never carry over to another category.
-                    onClick = { pending = pending.withMode(mode); query = "" },
-                )
+    Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s3)) {
+        val space = LocalMbSpacing.current
+        var pending by remember { mutableStateOf(initial) }
+        var query by remember { mutableStateOf("") }
+        if (office) {
+            MbListCard {
+                val modes = Selection.Mode.entries
+                modes.forEachIndexed { i, mode ->
+                    MbListRow(
+                        stringResource(modeLabel(mode)), selected = pending.mode == mode, showDivider = i < modes.lastIndex,
+                        // A changed category starts empty: ticks never carry over to another category.
+                        onClick = { pending = pending.withMode(mode); query = "" },
+                    )
+                }
             }
         }
-    }
-    if (pending.mode == Selection.Mode.GROUPS) {
-        MbSegmented(
-            options = listOf(
-                MbOption("guardians", stringResource(R.string.inbox_guardians)),
-                MbOption("students", stringResource(R.string.inbox_students)),
-                MbOption("both", stringResource(R.string.inbox_both)),
-            ),
-            selectedId = pending.groupRecipients?.value.orEmpty(),
-            onSelect = { id -> pending = pending.copy(groupRecipients = Selection.GroupRecipients.entries.first { it.value == id }) },
-        )
-    }
-    val listed = when (pending.mode) {
-        Selection.Mode.GROUPS -> groups
-        Selection.Mode.SELECTED_STAFF -> staff
-        else -> null
-    }
-    if (listed != null) {
-        MbSearchField(query, { query = it }, stringResource(R.string.inbox_search_recipients), showsLabel = false)
-        val ticked = if (pending.mode == Selection.Mode.GROUPS) pending.groupIds.orEmpty() else pending.staffMembershipIds.orEmpty()
-        listed.filter { foldedContains(it.second, query) }.forEach { (id, label) ->
-            MbCheckbox(id in ticked, { on ->
-                val ids = if (on) ticked + id else ticked - id
-                pending = if (pending.mode == Selection.Mode.GROUPS) pending.copy(groupIds = ids) else pending.copy(staffMembershipIds = ids)
-            }, label)
+        if (pending.mode == Selection.Mode.GROUPS) {
+            MbSegmented(
+                options = listOf(
+                    MbOption("guardians", stringResource(R.string.inbox_guardians)),
+                    MbOption("students", stringResource(R.string.inbox_students)),
+                    MbOption("both", stringResource(R.string.inbox_both)),
+                ),
+                selectedId = pending.groupRecipients?.value.orEmpty(),
+                onSelect = { id -> pending = pending.copy(groupRecipients = Selection.GroupRecipients.entries.first { it.value == id }) },
+            )
         }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
-        MbButton(stringResource(R.string.inbox_confirm_selection), { onConfirm(pending) }, Modifier.fillMaxWidth(), enabled = pending.isChosen())
-        MbButton(stringResource(R.string.action_cancel), onCancel, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+        val listed = when (pending.mode) {
+            Selection.Mode.GROUPS -> groups
+            Selection.Mode.SELECTED_STAFF -> staff
+            else -> null
+        }
+        if (listed != null) {
+            MbSearchField(query, { query = it }, stringResource(R.string.inbox_search_recipients), showsLabel = false)
+            val ticked = if (pending.mode == Selection.Mode.GROUPS) pending.groupIds.orEmpty() else pending.staffMembershipIds.orEmpty()
+            // Rows keep their own air: a 48 dp target each, with a gap between them.
+            Column(verticalArrangement = Arrangement.spacedBy(space.s1)) {
+                listed.filter { foldedContains(it.second, query) }.forEach { (id, label) ->
+                    MbCheckbox(id in ticked, { on ->
+                        val ids = if (on) ticked + id else ticked - id
+                        pending = if (pending.mode == Selection.Mode.GROUPS) pending.copy(groupIds = ids) else pending.copy(staffMembershipIds = ids)
+                    }, label, Modifier.padding(vertical = space.s1))
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+            MbButton(stringResource(R.string.inbox_confirm_selection), { onConfirm(pending) }, Modifier.fillMaxWidth(), enabled = pending.isChosen())
+            MbButton(stringResource(R.string.action_cancel), onCancel, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+        }
     }
 }
 
@@ -327,18 +334,20 @@ internal fun NoticeReview(
     onEdit: () -> Unit,
     onPublish: () -> Unit,
 ) {
-    val space = LocalMbSpacing.current
-    MbListCard {
-        MbListRow(preview.schoolName, secondary = listOf(stringResource(modeLabel(audience.mode))) .plus(preview.classLabels).joinToString(" · "), showDivider = true)
-        MbListRow(
-            stringResource(R.string.inbox_preview_count, preview.recipientCount).let { LocalMbDigits.current.format(it) },
-            showDivider = false,
-        )
-    }
-    InboxText(body)
-    Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
-        MbButton(stringResource(R.string.inbox_publish), onPublish, Modifier.fillMaxWidth(), enabled = canPublish)
-        MbButton(stringResource(R.string.inbox_edit_notice), onEdit, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+    Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s3)) {
+        val space = LocalMbSpacing.current
+        MbListCard {
+            MbListRow(preview.schoolName, secondary = listOf(stringResource(modeLabel(audience.mode))) .plus(preview.classLabels).joinToString(" · "), showDivider = true)
+            MbListRow(
+                stringResource(R.string.inbox_preview_count, preview.recipientCount).let { LocalMbDigits.current.format(it) },
+                showDivider = false,
+            )
+        }
+        InboxText(body)
+        Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+            MbButton(stringResource(R.string.inbox_publish), onPublish, Modifier.fillMaxWidth(), enabled = canPublish)
+            MbButton(stringResource(R.string.inbox_edit_notice), onEdit, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+        }
     }
 }
 
