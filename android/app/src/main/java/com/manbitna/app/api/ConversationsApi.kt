@@ -1,7 +1,16 @@
 package com.manbitna.app.api
 
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class ConversationSettings(
     val groupChatEnabled: Boolean,
@@ -44,6 +53,15 @@ data class PollOptionItem(
     val label: String,
     val votes: Int,
     val selected: Boolean,
+)
+
+data class VoteResult(
+    val postId: String,
+    val usefulCount: Int,
+    val usefulVoted: Boolean,
+    val likeCount: Int,
+    val liked: Boolean,
+    val pollOptions: List<PollOptionItem>?,
 )
 
 data class QuotedPreview(
@@ -149,6 +167,17 @@ interface ConversationsApi {
         active: Boolean = true,
         pollOptionId: String? = null,
     )
+    suspend fun voteReturning(
+        conversationId: String,
+        postId: String,
+        clientId: String,
+        voteKind: String,
+        active: Boolean = true,
+        pollOptionId: String? = null,
+    ): VoteResult? {
+        vote(conversationId, postId, clientId, voteKind, active, pollOptionId)
+        return null
+    }
     suspend fun report(conversationId: String, clientId: String, postId: String, reason: String)
     suspend fun action(
         conversationId: String,
@@ -165,14 +194,16 @@ interface ConversationsApi {
         noticeDiscussionsEnabled: Boolean,
         reason: String,
     ): ConversationSettings
+    fun liveConnect(onState: (Boolean) -> Unit, onRefresh: () -> Unit): AutoCloseable? = null
 }
 
 class HttpConversationsApi(
     baseUrl: String,
-    membershipId: String,
-    token: String,
+    private val membershipId: String,
+    private val token: String,
     language: () -> String? = { null },
 ) : ConversationsApi {
+    private val root = schoolApiRoot(baseUrl)
     private val http = MembershipHttp(baseUrl, membershipId, token, language)
 
     override suspend fun list(kind: String): ConversationListResult =
@@ -281,12 +312,41 @@ class HttpConversationsApi(
         active: Boolean,
         pollOptionId: String?,
     ) {
+        voteReturning(conversationId, postId, clientId, voteKind, active, pollOptionId)
+    }
+
+    override suspend fun voteReturning(
+        conversationId: String,
+        postId: String,
+        clientId: String,
+        voteKind: String,
+        active: Boolean,
+        pollOptionId: String?,
+    ): VoteResult {
         val body = JSONObject()
             .put("clientId", clientId)
             .put("voteKind", voteKind)
             .put("active", active)
             .putOpt("pollOptionId", pollOptionId)
-        http.request("PUT", "/conversations/$conversationId/posts/$postId/vote", body)
+        val o = JSONObject(http.request("PUT", "/conversations/$conversationId/posts/$postId/vote", body))
+        val pollArr = o.optJSONArray("pollOptions")
+        val opts = pollArr?.mapJson { opt ->
+            PollOptionItem(
+                id = opt.getString("id"),
+                index = opt.optInt("index"),
+                label = opt.optString("label"),
+                votes = opt.optInt("votes"),
+                selected = opt.optBoolean("selected"),
+            )
+        }
+        return VoteResult(
+            postId = o.optString("postId", postId),
+            usefulCount = o.optInt("usefulCount"),
+            usefulVoted = o.optBoolean("usefulVoted"),
+            likeCount = o.optInt("likeCount"),
+            liked = o.optBoolean("liked"),
+            pollOptions = opts,
+        )
     }
 
     override suspend fun report(conversationId: String, clientId: String, postId: String, reason: String) {
@@ -341,6 +401,73 @@ class HttpConversationsApi(
             .put("noticeDiscussionsEnabled", noticeDiscussionsEnabled)
             .put("reason", reason)
         return parseSettings(JSONObject(http.request("PUT", "/conversations/settings", body)))
+    }
+
+    override fun liveConnect(onState: (Boolean) -> Unit, onRefresh: () -> Unit): AutoCloseable {
+        val wsBase = when {
+            root.startsWith("https://") -> "wss://" + root.removePrefix("https://")
+            root.startsWith("http://") -> "ws://" + root.removePrefix("http://")
+            else -> root
+        }
+        val url = "$wsBase/api/v1/m/$membershipId/conversations/live"
+        val client = OkHttpClient.Builder()
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .pingInterval(25, TimeUnit.SECONDS)
+            .build()
+        val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
+        val closed = AtomicBoolean(false)
+        var currentSocket: WebSocket? = null
+        var backoffSeconds = 1L
+
+        fun openSocket() {
+            if (closed.get()) return
+            val request = Request.Builder()
+                .url(url)
+                .header("Authorization", "Bearer $token")
+                .header("Sec-WebSocket-Protocol", "manbitna.live.v1")
+                .build()
+            currentSocket = client.newWebSocket(request, object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    backoffSeconds = 1L
+                    onState(true)
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (text.contains("refresh")) {
+                        onRefresh()
+                    }
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    onState(false)
+                    scheduleReconnect()
+                }
+
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    onState(false)
+                    scheduleReconnect()
+                }
+
+                private fun scheduleReconnect() {
+                    if (closed.get()) return
+                    val delay = backoffSeconds
+                    backoffSeconds = (backoffSeconds * 2L).coerceAtMost(15L)
+                    runCatching {
+                        scheduler.schedule({ openSocket() }, delay, TimeUnit.SECONDS)
+                    }
+                }
+            })
+        }
+
+        openSocket()
+
+        return AutoCloseable {
+            if (closed.compareAndSet(false, true)) {
+                currentSocket?.close(1000, null)
+                scheduler.shutdownNow()
+                client.dispatcher.executorService.shutdown()
+            }
+        }
     }
 }
 

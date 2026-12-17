@@ -455,6 +455,7 @@
       <h2 class="dialog-title t-title" id="new-group-title">{{ tr.t("conversations-new-group") }}</h2>
       <input type="hidden" name="client_id" value="{{ client_id }}">
       <input type="hidden" name="preview_token" value="" data-preview-token>
+      {% if let Some(a) = active %}<input type="hidden" name="return_id" value="{{ a.summary.id }}">{% endif %}
       <div class="field">
         <label class="field-label" for="room-name">{{ tr.t("conversations-room-name") }}</label>
         <div class="field-wrap"><input class="field-input" id="room-name" name="name" dir="auto" maxlength="80" required></div>

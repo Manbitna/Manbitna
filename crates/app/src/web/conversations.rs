@@ -614,6 +614,8 @@ async fn preview_room_web(
 async fn create_room(
     auth: Auth,
     Extension(db): Extension<Db>,
+    services: Option<Extension<Services>>,
+    live: Option<Extension<LiveHandle>>,
     State(cfg): State<Config>,
     body: Bytes,
 ) -> Result<Response, Problem> {
@@ -623,6 +625,7 @@ async fn create_room(
     if !may(&req.actor, Action::CreateConversationRoom) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
+    let school_id = req.actor.school_id;
     let tr = crate::page::translator_for_actor(&req.actor);
     let conv_base = base(&req);
 
@@ -630,6 +633,10 @@ async fn create_room(
         .get("client_id")
         .and_then(|s| Uuid::parse_str(s).ok())
         .unwrap_or_else(|| uuid_v7((cfg.now_ms)()));
+    let return_id = form
+        .get("return_id")
+        .filter(|s| !s.is_empty())
+        .and_then(|s| Uuid::parse_str(s).ok());
     let name = form.get("name").unwrap_or_default().to_string();
     let purpose = form.get("purpose").unwrap_or_default().to_string();
     let moderator = form
@@ -686,8 +693,19 @@ async fn create_room(
     .await
     {
         Ok(summary) => {
+            let wake_memberships = conversations::rooms::wake_members(&req, summary.id)
+                .await
+                .unwrap_or_default();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&format!("{conv_base}/{}", summary.id)))
+            if let Some(Extension(hub)) = live {
+                let sec = secret(services.as_ref().map(|s| &s.0));
+                hub.wake_members(&sec, school_id, &wake_memberships).await;
+            }
+            let target = match return_id {
+                Some(id) => format!("{conv_base}/{id}"),
+                None => conv_base,
+            };
+            Ok(see_other(&target))
         }
         Err(e) => {
             let msg = refusal_message(tr, &e);

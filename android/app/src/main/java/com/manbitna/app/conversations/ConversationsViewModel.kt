@@ -1,5 +1,8 @@
 package com.manbitna.app.conversations
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.manbitna.app.api.ConversationOptionsResult
 import com.manbitna.app.api.ConversationPostItem
 import com.manbitna.app.api.ConversationSearchHit
@@ -39,30 +42,58 @@ class ConversationsViewModel(
     private val role: String,
     private val newUuid: () -> String = { UUID.randomUUID().toString() },
 ) {
-    var filterKind: String = "all"
+    var filterKind: String by mutableStateOf("all")
         private set
-    var items: List<ConversationSummary> = emptyList()
+    var items: List<ConversationSummary> by mutableStateOf(emptyList())
         private set
-    var settings: ConversationSettings? = null
+    var settings: ConversationSettings? by mutableStateOf(null)
         private set
-    var options: ConversationOptionsResult? = null
+    var options: ConversationOptionsResult? by mutableStateOf(null)
         private set
-    var searchHits: List<ConversationSearchHit> = emptyList()
+    var searchHits: List<ConversationSearchHit> by mutableStateOf(emptyList())
         private set
-    var activeSummary: ConversationSummary? = null
+    var activeSummary: ConversationSummary? by mutableStateOf(null)
         private set
-    var posts: List<ConversationPostItem> = emptyList()
+    var posts: List<ConversationPostItem> by mutableStateOf(emptyList())
         private set
-    var cursor: String? = null
+    var cursor: String? by mutableStateOf(null)
         private set
-    var liveEnabled: Boolean = false
+    var liveEnabled: Boolean by mutableStateOf(false)
         private set
-    var accessDenied: Boolean = false
+    var isLiveConnected: Boolean by mutableStateOf(false)
         private set
-    var lastError: String? = null
+    var isLoading: Boolean by mutableStateOf(false)
         private set
-    var pendingSends: List<PendingSend> = emptyList()
+    var accessDenied: Boolean by mutableStateOf(false)
         private set
+    var lastError: String? by mutableStateOf(null)
+        private set
+    var pendingSends: List<PendingSend> by mutableStateOf(emptyList())
+        private set
+
+    fun updateLiveConnected(connected: Boolean) {
+        isLiveConnected = connected
+    }
+
+    fun connectLive(onStateChanged: (Boolean) -> Unit, onRefresh: () -> Unit): AutoCloseable? =
+        api.liveConnect(
+            onState = onStateChanged,
+            onRefresh = onRefresh,
+        )
+
+    suspend fun updateSettings(
+        groupChatEnabled: Boolean,
+        noticeDiscussionsEnabled: Boolean,
+        reason: String,
+    ): Boolean = try {
+        settings = api.updateSettings(newUuid(), groupChatEnabled, noticeDiscussionsEnabled, reason)
+        loadOptions()
+        loadList()
+        true
+    } catch (e: Exception) {
+        lastError = e.message
+        false
+    }
 
     private val drafts = mutableMapOf<DraftScopeKey, String>()
 
@@ -249,8 +280,24 @@ class ConversationsViewModel(
         pollOptionId: String? = null,
     ) {
         runCatching {
-            api.vote(conversationId, postId, newUuid(), voteKind, active, pollOptionId)
-            syncConversation(conversationId, fullReload = true)
+            val updated = api.voteReturning(conversationId, postId, newUuid(), voteKind, active, pollOptionId)
+            if (updated != null) {
+                posts = posts.map { p ->
+                    if (p.id == updated.postId) {
+                        p.copy(
+                            likeCount = updated.likeCount,
+                            liked = updated.liked,
+                            usefulCount = updated.usefulCount,
+                            usefulVoted = updated.usefulVoted,
+                            pollOptions = updated.pollOptions ?: p.pollOptions,
+                        )
+                    } else {
+                        p
+                    }
+                }
+            } else {
+                syncConversation(conversationId, fullReload = true)
+            }
         }
     }
 

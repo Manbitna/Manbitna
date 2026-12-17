@@ -19,6 +19,7 @@ struct PendingConversationSend: Identifiable, Equatable, Sendable {
     var text: String
     var parentPostId: String?
     var quotedPostId: String?
+    var pollOptions: [String]?
     var failed: Bool = false
 }
 
@@ -43,11 +44,96 @@ protocol ConversationsService: Sendable {
         pollOptionId: String?
     ) async throws(APIError)
     func search(query: String) async throws(APIError) -> ConvWire.SearchResponse
+
+    func voteReturning(
+        conversationId: String,
+        postId: String,
+        clientId: String,
+        voteKind: String,
+        active: Bool,
+        pollOptionId: String?
+    ) async throws(APIError) -> ConvWire.VoteResponse?
+    func options() async throws(APIError) -> ConvWire.ConversationOptions?
+    func previewRoom(segments: [ConvWire.SegmentInput], moderatorMembershipId: String?) async throws(APIError) -> ConvWire.RoomPreviewResponse?
+    func createRoom(
+        clientId: String,
+        name: String,
+        purpose: String,
+        segments: [ConvWire.SegmentInput],
+        previewToken: String,
+        moderatorMembershipId: String?
+    ) async throws(APIError) -> ConvWire.ConversationSummary?
+    func report(conversationId: String, clientId: String, postId: String, reason: String) async throws(APIError)
+    func action(
+        conversationId: String,
+        clientId: String,
+        action: String,
+        reason: String,
+        targetPostId: String?,
+        correctionText: String?
+    ) async throws(APIError) -> ConvWire.ConversationSummary?
+    func updateSettings(
+        clientId: String,
+        groupChatEnabled: Bool,
+        noticeDiscussionsEnabled: Bool,
+        reason: String
+    ) async throws(APIError) -> ConvWire.ConversationSettings?
+    func liveRequest() async -> URLRequest?
+}
+
+extension ConversationsService {
+    func voteReturning(
+        conversationId: String,
+        postId: String,
+        clientId: String,
+        voteKind: String,
+        active: Bool,
+        pollOptionId: String?
+    ) async throws(APIError) -> ConvWire.VoteResponse? {
+        try await vote(
+            conversationId: conversationId,
+            postId: postId,
+            clientId: clientId,
+            voteKind: voteKind,
+            active: active,
+            pollOptionId: pollOptionId
+        )
+        return nil
+    }
+
+    func options() async throws(APIError) -> ConvWire.ConversationOptions? { nil }
+    func previewRoom(segments: [ConvWire.SegmentInput], moderatorMembershipId: String?) async throws(APIError) -> ConvWire.RoomPreviewResponse? { nil }
+    func createRoom(
+        clientId: String,
+        name: String,
+        purpose: String,
+        segments: [ConvWire.SegmentInput],
+        previewToken: String,
+        moderatorMembershipId: String?
+    ) async throws(APIError) -> ConvWire.ConversationSummary? { nil }
+    func report(conversationId: String, clientId: String, postId: String, reason: String) async throws(APIError) {}
+    func action(
+        conversationId: String,
+        clientId: String,
+        action: String,
+        reason: String,
+        targetPostId: String?,
+        correctionText: String?
+    ) async throws(APIError) -> ConvWire.ConversationSummary? { nil }
+    func updateSettings(
+        clientId: String,
+        groupChatEnabled: Bool,
+        noticeDiscussionsEnabled: Bool,
+        reason: String
+    ) async throws(APIError) -> ConvWire.ConversationSettings? { nil }
+    func liveRequest() async -> URLRequest? { nil }
 }
 
 struct LiveConversationsService: ConversationsService {
-    let client: Conversations031.Client
+    let api: API
     let membershipId: String
+
+    private var client: Conversations031.Client { api.conversations }
 
     func list(kind: String) async throws(APIError) -> ConvWire.ConversationListResponse {
         let (client, id) = (client, membershipId)
@@ -57,6 +143,47 @@ struct LiveConversationsService: ConversationsService {
                 path: .init(membershipId: id),
                 query: .init(kind: parsedKind)
             ).ok.body.json
+        }
+    }
+
+    func options() async throws(APIError) -> ConvWire.ConversationOptions? {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.getConversationOptions(path: .init(membershipId: id)).ok.body.json
+        }
+    }
+
+    func previewRoom(segments: [ConvWire.SegmentInput], moderatorMembershipId: String?) async throws(APIError) -> ConvWire.RoomPreviewResponse? {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.previewConversationRoom(
+                path: .init(membershipId: id),
+                body: .json(.init(segments: segments, moderatorMembershipId: moderatorMembershipId))
+            ).ok.body.json
+        }
+    }
+
+    func createRoom(
+        clientId: String,
+        name: String,
+        purpose: String,
+        segments: [ConvWire.SegmentInput],
+        previewToken: String,
+        moderatorMembershipId: String?
+    ) async throws(APIError) -> ConvWire.ConversationSummary? {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.createConversationRoom(
+                path: .init(membershipId: id),
+                body: .json(.init(
+                    clientId: clientId,
+                    name: name,
+                    purpose: purpose,
+                    segments: segments,
+                    moderatorMembershipId: moderatorMembershipId,
+                    previewToken: previewToken
+                ))
+            ).created.body.json
         }
     }
 
@@ -111,8 +238,26 @@ struct LiveConversationsService: ConversationsService {
         active: Bool,
         pollOptionId: String?
     ) async throws(APIError) {
+        _ = try await voteReturning(
+            conversationId: conversationId,
+            postId: postId,
+            clientId: clientId,
+            voteKind: voteKind,
+            active: active,
+            pollOptionId: pollOptionId
+        )
+    }
+
+    func voteReturning(
+        conversationId: String,
+        postId: String,
+        clientId: String,
+        voteKind: String,
+        active: Bool,
+        pollOptionId: String?
+    ) async throws(APIError) -> ConvWire.VoteResponse? {
         let (client, id) = (client, membershipId)
-        _ = try await API.run {
+        return try await API.run {
             guard let kind = ConvWire.VoteRequest.VoteKindPayload(rawValue: voteKind) else {
                 throw APIError.transport(.unrecognized)
             }
@@ -128,6 +273,42 @@ struct LiveConversationsService: ConversationsService {
         }
     }
 
+    func report(conversationId: String, clientId: String, postId: String, reason: String) async throws(APIError) {
+        let (client, id) = (client, membershipId)
+        _ = try await API.run {
+            try await client.reportConversationPost(
+                path: .init(membershipId: id, conversationId: conversationId),
+                body: .json(.init(clientId: clientId, postId: postId, reason: reason))
+            ).created.body.json
+        }
+    }
+
+    func action(
+        conversationId: String,
+        clientId: String,
+        action: String,
+        reason: String,
+        targetPostId: String?,
+        correctionText: String?
+    ) async throws(APIError) -> ConvWire.ConversationSummary? {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            guard let parsed = ConvWire.ConversationActionRequest.ActionPayload(rawValue: action) else {
+                throw APIError.transport(.unrecognized)
+            }
+            return try await client.performConversationAction(
+                path: .init(membershipId: id, conversationId: conversationId),
+                body: .json(.init(
+                    clientId: clientId,
+                    action: parsed,
+                    targetPostId: targetPostId,
+                    correctionText: correctionText,
+                    reason: reason
+                ))
+            ).ok.body.json.conversation
+        }
+    }
+
     func search(query: String) async throws(APIError) -> ConvWire.SearchResponse {
         let (client, id) = (client, membershipId)
         return try await API.run {
@@ -137,6 +318,65 @@ struct LiveConversationsService: ConversationsService {
             ).ok.body.json
         }
     }
+
+    func updateSettings(
+        clientId: String,
+        groupChatEnabled: Bool,
+        noticeDiscussionsEnabled: Bool,
+        reason: String
+    ) async throws(APIError) -> ConvWire.ConversationSettings? {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.updateConversationSettings(
+                path: .init(membershipId: id),
+                body: .json(.init(
+                    clientId: clientId,
+                    groupChatEnabled: groupChatEnabled,
+                    noticeDiscussionsEnabled: noticeDiscussionsEnabled,
+                    reason: reason
+                ))
+            ).ok.body.json
+        }
+    }
+
+    func liveRequest() async -> URLRequest? {
+        await api.conversationsLiveRequest(membershipId: membershipId)
+    }
+}
+
+/// Formats concise relative timestamps using Manbitna's Fluent keys (`الآن`, `منذ 3 د`, `منذ 2 س`).
+func relativeConversationTime(_ date: Date, l10n: L10n, now: Date = Date()) -> String {
+    let seconds = max(0, Int(now.timeIntervalSince(date)))
+    if seconds < 45 {
+        return l10n.t("conversations-time-now")
+    }
+    if seconds < 60 {
+        return l10n.t("conversations-time-secs", "\(seconds)")
+    }
+    let minutes = seconds / 60
+    if minutes < 60 {
+        return l10n.t("conversations-time-mins", "\(minutes)")
+    }
+    let hours = minutes / 60
+    if hours < 24 {
+        return l10n.t("conversations-time-hours", "\(hours)")
+    }
+    let days = hours / 24
+    return l10n.t("conversations-time-days", "\(days)")
+}
+
+/// Returns up to 2 initials from an author or room display label for clean avatars.
+func conversationInitials(from label: String) -> String {
+    let parts = label
+        .split(whereSeparator: { $0.isWhitespace || $0 == "·" || $0 == "-" })
+        .filter { !$0.isEmpty }
+    if parts.count >= 2, let a = parts[0].first, let b = parts[1].first {
+        return "\(a)\(b)"
+    }
+    if let first = parts.first {
+        return String(first.prefix(2))
+    }
+    return "؟"
 }
 
 @MainActor
@@ -149,10 +389,15 @@ final class ConversationsModel {
 
     var filterKind: String = "all"
     var items: [ConvWire.ConversationSummary] = []
+    var settings: ConvWire.ConversationSettings?
+    var options: ConvWire.ConversationOptions?
     var searchHits: [ConvWire.SearchHit] = []
     var activeSummary: ConvWire.ConversationSummary?
     var posts: [ConvWire.ConversationPost] = []
     var cursor: String?
+    var liveEnabled = false
+    var isLiveConnected = false
+    var isLoading = false
     var accessDenied = false
     var lastError: String?
     var pendingSends: [PendingConversationSend] = []
@@ -193,15 +438,88 @@ final class ConversationsModel {
         drafts.removeAll()
     }
 
-    func loadList(kind: String? = nil) async {
+    func loadList(kind: String? = nil, silent: Bool = false) async {
         if let kind { filterKind = kind }
-        lastError = nil
+        if !silent {
+            isLoading = items.isEmpty
+            lastError = nil
+        }
+        defer { isLoading = false }
         do {
             let res = try await service.list(kind: filterKind)
             items = res.items
+            settings = res.settings
+            liveEnabled = res.liveEnabled
             accessDenied = false
+            lastError = nil
         } catch {
-            handleFailure(error)
+            handleFailure(error, silent: silent)
+        }
+    }
+
+    func loadOptions() async {
+        do {
+            options = try await service.options()
+        } catch {
+            // Non-organisers may get 403 or nil; treat as no room creation option.
+        }
+    }
+
+    func previewRoom(segments: [ConvWire.SegmentInput], moderatorMembershipId: String? = nil) async -> ConvWire.RoomPreviewResponse? {
+        lastError = nil
+        do {
+            return try await service.previewRoom(segments: segments, moderatorMembershipId: moderatorMembershipId)
+        } catch {
+            lastError = friendlyMessage(error)
+            return nil
+        }
+    }
+
+    func createRoom(
+        name: String,
+        purpose: String,
+        segments: [ConvWire.SegmentInput],
+        previewToken: String,
+        moderatorMembershipId: String? = nil
+    ) async -> ConvWire.ConversationSummary? {
+        lastError = nil
+        do {
+            let created = try await service.createRoom(
+                clientId: newUuid(),
+                name: name,
+                purpose: purpose,
+                segments: segments,
+                previewToken: previewToken,
+                moderatorMembershipId: moderatorMembershipId
+            )
+            if created != nil {
+                await loadList(silent: true)
+            }
+            return created
+        } catch {
+            lastError = friendlyMessage(error)
+            return nil
+        }
+    }
+
+    func updateSettings(groupChatEnabled: Bool, noticeDiscussionsEnabled: Bool, reason: String) async -> Bool {
+        lastError = nil
+        do {
+            if let updated = try await service.updateSettings(
+                clientId: newUuid(),
+                groupChatEnabled: groupChatEnabled,
+                noticeDiscussionsEnabled: noticeDiscussionsEnabled,
+                reason: reason
+            ) {
+                settings = updated
+                await loadOptions()
+                await loadList(silent: true)
+                return true
+            }
+            return false
+        } catch {
+            lastError = friendlyMessage(error)
+            return false
         }
     }
 
@@ -218,9 +536,12 @@ final class ConversationsModel {
         }
     }
 
-    func sync(conversationId: String, fullReload: Bool = false) async {
-        lastError = nil
-        let useCursor = (fullReload || activeSummary?.id != conversationId) ? nil : cursor
+    func sync(conversationId: String, fullReload: Bool = false, silent: Bool = false) async {
+        if !silent { lastError = nil }
+        let isInitial = activeSummary?.id != conversationId
+        if isInitial && !silent { isLoading = true }
+        defer { isLoading = false }
+        let useCursor = (fullReload || isInitial) ? nil : cursor
         do {
             let res = try await service.changes(conversationId: conversationId, cursor: useCursor)
             if res.resetRequired {
@@ -236,12 +557,57 @@ final class ConversationsModel {
                 cursor = res.nextCursor
             }
             accessDenied = false
+            lastError = nil
             if let last = activeSummary?.lastPostPos, last > 0 {
                 try? await service.updateMe(conversationId: conversationId, lastReadPos: last, muted: nil)
             }
         } catch {
-            handleFailure(error)
+            handleFailure(error, silent: silent)
         }
+    }
+
+    /// Runs the authenticated WebSocket live-refresh loop until the calling SwiftUI `.task` cancels.
+    /// Follows `manbitna.live.v1`: server sends generic `"ready"` / `"refresh"` frames; client never sends frames.
+    func runLiveLoop(conversationId: String?) async {
+        var backoffSeconds: UInt64 = 1
+        while !Task.isCancelled {
+            guard let request = await service.liveRequest() else {
+                isLiveConnected = false
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                continue
+            }
+            let session = URLSession(configuration: .ephemeral)
+            let ws = session.webSocketTask(with: request)
+            ws.resume()
+            do {
+                while !Task.isCancelled {
+                    let message = try await ws.receive()
+                    backoffSeconds = 1
+                    isLiveConnected = true
+                    let text: String?
+                    switch message {
+                    case .string(let s): text = s
+                    case .data(let d): text = String(data: d, encoding: .utf8)
+                    @unknown default: text = nil
+                    }
+                    if let text, text.contains("refresh") {
+                        if let conversationId {
+                            await sync(conversationId: conversationId, fullReload: false, silent: true)
+                        } else {
+                            await loadList(silent: true)
+                        }
+                    }
+                }
+            } catch {
+                isLiveConnected = false
+            }
+            ws.cancel(with: .goingAway, reason: nil)
+            session.invalidateAndCancel()
+            if Task.isCancelled { break }
+            try? await Task.sleep(nanoseconds: backoffSeconds * 1_000_000_000)
+            backoffSeconds = min(backoffSeconds * 2, 15)
+        }
+        isLiveConnected = false
     }
 
     func sendPost(
@@ -249,7 +615,8 @@ final class ConversationsModel {
         visibility: String,
         text: String,
         parentPostId: String? = nil,
-        quotedPostId: String? = nil
+        quotedPostId: String? = nil,
+        pollOptions: [String]? = nil
     ) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -258,7 +625,12 @@ final class ConversationsModel {
             schoolId: schoolId, role: role, conversationId: conversationId, visibility: visibility, targetId: targetId
         )
         let pending = PendingConversationSend(
-            clientId: newUuid(), scope: scope, text: trimmed, parentPostId: parentPostId, quotedPostId: quotedPostId
+            clientId: newUuid(),
+            scope: scope,
+            text: trimmed,
+            parentPostId: parentPostId,
+            quotedPostId: quotedPostId,
+            pollOptions: pollOptions
         )
         pendingSends.append(pending)
         drafts.removeValue(forKey: scope)
@@ -278,22 +650,87 @@ final class ConversationsModel {
     }
 
     func toggleMute(conversationId: String) async {
-        guard let current = activeSummary else { return }
+        guard var current = activeSummary else { return }
         let next = !current.muted
-        try? await service.updateMe(conversationId: conversationId, lastReadPos: nil, muted: next)
-        await sync(conversationId: conversationId, fullReload: true)
+        current.muted = next
+        activeSummary = current
+        do {
+            try await service.updateMe(conversationId: conversationId, lastReadPos: nil, muted: next)
+        } catch {
+            current.muted = !next
+            activeSummary = current
+            lastError = friendlyMessage(error)
+        }
     }
 
+    /// Updates likes, useful votes, and poll choices in place from `VoteResponse` (zero flicker, zero scroll shift).
     func vote(conversationId: String, postId: String, voteKind: String, active: Bool, pollOptionId: String? = nil) async {
-        try? await service.vote(
-            conversationId: conversationId,
-            postId: postId,
-            clientId: newUuid(),
-            voteKind: voteKind,
-            active: active,
-            pollOptionId: pollOptionId
-        )
-        await sync(conversationId: conversationId, fullReload: true)
+        do {
+            if let updated = try await service.voteReturning(
+                conversationId: conversationId,
+                postId: postId,
+                clientId: newUuid(),
+                voteKind: voteKind,
+                active: active,
+                pollOptionId: pollOptionId
+            ) {
+                if let idx = posts.firstIndex(where: { $0.id == updated.postId }) {
+                    var post = posts[idx]
+                    post.likeCount = updated.likeCount
+                    post.liked = updated.liked
+                    post.usefulCount = updated.usefulCount
+                    post.usefulVoted = updated.usefulVoted
+                    if let opts = updated.pollOptions {
+                        post.pollOptions = opts
+                    }
+                    posts[idx] = post
+                }
+            } else {
+                await sync(conversationId: conversationId, fullReload: true)
+            }
+        } catch {
+            handleFailure(error)
+        }
+    }
+
+    func report(conversationId: String, postId: String, reason: String) async -> Bool {
+        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        do {
+            try await service.report(conversationId: conversationId, clientId: newUuid(), postId: postId, reason: trimmed)
+            return true
+        } catch {
+            lastError = friendlyMessage(error)
+            return false
+        }
+    }
+
+    func moderate(
+        conversationId: String,
+        action: String,
+        reason: String,
+        targetPostId: String? = nil,
+        correctionText: String? = nil
+    ) async -> Bool {
+        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        do {
+            if let updatedSummary = try await service.action(
+                conversationId: conversationId,
+                clientId: newUuid(),
+                action: action,
+                reason: trimmed,
+                targetPostId: targetPostId,
+                correctionText: correctionText
+            ) {
+                activeSummary = updatedSummary
+            }
+            await sync(conversationId: conversationId, fullReload: true)
+            return true
+        } catch {
+            lastError = friendlyMessage(error)
+            return false
+        }
     }
 
     private func execute(_ pending: PendingConversationSend) async {
@@ -304,7 +741,7 @@ final class ConversationsModel {
                 text: pending.text,
                 parentPostId: pending.parentPostId,
                 quotedPostId: pending.quotedPostId,
-                pollOptions: nil
+                pollOptions: pending.pollOptions
             )
             pendingSends.removeAll { $0.clientId == pending.clientId }
             posts = merge(posts, [created])
@@ -313,7 +750,7 @@ final class ConversationsModel {
                 handleFailure(error)
             } else if let idx = pendingSends.firstIndex(where: { $0.clientId == pending.clientId }) {
                 pendingSends[idx].failed = true
-                lastError = error.localizedDescription
+                lastError = friendlyMessage(error)
             }
         }
     }
@@ -334,11 +771,23 @@ final class ConversationsModel {
         }
     }
 
-    private func handleFailure(_ error: APIError) {
+    private func friendlyMessage(_ error: APIError) -> String? {
+        switch error {
+        case .problem(let p) where !p.title.isEmpty: return p.title
+        default: return nil
+        }
+    }
+
+    private func handleFailure(_ error: APIError, silent: Bool = false) {
+        if Task.isCancelled { return }
         if isAccessLost(error) {
             accessDenied = true
             clearAllState()
+            lastError = friendlyMessage(error)
+            return
         }
-        lastError = error.localizedDescription
+        if !silent {
+            lastError = friendlyMessage(error)
+        }
     }
 }

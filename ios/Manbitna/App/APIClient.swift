@@ -300,6 +300,21 @@ struct API: Sendable {
         }
     }
 
+    /// Authenticated WebSocket request for 031 school conversations live refresh signals (`manbitna.live.v1`).
+    func conversationsLiveRequest(membershipId: String) async -> URLRequest? {
+        guard let token = await middleware.credentials.bearerToken(),
+              var parts = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
+        else { return nil }
+        parts.scheme = parts.scheme == "https" ? "wss" : "ws"
+        let basePath = parts.path.hasSuffix("/") ? String(parts.path.dropLast()) : parts.path
+        parts.path = "\(basePath)/m/\(membershipId)/conversations/live"
+        guard let url = parts.url else { return nil }
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("manbitna.live.v1", forHTTPHeaderField: "Sec-WebSocket-Protocol")
+        return req
+    }
+
     /// `ManbitnaAPIURL` from Info.plist, set per configuration in `ios/Config/*.xcconfig`. A UI test
     /// may override it with the `MANBITNA_API_URL` launch environment (devserver on another port).
     static var configuredBaseURL: URL {

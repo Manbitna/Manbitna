@@ -467,6 +467,10 @@ pub async fn create_room(
     get_summary(req, receipt.id).await
 }
 
+pub async fn wake_members(req: &Request<'_>, conversation_id: Uuid) -> Result<Vec<Uuid>, Refusal> {
+    eligible_membership_ids(&req.tx, conversation_id, false, None, 1000).await
+}
+
 pub async fn get_summary(req: &Request<'_>, conversation_id: Uuid) -> Result<ConversationSummary, Refusal> {
     let items = list_inner(req, None, true, Some(conversation_id)).await?;
     items.into_iter().next().ok_or(Refusal::Missing)

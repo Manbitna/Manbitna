@@ -398,6 +398,8 @@ async fn create_room(
     auth: Auth,
     headers: HeaderMap,
     Extension(db): Extension<Db>,
+    services: Option<Extension<Services>>,
+    live: Option<Extension<LiveHandle>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let input: CreateRoomBody = read_json(&headers, &body)?;
@@ -410,6 +412,7 @@ async fn create_room(
     if !may(&req.actor, Action::CreateConversationRoom) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
+    let school_id = req.actor.school_id;
     let summary = conversations::rooms::create_room(
         &req,
         CreateRoomInput {
@@ -423,7 +426,14 @@ async fn create_room(
     )
     .await
     .map_err(|e| map_refusal(&auth, e))?;
+    let wake_memberships = conversations::rooms::wake_members(&req, summary.id)
+        .await
+        .unwrap_or_default();
     req.commit().await.map_err(|e| auth.internal(e))?;
+    if let Some(Extension(hub)) = live {
+        let sec = secret(services.as_ref().map(|s| &s.0));
+        hub.wake_members(&sec, school_id, &wake_memberships).await;
+    }
     Ok(reply(StatusCode::CREATED, &summary_json(&summary)))
 }
 
