@@ -82,6 +82,8 @@ struct ScanPage {
     recent_href: String,
     /// Why the camera cannot start (class scanner outside its window); empty when it can.
     blocked: String,
+    /// The late context of a scan after the class ended (028 FR-027); empty inside the window.
+    late: String,
     manual_href: String,
     manual_label: String,
     recent: RecentView,
@@ -207,6 +209,7 @@ async fn entrance_page(auth: Auth, Extension(db): Extension<Db>, State(config): 
         post_href: root.clone(),
         recent_href: format!("{root}/recent"),
         blocked: String::new(),
+        late: String::new(),
         manual_href: String::new(),
         manual_label: String::new(),
         recent,
@@ -332,6 +335,17 @@ fn result_fragment(
 // ---------------------------------------------------------------------------------------------
 // The class scanner
 
+/// What a scan after the class ended means (028 FR-027): said before capture, and past the leeway that no
+/// arrival alert goes out. Empty inside the window. Delivery is never promised.
+pub(crate) fn late_note(tr: &Translator, fmt: &SchoolFormat, alert_until: chrono::DateTime<chrono::Utc>, now: chrono::DateTime<chrono::Utc>) -> String {
+    let closes_at = alert_until - domain::attendance::check_in::ARRIVAL_ALERT_LEEWAY;
+    if now < closes_at {
+        return String::new();
+    }
+    let key = if now > alert_until { "scan-late-no-alert" } else { "scan-late" };
+    tr.t_args(key, &Args::new().str("time", fmt.time(closes_at)))
+}
+
 async fn session_page(
     auth: Auth,
     State(config): State<Config>,
@@ -363,6 +377,7 @@ async fn session_page(
     } else {
         tr.t_args("scan-class-closed", &when(scan.closes_at))
     };
+    let late = if blocked.is_empty() { late_note(&tr, &fmt, scan.arrival_alert_until, now) } else { String::new() };
     let root = school_path(&actor.school.slug, format_args!("/{}/sessions/{session_id}/scan", actor.role.as_str()));
     let room = scan.place.room.clone().filter(|r| !r.is_empty());
     let page = ScanPage {
@@ -377,6 +392,7 @@ async fn session_page(
         manual_href: if blocked.is_empty() { String::new() } else { register },
         manual_label: tr.t("scan-manual-fallback"),
         blocked,
+        late,
         recent,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))

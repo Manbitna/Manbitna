@@ -391,12 +391,7 @@ struct MbSelect: View {
 
     /// Options matching `search` in their label or detail, ignoring case and diacritics.
     nonisolated static func filter(_ options: [MbOption], search: String) -> [MbOption] {
-        let needle = search.trimmingCharacters(in: .whitespaces)
-        guard !needle.isEmpty else { return options }
-        func matches(_ text: String?) -> Bool {
-            text?.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        }
-        return options.filter { matches($0.label) || matches($0.detail) }
+        return options.filter { ArabicSearch.matches($0.label, search) || ArabicSearch.matches($0.detail ?? "", search) }
     }
 
     private var hasError: Bool { !(error ?? "").isEmpty }

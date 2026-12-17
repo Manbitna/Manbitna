@@ -65,8 +65,7 @@ struct MoreView: View {
     }
 
     private func matches(_ name: String) -> Bool {
-        let wanted = query.trimmingCharacters(in: .whitespaces)
-        return wanted.isEmpty || name.localizedStandardContains(wanted)
+        ArabicSearch.matches(name, query)
     }
 
     private func row(_ title: String, detail: String? = nil, icon: String, last: Bool, action: @escaping () -> Void) -> some View {

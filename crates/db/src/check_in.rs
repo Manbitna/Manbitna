@@ -1,7 +1,7 @@
 //! Attendance card scans (020 FR-001–FR-014).
 
 use chrono::{DateTime, Utc};
-use domain::{Permission, Role, attendance::check_in::Outcome, events::Event};
+use domain::{Permission, Role, attendance::check_in::{Outcome, ScopedScan}, events::Event};
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
@@ -134,10 +134,19 @@ async fn record(req: &Request<'_>, s: &Scan<'_>, kind: Kind) -> Result<Receipt, 
     }
 
     let status = registers::check_session_openable(&ctx);
+    // In one register a late scan is still taken while the actor may mark by hand (028 R2); a confirmed
+    // entrance choice keeps the window, so an ended class is never matched from the entrance.
+    let alert = match kind {
+        Kind::Session => match ctx.scoped_scan(req.actor.role.is_office(), s.now) {
+            ScopedScan::Accepted { alert } => Some(alert),
+            ScopedScan::Refused => None,
+        },
+        Kind::Entrance { .. } => ctx.card_scan_open(s.now).then_some(true),
+    };
     let mut register_id = ctx.register_id;
     let outcome = if !s.available || !ctx.self_check_in {
         Outcome::Disabled
-    } else if status.is_err() || !ctx.card_scan_open(s.now) {
+    } else if status.is_err() || alert.is_none() {
         Outcome::Closed
     } else if s.student.is_none() {
         Outcome::Invalid
@@ -191,7 +200,7 @@ async fn record(req: &Request<'_>, s: &Scan<'_>, kind: Kind) -> Result<Receipt, 
     }
 
     let mut event = None;
-    if outcome == Outcome::Accepted && row.try_get::<_, bool>(6)?
+    if outcome == Outcome::Accepted && alert == Some(true) && row.try_get::<_, bool>(6)?
         && let (Some(register), Some(student)) = (register_id, student)
     {
         let arrival = Event::attendance_arrived(register, student);
@@ -632,7 +641,8 @@ async fn register_readable(
 pub struct SessionScan {
     pub place: Place,
     pub session_date: chrono::NaiveDate,
-    /// Whether a scan is accepted now (020 FR-005 window, the school's switch, not submitted or cancelled).
+    /// Whether a scan is accepted now: the 020 FR-005 window, or after it while the caller may still mark by
+    /// hand (028 R2); the school's switch on, not submitted or cancelled.
     pub open: bool,
     /// When the scan window opens (the lead minutes before the start).
     pub opens_at: DateTime<Utc>,
@@ -640,6 +650,8 @@ pub struct SessionScan {
     pub submitted: bool,
     /// When the scan window ends (the later of the end and the cutoff in a daily register).
     pub closes_at: DateTime<Utc>,
+    /// After this instant a scan here no longer sends the arrival alert (028 FR-027).
+    pub arrival_alert_until: DateTime<Utc>,
 }
 
 /// The register a caller may scan into, or `None` when they may not: the office, or the teacher of record
@@ -668,11 +680,12 @@ pub async fn session_scan(req: &Request<'_>, session_id: Uuid, now: DateTime<Utc
             ends_at: ctx.ends_at,
         },
         session_date: ctx.session.session_date,
-        open: ctx.card_scan_open(now),
+        open: matches!(ctx.scoped_scan(req.actor.role.is_office(), now), ScopedScan::Accepted { .. }),
+        arrival_alert_until: ctx.arrival_alert_until(),
         opens_at: ctx.starts_at - chrono::Duration::minutes(i64::from(ctx.check_in_lead_minutes)),
         cancelled: ctx.session.status == "cancelled",
         submitted: ctx.register_status == Some(domain::attendance::RegisterStatus::Submitted),
-        closes_at: if day { ctx.due_at.max(ctx.ends_at) } else { ctx.ends_at },
+        closes_at: domain::attendance::check_in::scan_closes_at(day, ctx.ends_at, ctx.due_at),
     }))
 }
 

@@ -1,5 +1,6 @@
 package com.manbitna.app.home
 
+import com.manbitna.app.ui.foldArabic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

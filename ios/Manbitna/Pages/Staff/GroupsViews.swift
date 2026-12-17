@@ -8,12 +8,20 @@ struct GroupsListView: View {
     let onOpen: (String) -> Void
 
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
 
     init(model: GroupsModel, teacherMode: Bool, monthNames: String?, onOpen: @escaping (String) -> Void) {
         _model = State(initialValue: model)
         self.teacherMode = teacherMode
         self.monthNames = monthNames
         self.onOpen = onOpen
+    }
+
+    @State private var query = ""
+
+    /// Group and teacher names are matched the Arabic-tolerant way (FR-028).
+    private var shown: [Sched.Group] {
+        model.groups.filter { ArabicSearch.matches("\($0.label) \($0.programmeName)", query) }
     }
 
     var body: some View {
@@ -28,16 +36,38 @@ struct GroupsListView: View {
                         MbSkeleton(rows: 4).padding(.horizontal, Tokens.Space.s4)
                     }
                 } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(model.groups) { group in
-                            MbListRow(
-                                primary: group.label, secondary: "\(group.programmeName) · \(group.periodLabel)",
-                                onTap: { onOpen(group.id) },
-                                trailing: { MbStatusChip(kind: .neutral, label: countLabel(group, format)) }
+                    VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                        Text(verbatim: format.t("groups-totals", format.number(model.groups.count), format.number(model.groups.reduce(0) { $0 + $1.studentCount })))
+                            .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                        MbSearchField(
+                            label: l10n.t("groups-search-or-teacher"), query: $query, clearLabel: l10n.t("action-close"),
+                            showsLabel: false
+                        )
+                        if shown.isEmpty {
+                            MbEmptyState(
+                                text: l10n.t("more-no-results"), icon: "search",
+                                actionLabel: l10n.t("more-clear-search"), onAction: { query = "" }
                             )
+                        } else {
+                            MbListCard {
+                                ForEach(shown) { group in
+                                    MbListRow(
+                                        primary: group.label, secondary: "\(group.programmeName) · \(group.periodLabel)",
+                                        showDivider: group.id != shown.last?.id, onTap: { onOpen(group.id) },
+                                        leading: { MbIconTile(icon: "users") },
+                                        trailing: {
+                                            HStack(spacing: Tokens.Space.s2) {
+                                                MbStatusChip(kind: .neutral, label: countLabel(group, format), showsIcon: false)
+                                                MbChevron()
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            .accessibilityLabel(l10n.t("groups-list-label"))
                         }
                     }
-                    .accessibilityLabel(l10n.t("groups-list-label"))
+                    .padding(.horizontal, Tokens.Space.s4)
                 }
             }
             .task { await model.loadGroups() }
@@ -60,16 +90,20 @@ struct GroupDetailView: View {
     let teacherMode: Bool
     let monthNames: String?
     let onOpenStudent: (String) -> Void
+    var zone: TimeZone = .current
     var onOpenWeek: (() -> Void)?
+    var onOpenLesson: ((SchoolRoute) -> Void)?
 
     @State private var onDate: LocalDate?
     @State private var overrideReason = ""
     @Environment(\.l10n) private var l10n
 
     init(
-        model: GroupsModel, groupId: String, teacherMode: Bool, monthNames: String?,
-        onOpenWeek: (() -> Void)? = nil, onOpenStudent: @escaping (String) -> Void
+        model: GroupsModel, groupId: String, teacherMode: Bool, monthNames: String?, zone: TimeZone = .current,
+        onOpenWeek: (() -> Void)? = nil, onOpenLesson: ((SchoolRoute) -> Void)? = nil, onOpenStudent: @escaping (String) -> Void
     ) {
+        self.zone = zone
+        self.onOpenLesson = onOpenLesson
         _model = State(initialValue: model)
         self.groupId = groupId
         self.teacherMode = teacherMode
@@ -99,6 +133,13 @@ struct GroupDetailView: View {
                 } else if model.failure == nil {
                     MbSkeleton(rows: 3)
                 }
+                if let onOpenLesson, !model.lessons.isEmpty {
+                    MbSectionHeader(text: l10n.t("group-next-lessons")).padding(.horizontal, -Tokens.Space.s4)
+                    LessonBlocks(
+                        lessons: model.lessons.prefix(8).map { var lesson = $0; lesson.notes = [format.date($0.date)]; return lesson },
+                        tag: { _ in nil }
+                    ) { onOpenLesson($0.route) }
+                }
                 rosterSection(format)
                 if !teacherMode { officeSections(format) }
             }
@@ -117,6 +158,9 @@ struct GroupDetailView: View {
     private func load() async {
         await model.loadGroup(id: groupId, on: onDate.map { SchedDates.iso($0) }, office: !teacherMode)
         if !teacherMode, model.failure == nil { await model.loadGroups() }
+        let today = schoolClock(zone).date
+        let end = SchedDates.addingDays(14, to: today) ?? today
+        await model.loadLessons(groupId: groupId, from: today, to: end)
     }
 
     // MARK: Roster

@@ -218,7 +218,9 @@ async fn a_teacher_sees_only_the_sessions_they_teach_through_the_teacher_of_reco
     let colleague = session_id(&site.db, keys["second_sun"], from).await;
     assert_eq!(site.api(Method::GET, &api(m, &format!("/sessions/{colleague}")), &token, None).await.status, StatusCode::FORBIDDEN);
     let own = session_id(&site.db, keys["first_sun"], from).await;
-    assert_eq!(site.api(Method::GET, &api(m, &format!("/sessions/{own}")), &token, None).await.status, StatusCode::OK);
+    let own_read = site.api(Method::GET, &api(m, &format!("/sessions/{own}")), &token, None).await;
+    assert_eq!(own_read.status, StatusCode::OK);
+    assert!(own_read.json().get("marked").is_none(), "register progress is only on the office's today (028 R7)");
     // The home shows the next session: the section holds items.
     let home = site.api(Method::GET, &api(m, "/home"), &token, None).await.json();
     let section = home["sections"].as_array().unwrap().iter().find(|s| s["id"] == "next_session").unwrap().clone();
@@ -420,6 +422,12 @@ async fn the_office_today_lists_the_groups_in_time_order_and_the_sessions_that_n
     assert_eq!(body["groups"].as_array().unwrap().len(), 3, "{body}");
     assert!(body["needs_teacher"].as_array().unwrap().is_empty());
     assert_eq!(body["counts"], json!({ "scheduled": 3, "changed": 0, "cancelled": 0 }));
+    // Register progress per class for the office (028 R7): nothing marked yet, the enrolled roster as total.
+    for g in body["groups"].as_array().unwrap() {
+        let s = &g["sessions"][0];
+        assert_eq!(s["marked"], 0, "{s}");
+        assert!(s["total"].as_i64().is_some_and(|t| t > 0), "{s}");
+    }
 
     // A session with no teacher of record is `unassigned`.
     let third = session_id(&site.db, keys["third_sun"], day).await;

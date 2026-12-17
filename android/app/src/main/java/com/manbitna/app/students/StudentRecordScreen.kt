@@ -143,25 +143,11 @@ fun StudentRecordScreen(
                 }
             }
 
-            if (current.permissions.canEdit) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s1),
-                    horizontalArrangement = Arrangement.spacedBy(space.s2),
-                ) {
-                    statusVm.allowedTargets(current.status).forEach { target ->
-                        val label = when {
-                            current.status == StudentStatus.Applicant && target == StudentStatus.Enrolled -> R.string.status_activate
-                            current.status == StudentStatus.Applicant && target == StudentStatus.Withdrawn -> R.string.status_decline
-                            target == StudentStatus.Withdrawn -> R.string.status_withdraw
-                            target == StudentStatus.Graduated -> R.string.status_graduate
-                            else -> R.string.status_reenrol
-                        }
-                        MbButton(
-                            text = stringResource(label),
-                            variant = if (target == StudentStatus.Withdrawn) MbButtonVariant.Danger else MbButtonVariant.Secondary,
-                            onClick = { statusTarget = target },
-                        )
-                    }
+            // Attendance and timetable come first: what the office opens a pupil for (028 M08).
+            if (onOpenAttendance != null || onOpenTimetable != null) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s1), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                    onOpenAttendance?.let { MbButton(stringResource(R.string.pupil_attendance_title), it, Modifier.weight(1f)) }
+                    onOpenTimetable?.let { MbButton(stringResource(R.string.subject_timetable_action), it, Modifier.weight(1f), variant = MbButtonVariant.Secondary) }
                 }
             }
 
@@ -171,7 +157,7 @@ fun StudentRecordScreen(
                     MbTabItem("guardians", stringResource(R.string.students_tab_guardians)),
                     MbTabItem("groups", stringResource(R.string.students_tab_groups)),
                     MbTabItem("history", stringResource(R.string.students_tab_history)),
-                ),
+                ) + if (current.permissions.canEdit) listOf(MbTabItem("manage", stringResource(R.string.students_tab_manage))) else emptyList(),
                 selectedId = selectedTab,
                 onSelect = { selectedTab = it },
             )
@@ -182,12 +168,6 @@ fun StudentRecordScreen(
                 when (selectedTab) {
                     "overview" -> {
                         OverviewTab(current)
-                        onOpenAttendance?.let {
-                            MbButton(stringResource(R.string.pupil_attendance_title), it, modifier = Modifier.padding(space.s4))
-                        }
-                        onOpenTimetable?.let {
-                            MbButton(stringResource(R.string.subject_timetable_action), it, modifier = Modifier.padding(horizontal = space.s4))
-                        }
                     }
                     "guardians" -> GuardiansTab(
                         detail = current,
@@ -205,6 +185,30 @@ fun StudentRecordScreen(
                     )
                     "groups" -> GroupsTab(detail = current, onTransfer = onTransferGroup)
                     "history" -> HistoryTab(api = api, membershipId = membershipId, studentId = current.studentId)
+                    // Graduation and withdrawal confirm by name in the status sheet (002).
+                    "manage" -> Column(Modifier.padding(vertical = space.s2)) {
+            run {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s1),
+                            horizontalArrangement = Arrangement.spacedBy(space.s2),
+                        ) {
+                            statusVm.allowedTargets(current.status).forEach { target ->
+                                val label = when {
+                                    current.status == StudentStatus.Applicant && target == StudentStatus.Enrolled -> R.string.status_activate
+                                    current.status == StudentStatus.Applicant && target == StudentStatus.Withdrawn -> R.string.status_decline
+                                    target == StudentStatus.Withdrawn -> R.string.status_withdraw
+                                    target == StudentStatus.Graduated -> R.string.status_graduate
+                                    else -> R.string.status_reenrol
+                                }
+                                MbButton(
+                                    text = stringResource(label),
+                                    variant = if (target == StudentStatus.Withdrawn) MbButtonVariant.Danger else MbButtonVariant.Secondary,
+                                    onClick = { statusTarget = target },
+                                )
+                            }
+                        }
+                    }
+                    }
                 }
             }
         }

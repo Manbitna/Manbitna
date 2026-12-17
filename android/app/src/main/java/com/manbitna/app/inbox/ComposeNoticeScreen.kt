@@ -1,5 +1,20 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.components.MbSegmented
+import com.manbitna.app.ui.components.MbSearchField
+import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbListCard
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbBottomSheet
+import com.manbitna.app.ui.foldedContains
+import com.manbitna.app.ui.LocalMbDigits
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,44 +39,11 @@ import java.time.LocalDate
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun DraftsScreen(
-    membership: InboxApi.Membership,
-    onOpen: (String?) -> Unit,
-    modifier: Modifier,
-    back: () -> Unit,
-) {
-    val actions = rememberInboxActions()
-    var nextCursor by remember { mutableStateOf<String?>(null) }
-    var additional by remember { mutableStateOf<List<Draft>>(emptyList()) }
-    InboxPage(R.string.inbox_drafts, modifier, back) {
-        InboxButton(R.string.inbox_new_draft) { onOpen(null) }
-        InboxLoad(actions, { membership.drafts().also { nextCursor = it.nextCursor } }) { firstPage, _ ->
-            val drafts = (firstPage.items + additional).distinctBy { it.id }
-            if (drafts.isEmpty()) InboxText(stringResource(R.string.inbox_no_drafts))
-            drafts.forEach { draft ->
-                val label = draft.content.body.ifBlank { stringResource(R.string.inbox_empty_draft) }
-                MbListRow(label, onClick = { onOpen(draft.id) })
-            }
-            nextCursor?.let { cursor ->
-                InboxButton(R.string.inbox_more, !actions.busy) {
-                    actions.run {
-                        val page = membership.drafts(cursor)
-                        additional = additional + page.items
-                        nextCursor = page.nextCursor
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun ComposeNoticeScreen(
     membership: InboxApi.Membership,
     recovery: DraftRecovery,
     routeId: String?,
     office: Boolean,
-    modifier: Modifier,
     back: () -> Unit,
     onPublished: (String) -> Unit,
 ) {
@@ -129,113 +111,234 @@ internal fun ComposeNoticeScreen(
         }
     }
     BackHandler(onBack = close)
-    InboxPage(R.string.inbox_compose, modifier, close) {
-        InboxFeedback(actions, if (edit == null) loadExisting else null)
-        val value = edit ?: return@InboxPage
-        val input = value.content
-        val onEdit: (DraftContent) -> Unit = {
-            saved = false
-            update(value.copy(content = it, dirty = true, preview = null))
-        }
-        val canEdit = !actions.busy && value.publishKey == null
-        MbTextArea(input.body, { onEdit(input.copy(body = it)) }, stringResource(R.string.inbox_body),
-            maxChars = 4000, enabled = canEdit)
-        InboxHeading(R.string.inbox_audience)
-        if (office) {
-            for (mode in Selection.Mode.entries) {
-                val label = when (mode) {
-                    Selection.Mode.GROUPS -> R.string.inbox_groups
-                    Selection.Mode.ALL_STAFF -> R.string.inbox_all_staff
-                    Selection.Mode.TEACHERS_ONLY -> R.string.inbox_teachers_only
-                    Selection.Mode.SELECTED_STAFF -> R.string.inbox_selected_staff
-                    Selection.Mode.ALL_GUARDIANS -> R.string.inbox_all_guardians
-                }
-                MbListRow(stringResource(label), selected = mode == input.selection.mode, enabled = canEdit,
-                    onClick = { onEdit(input.copy(selection = Selection(mode))) })
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val groups = rememberOptionList(membership, "groups") { o -> o.groups.map { it.id to it.label } }
+    val staff = rememberOptionList(membership, "staff") { o -> o.staff.map { it.membershipId to it.label } }
+    MbBottomSheet(onDismiss = close, title = stringResource(if (picking) R.string.inbox_audience else R.string.inbox_new_notice)) {
+        Column(Modifier.padding(LocalMbSpacing.current.s4), verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s3)) {
+            InboxFeedback(actions, if (edit == null) loadExisting else null)
+            val value = edit ?: return@Column
+            val input = value.content
+            val canEdit = !actions.busy && value.publishKey == null
+            val onEdit: (DraftContent) -> Unit = {
+                saved = false
+                update(value.copy(content = it, dirty = true, preview = null))
             }
-        }
-        if (input.selection.mode == Selection.Mode.GROUPS) {
-            InboxHeading(R.string.inbox_group_recipients)
-            val choices = mapOf(
-                Selection.GroupRecipients.GUARDIANS to R.string.inbox_guardians,
-                Selection.GroupRecipients.STUDENTS to R.string.inbox_students,
-                Selection.GroupRecipients.BOTH to R.string.inbox_both,
-            )
-            for ((type, label) in choices) {
-                MbListRow(stringResource(label), selected = input.selection.groupRecipients == type,
-                    enabled = canEdit, onClick = { onEdit(input.copy(selection = input.selection.copy(groupRecipients = type))) })
+            val preview = value.preview
+            when {
+                picking -> RecipientPicker(
+                    initial = input.selection, office = office, groups = groups, staff = staff,
+                    onConfirm = { picking = false; onEdit(input.copy(selection = it)) },
+                    onCancel = { picking = false },
+                )
+                preview != null -> NoticeReview(
+                    preview, input.body, input.selection, !actions.busy && !actions.canRetry,
+                    onEdit = { update(value.copy(preview = null)) },
+                    onPublish = {
+                        val pending = value.copy(publishKey = value.publishKey ?: inboxCommandKey())
+                        actions.run {
+                            update(pending)
+                            try {
+                                val published = membership.publish(
+                                    requireNotNull(pending.id), Publish(preview.draftRevision, preview.audienceDigest),
+                                    requireNotNull(pending.publishKey),
+                                )
+                                recovery.clear(routeId)
+                                recovery.clear(pending.id)
+                                if (recovery.load(null)?.id == pending.id) recovery.clear(null)
+                                onPublished(published.id)
+                            } catch (failure: ProblemException) {
+                                if (failure.problem.status in 400..499) update(pending.copy(preview = null, publishKey = null))
+                                throw failure
+                            }
+                        }
+                    },
+                )
+                else -> NoticeForm(
+                    input, canEdit, invalidPin, saved, value.dirty,
+                    onChange = onEdit, onPick = { picking = true },
+                    onSave = { persist(false) }, onReview = { persist(true) },
+                )
             }
-            InboxOptions(membership, "groups") { options ->
-                options.groups.forEach { group ->
-                    val selected = input.selection.groupIds.orEmpty()
-                    MbCheckbox(group.id in selected, { checked ->
-                        val ids = if (checked) selected + group.id else selected - group.id
-                        onEdit(input.copy(selection = input.selection.copy(groupIds = ids)))
-                    }, group.label, enabled = canEdit)
-                }
-            }
-        }
-        if (input.selection.mode == Selection.Mode.SELECTED_STAFF) {
-            InboxOptions(membership, "staff") { options ->
-                options.staff.forEach { staff ->
-                    val selected = input.selection.staffMembershipIds.orEmpty()
-                    MbCheckbox(staff.membershipId in selected, { checked ->
-                        val ids = if (checked) selected + staff.membershipId else selected - staff.membershipId
-                        onEdit(input.copy(selection = input.selection.copy(staffMembershipIds = ids)))
-                    }, staff.label, enabled = canEdit)
-                }
-            }
-        }
-        InboxHeading(R.string.inbox_display_options)
-        MbCheckbox(input.flags.important, { onEdit(input.copy(flags = input.flags.copy(important = it))) },
-            stringResource(R.string.inbox_important), enabled = canEdit)
-        MbCheckbox(input.flags.requestAcknowledgement, {
-            onEdit(input.copy(flags = input.flags.copy(requestAcknowledgement = it)))
-        }, stringResource(R.string.inbox_request_ack), enabled = canEdit)
-        MbTextField(
-            pin.orEmpty(), { onEdit(input.copy(flags = input.flags.copy(pinUntil = normaliseDigits(it).ifBlank { null }))) },
-            stringResource(R.string.inbox_pin_until), kind = MbFieldKind.Ltr,
-            help = stringResource(R.string.inbox_pin_format),
-            error = if (invalidPin) stringResource(R.string.problem_validation_failed) else null,
-            enabled = canEdit,
-        )
-        if (saved) InboxText(stringResource(R.string.inbox_saved))
-        else if (value.dirty) InboxText(stringResource(R.string.inbox_pending))
-        InboxButton(R.string.inbox_save, canEdit && !invalidPin) { persist(false) }
-        InboxButton(R.string.inbox_preview, canEdit && !invalidPin && input.body.isNotBlank()) { persist(true) }
-        value.preview?.let { preview ->
-            InboxHeading(R.string.inbox_preview)
-            InboxText(preview.schoolName)
-            preview.classLabels.forEach { InboxText(it) }
-            InboxText(stringResource(R.string.inbox_preview_count, preview.recipientCount))
-            InboxButton(R.string.inbox_publish, !actions.busy && !actions.canRetry) {
-                val pending = value.copy(publishKey = value.publishKey ?: inboxCommandKey())
-                actions.run {
-                    update(pending)
-                    try {
-                        val published = membership.publish(
-                            requireNotNull(pending.id), Publish(preview.draftRevision, preview.audienceDigest),
-                            requireNotNull(pending.publishKey),
-                        )
-                        recovery.clear(routeId)
-                        recovery.clear(pending.id)
-                        if (recovery.load(null)?.id == pending.id) recovery.clear(null)
-                        onPublished(published.id)
-                    } catch (failure: ProblemException) {
-                        if (failure.problem.status in 400..499) update(pending.copy(preview = null, publishKey = null))
-                        throw failure
+            if ((actions.error as? ProblemException)?.problem?.status == 409 && value.id != null) {
+                InboxButton(R.string.inbox_reload_draft, !actions.busy) {
+                    actions.run {
+                        val current = membership.draft(value.id)
+                        update(DraftEdit(value.content, current.id, current.revision, dirty = true))
                     }
                 }
             }
         }
-        if ((actions.error as? ProblemException)?.problem?.status == 409 && value.id != null) {
-            InboxButton(R.string.inbox_reload_draft, !actions.busy) {
-                actions.run {
-                    val current = membership.draft(value.id)
-                    update(DraftEdit(value.content, current.id, current.revision, dirty = true))
-                }
+    }
+}
+
+/** Every page of one options list as (id, label), loaded once. */
+@Composable
+private fun rememberOptionList(
+    membership: InboxApi.Membership,
+    kind: String,
+    pick: (Options) -> List<Pair<String, String>>,
+): List<Pair<String, String>> {
+    var items by remember(kind) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(kind) {
+        var cursor: String? = null
+        val all = mutableListOf<Pair<String, String>>()
+        do {
+            val page = runCatching { membership.options(kind, cursor) }.getOrNull() ?: break
+            all += pick(page)
+            cursor = page.nextCursor
+        } while (cursor != null)
+        items = all.distinctBy { it.first }
+    }
+    return items
+}
+
+private fun modeLabel(mode: Selection.Mode): Int = when (mode) {
+    Selection.Mode.GROUPS -> R.string.inbox_groups
+    Selection.Mode.ALL_STAFF -> R.string.inbox_all_staff
+    Selection.Mode.TEACHERS_ONLY -> R.string.inbox_teachers_only
+    Selection.Mode.SELECTED_STAFF -> R.string.inbox_selected_staff
+    Selection.Mode.ALL_GUARDIANS -> R.string.inbox_all_guardians
+}
+
+/** A changed category starts empty: ticks never carry over to another category. */
+internal fun Selection.withMode(next: Selection.Mode): Selection = if (next == mode) this else Selection(next)
+
+/** Nothing counts as chosen until a group or person is ticked: there is no default audience. */
+internal fun Selection.isChosen(): Boolean = when (mode) {
+    Selection.Mode.GROUPS -> !groupIds.isNullOrEmpty() && groupRecipients != null
+    Selection.Mode.SELECTED_STAFF -> !staffMembershipIds.isNullOrEmpty()
+    else -> true
+}
+
+/** M07: recipients row, text, options, then review or save. */
+@Composable
+internal fun NoticeForm(
+    input: DraftContent,
+    canEdit: Boolean,
+    invalidPin: Boolean,
+    saved: Boolean,
+    dirty: Boolean,
+    onChange: (DraftContent) -> Unit,
+    onPick: () -> Unit,
+    onSave: () -> Unit,
+    onReview: () -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    val selection = input.selection
+    val summary = if (!selection.isChosen()) stringResource(R.string.inbox_choose_recipients) else buildString {
+        append(stringResource(modeLabel(selection.mode)))
+        val n = when (selection.mode) {
+            Selection.Mode.GROUPS -> selection.groupIds?.size
+            Selection.Mode.SELECTED_STAFF -> selection.staffMembershipIds?.size
+            else -> null
+        }
+        if (n != null) append(" · ").append(LocalMbDigits.current.format(n.toString()))
+    }
+    MbListCard {
+        MbListRow(
+            stringResource(R.string.inbox_audience), secondary = summary, chevron = true, showDivider = false,
+            enabled = canEdit, onClick = onPick,
+        )
+    }
+    MbTextArea(input.body, { onChange(input.copy(body = it)) }, stringResource(R.string.inbox_body), maxChars = 4000, enabled = canEdit)
+    val flags = input.flags
+    MbCheckbox(flags.important, { onChange(input.copy(flags = flags.copy(important = it))) }, stringResource(R.string.inbox_important), enabled = canEdit)
+    MbCheckbox(flags.requestAcknowledgement, { onChange(input.copy(flags = flags.copy(requestAcknowledgement = it))) },
+        stringResource(R.string.inbox_request_ack), enabled = canEdit)
+    MbTextField(
+        flags.pinUntil.orEmpty(), { onChange(input.copy(flags = flags.copy(pinUntil = normaliseDigits(it).ifBlank { null }))) },
+        stringResource(R.string.inbox_pin_until), kind = MbFieldKind.Ltr, help = stringResource(R.string.inbox_pin_format),
+        error = if (invalidPin) stringResource(R.string.problem_validation_failed) else null, enabled = canEdit,
+    )
+    if (saved) InboxText(stringResource(R.string.inbox_saved)) else if (dirty) InboxText(stringResource(R.string.inbox_pending))
+    Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+        MbButton(stringResource(R.string.inbox_review_action), onReview, Modifier.fillMaxWidth(),
+            enabled = canEdit && !invalidPin && input.body.isNotBlank() && selection.isChosen())
+        MbButton(stringResource(R.string.inbox_save), onSave, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary,
+            enabled = canEdit && !invalidPin)
+    }
+}
+
+/** M07 picker: five choices, group recipient types, a search that keeps what is ticked, then confirm or cancel. */
+@Composable
+internal fun RecipientPicker(
+    initial: Selection,
+    office: Boolean,
+    groups: List<Pair<String, String>>,
+    staff: List<Pair<String, String>>,
+    onConfirm: (Selection) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    var pending by remember { mutableStateOf(initial) }
+    var query by remember { mutableStateOf("") }
+    if (office) {
+        MbListCard {
+            val modes = Selection.Mode.entries
+            modes.forEachIndexed { i, mode ->
+                MbListRow(
+                    stringResource(modeLabel(mode)), selected = pending.mode == mode, showDivider = i < modes.lastIndex,
+                    // A changed category starts empty: ticks never carry over to another category.
+                    onClick = { pending = pending.withMode(mode); query = "" },
+                )
             }
         }
+    }
+    if (pending.mode == Selection.Mode.GROUPS) {
+        MbSegmented(
+            options = listOf(
+                MbOption("guardians", stringResource(R.string.inbox_guardians)),
+                MbOption("students", stringResource(R.string.inbox_students)),
+                MbOption("both", stringResource(R.string.inbox_both)),
+            ),
+            selectedId = pending.groupRecipients?.value.orEmpty(),
+            onSelect = { id -> pending = pending.copy(groupRecipients = Selection.GroupRecipients.entries.first { it.value == id }) },
+        )
+    }
+    val listed = when (pending.mode) {
+        Selection.Mode.GROUPS -> groups
+        Selection.Mode.SELECTED_STAFF -> staff
+        else -> null
+    }
+    if (listed != null) {
+        MbSearchField(query, { query = it }, stringResource(R.string.inbox_search_recipients), showsLabel = false)
+        val ticked = if (pending.mode == Selection.Mode.GROUPS) pending.groupIds.orEmpty() else pending.staffMembershipIds.orEmpty()
+        listed.filter { foldedContains(it.second, query) }.forEach { (id, label) ->
+            MbCheckbox(id in ticked, { on ->
+                val ids = if (on) ticked + id else ticked - id
+                pending = if (pending.mode == Selection.Mode.GROUPS) pending.copy(groupIds = ids) else pending.copy(staffMembershipIds = ids)
+            }, label)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+        MbButton(stringResource(R.string.inbox_confirm_selection), { onConfirm(pending) }, Modifier.fillMaxWidth(), enabled = pending.isChosen())
+        MbButton(stringResource(R.string.action_cancel), onCancel, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+    }
+}
+
+/** M07 review: school, labels, unique recipient count, text; confirm sends with the audience digest. */
+@Composable
+internal fun NoticeReview(
+    preview: Preview,
+    body: String,
+    audience: Selection,
+    canPublish: Boolean,
+    onEdit: () -> Unit,
+    onPublish: () -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    MbListCard {
+        MbListRow(preview.schoolName, secondary = listOf(stringResource(modeLabel(audience.mode))) .plus(preview.classLabels).joinToString(" · "), showDivider = true)
+        MbListRow(
+            stringResource(R.string.inbox_preview_count, preview.recipientCount).let { LocalMbDigits.current.format(it) },
+            showDivider = false,
+        )
+    }
+    InboxText(body)
+    Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+        MbButton(stringResource(R.string.inbox_publish), onPublish, Modifier.fillMaxWidth(), enabled = canPublish)
+        MbButton(stringResource(R.string.inbox_edit_notice), onEdit, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
     }
 }
 

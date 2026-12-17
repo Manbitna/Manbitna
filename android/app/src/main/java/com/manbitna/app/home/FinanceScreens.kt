@@ -1,5 +1,10 @@
 package com.manbitna.app.home
 
+import com.manbitna.app.ui.components.MbListCard
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -109,6 +114,31 @@ private fun ChargeRowItem(charge: TuitionCharge, currency: String, onClick: (() 
     )
 }
 
+/** M10 headline: what is left, how much of it is late, and what was collected. */
+@Composable
+internal fun FeeSummary(s: TuitionSummary, currency: String, modifier: Modifier = Modifier) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(space.radiusCard)).background(colors.main).padding(space.s4),
+        verticalArrangement = Arrangement.spacedBy(space.s2),
+    ) {
+        BasicText(stringResource(R.string.tuition_outstanding), style = type.caption.copy(color = colors.onMain))
+        BasicText(moneyText(s.outstanding, currency), style = type.heading.copy(color = colors.onMain))
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                BasicText(stringResource(R.string.tuition_summary_overdue), style = type.caption.copy(color = colors.onMain))
+                BasicText(moneyText(s.overdue, currency), style = type.bodyStrong.copy(color = colors.onMain))
+            }
+            Column(Modifier.weight(1f)) {
+                BasicText(stringResource(R.string.tuition_summary_collected), style = type.caption.copy(color = colors.onMain))
+                BasicText(moneyText(s.collectedThisMonth, currency), style = type.bodyStrong.copy(color = colors.onMain))
+            }
+        }
+    }
+}
+
 /** The finance follow-up list (006 FR-014, 022 FR-007): the figures, a status filter, a name search, the charges. */
 @Composable
 internal fun TuitionScreen(api: TuitionApi, currency: String, version: Int, onOpenPayer: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -144,11 +174,7 @@ internal fun TuitionScreen(api: TuitionApi, currency: String, version: Int, onOp
     LazyColumn(modifier.fillMaxSize()) {
         summary?.let { s ->
             item(key = "summary") {
-                Column(Modifier.padding(horizontal = space.s4, vertical = space.s2)) {
-                    Figure(stringResource(R.string.tuition_outstanding), s.outstanding, currency)
-                    Figure(stringResource(R.string.tuition_summary_overdue), s.overdue, currency, late = s.overdue > 0)
-                    Figure(stringResource(R.string.tuition_summary_collected), s.collectedThisMonth, currency)
-                }
+                FeeSummary(s, currency, Modifier.padding(horizontal = space.s4, vertical = space.s2))
             }
         }
         item(key = "filters") {
@@ -170,10 +196,17 @@ internal fun TuitionScreen(api: TuitionApi, currency: String, version: Int, onOp
             item(key = "failure") { MbBanner(MbBannerKind.Error, failureText(it), Modifier.padding(space.s4)) }
         }
         if (loaded && failure == null && rows.isEmpty()) {
-            item(key = "empty") { MbEmptyState(stringResource(R.string.tuition_followup_empty), Modifier.padding(space.s4)) }
+            item(key = "empty") {
+                val filtered = status.isNotEmpty() || query.isNotBlank()
+                MbEmptyState(stringResource(if (filtered) R.string.tuition_no_match else R.string.tuition_followup_empty), Modifier.padding(space.s4))
+            }
         }
-        items(rows, key = { it.id }) { charge ->
-            ChargeRowItem(charge, currency, charge.payerId?.let { id -> { onOpenPayer(id) } })
+        item(key = "rows") {
+            if (rows.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4, vertical = space.s2)) {
+                rows.forEach { charge ->
+                    key(charge.id) { ChargeRowItem(charge, currency, charge.payerId?.let { id -> { onOpenPayer(id) } }) }
+                }
+            }
         }
         if (next != null) {
             item(key = "more") {

@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
+import com.manbitna.app.ui.foldArabic
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
@@ -24,17 +25,6 @@ import com.manbitna.app.ui.components.MbSearchField
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
-
-/** Arabic search folding (constitution I): no diacritics, and the common letter variants read alike. */
-internal fun foldArabic(text: String): String = buildString(text.length) {
-    for (c in text.trim().lowercase()) when (c) {
-        in 'ً'..'ٟ', 'ٰ', 'ـ' -> Unit
-        'أ', 'إ', 'آ', 'ٱ' -> append('ا')
-        'ة' -> append('ه')
-        'ى' -> append('ي')
-        else -> append(c)
-    }
-}
 
 /** المزيد (028 M01): the services the bottom bar does not name, searchable. */
 @Composable

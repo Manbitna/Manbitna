@@ -15,7 +15,7 @@ final class TuitionFollowUpModel {
     private(set) var items: [TuitionChargeRow] = []
     private(set) var nextCursor: String?
     private(set) var problem: APIError?
-    var filter = TuitionFilter()
+    var filter = TuitionFilter(status: nil)
 
     private let service: any TuitionService
 

@@ -26,16 +26,26 @@ struct TuitionFollowUpView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 if let problem = model.problem { AbsenceProblemBanner(error: problem) { Task { await model.load() } } }
-                if let summary = model.summary { TuitionFigures(figures: figures(summary)) }
+                if let summary = model.summary { summaryCard(summary) }
                 filters
                 if !model.loaded {
                     MbSkeleton().padding(.horizontal, Tokens.Space.s4)
                 } else if model.items.isEmpty && model.problem == nil {
-                    MbEmptyState(text: l10n.t("tuition-followup-empty"), icon: "banknote")
+                    // Zero due and no match are different answers; the totals above stay whatever the filters say.
+                    let filtered = model.filter.status != nil || model.filter.trimmedQuery != nil
+                    MbEmptyState(
+                        text: l10n.t(filtered ? "tuition-no-match" : "tuition-followup-empty"), icon: "banknote",
+                        actionLabel: filtered ? l10n.t("more-clear-search") : nil,
+                        onAction: filtered ? { model.filter = TuitionFilter(status: nil) } : nil
+                    )
                 } else {
-                    ForEach(model.items) { row in
-                        chargeRow(row).onAppear { if row.id == model.items.last?.id { Task { await model.loadMore() } } }
+                    MbListCard {
+                        ForEach(model.items) { row in
+                            chargeRow(row, last: row.id == model.items.last?.id)
+                                .onAppear { if row.id == model.items.last?.id { Task { await model.loadMore() } } }
+                        }
                     }
+                    .padding(.horizontal, Tokens.Space.s4)
                     if model.loadingMore { MbSkeleton(rows: 1).padding(.horizontal, Tokens.Space.s4) }
                 }
             }
@@ -51,38 +61,55 @@ struct TuitionFollowUpView: View {
         }
     }
 
-    private func figures(_ summary: TuitionSummary) -> [TuitionFigure] {
-        [
-            TuitionFigure(label: l10n.t("tuition-outstanding"), value: words.amount(summary.outstanding)),
-            TuitionFigure(label: l10n.t("tuition-summary-overdue"), value: words.amount(summary.overdue), kind: .absent),
-            TuitionFigure(label: l10n.t("tuition-summary-collected"), value: words.amount(summary.collectedThisMonth), kind: .present),
-        ]
+    /// المتبقي for the whole school as the headline, labelled by its scope, with the overdue part of it and the collected
+    /// beneath (FR-031). It does not move with the filters.
+    private func summaryCard(_ summary: TuitionSummary) -> some View {
+        let colors = theme.colors
+        return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            Text(verbatim: l10n.t("tuition-school-total")).mbText(theme.type.small).foregroundStyle(colors.onMain.opacity(0.85))
+            Text(verbatim: words.amount(summary.outstanding)).mbText(theme.type.title).foregroundStyle(colors.onMain).monospacedDigit()
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: l10n.t("tuition-summary-overdue-part")).mbText(theme.type.small)
+                    Text(verbatim: words.amount(summary.overdue)).mbText(theme.type.bodyStrong).monospacedDigit()
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(verbatim: l10n.t("tuition-summary-collected")).mbText(theme.type.small)
+                    Text(verbatim: words.amount(summary.collectedThisMonth)).mbText(theme.type.bodyStrong).monospacedDigit()
+                }
+            }
+            .foregroundStyle(colors.onMain)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Tokens.Space.s4)
+        .background(colors.main, in: RoundedRectangle(cornerRadius: theme.radius.card))
+        .padding(.horizontal, Tokens.Space.s4)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("tuition.summary")
     }
 
     private var filters: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            MbSelect(
-                label: l10n.t("tuition-filter-status"),
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            MbSearchField(label: l10n.t("tuition-filter-search"), query: $model.filter.query, showsLabel: false)
+            MbSegmented(
                 options: [MbOption(id: "any", label: l10n.t("tuition-filter-any"))]
-                    + ["due", "overdue", "paid", "waived"].map { MbOption(id: $0, label: words.status($0)) },
+                    + ["overdue", "due", "paid"].map { MbOption(id: $0, label: words.status($0)) },
                 selectedId: model.filter.status ?? "any"
             ) { model.filter.status = $0 == "any" ? nil : $0 }
-            MbSearchField(label: l10n.t("tuition-filter-search"), query: $model.filter.query)
         }
         .padding(.horizontal, Tokens.Space.s4)
     }
 
-    private func chargeRow(_ row: TuitionChargeRow) -> some View {
+    private func chargeRow(_ row: TuitionChargeRow, last: Bool) -> some View {
         MbListRow(
-            primary: [row.studentName, row.payerName].compactMap { $0 }.joined(separator: " · "),
-            secondary: [words.chargeTitle(row), words.day(row.nextDueOn)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
+            primary: row.studentName, secondary: words.status(row.status), showDivider: !last,
             onTap: { open(SchoolRoute(.TuitionCharge, id: row.id)) },
             leading: { EmptyView() },
             trailing: {
-                VStack(alignment: .trailing, spacing: Tokens.Space.s1) {
-                    Text(verbatim: words.amount(row.outstanding)).mbText(theme.type.bodyStrong)
-                        .foregroundStyle(theme.colors.fg).monospacedDigit()
-                    MbStatusChip(kind: TuitionFormat.statusKind(row.status), label: words.status(row.status))
+                HStack(spacing: Tokens.Space.s2) {
+                    MbStatusChip(kind: TuitionFormat.statusKind(row.status), label: words.amount(row.outstanding), showsIcon: false)
+                    MbChevron()
                 }
             }
         )
@@ -114,7 +141,7 @@ struct TuitionChargeView: View {
         AbsenceScroll {
             if let problem = model.problem { AbsenceProblemBanner(error: problem, retry: { Task { await model.load() } }) }
             if let charge = model.charge {
-                TuitionChargeBody(charge: charge, words: words, open: open, canRecord: canRecord)
+                TuitionChargeBody(charge: charge, words: words, open: open, canRecord: canRecord, studentPage: true)
             } else if !model.loaded {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
@@ -131,6 +158,8 @@ struct TuitionChargeBody: View {
     let words: TuitionFormat
     var open: ((SchoolRoute) -> Void)?
     var canRecord = false
+    /// The desk's statement offers the pupil's own page.
+    var studentPage = false
 
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
@@ -138,15 +167,35 @@ struct TuitionChargeBody: View {
     var body: some View {
         let row = charge.row
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            AbsenceLine(text: [row.studentName, row.groupName].compactMap { $0 }.joined(separator: " · "), strong: true)
-            AbsenceLine(text: words.chargeTitle(row), muted: true)
-            HStack { MbStatusChip(kind: TuitionFormat.statusKind(row.status), label: words.status(row.status)) }
+            HStack {
+                Text(verbatim: row.studentName).mbText(theme.type.title).foregroundStyle(theme.colors.fg)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                MbStatusChip(kind: TuitionFormat.statusKind(row.status), label: words.status(row.status), showsIcon: false)
+            }
+            .padding(.horizontal, Tokens.Space.s4)
+            AbsenceLine(text: [words.chargeTitle(row), row.groupName].compactMap { $0 }.joined(separator: " · "), muted: true)
+            // The exact amounts of the charge, in the school's currency, down to the minor unit.
+            MbListCard {
+                VStack(spacing: Tokens.Space.s3) {
+                    amountLine(l10n.t("tuition-adjusted-amount"), row.adjustedAmount)
+                    amountLine(l10n.t("tuition-paid-amount"), row.paidAmount)
+                    MbHairline()
+                    amountLine(l10n.t("tuition-outstanding"), row.outstanding, strong: true)
+                }
+                .padding(Tokens.Space.s4)
+            }
+            .padding(.horizontal, Tokens.Space.s4)
+            if studentPage, let open {
+                MbListCard {
+                    MbListRow(
+                        primary: l10n.t("tuition-student-file"), secondary: row.groupName, showDivider: false,
+                        onTap: { open(SchoolRoute(.StudentRecord, id: row.studentId)) },
+                        leading: { MbIconTile(icon: "user") }, trailing: { MbChevron() }
+                    )
+                }
                 .padding(.horizontal, Tokens.Space.s4)
-            TuitionFigures(figures: [
-                TuitionFigure(label: l10n.t("tuition-adjusted-amount"), value: words.amount(row.adjustedAmount)),
-                TuitionFigure(label: l10n.t("tuition-paid-amount"), value: words.amount(row.paidAmount), kind: .present),
-                TuitionFigure(label: l10n.t("tuition-outstanding"), value: words.amount(row.outstanding)),
-            ])
+            }
             MbDetails(rows: details(row)).padding(.horizontal, Tokens.Space.s4)
             if let payerId = row.payerId, let open {
                 MbButton(l10n.t("tuition-open-account"), variant: .tinted, icon: "wallet") {
@@ -185,6 +234,16 @@ struct TuitionChargeBody: View {
                 }
             }
         }
+    }
+
+    private func amountLine(_ label: String, _ amount: Int64, strong: Bool = false) -> some View {
+        HStack {
+            Text(verbatim: label).mbText(strong ? theme.type.bodyStrong : theme.type.body).foregroundStyle(theme.colors.fg)
+            Spacer()
+            Text(verbatim: words.amount(amount)).mbText(strong ? theme.type.title : theme.type.body)
+                .foregroundStyle(theme.colors.fg).monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func details(_ row: TuitionChargeRow) -> [MbDetailRow] {

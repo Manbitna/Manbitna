@@ -3699,3 +3699,57 @@ register-pupils-count =
         *[other] { $count } élèves
     }
 register-title = Appel
+
+# 028: messages, composer and recipient picker.
+inbox-options = Options
+inbox-announcements = Annonces
+inbox-choose-recipients = Choisir les destinataires
+inbox-change-recipients = Changer les destinataires
+inbox-confirm-selection = Confirmer le choix
+inbox-search-recipients = Rechercher par nom
+inbox-back-to-received = Revenir à la boîte de réception
+
+# 028: messages review action.
+inbox-review-action = Relire
+
+# 028 (iPhone): composer review, fee statement and groups.
+inbox-review-notice-title = Relire l'annonce
+
+# 028: fee follow-up.
+tuition-no-match = Aucun frais ne correspond à cette recherche
+
+# 028: late scan context (FR-027).
+scan-late = La séance s'est terminée à { $time }. Un scan enregistre encore la présence dans ce registre.
+scan-late-no-alert = La séance s'est terminée à { $time }. Un scan enregistre encore la présence, mais aucune alerte d'arrivée ne sera envoyée.
+
+# 028: groups list.
+groups-totals = { $groups } groupes · { $seats } places occupées
+groups-search-or-teacher = Rechercher un groupe ou un enseignant
+suggestions-board-title = Suggestions de l'école
+suggestions-directors-only = Direction uniquement
+suggestions-oldest-first = Les plus anciennes d'abord
+suggestions-newest-first = Dernière décision d'abord
+suggestions-follow-up = Suivi de la suggestion
+suggestions-private-reply = La réponse reste privée entre l'auteur et la direction.
+suggestions-action-adopt = Adopter la suggestion
+suggestions-action-defer = Reporter
+suggestions-adopt-note = Adopter engage à mettre l'idée en œuvre. Précisez la prochaine étape.
+suggestions-defer-note = Expliquez à l'auteur pourquoi la suggestion est reportée.
+
+# 028: pupil profile.
+students-tab-manage = Gestion
+group-next-lessons = Prochains cours
+students-photo-action = Changer la photo
+students-attendance-register = Registre de présence
+subject-timetable-action-pupil = Emploi du temps de l'élève
+students-tab-brief = Résumé
+students-tab-family = Famille
+calendar-programmes-title = Programmes d'études
+calendar-programme-different-days = Choisir d'autres jours
+calendar-programme-days-required = Choisissez au moins un jour.
+calendar-programme-save = Enregistrer le programme
+tuition-school-total = Total restant pour l'école
+tuition-summary-overdue-part = dont en retard
+tuition-student-file = Dossier de l'élève
+groups-no-match = Aucun groupe ne correspond à cette recherche
+inbox-new-announcement = Nouvelle annonce

@@ -958,6 +958,12 @@ paths:
       description: |
         The current teacher of record or office staff can scan. The same scan ID with the
         same body returns the stored outcome; with another body it is `422 scan_id_reused`.
+        After the scan window (the session end, or in a daily register the later of the end and the
+        cutoff) a scan is still `accepted` while the caller may mark the register by hand: office staff
+        while it is not submitted, the teacher of record or cover teacher also before
+        `correction_window_ends_at`; otherwise it is `closed` (028 FR-027, research R2). Up to
+        `arrival_alert_until` an accepted scan sends the arrival alert as usual; later it records the
+        mark without an alert. A `card_scanning` grant alone never scans into a register here.
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       requestBody:
@@ -1440,7 +1446,16 @@ components:
             submit_late: {type: boolean}
         can_scan_cards:
           type: boolean
-          description: The operator is eligible to scan student cards for this register now.
+          description: |
+            The operator may scan student cards for this register now: inside the scan window, or
+            after it while they may still mark by hand (028 FR-027).
+        arrival_alert_until:
+          type: string
+          format: date-time
+          description: |
+            The scan window's close plus 30 minutes (028 research R2). A scan after this instant records
+            the mark without an arrival alert; clients past it say that no arrival alert will be sent,
+            and before it say nothing about alerts.
         server_time:
           type: string
           format: date-time

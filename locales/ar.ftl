@@ -3788,3 +3788,58 @@ register-pupils-count =
         *[other] { $count } طالب
     }
 register-title = تسجيل الحضور
+
+# 028: messages, composer and recipient picker.
+inbox-options = خيارات
+inbox-announcements = الإعلانات
+inbox-choose-recipients = اختر المستلمين
+inbox-change-recipients = تغيير المستلمين
+inbox-confirm-selection = تأكيد الاختيار
+inbox-search-recipients = ابحث بالاسم
+inbox-back-to-received = العودة إلى الوارد
+
+# 028: messages review action.
+inbox-review-action = مراجعة
+
+# 028 (iPhone): composer review, fee statement and groups.
+inbox-review-notice-title = مراجعة الإعلان
+
+# 028: fee follow-up.
+tuition-no-match = لا توجد رسوم تطابق هذا البحث
+
+# 028: late scan context (FR-027).
+scan-late = انتهت الحصة عند { $time }. المسح ما زال يسجّل الحضور في هذا السجل.
+scan-late-no-alert = انتهت الحصة عند { $time }. المسح ما زال يسجّل الحضور، لكن لن يُرسل تنبيه الوصول.
+
+# 028: groups list.
+groups-totals = عدد المجموعات: { $groups } · المقاعد المشغولة: { $seats }
+groups-search-or-teacher = ابحث باسم المجموعة أو المعلّم
+suggestions-board-title = اقتراحات المدرسة
+suggestions-directors-only = للمديرين فقط
+suggestions-oldest-first = الأقدم أولًا
+suggestions-newest-first = الأحدث قرارًا أولًا
+suggestions-follow-up = متابعة الاقتراح
+suggestions-private-reply = الرد خاص بصاحب الاقتراح ومديري المدرسة.
+suggestions-action-adopt = اعتماد الاقتراح
+suggestions-action-defer = تأجيل
+suggestions-adopt-note = الاعتماد التزام بتنفيذ الفكرة. وضّح الخطوة المقبلة.
+suggestions-defer-note = وضّح سبب التأجيل لصاحب الاقتراح.
+
+# 028: pupil profile.
+students-tab-manage = إدارة
+group-next-lessons = الحصص القادمة
+students-photo-action = تغيير الصورة
+students-attendance-register = سجل الحضور
+subject-timetable-action-pupil = جدول الطالب
+students-tab-brief = نبذة
+students-tab-family = الأسرة
+calendar-programmes-title = البرامج الدراسية
+calendar-programme-different-days = تحديد أيام مختلفة
+calendar-programme-days-required = اختر يومًا واحدًا على الأقل.
+calendar-programme-save = حفظ البرنامج
+tuition-school-total = إجمالي المتبقي للمدرسة
+tuition-summary-overdue-part = منه متأخر
+tuition-student-file = ملف الطالب
+groups-no-match = لا توجد مجموعة تطابق هذا البحث
+
+inbox-new-announcement = إعلان جديد

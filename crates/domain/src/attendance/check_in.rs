@@ -133,6 +133,62 @@ pub fn scan_open(
     window(starts_at, end, lead_minutes, None, false).is_some_and(|(opens, closes)| opens <= now && now < closes)
 }
 
+/// How long after the scan window closes a late scoped scan still sends the arrival alert (028 research R2).
+pub const ARRIVAL_ALERT_LEEWAY: Duration = Duration::minutes(30);
+
+/// When a register's scan window closes: the session end, or in a daily register the later of the end and
+/// the cutoff (the same close as [`scan_open`]).
+pub fn scan_closes_at(day_scope: bool, ends_at: DateTime<Utc>, due_at: DateTime<Utc>) -> DateTime<Utc> {
+    if day_scope { due_at.max(ends_at) } else { ends_at }
+}
+
+/// The last instant a scoped scan still sends the arrival alert (028 FR-027).
+pub fn arrival_alert_until(day_scope: bool, ends_at: DateTime<Utc>, due_at: DateTime<Utc>) -> DateTime<Utc> {
+    scan_closes_at(day_scope, ends_at, due_at) + ARRIVAL_ALERT_LEEWAY
+}
+
+/// A scan inside one selected register (028 FR-012, FR-013; data-model.md "Scoped scan decision").
+#[derive(Clone, Copy, Debug)]
+pub struct ScopedScanInput {
+    pub switch_on: bool,
+    pub cancelled: bool,
+    pub submitted: bool,
+    pub day_scope: bool,
+    pub starts_at: DateTime<Utc>,
+    pub ends_at: DateTime<Utc>,
+    pub due_at: DateTime<Utc>,
+    pub lead_minutes: u8,
+    /// Whether the actor may still mark this register by hand (office: not submitted; teacher of record or
+    /// cover: also inside the correction window).
+    pub may_mark_by_hand: bool,
+    pub now: DateTime<Utc>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScopedScan {
+    /// Answered `closed`.
+    Refused,
+    /// The mark is written; `alert` says whether the arrival alert goes out.
+    Accepted { alert: bool },
+}
+
+/// The scoped scan decision, checked in order: refused when off, cancelled, submitted or not yet open;
+/// accepted with alert inside the window; after it, accepted while the actor may mark by hand, with the
+/// alert up to [`ARRIVAL_ALERT_LEEWAY`] after the close.
+pub fn scoped_scan(i: &ScopedScanInput) -> ScopedScan {
+    let opens = i.starts_at - Duration::minutes(i64::from(i.lead_minutes));
+    let closes = scan_closes_at(i.day_scope, i.ends_at, i.due_at);
+    if !i.switch_on || i.cancelled || i.submitted || i.now < opens {
+        ScopedScan::Refused
+    } else if i.now < closes {
+        ScopedScan::Accepted { alert: true }
+    } else if !i.may_mark_by_hand {
+        ScopedScan::Refused
+    } else {
+        ScopedScan::Accepted { alert: i.now <= closes + ARRIVAL_ALERT_LEEWAY }
+    }
+}
+
 /// The end of the offline grace: the end of the session's school day, in the school's time (FR-010).
 pub fn grace_ends_at(session_date: NaiveDate, timezone: Tz) -> Option<DateTime<Utc>> {
     Some(local_instant(session_date.checked_add_days(Days::new(1))?, NaiveTime::MIN, timezone))
@@ -472,5 +528,66 @@ mod entrance_tests {
         texts.sort_unstable();
         texts.dedup();
         assert_eq!(texts.len(), all.len());
+    }
+}
+
+#[cfg(test)]
+mod scoped_scan_tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    fn at(h: u32, m: u32, s: u32) -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2026, 12, 15, h, m, s).unwrap()
+    }
+
+    /// A session from 14:00 to 16:00, 10 lead minutes, due 16:30, which the actor may mark by hand.
+    fn input(now: DateTime<Utc>) -> ScopedScanInput {
+        ScopedScanInput {
+            switch_on: true,
+            cancelled: false,
+            submitted: false,
+            day_scope: false,
+            starts_at: at(14, 0, 0),
+            ends_at: at(16, 0, 0),
+            due_at: at(16, 30, 0),
+            lead_minutes: 10,
+            may_mark_by_hand: true,
+            now,
+        }
+    }
+
+    const ALERT: ScopedScan = ScopedScan::Accepted { alert: true };
+    const QUIET: ScopedScan = ScopedScan::Accepted { alert: false };
+
+    #[test]
+    fn the_decision_table() {
+        let off = ScopedScanInput { switch_on: false, ..input(at(14, 5, 0)) };
+        let cancelled = ScopedScanInput { cancelled: true, ..input(at(14, 5, 0)) };
+        let submitted = ScopedScanInput { submitted: true, ..input(at(16, 5, 0)) };
+        let not_markable = ScopedScanInput { may_mark_by_hand: false, ..input(at(16, 0, 0)) };
+        let not_markable_inside = ScopedScanInput { may_mark_by_hand: false, ..input(at(15, 59, 59)) };
+        let daily = |now| ScopedScanInput { day_scope: true, due_at: at(18, 0, 0), ..input(now) };
+        let rows = [
+            ("before opening", input(at(13, 49, 59)), ScopedScan::Refused),
+            ("opening", input(at(13, 50, 0)), ALERT),
+            ("inside window", input(at(15, 0, 0)), ALERT),
+            ("inside window, not hand-markable", not_markable_inside, ALERT),
+            ("at the end", input(at(16, 0, 0)), ALERT),
+            ("30 minutes exactly", input(at(16, 30, 0)), ALERT),
+            ("30 minutes and 1 second", input(at(16, 30, 1)), QUIET),
+            ("a week later", input(at(16, 0, 0) + Duration::days(7)), QUIET),
+            ("not hand-markable after the end", not_markable, ScopedScan::Refused),
+            ("daily, before the cutoff", daily(at(17, 59, 59)), ALERT),
+            ("daily, 30 minutes after the cutoff", daily(at(18, 30, 0)), ALERT),
+            ("daily, later", daily(at(18, 30, 1)), QUIET),
+            ("switch off", off, ScopedScan::Refused),
+            ("cancelled", cancelled, ScopedScan::Refused),
+            ("submitted", submitted, ScopedScan::Refused),
+        ];
+        for (name, i, expected) in rows {
+            assert_eq!(scoped_scan(&i), expected, "{name}");
+        }
+        assert_eq!(arrival_alert_until(false, at(16, 0, 0), at(16, 30, 0)), at(16, 30, 0));
+        assert_eq!(arrival_alert_until(true, at(16, 0, 0), at(18, 0, 0)), at(18, 30, 0));
     }
 }

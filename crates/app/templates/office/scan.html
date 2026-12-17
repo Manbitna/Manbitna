@@ -14,6 +14,7 @@
   <div class="scan-panel" data-testid="scan-blocked">{{ fb::banner("info", blocked) }}
   {% if !manual_href.is_empty() %}<p class="scan-pad"><a class="btn" data-variant="secondary" href="{{ manual_href }}">{{ manual_label }}</a></p>{% endif %}</div>
   {% else %}
+  {% if !late.is_empty() %}<div data-testid="scan-late">{{ fb::banner("info", late) }}</div>{% endif %}
   <div class="scan-bar">
     <p class="scan-net" data-scan-status role="status" data-state="online"><svg class="icon" aria-hidden="true"><use href="#i-circle-check"/></svg> <span data-scan-online>{{ tr.t("scan-online") }}</span></p>
     <button type="button" class="btn" data-variant="secondary" data-scan-sound aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg> <span data-scan-sound-label>{{ tr.t("scan-sound-off") }}</span></button>

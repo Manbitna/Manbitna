@@ -3699,3 +3699,57 @@ register-pupils-count =
         *[other] { $count } pupils
     }
 register-title = Attendance
+
+# 028: messages, composer and recipient picker.
+inbox-options = Options
+inbox-announcements = Announcements
+inbox-choose-recipients = Choose recipients
+inbox-change-recipients = Change recipients
+inbox-confirm-selection = Confirm selection
+inbox-search-recipients = Search by name
+inbox-back-to-received = Back to inbox
+
+# 028: messages review action.
+inbox-review-action = Review
+
+# 028 (iPhone): composer review, fee statement and groups.
+inbox-review-notice-title = Review the notice
+
+# 028: fee follow-up.
+tuition-no-match = No fees match this search
+
+# 028: late scan context (FR-027).
+scan-late = The class ended at { $time }. A scan still records attendance in this register.
+scan-late-no-alert = The class ended at { $time }. A scan still records attendance, but no arrival alert will be sent.
+
+# 028: groups list.
+groups-totals = { $groups } groups · { $seats } seats taken
+groups-search-or-teacher = Search by group or teacher
+suggestions-board-title = School suggestions
+suggestions-directors-only = Directors only
+suggestions-oldest-first = Oldest first
+suggestions-newest-first = Latest decision first
+suggestions-follow-up = Follow up
+suggestions-private-reply = The reply is private to the author and the school directors.
+suggestions-action-adopt = Adopt the suggestion
+suggestions-action-defer = Defer
+suggestions-adopt-note = Adopting is a commitment to carry the idea out. Explain the next step.
+suggestions-defer-note = Tell the author why it is deferred.
+
+# 028: pupil profile.
+students-tab-manage = Manage
+group-next-lessons = Upcoming classes
+students-photo-action = Change photo
+students-attendance-register = Attendance record
+subject-timetable-action-pupil = Pupil timetable
+students-tab-brief = Summary
+students-tab-family = Family
+calendar-programmes-title = Study programmes
+calendar-programme-different-days = Choose different days
+calendar-programme-days-required = Choose at least one day.
+calendar-programme-save = Save programme
+tuition-school-total = Total remaining for the school
+tuition-summary-overdue-part = of which overdue
+tuition-student-file = Pupil record
+groups-no-match = No group matches this search
+inbox-new-announcement = New announcement

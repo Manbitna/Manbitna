@@ -1,5 +1,8 @@
 package com.manbitna.app.calendar
 
+import com.manbitna.app.ui.components.MbListCard
+import com.manbitna.app.ui.components.MbBottomSheet
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,7 +55,7 @@ fun CalendarScreen(
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableStateOf("years") }
+    var tab by rememberSaveable { mutableStateOf("years") }
 
     LaunchedEffect(vm) { vm.loadAll() }
 
@@ -237,20 +240,29 @@ private fun ProgrammesTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) 
     var selectedDays by remember { mutableStateOf<Set<Int>>(emptySet()) }
     val errors = vm.problem?.errors.orEmpty()
 
-    vm.programmes.forEach { prog ->
-        val dayLabels = prog.effectiveTeachingDays.map { stringResource(weekdayStringRes(it)) }.joinToString("، ")
-        MbListRow(
-            primary = prog.name,
-            secondary = if (prog.teachingDays == null) stringResource(R.string.calendar_programme_default) else dayLabels,
-            trailing = if (!prog.enabled) {
-                { MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.calendar_programme_disabled)) }
-            } else null,
-        )
+    var form by rememberSaveable { mutableStateOf(false) }
+    MbSectionHeader(
+        text = stringResource(R.string.calendar_tab_programmes),
+        actionLabel = stringResource(R.string.calendar_programme_add), onAction = { form = true },
+    )
+    MbListCard(Modifier.padding(horizontal = space.s4)) {
+        vm.programmes.forEachIndexed { i, prog ->
+            val dayLabels = prog.effectiveTeachingDays.map { stringResource(weekdayStringRes(it)) }.joinToString("، ")
+            MbListRow(
+                primary = prog.name,
+                secondary = if (prog.teachingDays == null) stringResource(R.string.calendar_programme_default) else dayLabels,
+                icon = R.drawable.ic_book_open, showDivider = i < vm.programmes.lastIndex,
+                trailing = if (!prog.enabled) {
+                    { MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.calendar_programme_disabled)) }
+                } else null,
+            )
+        }
     }
 
-    MbSectionHeader(text = stringResource(R.string.calendar_programme_add))
+    // The separate programme form (028 M09): a name and the teaching days, none ticked meaning the school's days.
+    if (form) MbBottomSheet(onDismiss = { form = false }, title = stringResource(R.string.calendar_programme_add)) {
     Column(
-        modifier = Modifier.padding(horizontal = space.s4),
+        modifier = Modifier.padding(space.s4),
         verticalArrangement = Arrangement.spacedBy(space.s2),
     ) {
         MbTextField(name, { name = it }, label = stringResource(R.string.calendar_programme_name), error = errors["name"])
@@ -271,11 +283,13 @@ private fun ProgrammesTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) 
                     if (vm.createProgramme(name, days)) {
                         name = ""
                         selectedDays = emptySet()
+                        form = false
                     }
                 }
             },
             loading = vm.loading,
         )
+    }
     }
 }
 

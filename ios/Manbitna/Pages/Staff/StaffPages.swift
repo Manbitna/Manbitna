@@ -57,7 +57,8 @@ enum StaffPages: PageArea {
             guard let id = route.id else { return nil }
             return AnyView(GroupDetailView(
                 model: GroupsModel(service: service), groupId: id, teacherMode: teacherMode, monthNames: monthNames,
-                onOpenWeek: { open(SubjectWeekRoute.route(.group, id: id)) }
+                zone: TimeZone(identifier: school.school.timezone) ?? .current,
+                onOpenWeek: { open(SubjectWeekRoute.route(.group, id: id)) }, onOpenLesson: { open($0) }
             ) { open(SchoolRoute(.StudentRecord, id: $0)) })
         case .Week:
             let attendance = LiveOfficeService(

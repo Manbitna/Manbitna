@@ -198,43 +198,91 @@ private struct ProgrammesTab: View {
     let model: CalendarModel
     let format: PageFormat
 
-    @State private var name = ""
-    @State private var days = Set<Int>()
+    @State private var adding = false
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        let errors = model.fieldErrors
-        VStack(spacing: 0) {
+        MbSectionHeader(
+            text: l10n.t("calendar-programmes-title"), actionLabel: l10n.t("calendar-programme-add"), onAction: { adding = true }
+        )
+        .padding(.horizontal, -Tokens.Space.s4)
+        MbListCard {
             ForEach(model.programmes) { programme in
                 MbListRow(
                     primary: programme.name,
                     secondary: programme.teachingDays == nil
                         ? l10n.t("calendar-programme-default")
                         : programme.effectiveTeachingDays.map(format.weekday).joined(separator: "، "),
+                    showDivider: programme.id != model.programmes.last?.id,
+                    leading: { MbIconTile(icon: "book-open") },
                     trailing: {
                         if !programme.enabled { MbStatusChip(kind: .neutral, label: l10n.t("calendar-programme-disabled")) }
                     }
                 )
             }
         }
-        .padding(.horizontal, -Tokens.Space.s4)
-        MbSectionHeader(text: l10n.t("calendar-programme-add")).padding(.horizontal, -Tokens.Space.s4)
-        MbTextField(label: l10n.t("calendar-programme-name"), text: $name, error: errors["name"])
-        MbFieldMessage(text: l10n.t("calendar-programme-days-help"))
-        ForEach(scheduleFormWeekdays, id: \.self) { day in
-            MbCheckbox(
-                label: format.weekday(day),
-                isOn: Binding(get: { days.contains(day) }, set: { if $0 { days.insert(day) } else { days.remove(day) } })
-            )
-        }
-        MbButton(l10n.t("calendar-programme-add"), loading: model.loading, enabled: !name.schedTrimmed.isEmpty) {
-            Task {
-                if await model.createProgramme(name: name.schedTrimmed, teachingDays: days.isEmpty ? nil : days.sorted()) {
-                    name = ""
-                    days = []
+        .sheet(isPresented: $adding) { ProgrammeForm(model: model, format: format) { adding = false } }
+    }
+}
+
+/// The programme form of M09, apart from the list: a name, then the school's usual days or seven toggles. Cancel leaves
+/// the list as it was. A saved programme cannot be edited here: the school offers no update.
+private struct ProgrammeForm: View {
+    let model: CalendarModel
+    let format: PageFormat
+    let onClose: () -> Void
+
+    @State private var name = ""
+    @State private var custom = false
+    @State private var days = Set<Int>()
+    @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
+
+    private var invalid: Bool { name.schedTrimmed.isEmpty || (custom && days.isEmpty) }
+
+    var body: some View {
+        let errors = model.fieldErrors
+        VStack(spacing: 0) {
+            HStack {
+                Text(verbatim: l10n.t("calendar-programme-add")).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(l10n.t("action-cancel"), action: onClose).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.mainText)
+            }
+            .padding(Tokens.Space.s4)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                    MbTextField(label: l10n.t("calendar-programme-name"), text: $name, error: errors["name"])
+                    MbSegmented(
+                        options: [
+                            MbOption(id: "usual", label: l10n.t("calendar-programme-default")),
+                            MbOption(id: "custom", label: l10n.t("calendar-programme-different-days")),
+                        ],
+                        selectedId: custom ? "custom" : "usual"
+                    ) { custom = $0 == "custom" }
+                    if custom {
+                        ForEach(scheduleFormWeekdays, id: \.self) { day in
+                            MbSwitch(
+                                label: format.weekday(day),
+                                isOn: Binding(get: { days.contains(day) }, set: { if $0 { days.insert(day) } else { days.remove(day) } })
+                            )
+                        }
+                        if days.isEmpty { MbFieldMessage(text: l10n.t("calendar-programme-days-required"), isError: true) }
+                    }
+                }
+                .padding(Tokens.Space.s4)
+            }
+            MbHairline()
+            MbButton(l10n.t("calendar-programme-save"), size: .wide, loading: model.loading, enabled: !invalid) {
+                Task {
+                    if await model.createProgramme(name: name.schedTrimmed, teachingDays: custom ? days.sorted() : nil) { onClose() }
                 }
             }
+            .accessibilityIdentifier("programme.save")
+            .padding(Tokens.Space.s4)
         }
+        .background(theme.colors.raised)
+        .presentationDetents([.fraction(0.9)])
     }
 }
 

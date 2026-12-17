@@ -18,11 +18,21 @@ struct SuggestionsView: View {
                         compose
                     }
                     if access.canReview {
+                        HStack {
+                            Text(verbatim: l10n.t("suggestions-board-title")).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+                                .accessibilityAddTraits(.isHeader)
+                            Spacer()
+                            MbStatusChip(kind: .neutral, label: l10n.t("suggestions-directors-only"), showsIcon: false)
+                        }
+                        .padding(.horizontal, Tokens.Space.s4).padding(.top, Tokens.Space.s4)
                         MbSegmented(
                             options: [MbOption(id: "open", label: l10n.t("suggestions-open")), MbOption(id: "answered", label: l10n.t("suggestions-answered"))],
                             selectedId: model.answered ? "answered" : "open"
                         ) { id in Task { await model.show(answered: id == "answered") } }
                         .padding(Tokens.Space.s4)
+                        Text(verbatim: l10n.t(model.answered ? "suggestions-newest-first" : "suggestions-oldest-first"))
+                            .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                            .padding(.horizontal, Tokens.Space.s4).padding(.bottom, Tokens.Space.s2)
                     } else {
                         MbSectionHeader(text: l10n.t("suggestions-mine"))
                     }
@@ -39,7 +49,13 @@ struct SuggestionsView: View {
                 } else if model.items.isEmpty, model.failure == nil, model.access != nil {
                     MbEmptyState(text: l10n.t("suggestions-empty"), icon: "inbox").frame(maxWidth: .infinity, minHeight: 200)
                 }
-                ForEach(model.items, id: \.id) { item in row(item) }
+                if !model.items.isEmpty {
+                    MbListCard {
+                        ForEach(model.items, id: \.id) { item in row(item, last: item.id == model.items.last?.id) }
+                    }
+                    .environment(\.mbRowWraps, true)
+                    .padding(.horizontal, Tokens.Space.s4)
+                }
                 if model.next != nil {
                     MbButton(l10n.t("suggestions-more"), variant: .secondary, size: .wide, enabled: !model.loading) { Task { await model.more() } }
                         .padding(Tokens.Space.s4)
@@ -90,13 +106,17 @@ struct SuggestionsView: View {
         .padding(Tokens.Space.s4)
     }
 
-    private func row(_ item: SugWire.Suggestion) -> some View {
+    private func row(_ item: SugWire.Suggestion, last: Bool) -> some View {
         let author = item.authorName.map { name in
             roleAndPerson(role: item.authorRole ?? "", person: name, formOfAddress: nil, l10n)
         }
-        let meta = [author, suggestionMoment(item.sentAt, app: app, l10n: l10n, digits: digits)].compactMap { $0 }.joined(separator: " · ")
+        let moment = suggestionMoment(item.sentAt, app: app, l10n: l10n, digits: digits)
+        // The director's row names the author first; an author's own row leads with the text.
+        let named = item.authorName != nil
         return MbListRow(
-            primary: isolate(item.text), secondary: meta,
+            primary: named ? isolate(item.authorName ?? "") : isolate(item.text),
+            secondary: named ? "\([item.authorRole.map { roleAndPerson(role: $0, person: "", formOfAddress: nil, l10n) }, moment].compactMap { $0 }.joined(separator: " · "))\n\(isolate(item.text))" : moment,
+            showDivider: !last,
             onTap: { open(SchoolRoute(.Suggestions, id: item.id)) },
             trailing: {
                 VStack(alignment: .trailing, spacing: Tokens.Space.s1) {
@@ -147,6 +167,7 @@ struct SuggestionDetailView: View {
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
+    @State private var deciding = false
 
     var body: some View {
         ScrollView {
@@ -171,15 +192,40 @@ struct SuggestionDetailView: View {
         }
         .background(theme.colors.bg)
         .task { await model.load() }
+        .onChange(of: model.saved) { _, saved in if saved { deciding = false } }
+        .mbBottomSheet(isPresented: $deciding, title: l10n.t(sheetTitle), detents: [.fraction(0.9)]) {
+            decisionForm
+        } footer: {
+            MbButton(
+                l10n.t("suggestions-save"), size: .wide, loading: model.acting,
+                enabled: SuggestionText.valid(model.explanation) && (!model.decided || SuggestionText.valid(model.reason))
+            ) { Task { await model.decide() } }
+            .accessibilityIdentifier("suggestions.confirm")
+        }
+    }
+
+    private var sheetTitle: String {
+        model.decided ? "suggestions-correct" : model.decision == "adopted" ? "suggestions-action-adopt" : "suggestions-action-defer"
     }
 
     @ViewBuilder private func entry(_ item: SugWire.Suggestion) -> some View {
-        if let name = item.authorName {
-            small(roleAndPerson(role: item.authorRole ?? "", person: name, formOfAddress: nil, l10n))
+        MbListCard {
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                HStack {
+                    if let name = item.authorName {
+                        Text(verbatim: isolate(name)).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                    }
+                    Spacer()
+                    MbStatusChip(kind: .neutral, label: l10n.t("suggestions-state-\(item.state.rawValue)"), showsIcon: false)
+                }
+                small([
+                    item.authorName == nil ? nil : roleAndPerson(role: item.authorRole ?? "", person: "", formOfAddress: nil, l10n),
+                    suggestionMoment(item.sentAt, app: app, l10n: l10n, digits: digits),
+                ].compactMap { $0 }.joined(separator: " · "))
+                typed(item.text)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(Tokens.Space.s4)
         }
-        small(suggestionMoment(item.sentAt, app: app, l10n: l10n, digits: digits))
-        MbStatusChip(kind: .neutral, label: l10n.t("suggestions-state-\(item.state.rawValue)"))
-        typed(item.text)
         if let events = item.events, !events.isEmpty {
             MbSectionHeader(text: l10n.t("suggestions-reply"))
             ForEach(Array(events.enumerated()), id: \.offset) { _, event in
@@ -196,33 +242,58 @@ struct SuggestionDetailView: View {
     }
 
     @ViewBuilder private func actions(_ item: SugWire.Suggestion) -> some View {
-        @Bindable var model = model
-        let explanationError = model.actionFailure?.fieldMessage("explanation")
-        let reasonError = model.actionFailure?.fieldMessage("correctionReason")
+        MbSectionHeader(text: l10n.t("suggestions-follow-up"))
+        small(l10n.t("suggestions-private-reply"))
         if item.state == .received {
             MbButton(l10n.t("suggestions-start-review"), variant: .secondary, size: .wide, enabled: !model.acting) { Task { await model.startReview() } }
         }
-        MbSectionHeader(text: l10n.t(model.decided ? "suggestions-correct" : "suggestions-decide"))
-        MbSegmented(
-            options: ["adopted", "deferred"].map { MbOption(id: $0, label: l10n.t("suggestions-state-\($0)")) },
-            selectedId: model.decision
-        ) { model.decision = $0 }
-        // Counted in code points, as the school does: the component's own limit counts letters with their marks as one.
-        MbTextArea(
-            label: l10n.t("suggestions-explanation"), text: $model.explanation,
-            error: SuggestionText.count(model.explanation) > SuggestionText.max ? l10n.t("suggestions-error-explanation") : explanationError
-        )
         if model.decided {
-            MbTextField(label: l10n.t("suggestions-correction-reason"), text: $model.reason)
-            if let reasonError { MbFieldMessage(text: reasonError, isError: true) }
+            MbButton(l10n.t("suggestions-correct"), variant: .secondary, size: .wide) { deciding = true }
+        } else {
+            HStack(spacing: Tokens.Space.s2) {
+                MbButton(l10n.t("suggestions-action-defer"), variant: .secondary, size: .wide) { choose("deferred") }
+                    .accessibilityIdentifier("suggestions.defer")
+                MbButton(l10n.t("suggestions-action-adopt"), size: .wide) { choose("adopted") }
+                    .accessibilityIdentifier("suggestions.adopt")
+            }
         }
-        if let failure = model.actionFailure, explanationError == nil, reasonError == nil {
-            MbBanner(kind: .error, text: failure.userMessage(l10n))
+    }
+
+    private func choose(_ decision: String) {
+        model.decision = decision
+        deciding = true
+    }
+
+    /// The decision sheet (FR-030): a private explanation, and for a correction its reason. Adopting is a commitment.
+    private var decisionForm: some View {
+        @Bindable var model = model
+        let explanationError = model.actionFailure?.fieldMessage("explanation")
+        let reasonError = model.actionFailure?.fieldMessage("correctionReason")
+        let left = SuggestionText.max - SuggestionText.count(model.explanation)
+        return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            small(l10n.t(model.decision == "adopted" ? "suggestions-adopt-note" : "suggestions-defer-note"))
+            if model.decided {
+                MbSegmented(
+                    options: ["adopted", "deferred"].map { MbOption(id: $0, label: l10n.t("suggestions-state-\($0)")) },
+                    selectedId: model.decision
+                ) { model.decision = $0 }
+            }
+            // Counted in code points, as the school does: the component's own limit counts letters with their marks as one.
+            MbTextArea(
+                label: l10n.t("suggestions-explanation"), text: $model.explanation,
+                error: left < 0 ? l10n.t("suggestions-error-explanation") : explanationError
+            )
+            Text(verbatim: l10n.t("register-remaining", isolate(digits.format(String(left)))))
+                .mbText(theme.type.caption).monospacedDigit().foregroundStyle(left < 0 ? theme.colors.absent : theme.colors.fg2)
+            if model.decided {
+                MbTextField(label: l10n.t("suggestions-correction-reason"), text: $model.reason)
+                if let reasonError { MbFieldMessage(text: reasonError, isError: true) }
+            }
+            if let failure = model.actionFailure, explanationError == nil, reasonError == nil {
+                MbBanner(kind: .error, text: failure.userMessage(l10n))
+            }
         }
-        MbButton(
-            l10n.t("suggestions-save"), size: .wide, loading: model.acting,
-            enabled: SuggestionText.valid(model.explanation) && (!model.decided || SuggestionText.valid(model.reason))
-        ) { Task { await model.decide() } }
+        .padding(Tokens.Space.s4)
     }
 
     private func small(_ text: String) -> some View {

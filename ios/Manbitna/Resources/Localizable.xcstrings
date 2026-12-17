@@ -9261,6 +9261,29 @@
         }
       }
     },
+    "calendar-programme-days-required" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر يومًا واحدًا على الأقل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose at least one day."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez au moins un jour."
+          }
+        }
+      }
+    },
     "calendar-programme-default" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9280,6 +9303,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "jours habituels de l'école"
+          }
+        }
+      }
+    },
+    "calendar-programme-different-days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديد أيام مختلفة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose different days"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir d'autres jours"
           }
         }
       }
@@ -9372,6 +9418,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom du programme"
+          }
+        }
+      }
+    },
+    "calendar-programme-save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ البرنامج"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save programme"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer le programme"
+          }
+        }
+      }
+    },
+    "calendar-programmes-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البرامج الدراسية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Study programmes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programmes d'études"
           }
         }
       }
@@ -19754,6 +19846,29 @@
         }
       }
     },
+    "group-next-lessons" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحصص القادمة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming classes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prochains cours"
+          }
+        }
+      }
+    },
     "groups-add" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21318,6 +21433,29 @@
         }
       }
     },
+    "groups-no-match" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد مجموعة تطابق هذا البحث"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No group matches this search"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun groupe ne correspond à cette recherche"
+          }
+        }
+      }
+    },
     "groups-no-teacher" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21893,6 +22031,29 @@
         }
       }
     },
+    "groups-search-or-teacher" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث باسم المجموعة أو المعلّم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search by group or teacher"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher un groupe ou un enseignant"
+          }
+        }
+      }
+    },
     "groups-stat-full" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22188,6 +22349,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Groupes"
+          }
+        }
+      }
+    },
+    "groups-totals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عدد المجموعات: %1$@ · المقاعد المشغولة: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ groups · %2$@ seats taken"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ groupes · %2$@ places occupées"
           }
         }
       }
@@ -29663,6 +29847,29 @@
         }
       }
     },
+    "inbox-announcements" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإعلانات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Announcements"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annonces"
+          }
+        }
+      }
+    },
     "inbox-archive" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29985,6 +30192,29 @@
         }
       }
     },
+    "inbox-back-to-received" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العودة إلى الوارد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to inbox"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à la boîte de réception"
+          }
+        }
+      }
+    },
     "inbox-body" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30054,6 +30284,52 @@
         }
       }
     },
+    "inbox-change-recipients" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير المستلمين"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change recipients"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer les destinataires"
+          }
+        }
+      }
+    },
+    "inbox-choose-recipients" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر المستلمين"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose recipients"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir les destinataires"
+          }
+        }
+      }
+    },
     "inbox-claim-thread" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30096,6 +30372,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rédiger une annonce"
+          }
+        }
+      }
+    },
+    "inbox-confirm-selection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأكيد الاختيار"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm selection"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmer le choix"
           }
         }
       }
@@ -30928,6 +31227,29 @@
         }
       }
     },
+    "inbox-new-announcement" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعلان جديد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New announcement"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle annonce"
+          }
+        }
+      }
+    },
     "inbox-new-draft" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31338,6 +31660,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvert"
+          }
+        }
+      }
+    },
+    "inbox-options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خيارات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options"
           }
         }
       }
@@ -31894,6 +32239,52 @@
         }
       }
     },
+    "inbox-review-action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مراجعة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relire"
+          }
+        }
+      }
+    },
+    "inbox-review-notice-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مراجعة الإعلان"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review the notice"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relire l'annonce"
+          }
+        }
+      }
+    },
     "inbox-review-reason" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -32074,6 +32465,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rechercher un groupe à ajouter"
+          }
+        }
+      }
+    },
+    "inbox-search-recipients" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث بالاسم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search by name"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher par nom"
           }
         }
       }
@@ -53826,6 +54240,52 @@
         }
       }
     },
+    "scan-late" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت الحصة عند %1$@. المسح ما زال يسجّل الحضور في هذا السجل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The class ended at %1$@. A scan still records attendance in this register."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La séance s'est terminée à %1$@. Un scan enregistre encore la présence dans ce registre."
+          }
+        }
+      }
+    },
+    "scan-late-no-alert" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت الحصة عند %1$@. المسح ما زال يسجّل الحضور، لكن لن يُرسل تنبيه الوصول."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The class ended at %1$@. A scan still records attendance, but no arrival alert will be sent."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La séance s'est terminée à %1$@. Un scan enregistre encore la présence, mais aucune alerte d'arrivée ne sera envoyée."
+          }
+        }
+      }
+    },
     "scan-manual-fallback" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -62539,6 +62999,29 @@
         }
       }
     },
+    "students-attendance-register" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجل الحضور"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendance record"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registre de présence"
+          }
+        }
+      }
+    },
     "students-confirm-distinct" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63436,6 +63919,29 @@
         }
       }
     },
+    "students-photo-action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير الصورة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change photo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer la photo"
+          }
+        }
+      }
+    },
     "students-reason-help" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63850,6 +64356,52 @@
         }
       }
     },
+    "students-tab-brief" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نبذة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summary"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résumé"
+          }
+        }
+      }
+    },
+    "students-tab-family" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأسرة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Family"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Famille"
+          }
+        }
+      }
+    },
     "students-tab-groups" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63915,6 +64467,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historique"
+          }
+        }
+      }
+    },
+    "students-tab-manage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدارة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestion"
           }
         }
       }
@@ -64145,6 +64720,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Emploi du temps"
+          }
+        }
+      }
+    },
+    "subject-timetable-action-pupil" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جدول الطالب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pupil timetable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emploi du temps de l'élève"
           }
         }
       }
@@ -64448,6 +65046,75 @@
         }
       }
     },
+    "suggestions-action-adopt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اعتماد الاقتراح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adopt the suggestion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adopter la suggestion"
+          }
+        }
+      }
+    },
+    "suggestions-action-defer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأجيل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reporter"
+          }
+        }
+      }
+    },
+    "suggestions-adopt-note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاعتماد التزام بتنفيذ الفكرة. وضّح الخطوة المقبلة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adopting is a commitment to carry the idea out. Explain the next step."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adopter engage à mettre l'idée en œuvre. Précisez la prochaine étape."
+          }
+        }
+      }
+    },
     "suggestions-answered" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -64467,6 +65134,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Répondues"
+          }
+        }
+      }
+    },
+    "suggestions-board-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقتراحات المدرسة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "School suggestions"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestions de l'école"
           }
         }
       }
@@ -64609,6 +65299,52 @@
         }
       }
     },
+    "suggestions-defer-note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وضّح سبب التأجيل لصاحب الاقتراح."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell the author why it is deferred."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expliquez à l'auteur pourquoi la suggestion est reportée."
+          }
+        }
+      }
+    },
+    "suggestions-directors-only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للمديرين فقط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Directors only"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direction uniquement"
+          }
+        }
+      }
+    },
     "suggestions-empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -64747,6 +65483,29 @@
         }
       }
     },
+    "suggestions-follow-up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متابعة الاقتراح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow up"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi de la suggestion"
+          }
+        }
+      }
+    },
     "suggestions-mine" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -64789,6 +65548,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voir plus"
+          }
+        }
+      }
+    },
+    "suggestions-newest-first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأحدث قرارًا أولًا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest decision first"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière décision d'abord"
+          }
+        }
+      }
+    },
+    "suggestions-oldest-first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقدم أولًا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oldest first"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus anciennes d'abord"
           }
         }
       }
@@ -64858,6 +65663,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seuls les directeurs de l’école voient votre nom et votre suggestion."
+          }
+        }
+      }
+    },
+    "suggestions-private-reply" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرد خاص بصاحب الاقتراح ومديري المدرسة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The reply is private to the author and the school directors."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La réponse reste privée entre l'auteur et la direction."
           }
         }
       }
@@ -72427,6 +73255,29 @@
         }
       }
     },
+    "tuition-no-match" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد رسوم تطابق هذا البحث"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No fees match this search"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun frais ne correspond à cette recherche"
+          }
+        }
+      }
+    },
     "tuition-notice-adjusted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -73738,6 +74589,29 @@
         }
       }
     },
+    "tuition-school-total" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إجمالي المتبقي للمدرسة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total remaining for the school"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total restant pour l'école"
+          }
+        }
+      }
+    },
     "tuition-settings-title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -73991,6 +74865,29 @@
         }
       }
     },
+    "tuition-student-file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف الطالب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pupil record"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossier de l'élève"
+          }
+        }
+      }
+    },
     "tuition-student-none" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -74102,6 +74999,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En retard"
+          }
+        }
+      }
+    },
+    "tuition-summary-overdue-part" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "منه متأخر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of which overdue"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dont en retard"
           }
         }
       }

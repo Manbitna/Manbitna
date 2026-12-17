@@ -672,7 +672,11 @@ private fun SignedInSchool(
                         val inbox = remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) }
                         ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
                     }
-                    route.page == SchoolPage.Inbox -> InboxScreen(api, context, session, route.id, back, detailInsets)
+                    route.page == SchoolPage.Inbox -> InboxScreen(
+                        api, context, session, route.id, back, detailInsets,
+                        suggestions = access.allows(SchoolPage.Suggestions),
+                        onSuggestions = { open(SchoolRoute(SchoolPage.Suggestions)) },
+                    )
                     else -> SchoolFrame(route, backAction, detailInsets) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {

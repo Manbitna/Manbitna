@@ -10,19 +10,19 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Set the `028` row in `specs/README.md` to "In progress" when S0 starts.
+- [X] T001 Set the `028` row in `specs/README.md` to "In progress" when S0 starts.
 
 ## Phase 2: Late scoped scan (S0, blocks US2)
 
 **Goal**: FR-012 and FR-013 on the server, so web and apps share one rule.
 
-- [ ] T002 Add the failing table tests for the decision in `data-model.md` "Scoped scan decision" (inside window, 30 minutes exactly and 30 minutes and 1 second after, daily cutoff, not hand-markable, submitted, cancelled, before opening) in `crates/domain/src/attendance/check_in.rs`.
-- [ ] T003 Implement the decision in `crates/domain/src/attendance/check_in.rs` with a constant `ARRIVAL_ALERT_LEEWAY` of 30 minutes; leave `scan_open` and entrance `resolve` unchanged.
-- [ ] T004 Add a scoped check beside `SessionContext::card_scan_open` in `crates/db/src/registers.rs` that takes whether the actor may still mark by hand (office: not submitted; teacher of record or cover: also `now < window_end`). Use it for `can_scan_cards` and for `session_scan` (web class scanner, `crates/db/src/check_in.rs`). Leave `card_scan_open` unchanged: confirmed entrance choices rely on it.
-- [ ] T005 In `record` in `crates/db/src/check_in.rs`, use the scoped check for `Kind::Session` only; `Kind::Entrance` keeps `card_scan_open`. Keep the mark and attempt but write `attendance.arrived` only when the decision says so.
-- [ ] T006 Add access tests for every row of the quickstart.md late-scan table, including the other-school, ended-cover and `card_scanning`-only refusals, in `tests/access/tests/check_in.rs`; in `tests/access/tests/entrance_scan.rs` confirm that both a plain entrance scan and a confirmed choice on an ended, still-editable register return `closed` or no match.
-- [ ] T007 Show the late context on the web scan control and scan page for office and teacher (`crates/app/src/web/office/attendance/registers.rs`, `crates/app/src/web/teacher/attendance/registers.rs`, `crates/app/src/web/office/scan.rs`), with strings in `locales/ar.ftl`, `fr.ftl`, `en.ftl`.
-- [ ] T008 [P] Update the `/check-ins` description in `specs/004-attendance-and-cover/contracts/openapi.yaml`, then run `ios/ManbitnaAPI/sync-contracts.sh`.
+- [X] T002 Add the failing table tests for the decision in `data-model.md` "Scoped scan decision" (inside window, 30 minutes exactly and 30 minutes and 1 second after, daily cutoff, not hand-markable, submitted, cancelled, before opening) in `crates/domain/src/attendance/check_in.rs`.
+- [X] T003 Implement the decision in `crates/domain/src/attendance/check_in.rs` with a constant `ARRIVAL_ALERT_LEEWAY` of 30 minutes; leave `scan_open` and entrance `resolve` unchanged.
+- [X] T004 Add a scoped check beside `SessionContext::card_scan_open` in `crates/db/src/registers.rs` that takes whether the actor may still mark by hand (office: not submitted; teacher of record or cover: also `now < window_end`). Use it for `can_scan_cards` and for `session_scan` (web class scanner, `crates/db/src/check_in.rs`). Leave `card_scan_open` unchanged: confirmed entrance choices rely on it.
+- [X] T005 In `record` in `crates/db/src/check_in.rs`, use the scoped check for `Kind::Session` only; `Kind::Entrance` keeps `card_scan_open`. Keep the mark and attempt but write `attendance.arrived` only when the decision says so.
+- [X] T006 Add access tests for every row of the quickstart.md late-scan table, including the other-school, ended-cover and `card_scanning`-only refusals, in `tests/access/tests/check_in.rs`; in `tests/access/tests/entrance_scan.rs` confirm that both a plain entrance scan and a confirmed choice on an ended, still-editable register return `closed` or no match.
+- [X] T007 Show the late context on the web scan control and scan page for office and teacher (`crates/app/src/web/office/attendance/registers.rs`, `crates/app/src/web/teacher/attendance/registers.rs`, `crates/app/src/web/office/scan.rs`), with strings in `locales/ar.ftl`, `fr.ftl`, `en.ftl`.
+- [X] T008 [P] Update the `/check-ins` description in `specs/004-attendance-and-cover/contracts/openapi.yaml`, then run `ios/ManbitnaAPI/sync-contracts.sh`.
 
 **Checkpoint**: `cargo test -p domain check_in` and `cargo test -p access-tests --test access -- check_in::` pass.
 
@@ -80,20 +80,20 @@
 
 **Goal**: FR-014–017. **Independent test**: spec.md User Story 3.
 
-- [ ] T034 [P] [US3] Tests: no default audience, category change clears targets, draft restores without broadening, stale digest blocks confirm, single publish, in `AT/inbox/` and `IT/Inbox/`.
-- [ ] T035 [P] [US3] Inbox order of M06 (إعلان جديد and folders first, settings under خيارات) in `A/inbox/InboxScreen.kt`, `A/inbox/InboxControls.kt` and `I/Pages/Inbox/InboxPages.swift`. Includes the message reader sheet and the private conversations row.
-- [ ] T036 [US3] Composer sheet and recipient picker of M07 (five choices, group recipient types, Arabic-tolerant search, only authorised options from `/inbox/options`) in `A/inbox/ComposeNoticeScreen.kt`, `A/inbox/DraftRecovery.kt` and `I/Pages/Inbox/ComposeViews.swift`, `DraftRecovery.swift`; data-model.md "Audience selection".
-- [ ] T037 [US3] Review screen with school, type, labels, unique count, title and body from draft preview; confirm with `audienceDigest`, re-review when stale, keep text on failure, same files. Home's announcement action opens this composer (`A/home/OfficeHomeBlocks.kt`, `I/Pages/OfficeHome/OfficeHomeView.swift`).
+- [ ] T034 [P] [US3] Tests: no default audience, category change clears targets, draft restores without broadening, stale digest blocks confirm, single publish, in `AT/inbox/` and `IT/Inbox/`. (Android partial: tests for no default audience and the normaliser only) (iPhone: recipient selection test only)
+- [ ] T035 [P] [US3] Inbox order of M06 (إعلان جديد and folders first, settings under خيارات) in `A/inbox/InboxScreen.kt`, `A/inbox/InboxControls.kt` and `I/Pages/Inbox/InboxPages.swift`. Includes the message reader sheet and the private conversations row. (Android partial: order, options sheet, folders and private row done; reader sheet not) (iPhone done, except the reader sheet: a notice still opens as a page)
+- [X] T036 [US3] Composer sheet and recipient picker of M07 (five choices, group recipient types, Arabic-tolerant search, only authorised options from `/inbox/options`) in `A/inbox/ComposeNoticeScreen.kt`, `A/inbox/DraftRecovery.kt` and `I/Pages/Inbox/ComposeViews.swift`, `DraftRecovery.swift`; data-model.md "Audience selection". (Android done)
+- [X] T037 [US3] Review screen with school, type, labels, unique count, title and body from draft preview; confirm with `audienceDigest`, re-review when stale, keep text on failure, same files. Home's announcement action opens this composer (`A/home/OfficeHomeBlocks.kt`, `I/Pages/OfficeHome/OfficeHomeView.swift`). (Android done)
 - [ ] T038 [US3] The same comparison for messages, composer, picker and review (SC-006).
 
 ## Phase 6: US4 — Find a pupil, programme or balance (P2)
 
 **Goal**: FR-018–021. **Independent test**: spec.md User Story 4.
 
-- [ ] T039 [P] [US4] Groups with counts and search, group page with dated lessons and roster, in `A/groups/` and `I/Pages/Staff/GroupsViews.swift`.
-- [ ] T040 [P] [US4] Pupil search and M08 profile (header once, attendance and timetable first, tabs, إدارة with named confirmation for graduation and withdrawal) in `A/students/StudentDirectoryScreen.kt`, `A/students/StudentRecordScreen.kt`, `A/students/StatusSheet.kt` and `I/Pages/Student/`. Includes the pupil timetable and attendance sheets.
-- [ ] T041 [P] [US4] Calendar sections and separate programme form of M09 (school days or seven toggles, restore mode, validation) in `A/calendar/` and `I/Pages/Staff/CalendarViews.swift`, with tests in `AT/calendar/` and `IT/Pages/`.
-- [ ] T042 [P] [US4] Fee follow-up of M10 (remaining, overdue subset, collected, status plus name filter, distinct empty states) in `A/home/FinanceScreens.kt` and `I/Pages/Tuition/`, with filter tests in `AT/home/` and `IT/Tuition/`.
+- [ ] T039 [P] [US4] Groups with counts and search, group page with dated lessons and roster, in `A/groups/` and `I/Pages/Staff/GroupsViews.swift`. (Android partial: totals, search and cards done; group page restyle not) (iPhone done, without the teacher name on the list row: the list read has none)
+- [ ] T040 [P] [US4] Pupil search and M08 profile (header once, attendance and timetable first, tabs, إدارة with named confirmation for graduation and withdrawal) in `A/students/StudentDirectoryScreen.kt`, `A/students/StudentRecordScreen.kt`, `A/students/StatusSheet.kt` and `I/Pages/Student/`. Includes the pupil timetable and attendance sheets. (Android partial: profile order and manage tab done; directory restyle not) (iPhone done; تقدّم الطالب left out, E01)
+- [ ] T041 [P] [US4] Calendar sections and separate programme form of M09 (school days or seven toggles, restore mode, validation) in `A/calendar/` and `I/Pages/Staff/CalendarViews.swift`, with tests in `AT/calendar/` and `IT/Pages/`. (Android partial: programme form sheet and cards done; other tabs not) (iPhone done, create only: the school has no programme update)
+- [X] T042 [P] [US4] Fee follow-up of M10 (remaining, overdue subset, collected, status plus name filter, distinct empty states) in `A/home/FinanceScreens.kt` and `I/Pages/Tuition/`, with filter tests in `AT/home/` and `IT/Tuition/`. (Android done)
 - [ ] T043 [US4] The same comparison for المزيد, groups, pupils, calendar, programmes and fees (SC-006, SC-009).
 
 ## Phase 7: Polish (S5)
@@ -108,11 +108,11 @@
 
 ### S0
 
-- [ ] T049 Add `arrival_alert_until` to the register read and the class scan session (research.md R2), with tests, in `crates/db/src/registers.rs`, `crates/db/src/check_in.rs` and the 004 contract; web wording (T007) uses it.
+- [X] T049 Add `arrival_alert_until` to the register read and the class scan session (research.md R2), with tests, in `crates/db/src/registers.rs`, `crates/db/src/check_in.rs` and the 004 contract; web wording (T007) uses it.
 
 ### S1
 
-- [ ] T050 [US1] Add `marked` and `total` per session to today, only for actors who may read the register, with role-negative tests (research.md R7), in `crates/app/src/api/` and the 004 contract.
+- [X] T050 [US1] Add `marked` and `total` per session to today, only for actors who may read the register, with role-negative tests (research.md R7), in `crates/app/src/api/` and the 004 contract.
 - [ ] T051 [P] [US1] Android Home of FR-025: date and time in the band, amber overdue row, live classes with progress tags, completion meter counting submitted registers, links to absent pupils, groups and pupils. Coverage and enrolment rows appear in amber only when not zero. (Built except progress tags, waiting on T050, and the entrance action, waiting on T028.)
 - [ ] T052 [P] [US1] iPhone: the same as T051. (Built except progress tags, waiting on T050, and the entrance action, waiting on T028.)
 - [X] T053 [P] [US1] المزيد of FR-028 on both apps: people search row first, sections by task, صندوق الاقتراحات beside الرسائل, query and scroll restored on back.
@@ -124,14 +124,14 @@
 
 ### S3
 
-- [ ] T056 [US5] Messages: صندوق الاقتراحات entry that keeps the current folder, no counts or excerpts outside the box, both apps.
-- [ ] T057 [US5] Restyle the 030 director queue, detail and decision sheet to FR-029 and FR-030, keeping author views, in `A/suggestions/` and `I/Pages/Suggestions/`.
-- [ ] T058 [US5] Tests for SC-008: no suggestion data through More, Messages, search, badges or notifications, per role and after switching school.
+- [X] T056 [US5] Messages: صندوق الاقتراحات entry that keeps the current folder, no counts or excerpts outside the box, both apps. (Android done)
+- [X] T057 [US5] Restyle the 030 director queue, detail and decision sheet to FR-029 and FR-030, keeping author views, in `A/suggestions/` and `I/Pages/Suggestions/`. (Android done)
+- [ ] T058 [US5] Tests for SC-008: no suggestion data through More, Messages, search, badges or notifications, per role and after switching school. (iPhone: More placement test only)
 
 ### S4
 
-- [ ] T059 [US4] Fee statement of FR-031 opened from a fee row, using the existing payer statement read, return filters kept, both apps.
-- [ ] T060 [P] [US4] One Arabic normaliser per app for More, pupil, group and fee search (FR-028), with a test.
+- [ ] T059 [US4] Fee statement of FR-031 opened from a fee row, using the existing payer statement read, return filters kept, both apps. (Android partial: a fee row opens the existing payer account; the FR-031 statement layout is not checked) (iPhone done)
+- [ ] T060 [P] [US4] One Arabic normaliser per app for More, pupil, group and fee search (FR-028), with a test. (Android partial: More and group search use it; pupil and fee search are server side) (iPhone done: More, pickers, groups, select; pupil and fee text is matched by the school)
 
 ## Dependencies
 

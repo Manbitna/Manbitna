@@ -265,6 +265,7 @@ protocol GroupsService: Sendable {
         studentId: String, from: String, to: String, effectiveOn: String, reason: String, capacityOverrideReason: String?
     ) async throws
     func searchStudents(_ query: String) async throws -> [Sched.Ref]
+    func sessions(from: String, to: String) async throws -> [Sched.Session]
 }
 
 /// 003 US4: timetable versions, the draft editor, the publish preview and publication.
