@@ -128,6 +128,9 @@ module "github" {
   repository        = var.github_repository
   environment       = local.environment
   manage_repository = true
+  # The repository is public and has no description (the module defaults are private and a tagline).
+  repository_visibility  = "public"
+  repository_description = ""
 
   # The iOS app (feature 017): APNs sender settings and universal-link app IDs. A value left empty is not
   # created, because GitHub does not take blank variables or secrets; the Worker then reports APNs as not
