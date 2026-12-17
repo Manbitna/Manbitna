@@ -27,12 +27,18 @@
     {% endif %}
   {% endif %}
   <div class="cluster">
+  {% if let Some(dhref) = discussion_href %}
+    <a class="btn" data-variant="secondary" href="{{ dhref }}" data-testid="notice-discussion-link">{{ tr.t("conversations-tab-discussion") }}</a>
+  {% else %}
+    <span class="t-small" data-testid="notice-private-only">{{ tr.t("conversations-private-only") }}</span>
+  {% endif %}
   <a class="btn" data-variant="quiet" href="{{ action }}/history">{{ tr.t("inbox-history") }}</a>
   {% if notice.is_sender %}
     <a class="btn" data-variant="quiet" href="{{ action }}/recipients">{{ tr.t("inbox-recipient-status") }}</a>
   {% endif %}
   </div>
   {% if !reply_children.is_empty() || staff_reply %}
+    <p class="t-small" data-testid="notice-private-warning">{{ tr.t("conversations-private-warning") }}</p>
     <form method="post" action="{{ back }}/threads" class="stack form-body">
       <input type="hidden" name="command" value="{{ command }}">
       <input type="hidden" name="notice" value="{{ notice.reference.id }}">

@@ -90,6 +90,9 @@
     <legend class="field-label">{{ tr.t("inbox-display-options") }}</legend>
     {% call choices::checkbox("important", tr.t("inbox-important"), draft.content.flags.important, false, false, "", "on") %}{% endcall %}
     {% call choices::checkbox("request_acknowledgement", tr.t("inbox-request-ack"), draft.content.flags.request_acknowledgement, false, false, "", "on") %}{% endcall %}
+    {% if discussions_allowed %}
+    {% call choices::checkbox("discussion_enabled", tr.t("conversations-policy-discussion"), draft.content.flags.discussion_enabled, false, false, "", "on") %}{% endcall %}
+    {% endif %}
     <div class="field">
       <label class="field-label" for="inbox-pin">{{ tr.t("inbox-pin-until") }}</label>
       <div class="field-wrap"><input class="field-input" type="date" id="inbox-pin" name="pin_until" value="{{ pin_until }}"></div>

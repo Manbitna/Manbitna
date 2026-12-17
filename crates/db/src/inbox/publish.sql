@@ -1,11 +1,22 @@
 , published AS (
-    INSERT INTO inbox_notices (id, school_id, author_id, attribution_kind, attribution_label, audience_kind)
+    INSERT INTO inbox_notices (id, school_id, author_id, attribution_kind, attribution_label, audience_kind, discussion_enabled)
     SELECT $3, d.school_id, d.owner_id, CASE WHEN ctx.actor_role = 'teacher' THEN 'teacher' ELSE 'office' END,
-           CASE WHEN ctx.actor_role = 'teacher' THEN coalesce(p.name_ar, p.name_latin) ELSE ctx.name_ar END, d.mode
+           CASE WHEN ctx.actor_role = 'teacher' THEN coalesce(p.name_ar, p.name_latin) ELSE ctx.name_ar END, d.mode, d.discussion_enabled
     FROM draft d JOIN resolved r ON r.id = d.id JOIN context ctx ON ctx.school_id = d.school_id
     JOIN persons p ON p.school_id = ctx.school_id AND p.id = ctx.person_id
     WHERE r.ready AND r.selection_available AND r.digest = $2
-    RETURNING school_id, id, author_id
+    RETURNING school_id, id, author_id, discussion_enabled
+),
+written_discussion AS (
+    INSERT INTO conversations (
+        id, school_id, kind, notice_id, name, purpose,
+        created_by_membership_id, moderator_membership_id, state
+    )
+    SELECT app.uuid_v7(), n.school_id, 'notice_discussion', n.id,
+           left(btrim(regexp_replace(d.body, E'[\\r\\n]+', ' ', 'g')), 80), '',
+           n.author_id, n.author_id, 'active'
+    FROM published n JOIN draft d ON d.school_id = n.school_id
+    WHERE n.discussion_enabled
 ),
 written_revision AS (
     INSERT INTO inbox_notice_revisions (id, school_id, notice_id, sequence, kind, body,

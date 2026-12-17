@@ -21,7 +21,7 @@ enum NavSections {
             return []
         default:
             candidates = [
-                Section(titleKey: nil, pages: [.Inbox, .Suggestions]),
+                Section(titleKey: nil, pages: [.Inbox, .Suggestions, .Conversations]),
                 Section(titleKey: "nav-section-today", pages: [
                     .Today, .OfficeAbsences, .CoverDesk, .AbsentPupils, .Outstanding, .ReleaseQueue,
                     .Timetables, .Calendar, .Changes, .AttendanceSettings,

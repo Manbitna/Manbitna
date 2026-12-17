@@ -552,6 +552,7 @@ components:
         important: {"type":"boolean"}
         requestAcknowledgement: {"type":"boolean"}
         pinUntil: {"type":["string","null"],"format":"date"}
+        discussionEnabled: {"type":"boolean","default":false,"description":"Feature 031 FR-001: opt-in recipient discussion for general notices."}
       additionalProperties: false
     DraftContent:
       type: "object"
@@ -652,6 +653,7 @@ components:
         canArchive: {"type":"boolean"}
         replyChildren: {"type":"array","items":{"$ref":"#/components/schemas/PersonOption"}}
         canReplyToOfficeWithoutChild: {"type":"boolean"}
+        discussionConversationId: {"type":["string","null"],"format":"uuid","description":"Feature 031 FR-001: linked discussion conversation ID when enabled and caller is eligible."}
       additionalProperties: false
     Version:
       type: "object"

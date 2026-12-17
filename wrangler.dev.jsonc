@@ -52,6 +52,14 @@
     ]
   },
   "triggers": { "crons": ["*/10 * * * *"] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "CHAT_LIVE", "class_name": "SchoolLive" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1-school-live", "new_sqlite_classes": ["SchoolLive"] }
+  ],
   "assets": { "directory": "./static" },
   "ratelimits": [
     { "name": "CODE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }

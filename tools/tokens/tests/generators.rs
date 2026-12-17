@@ -811,11 +811,11 @@ fn number_formatting() {
 #[test]
 fn every_selected_icon_converts_and_the_outputs_are_consistent() {
     let (tok, root) = (tokens(), repo_root());
-    assert_eq!(tok.icons.len(), 71);
+    assert_eq!(tok.icons.len(), 73);
     let icons = load_icons(&root, &tok).unwrap();
     let sprite = sprite(&icons);
     let mirrored: Vec<&str> = [
-        "arrow-left", "arrow-right", "chevron-left", "chevron-right", "send", "reply", "undo-2", "log-out", "external-link", "list", "message-circle", "user-plus",
+        "arrow-left", "arrow-right", "chevron-left", "chevron-right", "send", "reply", "undo-2", "log-out", "external-link", "list", "chart-bar", "message-circle", "user-plus",
     ]
     .to_vec();
     for (icon, svg) in &icons {
@@ -837,7 +837,7 @@ fn every_selected_icon_converts_and_the_outputs_are_consistent() {
         }
     }
     assert!(sprite.contains("stroke=\"currentColor\"") && !sprite.contains("stroke=\"#"));
-    assert_eq!(sprite.matches("<symbol ").count(), 71);
+    assert_eq!(sprite.matches("<symbol ").count(), 73);
     // The generated files on disk match.
     assert_eq!(read("static/icons.svg"), sprite);
     assert_eq!(read("android/app/src/main/res/drawable/ic_arrow_left.xml"), drawable(&icons[0].0, &icons[0].1).unwrap());
@@ -892,9 +892,9 @@ fn build_then_verify_passes_and_matches_the_committed_files() {
     let dir = scratch("build-verify");
     assert!(tokens::run_verify(&dir).unwrap().len() > 70, "nothing built yet: everything is missing");
     let written = tokens::run_build(&dir).unwrap();
-    // tokens.css, generated.rs, Tokens.kt, Tokens.swift; sprite; 71 drawables; the asset catalog
-    // (root + 71 image sets of two files); components.css; 3 iOS fonts.
-    assert_eq!(written.len(), 4 + 1 + 71 + (1 + 2 * 71) + 1 + 3);
+    // tokens.css, generated.rs, Tokens.kt, Tokens.swift; sprite; 73 drawables; the asset catalog
+    // (root + 73 image sets of two files); components.css; 3 iOS fonts.
+    assert_eq!(written.len(), 4 + 1 + 73 + (1 + 2 * 73) + 1 + 3);
     assert!(tokens::run_verify(&dir).unwrap().is_empty());
     // Idempotent.
     assert!(tokens::run_build(&dir).unwrap().is_empty());

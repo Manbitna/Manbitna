@@ -39,6 +39,7 @@ mod budget;
 mod calendar;
 mod check_in;
 mod context;
+mod conversations;
 mod demo_copy;
 mod demo_dates;
 mod demo_erase;

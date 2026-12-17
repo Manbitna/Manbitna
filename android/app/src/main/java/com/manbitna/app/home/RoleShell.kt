@@ -114,9 +114,17 @@ internal fun RoleShell(
         MbNavItem(SchoolPage.FamilyWeek.name, stringResource(R.string.nav_week), R.drawable.ic_calendar_days),
         MbNavItem(SchoolPage.Inbox.name, stringResource(R.string.nav_messages), R.drawable.ic_inbox, badgeCount = unread),
     )
-    // 030: beside the inbox when the school offers it. It opens as a framed page, not a shell tab.
-    val tabs = if (!access.suggestionBox) items else items +
-        MbNavItem(SchoolPage.Suggestions.name, stringResource(R.string.suggestions_title), R.drawable.ic_inbox)
+    val tabs = buildList {
+        addAll(items)
+        // 031: beside the inbox for eligible adult roles (teachers and guardians; never students).
+        if (access.allows(SchoolPage.Conversations) && size < 5) {
+            add(MbNavItem(SchoolPage.Conversations.name, stringResource(R.string.conversations_nav), R.drawable.ic_message_circle))
+        }
+        // 030: beside the inbox when the school offers it. It opens as a framed page, not a shell tab.
+        if (access.suggestionBox && size < 5) {
+            add(MbNavItem(SchoolPage.Suggestions.name, stringResource(R.string.suggestions_title), R.drawable.ic_inbox))
+        }
+    }
     val plain = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)
 
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {

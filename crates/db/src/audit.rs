@@ -176,8 +176,11 @@ pub mod actions {
 ///
 /// Feature 004 adds `absence.withdrawn`, `cover.changed` and `register.submitted_late`; its
 /// `cover_coordinator.ended` and `attendance.corrected` are covered by the suffix rule.
-const REASON_REQUIRED: [&str; 22] = [
+const REASON_REQUIRED: [&str; 25] = [
     crate::suggestions::PARTICIPATION_CHANGED,
+    crate::conversations::actions::SETTINGS_UPDATED,
+    crate::conversations::actions::MODERATED,
+    crate::conversations::actions::CORRECTED,
     crate::settings::CAMPUS_ARCHIVED,
     actions::STUDENT_STATUS_CHANGED,
     actions::GUARDIAN_LINK_CHANGED,

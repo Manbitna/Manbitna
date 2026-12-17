@@ -9,7 +9,7 @@
 //! - an entry with a visit of copy A and a persona key cannot open copy B.
 
 use access_tests::demo::{day_in_week, enter, new_copy, visit};
-use access_tests::{DEMO_TENANT_TABLES, PROFILE_PHOTO_TABLES, PRIVATE_TABLES, PROGRESS_TABLES, TENANT_TABLES, TIMETABLE_TABLES, TestDb, new_id, new_token_hash};
+use access_tests::{CONVERSATION_TABLES, DEMO_TENANT_TABLES, PROFILE_PHOTO_TABLES, PRIVATE_TABLES, PROGRESS_TABLES, TENANT_TABLES, TIMETABLE_TABLES, TestDb, new_id, new_token_hash};
 use db::context::begin_request;
 use uuid::Uuid;
 
@@ -35,6 +35,7 @@ async fn a_session_of_one_copy_reads_nothing_of_another_in_any_tenant_table() {
         .chain(access_tests::tuition::TUITION_TABLES.iter())
         .chain(PROFILE_PHOTO_TABLES.iter())
         .chain(PROGRESS_TABLES.iter())
+        .chain(CONVERSATION_TABLES.iter())
         .chain(PRIVATE_TABLES.iter())
         .chain(DEMO_TENANT_TABLES.iter())
         .copied()

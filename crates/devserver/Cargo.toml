@@ -12,8 +12,8 @@ demo = ["app/demo", "db/demo"]
 [dependencies]
 app = { path = "../app" }
 db = { path = "../db" }
-axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "ws"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync"] }
 tower-http = { version = "0.7", default-features = false, features = ["fs"] }
 base64 = "0.22"
 deadpool-postgres = "0.14"

@@ -14,7 +14,7 @@ use crate::inbox::{Refusal, access::PUBLISH_SCOPE, commands::reserve};
 use crate::{Error, context::Request};
 
 const DRAFT_FIELDS: &str = "id, revision, body, mode, group_ids, staff_ids, group_recipients,
-    important, request_acknowledgement, pin_until";
+    important, request_acknowledgement, pin_until, discussion_enabled";
 pub(super) const NOTICE_SCOPE: &str = include_str!("read_notice.sql");
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -48,6 +48,7 @@ pub struct Notice {
     pub archived: bool,
     pub corrected_at: Option<DateTime<Utc>>,
     pub last_reminded_at: Option<DateTime<Utc>>,
+    pub discussion_conversation_id: Option<Uuid>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -104,6 +105,7 @@ fn flags(row: &Row) -> Flags {
         important: row.get("important"),
         request_acknowledgement: row.get("request_acknowledgement"),
         pin_until: row.get("pin_until"),
+        discussion_enabled: row.get("discussion_enabled"),
     }
 }
 
@@ -115,6 +117,11 @@ fn publisher(req: &Request<'_>, content: &Content) -> Result<(), Refusal> {
         return Err(Refusal::Forbidden);
     }
     if !content.fits_draft() {
+        return Err(Refusal::Invalid);
+    }
+    if content.flags.discussion_enabled
+        && content.selection.group_recipients() == Some(GroupRecipients::Students)
+    {
         return Err(Refusal::Invalid);
     }
     Ok(())
@@ -158,7 +165,8 @@ fn command_payload(content: &Content) -> Value {
             .map(GroupRecipients::as_str),
         content.flags.important,
         content.flags.request_acknowledgement,
-        content.flags.pin_until.map(|d| d.to_string())
+        content.flags.pin_until.map(|d| d.to_string()),
+        content.flags.discussion_enabled
     ])
 }
 
@@ -233,7 +241,7 @@ async fn write_draft(
         .selection
         .group_recipients()
         .map(GroupRecipients::as_str);
-    let params: [(&(dyn ToSql + Sync), Type); 9] = [
+    let params: [(&(dyn ToSql + Sync), Type); 10] = [
         (&id, Type::UUID),
         (&content.body, Type::TEXT),
         (&content.selection.mode(), Type::TEXT),
@@ -243,22 +251,23 @@ async fn write_draft(
         (&content.flags.important, Type::BOOL),
         (&content.flags.request_acknowledgement, Type::BOOL),
         (&content.flags.pin_until, Type::DATE),
+        (&content.flags.discussion_enabled, Type::BOOL),
     ];
     let changed = if let Some(expected) = expected {
         let mut params = params.to_vec();
         params.push((&expected, Type::INT4));
         req.tx.query_typed(
             "UPDATE inbox_drafts SET body = $2, mode = $3, group_ids = $4, staff_ids = $5, group_recipients = $6,
-                    important = $7, request_acknowledgement = $8, pin_until = $9, revision = revision + 1
+                    important = $7, request_acknowledgement = $8, pin_until = $9, discussion_enabled = $10, revision = revision + 1
              WHERE id = $1 AND school_id = app.current_school_id() AND owner_id = app.current_membership_id()
-               AND published_notice_id IS NULL AND revision = $10 RETURNING id",
+               AND published_notice_id IS NULL AND revision = $11 RETURNING id",
             &params,
         ).await?
     } else {
         req.tx.query_typed(
             "INSERT INTO inbox_drafts (id, school_id, owner_id, body, mode, group_ids, staff_ids,
-                 group_recipients, important, request_acknowledgement, pin_until)
-             VALUES ($1, app.current_school_id(), app.current_membership_id(), $2, $3, $4, $5, $6, $7, $8, $9)
+                 group_recipients, important, request_acknowledgement, pin_until, discussion_enabled)
+             VALUES ($1, app.current_school_id(), app.current_membership_id(), $2, $3, $4, $5, $6, $7, $8, $9, $10)
              RETURNING id",
             &params,
         ).await?
@@ -290,6 +299,7 @@ fn read_notice(row: &Row) -> Notice {
         archived: row.get("archived"),
         corrected_at: row.get("corrected_at"),
         last_reminded_at: row.get("last_reminded_at"),
+        discussion_conversation_id: row.get("discussion_conversation_id"),
     }
 }
 

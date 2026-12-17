@@ -146,6 +146,7 @@ pub async fn end(
             &[(&membership_id, Type::UUID), (&ends_on, Type::DATE), (&reason, Type::TEXT)],
         )
         .await?;
+    let _ = crate::conversations::access::mark_membership_revoked(&req.tx, membership_id).await;
     let event = AuditEvent::new(MEMBERSHIP_ENDED, "membership", membership_id)
         .reason(reason)
         .change("status", json!("active"), json!("ended"))

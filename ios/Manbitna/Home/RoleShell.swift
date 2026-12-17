@@ -10,6 +10,7 @@ extension SchoolPage {
         case .Home: "house"
         case .More: "layout-grid"
         case .Inbox, .Suggestions: "inbox"
+        case .Conversations, .ConversationDetail: "message-circle"
         case .Account: "user"
         case .Registers, .FamilyAttendance, .Outstanding: "clipboard-check"
         case .FamilyWeek, .Week, .Timetables: "calendar-days"
@@ -147,7 +148,7 @@ private struct ShellContent: View {
                     .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
                         destination(for: entry)
-                            .navigationTitle(pageTitle(entry.route))
+                            .navigationTitle(entry.route.page == .ConversationDetail ? "" : pageTitle(entry.route))
                             .navigationBarTitleDisplayMode(.inline)
                             .navigationBarBackButtonHidden(
                                 isOffice && entry.key == navigation.path.first?.key && Self.officeTabs.contains(entry.route.page)
@@ -360,7 +361,7 @@ private struct ShellContent: View {
     // MARK: - Bottom bar
 
     private var bottomBar: some View {
-        let items: [MbNavItem] = if isOffice {
+        var items: [MbNavItem] = if isOffice {
             // 028 M01 order: Home, Week, Scan, Messages, More. Scan waits for the school's answer.
             [navItem(.Home)] + (access.allows(.Week) ? [navItem(.Week, label: "nav-timetable")] : [])
                 + (scanAccess.entrance ? [scanItem] : [])
@@ -373,6 +374,8 @@ private struct ShellContent: View {
         }
         // 030 FR-001: the suggestion box is reached from Messages (and More for the office), not the bar,
         // where its name wrapped.
+        // 031: beside the inbox for eligible adult roles (teachers and guardians; never students).
+        if access.allows(.Conversations) && items.count < 5 { items.append(navItem(.Conversations)) }
         return MbBottomBar(items: items, selectedId: navigation.current.route.page.rawValue) { id in
             if let page = SchoolPage(rawValue: id), page != navigation.current.route.page { go(to: page) }
         }

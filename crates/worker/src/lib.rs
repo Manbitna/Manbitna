@@ -35,6 +35,7 @@ mod db_trace;
 mod consumer;
 mod events;
 mod limits;
+mod live;
 #[cfg(not(feature = "demo"))]
 mod push;
 mod queue;
@@ -148,6 +149,7 @@ async fn fetch_inner(
     }
     req.extensions_mut().insert(runtime::asset_links(&env));
     req.extensions_mut().insert(runtime::apple_app_ids(&env));
+    req.extensions_mut().insert(live::WorkerLiveNotifier::handle(&env));
     // The demo's limits, and its startup guard once per isolate (feature 010 research R1, R8).
     #[cfg(feature = "demo")]
     {

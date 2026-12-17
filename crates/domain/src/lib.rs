@@ -13,6 +13,7 @@ pub mod amount_words;
 pub mod attendance;
 pub mod auth;
 pub mod calendar;
+pub mod conversations;
 pub mod cover;
 pub mod events;
 pub mod groups;
