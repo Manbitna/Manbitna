@@ -1,0 +1,130 @@
+# Feature Specification: Observability for the server and the apps
+
+**Feature branch** `claude/zen-carson-958582` · **Created** 2026-12-17 · **Status** Draft
+
+**Input** Install full observability: the server logs every useful fact at every useful step, and the Android and iPhone apps report crashes and errors to a free monitoring tool.
+
+## User Scenarios & Testing
+
+### User Story 1 - Find out why one request failed (Priority P1)
+
+A support person (the owner during the pilot) gets a report that a page or action failed for a school. Today they can search by the request ID on an error page and see only stalled database operations. They need the whole path of that request.
+
+**Why this priority** Every other story depends on being able to follow one request end to end.
+
+**Independent test** Trigger a failing request on staging, take the request ID from the error page, search the logs and read the request from arrival to response.
+
+1. Given any API or web request, when it finishes, the logs hold one summary entry with request ID, school, route, status, duration, database query count, subrequest count and outcome.
+2. Given a request that is refused by an access check, an invalid input or a downstream failure, when searching by its request ID, the entries name the step that refused or failed and why, without the data involved.
+3. Given a request that exceeds its time limit, the existing wait entries and the new summary share the same request ID.
+
+### User Story 2 - See what the server does outside requests (Priority P1)
+
+Queue consumers, scheduled jobs, imports and outbound sends (email, push) run without a user watching. When one fails or retries silently, nobody knows.
+
+**Independent test** Run an import, a scheduled job and an outbound send in the demo build. Force one failure each. Read the logs.
+
+1. Given a background job, when it starts, finishes, retries or gives up, an entry records job kind, school, attempt number, duration and outcome.
+2. Given an outbound send, when it succeeds or fails, an entry records channel, school, outcome and provider error class. It never records the address, recipient name or message content.
+
+### User Story 3 - Know when an app crashes or misbehaves (Priority P1)
+
+A teacher's phone app crashes during the morning register. Nobody tells the owner. They need to see crashes, hangs and unexpected errors from both apps, grouped, with the app version and the steps before the failure.
+
+**Independent test** Install a staging build of each app, force a crash and a handled error, and open the monitoring dashboard.
+
+1. Given a crash, a hang or a handled unexpected error on Android or iPhone, when the app next has a connection, one grouped issue appears with app version, device model, OS version and the last screens and actions before it.
+2. Given the same fault on both apps, the issues are filterable by platform in one place.
+3. Given a new release, the dashboard shows the share of sessions without a crash for that release.
+
+### User Story 4 - Connect an app error to the server (Priority P2)
+
+An app shows an error after a failed call. The owner wants the server's side of the same call.
+
+**Independent test** Force a server error from each app. Copy the request ID from the app issue and find it in the server logs.
+
+1. Given an API call from either app, the server returns the request ID on every response, including errors, and the app attaches it to any error it reports.
+2. Given a request ID in an app issue, searching it in the server logs finds the summary entry of that request.
+
+### User Story 5 - Be told when it matters (Priority P2)
+
+The owner does not watch dashboards. A new crash type or a spike must reach them.
+
+**Independent test** Introduce a new crash in a staging build. The owner receives one email.
+
+1. Given a crash type not seen before in a release, one email alert reaches the owner. A repeat does not send another within a day.
+2. Given the daily free request ceiling is close, the owner is warned by 001's existing usage thresholds. The log allowance cannot run out before that ceiling does.
+
+### Edge Cases
+
+- No connection: the apps queue reports on the phone and send them later. They never block or slow the screen the user is on.
+- The monitoring service is down or its free quota is used up: apps and server work normally. Reports are dropped, not retried without limit.
+- A demo or development build never sends anything to the monitoring service and never sends real-looking data anywhere. It keeps reports visible locally for demos.
+- Logging volume exceeds the daily free allowance: noisy, repeated entries are sampled first. Errors and request summaries are kept.
+- A user signs out or switches school: later reports carry no trace of the previous identity or school.
+- Logging itself fails: the request still completes normally.
+
+## Requirements
+
+### Functional Requirements
+
+**Server**
+
+- **FR-001** Every HTTP request on the Worker MUST produce exactly one structured summary entry on completion: request ID, school ID, surface (web, API, app), route template (never the path with identifiers), method, status, wall-clock duration, database query count, subrequest count and outcome class (ok, refused, invalid, failed, timed out). CPU time is read from Cloudflare's own invocation record, which a Worker cannot measure for itself.
+- **FR-002** The school ID MUST come only from the request context established in 001. Requests with no school context log none.
+- **FR-003** Refused access and authority checks MUST be logged with the check and the reason class. Refusals MUST be distinguishable from invalid input and from failures. An allowed request is shown by its summary outcome, not by a separate line. Entries never contain the data being protected.
+- **FR-004** Every response, including errors and timeouts, MUST carry the server's request ID. The server always makes its own, because the audit trail stores it. When a client sends a well-formed client request ID, the server MUST log it next to the server ID; a malformed or oversized value is ignored.
+- **FR-005** Queue consumers, scheduled jobs and imports MUST log start, completion, retry and final failure with job kind, school, attempt and duration. Each outbound send MUST log channel, school, outcome and error class.
+- **FR-006** Entries MUST NOT contain: personal data of any person, pupil or class names, message or suggestion text, email addresses, phone numbers, one-time codes, session tokens, SQL text or bind values, request or response bodies. A test MUST fail the build when a known marker value placed in a request appears in any log entry.
+- **FR-007** Log entries MUST use stable field names and levels (error, warn, info, debug). Debug entries are off by default and can be turned on per environment without a code change.
+- **FR-008** Logging MUST stay inside the pilot limits: it adds no subrequest and no more than 0.5 ms of CPU to a common request, and total daily volume fits the free logging allowance with common-request traffic at the expected pilot scale. Entries that repeat within a request MUST be collapsed into one entry with a count.
+- **FR-009** The demo build MUST keep its own log sink that holds entries locally and sends nothing to an external service, as with the demo mailbox. Cloudflare's own log store, which every deployment already uses, is not external. A test MUST prove no demo build wires the external sink.
+- **FR-010** The operator console MUST NOT expose log content to school staff. Support access to logs follows the existing rules for operators: no standing access to school data.
+
+**Apps (Android and iPhone, shipped together, 017 FR-003)**
+
+- **FR-011** Each app MUST report to one free monitoring service: crashes, hangs and not-responding events, and handled unexpected errors, each with app version, build, platform, OS version and device model.
+- **FR-012** Each report MUST include the last screens opened and the last user actions and API calls (route template and status only, never the body), up to a bounded number.
+- **FR-013** Reports MUST NOT identify a person. The only identifier is the SDK's random per-install value, and the school appears only as an opaque school identifier. Reports MUST NOT contain names, email addresses, phone numbers, pupil or class names, message or suggestion text, free-text field contents, screenshots, view hierarchies or precise location. Scrubbing runs on the phone before anything is sent, and a test MUST fail the build when a marker value typed into a form is found in any outgoing report.
+- **FR-014** Each report of a failed API call MUST include the client request ID the app sent and, when a response arrived, the server request ID from it (FR-004).
+- **FR-015** The apps MUST track release health: sessions per release and the share ending without a crash.
+- **FR-016** Reporting MUST NOT delay screens, block the main thread or be required for the app to work. The app size increase MUST stay inside the constitution's 15 MB limit and the home screen opening time inside its 2 second limit.
+- **FR-017** The monitoring project key MUST be supplied at build time from CI secrets, never committed. A build with no key reports nothing. Demo builds MUST never have a key, even if one is passed, and development builds have none unless one is set on purpose for a check. A test MUST prove both.
+- **FR-018** Users MUST be told in the privacy notice that crash and error data is collected, what it contains and that it holds no personal details. v1 has no in-app switch; this is revisited with the Law 18-07 review.
+- **FR-019** Alerts: a first-seen crash or error type in a release MUST email the owner. Repeats are not re-sent within 24 hours.
+- **FR-020** Symbol and mapping files that make crash reports readable MUST be uploaded by CI per release, not by hand.
+
+**Whole feature**
+
+- **FR-021** Everything this feature needs in a provider (monitoring project, alert rules, log settings) MUST be declared as code, or listed in `infra/README.md` with a runbook where no provider can manage it.
+- **FR-022** The feature MUST cost nothing on the pilot's free tiers. Reaching a free limit is reported to the owner and is a recorded decision, per the constitution.
+- **FR-023** The monitoring service stays behind an adapter on each platform so it can be replaced.
+
+### Key Entities
+
+- **Request ID** a unique value for one request. Created by the client or server, returned on every response, present on every log entry and every app error report about that call.
+- **Request summary entry** one per request, with the fields in FR-001.
+- **Job entry** one per start, completion, retry or failure of background work.
+- **App issue** a grouped crash or error in the monitoring service, with release, platform and breadcrumbs. Holds no personal data.
+
+## Success Criteria
+
+### Measurable Outcomes
+
+- **SC-001** For 20 deliberately failed requests of different kinds, the owner finds the failing step from the request ID alone in under 2 minutes each.
+- **SC-002** A forced crash and a forced handled error in each app appear in the monitoring dashboard within 5 minutes of the app next being online, with the release and platform.
+- **SC-003** Across all automated and manual runs, zero known marker values appear in server logs or app reports.
+- **SC-004** Common requests stay within the existing 5 ms CPU target, and added logging cost is under 0.5 ms per request, measured on staging.
+- **SC-005** Over a week of staging traffic, log volume stays under 50% of the daily free allowance.
+- **SC-006** From a request ID shown in an app issue, the matching server entry is found in under 1 minute.
+- **SC-007** A new crash type triggers exactly one owner email, within 15 minutes.
+
+## Assumptions
+
+- The pilot owner is the only reader of logs and the monitoring dashboard.
+- Sentry's free Developer plan is the chosen monitoring service (decided by the owner, 2026-12-17). Its limits (about 5k errors a month, one user, short retention) fit the pilot. Passing them is a recorded decision per the constitution.
+- Cloudflare Workers Logs, enabled by 001 FR-026, remains the server log store. Its 0.5 GB per day allowance and seven-day retention are accepted. An external log store is out of scope.
+- Request IDs already exist (001 FR-026a); this feature extends them to every response, every entry and the apps.
+- Out of scope: product analytics, session replay, screenshots, user feedback widgets, web page error monitoring, a status page, uptime probes, and tracing across the database.
+- Under Law 18-07, crash data with no personal details sent to a vendor abroad needs the same recorded review as other transfers, before any real school installs the apps.
+- Depends on 001 (request context, tenant), 017 (app parity), 010 (demo build) and the infrastructure rules in the constitution.
