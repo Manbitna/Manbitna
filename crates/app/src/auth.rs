@@ -117,7 +117,9 @@ pub fn session_token(parts: &Parts, surface: Surface) -> Option<Token> {
         Surface::Api => {
             let value = parts.headers.get(header::AUTHORIZATION)?.to_str().ok()?;
             let (scheme, token) = value.split_once(' ')?;
-            scheme.eq_ignore_ascii_case("bearer").then(|| Token::parse(token))?
+            scheme
+                .eq_ignore_ascii_case("bearer")
+                .then(|| Token::parse(token))?
         }
     }
 }
@@ -152,6 +154,8 @@ pub struct Auth {
     /// From `Accept-Language`, for errors raised before the actor (and so the person's language)
     /// is known.
     pub translator: Translator,
+    /// What this request tells the log (feature 032): the school, once the context is set.
+    pub facts: Option<crate::obs::RequestFacts>,
 }
 
 impl<S: Send + Sync> FromRequestParts<S> for Auth {
@@ -171,7 +175,9 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
             .map_err(|_| problem(ProblemCode::NotFound))?;
         let target = match surface {
             Surface::Web => {
-                let slug = params.get("slug").ok_or_else(|| problem(ProblemCode::NotFound))?;
+                let slug = params
+                    .get("slug")
+                    .ok_or_else(|| problem(ProblemCode::NotFound))?;
                 let role = params
                     .get("role")
                     .and_then(|r| Role::parse(r))
@@ -193,13 +199,23 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
             .extensions
             .get::<RequestId>()
             .map_or_else(Uuid::nil, |r| r.0);
-        let school_host = parts.extensions.get::<crate::school_host::SchoolHost>().cloned();
+        let school_host = parts
+            .extensions
+            .get::<crate::school_host::SchoolHost>()
+            .cloned();
         let path = parts.uri.path();
-        let path = school_host.as_ref().map_or(path, |host| host.local_path(path)).to_owned();
+        let path = school_host
+            .as_ref()
+            .map_or(path, |host| host.local_path(path))
+            .to_owned();
         let ret = parts
             .uri
             .query()
-            .and_then(|q| form_urlencoded::parse(q.as_bytes()).find(|(k, _)| k == "ret").map(|(_, v)| v.into_owned()))
+            .and_then(|q| {
+                form_urlencoded::parse(q.as_bytes())
+                    .find(|(k, _)| k == "ret")
+                    .map(|(_, v)| v.into_owned())
+            })
             .filter(|v| v.len() <= crate::page::RETURN_MAX);
         Ok(Auth {
             token,
@@ -210,6 +226,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
             path,
             ret,
             translator,
+            facts: parts.extensions.get::<crate::obs::RequestFacts>().cloned(),
         })
     }
 }
@@ -238,14 +255,22 @@ impl Auth {
         let hash = self.token.hash();
         let entry = match &self.target {
             Target::Role { slug, role } => {
-                db::context::begin_request_for_role(client, &hash, slug, *role, self.request_id).await
+                db::context::begin_request_for_role(client, &hash, slug, *role, self.request_id)
+                    .await
             }
             Target::Membership(id) => {
                 // Inbox links name a membership, not a slug. Check the host before entering it.
                 if let Some(host) = &self.school_host {
-                    let rows = db::context::my_memberships(&*client, &hash).await.map_err(|e| self.internal(e))?;
-                    if rows.is_empty() { return Err(self.problem(ProblemCode::Unauthenticated)); }
-                    if !rows.iter().any(|m| m.membership_id == Some(*id) && host.includes(m)) {
+                    let rows = db::context::my_memberships(&*client, &hash)
+                        .await
+                        .map_err(|e| self.internal(e))?;
+                    if rows.is_empty() {
+                        return Err(self.problem(ProblemCode::Unauthenticated));
+                    }
+                    if !rows
+                        .iter()
+                        .any(|m| m.membership_id == Some(*id) && host.includes(m))
+                    {
                         return Err(self.problem(ProblemCode::NotFound));
                     }
                 }
@@ -254,9 +279,19 @@ impl Auth {
         }
         .map_err(|e| self.internal(e))?;
         match entry {
-            Entry::Ready(request) => Ok(request),
-            Entry::NoSession => Err(self.problem(ProblemCode::Unauthenticated)),
-            Entry::NoMembership => Err(self.problem(ProblemCode::Forbidden)),
+            Entry::Ready(request) => {
+                // The school comes from the request context alone (032 FR-002).
+                if let Some(facts) = &self.facts {
+                    facts.set_school(request.actor.school_id);
+                }
+                Ok(request)
+            }
+            Entry::NoSession => Err(self
+                .problem(ProblemCode::Unauthenticated)
+                .refused("no_session")),
+            Entry::NoMembership => Err(self
+                .problem(ProblemCode::Forbidden)
+                .refused("no_membership")),
         }
     }
 }
@@ -291,7 +326,10 @@ mod tests {
         assert!(Token::parse("").is_none());
         assert!(Token::parse("short").is_none());
         assert!(Token::parse(&"A".repeat(44)).is_none());
-        assert!(Token::parse(&format!("{}=", "A".repeat(43))).is_none(), "padding");
+        assert!(
+            Token::parse(&format!("{}=", "A".repeat(43))).is_none(),
+            "padding"
+        );
         assert!(Token::parse(&"+".repeat(43)).is_none(), "standard alphabet");
     }
 
@@ -300,7 +338,13 @@ mod tests {
         let t = Token::generate();
         let c = session_cookie(&t, 2_592_000);
         assert!(c.starts_with(&format!("__Host-mb_session={}", t.encode())));
-        for attr in ["HttpOnly", "Secure", "SameSite=Lax", "Path=/", "Max-Age=2592000"] {
+        for attr in [
+            "HttpOnly",
+            "Secure",
+            "SameSite=Lax",
+            "Path=/",
+            "Max-Age=2592000",
+        ] {
             assert!(c.contains(attr), "{attr}");
         }
         assert!(!c.contains("Domain"));
@@ -313,22 +357,45 @@ mod tests {
         let cookie = format!("theme=dark; __Host-mb_session={}; other=1", t.encode());
         let p = parts("/s/sidr/teacher/", &[("cookie", &cookie)]);
         assert_eq!(session_token(&p, Surface::Web), Some(t.clone()));
-        let p = parts("/s/sidr/teacher/", &[("authorization", &format!("Bearer {}", t.encode()))]);
+        let p = parts(
+            "/s/sidr/teacher/",
+            &[("authorization", &format!("Bearer {}", t.encode()))],
+        );
         assert_eq!(session_token(&p, Surface::Web), None);
         let p = parts("/s/sidr/teacher/", &[("cookie", "mb_session=abc")]);
-        assert_eq!(session_token(&p, Surface::Web), None, "only the __Host- cookie counts");
+        assert_eq!(
+            session_token(&p, Surface::Web),
+            None,
+            "only the __Host- cookie counts"
+        );
     }
 
     #[test]
     fn api_reads_the_bearer_and_ignores_cookies() {
         let t = Token::generate();
-        let p = parts("/api/v1/me", &[("authorization", &format!("Bearer {}", t.encode()))]);
+        let p = parts(
+            "/api/v1/me",
+            &[("authorization", &format!("Bearer {}", t.encode()))],
+        );
         assert_eq!(session_token(&p, Surface::Api), Some(t.clone()));
-        let p = parts("/api/v1/me", &[("authorization", &format!("bearer {}", t.encode()))]);
+        let p = parts(
+            "/api/v1/me",
+            &[("authorization", &format!("bearer {}", t.encode()))],
+        );
         assert_eq!(session_token(&p, Surface::Api), Some(t.clone()));
-        let p = parts("/api/v1/me", &[("authorization", &format!("Basic {}", t.encode()))]);
+        let p = parts(
+            "/api/v1/me",
+            &[("authorization", &format!("Basic {}", t.encode()))],
+        );
         assert_eq!(session_token(&p, Surface::Api), None);
-        let p = parts("/api/v1/me", &[("cookie", &format!("__Host-mb_session={}", t.encode()))]);
-        assert_eq!(session_token(&p, Surface::Api), None, "a cookie never authenticates the API");
+        let p = parts(
+            "/api/v1/me",
+            &[("cookie", &format!("__Host-mb_session={}", t.encode()))],
+        );
+        assert_eq!(
+            session_token(&p, Surface::Api),
+            None,
+            "a cookie never authenticates the API"
+        );
     }
 }

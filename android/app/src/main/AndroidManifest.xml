@@ -17,6 +17,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Manbitna">
 
+        <!-- 032: Sentry starts from ManbitnaApp only when a DSN is built in; never from its own provider. -->
+        <meta-data android:name="io.sentry.auto-init" android:value="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

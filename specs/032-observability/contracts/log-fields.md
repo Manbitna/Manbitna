@@ -40,12 +40,12 @@ templates. A key not in this list MUST NOT be added without changing this file a
 
 ## `ev=send`
 
-`channel`, `outcome` (`sent`, `retry`, `refused`, `failed`), `class` (`provider_refused`, `timeout`,
+`channel` (`email`, `web_push`, `fcm`, `apns`, `demo`), `school` when the send has one, `outcome` (`sent`, `retry`, `refused`, `failed`), `class` (`provider_refused`, `timeout`,
 `transport`, `quota`, `internal`).
 
 ## `ev=error`
 
-`class` (`binding_missing`, `database`, `timeout`, `provider_refused`, `internal`) and, where one applies, `job` or `route`. Never the error's text.
+`class` (`binding_missing`, `database`, `timeout`, `transport`, `provider_refused`, `quota`, `unreadable`, `internal`), `req` when inside a request, and `what`, a fixed name of the thing concerned (`database`, `timetable_queue`, `events_queue`, `services`, `demo_guard`, a job step). Never the error's text.
 
 ## `ev=db_wait`
 

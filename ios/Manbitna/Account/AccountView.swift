@@ -41,6 +41,9 @@ struct AccountView: View {
                 preferences
                 sessions
                 signOutSection
+                #if DEBUG && !DEMO
+                TelemetryDebugRow()
+                #endif
             }
             .padding(Tokens.Space.s4)
         }

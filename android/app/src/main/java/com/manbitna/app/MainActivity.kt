@@ -133,6 +133,8 @@ import com.manbitna.app.home.upcomingLesson
 import com.manbitna.app.home.SchoolAccess
 import com.manbitna.app.home.schoolNavigator
 import com.manbitna.app.home.SchoolNavigation
+import com.manbitna.app.obs.Obs
+import com.manbitna.app.obs.screen
 import com.manbitna.app.home.SchoolPage
 import com.manbitna.app.home.SchoolRoute
 import com.manbitna.app.home.framedPageTitle
@@ -189,6 +191,7 @@ class MainActivity : AppCompatActivity() {
             engine = OkHttp.create(),
             tokenProvider = { store.readToken() },
             languageProvider = { AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar" },
+            observer = com.manbitna.app.obs.apiObserver,
         )
         setContent {
             ManbitnaAppRoot(
@@ -559,6 +562,7 @@ private fun SignedInSchool(
     } else null
     val current = navigation.current
     val route = current.route
+    LaunchedEffect(route.page) { Obs.telemetry.screen(route.page.name) }
     val detailInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
     val navigator = schoolNavigator(
         navigation, access, updateNavigation, removeState,

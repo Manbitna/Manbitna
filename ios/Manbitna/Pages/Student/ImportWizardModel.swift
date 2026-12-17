@@ -235,6 +235,7 @@ final class ImportWizardModel {
 
     func confirmAndApply(skipErrors: Bool) async {
         guard let batchId = batch?.batchId else { return }
+        TelemetryHub.current.action("import_apply")
         busy = true
         error = nil
         do {

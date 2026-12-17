@@ -10,11 +10,41 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
+import com.manbitna.app.obs.Obs
+import com.manbitna.app.obs.Telemetry
 
 /** Unit tests for context switching, persistence, and revocation fallback (feature 001 T068, US4, US5). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ContextViewModelTest {
+    private class ScopeLog : Telemetry {
+        val calls = mutableListOf<String>()
+        override fun breadcrumb(category: String, data: Map<String, String>) = Unit
+        override fun captureError(error: Throwable, requestId: String?, clientRequestId: String?) = Unit
+        override fun setScope(school: String, role: String) { calls += "set:$role" }
+        override fun clearScope() { calls += "clear" }
+    }
+
+    @After
+    fun resetTelemetry() { Obs.telemetry = com.manbitna.app.obs.NoTelemetry }
+
+    /** 032 FR-012: the report scope follows the active role and is empty after sign-out. */
+    @Test
+    fun telemetryScopeFollowsTheRoleAndClearsOnSignOut() = runTest {
+        val log = ScopeLog().also { Obs.telemetry = it }
+        val store = InMemorySessionStore().apply { saveToken("tok") }
+        val teacher = sampleMembership("m-sidr-teacher", "teacher", "sidr")
+        val api = FakeContextApi(listOf(teacher), mapOf("m-sidr-teacher" to contextFor(teacher)))
+        val vm = ContextViewModel(api, store, this)
+        vm.bootstrap()
+        advanceUntilIdle()
+        assertEquals(listOf("set:teacher"), log.calls)
+        vm.signOut(allDevices = false)
+        advanceUntilIdle()
+        assertEquals(listOf("set:teacher", "clear"), log.calls)
+    }
+
     @Test
     fun switchesContextAndPersistsActiveMembershipAcrossSchools() = runTest {
         val store = InMemorySessionStore().apply { saveToken("tok") }

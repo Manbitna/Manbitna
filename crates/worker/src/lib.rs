@@ -22,20 +22,21 @@
 //! Secrets and variables come from the Worker's `env` (`.dev.vars` locally): `OTP_PEPPER`,
 //! `EMAIL_API_KEY` (`dev` prints emails to the console), `APP_ORIGIN`, and `ENVIRONMENT`.
 
-use app::mail::QueuedInvitation;
 use app::http::{ProblemCode, RequestId, interrupted_response, uuid_v7};
+use app::mail::QueuedInvitation;
 use std::time::Duration;
 use tokio::sync::oneshot;
 use tower_service::Service;
 use worker::{Context, Env, HttpRequest, MessageBatch, ScheduleContext, ScheduledEvent, event};
 
 mod adapters;
-mod db_trace;
 #[cfg(not(feature = "demo"))]
 mod consumer;
+mod db_trace;
 mod events;
 mod limits;
 mod live;
+mod obs;
 #[cfg(not(feature = "demo"))]
 mod push;
 mod queue;
@@ -59,30 +60,77 @@ async fn fetch(
     let method = req.method().clone();
     let path = req.uri().path().to_owned();
     let headers = req.headers().clone();
+    let log = runtime::logger(&env);
+    let facts = app::obs::RequestFacts::default();
+    let counters = app::obs::Counters::default();
     let trace = db_trace::DbTrace::default();
     let (socket, abort) = oneshot::channel();
-    let response = before_deadline(fetch_inner(req, env, ctx, id, trace.clone(), abort), worker::Delay::from(Duration::from_secs(5))).await;
+    let work = app::obs::WithCounters::new(
+        counters.clone(),
+        fetch_inner(
+            req,
+            env,
+            ctx,
+            id,
+            trace.clone(),
+            facts.clone(),
+            log.clone(),
+            abort,
+        ),
+    );
+    let response = before_deadline(work, worker::Delay::from(Duration::from_secs(5))).await;
     let elapsed = runtime::now_ms().saturating_sub(started);
     // Close the socket without waiting for a stalled query, rollback, or commit.
     drop(socket);
-    match response {
+    let (result, timed_out) = match response {
         None => {
-            trace.log(id, "deadline", elapsed);
-            Ok(interrupted_response(ProblemCode::RequestTimeout, id, &method, &path, &headers).await)
+            log.emit(&trace.wait_entry(id, "deadline", elapsed));
+            (
+                Ok(
+                    interrupted_response(ProblemCode::RequestTimeout, id, &method, &path, &headers)
+                        .await,
+                ),
+                true,
+            )
         }
         Some(Ok(response)) if response.status().is_server_error() && trace.transport_failed() => {
-            trace.log(id, "connection_failure", elapsed);
-            Ok(interrupted_response(ProblemCode::DatabaseUnavailable, id, &method, &path, &headers).await)
+            log.emit(&trace.wait_entry(id, "connection_failure", elapsed));
+            (
+                Ok(interrupted_response(
+                    ProblemCode::DatabaseUnavailable,
+                    id,
+                    &method,
+                    &path,
+                    &headers,
+                )
+                .await),
+                false,
+            )
         }
         Some(Ok(response)) if response.status().is_server_error() && trace.operation_failed() => {
-            trace.log(id, "database_error", elapsed);
-            Ok(response)
+            log.emit(&trace.wait_entry(id, "database_error", elapsed));
+            (Ok(response), false)
         }
-        Some(result) => result,
-    }
+        Some(result) => (result, false),
+    };
+    log.emit(&app::obs::request_summary(
+        id.0,
+        &facts,
+        trace.statements(),
+        counters.subrequests(),
+        method.as_str(),
+        &path,
+        result.as_ref().ok(),
+        elapsed,
+        timed_out,
+    ));
+    result
 }
 
-async fn before_deadline<T>(work: impl Future<Output = T>, timer: impl Future<Output = ()>) -> Option<T> {
+async fn before_deadline<T>(
+    work: impl Future<Output = T>,
+    timer: impl Future<Output = ()>,
+) -> Option<T> {
     tokio::select! {
         biased;
         _ = timer => None,
@@ -102,37 +150,49 @@ mod deadline_tests {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn fetch_inner(
     req: HttpRequest,
     env: Env,
     ctx: Context,
     id: RequestId,
     trace: db_trace::DbTrace,
+    facts: app::obs::RequestFacts,
+    log: app::obs::Logger,
     abort: oneshot::Receiver<()>,
 ) -> worker::Result<axum::http::Response<axum::body::Body>> {
+    use app::obs::{Entry, ErrorClass};
+    let missing = |what: &'static str| {
+        log.emit(
+            &Entry::error(ErrorClass::BindingMissing)
+                .req(id.0)
+                .what(what),
+        )
+    };
     let ctx = std::sync::Arc::new(ctx);
     let (parts, body) = req.into_parts();
     let mut req = axum::http::Request::from_parts(parts, axum::body::Body::new(body));
     // Pages that need neither the database nor a service still work without them; the others
     // fail with a 500 (a missing extension) and the log says which binding is missing.
     req.extensions_mut().insert(id);
+    req.extensions_mut().insert(facts);
     match runtime::http_db(&env, ctx.clone(), trace.clone(), abort) {
         Ok(db) => {
             req.extensions_mut().insert(db);
         }
-        Err(e) => worker::console_error!("database unavailable: {e}"),
+        Err(_) => missing("database"),
     }
     match runtime::timetable_queue(&env) {
         Ok(queue) => {
             req.extensions_mut().insert(queue);
         }
-        Err(e) => worker::console_error!("timetable queue unavailable: {e}"),
+        Err(_) => missing("timetable_queue"),
     }
     match runtime::events_queue(&env) {
         Ok(queue) => {
             req.extensions_mut().insert(queue);
         }
-        Err(e) => worker::console_error!("events queue unavailable: {e}"),
+        Err(_) => missing("events_queue"),
     }
     #[cfg(not(feature = "demo"))]
     if let Ok(key) = runtime::setting(&env, "INBOX_VAPID_PUBLIC_KEY")
@@ -145,61 +205,62 @@ async fn fetch_inner(
         Ok(services) => {
             req.extensions_mut().insert(services);
         }
-        Err(e) => worker::console_error!("services unavailable: {e}"),
+        Err(_) => missing("services"),
     }
     req.extensions_mut().insert(runtime::asset_links(&env));
     req.extensions_mut().insert(runtime::apple_app_ids(&env));
-    req.extensions_mut().insert(live::WorkerLiveNotifier::handle(&env));
+    req.extensions_mut()
+        .insert(live::WorkerLiveNotifier::handle(&env));
     // The demo's limits, and its startup guard once per isolate (feature 010 research R1, R8).
     #[cfg(feature = "demo")]
     {
         req.extensions_mut().insert(runtime::demo_settings(&env));
         if let Some(db) = req.extensions().get::<app::http::Db>().cloned()
-            && let Err(e) = runtime::demo_guard(&db).await
+            && runtime::demo_guard(&db).await.is_err()
         {
-            worker::console_error!("demo startup guard: {e}");
+            log.emit(
+                &Entry::error(ErrorClass::Internal)
+                    .req(id.0)
+                    .what("demo_guard"),
+            );
             return Ok(axum::http::Response::builder()
                 .status(503)
                 .body(axum::body::Body::from("demo unavailable"))
                 .expect("a static response"));
         }
     }
-    let method = req.method().clone();
-    let path = req.uri().path().to_string();
     let mut router = runtime::router(&env)?;
     match router.call(req).await {
         Ok(response) => {
-            if let Some(timing) = response.extensions().get::<app::web::office::staff::StaffSaveTiming>() {
-                let req_id = response
-                    .headers()
-                    .get("x-request-id")
-                    .and_then(|v| v.to_str().ok())
-                    .unwrap_or("-");
-                worker::console_log!(
-                    "staff save (request {req_id}, status {}): phase_ms={:?}",
-                    response.status().as_u16(),
-                    timing.0
-                );
-            }
-            if (response.status().is_server_error() || response.extensions().get::<app::http::InternalCause>().is_some())
-                && !trace.operation_failed() && !trace.transport_failed()
+            if let Some(timing) = response
+                .extensions()
+                .get::<app::web::office::staff::StaffSaveTiming>()
             {
-                let req_id = response
-                    .headers()
-                    .get("x-request-id")
-                    .and_then(|v| v.to_str().ok())
-                    .unwrap_or("-");
-                match response.extensions().get::<app::http::InternalCause>() {
-                    Some(cause) => worker::console_error!(
-                        "{method} {path} -> {} (request {req_id}): {}",
-                        response.status().as_u16(),
-                        cause.0
-                    ),
-                    None => worker::console_error!(
-                        "{method} {path} -> {} (request {req_id})",
-                        response.status().as_u16()
-                    ),
+                for (phase, ms) in &timing.0 {
+                    log.emit(
+                        &Entry::job("staff_save")
+                            .level(app::obs::Level::Debug)
+                            .req(id.0)
+                            .what(phase)
+                            .ms(*ms),
+                    );
                 }
+            }
+            // The cause text of an internal error can quote data (a database error names the value
+            // that clashed), so the log keeps only its class (feature 032 FR-006).
+            if (response.status().is_server_error()
+                || response
+                    .extensions()
+                    .get::<app::http::InternalCause>()
+                    .is_some())
+                && !trace.operation_failed()
+                && !trace.transport_failed()
+            {
+                log.emit(
+                    &Entry::error(ErrorClass::Internal)
+                        .req(id.0)
+                        .status(response.status().as_u16()),
+                );
             }
             Ok(response)
         }
@@ -226,10 +287,9 @@ async fn queue(
     // A demo deployment has no email queue (feature 010 FR-012): nothing to consume.
     #[cfg(feature = "demo")]
     {
-        let _ = env;
-        worker::console_error!(
-            "a demo deployment has no email queue; ignoring a batch of {} message(s)",
-            batch.messages().map_or(0, |m| m.len())
+        let _ = batch;
+        runtime::logger(&env).emit(
+            &app::obs::Entry::error(app::obs::ErrorClass::BindingMissing).what("email_queue_demo"),
         );
         Ok(())
     }
@@ -238,17 +298,23 @@ async fn queue(
 #[event(scheduled)]
 async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let scheduled_ms = event.schedule() as u64;
+    let log = runtime::logger(&env);
     let timetable = match runtime::timetable_queue(&env) {
         Ok(queue) => queue,
-        Err(e) => {
-            worker::console_error!("scheduled: no timetable queue binding: {e}");
+        Err(_) => {
+            log.emit(
+                &app::obs::Entry::error(app::obs::ErrorClass::BindingMissing)
+                    .what("timetable_queue"),
+            );
             return;
         }
     };
     // A missing events binding must not stop the other jobs: the sweep then reports the failure itself and the
     // rows stay in the outbox.
-    let events = runtime::events_queue(&env).unwrap_or_else(|e| {
-        worker::console_error!("scheduled: no events queue binding: {e}");
+    let events = runtime::events_queue(&env).unwrap_or_else(|_| {
+        log.emit(
+            &app::obs::Entry::error(app::obs::ErrorClass::BindingMissing).what("events_queue"),
+        );
         std::sync::Arc::new(app::jobs::UnavailableEvents)
     });
     let usage = runtime::usage_source(&env);
@@ -256,8 +322,10 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
         // Fresh lazy Hyperdrive handle per job so a closed socket in one job cannot poison the rest.
         let db = match runtime::db(&env) {
             Ok(db) => db,
-            Err(e) => {
-                worker::console_error!("scheduled: no database binding: {e}");
+            Err(_) => {
+                log.emit(
+                    &app::obs::Entry::error(app::obs::ErrorClass::BindingMissing).what("database"),
+                );
                 return;
             }
         };
@@ -268,9 +336,26 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
             events: events.clone(),
             usage: usage.clone(),
         };
+        let started = runtime::now_ms();
         match (job.run)(&ctx).await {
-            Ok(summary) => worker::console_log!("job {}: {summary}", job.name),
-            Err(e) => worker::console_error!("job {} failed: {e}", job.name),
+            Ok(_) => obs::job(
+                &log,
+                job.name,
+                None,
+                1,
+                started,
+                app::obs::JobOutcome::Done,
+                None,
+            ),
+            Err(_) => obs::job(
+                &log,
+                job.name,
+                None,
+                1,
+                started,
+                app::obs::JobOutcome::Failed,
+                Some(app::obs::ErrorClass::Internal),
+            ),
         }
     }
 }

@@ -17,7 +17,9 @@ use app::mail::QueueError;
 use worker::send::{SendFuture, SendWrapper};
 use worker::{Env, MessageBatch, MessageExt, Queue};
 
+use crate::obs;
 use crate::runtime;
+use app::obs::{ErrorClass, JobOutcome};
 
 /// The name of the binding (`wrangler.jsonc`, rendered from OpenTofu by the deploy step).
 pub const BINDING: &str = "TIMETABLE_QUEUE";
@@ -39,10 +41,18 @@ impl TimetableProducer {
 }
 
 impl TimetableJobs for TimetableProducer {
-    fn send<'a>(&'a self, messages: &'a [TimetableMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
+    fn send<'a>(
+        &'a self,
+        messages: &'a [TimetableMessage],
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(SendFuture::new(async move {
             for chunk in messages.chunks(BATCH_MAX) {
-                self.0.0.send_batch(chunk.to_vec()).await.map_err(|e| QueueError(e.to_string()))?;
+                app::obs::subrequest();
+                self.0
+                    .0
+                    .send_batch(chunk.to_vec())
+                    .await
+                    .map_err(|e| QueueError(e.to_string()))?;
             }
             Ok(())
         }))
@@ -52,42 +62,71 @@ impl TimetableJobs for TimetableProducer {
 /// The consumer of a `TIMETABLE_QUEUE` batch (one message at a time, by the queue's settings).
 pub async fn handle<T>(batch: MessageBatch<T>, env: Env) -> worker::Result<()> {
     let db = runtime::db(&env)?;
+    let log = runtime::logger(&env);
     let producer = TimetableProducer::new(env.queue(BINDING)?);
     for message in batch.raw_iter() {
+        let started = runtime::now_ms();
+        let attempt = message.attempts();
         let body: TimetableMessage = match serde_wasm_bindgen::from_value(message.body()) {
             Ok(body) => body,
             Err(e) => {
                 // A message nobody can read will never be readable: acknowledge it.
-                worker::console_error!("timetable queue: dropping an unreadable message: {e}");
+                let _ = e;
+                obs::job(
+                    &log,
+                    "timetable.materialise",
+                    None,
+                    attempt,
+                    started,
+                    JobOutcome::GaveUp,
+                    Some(ErrorClass::Unreadable),
+                );
                 message.ack();
                 continue;
             }
         };
         match jobs::materialise(&db, &body, runtime::now_ms()).await {
             Ok(done) => {
-                worker::console_log!(
-                    "timetable.materialise school {}: created {}, updated {}, withdrawn {}, cancelled {}",
-                    body.school_id,
-                    done.counts.created,
-                    done.counts.updated,
-                    done.counts.withdrawn,
-                    done.counts.cancelled
+                obs::job(
+                    &log,
+                    "timetable.materialise",
+                    Some(body.school_id),
+                    attempt,
+                    started,
+                    JobOutcome::Done,
+                    None,
                 );
                 match done.follow_up {
                     // The rest of a long range is one more message; if it cannot be sent, retry this one (the
                     // window it did is idempotent) rather than lose the remainder.
                     Some(next) => match producer.send(std::slice::from_ref(&next)).await {
                         Ok(()) => message.ack(),
-                        Err(e) => {
-                            worker::console_error!("timetable queue: follow-up for school {}: {e}", body.school_id);
+                        Err(_) => {
+                            obs::job(
+                                &log,
+                                "timetable.follow_up",
+                                Some(body.school_id),
+                                attempt,
+                                started,
+                                JobOutcome::Retry,
+                                Some(ErrorClass::Transport),
+                            );
                             message.retry();
                         }
                     },
                     None => message.ack(),
                 }
             }
-            Err(e) => {
-                worker::console_error!("timetable queue: school {}: {e}", body.school_id);
+            Err(_) => {
+                obs::job(
+                    &log,
+                    "timetable.materialise",
+                    Some(body.school_id),
+                    attempt,
+                    started,
+                    JobOutcome::Retry,
+                    Some(ErrorClass::Database),
+                );
                 message.retry();
             }
         }

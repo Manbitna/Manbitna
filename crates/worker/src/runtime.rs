@@ -20,13 +20,48 @@ use worker::{Env, Hyperdrive};
 #[cfg(not(feature = "demo"))]
 use crate::adapters::QueueProducer;
 use crate::adapters::{FetchClient, R2Logos};
+use crate::db_trace::{DbTrace, TracedSocket};
 use crate::limits::BindingLimiter;
 use crate::usage::{AnalyticsConfig, CloudflareUsage};
-use crate::db_trace::{DbTrace, TracedSocket};
 
 /// Unix milliseconds from the platform clock (`Date.now()`).
 pub fn now_ms() -> u64 {
     worker::Date::now().as_millis()
+}
+
+/// The logger of this deployment (feature 032): level, environment and revision from the Worker's
+/// variables, and the sink the build uses. A demo build writes through its own `DemoLog`.
+#[cfg(not(feature = "demo"))]
+pub fn logger(env: &Env) -> app::obs::Logger {
+    let sink: Arc<dyn app::obs::LogSink> = Arc::new(crate::obs::ConsoleSink);
+    logger_with(env, sink)
+}
+
+#[cfg(feature = "demo")]
+pub fn logger(env: &Env) -> app::obs::Logger {
+    thread_local! {
+        static DEMO_LOG: OnceCell<Arc<app::demo::log::DemoLog>> = const { OnceCell::new() };
+    }
+    let sink = DEMO_LOG.with(|cell| {
+        cell.get_or_init(|| {
+            Arc::new(app::demo::log::DemoLog::new(Arc::new(
+                crate::obs::ConsoleSink,
+            )))
+        })
+        .clone()
+    });
+    logger_with(env, sink)
+}
+
+fn logger_with(env: &Env, sink: Arc<dyn app::obs::LogSink>) -> app::obs::Logger {
+    let level = setting(env, "LOG_LEVEL")
+        .map(|v| app::obs::Level::parse(&v))
+        .unwrap_or(app::obs::Level::Info);
+    let environment = setting(env, "ENVIRONMENT")
+        .map(|v| app::obs::Environment::parse(&v))
+        .unwrap_or(app::obs::Environment::Dev);
+    let revision = setting(env, "GIT_REVISION").unwrap_or_default();
+    app::obs::Logger::new(sink, level, environment, &revision)
 }
 
 /// A secret or variable by name. `.dev.vars` entries and deployed secrets are both strings on
@@ -44,8 +79,12 @@ async fn connect(hyperdrive: Hyperdrive) -> db::Result<Client> {
     let socket = hyperdrive
         .connect()
         .map_err(|e| db::Error::Data(format!("hyperdrive socket: {e}")))?;
-    let (client, connection) = postgres_config(&hyperdrive).connect_raw(socket, NoTls).await?;
-    worker::wasm_bindgen_futures::spawn_local(async move { let _ = connection.await; });
+    let (client, connection) = postgres_config(&hyperdrive)
+        .connect_raw(socket, NoTls)
+        .await?;
+    worker::wasm_bindgen_futures::spawn_local(async move {
+        let _ = connection.await;
+    });
     Ok(client)
 }
 
@@ -62,32 +101,43 @@ fn postgres_config(hyperdrive: &Hyperdrive) -> tokio_postgres::Config {
 
 /// One traced socket for the HTTP invocation. Dropping its sender also drops the connection
 /// future and closes the socket, including when a query or commit is still in flight.
-pub fn http_db(env: &Env, context: Arc<worker::Context>, trace: DbTrace, abort: oneshot::Receiver<()>) -> worker::Result<Db> {
+pub fn http_db(
+    env: &Env,
+    context: Arc<worker::Context>,
+    trace: DbTrace,
+    abort: oneshot::Receiver<()>,
+) -> worker::Result<Db> {
     let hyperdrive = env.hyperdrive("DB")?;
-    Ok(Db::single(move || Box::pin(SendFuture::new(async move {
-        trace.connecting();
-        let result = async {
-            let socket = hyperdrive.connect()
-                .map_err(|error| db::Error::Data(format!("hyperdrive socket: {error}")))?;
-            let socket = TracedSocket::new(socket, context.clone(), trace.clone());
-            let (client, connection) = postgres_config(&hyperdrive).connect_raw(socket, NoTls).await?;
-            let connection_trace = trace.clone();
-            context.wait_until(async move {
-                tokio::select! {
-                    biased;
-                    _ = abort => {}
-                    result = connection => {
-                        if result.is_err() { connection_trace.connection_failed(); }
+    Ok(Db::single(move || {
+        Box::pin(SendFuture::new(async move {
+            trace.connecting();
+            let result = async {
+                let socket = hyperdrive
+                    .connect()
+                    .map_err(|error| db::Error::Data(format!("hyperdrive socket: {error}")))?;
+                let socket = TracedSocket::new(socket, context.clone(), trace.clone());
+                let (client, connection) = postgres_config(&hyperdrive)
+                    .connect_raw(socket, NoTls)
+                    .await?;
+                let connection_trace = trace.clone();
+                context.wait_until(async move {
+                    tokio::select! {
+                        biased;
+                        _ = abort => {}
+                        result = connection => {
+                            if result.is_err() { connection_trace.connection_failed(); }
+                        }
                     }
-                }
-            });
-            Ok(client)
-        }.await;
-        if result.is_err() {
-            trace.connection_failed();
-        }
-        result
-    }))))
+                });
+                Ok(client)
+            }
+            .await;
+            if result.is_err() {
+                trace.connection_failed();
+            }
+            result
+        }))
+    }))
 }
 
 /// The request's database handle. The Hyperdrive connection opens when a handler first asks for
@@ -162,10 +212,11 @@ fn profile_photos(env: &Env) -> Option<Arc<dyn app::services::LogoStore>> {
 #[cfg(feature = "demo")]
 pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services> {
     let (mailer, invitations, inbox) = app::demo::mailer::outbound(db(env)?, now_ms);
+    let log = logger(env);
     Ok(Services {
         settings: settings(env)?,
-        mailer,
-        inbox: Some(inbox),
+        mailer: logged_mailer(mailer, &log),
+        inbox: Some(logged_outbound(inbox, &log)),
         invitations,
         logos: Arc::new(R2Logos::new(env.bucket("LOGOS")?)),
         profile_photos: profile_photos(env),
@@ -179,7 +230,7 @@ pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services
 pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services> {
     Ok(Services {
         settings: settings(env)?,
-        mailer: mailer(env)?,
+        mailer: logged_mailer(mailer(env)?, &logger(env)),
         inbox: None,
         invitations: InvitationSender::new(
             Arc::new(QueueProducer::new(env.queue("EMAIL_QUEUE")?)),
@@ -209,12 +260,19 @@ pub fn apple_app_ids(env: &Env) -> AppleAppIds {
 /// Daily usage source (`CLOUDFLARE_ANALYTICS_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`). Returns a no-op
 /// source when those credentials are not provisioned yet (feature 001 T084).
 pub fn usage_source(env: &Env) -> Arc<dyn UsageSource> {
-    let config = match (setting(env, "CLOUDFLARE_ANALYTICS_TOKEN"), setting(env, "CLOUDFLARE_ACCOUNT_ID")) {
-        (Ok(api_token), Ok(account_id)) if !api_token.trim().is_empty() && !account_id.trim().is_empty() => {
+    let config = match (
+        setting(env, "CLOUDFLARE_ANALYTICS_TOKEN"),
+        setting(env, "CLOUDFLARE_ACCOUNT_ID"),
+    ) {
+        (Ok(api_token), Ok(account_id))
+            if !api_token.trim().is_empty() && !account_id.trim().is_empty() =>
+        {
             Some(AnalyticsConfig {
                 api_token,
                 account_id,
-                worker_name: setting(env, "WORKER_NAME").ok().filter(|v| !v.trim().is_empty()),
+                worker_name: setting(env, "WORKER_NAME")
+                    .ok()
+                    .filter(|v| !v.trim().is_empty()),
             })
         }
         _ => None,
@@ -259,7 +317,9 @@ pub fn router(env: &Env) -> worker::Result<Router> {
             return Ok(router.clone());
         }
         let origin = web_origin(env)?;
-        Ok(cell.get_or_init(|| app::router_for_origin(config(env), &origin)).clone())
+        Ok(cell
+            .get_or_init(|| app::router_for_origin(config(env), &origin))
+            .clone())
     })
 }
 
@@ -267,14 +327,45 @@ fn web_origin(env: &Env) -> worker::Result<app::school_host::WebOrigin> {
     let origin = setting(env, "APP_ORIGIN")?;
     if setting(env, "ENVIRONMENT")? == "production" {
         // Older deploy outputs have no wildcard. Do not send links to an uninstalled route.
-        let enabled = match env.var("SCHOOL_HOSTS_ENABLED").ok().map(|v| v.to_string()).as_deref() {
+        let enabled = match env
+            .var("SCHOOL_HOSTS_ENABLED")
+            .ok()
+            .map(|v| v.to_string())
+            .as_deref()
+        {
             None | Some("false") => false,
             Some("true") => true,
-            Some(_) => return Err(worker::Error::RustError("invalid SCHOOL_HOSTS_ENABLED".into())),
+            Some(_) => {
+                return Err(worker::Error::RustError(
+                    "invalid SCHOOL_HOSTS_ENABLED".into(),
+                ));
+            }
         };
-        app::school_host::WebOrigin::production(&origin, enabled).map_err(|e| worker::Error::RustError(e.into()))
+        app::school_host::WebOrigin::production(&origin, enabled)
+            .map_err(|e| worker::Error::RustError(e.into()))
     } else {
         Ok(origin.into())
+    }
+}
+
+/// Every outbound send leaves one `ev=send` line (feature 032 FR-005): channel, school, outcome and class.
+fn logged_mailer(
+    inner: Arc<dyn app::mail::Mailer>,
+    log: &app::obs::Logger,
+) -> Arc<dyn app::mail::Mailer> {
+    Arc::new(app::obs::decorators::LoggedMailer::new(inner, log.clone()))
+}
+
+fn logged_outbound(
+    inner: app::inbox::delivery::Outbound,
+    log: &app::obs::Logger,
+) -> app::inbox::delivery::Outbound {
+    app::inbox::delivery::Outbound {
+        push: Arc::new(app::obs::decorators::LoggedPush::new(
+            inner.push,
+            log.clone(),
+        )),
+        email: inner.email,
     }
 }
 
@@ -290,13 +381,17 @@ pub fn settings(env: &Env) -> worker::Result<Settings> {
 #[cfg(feature = "demo")]
 pub fn inbox_outbound(env: &Env) -> worker::Result<app::inbox::delivery::Outbound> {
     let (_, _, inbox) = app::demo::mailer::outbound(db(env)?, now_ms);
-    Ok(inbox)
+    Ok(logged_outbound(inbox, &logger(env)))
 }
 
 #[cfg(not(feature = "demo"))]
 pub fn inbox_outbound(env: &Env) -> worker::Result<app::inbox::delivery::Outbound> {
-    Ok(app::inbox::delivery::Outbound {
-        push: Arc::new(crate::push::Providers::from_env(env)),
-        email: Arc::new(app::inbox::delivery::MailTransport(mailer(env)?)),
-    })
+    let log = logger(env);
+    Ok(logged_outbound(
+        app::inbox::delivery::Outbound {
+            push: Arc::new(crate::push::Providers::from_env(env)),
+            email: Arc::new(app::inbox::delivery::MailTransport(mailer(env)?)),
+        },
+        &log,
+    ))
 }

@@ -14,6 +14,10 @@ terraform {
       source  = "integrations/github"
       version = "~> 6.13.0"
     }
+    sentry = {
+      source  = "jianyuan/sentry"
+      version = "~> 0.19.0"
+    }
     random = {
       source  = "hashicorp/random"
       version = "~> 3.8.1"

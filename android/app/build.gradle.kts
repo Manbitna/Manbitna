@@ -5,11 +5,19 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.paparazzi)
+    alias(libs.plugins.sentry.android.gradle)
 }
 
 fun firebaseOption(name: String): String {
     val value = providers.gradleProperty(name).orElse("").get()
     require(value.matches(Regex("[A-Za-z0-9_:-]*"))) { "Invalid Firebase configuration: $name" }
+    return "\"$value\""
+}
+
+/** Empty unless the release job or a staging check passes `-PmanbitnaSentryDsn`; the demo build never reads it. */
+fun sentryDsn(): String {
+    val value = providers.gradleProperty("manbitnaSentryDsn").orElse("").get()
+    require(value.matches(Regex("[A-Za-z0-9:/@._-]*"))) { "Invalid Sentry DSN" }
     return "\"$value\""
 }
 
@@ -28,6 +36,7 @@ android {
         resourceConfigurations += listOf("ar", "fr", "en")
         buildConfigField("String", "API_BASE_URL", "\"https://manbitna.com/api/v1\"")
         buildConfigField("boolean", "INBOX_DEMO", "false")
+        buildConfigField("String", "SENTRY_DSN", "\"\"")
     }
 
     buildTypes {
@@ -51,12 +60,14 @@ android {
             val demoUrl = providers.gradleProperty("manbitnaDemoApiUrl").orElse("http://10.0.2.2:8788/api/v1").get()
             buildConfigField("String", "API_BASE_URL", "\"$demoUrl\"")
             buildConfigField("boolean", "INBOX_DEMO", "true")
+            buildConfigField("String", "SENTRY_DSN", "\"\"")
         }
         for (edition in listOf(getByName("debug"), getByName("release"))) {
             edition.buildConfigField("String", "FIREBASE_APP_ID", firebaseOption("manbitnaFirebaseAppId"))
             edition.buildConfigField("String", "FIREBASE_API_KEY", firebaseOption("manbitnaFirebaseApiKey"))
             edition.buildConfigField("String", "FIREBASE_PROJECT_ID", firebaseOption("manbitnaFirebaseProjectId"))
             edition.buildConfigField("String", "FIREBASE_SENDER_ID", firebaseOption("manbitnaFirebaseSenderId"))
+            edition.buildConfigField("String", "SENTRY_DSN", sentryDsn())
         }
     }
     sourceSets["debug"].java.srcDir("src/product/java")
@@ -93,8 +104,22 @@ android {
     }
 }
 
+// FR-020: mapping upload only when a token is in the environment; nothing else the plugin does is wanted.
+val sentryUpload = providers.environmentVariable("SENTRY_AUTH_TOKEN").isPresent
+sentry {
+    autoInstallation.enabled.set(false)
+    tracingInstrumentation.enabled.set(false)
+    includeSourceContext.set(false)
+    includeDependenciesReport.set(false)
+    telemetry.set(false)
+    includeProguardMapping.set(sentryUpload)
+    autoUploadProguardMapping.set(sentryUpload)
+    ignoredVariants.set(setOf("debug", "demo"))
+}
+
 dependencies {
     implementation(project(":api"))
+    implementation(libs.sentry.android.core)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)

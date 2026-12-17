@@ -36,6 +36,7 @@ output "deploy" {
       enabled       = var.conversations_live_enabled
     }
     observability = var.observability
+    log_level     = var.log_level
   }
 }
 

@@ -14,5 +14,6 @@
             android:exported="true"
             android:label="Showcase"
             android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".obs.TestReportsActivity" android:exported="true" android:label="Test reports" />
     </application>
 </manifest>

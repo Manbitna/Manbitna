@@ -7,6 +7,11 @@ provider "cloudflare" {}
 
 provider "neon" {}
 
+# Feature 032: token from TF_VAR_sentry_token (CI secret TOFU_SENTRY_TOKEN), never written here.
+provider "sentry" {
+  token = var.sentry_token
+}
+
 provider "github" {
   owner = var.github_owner
 }
@@ -96,6 +101,27 @@ module "cloudflare" {
   }
 }
 
+# The Sentry team and projects were created with the CLI on 2026-12-17 (feature 032, R9): adopted, not recreated.
+import {
+  to = module.sentry.sentry_team.this
+  id = "${var.sentry_organization}/manbitna"
+}
+
+import {
+  for_each = toset(["manbitna-android", "manbitna-ios"])
+  to       = module.sentry.sentry_project.this[each.key]
+  id       = "${var.sentry_organization}/${each.key}"
+}
+
+# manbitna-server exists too but has no error source in v1 (R11): it is not managed. Delete it once with the
+# runbook in infra/README.md ("Sentry").
+module "sentry" {
+  source = "../../modules/sentry"
+
+  organization    = var.sentry_organization
+  create_ci_token = var.sentry_create_ci_token
+}
+
 module "github" {
   source = "../../modules/github"
 
@@ -127,5 +153,11 @@ module "github" {
   environment_secrets = merge(
     { EMAIL_API_KEY = var.email_api_key },
     nonsensitive(var.inbox_apns_private_key != "") ? { INBOX_APNS_PRIVATE_KEY = var.inbox_apns_private_key } : {},
+    # Release-job inputs of the apps (feature 032, FR-017, FR-021). The token only when the module made it.
+    {
+      SENTRY_DSN_ANDROID = module.sentry.dsn["manbitna-android"]
+      SENTRY_DSN_IOS     = module.sentry.dsn["manbitna-ios"]
+    },
+    var.sentry_create_ci_token ? { SENTRY_AUTH_TOKEN = module.sentry.ci_auth_token } : {},
   )
 }

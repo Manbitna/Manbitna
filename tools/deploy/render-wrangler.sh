@@ -58,7 +58,7 @@ jq -e '.deploy.value |
 }
 
 echo "// Rendered from OpenTofu outputs by tools/deploy/render-wrangler.sh. Do not edit, do not commit."
-jq --arg main "$worker_main" --arg assets "$assets_dir" '
+jq --arg main "$worker_main" --arg assets "$assets_dir" --arg revision "${GIT_REVISION:-}" '
   .deploy.value as $d
   | {
       name: $d.worker_name,
@@ -75,7 +75,8 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
       vars: ({
         ENVIRONMENT: $d.environment,
         APP_ORIGIN: $d.app_origin
-      } + (if $d.school_host_route != null then { SCHOOL_HOSTS_ENABLED: "true" } else {} end)
+      } + (if $revision != "" then { GIT_REVISION: $revision } else {} end)
+        + (if $d.log_level != null then { LOG_LEVEL: $d.log_level } else {} end) + (if $d.school_host_route != null then { SCHOOL_HOSTS_ENABLED: "true" } else {} end)
         + (if ($d.chat_live != null and $d.chat_live.enabled == true) then { CONVERSATIONS_LIVE_ENABLED: "true" } else {} end)),
       durable_objects: {
         bindings: [

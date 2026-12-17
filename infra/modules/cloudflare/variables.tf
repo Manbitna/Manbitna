@@ -160,6 +160,17 @@ variable "conversations_live_enabled" {
   default     = false
 }
 
+variable "log_level" {
+  description = "Minimum level of the Worker's own log lines (feature 032): error, warn, info or debug. Debug is off unless an environment sets it here; no code change is needed."
+  type        = string
+  default     = "info"
+
+  validation {
+    condition     = contains(["error", "warn", "info", "debug"], var.log_level)
+    error_message = "log_level must be error, warn, info or debug."
+  }
+}
+
 variable "observability" {
   description = "Workers Observability settings rendered into wrangler.jsonc (logs, invocation logs and traces persisted to the dashboard)."
   type = object({
