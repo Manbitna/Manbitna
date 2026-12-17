@@ -28,6 +28,8 @@ internal fun NoticeScreen(
     onHistory: () -> Unit,
     onStatus: () -> Unit,
     onThread: (String) -> Unit,
+    /** Shown in a bottom sheet: no header of its own (028 M06). */
+    sheet: Boolean = false,
 ) {
     val actions = rememberInboxActions()
     val scope = rememberCoroutineScope()
@@ -39,7 +41,7 @@ internal fun NoticeScreen(
     // out when the screen was recreated is gone, so the new screen sends it again. The school
     // records an opening once, so a repeat of an unconfirmed one is harmless and a lost one is not.
     var sending by remember(id) { mutableStateOf<Int?>(null) }
-    InboxPage(R.string.inbox_notice, modifier, back) {
+    InboxPage(R.string.inbox_notice, modifier, back, framed = !sheet) {
         androidx.compose.runtime.key(reload) {
             val load = rememberInboxActions()
             InboxLoad(load, { membership.notice(id) }) { notice, _ ->

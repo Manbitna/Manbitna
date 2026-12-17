@@ -431,7 +431,6 @@ internal fun OfficeHomeContent(
                 }
                 // What the design lacks but the school sends follows it (iPhone does the same).
                 if (summary.info.isNotEmpty()) item(key = "info") { MbInfoLine(summary.info, onTarget, padded) }
-                summary.fees?.let { item(key = "fees") { MbFeesBlock(it, context.settings.currency, onTarget, padded) } }
             }
             item(key = "end") { Box(Modifier.padding(bottom = space.s4)) }
         }

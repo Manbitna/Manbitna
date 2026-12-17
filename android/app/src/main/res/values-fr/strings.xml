@@ -3362,4 +3362,8 @@
     <string name="scan_this_class">Scanner les cartes de ce cours</string>
     <string name="home_start_attendance">Démarrer l’appel</string>
     <string name="register_remaining_of">Reste %1$s sur %2$s</string>
+    <string name="register_mark_rest">Marquer les autres présents</string>
+    <string name="scan_late_no_alert_manual">Le cours est terminé. Vous pouvez scanner sans envoi d’alerte d’arrivée, ou compléter le registre à la main.</string>
+    <string name="groups_lessons_title">Prochaines séances</string>
+    <string name="groups_lessons_empty">Aucune séance dans les deux prochaines semaines</string>
 </resources>

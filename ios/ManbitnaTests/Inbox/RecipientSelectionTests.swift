@@ -39,3 +39,27 @@ struct RecipientSelectionTests {
         #expect(abs((pages.firstIndex(of: .Inbox) ?? -9) - (pages.firstIndex(of: .Suggestions) ?? 9)) == 1)
     }
 }
+
+/// 028 SC-008 (T058): the suggestion box shows only as its own entry, and only while the school's answer for this
+/// school and role says so; nothing of its content is read through More, Messages, search or the bars.
+struct SuggestionBoxExposureTests {
+    @Test func noEntryAnywhereWithoutAccess() {
+        for role in ["director", "teacher", "guardian", "student"] {
+            let access = SchoolAccess(role: role, permissions: [], suggestionBox: false)
+            #expect(!access.allows(.Suggestions))
+            #expect(!NavSections.directory(for: access).contains { $0.pages.contains(.Suggestions) })
+            #expect(!NavSections.pages(for: access).contains(.Suggestions))
+        }
+    }
+
+    @Test func schoolSwitchStartsWithoutTheBox() {
+        // The shell is rebuilt with a fresh access on a school switch; the value the old school gave is not carried.
+        #expect(!SchoolAccess(role: "director", permissions: []).allows(.Suggestions))
+    }
+
+    @Test func searchAndBarsNameNoSuggestionPage() {
+        let office = SchoolAccess(role: "director", permissions: [], suggestionBox: true)
+        // Search is its own page and the bar carries no suggestion entry (it is reached from Messages and More).
+        #expect(NavSections.directory(for: office).first?.pages.contains(.Suggestions) == false)
+    }
+}

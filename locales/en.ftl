@@ -3767,3 +3767,11 @@ scan-attendance = Scan attendance
 scan-this-class = Scan cards for this class
 home-start-attendance = Start attendance
 register-remaining-of = { $remaining } of { $total } left
+
+## 028 iPhone wave C
+register-mark-rest = Mark the rest present
+scan-late-no-alert-manual = The class ended. You can scan without an arrival alert being sent, or complete the register by hand.
+
+# 028: group page.
+groups-lessons-title = Upcoming lessons
+groups-lessons-empty = No lessons in the next two weeks

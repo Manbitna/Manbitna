@@ -80,7 +80,7 @@ struct CheckInView: View {
             case .afterClose:
                 MbBanner(kind: .warning, text: l10n.t("scan-late", info.endTime)).accessibilityIdentifier("scan.late")
             case .noArrivalAlert:
-                MbBanner(kind: .warning, text: l10n.t("scan-late-no-alert", info.endTime)).accessibilityIdentifier("scan.late")
+                MbBanner(kind: .warning, text: l10n.t("scan-late-no-alert-manual")).accessibilityIdentifier("scan.late")
             }
         } else {
             VStack(alignment: .leading, spacing: Tokens.Space.s1) {

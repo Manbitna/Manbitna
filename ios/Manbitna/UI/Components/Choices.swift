@@ -216,7 +216,7 @@ struct MbSegmented: View {
         let colors = theme.colors
         let selected = option.id == selectedId
         let active = enabled && environmentEnabled && option.enabled
-        let ink: Color = !active ? colors.stone : selected ? colors.bg : colors.fg
+        let ink: Color = !active ? colors.stone : selected ? colors.mainText : colors.fg
         return Button { onSelect(option.id) } label: {
             Text(verbatim: option.label)
                 .mbText(theme.type.bodyStrong)
@@ -227,7 +227,7 @@ struct MbSegmented: View {
                 .padding(.vertical, Tokens.Space.s2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .frame(minHeight: control)
-                .background(selected ? colors.fg : colors.bg)
+                .background(selected ? colors.mainTint : colors.surface)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

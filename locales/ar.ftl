@@ -3857,3 +3857,11 @@ scan-attendance = مسح الحضور
 scan-this-class = مسح بطاقات هذه الحصة
 home-start-attendance = بدء الحضور
 register-remaining-of = بقي { $remaining } من { $total }
+
+## 028 iPhone wave C
+register-mark-rest = تسجيل الباقين حاضرين
+scan-late-no-alert-manual = انتهت الحصة. يمكنك المسح دون إرسال إشعار وصول، أو إكمال السجل يدويًا.
+
+# 028: group page.
+groups-lessons-title = الحصص القادمة
+groups-lessons-empty = لا حصص مجدولة في الأسبوعين القادمين

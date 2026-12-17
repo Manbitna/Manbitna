@@ -710,7 +710,7 @@ private fun SignedInSchool(
                             }
                             SchoolPage.Tuition -> TuitionScreen(
                                 clients.tuition, context.settings.currency, tuitionVersion,
-                                { open(SchoolRoute(SchoolPage.TuitionPayer, it)) }, modifier,
+                                { open(SchoolRoute(SchoolPage.TuitionCharge, it)) }, modifier,
                             )
                             SchoolPage.TuitionPayer -> TuitionPayerScreen(
                                 clients.tuition, route.requiredId, context.settings.currency, tuitionVersion,
@@ -719,7 +719,10 @@ private fun SignedInSchool(
                                 { open(SchoolRoute(SchoolPage.ReversePayment, it, route.requiredId)) },
                                 modifier,
                             )
-                            SchoolPage.TuitionCharge -> TuitionChargeScreen(clients.tuition, route.requiredId, context.settings.currency, tuitionVersion, modifier)
+                            SchoolPage.TuitionCharge -> TuitionChargeScreen(
+                                clients.tuition, route.requiredId, context.settings.currency, tuitionVersion, modifier,
+                                onOpenPayer = { open(SchoolRoute(SchoolPage.TuitionPayer, it)) },
+                            )
                             SchoolPage.ReversePayment -> ReversePaymentScreen(clients.tuition, route.requiredId, { tuitionVersion++; back() }, modifier)
                             SchoolPage.RecordPayment -> RecordPaymentScreen(
                                 clients.tuition, route.requiredId, context.settings.currency, today,

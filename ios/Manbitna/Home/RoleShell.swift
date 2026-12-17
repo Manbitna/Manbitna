@@ -360,7 +360,7 @@ private struct ShellContent: View {
     // MARK: - Bottom bar
 
     private var bottomBar: some View {
-        var items: [MbNavItem] = if isOffice {
+        let items: [MbNavItem] = if isOffice {
             // 028 M01 order: Home, Week, Scan, Messages, More. Scan waits for the school's answer.
             [navItem(.Home)] + (access.allows(.Week) ? [navItem(.Week, label: "nav-timetable")] : [])
                 + (scanAccess.entrance ? [scanItem] : [])
@@ -371,9 +371,8 @@ private struct ShellContent: View {
         } else {
             [navItem(.Home), navItem(.FamilyAttendance), navItem(.FamilyWeek), navItem(.Inbox, label: "nav-messages", badge: unread)]
         }
-        // 030 FR-001: beside the inbox.
-        // The office bar is fixed; its suggestion box is in More (028 FR-029).
-        if !isOffice, access.allows(.Suggestions) { items.append(navItem(.Suggestions)) }
+        // 030 FR-001: the suggestion box is reached from Messages (and More for the office), not the bar,
+        // where its name wrapped.
         return MbBottomBar(items: items, selectedId: navigation.current.route.page.rawValue) { id in
             if let page = SchoolPage(rawValue: id), page != navigation.current.route.page { go(to: page) }
         }

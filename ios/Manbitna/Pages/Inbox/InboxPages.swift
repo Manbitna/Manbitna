@@ -112,7 +112,13 @@ struct InboxView: View {
         case .list:
             InboxListView(env: env, view: $view, child: $child, suggestions: suggestions, onBack: onExit) { go($0) }
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) { InboxOptionsMenu(env: env) { go($0) } }
+                    // A plain link in the header, not the system's floating circle.
+                    if #available(iOS 26.0, *) {
+                        ToolbarItem(placement: .topBarTrailing) { InboxOptionsMenu(env: env) { go($0) } }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) { InboxOptionsMenu(env: env) { go($0) } }
+                    }
                 }
         case .drafts:
             DraftsView(env: env, onOpen: { go(.compose($0)) }, onBack: onExit)
@@ -198,6 +204,22 @@ private struct InboxListView: View {
     let open: (InboxRoute) -> Void
 
     @Environment(\.l10n) private var l10n
+    /// The notice and the composer open over the list and close back onto it (028 M06, M07).
+    @State private var sheet: ListSheet?
+    /// Bumped when a sheet closes, so the folder shows what it changed.
+    @State private var refresh = 0
+
+    private enum ListSheet: Identifiable, Hashable {
+        case notice(String)
+        case compose(String?)
+
+        var id: String {
+            switch self {
+            case .notice(let id): "notice-\(id)"
+            case .compose(let id): "compose-\(id ?? "new")"
+            }
+        }
+    }
 
     /// The folders of M06: drafts are one of them, so they open in place.
     private var folders: [MbOption] {
@@ -209,6 +231,12 @@ private struct InboxListView: View {
     }
 
     var body: some View {
+        list.sheet(item: $sheet, onDismiss: { refresh += 1 }) { item in
+            InboxSheetFrame(onClose: { sheet = nil }) { sheetContent(item) }
+        }
+    }
+
+    private var list: some View {
         InboxPage(onBack: onBack) {
             // Only the entry: nothing of the box itself is read outside it (FR-029), and the folder below stays as it is.
             if suggestions {
@@ -223,7 +251,7 @@ private struct InboxListView: View {
             }
             MbSectionHeader(
                 text: l10n.t("inbox-announcements"),
-                actionLabel: env.canCompose ? l10n.t("inbox-new-announcement") : nil, onAction: { open(.compose(nil)) }
+                actionLabel: env.canCompose ? l10n.t("inbox-new-announcement") : nil, onAction: { sheet = .compose(nil) }
             )
             .padding(.horizontal, -Tokens.Space.s4)
             if env.role == "guardian" { GuardianFilter(env: env, child: $child) }
@@ -232,10 +260,10 @@ private struct InboxListView: View {
                 if let choice = InboxNoticeView(rawValue: id) { view = choice }
             }
             if showsDrafts {
-                DraftsList(env: env) { open(.compose($0)) }
+                DraftsList(env: env) { sheet = .compose($0) }.id(refresh)
             } else {
-                NoticeList(env: env, view: view, child: view == .sent ? nil : child) { open(.notice($0)) }
-                    .id(NoticeListKey(view: view, child: child))
+                NoticeList(env: env, view: view, child: view == .sent ? nil : child) { sheet = .notice($0) }
+                    .id(NoticeListKey(view: view, child: child, refresh: refresh))
             }
             MbListCard {
                 MbListRow(
@@ -248,6 +276,19 @@ private struct InboxListView: View {
     }
 
     @State private var drafts = false
+
+    @ViewBuilder private func sheetContent(_ item: ListSheet) -> some View {
+        switch item {
+        case .notice(let id):
+            NoticeView(
+                env: env, id: id, onBack: { sheet = nil },
+                onHistory: { sheet = nil; open(.history(id)) }, onStatus: { sheet = nil; open(.status(id)) },
+                onThread: { thread in sheet = nil; open(.thread(thread, review: false, canAssign: false)) }
+            )
+        case .compose(let id):
+            ComposeNoticeView(env: env, routeId: id, onBack: { sheet = nil }) { sent in sheet = .notice(sent) }
+        }
+    }
     private var showsDrafts: Bool { drafts && env.canCompose }
 }
 
@@ -256,13 +297,15 @@ private struct InboxOptionsMenu: View {
     let env: InboxEnv
     let open: (InboxRoute) -> Void
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
 
     var body: some View {
         Menu {
             Button(l10n.t("inbox-alert-preferences")) { open(.preferences) }
             if env.canEditSettings { Button(l10n.t("inbox-settings")) { open(.settings) } }
         } label: {
-            Label(l10n.t("inbox-options"), systemImage: "gearshape")
+            Text(verbatim: l10n.t("inbox-options")).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.mainText)
+                .frame(minHeight: Tokens.Size.touchTarget)
         }
         .accessibilityIdentifier("inbox.options")
     }
@@ -271,6 +314,7 @@ private struct InboxOptionsMenu: View {
 private struct NoticeListKey: Hashable {
     var view: InboxNoticeView
     var child: String?
+    var refresh = 0
 }
 
 private struct GuardianFilter: View {

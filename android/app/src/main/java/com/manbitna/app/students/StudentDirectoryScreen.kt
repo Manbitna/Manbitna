@@ -1,5 +1,6 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.ui.components.MbListCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -159,7 +160,9 @@ fun StudentDirectoryScreen(
         } else {
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 items(state.items, key = { it.studentId }) { item ->
-                    StudentHitRow(item = item, onClick = { onOpenStudent(item.studentId) })
+                    MbListCard(Modifier.padding(horizontal = space.s4, vertical = space.s1)) {
+                        StudentHitRow(item = item, onClick = { onOpenStudent(item.studentId) })
+                    }
                 }
                 if (state.nextCursor != null) {
                     item {
@@ -207,6 +210,8 @@ private fun StudentHitRow(
                 label = stringResource(StudentLabels.status(item.status)),
             )
         },
+        chevron = true,
+        showDivider = false,
         onClick = onClick,
     )
 }

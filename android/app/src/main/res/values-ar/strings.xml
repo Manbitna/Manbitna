@@ -3443,4 +3443,8 @@
     <string name="scan_this_class">مسح بطاقات هذه الحصة</string>
     <string name="home_start_attendance">بدء الحضور</string>
     <string name="register_remaining_of">بقي %1$s من %2$s</string>
+    <string name="register_mark_rest">تسجيل الباقين حاضرين</string>
+    <string name="scan_late_no_alert_manual">انتهت الحصة. يمكنك المسح دون إرسال إشعار وصول، أو إكمال السجل يدويًا.</string>
+    <string name="groups_lessons_title">الحصص القادمة</string>
+    <string name="groups_lessons_empty">لا حصص مجدولة في الأسبوعين القادمين</string>
 </resources>

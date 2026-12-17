@@ -181,7 +181,7 @@ private struct RegisterContent: View {
             switch info.late {
             case .none: EmptyView()
             case .afterClose: MbBanner(kind: .warning, text: l10n.t("scan-late", info.endTime))
-            case .noArrivalAlert: MbBanner(kind: .warning, text: l10n.t("scan-late-no-alert", info.endTime))
+            case .noArrivalAlert: MbBanner(kind: .warning, text: l10n.t("scan-late-no-alert-manual"))
             }
             MbButton(
                 l10n.t("scan-this-class"), variant: info.late == .none ? .primary : .secondary, icon: "camera", size: .wide
@@ -228,7 +228,7 @@ private struct RegisterContent: View {
                 .accessibilityIdentifier("register-remaining")
             syncLine
             if canMarkRest {
-                MbButton(l10n.t("register-mark-remaining"), size: .wide) { Task { await model.markRemainingPresent() } }
+                MbButton(l10n.t("register-mark-rest"), size: .wide) { Task { await model.markRemainingPresent() } }
                     .accessibilityIdentifier("register-mark-remaining")
             } else if register.can.submit {
                 submitButton(size: .wide)

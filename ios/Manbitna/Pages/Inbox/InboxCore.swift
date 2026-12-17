@@ -383,3 +383,22 @@ struct InboxLoad<Value: Sendable, Content: View>: View {
         await actions.perform { [fetch] in value = try await fetch() }
     }
 }
+
+/// A sheet over the inbox (028 M06, M07): the screen inside its own bar, with إغلاق.
+struct InboxSheetFrame<Content: View>: View {
+    let onClose: () -> Void
+    @ViewBuilder let content: Content
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        NavigationStack {
+            content
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(l10n.t("action-close"), action: onClose).accessibilityIdentifier("inbox.sheet-close")
+                    }
+                }
+        }
+        .presentationDragIndicator(.visible)
+    }
+}

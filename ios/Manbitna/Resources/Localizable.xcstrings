@@ -21226,6 +21226,52 @@
         }
       }
     },
+    "groups-lessons-empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا حصص مجدولة في الأسبوعين القادمين"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No lessons in the next two weeks"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune séance dans les deux prochaines semaines"
+          }
+        }
+      }
+    },
+    "groups-lessons-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحصص القادمة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming lessons"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prochaines séances"
+          }
+        }
+      }
+    },
     "groups-list-label" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -51583,6 +51629,29 @@
         }
       }
     },
+    "register-mark-rest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الباقين حاضرين"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark the rest present"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquer les autres présents"
+          }
+        }
+      }
+    },
     "register-marked-hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -54466,6 +54535,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La séance s'est terminée à %1$@. Un scan enregistre encore la présence, mais aucune alerte d'arrivée ne sera envoyée."
+          }
+        }
+      }
+    },
+    "scan-late-no-alert-manual" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت الحصة. يمكنك المسح دون إرسال إشعار وصول، أو إكمال السجل يدويًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The class ended. You can scan without an arrival alert being sent, or complete the register by hand."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le cours est terminé. Vous pouvez scanner sans envoi d’alerte d’arrivée, ou compléter le registre à la main."
           }
         }
       }

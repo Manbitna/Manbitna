@@ -3362,4 +3362,8 @@
     <string name="scan_this_class">Scan cards for this class</string>
     <string name="home_start_attendance">Start attendance</string>
     <string name="register_remaining_of">%1$s of %2$s left</string>
+    <string name="register_mark_rest">Mark the rest present</string>
+    <string name="scan_late_no_alert_manual">The class ended. You can scan without an arrival alert being sent, or complete the register by hand.</string>
+    <string name="groups_lessons_title">Upcoming lessons</string>
+    <string name="groups_lessons_empty">No lessons in the next two weeks</string>
 </resources>

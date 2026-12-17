@@ -46,7 +46,8 @@ struct OfficeHomeView: View {
         summaryBlock(summary)
         actions(summary)
         if let info = summary.info, !info.isEmpty { infoBlock(info) }
-        if let fees = summary.fees { feesBlock(fees) }
+        // The director's home ends with the day (028 M02); only the finance officer, who has no day, sees fees.
+        if let fees = summary.fees, summary.timeline == nil { feesBlock(fees) }
     }
 
     // MARK: - Hero

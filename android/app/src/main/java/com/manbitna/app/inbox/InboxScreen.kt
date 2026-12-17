@@ -5,8 +5,8 @@ import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.components.MbTopBar
-import com.manbitna.app.ui.components.MbTabs
-import com.manbitna.app.ui.components.MbTabItem
+import com.manbitna.app.ui.components.MbSegmented
+import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbEmptyState
@@ -155,9 +155,10 @@ fun InboxScreen(
     }
     BackHandler(onBack = back)
     val openThread: (String) -> Unit = { route = InboxRoute.Thread(it, false) }
-    key(route) {
+    // The list stays loaded under the composer and the reader, which are sheets (028 M06, M07).
+    key(if (route is InboxRoute.List || route is InboxRoute.Compose || route is InboxRoute.Notice) "list" else route) {
         when (val current = route) {
-            InboxRoute.List, is InboxRoute.Compose -> {
+            InboxRoute.List, is InboxRoute.Compose, is InboxRoute.Notice -> {
                 InboxList(
                     api, membership, context, view, { view = it }, child, { child = it }, canCompose, office,
                     suggestions, onSuggestions,
@@ -171,16 +172,24 @@ fun InboxScreen(
                     back = if (onExit === LocalMbShell.current.rootBack) onExit else back,
                     modifier = modifier,
                 )
-                (route as? InboxRoute.Compose)?.let { current ->
-                    ComposeNoticeScreen(membership, recovery, current.id, office, back) { route = InboxRoute.Notice(it) }
+                key(route) {
+                    when (val sheet = route) {
+                        is InboxRoute.Compose -> ComposeNoticeScreen(membership, recovery, sheet.id, office, back) { route = InboxRoute.Notice(it) }
+                        is InboxRoute.Notice -> MbBottomSheet(onDismiss = back, title = stringResource(R.string.inbox_notice)) {
+                            Column(Modifier.padding(LocalMbSpacing.current.s4)) {
+                                NoticeScreen(
+                                    membership, sheet.id, context.settings.timezone, Modifier, back,
+                                    onHistory = { route = InboxRoute.History(sheet.id) },
+                                    onStatus = { route = InboxRoute.Status(sheet.id) },
+                                    onThread = openThread,
+                                    sheet = true,
+                                )
+                            }
+                        }
+                        else -> Unit
+                    }
                 }
             }
-            is InboxRoute.Notice -> NoticeScreen(
-                membership, current.id, context.settings.timezone, modifier, back,
-                onHistory = { route = InboxRoute.History(current.id) },
-                onStatus = { route = InboxRoute.Status(current.id) },
-                onThread = openThread,
-            )
             is InboxRoute.History -> NoticeHistoryScreen(membership, current.id, context.settings.timezone, modifier, back)
             is InboxRoute.Status -> NoticeStatusScreen(membership, current.id, modifier, back)
             InboxRoute.Threads -> OfficeThreadsScreen(
@@ -237,7 +246,6 @@ private fun InboxList(
                     horizontalArrangement = Arrangement.spacedBy(space.s1),
                 ) {
                     BasicText(label, style = LocalMbType.current.bodyStrong.copy(color = colors.mainText))
-                    Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(MbTokens.Size.iconMd))
                 }
             },
         )
@@ -265,8 +273,11 @@ private fun InboxList(
                 }
             }
             val folders = NoticeView.entries.filter { canCompose || it == NoticeView.Received || it == NoticeView.Archived }
-            MbTabs(folders.map { MbTabItem(it.name, stringResource(it.label)) }, view.name, { id -> onView(NoticeView.valueOf(id)) },
-                Modifier.padding(horizontal = space.s4))
+            // A light segmented control, not the heavy tab strip (028 M06).
+            MbSegmented(
+                folders.map { MbOption(it.name, stringResource(it.label)) }, view.name, { id -> onView(NoticeView.valueOf(id)) },
+                Modifier.padding(horizontal = space.s4),
+            )
             Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
                 key(view, child) {
                     if (view == NoticeView.Drafts) DraftList(membership, onOpenDraft)

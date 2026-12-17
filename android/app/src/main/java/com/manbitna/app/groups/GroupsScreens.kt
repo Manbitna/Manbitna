@@ -1,5 +1,9 @@
 package com.manbitna.app.groups
 
+import java.time.LocalDate
+import com.manbitna.app.ui.isolate
+import com.manbitna.app.ui.formatDayDate
+import com.manbitna.app.api.SessionView
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.foldedContains
@@ -131,10 +135,18 @@ fun GroupDetailScreen(
     onOpenStudent: ((String) -> Unit)? = null,
     searchStudents: (suspend (String) -> List<NamedRef>?)? = null,
     onOpenWeek: (() -> Unit)? = null,
+    /** The group's coming lessons, dated (028 M08); each opens its register. */
+    loadLessons: (suspend () -> List<SessionView>)? = null,
+    onOpenSession: ((SessionView) -> Unit)? = null,
+    language: String = "ar",
+    monthNames: String? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
+    val digits = LocalMbDigits.current
+    var lessons by remember(groupId) { mutableStateOf<List<SessionView>?>(null) }
+    LaunchedEffect(groupId) { lessons = runCatching { loadLessons?.invoke() }.getOrNull() }
     var onDate by rememberSaveable { mutableStateOf("") }
     var query by rememberScreenDraft("group-student-search") { mutableStateOf("") }
     var studentChoices by remember { mutableStateOf<List<NamedRef>?>(emptyList()) }
@@ -207,6 +219,27 @@ fun GroupDetailScreen(
                 }
             }
 
+            if (loadLessons != null) {
+                MbSectionHeader(text = stringResource(R.string.groups_lessons_title))
+                val next = lessons?.filter { it.status != "cancelled" }.orEmpty()
+                if (lessons != null && next.isEmpty()) {
+                    MbEmptyState(stringResource(R.string.groups_lessons_empty))
+                } else if (next.isNotEmpty()) {
+                    MbListCard(Modifier.padding(horizontal = space.s4)) {
+                        next.forEachIndexed { i, s ->
+                            val day = runCatching { LocalDate.parse(s.sessionDate) }.getOrNull()
+                            MbListRow(
+                                primary = day?.let { formatDayDate(it, language, monthNames, digits) } ?: s.sessionDate,
+                                secondary = listOfNotNull(
+                                    isolate(digits.format("${s.startTime.take(5)}–${s.endTime.take(5)}")), s.room?.name,
+                                ).joinToString(" · "),
+                                chevron = onOpenSession != null, showDivider = i < next.lastIndex,
+                                onClick = onOpenSession?.let { open -> { open(s) } },
+                            )
+                        }
+                    }
+                }
+            }
             // Roster by date (names only — FR-010, Constitution III).
             MbSectionHeader(text = stringResource(R.string.groups_roster_title))
             Row(
@@ -226,20 +259,28 @@ fun GroupDetailScreen(
                     variant = MbButtonVariant.Secondary,
                 )
             }
-            vm.roster?.entries.orEmpty().forEach { entry ->
-                MbListRow(primary = entry.name, onClick = onOpenStudent?.let { open -> { open(entry.studentId) } })
+            val entries = vm.roster?.entries.orEmpty()
+            if (entries.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
+                entries.forEachIndexed { i, entry ->
+                    MbListRow(
+                        primary = entry.name, chevron = onOpenStudent != null, showDivider = i < entries.lastIndex,
+                        onClick = onOpenStudent?.let { open -> { open(entry.studentId) } },
+                    )
+                }
             }
 
             if (!teacherMode) {
                 // Teachers section.
                 MbSectionHeader(text = stringResource(R.string.groups_teachers_section))
-                vm.assignments.forEach { a ->
-                    val range = if (a.endsOn == null) {
-                        stringResource(R.string.groups_assignment_open, a.startsOn)
-                    } else {
-                        stringResource(R.string.groups_assignment_range, a.startsOn, a.endsOn)
+                if (vm.assignments.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
+                    vm.assignments.forEachIndexed { i, a ->
+                        val range = if (a.endsOn == null) {
+                            stringResource(R.string.groups_assignment_open, a.startsOn)
+                        } else {
+                            stringResource(R.string.groups_assignment_range, a.startsOn, a.endsOn)
+                        }
+                        MbListRow(primary = a.staffName, secondary = range, showDivider = i < vm.assignments.lastIndex)
                     }
-                    MbListRow(primary = a.staffName, secondary = range)
                 }
 
                 vm.capacityWarning?.let { w ->

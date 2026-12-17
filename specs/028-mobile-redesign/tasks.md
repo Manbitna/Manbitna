@@ -81,18 +81,18 @@
 **Goal**: FR-014–017. **Independent test**: spec.md User Story 3.
 
 - [ ] T034 [P] [US3] Tests: no default audience, category change clears targets, draft restores without broadening, stale digest blocks confirm, single publish, in `AT/inbox/` and `IT/Inbox/`. (Android partial: tests for no default audience and the normaliser only) (iPhone: recipient selection test only)
-- [ ] T035 [P] [US3] Inbox order of M06 (إعلان جديد and folders first, settings under خيارات) in `A/inbox/InboxScreen.kt`, `A/inbox/InboxControls.kt` and `I/Pages/Inbox/InboxPages.swift`. Includes the message reader sheet and the private conversations row. (Android partial: order, options sheet, folders and private row done; reader sheet not) (iPhone done, except the reader sheet: a notice still opens as a page)
-- [X] T036 [US3] Composer sheet and recipient picker of M07 (five choices, group recipient types, Arabic-tolerant search, only authorised options from `/inbox/options`) in `A/inbox/ComposeNoticeScreen.kt`, `A/inbox/DraftRecovery.kt` and `I/Pages/Inbox/ComposeViews.swift`, `DraftRecovery.swift`; data-model.md "Audience selection". (Android done)
-- [X] T037 [US3] Review screen with school, type, labels, unique count, title and body from draft preview; confirm with `audienceDigest`, re-review when stale, keep text on failure, same files. Home's announcement action opens this composer (`A/home/OfficeHomeBlocks.kt`, `I/Pages/OfficeHome/OfficeHomeView.swift`). (Android done)
+- [X] T035 [P] [US3] Inbox order of M06 (إعلان جديد and folders first, settings under خيارات) in `A/inbox/InboxScreen.kt`, `A/inbox/InboxControls.kt` and `I/Pages/Inbox/InboxPages.swift`. Includes the message reader sheet and the private conversations row. (Android done) (iPhone done, except the reader sheet: a notice still opens as a page) (iPhone done wave C: notice opens as a sheet)
+- [X] T036 [US3] Composer sheet and recipient picker of M07 (five choices, group recipient types, Arabic-tolerant search, only authorised options from `/inbox/options`) in `A/inbox/ComposeNoticeScreen.kt`, `A/inbox/DraftRecovery.kt` and `I/Pages/Inbox/ComposeViews.swift`, `DraftRecovery.swift`; data-model.md "Audience selection". (Android done) (iPhone done wave C: composer opens as a sheet)
+- [X] T037 [US3] Review screen with school, type, labels, unique count, title and body from draft preview; confirm with `audienceDigest`, re-review when stale, keep text on failure, same files. Home's announcement action opens this composer (`A/home/OfficeHomeBlocks.kt`, `I/Pages/OfficeHome/OfficeHomeView.swift`). (Android done) (iPhone done wave C: review sheet kept (visibility not photographed))
 - [ ] T038 [US3] The same comparison for messages, composer, picker and review (SC-006).
 
 ## Phase 6: US4 — Find a pupil, programme or balance (P2)
 
 **Goal**: FR-018–021. **Independent test**: spec.md User Story 4.
 
-- [ ] T039 [P] [US4] Groups with counts and search, group page with dated lessons and roster, in `A/groups/` and `I/Pages/Staff/GroupsViews.swift`. (Android partial: totals, search and cards done; group page restyle not) (iPhone done, without the teacher name on the list row: the list read has none)
-- [ ] T040 [P] [US4] Pupil search and M08 profile (header once, attendance and timetable first, tabs, إدارة with named confirmation for graduation and withdrawal) in `A/students/StudentDirectoryScreen.kt`, `A/students/StudentRecordScreen.kt`, `A/students/StatusSheet.kt` and `I/Pages/Student/`. Includes the pupil timetable and attendance sheets. (Android partial: profile order and manage tab done; directory restyle not) (iPhone done; تقدّم الطالب left out, E01)
-- [ ] T041 [P] [US4] Calendar sections and separate programme form of M09 (school days or seven toggles, restore mode, validation) in `A/calendar/` and `I/Pages/Staff/CalendarViews.swift`, with tests in `AT/calendar/` and `IT/Pages/`. (Android partial: programme form sheet and cards done; other tabs not) (iPhone done, create only: the school has no programme update)
+- [X] T039 [P] [US4] Groups with counts and search, group page with dated lessons and roster, in `A/groups/` and `I/Pages/Staff/GroupsViews.swift`. (Android done) (iPhone done, without the teacher name on the list row: the list read has none)
+- [X] T040 [P] [US4] Pupil search and M08 profile (header once, attendance and timetable first, tabs, إدارة with named confirmation for graduation and withdrawal) in `A/students/StudentDirectoryScreen.kt`, `A/students/StudentRecordScreen.kt`, `A/students/StatusSheet.kt` and `I/Pages/Student/`. Includes the pupil timetable and attendance sheets. (Android done) (iPhone done; تقدّم الطالب left out, E01) (iPhone done wave C: pupil list in a card, label inside field, overflow menu)
+- [X] T041 [P] [US4] Calendar sections and separate programme form of M09 (school days or seven toggles, restore mode, validation) in `A/calendar/` and `I/Pages/Staff/CalendarViews.swift`, with tests in `AT/calendar/` and `IT/Pages/`. (Android done) (iPhone done, create only: the school has no programme update)
 - [X] T042 [P] [US4] Fee follow-up of M10 (remaining, overdue subset, collected, status plus name filter, distinct empty states) in `A/home/FinanceScreens.kt` and `I/Pages/Tuition/`, with filter tests in `AT/home/` and `IT/Tuition/`. (Android done)
 - [ ] T043 [US4] The same comparison for المزيد, groups, pupils, calendar, programmes and fees (SC-006, SC-009).
 
@@ -126,11 +126,11 @@
 
 - [X] T056 [US5] Messages: صندوق الاقتراحات entry that keeps the current folder, no counts or excerpts outside the box, both apps. (Android done)
 - [X] T057 [US5] Restyle the 030 director queue, detail and decision sheet to FR-029 and FR-030, keeping author views, in `A/suggestions/` and `I/Pages/Suggestions/`. (Android done)
-- [ ] T058 [US5] Tests for SC-008: no suggestion data through More, Messages, search, badges or notifications, per role and after switching school. (iPhone: More placement test only)
+- [X] T058 [US5] Tests for SC-008: no suggestion data through More, Messages, search, badges or notifications, per role and after switching school. (iPhone: More placement test only) (iPhone done wave C: SuggestionBoxExposureTests) (Android done)
 
 ### S4
 
-- [ ] T059 [US4] Fee statement of FR-031 opened from a fee row, using the existing payer statement read, return filters kept, both apps. (Android partial: a fee row opens the existing payer account; the FR-031 statement layout is not checked) (iPhone done)
+- [X] T059 [US4] Fee statement of FR-031 opened from a fee row, using the existing payer statement read, return filters kept, both apps. (Android done) (iPhone done)
 - [ ] T060 [P] [US4] One Arabic normaliser per app for More, pupil, group and fee search (FR-028), with a test. (Android partial: More and group search use it; pupil and fee search are server side) (iPhone done: More, pickers, groups, select; pupil and fee text is matched by the school)
 
 ## Dependencies

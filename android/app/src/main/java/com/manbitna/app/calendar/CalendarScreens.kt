@@ -120,11 +120,14 @@ private fun YearsAndTermsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Uni
                 text = year.label,
                 count = stringResource(R.string.calendar_range, year.startsOn, year.endsOn),
             )
-            year.terms.forEach { term ->
-                MbListRow(
-                    primary = term.label,
-                    secondary = stringResource(R.string.calendar_range, term.startsOn, term.endsOn),
-                )
+            if (year.terms.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
+                year.terms.forEachIndexed { i, term ->
+                    MbListRow(
+                        primary = term.label,
+                        secondary = stringResource(R.string.calendar_range, term.startsOn, term.endsOn),
+                        icon = R.drawable.ic_calendar, showDivider = i < year.terms.lastIndex,
+                    )
+                }
             }
             Column(
                 modifier = Modifier.padding(horizontal = space.s4),
@@ -183,7 +186,8 @@ private fun ExceptionsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) 
     var endsOn by remember { mutableStateOf("") }
     val errors = vm.problem?.errors.orEmpty()
 
-    vm.exceptions.forEach { ex ->
+    if (vm.exceptions.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
+    vm.exceptions.forEachIndexed { i, ex ->
         val statusRes = when (ex.status) {
             "published" -> R.string.calendar_status_published
             "withdrawn" -> R.string.calendar_status_withdrawn
@@ -197,8 +201,10 @@ private fun ExceptionsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) 
         MbListRow(
             primary = ex.label,
             secondary = stringResource(R.string.calendar_range, ex.startsOn, ex.endsOn),
+            icon = R.drawable.ic_calendar, showDivider = i < vm.exceptions.lastIndex,
             trailing = { MbStatusChip(kind = chipKind, label = stringResource(statusRes)) },
         )
+    }
     }
 
     MbSectionHeader(text = stringResource(R.string.calendar_exception_add))
@@ -299,9 +305,10 @@ private fun RoomsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) -> Un
     var roomName by remember { mutableStateOf("") }
     val errors = vm.problem?.errors.orEmpty()
 
-    vm.rooms.forEach { room ->
+    if (vm.rooms.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
+    vm.rooms.forEachIndexed { i, room ->
         MbListRow(
-            primary = room.name,
+            primary = room.name, icon = R.drawable.ic_school, showDivider = i < vm.rooms.lastIndex,
             trailing = {
                 if (room.archived) {
                     MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.calendar_room_archived))
@@ -319,6 +326,7 @@ private fun RoomsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) -> Un
                 }
             },
         )
+    }
     }
 
     MbSectionHeader(text = stringResource(R.string.calendar_room_add))
