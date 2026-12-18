@@ -262,7 +262,18 @@ mod tests {
     }
 
     #[test]
-    fn the_place_in_postgres_source_is_kept_and_the_message_is_not() {
+    fn the_whole_error_text_is_kept_for_now() {
+        let trace = DbTrace::default();
+        let error = frame(b'E', b"SERROR\0C58000\0Mproxy says no\0Dwhile reading\0\0");
+        Protocol::default().read(&error, &mut trace.0.lock().unwrap(), 0);
+        assert_eq!(
+            trace.failure().unwrap().text.as_deref(),
+            Some("S=ERROR | C=58000 | M=proxy says no | D=while reading")
+        );
+    }
+
+    #[test]
+    fn the_place_in_postgres_source_is_kept() {
         let trace = DbTrace::default();
         let error = frame(
             b'E',
@@ -271,20 +282,11 @@ mod tests {
         Protocol::default().read(&error, &mut trace.0.lock().unwrap(), 0);
         let failure = trace.failure().unwrap();
         assert_eq!(failure.source.unwrap().as_str(), "md.c:1234:mdread");
-        assert!(!format!("{:?}", trace.failure()).contains("private"));
 
         let odd = DbTrace::default();
         let error = frame(b'E', b"SERROR\0C58000\0Fmd c\0L1\0Rx;drop\0\0");
         Protocol::default().read(&error, &mut odd.0.lock().unwrap(), 0);
         assert!(odd.failure().unwrap().source.is_none());
-    }
-
-    #[test]
-    fn the_message_text_never_reaches_the_failure() {
-        let trace = DbTrace::default();
-        Protocol::default().read(&server_error("23514"), &mut trace.0.lock().unwrap(), 0);
-        let rendered = format!("{:?}", trace.failure());
-        assert!(!rendered.contains("private"), "{rendered}");
     }
 
     #[test]
@@ -409,6 +411,7 @@ struct State {
     fault: Option<app::obs::Fault>,
     sqlstate: Option<app::obs::SqlState>,
     source: Option<app::obs::PgSource>,
+    text: Option<String>,
     /// Statements answered so far and the wall time they waited (feature 032 `db_q`, `db_ms`).
     statements: u32,
     db_wait_ms: u64,
@@ -500,6 +503,7 @@ impl DbTrace {
             fault,
             sqlstate: state.sqlstate,
             source: state.source.clone(),
+            text: state.text.clone(),
         })
     }
 
@@ -557,6 +561,7 @@ impl DbTrace {
                 fault,
                 sqlstate: state.sqlstate,
                 source: state.source.clone(),
+                text: state.text.clone(),
             }));
         match operation {
             None => entry.operation("none", 0, 0),
@@ -640,6 +645,34 @@ impl Frames {
     }
 }
 
+/// Every field of an error response as `code=value` pairs separated by ` | `, control characters
+/// turned into spaces, cut to 1 KiB. TEMPORARY (FR-033): the message and its detail can quote data.
+fn error_text(prefix: &[u8]) -> String {
+    let mut out = String::new();
+    let mut fields = prefix;
+    while let Some((&code, rest)) = fields.split_first() {
+        if code == 0 {
+            break;
+        }
+        let Some((value, tail)) = field(rest) else { break };
+        if !out.is_empty() {
+            out.push_str(" | ");
+        }
+        out.push(code as char);
+        out.push('=');
+        out.extend(String::from_utf8_lossy(value).chars().map(|c| if c.is_control() { ' ' } else { c }));
+        fields = tail;
+    }
+    if out.len() > 1024 {
+        let mut end = 1024;
+        while !out.is_char_boundary(end) {
+            end -= 1;
+        }
+        out.truncate(end);
+    }
+    out
+}
+
 fn field(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
     let end = bytes.iter().position(|byte| *byte == 0)?;
     Some((&bytes[..end], &bytes[end + 1..]))
@@ -662,7 +695,7 @@ impl Protocol {
         self.reader.feed(
             bytes,
             |tag| match tag {
-                b'E' => 2048,
+                b'E' => 4096,
                 b'C' => 32,
                 _ => 0,
             },
@@ -717,6 +750,9 @@ impl Protocol {
                             }
                         }
                         fields = tail;
+                    }
+                    if state.text.is_none() {
+                        state.text = Some(error_text(prefix));
                     }
                     if state.source.is_none()
                         && let (Some(file), Some(routine)) = (file, routine)

@@ -325,6 +325,9 @@ pub struct DbFailure {
     pub fault: Fault,
     pub sqlstate: Option<SqlState>,
     pub source: Option<PgSource>,
+    /// The whole error response as `code=value` pairs (`M`, `D`, `H`, `W` and the rest), cut to 1 KiB.
+    /// TEMPORARY (FR-033): it can quote data; remove once the unexplained 503s are understood.
+    pub text: Option<String>,
 }
 
 /// A refusal's reason, placed on the response by the code that refused. `check` is the policy
@@ -515,6 +518,9 @@ impl Entry {
             self.fields.insert("fault", Value::String(failure.fault.as_str().to_owned()));
             if let Some(code) = failure.sqlstate {
                 self.fields.insert("sqlstate", Value::String(code.as_str().to_owned()));
+            }
+            if let Some(text) = failure.text {
+                self.fields.insert("pgerr", Value::String(text));
             }
             if let Some(source) = failure.source {
                 self.fields.insert("pgsrc", Value::String(source.as_str().to_owned()));
