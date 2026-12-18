@@ -556,6 +556,7 @@ impl DbTrace {
             .db_failure(state.fault.map(|fault| app::obs::DbFailure {
                 fault,
                 sqlstate: state.sqlstate,
+                source: state.source.clone(),
             }));
         match operation {
             None => entry.operation("none", 0, 0),
