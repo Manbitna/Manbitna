@@ -74,9 +74,20 @@ pub async fn call_tool(
     // 3. Build JSON body for write methods. Accepts either a nested `body` object or flat fields.
     let body = if tool.method.has_body() {
         let body_value = if args.len() == 1 && args.contains_key("body") {
-            args.remove("body").unwrap_or(Value::Object(Map::new()))
+            // A client that cannot send an object may send it as JSON text.
+            match args.remove("body") {
+                Some(Value::String(text)) => serde_json::from_str(&text).unwrap_or(Value::String(text)),
+                other => other.unwrap_or(Value::Object(Map::new())),
+            }
         } else {
             Value::Object(args)
+        };
+        let body_value = match body_value {
+            Value::Object(mut fields) => {
+                crate::mcp::body_types::coerce(tool.name, &mut fields);
+                Value::Object(fields)
+            }
+            other => other,
         };
         Body::from(body_value.to_string())
     } else {

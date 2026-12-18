@@ -112,6 +112,9 @@ impl ToolDef {
         for &q in self.query_params {
             props.insert(q.to_string(), json!({ "type": "string" }));
         }
+        if self.method.has_body() {
+            props.extend(crate::mcp::body_types::schema_properties(self.name));
+        }
         let mut schema = Map::new();
         schema.insert("type".to_string(), Value::String("object".to_string()));
         schema.insert("properties".to_string(), Value::Object(props));

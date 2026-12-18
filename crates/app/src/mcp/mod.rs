@@ -6,6 +6,7 @@
 //! `crate::api::routes()`, enforcing Postgres RLS, live permission grants, immutable history,
 //! audit logging, and demo mailbox isolation.
 
+pub mod body_types;
 pub mod catalog;
 pub mod dispatch;
 pub mod protocol;
