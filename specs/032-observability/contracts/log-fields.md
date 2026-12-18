@@ -53,6 +53,8 @@ templates. A key not in this list MUST NOT be added without changing this file a
 
 As in `infra/README.md` today (operation, fingerprint, elapsed), plus `req`, `school`, and `fault` and `sqlstate` as in `ev=request` (FR-025).
 
+`pgsrc` (on `ev=request` and `ev=db_wait` for a server error): where in Postgres' own source the error was raised, `file:line:routine` (for example `md.c:1234:mdread`). It names code, never data, and is dropped unless every part is `[A-Za-z0-9_.]` (FR-025).
+
 ## `ev=step` (debug only, FR-029 to FR-032)
 
 Always `lvl=debug`, with `req` and `step`:

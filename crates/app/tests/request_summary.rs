@@ -352,6 +352,7 @@ fn a_database_failure_names_its_fault_and_sqlstate_and_nothing_else() {
     let failure = DbFailure {
         fault: Fault::ServerError,
         sqlstate: SqlState::parse(b"57P01"),
+        source: None,
     };
     let sink = MemorySink::new();
     let log = Logger::new(Arc::new(sink.clone()), Level::Info, Environment::Dev, "abc1234");
@@ -359,6 +360,7 @@ fn a_database_failure_names_its_fault_and_sqlstate_and_nothing_else() {
     log.emit(&app::obs::Entry::request(fresh_id()).db_failure(Some(DbFailure {
         fault: Fault::PeerClosed,
         sqlstate: None,
+        source: None,
     })));
     let lines = sink.lines();
     let first: Value = serde_json::from_str(&lines[0]).unwrap();

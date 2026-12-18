@@ -262,6 +262,24 @@ mod tests {
     }
 
     #[test]
+    fn the_place_in_postgres_source_is_kept_and_the_message_is_not() {
+        let trace = DbTrace::default();
+        let error = frame(
+            b'E',
+            b"SERROR\0C58000\0Mcould not do private thing\0Fmd.c\0L1234\0Rmdread\0\0",
+        );
+        Protocol::default().read(&error, &mut trace.0.lock().unwrap(), 0);
+        let failure = trace.failure().unwrap();
+        assert_eq!(failure.source.unwrap().as_str(), "md.c:1234:mdread");
+        assert!(!format!("{:?}", trace.failure()).contains("private"));
+
+        let odd = DbTrace::default();
+        let error = frame(b'E', b"SERROR\0C58000\0Fmd c\0L1\0Rx;drop\0\0");
+        Protocol::default().read(&error, &mut odd.0.lock().unwrap(), 0);
+        assert!(odd.failure().unwrap().source.is_none());
+    }
+
+    #[test]
     fn the_message_text_never_reaches_the_failure() {
         let trace = DbTrace::default();
         Protocol::default().read(&server_error("23514"), &mut trace.0.lock().unwrap(), 0);
@@ -390,6 +408,7 @@ struct State {
     /// The first sign of failure and, for a server error, its SQLSTATE (feature 032 FR-025).
     fault: Option<app::obs::Fault>,
     sqlstate: Option<app::obs::SqlState>,
+    source: Option<app::obs::PgSource>,
     /// Statements answered so far and the wall time they waited (feature 032 `db_q`, `db_ms`).
     statements: u32,
     db_wait_ms: u64,
@@ -480,6 +499,7 @@ impl DbTrace {
         state.fault.map(|fault| app::obs::DbFailure {
             fault,
             sqlstate: state.sqlstate,
+            source: state.source.clone(),
         })
     }
 
@@ -641,7 +661,7 @@ impl Protocol {
         self.reader.feed(
             bytes,
             |tag| match tag {
-                b'E' => 256,
+                b'E' => 2048,
                 b'C' => 32,
                 _ => 0,
             },
@@ -672,10 +692,17 @@ impl Protocol {
                         .or(state.building)
                         .or(state.startup);
                     let mut fields = prefix;
+                    let (mut file, mut line, mut routine) = (None, None, None);
                     while let Some((&code, rest)) = fields.split_first() {
                         let Some((value, tail)) = field(rest) else {
                             break;
                         };
+                        match code {
+                            b'F' => file = Some(value),
+                            b'L' => line = Some(value),
+                            b'R' => routine = Some(value),
+                            _ => {}
+                        }
                         if code == b'C' {
                             if state.sqlstate.is_none() {
                                 state.sqlstate = app::obs::SqlState::parse(value);
@@ -689,6 +716,11 @@ impl Protocol {
                             }
                         }
                         fields = tail;
+                    }
+                    if state.source.is_none()
+                        && let (Some(file), Some(routine)) = (file, routine)
+                    {
+                        state.source = app::obs::PgSource::parse(file, line, routine);
                     }
                 }
             },

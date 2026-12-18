@@ -290,11 +290,41 @@ impl Fault {
     }
 }
 
-/// The evidence of a database failure: its fault and, for a server error, its SQLSTATE.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Where in Postgres' own source an error was raised, from the `F`, `L` and `R` fields of its error
+/// response: `elog.c:1234:routine_name`. These name code, never data, so they are safe to log and
+/// tell a "system_error" apart from another. Anything outside `[A-Za-z0-9_.]` is refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PgSource(String);
+
+impl PgSource {
+    pub fn parse(file: &[u8], line: Option<&[u8]>, routine: &[u8]) -> Option<PgSource> {
+        let word = |b: &[u8], max: usize| {
+            !b.is_empty() && b.len() <= max && b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'_' || *c == b'.')
+        };
+        if !word(file, 48) || !word(routine, 64) {
+            return None;
+        }
+        let line = line.filter(|l| l.len() <= 6 && l.iter().all(u8::is_ascii_digit)).unwrap_or(b"0");
+        Some(PgSource(format!(
+            "{}:{}:{}",
+            std::str::from_utf8(file).ok()?,
+            std::str::from_utf8(line).ok()?,
+            std::str::from_utf8(routine).ok()?
+        )))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The evidence of a database failure: its fault and, for a server error, its SQLSTATE and the place
+/// in Postgres' source that raised it.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbFailure {
     pub fault: Fault,
     pub sqlstate: Option<SqlState>,
+    pub source: Option<PgSource>,
 }
 
 /// A refusal's reason, placed on the response by the code that refused. `check` is the policy
@@ -485,6 +515,9 @@ impl Entry {
             self.fields.insert("fault", Value::String(failure.fault.as_str().to_owned()));
             if let Some(code) = failure.sqlstate {
                 self.fields.insert("sqlstate", Value::String(code.as_str().to_owned()));
+            }
+            if let Some(source) = failure.source {
+                self.fields.insert("pgsrc", Value::String(source.as_str().to_owned()));
             }
         }
         self
