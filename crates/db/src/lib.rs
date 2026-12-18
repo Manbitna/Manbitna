@@ -89,6 +89,9 @@ pub mod usage;
 
 pub use tokio_postgres;
 
+#[cfg(test)]
+mod prepared_guard;
+
 /// Errors of this crate.
 #[derive(Debug)]
 pub enum Error {

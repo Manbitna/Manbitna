@@ -336,12 +336,12 @@ pub async fn preview_room(
     ]);
     let token_row = req
         .tx
-        .query_one(
+        .query_typed(
             "SELECT encode(sha256(convert_to($1::jsonb::text, 'UTF8')), 'hex')",
-            &[&token_payload],
+            &[(&token_payload, Type::JSONB)],
         )
         .await?;
-    let preview_token: String = token_row.get(0);
+    let preview_token: String = token_row[0].get(0);
 
     Ok(RoomPreview {
         unique_reach,
@@ -381,8 +381,8 @@ pub async fn create_room(
     ]);
     let new_id = req
         .tx
-        .query_one("SELECT app.uuid_v7()", &[])
-        .await?
+        .query_typed("SELECT app.uuid_v7()", &[])
+        .await?[0]
         .get::<_, Uuid>(0);
     let receipt = reserve_receipt(
         req,
