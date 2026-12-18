@@ -5,7 +5,7 @@
 #   CLOUDFLARE_ACCOUNT_ID=<account> tools/obs/request.sh 01a2889e-11e8-792b-a5a5-40c5775f1158 [hours]
 #
 # Needs `cf` signed in (`cf auth login`) and `jq`. Prints the request summary, the database wait and
-# the error lines of that request, one JSON object per line. Never prints more than the logs hold,
+# the error lines, and the debug steps when the level was debug, of that request, one JSON object per line. Never prints more than the logs hold,
 # and the logs hold no names, addresses, SQL or bodies.
 set -euo pipefail
 
@@ -31,5 +31,5 @@ else
 fi
 
 events req "$req" | jq -c '.events.events[] | select(.source.ev != null) | .source
-  | {ev, lvl, route, method, status, ms, outcome, code, deny, check, db_q, db_ms, operation, operation_ms, fault, sqlstate, fingerprint, class, rev, req, school}
+  | {ev, lvl, step, route, method, status, ms, outcome, code, decision, deny, check, op, table, stmts, rows, n, db_q, db_ms, operation, operation_ms, fault, sqlstate, pgsrc, fingerprint, class, rev, req, school}
   | with_entries(select(.value != null))'

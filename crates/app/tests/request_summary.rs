@@ -352,6 +352,7 @@ fn a_database_failure_names_its_fault_and_sqlstate_and_nothing_else() {
     let failure = DbFailure {
         fault: Fault::ServerError,
         sqlstate: SqlState::parse(b"57P01"),
+        source: None,
     };
     let sink = MemorySink::new();
     let log = Logger::new(Arc::new(sink.clone()), Level::Info, Environment::Dev, "abc1234");
@@ -359,6 +360,7 @@ fn a_database_failure_names_its_fault_and_sqlstate_and_nothing_else() {
     log.emit(&app::obs::Entry::request(fresh_id()).db_failure(Some(DbFailure {
         fault: Fault::PeerClosed,
         sqlstate: None,
+        source: None,
     })));
     let lines = sink.lines();
     let first: Value = serde_json::from_str(&lines[0]).unwrap();
@@ -378,4 +380,52 @@ fn only_a_real_sqlstate_shape_is_accepted() {
     for bad in [&b"2351"[..], b"235145", b"2351a", b"23 14", b"", b"marker-private-value", "٢٣٥١٤".as_bytes()] {
         assert!(SqlState::parse(bad).is_none(), "{bad:?}");
     }
+}
+
+/// Feature 032 FR-029 to FR-031: a business step is a debug line made of fixed words, counts and
+/// table names; it appears only when the level allows it and never carries an identifier.
+#[test]
+fn steps_are_debug_lines_of_fixed_words_and_counts() {
+    use app::obs::{AccessStep, Entry};
+    let req = fresh_id();
+    let sink = MemorySink::new();
+    let info = Logger::new(Arc::new(sink.clone()), Level::Info, Environment::Dev, "abc1234");
+    assert!(!info.enabled(Level::Debug));
+    info.emit(&Entry::step(req, "write").write("insert", "attendance_marks", 1, 23));
+    assert!(sink.lines().is_empty());
+
+    let debug = Logger::new(Arc::new(sink.clone()), Level::Debug, Environment::Dev, "abc1234");
+    assert!(debug.enabled(Level::Debug));
+    debug.emit(&Entry::step(req, "write").write("insert", "attendance_marks", 2, 23));
+    debug.emit(&Entry::step(req, "access").access(&AccessStep { check: "ViewRoster", allow: false, reason: "role_not_allowed", n: 3 }));
+    debug.emit(&Entry::step(req, "access").access(&AccessStep { check: "ViewRoster", allow: true, reason: "", n: 1 }));
+    let lines: Vec<Value> = sink.lines().iter().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(lines[0]["ev"], "step");
+    assert_eq!(lines[0]["lvl"], "debug");
+    assert_eq!(lines[0]["step"], "write");
+    assert_eq!((lines[0]["op"].as_str(), lines[0]["table"].as_str()), (Some("insert"), Some("attendance_marks")));
+    assert_eq!((lines[0]["stmts"].as_u64(), lines[0]["rows"].as_u64()), (Some(2), Some(23)));
+    assert_eq!(lines[1]["decision"], "deny");
+    assert_eq!(lines[1]["deny"], "role_not_allowed");
+    assert_eq!(lines[1]["n"], 3);
+    assert_eq!(lines[2]["decision"], "allow");
+    assert!(lines[2].get("deny").is_none() && lines[2].get("n").is_none());
+}
+
+/// FR-030: the policy decision hook counts allows as well as denies, once per distinct question.
+#[tokio::test]
+async fn policy_decisions_are_counted_by_action_and_answer() {
+    use app::obs::{decided, Counters, WithCounters};
+    use domain::{Action, Decision, DenyReason};
+    let counters = Counters::default();
+    WithCounters::new(counters.clone(), async {
+        decided(Action::ViewRoster, Decision::Allow);
+        decided(Action::ViewRoster, Decision::Allow);
+        decided(Action::ViewRoster, Decision::Deny(DenyReason::RoleNotAllowed));
+    })
+    .await;
+    let steps = counters.access_steps();
+    assert_eq!(steps.len(), 2);
+    assert_eq!((steps[0].check, steps[0].allow, steps[0].n), ("ViewRoster", true, 2));
+    assert_eq!((steps[1].allow, steps[1].reason, steps[1].n), (false, "role_not_allowed", 1));
 }

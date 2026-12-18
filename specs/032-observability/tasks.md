@@ -99,6 +99,17 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 - [X] T053 Tests: `crates/app/tests/request_summary.rs` (route kept when the response is replaced), `crates/worker/src/db_trace.rs` unit tests (SQLSTATE class 08, 57P01, 23514 and 42P01, peer close, write error), `crates/app/tests/log_privacy.rs` (a marker in an error message never reaches `sqlstate`) (SC-008, FR-006)
 - [X] T054 `infra/README.md`: the `cf observability telemetry query` recipe for a ray ID or request ID, and a table of faults and SQLSTATE classes (FR-028)
 
+## Phase 10: Business steps inside a request (FR-029 to FR-032)
+
+**Test**: `crates/app/tests/request_summary.rs` and `crates/worker/src/db_trace.rs` tests; turn `log_level = "debug"` on in a dev run and read the steps of one write request.
+
+- [X] T055 Amend `specs/032-observability/contracts/log-fields.md` with `ev=step` (FR-029 to FR-032)
+- [X] T056 `crates/app/src/obs.rs`: `Kind::Step`, `Entry::step`, `Entry::access`, `Entry::write`, `Logger::enabled`; `Counters` records every policy decision through `decided`, bounded and counted by question (FR-029, FR-030, FR-032)
+- [X] T057 `crates/worker/src/db_trace.rs`: classify each statement's verb and table from its template, match each `CommandComplete` to its statement in send order, and expose `DbTrace::writes` (FR-031, FR-032)
+- [X] T058 `crates/worker/src/lib.rs`: emit the steps before the summary when the level is `debug` (FR-029)
+- [X] T059 Tests: write classification (upsert, row lock, quoted and schema-qualified names), row counts from the tag, pipelined batch and error skipping, step lines at `info` and `debug`, access counting (SC-009)
+- [X] T060 `infra/README.md`: what the steps are and how to turn them on and off (FR-029)
+
 ## Dependencies
 
 - Phase 2 blocks Phases 3, 4 and the server half of Phase 6 (T035, T036).

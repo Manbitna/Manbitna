@@ -113,6 +113,15 @@ async fn fetch(
         }
         Some(result) => (result, false),
     };
+    // Business steps of the request, only when debug is on (FR-029 to FR-031).
+    if log.enabled(app::obs::Level::Debug) {
+        for step in counters.access_steps() {
+            log.emit(&app::obs::Entry::step(id.0, "access").access(&step));
+        }
+        for write in trace.writes() {
+            log.emit(&app::obs::Entry::step(id.0, "write").write(write.op, write.table, write.statements, write.rows));
+        }
+    }
     let summary = app::obs::request_summary_denied(
         id.0,
         &facts,

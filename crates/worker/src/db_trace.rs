@@ -14,6 +14,84 @@ struct Operation {
     name: &'static str,
     fingerprint: Option<u64>,
     started_ms: u64,
+    /// What a statement that changes data changes: its verb and table (feature 032 FR-031).
+    write: Option<WriteKey>,
+}
+
+/// The verb and table of a statement that changes data. Both come from the statement template,
+/// never from a bind value: the table is a validated identifier.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct WriteKey {
+    op: &'static str,
+    table: &'static str,
+}
+
+/// How many distinct tables one request may name; further ones are not counted.
+const WRITE_KEYS_PER_REQUEST: usize = 16;
+
+/// The table names the process has seen, as `&'static str`. The schema is fixed, so this stays small.
+fn intern_table(name: &str) -> Option<&'static str> {
+    use std::sync::OnceLock;
+    static TABLES: OnceLock<Mutex<Vec<&'static str>>> = OnceLock::new();
+    let tables = TABLES.get_or_init(Default::default);
+    let mut tables = tables.lock().ok()?;
+    if let Some(found) = tables.iter().find(|t| **t == name) {
+        return Some(found);
+    }
+    if tables.len() >= 512 {
+        return None;
+    }
+    let leaked: &'static str = Box::leak(name.to_owned().into_boxed_str());
+    tables.push(leaked);
+    Some(leaked)
+}
+
+/// A table identifier as the schema writes it: lowercase letters, digits, underscore, one optional
+/// schema dot, at most 63 characters per part. Anything else is not a table name we log.
+fn table_identifier(token: &str) -> Option<&str> {
+    let token = token.trim_matches(|c| c == '(' || c == ')' || c == ',');
+    let token = token.strip_prefix("public.").unwrap_or(token);
+    let valid = !token.is_empty()
+        && token.len() <= 127
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.')
+        && token.split('.').count() <= 2
+        && token.split('.').all(|part| !part.is_empty() && part.len() <= 63);
+    valid.then_some(token)
+}
+
+/// The first data-changing verb of a statement template and its table: `insert into t`,
+/// `update t set`, `delete from t`. A row lock (`for update`) and an upsert's `do update set` are not
+/// writes of their own. Anything unrecognised is `None`, never a guess.
+fn write_of(sql: &[u8]) -> Option<WriteKey> {
+    let text = std::str::from_utf8(sql).ok()?.to_ascii_lowercase();
+    let tokens: Vec<&str> = text.split_ascii_whitespace().collect();
+    for (i, token) in tokens.iter().enumerate() {
+        let found = match *token {
+            "insert" if tokens.get(i + 1) == Some(&"into") => Some(("insert", tokens.get(i + 2))),
+            "delete" if tokens.get(i + 1) == Some(&"from") => {
+                let at = if tokens.get(i + 2) == Some(&"only") { i + 3 } else { i + 2 };
+                Some(("delete", tokens.get(at)))
+            }
+            "update" => {
+                let Some(next) = tokens.get(i + 1) else { continue };
+                let after = tokens.get(i + 2).copied();
+                let after_alias = tokens.get(i + 3).copied();
+                let is_update = !matches!(*next, "of" | "skip" | "nowait" | "set")
+                    && (after == Some("set") || (matches!(after, Some("as")) && after_alias.is_some()) || tokens.get(i + 3) == Some(&"set"));
+                is_update.then_some(("update", Some(next)))
+            }
+            _ => None,
+        };
+        if let Some((op, Some(table))) = found
+            && let Some(table) = table_identifier(table)
+            && let Some(table) = intern_table(table)
+        {
+            return Some(WriteKey { op, table });
+        }
+    }
+    None
 }
 
 impl Operation {
@@ -22,6 +100,7 @@ impl Operation {
             name,
             started_ms,
             fingerprint: None,
+            write: None,
         }
     }
 
@@ -83,6 +162,7 @@ impl Operation {
             name,
             fingerprint: Some(fingerprint),
             started_ms: now,
+            write: write_of(sql),
         }
     }
 }
@@ -182,6 +262,24 @@ mod tests {
     }
 
     #[test]
+    fn the_place_in_postgres_source_is_kept_and_the_message_is_not() {
+        let trace = DbTrace::default();
+        let error = frame(
+            b'E',
+            b"SERROR\0C58000\0Mcould not do private thing\0Fmd.c\0L1234\0Rmdread\0\0",
+        );
+        Protocol::default().read(&error, &mut trace.0.lock().unwrap(), 0);
+        let failure = trace.failure().unwrap();
+        assert_eq!(failure.source.unwrap().as_str(), "md.c:1234:mdread");
+        assert!(!format!("{:?}", trace.failure()).contains("private"));
+
+        let odd = DbTrace::default();
+        let error = frame(b'E', b"SERROR\0C58000\0Fmd c\0L1\0Rx;drop\0\0");
+        Protocol::default().read(&error, &mut odd.0.lock().unwrap(), 0);
+        assert!(odd.failure().unwrap().source.is_none());
+    }
+
+    #[test]
     fn the_message_text_never_reaches_the_failure() {
         let trace = DbTrace::default();
         Protocol::default().read(&server_error("23514"), &mut trace.0.lock().unwrap(), 0);
@@ -201,6 +299,86 @@ mod tests {
         busy.peer_closed();
         assert_eq!(busy.failure().unwrap().fault, app::obs::Fault::PeerClosed);
         assert!(busy.transport_failed());
+    }
+
+    fn key(sql: &str) -> Option<(&'static str, &'static str)> {
+        write_of(sql.as_bytes()).map(|k| (k.op, k.table))
+    }
+
+    /// Feature 032 FR-031: the verb and table of a write come from the template; a row lock, an
+    /// upsert's update branch and a read are not writes, and nothing else is guessed.
+    #[test]
+    fn a_write_is_named_by_its_verb_and_table_and_nothing_else_is_guessed() {
+        assert_eq!(key("INSERT INTO attendance_marks (a, b) VALUES ($1, $2)"), Some(("insert", "attendance_marks")));
+        assert_eq!(key("UPDATE public.students SET name = $1 WHERE id = $2"), Some(("update", "students")));
+        assert_eq!(key("update students s set status = $1"), Some(("update", "students")));
+        assert_eq!(key("DELETE FROM group_enrolments WHERE id = $1"), Some(("delete", "group_enrolments")));
+        assert_eq!(
+            key("WITH x AS (SELECT 1) INSERT INTO notices (a) SELECT a FROM x ON CONFLICT (a) DO UPDATE SET b = 1"),
+            Some(("insert", "notices"))
+        );
+        assert_eq!(key("SELECT * FROM students WHERE id = $1 FOR UPDATE"), None);
+        assert_eq!(key("SELECT * FROM students FOR UPDATE OF students SKIP LOCKED"), None);
+        assert_eq!(key("SELECT name FROM students"), None);
+        assert_eq!(key("INSERT INTO \"weird name\" VALUES ($1)"), None);
+        assert_eq!(key("INSERT INTO a.b.c VALUES ($1)"), None);
+        assert_eq!(key("UPDATE"), None);
+    }
+
+    #[test]
+    fn rows_come_from_the_tag_only_when_its_verb_matches() {
+        assert_eq!(rows_of(b"INSERT 0 23\0", "insert"), Some(23));
+        assert_eq!(rows_of(b"UPDATE 5\0", "update"), Some(5));
+        assert_eq!(rows_of(b"DELETE 2\0", "delete"), Some(2));
+        assert_eq!(rows_of(b"UPDATE 5\0", "insert"), None);
+        assert_eq!(rows_of(b"SELECT 4\0", "update"), None);
+    }
+
+    /// A pipelined batch: a write, a read and a write. Each CommandComplete is matched to the
+    /// statement sent in that position, and a backend error discards the rest of the batch.
+    #[test]
+    fn rows_are_matched_to_the_statement_in_the_same_position() {
+        let mut protocol = Protocol::default();
+        let mut state = State::default();
+        let ready = frame(b'Z', b"I");
+        protocol.read(&ready, &mut state, 0);
+        let mut batch = Vec::new();
+        for (name, sql) in [
+            ("a", "INSERT INTO attendance_marks (x) VALUES ($1)"),
+            ("b", "SELECT 1"),
+            ("c", "UPDATE sessions SET x = $1"),
+        ] {
+            batch.extend(frame(b'P', format!("{name}\0{sql}\0\0\0").as_bytes()));
+            batch.extend(frame(b'B', format!("\0{name}\0\0\0\0\0\0").as_bytes()));
+            batch.extend(frame(b'E', b"\0\0\0\0\0"));
+        }
+        batch.extend(frame(b'S', b""));
+        protocol.write(&batch, &mut state, 1);
+        for tag in [&b"INSERT 0 23\0"[..], b"SELECT 1\0", b"UPDATE 7\0"] {
+            protocol.read(&frame(b'C', tag), &mut state, 2);
+        }
+        protocol.read(&ready, &mut state, 3);
+        assert_eq!(
+            state.writes,
+            vec![
+                WriteStat { op: "insert", table: "attendance_marks", statements: 1, rows: 23 },
+                WriteStat { op: "update", table: "sessions", statements: 1, rows: 7 },
+            ]
+        );
+        assert!(protocol.executing.is_empty());
+
+        // An error in the first statement skips the rest: nothing is counted for them.
+        let mut again = Vec::new();
+        again.extend(frame(b'B', b"\0a\0\0\0\0\0\0"));
+        again.extend(frame(b'E', b"\0\0\0\0\0"));
+        again.extend(frame(b'B', b"\0c\0\0\0\0\0\0"));
+        again.extend(frame(b'E', b"\0\0\0\0\0"));
+        again.extend(frame(b'S', b""));
+        protocol.write(&again, &mut state, 4);
+        protocol.read(&frame(b'E', b"SERROR\0C23514\0Mx\0\0"), &mut state, 5);
+        protocol.read(&ready, &mut state, 6);
+        assert_eq!(state.writes.len(), 2);
+        assert_eq!(state.writes[0].statements, 1);
     }
 
     #[test]
@@ -230,9 +408,51 @@ struct State {
     /// The first sign of failure and, for a server error, its SQLSTATE (feature 032 FR-025).
     fault: Option<app::obs::Fault>,
     sqlstate: Option<app::obs::SqlState>,
+    source: Option<app::obs::PgSource>,
     /// Statements answered so far and the wall time they waited (feature 032 `db_q`, `db_ms`).
     statements: u32,
     db_wait_ms: u64,
+    /// Data-changing statements answered so far, by verb and table (feature 032 FR-031).
+    writes: Vec<WriteStat>,
+}
+
+/// One verb on one table within a request: statements run and rows changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WriteStat {
+    pub op: &'static str,
+    pub table: &'static str,
+    pub statements: u32,
+    pub rows: u64,
+}
+
+impl State {
+    fn record_write(&mut self, key: WriteKey, rows: Option<u64>) {
+        let at = self.writes.iter().position(|w| w.op == key.op && w.table == key.table);
+        match at {
+            Some(i) => {
+                self.writes[i].statements += 1;
+                self.writes[i].rows += rows.unwrap_or(0);
+            }
+            None if self.writes.len() < WRITE_KEYS_PER_REQUEST => self.writes.push(WriteStat {
+                op: key.op,
+                table: key.table,
+                statements: 1,
+                rows: rows.unwrap_or(0),
+            }),
+            None => {}
+        }
+    }
+}
+
+/// The row count of a CommandComplete tag (`INSERT 0 23`, `UPDATE 5`, `DELETE 2`) when its verb is
+/// the one the statement was classified as; otherwise unknown.
+fn rows_of(tag: &[u8], op: &str) -> Option<u64> {
+    let text = std::str::from_utf8(field(tag).map_or(tag, |(t, _)| t)).ok()?;
+    let mut parts = text.split(' ');
+    if !parts.next()?.eq_ignore_ascii_case(op) {
+        return None;
+    }
+    parts.last()?.parse().ok()
 }
 
 #[derive(Clone, Default)]
@@ -279,7 +499,13 @@ impl DbTrace {
         state.fault.map(|fault| app::obs::DbFailure {
             fault,
             sqlstate: state.sqlstate,
+            source: state.source.clone(),
         })
+    }
+
+    /// The data-changing statements of the request, by verb and table (FR-031).
+    pub fn writes(&self) -> Vec<WriteStat> {
+        self.0.lock().unwrap().writes.clone()
     }
 
     pub fn transport_failed(&self) -> bool {
@@ -330,6 +556,7 @@ impl DbTrace {
             .db_failure(state.fault.map(|fault| app::obs::DbFailure {
                 fault,
                 sqlstate: state.sqlstate,
+                source: state.source.clone(),
             }));
         match operation {
             None => entry.operation("none", 0, 0),
@@ -424,6 +651,9 @@ struct Protocol {
     writer: Frames,
     statements: HashMap<Vec<u8>, Operation>,
     portals: HashMap<Vec<u8>, Operation>,
+    /// The statements sent and not yet answered with CommandComplete, in send order. A backend error
+    /// or ReadyForQuery ends the batch, so the queue restarts empty and cannot drift.
+    executing: VecDeque<Option<WriteKey>>,
     ready: bool,
 }
 
@@ -431,9 +661,19 @@ impl Protocol {
     fn read(&mut self, bytes: &[u8], state: &mut State, now: u64) {
         self.reader.feed(
             bytes,
-            |tag| if tag == b'E' { 256 } else { 0 },
+            |tag| match tag {
+                b'E' => 2048,
+                b'C' => 32,
+                _ => 0,
+            },
             |tag, prefix| {
+                if tag == b'C' || tag == b'I' {
+                    if let Some(key) = self.executing.pop_front().flatten() {
+                        state.record_write(key, rows_of(prefix, key.op));
+                    }
+                }
                 if tag == b'Z' {
+                    self.executing.clear();
                     if self.ready
                         && let Some(done) = state.queued.pop_front()
                     {
@@ -444,6 +684,8 @@ impl Protocol {
                     state.startup = None;
                 }
                 if tag == b'E' {
+                    // The backend skips the rest of the batch up to the next Sync.
+                    self.executing.clear();
                     state.failed = state
                         .queued
                         .front()
@@ -451,10 +693,17 @@ impl Protocol {
                         .or(state.building)
                         .or(state.startup);
                     let mut fields = prefix;
+                    let (mut file, mut line, mut routine) = (None, None, None);
                     while let Some((&code, rest)) = fields.split_first() {
                         let Some((value, tail)) = field(rest) else {
                             break;
                         };
+                        match code {
+                            b'F' => file = Some(value),
+                            b'L' => line = Some(value),
+                            b'R' => routine = Some(value),
+                            _ => {}
+                        }
                         if code == b'C' {
                             if state.sqlstate.is_none() {
                                 state.sqlstate = app::obs::SqlState::parse(value);
@@ -468,6 +717,11 @@ impl Protocol {
                             }
                         }
                         fields = tail;
+                    }
+                    if state.source.is_none()
+                        && let (Some(file), Some(routine)) = (file, routine)
+                    {
+                        state.source = app::obs::PgSource::parse(file, line, routine);
                     }
                 }
             },
@@ -489,7 +743,14 @@ impl Protocol {
             |tag, prefix| match tag {
                 b'Q' => {
                     let sql = field(prefix).map_or(prefix, |(sql, _)| sql);
-                    state.queued.push_back(Operation::sql(sql, now));
+                    let operation = Operation::sql(sql, now);
+                    // One answer per statement; a batch of several keeps the queue honest with blanks.
+                    let parts = sql.split(|byte| *byte == b';').filter(|p| !p.trim_ascii().is_empty()).count();
+                    self.executing.push_back(if parts == 1 { operation.write } else { None });
+                    for _ in 1..parts {
+                        self.executing.push_back(None);
+                    }
+                    state.queued.push_back(operation);
                 }
                 b'P' => {
                     if let Some((name, tail)) = field(prefix) {
@@ -513,6 +774,11 @@ impl Protocol {
                     }
                 }
                 b'E' => {
+                    self.executing.push_back(
+                        field(prefix)
+                            .and_then(|(name, _)| self.portals.get(name))
+                            .and_then(|operation| operation.write),
+                    );
                     if let Some((name, _)) = field(prefix)
                         && let Some(operation) = self.portals.get(name).copied()
                     {

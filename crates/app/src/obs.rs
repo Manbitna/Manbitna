@@ -55,6 +55,8 @@ pub enum Kind {
     Send,
     DbWait,
     Error,
+    /// A business step inside a request, at debug level (FR-029).
+    Step,
 }
 
 impl Kind {
@@ -65,6 +67,7 @@ impl Kind {
             Kind::Send => "send",
             Kind::DbWait => "db_wait",
             Kind::Error => "error",
+            Kind::Step => "step",
         }
     }
 }
@@ -287,11 +290,41 @@ impl Fault {
     }
 }
 
-/// The evidence of a database failure: its fault and, for a server error, its SQLSTATE.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Where in Postgres' own source an error was raised, from the `F`, `L` and `R` fields of its error
+/// response: `elog.c:1234:routine_name`. These name code, never data, so they are safe to log and
+/// tell a "system_error" apart from another. Anything outside `[A-Za-z0-9_.]` is refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PgSource(String);
+
+impl PgSource {
+    pub fn parse(file: &[u8], line: Option<&[u8]>, routine: &[u8]) -> Option<PgSource> {
+        let word = |b: &[u8], max: usize| {
+            !b.is_empty() && b.len() <= max && b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'_' || *c == b'.')
+        };
+        if !word(file, 48) || !word(routine, 64) {
+            return None;
+        }
+        let line = line.filter(|l| l.len() <= 6 && l.iter().all(u8::is_ascii_digit)).unwrap_or(b"0");
+        Some(PgSource(format!(
+            "{}:{}:{}",
+            std::str::from_utf8(file).ok()?,
+            std::str::from_utf8(line).ok()?,
+            std::str::from_utf8(routine).ok()?
+        )))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The evidence of a database failure: its fault and, for a server error, its SQLSTATE and the place
+/// in Postgres' source that raised it.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbFailure {
     pub fault: Fault,
     pub sqlstate: Option<SqlState>,
+    pub source: Option<PgSource>,
 }
 
 /// A refusal's reason, placed on the response by the code that refused. `check` is the policy
@@ -329,6 +362,32 @@ impl Entry {
 
     pub fn send(channel: Channel) -> Entry {
         Entry::new(Level::Info, Kind::Send).text("channel", channel.as_str())
+    }
+
+    /// A business step of one request (FR-029): off unless the level is debug.
+    pub fn step(request_id: Uuid, name: &'static str) -> Entry {
+        Entry::new(Level::Debug, Kind::Step)
+            .uuid("req", request_id)
+            .text("step", name)
+    }
+
+    /// A policy decision (FR-030): the action, `allow` or `deny`, the deny reason, and how many times
+    /// the request asked the same question.
+    pub fn access(self, step: &AccessStep) -> Entry {
+        let entry = self
+            .text("check", step.check)
+            .text("decision", if step.allow { "allow" } else { "deny" });
+        let entry = if step.allow { entry } else { entry.text("deny", step.reason) };
+        entry.repeated(step.n)
+    }
+
+    /// Data a request changed (FR-031): verb and table from the statement template, statements run
+    /// and rows the database reported. Never a row, a value or an identifier.
+    pub fn write(self, op: &'static str, table: &'static str, statements: u32, rows: u64) -> Entry {
+        self.text("op", op)
+            .text("table", table)
+            .number("stmts", u64::from(statements))
+            .number("rows", rows)
     }
 
     pub fn error(class: ErrorClass) -> Entry {
@@ -456,6 +515,9 @@ impl Entry {
             self.fields.insert("fault", Value::String(failure.fault.as_str().to_owned()));
             if let Some(code) = failure.sqlstate {
                 self.fields.insert("sqlstate", Value::String(code.as_str().to_owned()));
+            }
+            if let Some(source) = failure.source {
+                self.fields.insert("pgsrc", Value::String(source.as_str().to_owned()));
             }
         }
         self
@@ -645,6 +707,11 @@ impl Logger {
         (self.clock)()
     }
 
+    /// Whether an entry at `level` would be written; callers skip building steps when it would not.
+    pub fn enabled(&self, level: Level) -> bool {
+        level >= self.min
+    }
+
     pub fn emit(&self, entry: &Entry) {
         if entry.level >= self.min {
             let line = entry.render(&self.common);
@@ -701,6 +768,19 @@ struct CounterCells {
     db_wait_ms: AtomicU64,
     subrequests: AtomicU32,
     denied: Mutex<Option<Refusal>>,
+    access: Mutex<Vec<AccessStep>>,
+}
+
+/// How many distinct policy questions one request records; further ones are not counted.
+const ACCESS_STEPS_PER_REQUEST: usize = 32;
+
+/// One policy question a request asked and the answer it got (FR-030).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AccessStep {
+    pub check: &'static str,
+    pub allow: bool,
+    pub reason: &'static str,
+    pub n: u32,
 }
 
 impl Counters {
@@ -733,6 +813,24 @@ impl Counters {
         self.0.denied.lock().ok().and_then(|d| *d)
     }
 
+    /// Every distinct policy question of the request and its answer, in first-asked order (FR-030).
+    pub fn access_steps(&self) -> Vec<AccessStep> {
+        self.0.access.lock().map(|a| a.clone()).unwrap_or_default()
+    }
+
+    fn access(&self, check: &'static str, allow: bool, reason: &'static str) {
+        if let Ok(mut steps) = self.0.access.lock() {
+            if let Some(step) = steps
+                .iter_mut()
+                .find(|s| s.check == check && s.allow == allow && s.reason == reason)
+            {
+                step.n = step.n.saturating_add(1);
+            } else if steps.len() < ACCESS_STEPS_PER_REQUEST {
+                steps.push(AccessStep { check, allow, reason, n: 1 });
+            }
+        }
+    }
+
     fn deny(&self, refusal: Refusal) {
         if let Ok(mut slot) = self.0.denied.lock() {
             slot.get_or_insert(refusal);
@@ -744,8 +842,15 @@ impl Counters {
 /// request's summary line (FR-003). Best effort: the summary attaches it only to a 403 or 404 that no
 /// handler explained itself, and it is the first deny of the request.
 pub fn decided(action: domain::Action, decision: domain::Decision) -> domain::Decision {
+    let name = intern(format!("{action:?}").split(['(', ' ', '{']).next().unwrap_or("unknown"));
+    if decision == domain::Decision::Allow {
+        CURRENT.with(|c| {
+            if let Some(counters) = c.borrow().as_ref() {
+                counters.access(name, true, "");
+            }
+        });
+    }
     if let domain::Decision::Deny(reason) = decision {
-        let name = intern(format!("{action:?}").split(['(', ' ', '{']).next().unwrap_or("unknown"));
         let reason = match reason {
             domain::DenyReason::OtherSchool => "other_school",
             domain::DenyReason::RoleNotAllowed => "role_not_allowed",
@@ -756,6 +861,7 @@ pub fn decided(action: domain::Action, decision: domain::Decision) -> domain::De
         };
         CURRENT.with(|c| {
             if let Some(counters) = c.borrow().as_ref() {
+                counters.access(name, false, reason);
                 counters.deny(Refusal { check: Some(name), reason });
             }
         });
