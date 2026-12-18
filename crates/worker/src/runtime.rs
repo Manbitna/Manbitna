@@ -125,7 +125,7 @@ pub fn http_db(
                         biased;
                         _ = abort => {}
                         result = connection => {
-                            if result.is_err() { connection_trace.connection_failed(); }
+                            if result.is_err() { connection_trace.connection_failed(app::obs::Fault::ConnectionLost); }
                         }
                     }
                 });
@@ -133,7 +133,7 @@ pub fn http_db(
             }
             .await;
             if result.is_err() {
-                trace.connection_failed();
+                trace.connection_failed(app::obs::Fault::Connect);
             }
             result
         }))

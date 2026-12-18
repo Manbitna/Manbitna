@@ -1121,6 +1121,9 @@ pub async fn route_template(request: Request, next: Next) -> Response {
         .map_or_else(crate::obs::RouteTemplate::unmatched, |m| {
             crate::obs::RouteTemplate::matched(m.as_str())
         });
+    if let Some(facts) = request.extensions().get::<crate::obs::RequestFacts>() {
+        facts.set_route(template.clone());
+    }
     let mut response = next.run(request).await;
     response.extensions_mut().insert(template);
     response

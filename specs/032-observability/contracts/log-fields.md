@@ -22,7 +22,7 @@ templates. A key not in this list MUST NOT be added without changing this file a
 |---|---|---|
 | `surface` | `web`, `api` | `Surface` of the path |
 | `method` | text | HTTP method |
-| `route` | text | matched route template, or `unmatched`; never the raw path |
+| `route` | text | matched route template, or `unmatched` when no route matched; never the raw path. Set on every response, including a timeout or database-unavailable one the Worker built itself (FR-024) |
 | `status` | integer | response status |
 | `ms` | integer | wall time in milliseconds |
 | `db_q` | integer | statements sent to the database |
@@ -32,6 +32,8 @@ templates. A key not in this list MUST NOT be added without changing this file a
 | `code` | text | `ProblemCode` name when the response was a problem |
 | `check` | text | `domain::policy::Action` variant name of the first policy deny of the request, on a 403 or 404 that no handler explained itself (best effort: only the gating checks report it) |
 | `deny` | text | `DenyReason` name when `domain::policy::can` refused |
+| `fault` | text | `server_error`, `peer_closed`, `socket_read`, `socket_write`, `connection_lost` or `connect`: how a database failure showed itself, on a 5xx only (FR-025) |
+| `sqlstate` | text | the five-character SQLSTATE (`0-9A-Z`) of the database's error, with `fault=server_error` only; never its message (FR-025) |
 
 ## `ev=job`
 
@@ -49,7 +51,7 @@ templates. A key not in this list MUST NOT be added without changing this file a
 
 ## `ev=db_wait`
 
-As in `infra/README.md` today (operation, fingerprint, elapsed), plus `req` and `school`.
+As in `infra/README.md` today (operation, fingerprint, elapsed), plus `req`, `school`, and `fault` and `sqlstate` as in `ev=request` (FR-025).
 
 ## Never present
 

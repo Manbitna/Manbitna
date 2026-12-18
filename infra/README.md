@@ -159,11 +159,25 @@ Workers Logs indexes each key, so filter on a field, not on text.
 - From an app report: the apps send their own `X-Client-Request-ID`; filter `creq` equal to it, then read `req`
   from the line to follow the request.
 - A refusal: the `request` line carries `outcome`, `code`, and for a policy refusal `check` and `deny`.
-- A database timeout or disconnect: the `db_wait` line gives the operation outstanding at the deadline (or the
-  one whose connection failed) and its wall time, with a fingerprint of the statement template (hexadecimal
-  FNV-1a, up to the 16 KiB protocol capture limit). Compare it against a candidate query from the deployed
-  revision. The line holds no SQL text, bind values or results. `db_operation=none` means the timer fired with
-  no database operation outstanding.
+- A Cloudflare ray ID (from the dashboard, or from a user): `CLOUDFLARE_ACCOUNT_ID=<account> tools/obs/request.sh <ray-id>`
+  with `cf` signed in. It finds the request ID, then prints the summary, `db_wait` and `error` lines of that
+  request. `tools/obs/request.sh <request-id> [hours]` does the same from an `X-Request-ID`.
+- A database failure: the `db_wait` line gives the operation outstanding at the deadline (or the one whose
+  connection failed) and its wall time, with a fingerprint of the statement template (hexadecimal FNV-1a, up to
+  the 16 KiB protocol capture limit). Compare it against a candidate query from the deployed revision. The line
+  holds no SQL text, bind values or results. `operation=none` means the timer fired with no database operation
+  outstanding. The same line and the request summary also carry the database's own answer (032 FR-025):
+
+  | `fault` | `sqlstate` | Meaning |
+  |---|---|---|
+  | `server_error` | the code | Postgres answered with an error. `08xxx` connection exception, `57P01` the server is shutting down, `58xxx` system error, anything else is a statement failing; look the code up in the [PostgreSQL error codes](https://www.postgresql.org/docs/current/errcodes-appendix.html). |
+  | `peer_closed` | none | The database side closed the connection while an operation was outstanding (Hyperdrive or Neon dropped it). |
+  | `socket_read`, `socket_write` | none | The connection broke while reading or writing. |
+  | `connection_lost` | none | The connection task ended with an error. |
+  | `connect` | none | The connection could not be opened. |
+
+  Only the code is logged, never the message, which can quote a value. A request that ended at its deadline has
+  `outcome=timed_out` and no `fault` unless the connection had already broken.
 - Queue and scheduled jobs log `ev=job` with `job`, `attempt` and `outcome`.
 
 Levels are `error`, `warn`, `info` and `debug`. `info` is the default and the only level the pilot needs. To turn

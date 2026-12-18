@@ -9,7 +9,7 @@
 use app::obs::{Counters, Environment, Level, Logger, MemorySink, RequestFacts, request_summary};
 use app::{Config, router};
 use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Method, Request, Response, StatusCode};
 use serde_json::Value;
 use std::sync::Arc;
 use tower::ServiceExt;
@@ -303,4 +303,79 @@ async fn a_failing_sink_never_changes_the_response() {
     assert_eq!(before.status(), status);
     assert_eq!(before.status(), StatusCode::OK);
     assert!(id);
+}
+
+/// Feature 032 FR-024: the Worker replaces the router's response with a timeout or
+/// database-unavailable one; the summary still names the route the router had matched.
+#[tokio::test]
+async fn a_replaced_response_keeps_the_route_the_router_matched() {
+    let id = fresh_id();
+    let facts = RequestFacts::default();
+    let request = Request::builder()
+        .method(Method::POST)
+        .uri(format!("/api/v1/m/{id}/conversations/preview"))
+        .extension(facts.clone())
+        .body(Body::empty())
+        .unwrap();
+    // The router runs and records the route on the request's facts.
+    let _ = router(Config::default()).oneshot(request).await.unwrap();
+    assert_eq!(
+        facts.route().map(|route| route.as_str().to_owned()).as_deref(),
+        Some("/api/v1/m/{membershipId}/conversations/preview")
+    );
+    // The replacement response carries no route of its own, as `interrupted_response` builds it.
+    let replacement = Response::builder().status(503).body(Body::empty()).unwrap();
+    let line = request_summary(
+        fresh_id(),
+        &facts,
+        (8, 132),
+        0,
+        "POST",
+        "/api/v1/m/x/conversations/preview",
+        Some(&replacement),
+        149,
+        false,
+    );
+    let sink = MemorySink::new();
+    Logger::new(Arc::new(sink.clone()), Level::Info, Environment::Dev, "abc1234").emit(&line);
+    let line: Value = serde_json::from_str(&sink.lines()[0]).unwrap();
+    assert_eq!(line["route"], "/api/v1/m/{membershipId}/conversations/preview");
+    assert_eq!(line["status"], 503);
+    assert!(!line.to_string().contains(&id.to_string()));
+}
+
+/// FR-025: the database's evidence rides on the summary of a failed request, as codes and fixed
+/// names only.
+#[test]
+fn a_database_failure_names_its_fault_and_sqlstate_and_nothing_else() {
+    use app::obs::{DbFailure, Fault, SqlState};
+    let failure = DbFailure {
+        fault: Fault::ServerError,
+        sqlstate: SqlState::parse(b"57P01"),
+    };
+    let sink = MemorySink::new();
+    let log = Logger::new(Arc::new(sink.clone()), Level::Info, Environment::Dev, "abc1234");
+    log.emit(&app::obs::Entry::request(fresh_id()).db_failure(Some(failure)));
+    log.emit(&app::obs::Entry::request(fresh_id()).db_failure(Some(DbFailure {
+        fault: Fault::PeerClosed,
+        sqlstate: None,
+    })));
+    let lines = sink.lines();
+    let first: Value = serde_json::from_str(&lines[0]).unwrap();
+    let second: Value = serde_json::from_str(&lines[1]).unwrap();
+    assert_eq!((first["fault"].as_str(), first["sqlstate"].as_str()), (Some("server_error"), Some("57P01")));
+    assert_eq!(second["fault"], "peer_closed");
+    assert!(second.get("sqlstate").is_none());
+}
+
+/// FR-025, FR-006: only five characters of `0-9A-Z` count as a SQLSTATE, so a message can never be
+/// logged through the field.
+#[test]
+fn only_a_real_sqlstate_shape_is_accepted() {
+    use app::obs::SqlState;
+    assert!(SqlState::parse(b"23514").is_some());
+    assert!(SqlState::parse(b"57P01").is_some());
+    for bad in [&b"2351"[..], b"235145", b"2351a", b"23 14", b"", b"marker-private-value", "٢٣٥١٤".as_bytes()] {
+        assert!(SqlState::parse(bad).is_none(), "{bad:?}");
+    }
 }
