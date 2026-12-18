@@ -479,9 +479,9 @@ async fn the_web_session_scanner_is_for_office_and_the_teacher_of_record() {
     assert_eq!(office.status, StatusCode::OK, "{}", office.body);
 }
 
-/// 028 FR-027: an ended register that may still be marked by hand takes late scans only from inside it.
+/// 020 FR-007 (amended 2026-12-18): a register that ended minutes ago still takes the scan from the entrance.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_ended_but_editable_register_is_never_reached_from_the_entrance() {
+async fn a_register_that_ended_minutes_ago_is_reached_from_the_entrance() {
     let Some(f) = fixture().await else { return };
     let session = f.session(f.group, staff::STAFF_SIDR_AMINA).await;
     // Ended 10 minutes ago (start at midnight), with the window closing at the end.
@@ -499,8 +499,6 @@ async fn an_ended_but_editable_register_is_never_reached_from_the_entrance() {
         .unwrap();
     let code = f.card();
     let plain = f.scan(Who::Director, &code, None).await;
-    assert_eq!(plain["outcome"], "no_session", "{plain}");
-    let chosen = f.scan(Who::Director, &code, Some(session)).await;
-    assert!(matches!(chosen["outcome"].as_str(), Some("closed" | "stale_choice" | "no_session")), "{chosen}");
-    assert_eq!(f.marks(session).await, 0);
+    assert_eq!(plain["outcome"], "accepted", "{plain}");
+    assert_eq!(f.marks(session).await, 1);
 }

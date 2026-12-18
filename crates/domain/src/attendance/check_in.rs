@@ -129,9 +129,12 @@ pub fn scan_open(
     lead_minutes: u8,
     now: DateTime<Utc>,
 ) -> bool {
-    let end = if day_scope { due_at.max(ends_at) } else { ends_at };
+    let end = scan_closes_at(day_scope, ends_at, due_at) + LATE_SCAN_GRACE;
     window(starts_at, end, lead_minutes, None, false).is_some_and(|(opens, closes)| opens <= now && now < closes)
 }
+
+/// How long after the scan window closes any scan is still accepted (020 FR-007, amended 2026-12-18).
+pub const LATE_SCAN_GRACE: Duration = Duration::hours(24);
 
 /// How long after the scan window closes a late scoped scan still sends the arrival alert (028 research R2).
 pub const ARRIVAL_ALERT_LEEWAY: Duration = Duration::minutes(30);
@@ -173,7 +176,7 @@ pub enum ScopedScan {
 }
 
 /// The scoped scan decision, checked in order: refused when off, cancelled, submitted or not yet open;
-/// accepted with alert inside the window; after it, accepted while the actor may mark by hand, with the
+/// accepted with alert inside the window; after it, accepted for [`LATE_SCAN_GRACE`] and then while the actor may mark by hand, with the
 /// alert up to [`ARRIVAL_ALERT_LEEWAY`] after the close.
 pub fn scoped_scan(i: &ScopedScanInput) -> ScopedScan {
     let opens = i.starts_at - Duration::minutes(i64::from(i.lead_minutes));
@@ -182,7 +185,7 @@ pub fn scoped_scan(i: &ScopedScanInput) -> ScopedScan {
         ScopedScan::Refused
     } else if i.now < closes {
         ScopedScan::Accepted { alert: true }
-    } else if !i.may_mark_by_hand {
+    } else if !i.may_mark_by_hand && i.now >= closes + LATE_SCAN_GRACE {
         ScopedScan::Refused
     } else {
         ScopedScan::Accepted { alert: i.now <= closes + ARRIVAL_ALERT_LEEWAY }

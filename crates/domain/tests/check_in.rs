@@ -4,7 +4,7 @@
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc};
 use domain::attendance::check_in::{
     Code, CodeKind, MAC_BYTES, Outcome, check_time, format_code, grace_ends_at, mac_input, parse_code, phone_key_input,
-    print_key_input, step_of, step_start, window,
+    print_key_input, scan_open, scoped_scan, step_of, step_start, window, ScopedScan, ScopedScanInput,
 };
 use uuid::Uuid;
 
@@ -134,4 +134,20 @@ fn self_check_in_is_on_by_default_and_the_lead_is_bounded() {
     assert_eq!(s.validate(), Ok(()));
     s.check_in_lead_minutes = 61;
     assert_eq!(s.validate(), Err(SettingsError::CheckInLead));
+}
+
+#[test]
+fn every_scan_is_taken_for_24_hours_after_the_window_closes() {
+    let (start, end, due) = (at(10_000), at(13_600), at(13_000));
+    let day = 24 * 3600;
+    assert!(scan_open(false, start, end, due, 0, at(13_600 + day - 1)));
+    assert!(!scan_open(false, start, end, due, 0, at(13_600 + day)));
+    let input = |now| ScopedScanInput {
+        switch_on: true, cancelled: false, submitted: false, day_scope: false, starts_at: start, ends_at: end,
+        due_at: due, lead_minutes: 0, may_mark_by_hand: false, now: at(now),
+    };
+    assert_eq!(scoped_scan(&input(13_600 + 3600)), ScopedScan::Accepted { alert: false });
+    assert_eq!(scoped_scan(&input(13_600 + day)), ScopedScan::Refused);
+    let by_hand = ScopedScanInput { may_mark_by_hand: true, ..input(13_600 + day) };
+    assert_eq!(scoped_scan(&by_hand), ScopedScan::Accepted { alert: false });
 }
