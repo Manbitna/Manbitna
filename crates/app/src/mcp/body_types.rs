@@ -44,35 +44,61 @@ impl Kind {
 
 use Kind::{Array, Boolean, Integer, Object};
 
+/// Every tool with a non-text body field, from the request schemas of the feature contracts.
+const TABLE: &[(&str, &[(&str, Kind)])] = &[
+    ("admin_grant_create", &[("scope", Object)]),
+    ("admin_invitation_create", &[("grants", Array)]),
+    ("admin_settings_update", &[("weekend_days", Array), ("enabled_languages", Array)]),
+    ("attendance_settings_update", &[("correction_window_teaching_days", Integer), ("self_check_in", Boolean), ("arrival_notifications", Boolean), ("check_in_lead_minutes", Integer), ("session_grace_minutes", Integer), ("excuse_conversion_roles", Array)]),
+    ("changes_publish", &[("session_change_ids", Array), ("calendar_exception_ids", Array)]),
+    ("changes_publish_preview", &[("session_change_ids", Array), ("calendar_exception_ids", Array)]),
+    ("cover_decide", &[("allow_announcements", Boolean)]),
+    ("groups_create", &[("capacity", Integer)]),
+    ("guardians_set_number", &[("confirmations", Object)]),
+    ("guardians_update", &[("confirmations", Object)]),
+    ("guardians_verify", &[("verify_number", Boolean), ("student_ids", Array)]),
+    ("inbox_draft_publish", &[("draftRevision", Integer)]),
+    ("inbox_draft_update", &[("expectedRevision", Integer), ("content", Object)]),
+    ("inbox_drafts_create", &[("selection", Object), ("flags", Object)]),
+    ("inbox_notice_archive", &[("sequence", Integer)]),
+    ("inbox_notice_correct", &[("sequence", Integer), ("freshAcknowledgement", Boolean)]),
+    ("inbox_notice_remind", &[("sequence", Integer)]),
+    ("inbox_settings_update", &[("approvalLimit", Integer)]),
+    ("inventory_add", &[("number", Integer), ("quantity", Integer)]),
+    ("inventory_update", &[("number", Integer)]),
+    ("programmes_create", &[("teaching_days", Array), ("enabled", Boolean)]),
+    ("programmes_update", &[("teaching_days", Array), ("enabled", Boolean)]),
+    ("register_correct", &[("corrections", Array)]),
+    ("register_sync", &[("base_revision", Integer), ("ops", Array), ("submit", Object)]),
+    ("staff_create", &[("teaching", Boolean), ("person", Object)]),
+    ("staff_set_availability", &[("windows", Array)]),
+    ("student_guardians_add", &[("new_guardian", Object), ("link", Object), ("confirmations", Object)]),
+    ("student_guardians_change", &[("priority", Integer), ("receives_attendance", Boolean), ("can_see_charges", Boolean), ("is_payer", Boolean)]),
+    ("student_guardians_end", &[("confirmations", Object)]),
+    ("student_guardians_reorder", &[("guardian_ids", Array)]),
+    ("student_imports_confirm", &[("skip_errors", Boolean)]),
+    ("student_imports_create", &[("rows_expected", Integer)]),
+    ("student_imports_decisions", &[("decisions", Array)]),
+    ("student_imports_upload_chunk", &[("rows", Array)]),
+    ("students_change_status", &[("confirmations", Object)]),
+    ("students_create", &[("adult_learner", Boolean), ("guardians", Array), ("confirmations", Object)]),
+    ("students_update", &[("adult_learner", Boolean), ("confirmations", Object)]),
+    ("timetable_slots_add", &[("weekday", Integer)]),
+    ("timetable_slots_remove", &[("revision", Integer)]),
+    ("timetable_slots_update", &[("revision", Integer), ("weekday", Integer)]),
+    ("timetables_publish", &[("confirm_withdrawn_one_offs", Boolean)]),
+    ("timetables_publish_preview", &[("confirm_withdrawn_one_offs", Boolean)]),
+    ("tuition_charge_adjust", &[("amount", Integer)]),
+    ("tuition_charge_create", &[("amount", Integer), ("instalments", Array)]),
+    ("tuition_fee_schedule_create", &[("amount", Integer), ("dueDay", Integer)]),
+    ("tuition_payment_record", &[("amount", Integer), ("allocations", Array)]),
+    ("tuition_refund_record", &[("amount", Integer)]),
+    ("tuition_settings_update", &[("approvalLimit", Integer)]),
+];
+
 /// The non-text body fields of a tool, by tool name.
 pub fn fields(tool: &str) -> &'static [(&'static str, Kind)] {
-    match tool {
-        "students_create" => &[
-            ("adult_learner", Boolean),
-            ("guardians", Array),
-            ("confirmations", Object),
-        ],
-        "students_update" => &[("adult_learner", Boolean), ("confirmations", Object)],
-        "students_change_status" | "student_guardians_end" => &[("confirmations", Object)],
-        "student_guardians_add" => &[
-            ("new_guardian", Object),
-            ("link", Object),
-            ("verification_document", Object),
-            ("confirmations", Object),
-        ],
-        "student_guardians_change" => &[
-            ("priority", Integer),
-            ("receives_attendance", Boolean),
-            ("can_see_charges", Boolean),
-            ("is_payer", Boolean),
-        ],
-        "student_guardians_reorder" => &[("guardian_ids", Array)],
-        "guardians_verify" => &[("verify_number", Boolean), ("student_ids", Array)],
-        "student_imports_create" => &[("rows_expected", Integer)],
-        "student_imports_upload_chunk" => &[("rows", Array)],
-        "student_imports_decisions" => &[("decisions", Array)],
-        _ => &[],
-    }
+    TABLE.iter().find(|(name, _)| *name == tool).map_or(&[], |(_, fields)| fields)
 }
 
 /// The `properties` entries a tool adds to its input schema.
@@ -100,6 +126,15 @@ mod tests {
 
     fn body(v: Value) -> Map<String, Value> {
         v.as_object().cloned().unwrap_or_default()
+    }
+
+    #[test]
+    fn every_declared_tool_exists_and_takes_a_body() {
+        for (name, fields) in TABLE {
+            let tool = crate::mcp::catalog::TOOLS.iter().find(|t| t.name == *name);
+            assert!(tool.is_some_and(|t| t.method.has_body()), "{name} is not a write tool");
+            assert!(!fields.is_empty(), "{name} declares no fields");
+        }
     }
 
     #[test]
