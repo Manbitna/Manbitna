@@ -16,38 +16,28 @@ class OfficeShellTest {
         SchoolAccess("finance_officer", emptyList()),
     )
 
-    private fun more(access: SchoolAccess) = moreSections(access).flatMap { it.entries }.map { it.page }
+    private fun sections(access: SchoolAccess) = schoolSections(access).flatMap { it.entries }.map { it.page }
 
-    @Test fun everyDrawerDestinationIsInTheBarOrInMoreAndNothingElseIsRefused() {
+    @Test fun everySheetDestinationIsInTheBarOrTheSectionsAndNothingElseIsRefused() {
         for (access in roles) {
-            val menu = officeDrawer(access).flatMap { it.entries }.map { it.page } + SchoolPage.Account
-            // البحث عن شخص is the screen's own first row, above the service search.
-            val reachable = officeTabs(access).map { it.page } + more(access)
+            val menu = sheetSections(access).flatMap { it.entries }.map { it.page } + SchoolPage.Account
+            // البحث عن شخص is the School screen's own first row, above the service search.
+            // Account is the School screen's foot row, not a section.
+            val reachable = officeTabs(access).map { it.page } + sections(access) + SchoolPage.Account
             assertEquals("${access.role} ${access.permissions}", emptyList<SchoolPage>(), menu.filter { access.allows(it) && it !in reachable })
             assertTrue(reachable.all { access.allows(it) })
-            assertEquals("no row twice", more(access).size, more(access).toSet().size)
+            assertEquals("no row twice", sections(access).size, sections(access).toSet().size)
         }
     }
 
-    @Test fun moreStartsInThePrototypeOrder() {
-        assertEquals(
-            listOf(
-                SchoolPage.Today, SchoolPage.Outstanding, SchoolPage.Week, SchoolPage.Calendar, SchoolPage.AbsentPupils,
-                SchoolPage.OfficeAbsences, SchoolPage.CoverDesk, SchoolPage.ReleaseQueue, SchoolPage.Timetables, SchoolPage.Changes,
-                SchoolPage.Students, SchoolPage.Groups, SchoolPage.Inbox,
-            ),
-            more(roles.first()).take(13),
-        )
-    }
-
     @Test fun theBarHidesWhatTheRoleCannotOpen() {
-        assertEquals(listOf(SchoolPage.Home, SchoolPage.Week, SchoolPage.Inbox, SchoolPage.More), officeTabs(roles.first()).map { it.page })
-        assertEquals(listOf(SchoolPage.Home, SchoolPage.Inbox, SchoolPage.More), officeTabs(roles.last()).map { it.page })
-        assertFalse(SchoolAccess("teacher", emptyList()).allows(SchoolPage.More))
+        assertEquals(listOf(SchoolPage.Home, SchoolPage.Week, SchoolPage.Conversations, SchoolPage.School), officeTabs(roles.first()).map { it.page })
+        assertEquals(listOf(SchoolPage.Home, SchoolPage.Conversations, SchoolPage.School), officeTabs(roles.last()).map { it.page })
+        assertFalse(SchoolAccess("guardian", emptyList()).allows(SchoolPage.School))
     }
 
     @Test fun aTabRootHasNoBackButAPushedPageReturnsToItsOrigin() {
-        val root = SchoolNavigation("s").jump(SchoolRoute(SchoolPage.More))
+        val root = SchoolNavigation("s").jump(SchoolRoute(SchoolPage.School))
         assertTrue(root.current.root)
         val pushed = root.push(SchoolRoute(SchoolPage.Students))
         assertFalse(pushed.current.root)

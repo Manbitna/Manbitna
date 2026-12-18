@@ -13,7 +13,7 @@ internal enum class SchoolPage {
     AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian,
     Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek,
     // 022: global search, tuition desk (006), guardian statement, inventory (021).
-    Search, More, Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory,
+    Search, School, Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory,
     // 030: the suggestion box.
     Suggestions,
     // 028: the office week agenda.
@@ -72,7 +72,7 @@ internal data class SchoolAccess(
     fun allows(page: SchoolPage): Boolean = when (page) {
         SchoolPage.Home, SchoolPage.Account, SchoolPage.DemoMailbox -> true
         SchoolPage.Inbox -> role != "operator"
-        SchoolPage.More -> role in DRAWER_ROLES
+        SchoolPage.School -> role in HUB_ROLES
         SchoolPage.PeopleAdmin, SchoolPage.Settings, SchoolPage.Campuses, SchoolPage.Grants,
         SchoolPage.Audit, SchoolPage.Support, SchoolPage.MembershipManage -> office && "manage_roles" in permissions
         SchoolPage.Students, SchoolPage.StudentRecord -> directory

@@ -346,13 +346,6 @@ internal fun OfficeHomeContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(space.s1),
                     ) {
-                        BasicText(
-                            context.personName,
-                            Modifier.widthIn(max = 96.dp),
-                            style = type.bodyStrong.copy(color = colors.mainText),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                         Icon(painterResource(R.drawable.ic_user), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(MbTokens.Size.iconMd))
                     }
                 },

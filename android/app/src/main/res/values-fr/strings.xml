@@ -2315,7 +2315,7 @@
     <string name="nav_registers">Registres</string>
     <string name="nav_week">Semaine</string>
     <string name="nav_attendance">Présence</string>
-    <string name="nav_messages">Messages</string>
+    <string name="nav_messages">Discussions</string>
     <string name="greeting_morning">Bonjour %1$s</string>
     <string name="greeting_evening">Bonsoir %1$s</string>
     <string name="list_pair">%1$s et %2$s</string>
@@ -3481,4 +3481,8 @@
     <string name="audit_action_conversation_room_created">Création d’un groupe de conversation</string>
     <string name="audit_action_conversation_moderated">Modération d’une conversation</string>
     <string name="audit_action_conversation_corrected">Correction d’une publication</string>
+    <string name="nav_school">École</string>
+    <string name="nav_section_attendance">Présence</string>
+    <string name="nav_section_finance">Finances</string>
+    <string name="school_favourites">Favoris</string>
 </resources>

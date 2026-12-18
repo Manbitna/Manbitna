@@ -13,7 +13,7 @@ class OfficeNavigationTest {
     private val finance = SchoolAccess("finance_officer", listOf("tuition"))
     private val financeWithoutGrant = SchoolAccess("finance_officer", emptyList())
 
-    private fun pages(access: SchoolAccess) = officeDrawer(access).flatMap { it.entries }.map { it.page }
+    private fun pages(access: SchoolAccess) = sheetSections(access).flatMap { it.entries }.map { it.page }
 
     @Test fun everyEntryIsAPageTheRoleOpens() {
         for (access in listOf(director, finance, financeWithoutGrant, SchoolAccess("administrator", emptyList()))) {
@@ -24,7 +24,7 @@ class OfficeNavigationTest {
     @Test fun theDirectorReachesEveryAreaOfTheOldHomeMenu() {
         val pages = pages(director)
         listOf(
-            SchoolPage.Home, SchoolPage.Inbox, SchoolPage.Today, SchoolPage.CoverDesk, SchoolPage.Outstanding,
+            SchoolPage.Home, SchoolPage.Conversations, SchoolPage.Today, SchoolPage.CoverDesk, SchoolPage.Outstanding,
             SchoolPage.Timetables, SchoolPage.Calendar, SchoolPage.Students, SchoolPage.Guardians, SchoolPage.Groups,
             SchoolPage.Staff, SchoolPage.Tuition, SchoolPage.Inventory, SchoolPage.Settings, SchoolPage.PeopleAdmin,
         ).forEach { assertTrue("$it", it in pages) }
@@ -39,10 +39,20 @@ class OfficeNavigationTest {
         assertFalse(SchoolPage.Tuition in pages(financeWithoutGrant))
     }
 
-    @Test fun theSuggestionBoxSitsAfterTheInboxOnlyWhenTheSchoolOffersIt() {
-        assertFalse(SchoolPage.Suggestions in pages(director))
-        val pages = pages(director.copy(suggestionBox = true))
-        assertEquals(pages.indexOf(SchoolPage.Inbox) + 1, pages.indexOf(SchoolPage.Suggestions))
+    @Test fun theSuggestionBoxIsASchoolSectionRowOnlyWhenTheSchoolOffersIt() {
+        fun inSections(a: SchoolAccess) = schoolSections(a).flatMap { it.entries }.any { it.page == SchoolPage.Suggestions }
+        assertFalse(inSections(SchoolAccess("administrator", emptyList())))
+        assertTrue(inSections(SchoolAccess("administrator", emptyList(), suggestionBox = true)))
+        // the director always has the box (030)
+        assertTrue(inSections(director))
+        assertFalse(inSections(SchoolAccess("teacher", emptyList())))
+        assertTrue(inSections(SchoolAccess("teacher", emptyList(), suggestionBox = true)))
+        // roles with a School tab have no Messages segments; the Simple layout keeps them
+        assertTrue(messageSegments(director.copy(suggestionBox = true)).isEmpty())
+        assertEquals(
+            listOf(SchoolPage.Conversations, SchoolPage.Suggestions),
+            messageSegments(SchoolAccess("guardian", emptyList(), suggestionBox = true)),
+        )
     }
 
     @Test fun aRecordBelongsToTheListItWasOpenedFrom() {
@@ -69,12 +79,10 @@ class OfficeNavigationTest {
 
     /** SC-008: the box shows as a destination only, and only to people the school offers it to. */
     @Test fun theSuggestionBoxIsADestinationWithNoDataOfItsOwn() {
-        fun entries(a: SchoolAccess) = moreSections(a).flatMap { it.entries }.filter { it.page == SchoolPage.Suggestions }
-        assertTrue(entries(SchoolAccess("director", listOf("manage_roles"))).isEmpty())
-        val offered = entries(SchoolAccess("director", listOf("manage_roles"), suggestionBox = true)).single()
-        // The entry is a page, a label and an icon: no count, author or excerpt travels with it.
-        val (page, _, _) = offered
-        assertEquals(SchoolPage.Suggestions, page)
+        fun entries(a: SchoolAccess) = sheetSections(a).flatMap { it.entries }.filter { it.page == SchoolPage.Suggestions }
+        // It is a School section row, not a bar tab, a count or a search result.
+        assertEquals(1, entries(SchoolAccess("director", listOf("manage_roles"), suggestionBox = true)).size)
+        assertEquals(MessagesSummary(inboxUnread = 2, roomUnread = 3).total, 5)
         assertTrue(officeTabs(SchoolAccess("director", emptyList(), suggestionBox = true)).none { it.page == SchoolPage.Suggestions })
         assertTrue(!SchoolAccess("student", emptyList(), suggestionBox = true).allows(SchoolPage.Suggestions))
     }

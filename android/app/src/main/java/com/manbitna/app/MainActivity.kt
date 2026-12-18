@@ -89,6 +89,8 @@ import com.manbitna.app.demo.DemoMailboxScreen
 import com.manbitna.app.demo.DemoState
 import com.manbitna.app.demo.DemoViewModel
 import com.manbitna.app.home.AdminDestination
+import com.manbitna.app.home.LayoutKind
+import com.manbitna.app.home.layoutKind
 import com.manbitna.app.home.AttendanceWorkDestination
 import com.manbitna.app.home.LoadForRoute
 import com.manbitna.app.home.LocalScreenDraft
@@ -121,10 +123,15 @@ import com.manbitna.app.home.directoryDocument
 import com.manbitna.app.home.directoryWebPath
 import com.manbitna.app.home.printHtml
 import com.manbitna.app.home.SearchScreen
-import com.manbitna.app.home.officeDrawer
+import com.manbitna.app.home.sheetSections
+import com.manbitna.app.home.schoolSections
+import com.manbitna.app.home.favouriteEntries
+import com.manbitna.app.home.SchoolHubScreen
+import com.manbitna.app.home.MessagesSegmentRow
+import com.manbitna.app.home.rememberMessagesSummary
+import com.manbitna.app.home.barOwner
+import com.manbitna.app.home.messagesRoot
 import com.manbitna.app.home.officeTabs
-import com.manbitna.app.home.moreSections
-import com.manbitna.app.home.MoreScreen
 import com.manbitna.app.ui.components.MbBottomBar
 import com.manbitna.app.ui.components.MbNavItem
 import com.manbitna.app.home.routeFor
@@ -568,6 +575,7 @@ private fun SignedInSchool(
         navigation, access, updateNavigation, removeState,
         dropDraft = { drafts.entries.drop(it) },
     )
+    val messages by rememberMessagesSummary(api, clients, membership, session, access, route.page)
     val open = navigator.open
     val back = navigator.back
     val replace = navigator.replace
@@ -633,7 +641,8 @@ private fun SignedInSchool(
                     !access.allows(route.page) -> SchoolFrame(route, backAction, detailInsets) { modifier ->
                         MbEmptyState(text = stringResource(R.string.problem_forbidden), modifier = modifier)
                     }
-                    context.role in SHELL_ROLES && route.page in shellPages -> RoleShell(
+                    context.role in SHELL_ROLES && route.page in shellPages &&
+                        !(route.page == SchoolPage.Suggestions && layoutKind(context.role) == LayoutKind.Hub) -> RoleShell(
                         api, clients, context, session, access, route, registerVm, today, zone,
                         state.effectiveLanguage, context.settings.digitSystem == "arab", selectedChildId,
                         onSelectChild = onSelectChild, open = open, back = back,
@@ -696,11 +705,7 @@ private fun SignedInSchool(
                         val inbox = remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) }
                         ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
                     }
-                    route.page == SchoolPage.Inbox -> InboxScreen(
-                        api, context, session, route.id, back, detailInsets,
-                        suggestions = access.allows(SchoolPage.Suggestions),
-                        onSuggestions = { open(SchoolRoute(SchoolPage.Suggestions)) },
-                    )
+                    route.page == SchoolPage.Inbox -> Box(detailInsets.fillMaxSize()) { InboxScreen(api, context, session, route.id, back) }
                     route.page == SchoolPage.ConversationDetail -> ConversationDetailScreen(
                         api = clients.conversations,
                         schoolId = context.school.slug,
@@ -709,7 +714,7 @@ private fun SignedInSchool(
                         onBack = backAction,
                         modifier = detailInsets,
                     )
-                    else -> SchoolFrame(route, backAction, detailInsets) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Conversations || (route.page == SchoolPage.Suggestions && layoutKind(context.role) == LayoutKind.Simple)) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(
@@ -743,24 +748,31 @@ private fun SignedInSchool(
                                 { tuitionVersion++; back() }, modifier,
                             )
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier)
-                            SchoolPage.Suggestions -> SuggestionsScreen(
-                                clients.suggestions,
-                                SuggestionIdentity(
-                                    context.school.nameAr, context.role, context.personName, context.person?.formOfAddress,
-                                    context.settings.timezone, context.settings.monthNames,
-                                ),
-                                modifier,
-                            )
-                            SchoolPage.Conversations -> ConversationsListScreen(
-                                api = clients.conversations,
-                                schoolId = context.school.slug,
-                                role = context.role,
-                                onOpenConversation = { id -> open(SchoolRoute(SchoolPage.ConversationDetail, id = id)) },
-                                modifier = modifier,
-                            )
+                            SchoolPage.Suggestions -> Column(modifier) {
+                                MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
+                                SuggestionsScreen(
+                                    clients.suggestions,
+                                    SuggestionIdentity(
+                                        context.school.nameAr, context.role, context.personName, context.person?.formOfAddress,
+                                        context.settings.timezone, context.settings.monthNames,
+                                    ),
+                                    Modifier.weight(1f),
+                                )
+                            }
+                            SchoolPage.Conversations -> Column(modifier) {
+                                MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
+                                ConversationsListScreen(
+                                    api = clients.conversations,
+                                    schoolId = context.school.slug,
+                                    role = context.role,
+                                    onOpenConversation = { id -> open(SchoolRoute(SchoolPage.ConversationDetail, id = id)) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                             SchoolPage.Statement -> StatementScreen(clients.tuition, context.settings.currency, modifier)
-                            SchoolPage.More -> MoreScreen(
-                                remember(access) { moreSections(access) },
+                            SchoolPage.School -> SchoolHubScreen(
+                                remember(access) { schoolSections(access) },
+                                remember(access) { favouriteEntries(access) },
                                 { open(SchoolRoute(it)) },
                                 onSwitchContext.takeIf { state.memberships.size > 1 },
                                 modifier,
@@ -870,7 +882,7 @@ private fun SignedInSchool(
         }
     }
     if (twoPane) {
-        val sections = remember(access) { officeDrawer(access) }
+        val sections = remember(access) { sheetSections(access) }
         Row(Modifier.fillMaxSize()) {
             OfficeDrawerSheet(
                 sections, route.page, identity,
@@ -891,9 +903,11 @@ private fun SignedInSchool(
             if (showBar) {
                 val tabs = officeTabs(access)
                 MbBottomBar(
-                    items = tabs.map { MbNavItem(it.page.name, stringResource(it.label), it.icon) },
-                    // A tab is current on its own root page only, not on the pages pushed above it.
-                    selectedId = route.page.name.takeIf { navigation.current.root || route.page == SchoolPage.Home }.orEmpty(),
+                    items = tabs.map {
+                        MbNavItem(it.page.name, stringResource(it.label), it.icon, badgeCount = messages.total.takeIf { _ -> it.page == messagesRoot(access) })
+                    },
+                    // A tab is current on its own root page only, not on the pages pushed above it; the Messages segments are one tab.
+                    selectedId = barOwner(route.page, access).name.takeIf { navigation.current.root || route.page == SchoolPage.Home }.orEmpty(),
                     onSelect = { navigator.top(SchoolRoute(SchoolPage.valueOf(it))) },
                 )
             }
@@ -923,10 +937,14 @@ private fun SchoolFrame(
     route: SchoolRoute,
     back: (() -> Unit)?,
     insets: Modifier,
+    bare: Boolean = false,
     content: @Composable (Modifier) -> Unit,
 ) {
     Column(insets.fillMaxSize().background(LocalMbColors.current.bg)) {
-        MbTopBar(title = stringResource(framedPageTitle(route)), onBack = back)
+        // A page with the Messages segments (or the chat list, a tab root) is its own header: no title above it.
+        if (!bare) {
+            MbTopBar(title = stringResource(framedPageTitle(route)), onBack = back)
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) { content(Modifier) }
     }
 }
