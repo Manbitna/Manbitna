@@ -87,6 +87,10 @@ module "cloudflare" {
   dns_records      = var.email_dns_records
   worker_subdomain = null
 
+  # 032: business steps (policy decisions, data changes) are debug lines. Set back to "info" to stop
+  # them if the log volume nears the free allowance.
+  log_level = "debug"
+
   # 014: production CI approval gates rollout; deploy validates slugs before attaching the route.
   enable_school_hosts = true
 
