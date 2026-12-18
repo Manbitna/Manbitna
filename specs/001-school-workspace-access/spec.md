@@ -273,7 +273,8 @@ access appears in the school's audit trail and stops after expiry.
   offered at no cost; SMS codes are out of scope for the pilot.
 - **FR-009**: One-time codes MUST expire, be single-use and limit failed attempts. Sessions MUST
   persist on a personal device so teachers and families are not asked to sign in every day;
-  sessions of people with tuition or salary access MUST expire sooner. A person who loses access
+  every session lasts 30 days, extended by use, whatever access the person holds (amended: the
+  shorter timeout for tuition or salary access is removed for now). A person who loses access
   to their email address regains access after an administrator updates it (see Edge Cases).
 - **FR-010**: System MUST let a signed-in person sign out of all their devices, and let an
   administrator end all sessions of a person in that school.
@@ -391,8 +392,8 @@ access appears in the school's audit trail and stops after expiry.
 - A guardian's registered phone number remains the main contact for calls (feature 002); an
   email address is required only for an app account during the pilot.
 - Default sign-in settings (adjustable in planning): codes valid 10 minutes with at most 5
-  attempts; family and teacher sessions last 30 days on a device; sessions with tuition or salary
-  access end after 12 hours of inactivity.
+  attempts; all sessions last 30 days on a device, including those with tuition or salary
+  access (the earlier 12-hour inactivity timeout for those is removed for now).
 - Which older pupils receive student accounts is decided by each school; the pilot default is
   guardian access only, with student accounts enabled per student.
 - French and English interface translations are desirable for future schools but not required for

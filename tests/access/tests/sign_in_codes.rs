@@ -10,10 +10,9 @@ use access_tests::{TestDb, new_id, new_token_hash};
 use chrono::{Duration, Utc};
 use db::auth::{ClientKind, CodeStatus, request_sign_in_code, sign_in_code_status, verify_sign_in_code};
 use db::context::begin_request;
-use domain::Permission;
 use domain::auth::{
     CODE_MAX_ATTEMPTS, CODE_RATE_LIMIT, CODE_VALIDITY_MINUTES, CodeAvailability, CodeState, SESSION_IDLE_TIMEOUT_DAYS,
-    SESSION_LIFETIME_DAYS, SENSITIVE_IDLE_TIMEOUT_HOURS, SessionCheck, SessionState, attempts_left, check_session,
+    SESSION_LIFETIME_DAYS, SessionCheck, SessionState, attempts_left, check_session,
     code_availability, code_may_be_issued,
 };
 use seed::{AMINA_EMAIL, SIDR_DIRECTOR_EMAIL, YUSUF_EMAIL, ids};
@@ -163,16 +162,6 @@ async fn begin(db: &TestDb, membership: Uuid, idle: Duration) -> (bool, SessionC
         )
         .await
         .unwrap();
-    let grants: Vec<String> = db
-        .owner
-        .query_one(
-            "SELECT coalesce(array_agg(permission::text), ARRAY[]::text[]) FROM permission_grants WHERE membership_id = $1",
-            &[&membership],
-        )
-        .await
-        .unwrap()
-        .get(0);
-    let sensitive = domain::auth::is_sensitive(&grants.iter().filter_map(|g| Permission::parse(g)).collect::<Vec<_>>());
     let now = Utc::now();
     let rule = check_session(
         &SessionState {
@@ -181,7 +170,6 @@ async fn begin(db: &TestDb, membership: Uuid, idle: Duration) -> (bool, SessionC
             idle_timeout: Duration::days(SESSION_IDLE_TIMEOUT_DAYS),
             revoked: false,
         },
-        sensitive,
         now,
     );
     let accepted = begin_request(&mut app, &token, membership, new_id()).await.unwrap().is_some();
@@ -204,40 +192,14 @@ async fn a_session_unused_for_thirty_days_is_refused() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_session_that_used_tuition_or_salary_is_refused_after_twelve_hours_idle() {
+async fn a_session_that_used_tuition_or_salary_gets_the_same_thirty_days() {
     let Some(db) = TestDb::start().await else { return };
     let director = ids::MEMBERSHIP_SIDR_DIRECTOR; // holds tuition
-    let amina = ids::MEMBERSHIP_SIDR_AMINA_TEACHER; // holds nothing sensitive
-    let limit = Duration::hours(SENSITIVE_IDLE_TIMEOUT_HOURS);
-    for (membership, idle, accepted) in [
-        (director, limit - Duration::hours(1), true),
-        (director, limit + Duration::hours(1), false),
-        (amina, limit + Duration::hours(1), true),
-        (amina, Duration::days(2), true),
-    ] {
-        let (db_says, rule) = begin(&db, membership, idle).await;
-        assert_eq!(db_says, accepted, "{membership} idle {idle}");
-        assert_eq!(matches!(rule, SessionCheck::Valid { .. }), accepted, "the domain rule agrees: {membership} idle {idle}");
+    for (idle, accepted) in [(Duration::hours(13), true), (Duration::days(29), true), (Duration::days(31), false)] {
+        let (db_says, rule) = begin(&db, director, idle).await;
+        assert_eq!(db_says, accepted, "idle {idle}");
+        assert_eq!(matches!(rule, SessionCheck::Valid { .. }), accepted, "the domain rule agrees for {idle}");
     }
-
-    // The shorter timeout is stored on the session and stays (data-model.md Session.idle_timeout).
-    let mut app = db.app().await;
-    let token = db.session_for(director).await;
-    begin_request(&mut app, &token, director, new_id()).await.unwrap().expect("signed in").commit().await.unwrap();
-    let stored: String = db
-        .owner
-        .query_one("SELECT idle_timeout::text FROM auth_sessions WHERE token_hash = $1", &[&token])
-        .await
-        .unwrap()
-        .get(0);
-    assert_eq!(stored, "12:00:00");
-    // Thirteen hours idle, then presenting an ordinary membership of the same account: still refused,
-    // because the timeout was lowered for the life of the session.
-    db.owner
-        .execute("UPDATE auth_sessions SET last_seen_at = now() - interval '13 hours' WHERE token_hash = $1", &[&token])
-        .await
-        .unwrap();
-    assert!(begin_request(&mut app, &token, director, new_id()).await.unwrap().is_none());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
