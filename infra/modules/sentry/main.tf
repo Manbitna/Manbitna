@@ -31,33 +31,9 @@ resource "sentry_key" "this" {
   name         = "manbitna-release"
 }
 
-# FR-019: a first-seen error or crash type, or one back after a fix, emails the owner; the same issue is
-# not sent again within 24 hours (frequency is in minutes).
-resource "sentry_issue_alert" "new_issue" {
-  for_each = var.app_projects
-
-  organization = var.organization
-  project      = sentry_project.this[each.key].slug
-  name         = "New or regressed issue"
-
-  action_match = "any"
-  filter_match = "all"
-  frequency    = 1440
-
-  conditions_v2 = [
-    { first_seen_event = {} },
-    { regression_event = {} },
-  ]
-
-  actions_v2 = [
-    {
-      notify_email = {
-        target_type      = "IssueOwners"
-        fallthrough_type = "ActiveMembers"
-      }
-    },
-  ]
-}
+# FR-019 alerts are not declared here: creating a rule through the provider's `sentry_issue_alert` returns
+# 404 from Sentry's current API (the resource is deprecated). Each new project already carries Sentry's
+# default issue alert, which emails issue owners about new issues; infra/README.md says what to check.
 
 # Release and debug-file upload (R16). Gated: see var.create_ci_token.
 resource "sentry_organization_auth_token" "ci" {

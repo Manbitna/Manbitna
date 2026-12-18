@@ -36,7 +36,7 @@ time-limited support grant.
 | `bootstrap/` | Applied once from a laptop: the R2 bucket `manbitna-tofu-state` and the scoped CI API token. Local state, encrypted, committed. |
 | `modules/neon/` | Neon project (EU), root branch named after the environment, database `manbitna`, roles `manbitna_owner` and `manbitna_app`. |
 | `modules/cloudflare/` | Zone and registrar settings and DNS (production only), R2 buckets, the email, timetable and events queues (each with a dead-letter queue), Hyperdrive (query caching off), the generated Worker secrets `OTP_PEPPER` and `CHECK_IN_SECRET` (student attendance cards, feature 020), and the deploy outputs. |
-| `modules/sentry/` | Sentry team `manbitna`, the app projects `manbitna-android` and `manbitna-ios`, one client key and one new-or-regressed-issue email alert each, the DSN outputs and, optionally, the CI upload token (feature 032). Production only. |
+| `modules/sentry/` | Sentry team `manbitna`, the app projects `manbitna-android` and `manbitna-ios`, one client key each, the DSN outputs and, optionally, the CI upload token (feature 032). Production only. |
 | `modules/github/` | Repository settings (production only), the GitHub Actions environment, its variables and secrets. |
 | `envs/staging/`, `envs/demo/`, `envs/production/` | One root per environment, each with its own state key, encryption and the same modules (`envs/demo/` omits the email queue and email secret, 010 R11). |
 | `.opentofu-version` | The OpenTofu version CI installs. |
@@ -461,8 +461,8 @@ made with the Sentry CLI on 2026-12-17. `envs/production/main.tf` imports them, 
 updates their settings. By hand the same is
 `tofu import module.sentry.sentry_team.this dogganidhal/manbitna` and
 `tofu import 'module.sentry.sentry_project.this["manbitna-android"]' dogganidhal/manbitna-android` (and
-`-ios`). The projects' first client key ("Default") and the default alert Sentry created with each project
-stay unmanaged: after the apps use the key from this module, delete both in the Sentry UI.
+`-ios`). The projects' first client key ("Default") stays unmanaged: after the apps use the key from this
+module, delete it in the Sentry UI. Keep each project's default alert: it is the new-issue email (FR-019).
 
 **`manbitna-server`.** Not managed. Delete it once, as it has no error source (R11):
 in Sentry, Settings, Projects, manbitna-server, Remove Project.
@@ -477,9 +477,9 @@ provider token that is an OAuth token holding `org:read`, `org:write`, `org:ci` 
 create a token by hand (Settings, Developer Settings, Organization Tokens) and store it as the repository
 secret `SENTRY_AUTH_TOKEN`. The value is kept in the encrypted state when the module creates it.
 
-**Not in code.** The crash-free-sessions drop alert of the plan is not declared: the provider's metric alert
-resource is deprecated and its session-metric form could not be checked against a live organisation. Create
-it in the Sentry UI (Alerts, Metric Alert, Crash Free Session Rate below 98 percent, email the owner) and
+**Not in code.** Alerts are not declared. `sentry_issue_alert` got a 404 from Sentry on the first production
+apply (the resource is deprecated), so the new-issue email is each project's default alert, and the
+crash-free-sessions drop alert is not declared either. Create it in the Sentry UI (Alerts, Metric Alert, Crash Free Session Rate below 98 percent, email the owner) and
 list it here when it exists. The same applies to the Law 18-07 review of the US region (research R10).
 
 **Lock file.** After the first `tofu init`, run `tofu providers lock -platform=linux_amd64
