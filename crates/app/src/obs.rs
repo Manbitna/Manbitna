@@ -242,6 +242,58 @@ impl RouteTemplate {
     }
 }
 
+/// A Postgres SQLSTATE: exactly five characters of `0-9A-Z`. It is a code from a fixed list, never
+/// text the database wrote, so it can name no person and no value (feature 032 FR-025).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SqlState([u8; 5]);
+
+impl SqlState {
+    pub fn parse(bytes: &[u8]) -> Option<SqlState> {
+        let code: [u8; 5] = bytes.try_into().ok()?;
+        code.iter().all(|b| b.is_ascii_digit() || b.is_ascii_uppercase()).then_some(SqlState(code))
+    }
+
+    pub fn as_str(&self) -> &str {
+        std::str::from_utf8(&self.0).unwrap_or("?????")
+    }
+}
+
+/// How a database failure showed itself (feature 032 FR-025). A fixed list, so a fault name can
+/// carry no data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// Postgres answered with an error; the SQLSTATE says which.
+    ServerError,
+    /// The other end closed the connection while an operation was outstanding.
+    PeerClosed,
+    SocketRead,
+    SocketWrite,
+    /// The connection task ended with an error.
+    ConnectionLost,
+    /// The connection could not be opened.
+    Connect,
+}
+
+impl Fault {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Fault::ServerError => "server_error",
+            Fault::PeerClosed => "peer_closed",
+            Fault::SocketRead => "socket_read",
+            Fault::SocketWrite => "socket_write",
+            Fault::ConnectionLost => "connection_lost",
+            Fault::Connect => "connect",
+        }
+    }
+}
+
+/// The evidence of a database failure: its fault and, for a server error, its SQLSTATE.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DbFailure {
+    pub fault: Fault,
+    pub sqlstate: Option<SqlState>,
+}
+
 /// A refusal's reason, placed on the response by the code that refused. `check` is the policy
 /// action name when a policy decision refused; `reason` is a fixed word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -398,6 +450,17 @@ impl Entry {
         self.text("code", code)
     }
 
+    /// The evidence of a database failure (FR-025): `fault`, and `sqlstate` when Postgres gave one.
+    pub fn db_failure(mut self, failure: Option<DbFailure>) -> Entry {
+        if let Some(failure) = failure {
+            self.fields.insert("fault", Value::String(failure.fault.as_str().to_owned()));
+            if let Some(code) = failure.sqlstate {
+                self.fields.insert("sqlstate", Value::String(code.as_str().to_owned()));
+            }
+        }
+        self
+    }
+
     pub fn refusal(self, refusal: Refusal) -> Entry {
         let entry = self.text("deny", refusal.reason);
         match refusal.check {
@@ -497,7 +560,7 @@ pub fn request_summary_denied<B>(
     };
     let Some(response) = response else {
         return entry
-            .route(&RouteTemplate::unmatched())
+            .route(&facts.route().unwrap_or_else(RouteTemplate::unmatched))
             .status(500)
             .outcome(Outcome::Failed);
     };
@@ -506,6 +569,7 @@ pub fn request_summary_denied<B>(
         .extensions()
         .get::<RouteTemplate>()
         .cloned()
+        .or_else(|| facts.route())
         .unwrap_or_else(RouteTemplate::unmatched);
     let mut entry = entry
         .route(&route)
@@ -768,6 +832,7 @@ pub struct RequestFacts(Arc<Mutex<Facts>>);
 struct Facts {
     school: Option<Uuid>,
     client_request: Option<Uuid>,
+    route: Option<RouteTemplate>,
 }
 
 impl RequestFacts {
@@ -781,6 +846,18 @@ impl RequestFacts {
         if let Ok(mut facts) = self.0.lock() {
             facts.client_request = Some(id);
         }
+    }
+
+    /// The matched route, kept here so the summary still names it when the Worker replaces the
+    /// router's response with a timeout or database-unavailable one (FR-024).
+    pub fn set_route(&self, route: RouteTemplate) {
+        if let Ok(mut facts) = self.0.lock() {
+            facts.route = Some(route);
+        }
+    }
+
+    pub fn route(&self) -> Option<RouteTemplate> {
+        self.0.lock().ok().and_then(|facts| facts.route.clone())
     }
 
     pub fn school(&self) -> Option<Uuid> {

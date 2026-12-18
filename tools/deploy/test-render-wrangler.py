@@ -2,6 +2,7 @@
 """014 FR-001/FR-005: offline routing, rollout-flag and migration-order fixtures."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -36,10 +37,17 @@ def fixture(environment):
     return deploy
 
 
-def render(deploy, succeeds=True):
+REVISION = "1234abcd"
+
+
+def render(deploy, succeeds=True, revision=REVISION):
+    env = {key: value for key, value in os.environ.items() if key != "GIT_REVISION"}
+    if revision is not None:
+        env["GIT_REVISION"] = revision
     result = subprocess.run(
         ["bash", str(RENDERER)],
         input=json.dumps({"deploy": {"value": deploy}}),
+        env=env,
         capture_output=True,
         text=True,
         check=False,
@@ -55,7 +63,7 @@ def main():
         deploy["school_host_route"] = wildcard if environment == "production" else None
         config = render(deploy)
         routes = [{"pattern": deploy["worker_hostname"], "custom_domain": True}]
-        variables = {"ENVIRONMENT": environment, "APP_ORIGIN": deploy["app_origin"]}
+        variables = {"ENVIRONMENT": environment, "APP_ORIGIN": deploy["app_origin"], "GIT_REVISION": REVISION}
         if environment == "production":
             routes.append(wildcard)
             variables["SCHOOL_HOSTS_ENABLED"] = "true"
@@ -110,6 +118,11 @@ def main():
         deploy = fixture(environment)
         deploy["school_host_route"] = route
         render(deploy, succeeds=False)
+
+    # 032 FR-026: with no GIT_REVISION the checked-out commit labels the deploy.
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+    if head.returncode == 0:
+        assert render(fixture("staging"), revision=None)["vars"]["GIT_REVISION"] == head.stdout.strip()
 
     workflow = (RENDERER.parents[2] / ".github/workflows/deploy.yml").read_text()
     product = workflow.split("\n  deploy:", 1)[1].split("\n  demo:", 1)[0]

@@ -78,6 +78,8 @@ jobs:
           [ -f tools/migrate/Cargo.toml ] && echo "migrate=true" >> "$GITHUB_OUTPUT" || echo "migrate=false" >> "$GITHUB_OUTPUT"
 
       - name: Render wrangler.jsonc
+        env:
+          GIT_REVISION: ${{ github.sha }}
         run: tools/deploy/render-wrangler.sh "$RUNNER_TEMP/outputs.json" > wrangler.jsonc
 
       # Feature 004 (T002): the attendance outbox announces its events on EVENTS_QUEUE, a queue OpenTofu owns
@@ -200,6 +202,8 @@ jobs:
             while IFS= read -r v; do [ -n "$v" ] && echo "::add-mask::$v"; done
 
       - name: "Render wrangler.jsonc (demo: no EMAIL_QUEUE, EVENTS_QUEUE bound)"
+        env:
+          GIT_REVISION: ${{ github.sha }}
         run: |
           tools/deploy/render-wrangler.sh "$RUNNER_TEMP/outputs.json" > wrangler.jsonc
           if grep -q '"binding": "EMAIL_QUEUE"' wrangler.jsonc; then

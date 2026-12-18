@@ -138,6 +138,11 @@ mod tests {
             0,
         );
         assert!(state.transport_failed);
+        assert_eq!(
+            state.sqlstate.map(|code| code.as_str().to_owned()).as_deref(),
+            Some("58000")
+        );
+        assert_eq!(state.fault, Some(app::obs::Fault::ServerError));
         assert_eq!(state.failed, state.queued.front().copied());
         protocol.read(&ready, &mut state, 0);
         assert!(state.queued.is_empty());
@@ -154,6 +159,64 @@ mod tests {
         }
         assert_eq!(prefixes, [b"portal\0statement\0".to_vec()]);
     }
+
+    fn server_error(code: &str) -> Vec<u8> {
+        frame(
+            b'E',
+            format!("SERROR\0C{code}\0Mprivate database message\0\0").as_bytes(),
+        )
+    }
+
+    /// Feature 032 FR-025: the database's own code is kept for every error, and only the codes of
+    /// the connection, system and shutdown classes make the failure a transport one.
+    #[test]
+    fn a_server_error_keeps_its_sqlstate_and_only_some_classes_are_transport() {
+        for (code, transport) in [("08006", true), ("57P01", true), ("58P01", true), ("23514", false), ("42P01", false)] {
+            let trace = DbTrace::default();
+            Protocol::default().read(&server_error(code), &mut trace.0.lock().unwrap(), 0);
+            let failure = trace.failure().expect("a server error is a failure");
+            assert_eq!(failure.fault, app::obs::Fault::ServerError);
+            assert_eq!(failure.sqlstate.unwrap().as_str(), code);
+            assert_eq!(trace.transport_failed(), transport, "{code}");
+        }
+    }
+
+    #[test]
+    fn the_message_text_never_reaches_the_failure() {
+        let trace = DbTrace::default();
+        Protocol::default().read(&server_error("23514"), &mut trace.0.lock().unwrap(), 0);
+        let rendered = format!("{:?}", trace.failure());
+        assert!(!rendered.contains("private"), "{rendered}");
+    }
+
+    #[test]
+    fn a_close_with_an_operation_outstanding_is_a_failure_and_a_close_after_the_last_answer_is_not() {
+        let idle = DbTrace::default();
+        idle.peer_closed();
+        assert!(idle.failure().is_none());
+        assert!(!idle.transport_failed());
+
+        let busy = DbTrace::default();
+        busy.0.lock().unwrap().queued.push_back(Operation::new("postgres_sync", 0));
+        busy.peer_closed();
+        assert_eq!(busy.failure().unwrap().fault, app::obs::Fault::PeerClosed);
+        assert!(busy.transport_failed());
+    }
+
+    #[test]
+    fn the_first_sign_of_failure_wins() {
+        let trace = DbTrace::default();
+        Protocol::default().read(&server_error("57P01"), &mut trace.0.lock().unwrap(), 0);
+        trace.connection_failed(app::obs::Fault::SocketRead);
+        let failure = trace.failure().unwrap();
+        assert_eq!(failure.fault, app::obs::Fault::ServerError);
+        assert_eq!(failure.sqlstate.unwrap().as_str(), "57P01");
+
+        let broken = DbTrace::default();
+        broken.connection_failed(app::obs::Fault::Connect);
+        assert_eq!(broken.failure().unwrap().fault, app::obs::Fault::Connect);
+        assert!(broken.failure().unwrap().sqlstate.is_none());
+    }
 }
 
 #[derive(Default)]
@@ -164,6 +227,9 @@ struct State {
     queued: VecDeque<Operation>,
     failed: Option<Operation>,
     transport_failed: bool,
+    /// The first sign of failure and, for a server error, its SQLSTATE (feature 032 FR-025).
+    fault: Option<app::obs::Fault>,
+    sqlstate: Option<app::obs::SqlState>,
     /// Statements answered so far and the wall time they waited (feature 032 `db_q`, `db_ms`).
     statements: u32,
     db_wait_ms: u64,
@@ -178,9 +244,10 @@ impl DbTrace {
             Some(Operation::new("postgres_startup", crate::runtime::now_ms()));
     }
 
-    pub fn connection_failed(&self) {
+    pub fn connection_failed(&self, fault: app::obs::Fault) {
         let mut state = self.0.lock().unwrap();
         state.transport_failed = true;
+        state.fault.get_or_insert(fault);
         state.failed = state
             .queued
             .front()
@@ -189,6 +256,30 @@ impl DbTrace {
             .or(state.startup)
             .or(state.writing)
             .or(state.failed);
+    }
+
+    /// The other end closed the connection. It counts as a failure only while an operation is
+    /// outstanding; a close after the last answer is the ordinary end of a request.
+    pub fn peer_closed(&self) {
+        let outstanding = {
+            let state = self.0.lock().unwrap();
+            !state.queued.is_empty()
+                || state.building.is_some()
+                || state.startup.is_some()
+                || state.writing.is_some()
+        };
+        if outstanding {
+            self.connection_failed(app::obs::Fault::PeerClosed);
+        }
+    }
+
+    /// What the database did wrong, for the summary line and the `db_wait` entry (FR-025).
+    pub fn failure(&self) -> Option<app::obs::DbFailure> {
+        let state = self.0.lock().unwrap();
+        state.fault.map(|fault| app::obs::DbFailure {
+            fault,
+            sqlstate: state.sqlstate,
+        })
     }
 
     pub fn transport_failed(&self) -> bool {
@@ -235,7 +326,11 @@ impl DbTrace {
         let entry = Entry::new(Level::Error, Kind::DbWait)
             .req(id.0)
             .ms(request_ms)
-            .outcome(outcome);
+            .outcome(outcome)
+            .db_failure(state.fault.map(|fault| app::obs::DbFailure {
+                fault,
+                sqlstate: state.sqlstate,
+            }));
         match operation {
             None => entry.operation("none", 0, 0),
             Some(operation) => {
@@ -360,12 +455,17 @@ impl Protocol {
                         let Some((value, tail)) = field(rest) else {
                             break;
                         };
-                        if code == b'C'
-                            && (value.starts_with(b"08")
+                        if code == b'C' {
+                            if state.sqlstate.is_none() {
+                                state.sqlstate = app::obs::SqlState::parse(value);
+                            }
+                            state.fault.get_or_insert(app::obs::Fault::ServerError);
+                            if value.starts_with(b"08")
                                 || value.starts_with(b"58")
-                                || value == b"57P01")
-                        {
-                            state.transport_failed = true;
+                                || value == b"57P01"
+                            {
+                                state.transport_failed = true;
+                            }
                         }
                         fields = tail;
                     }
@@ -483,11 +583,16 @@ impl AsyncRead for TracedSocket {
         buffer: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
         let start = buffer.filled().len();
+        let wanted = buffer.remaining() > 0;
         let result = Pin::new(self.socket.as_mut().unwrap()).poll_read(cx, buffer);
         let this = &mut *self;
         if let Poll::Ready(Ok(())) = &result {
             let bytes = &buffer.filled()[start..];
-            if !bytes.is_empty() {
+            if bytes.is_empty() {
+                if wanted {
+                    this.trace.peer_closed();
+                }
+            } else {
                 this.protocol.read(
                     bytes,
                     &mut this.trace.0.lock().unwrap(),
@@ -496,7 +601,7 @@ impl AsyncRead for TracedSocket {
             }
         }
         if matches!(&result, Poll::Ready(Err(_))) {
-            this.trace.connection_failed();
+            this.trace.connection_failed(app::obs::Fault::SocketRead);
         }
         result
     }
@@ -521,7 +626,7 @@ impl AsyncWrite for TracedSocket {
         let result = Pin::new(self.socket.as_mut().unwrap()).poll_write(cx, bytes);
         let this = &mut *self;
         if matches!(&result, Poll::Ready(Err(_))) {
-            this.trace.connection_failed();
+            this.trace.connection_failed(app::obs::Fault::SocketWrite);
         }
         if result.is_ready() {
             this.trace.0.lock().unwrap().writing = None;

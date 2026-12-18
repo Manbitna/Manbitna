@@ -86,6 +86,19 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 - [ ] T045 Run `cargo fmt`, `cargo clippy`, `cargo test` for the workspace, the Android unit tests, `ios/scripts/lint.sh`, `cargo run -p tokens -- parity` and `tofu fmt -check` under `infra/`
 - [ ] T046 Run `/speckit-analyze` on 032 and set the README row to Built
 
+## Phase 9: Evidence gaps found in production (FR-024 to FR-028)
+
+**Test**: force each failure in `crates/app/tests/request_summary.rs` and `crates/worker/src/db_trace.rs` tests; read one summary line and one `db_wait` line.
+
+- [X] T047 Amend `specs/032-observability/contracts/log-fields.md`: `route` holds on every response; `ev=request`, `ev=db_wait` and `ev=error` gain `sqlstate` (five characters, `0-9A-Z`) and `fault` (`server_error`, `peer_closed`, `socket_read`, `socket_write`, `connect`) (FR-024, FR-025)
+- [X] T048 `RequestFacts` in `crates/app/src/obs.rs` holds the route template; `route_template` in `crates/app/src/http.rs` sets it before the handler runs; `request_summary_denied` falls back to it when the response carries none (FR-024)
+- [X] T049 `SqlState` and `Fault` types and `Entry::db_failure` in `crates/app/src/obs.rs`; `SqlState::parse` accepts only five characters of `0-9A-Z` (FR-025, FR-006)
+- [X] T050 `crates/worker/src/db_trace.rs`: record the SQLSTATE of the first server error, a peer close (end of stream mid-request), a socket read or write error and a connect failure; `wait_entry` and `DbTrace::failure` expose them; `crates/worker/src/runtime.rs` reports the connect failure (FR-025)
+- [X] T051 `crates/worker/src/lib.rs`: put the failure on the summary and on the `database_error`, `connection_failure` and `deadline` entries (FR-025, FR-027)
+- [X] T052 `tools/deploy/render-wrangler.sh`: default `GIT_REVISION` to the checked-out commit; `.github/workflows/deploy.yml` passes `github.sha`; extend `tools/deploy/test-render-wrangler.py` (FR-026)
+- [X] T053 Tests: `crates/app/tests/request_summary.rs` (route kept when the response is replaced), `crates/worker/src/db_trace.rs` unit tests (SQLSTATE class 08, 57P01, 23514 and 42P01, peer close, write error), `crates/app/tests/log_privacy.rs` (a marker in an error message never reaches `sqlstate`) (SC-008, FR-006)
+- [X] T054 `infra/README.md`: the `cf observability telemetry query` recipe for a ray ID or request ID, and a table of faults and SQLSTATE classes (FR-028)
+
 ## Dependencies
 
 - Phase 2 blocks Phases 3, 4 and the server half of Phase 6 (T035, T036).

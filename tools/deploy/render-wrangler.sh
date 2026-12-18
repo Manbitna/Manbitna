@@ -57,8 +57,12 @@ jq -e '.deploy.value |
   exit 1
 }
 
+# The revision the logs name (032 FR-026): the caller's, else the checked-out commit, so a deploy from a
+# workstation is labelled too. Empty outside a git checkout; the Worker then logs `unknown`.
+revision="${GIT_REVISION:-$(git rev-parse HEAD 2>/dev/null || true)}"
+
 echo "// Rendered from OpenTofu outputs by tools/deploy/render-wrangler.sh. Do not edit, do not commit."
-jq --arg main "$worker_main" --arg assets "$assets_dir" --arg revision "${GIT_REVISION:-}" '
+jq --arg main "$worker_main" --arg assets "$assets_dir" --arg revision "$revision" '
   .deploy.value as $d
   | {
       name: $d.worker_name,

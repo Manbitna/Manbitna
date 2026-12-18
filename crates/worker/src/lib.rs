@@ -113,7 +113,7 @@ async fn fetch(
         }
         Some(result) => (result, false),
     };
-    log.emit(&app::obs::request_summary_denied(
+    let summary = app::obs::request_summary_denied(
         id.0,
         &facts,
         trace.statements(),
@@ -124,7 +124,12 @@ async fn fetch(
         elapsed,
         timed_out,
         counters.denied(),
-    ));
+    );
+    // A 5xx carries the database's own answer, when there was one (FR-025).
+    let failed = result
+        .as_ref()
+        .is_ok_and(|response| response.status().is_server_error());
+    log.emit(&summary.db_failure(if failed { trace.failure() } else { None }));
     result
 }
 

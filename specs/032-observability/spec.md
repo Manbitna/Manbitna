@@ -100,6 +100,16 @@ The owner does not watch dashboards. A new crash type or a spike must reach them
 - **FR-022** The feature MUST cost nothing on the pilot's free tiers. Reaching a free limit is reported to the owner and is a recorded decision, per the constitution.
 - **FR-023** The monitoring service stays behind an adapter on each platform so it can be replaced.
 
+### Evidence gaps found in production (added 2026-12-18)
+
+A production 503 on `POST /api/v1/m/{membershipId}/conversations/preview` could not be explained from the logs: the summary named the route `unmatched`, the revision `unknown`, and the `db_wait` entry gave the failing operation but not the database's own answer. These requirements close those gaps.
+
+- **FR-024** The request summary MUST name the route template of every request, including when the Worker replaced the router's response with a timeout or database-unavailable response. `unmatched` means only that no route matched.
+- **FR-025** Every failure caused by the database MUST log its evidence on the `db_wait` entry and on the request summary: the SQLSTATE (five characters, `0-9A-Z`) when Postgres answered with an error, otherwise a fixed fault name (`peer_closed`, `socket_read`, `socket_write`, `connect`). Never the error message, which can quote data. A connection the database side closes in the middle of a request is a transport failure like any other.
+- **FR-026** Every deployed Worker MUST log the revision it was built from. The render step takes it from `GIT_REVISION`, and from the checked-out commit when that is unset, so a deploy from a workstation is labelled too.
+- **FR-027** Every 5xx response MUST be matched by at least one `error` or `db_wait` entry with the same request ID that names its class, and the evidence of FR-025 when the database was involved.
+- **FR-028** `infra/README.md` MUST say how to find one request from its Cloudflare ray ID or `X-Request-ID` with the `cf observability` command, and what each fault name and SQLSTATE class means.
+
 ### Key Entities
 
 - **Request ID** a unique value for one request. Created by the client or server, returned on every response, present on every log entry and every app error report about that call.
@@ -118,6 +128,7 @@ The owner does not watch dashboards. A new crash type or a spike must reach them
 - **SC-005** Over a week of staging traffic, log volume stays under 50% of the daily free allowance.
 - **SC-006** From a request ID shown in an app issue, the matching server entry is found in under 1 minute.
 - **SC-007** A new crash type triggers exactly one owner email, within 15 minutes.
+- **SC-008** For each server failure forced in tests (a SQL error, a peer-closed connection, a socket error, a failed connect, a deadline, an internal error), the request summary alone names the route and the cause class, and the matching `db_wait` entry names the SQLSTATE or fault.
 
 ## Assumptions
 
