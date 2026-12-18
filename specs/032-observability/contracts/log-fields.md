@@ -7,7 +7,7 @@ templates. A key not in this list MUST NOT be added without changing this file a
 
 | Key | Type | Meaning |
 |---|---|---|
-| `ev` | `request`, `job`, `send`, `db_wait`, `error` | entry kind |
+| `ev` | `request`, `job`, `send`, `db_wait`, `error`, `step` | entry kind |
 | `lvl` | `error`, `warn`, `info`, `debug` | level; `debug` is off by default |
 | `env` | `production`, `staging`, `demo`, `dev` | deployment |
 | `rev` | text | deployed revision (short commit) |
@@ -52,6 +52,15 @@ templates. A key not in this list MUST NOT be added without changing this file a
 ## `ev=db_wait`
 
 As in `infra/README.md` today (operation, fingerprint, elapsed), plus `req`, `school`, and `fault` and `sqlstate` as in `ev=request` (FR-025).
+
+## `ev=step` (debug only, FR-029 to FR-032)
+
+Always `lvl=debug`, with `req` and `step`:
+
+- `step=access`: `check` (the policy action name), `decision` (`allow` or `deny`), `deny` (the reason, deny only) and `n` (how many times the request asked the same question, when more than once).
+- `step=write`: `op` (`insert`, `update` or `delete`), `table` (a lowercase schema identifier), `stmts` (statements run) and `rows` (rows the database reported).
+
+No identifiers, values, names or SQL. A request records at most 32 distinct `access` lines and 16 distinct `write` lines.
 
 ## Never present
 

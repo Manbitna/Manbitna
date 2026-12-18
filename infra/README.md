@@ -186,6 +186,12 @@ Levels are `error`, `warn`, `info` and `debug`. `info` is the default and the on
 `wrangler.jsonc` as `LOG_LEVEL`, the same path as the observability flag above). Set it back to `info` after
 the investigation; no code change is involved. Lines never hold names, addresses, SQL or request bodies.
 
+At `debug`, each request also logs `ev=step` lines before its summary, with the same `req`: one `step=access` per
+distinct policy check (`check`, `decision`, `deny`, `n`) and one `step=write` per verb and table the request changed
+(`op`, `table`, `stmts`, `rows`). They show what the request did without any of the data it touched. Read them with
+`tools/obs/request.sh <ray-id>`. The free allowance is 0.5 GB of logs a day: watch the day's volume after turning
+`debug` on, and set `info` again if it climbs.
+
 ### Production school hosts (014 FR-001, FR-005)
 
 `enable_school_hosts = true` in the production root provisions a proxied wildcard `A` record,

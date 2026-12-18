@@ -110,6 +110,15 @@ A production 503 on `POST /api/v1/m/{membershipId}/conversations/preview` could 
 - **FR-027** Every 5xx response MUST be matched by at least one `error` or `db_wait` entry with the same request ID that names its class, and the evidence of FR-025 when the database was involved.
 - **FR-028** `infra/README.md` MUST say how to find one request from its Cloudflare ray ID or `X-Request-ID` with the `cf observability` command, and what each fault name and SQLSTATE class means.
 
+### Business steps inside a request (added 2026-12-18)
+
+The summary says how a request ended, not what it did. These entries say what it did, without storing any of the data it touched. They are `debug` entries: off at the default level, on per environment with `log_level = "debug"` and no code change (FR-007). The summary stays the one `info` line per request (FR-001).
+
+- **FR-029** When the level is `debug`, a request MUST log one `ev=step` entry per distinct business step it took, with the request ID, before its summary. Step entries hold fixed words, counts and table names only (FR-006).
+- **FR-030** Every policy decision, allowed or denied, MUST be a step `access`: the action name, `allow` or `deny`, the deny reason for a deny, and `n` when the request asked the same question more than once. Not only the first deny, which the summary keeps.
+- **FR-031** Every statement that changes data MUST be counted by verb (`insert`, `update`, `delete`) and table, read from the statement template, and logged as a step `write` with the statements run (`stmts`) and the rows the database reported (`rows`). A row lock, an upsert's update branch and a read are not writes. A statement the logger cannot classify is not guessed at and is not logged.
+- **FR-032** The steps of one request are bounded: at most 32 distinct policy questions and 16 distinct verb and table pairs. A request over a bound drops the extra ones, never the summary.
+
 ### Key Entities
 
 - **Request ID** a unique value for one request. Created by the client or server, returned on every response, present on every log entry and every app error report about that call.
@@ -128,6 +137,7 @@ A production 503 on `POST /api/v1/m/{membershipId}/conversations/preview` could 
 - **SC-005** Over a week of staging traffic, log volume stays under 50% of the daily free allowance.
 - **SC-006** From a request ID shown in an app issue, the matching server entry is found in under 1 minute.
 - **SC-007** A new crash type triggers exactly one owner email, within 15 minutes.
+- **SC-009** With `log_level = "debug"`, a request that marks attendance, saves a student or publishes a timetable shows which policy checks it passed and which tables it changed and by how many rows. At `info` none of this appears and the log volume is unchanged.
 - **SC-008** For each server failure forced in tests (a SQL error, a peer-closed connection, a socket error, a failed connect, a deadline, an internal error), the request summary alone names the route and the cause class, and the matching `db_wait` entry names the SQLSTATE or fault.
 
 ## Assumptions
