@@ -3120,6 +3120,11 @@ attendance-card-provider = منبتنا
 nav-section-office = المكتب
 nav-section-daily = المتابعة اليومية
 nav-section-planning = التخطيط
+# 033: the School tab, its sections and its favourites row.
+nav-school = المدرسة
+nav-section-attendance = الحضور
+nav-section-finance = المالية
+school-favourites = المفضّلة
 nav-section-comms = التواصل والإدارة
 nav-sessions-search = البحث في الحصص
 nav-sessions-short = الحصص

@@ -3056,6 +3056,11 @@ attendance-card-provider = Manbitna
 nav-section-office = Bureau
 nav-section-daily = Suivi quotidien
 nav-section-planning = Planification
+# 033: the School tab, its sections and its favourites row.
+nav-school = École
+nav-section-attendance = Présence
+nav-section-finance = Finances
+school-favourites = Favoris
 nav-section-comms = Communication et administration
 nav-sessions-search = Recherche de séances
 nav-sessions-short = Séances

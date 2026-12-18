@@ -93,7 +93,7 @@ struct SchoolNavigationTests {
     /// Same case set as Android's `SchoolPage` (FR-003); `tools/tokens` parity compares the sources.
     @Test func pageCountMatchesAndroid() {
         // 58 + Search, Tuition, TuitionPayer, RecordPayment, Statement, Inventory, TuitionCharge, ReversePayment, Suggestions, Conversations, ConversationDetail (agreed with Android)
-        // + More (028 M01), Week (028 M03), Scan (028 M05).
+        // + School (033, was More in 028 M01), Week (028 M03), Scan (028 M05).
         #expect(SchoolPage.allCases.count == 72)
     }
 

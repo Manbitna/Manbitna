@@ -23,7 +23,7 @@
 - [X] T004 Create `A/home/RoleLayout.kt`: `LayoutKind { Hub, Simple }`, `roleLayout(role)` with unknown role → Simple, `barPages(access)`, `favourites(access)`; make T002 pass.
 - [X] T005 Create `A/home/SchoolSections.kt` with the six sections and `schoolSections(access)` filtering by `SchoolAccess.allows`; make T003 pass.
 - [X] T006 In `A/home/SchoolNavigation.kt` add `SchoolPage.School` (no new Messages page: the existing `Inbox` page is the Messages hub, research R5); `allows(School)` for Hub roles only, and add `School` to `shellPages` in `A/home/RoleShell.kt` so a teacher keeps the bar there; keep `More` until T014 and T015 land, T016 removes it. Extend `AT/home/SchoolNavigationTest.kt` for the new pages and for `save/restore` of them.
-- [ ] T007 [P] Add the strings of `contracts/layouts.md` § Strings to the three Android `strings.xml` files (Arabic first) and to `locales/{ar,en,fr}.ftl`.
+- [X] T007 [P] Add the strings of `contracts/layouts.md` § Strings to the three Android `strings.xml` files (Arabic first) and to `locales/{ar,en,fr}.ftl`.
 
 ## Phase 3: US2 · Role layouts (P1)
 
@@ -81,13 +81,13 @@
 
 **Goal**: the same behaviour, the same tables, the same fixture.
 
-- [ ] T030 [P] Add `IT/Navigation/LayoutTableTests.swift` and `IT/Navigation/SchoolSectionsTests.swift` reading the same expectations as T002 and T003 (shared rows from `contracts/layouts.md`).
-- [ ] T031 Add `I/Navigation/RoleLayout.swift` and replace `NavSections.directory` with `SchoolSections` in `I/Navigation/NavSections.swift` (six sections, same order and keys); `sections(for:)` returns nothing for teachers today, so add the teacher case.
-- [ ] T032 Add `SchoolPage.Messages` and `SchoolPage.School` in `I/Navigation/SchoolNavigation.swift` (replace `.More`) and update `IT/Navigation/SchoolNavigationTests.swift`.
-- [ ] T033 Replace `I/Home/MoreView.swift` with `I/Home/SchoolHubView.swift`: search, favourites, expanding sections, foot rows; wire it in `I/Home/RoleShell.swift` `officeTabs` and `bottomBar` for every role per the table.
-- [ ] T034 Add `I/Home/MessagesHubView.swift` with the same segments and combined badge, remove the extra Conversations tab, route deep links through it; tests in `IT/Navigation/MessagesHubTests.swift` mirroring T018 and T019.
+- [X] T030 [P] Add `IT/Navigation/LayoutTableTests.swift` and `IT/Navigation/SchoolSectionsTests.swift` reading the same expectations as T002 and T003 (shared rows from `contracts/layouts.md`).
+- [X] T031 Add `I/Navigation/RoleLayout.swift` and replace `NavSections.directory` with `SchoolSections` in `I/Navigation/NavSections.swift` (six sections, same order and keys); `sections(for:)` returns nothing for teachers today, so add the teacher case.
+- [X] T032 Add `SchoolPage.Messages` and `SchoolPage.School` in `I/Navigation/SchoolNavigation.swift` (replace `.More`) and update `IT/Navigation/SchoolNavigationTests.swift`.
+- [X] T033 Replace `I/Home/MoreView.swift` with `I/Home/SchoolHubView.swift`: search, favourites, expanding sections, foot rows; wire it in `I/Home/RoleShell.swift` `officeTabs` and `bottomBar` for every role per the table.
+- [X] T034 Add `I/Home/MessagesHubView.swift` with the same segments and combined badge, remove the extra Conversations tab, route deep links through it; tests in `IT/Navigation/MessagesHubTests.swift` mirroring T018 and T019.
 - [ ] T035 Mirror T024–T029 on iPhone: search, favourites, Home block order and Simple-layout shortcuts, with tests in `IT/Navigation/` and `IT/OfficeHome/`.
-- [ ] T036 Run `cargo run -p tokens -- parity` and fix every school page or component it reports; re-run `ios/ManbitnaAPI/sync-contracts.sh` only if it asks.
+- [X] T036 Run `cargo run -p tokens -- parity` and fix every school page or component it reports; re-run `ios/ManbitnaAPI/sync-contracts.sh` only if it asks.
 
 ## Phase 10: Polish and close
 

@@ -27,6 +27,8 @@ One top bar. Home shows school and account. A pushed page shows رجوع on the 
 
 ## M02 · Home, Today and outstanding work
 
+The office Home opens with one green app bar, full width from the top of the screen, as on the responsive web: the school logo, name and role · person in its first row (tapping the row opens the account and school switch), then the greeting, the date and time, the lesson status and مسح الحضور. No separate white school header on Home; other pages keep theirs. Amended 2026-12-18.
+
 Home order is school identity, date and greeting, live or next lesson summary with مسح الحضور, actionable overdue count, current rows with كل حصص اليوم, completed/total and group occupancy, then absentees, registration and announcement actions. Remove resolved alerts. If none are active, show the next real class or an explicit quiet day. No fictitious zero while loading.
 
 حصص اليوم shows school date, session count, coverage, pending work, current classes, upcoming and earlier intervals as applicable. Provide a direct path to cover only when needed. السجلات الناقصة groups by actual date, oldest first. Separate bold group from teacher and isolated time range. Both the row and فتح السجل open the same occurrence. تذكير المعلّم opens recipient, class, time and text for confirmation. Show تم التذكير on success and a retryable failure otherwise. Never remind a future or already completed class.

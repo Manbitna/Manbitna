@@ -140,12 +140,15 @@ struct OfficeSteps {
             tap(exact, "Home shortcut \(shortcut)", file: file, line: line)
             return
         }
-        // The office home shows the school's blocks, not a link menu (017 FR-036): every area is one hop from المزيد.
-        let more = button("المزيد")
-        if more.exists {
-            more.tap()
+        // The office home shows the school's blocks, not a link menu (017 FR-036): every area is on المدرسة
+        // (033), whose filter opens every section.
+        let school = button("المدرسة")
+        if school.exists {
+            school.tap()
+            let filter = app.searchFields.firstMatch.exists ? app.searchFields.firstMatch : app.textFields.firstMatch
+            type(shortcut, into: filter, file: file, line: line)
             let row = button(shortcut).exists ? button(shortcut) : button(startingWith: shortcut)
-            tap(row, "More entry \(shortcut)", file: file, line: line)
+            tap(row, "School entry \(shortcut)", file: file, line: line)
             return
         }
         tap(button(startingWith: shortcut), "Home shortcut \(shortcut)", file: file, line: line)

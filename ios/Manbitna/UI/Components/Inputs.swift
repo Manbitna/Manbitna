@@ -344,15 +344,15 @@ struct MbSearchField: View {
                 } else {
                     MbIconImage(name: "search", color: colors.fg2)
                 }
-                TextField("", text: $query, prompt: showsLabel ? nil : Text(verbatim: label).foregroundStyle(colors.fg2))
+                TextField("", text: $query)
                     .focused($focused)
                     .submitLabel(.search)
                     .mbText(theme.type.body)
                     .foregroundStyle(colors.fg)
                     .tint(colors.main)
                     .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityLabel(label)
+                    .mbPlaceholder(label, shown: !showsLabel && query.isEmpty, style: theme.type.body)
                 if !query.isEmpty {
                     MbIconButton(icon: "x", label: clearLabel ?? l10n.t("audit-filter-clear")) { query = "" }
                 }
@@ -516,4 +516,34 @@ private struct MbSelectSheet: View {
         .background(Color.black)
         .mbTheme(paletteId: nil, styleId: "daftar", appearance: .dark)
         .environment(\.layoutDirection, .rightToLeft)
+}
+
+extension View {
+    /// A single-line field's placeholder, drawn by SwiftUI at the start of the line. UIKit's `prompt:` sat at
+    /// the left edge in Arabic (the app forces the direction, the field's UIKit view does not follow it).
+    /// Multi-line fields (`axis: .vertical`) place their prompt correctly and keep `prompt:`.
+    func mbPlaceholder(_ text: String, shown: Bool, style: MbTextStyle) -> some View {
+        modifier(MbPlaceholder(text: text, shown: shown, style: style))
+    }
+}
+
+private struct MbPlaceholder: ViewModifier {
+    let text: String
+    let shown: Bool
+    let style: MbTextStyle
+    @Environment(\.mbTheme) private var theme
+
+    func body(content: Content) -> some View {
+        ZStack(alignment: .leading) {
+            if shown {
+                Text(verbatim: text).mbText(style).foregroundStyle(theme.colors.fg2)
+                    .lineLimit(1)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+            // the prompt used to name the field for VoiceOver; keep that name
+            content.accessibilityLabel(text)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 }

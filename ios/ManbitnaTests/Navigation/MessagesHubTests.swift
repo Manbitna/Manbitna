@@ -1,0 +1,56 @@
+import Testing
+@testable import Manbitna
+
+/// 033 FR-015 to FR-018: one Messages tab, segments by role and opt-in, one unread total.
+/// Mirrors Android `home/MessagesHubTest.kt` (T018, T019).
+@Suite struct MessagesHubTests {
+    @Test func theTabCountAddsUnreadAnnouncementsAndUnreadUnmutedRooms() {
+        #expect(MessagesSummary.roomUnread([(false, 2), (false, 3), (true, 40)]) == 5)
+        #expect(MessagesSummary(inboxUnread: 2, roomUnread: 5).total == 7)
+    }
+
+    @Test func theCountWaitsForTheInboxRatherThanShowingAWrongNumber() {
+        #expect(MessagesSummary(inboxUnread: nil, roomUnread: 5).total == nil)
+    }
+
+    @Test func segmentsFollowTheRoleAndTheSchoolOptIns() {
+        let guardian = SchoolAccess(role: "guardian", permissions: [], suggestionBox: true)
+        #expect(MessagesSegments.segments(guardian) == [.Conversations, .Suggestions])
+        // the school did not enable group chat: no chat segment
+        #expect(MessagesSegments.segments(guardian, summary: MessagesSummary(chatEnabled: false)) == [.Suggestions])
+        // a guardian whose school offers no suggestion box has chat only, so no row
+        #expect(MessagesSegments.segments(SchoolAccess(role: "guardian", permissions: [])) == [.Conversations])
+    }
+
+    @Test func aStudentHasOnlyAnnouncementsSoNoRowIsShown() {
+        #expect(MessagesSegments.segments(SchoolAccess(role: "student", permissions: [], suggestionBox: true)).isEmpty)
+    }
+
+    @Test func hubRolesReachTheBoxFromTheSchoolTabSoHaveNoRow() {
+        for role in ["director", "teacher"] {
+            #expect(MessagesSegments.segments(SchoolAccess(role: role, permissions: [], suggestionBox: true)).isEmpty)
+        }
+    }
+
+    @Test func suggestionsAreNeverPartOfTheCount() {
+        // the summary has no field for them: nothing a suggestion does can change the badge
+        #expect(!Mirror(reflecting: MessagesSummary()).children.contains { ($0.label ?? "").lowercased().contains("suggest") })
+    }
+
+    /// T019: a notice, a room or the suggestion box opened from a link keeps the Messages tab selected.
+    @Test func theSegmentsAreOneBarTab() {
+        let teacher = SchoolAccess(role: "teacher", permissions: [])
+        #expect(MessagesSegments.barOwner(.Inbox, access: teacher) == .Conversations)
+        #expect(MessagesSegments.barOwner(.Suggestions, access: teacher) == .Conversations)
+        #expect(MessagesSegments.barOwner(.Inbox, access: SchoolAccess(role: "student", permissions: [])) == .Inbox)
+        #expect(MessagesSegments.barOwner(.Week, access: teacher) == .Week)
+    }
+
+    /// T019: a deep link to a notice opens on top of the stack and Back returns to where it came from.
+    @Test func aNoticeLinkPushesAndBackReturns() {
+        let nav = SchoolNavigation(scope: "s").push(SchoolRoute(.Conversations))
+        let opened = nav.push(SchoolRoute(.Inbox, id: "n1"))
+        #expect(opened.current.route == SchoolRoute(.Inbox, id: "n1"))
+        #expect(opened.pop().current.route.page == .Conversations)
+    }
+}

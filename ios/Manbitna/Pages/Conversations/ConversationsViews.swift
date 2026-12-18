@@ -121,15 +121,11 @@ private struct ConversationsListView: View {
         return VStack(spacing: Tokens.Space.s3) {
             HStack(spacing: Tokens.Space.s2) {
                 MbIconImage(name: "search", size: 18, color: colors.fg2)
-                TextField(
-                    "",
-                    text: $query,
-                    prompt: Text(verbatim: l10n.t("conversations-search-placeholder"))
-                        .foregroundStyle(colors.fg2)
-                )
+                TextField("", text: $query)
                 .mbText(theme.type.body)
                 .foregroundStyle(colors.fg)
                 .multilineTextAlignment(.leading)
+                .mbPlaceholder(l10n.t("conversations-search-placeholder"), shown: query.isEmpty, style: theme.type.body)
                 .onChange(of: query) { _, next in
                     Task { await model.search(next) }
                 }
@@ -744,6 +740,8 @@ private struct ConversationDetailView: View {
                         }
                         Spacer()
                     }
+                    // The accent bar has no height of its own: without this it grew to fill the screen.
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Tokens.Space.s4)
                     .padding(.vertical, Tokens.Space.s2)
                     .background(colors.surface)
@@ -1348,13 +1346,9 @@ private struct CreatePollSheet: View {
                         ForEach(options.indices, id: \.self) { idx in
                             let optionPrompt = "\(l10n.t("conversations-poll-option")) \(idx + 1)"
                             HStack(spacing: Tokens.Space.s2) {
-                                TextField(
-                                    "",
-                                    text: $options[idx],
-                                    prompt: Text(verbatim: optionPrompt)
-                                        .foregroundStyle(colors.fg2)
-                                )
+                                TextField("", text: $options[idx])
                                 .mbText(theme.type.body)
+                                .mbPlaceholder(optionPrompt, shown: options[idx].isEmpty, style: theme.type.body)
                                 .padding(Tokens.Space.s3)
                                 .background(colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
                                 .overlay(RoundedRectangle(cornerRadius: theme.radius.control).strokeBorder(colors.line, lineWidth: Tokens.Size.hair))
@@ -1570,13 +1564,10 @@ private struct CreateRoomSheet: View {
                                 MbHairline()
                                 HStack(spacing: Tokens.Space.s2) {
                                     MbIconImage(name: "search", size: 15, color: colors.fg2)
-                                    TextField(
-                                        "",
-                                        text: $staffQuery,
-                                        prompt: Text(verbatim: l10n.t("search-title")).foregroundStyle(colors.fg2)
-                                    )
+                                    TextField("", text: $staffQuery)
                                     .mbText(theme.type.small)
                                     .foregroundStyle(colors.fg)
+                                    .mbPlaceholder(l10n.t("search-title"), shown: staffQuery.isEmpty, style: theme.type.small)
                                     if !staffQuery.isEmpty {
                                         Button { staffQuery = "" } label: {
                                             MbIconImage(name: "x", size: 14, color: colors.fg2)

@@ -37,15 +37,16 @@ final class DemoTests: ManbitnaUITestCase {
         XCTAssertTrue(steps.any("demo-bar-label").exists, "the demo bar says this is the demo school")
         XCTAssertTrue(steps.any("demo-bar-warning").exists, "and not to type real data")
 
-        // Change role three times: each shell is the role's own (a guardian and a teacher have a bottom bar,
-        // with Attendance or Registers; the office has More).
-        try changeRole(to: guardian, marker: steps.tab("nav-attendance"), absent: [steps.tab("nav-registers"), steps.button("nav-more")])
-        try changeRole(to: teacher, marker: steps.tab("nav-registers"), absent: [steps.tab("nav-attendance"), steps.button("nav-more")])
-        try changeRole(to: director, marker: steps.button("nav-more"), absent: [])
+        // Change role three times: each shell is the role's own (033 layouts: a guardian has Attendance and no
+        // School tab, a teacher has Registers and School, the director has the week and School).
+        try changeRole(to: guardian, marker: steps.tab("nav-attendance"), absent: [steps.tab("nav-registers"), steps.button("nav-school")])
+        try changeRole(to: teacher, marker: steps.tab("nav-registers"), absent: [steps.tab("nav-attendance")])
+        try changeRole(to: director, marker: steps.tab("nav-timetable"), absent: [steps.tab("nav-registers")])
 
         // The director sends a notice to every guardian.
         let marker = "V9-\(UUID().uuidString.prefix(8))"
-        try steps.tap(steps.tab("nav-messages"), "the Messages tab")
+        // 033: the Messages tab is the chat list; the office writes announcements from Home's quick action.
+        try steps.tap(app.buttons["home.quick.new_notice"], "the new notice action")
         try steps.tap(steps.button("inbox-drafts"), "drafts")
         try steps.tap(steps.button("inbox-new-draft"), "new draft")
         try steps.tap(steps.any("inbox-all-guardians"), "the audience: every guardian")
@@ -85,7 +86,7 @@ final class DemoTests: ManbitnaUITestCase {
         XCTAssertTrue(steps.any("demo-start-over-title").waitForExistence(timeout: 10), "the confirmation")
         let confirm = app.buttons.matching(NSPredicate(format: "label == %@", labels.t("demo-start-over-confirm")))
         confirm.element(boundBy: max(0, confirm.count - 1)).tap()
-        try steps.wait("the fresh copy opens on the same role", timeout: 40) { self.steps.button("nav-more").exists }
+        try steps.wait("the fresh copy opens on the same role", timeout: 40) { self.steps.button("nav-school").exists }
         try steps.openDemoMenuItem("demo-bar-mailbox")
         XCTAssertTrue(steps.any("demo-mailbox-empty").waitForExistence(timeout: 20), "a fresh copy has sent nothing")
         XCTAssertFalse(push.exists || email.exists)

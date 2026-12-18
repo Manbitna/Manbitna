@@ -7,7 +7,7 @@ extension SchoolPage {
         switch self {
         case .Home: "nav-home"
         case .Account: "nav-account"
-        case .More: "nav-more"
+        case .School: "nav-school"
         case .Inbox: "inbox-title"
         case .Suggestions: "suggestions-title"
         case .Conversations, .ConversationDetail: "conversations-title"
@@ -69,8 +69,9 @@ enum HomeLinks {
         let candidates: [Group]
         switch access.role {
         case "teacher":
+            // 033: Messages opens the chat list, so the announcements keep their link here (Android `InboxButton`).
             candidates = [Group(titleKey: nil, pages: [
-                .Registers, .ReportMyAbsence, .MyAbsences, .Groups, .OwnStaff, .CoverDesk, .OfficeAbsences,
+                .Inbox, .Registers, .ReportMyAbsence, .MyAbsences, .Groups, .OwnStaff, .CoverDesk, .OfficeAbsences,
             ])]
         case "guardian":
             candidates = [Group(titleKey: nil, pages: [.FamilyAttendance, .FamilyWeek, .FamilyProfiles, .Enquiry])]
@@ -130,6 +131,8 @@ struct RoleHomeView: View {
     let app: AppModel
     let home: HomeModel
     var officeHome: OfficeHomeModel?
+    /// The school row of the office app bar (028 M02); nil for every other home.
+    var officeIdentity: OfficeIdentity?
     /// Opens the entrance scanner; nil until the school allows it.
     var scanEntrance: (() -> Void)?
     let open: (SchoolRoute) -> Void
@@ -176,7 +179,7 @@ struct RoleHomeView: View {
                 if let officeHome {
                     OfficeHomeView(
                         model: officeHome, money: SchoolMoney(school: app.context?.school),
-                        monthNames: app.context?.school.monthNames, greeting: greeting, scanEntrance: scanEntrance, open: open,
+                        monthNames: app.context?.school.monthNames, greeting: greeting, identity: officeIdentity, scanEntrance: scanEntrance, open: open,
                         openWeb: { if let url = API.webURL(path: $0) { openURL(url) } }
                     )
                     // Without an answer from the school the old shortcuts stay, so nobody is stranded.
