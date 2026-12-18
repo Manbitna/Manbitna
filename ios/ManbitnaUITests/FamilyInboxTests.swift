@@ -186,7 +186,9 @@ final class FamilyInboxTests: InboxUITestCase {
         waitUntil("the register waits on the phone") { self.labels.matches("sync-submitted-local", sync.label) }
         goBack()
 
-        tap(button("nav-messages", prefix: true), "the Messages tab")
+        // 033: Messages opens the chat list; a teacher's announcements are a Home link.
+        tap(button("nav-home", prefix: true), "the Home tab")
+        tap(button("inbox-title"), "the announcements")
         tap(button("inbox-drafts"), "drafts")
         tap(button("inbox-new-draft"), "new draft")
         let body = field("inbox-body")
@@ -202,7 +204,9 @@ final class FamilyInboxTests: InboxUITestCase {
             .matching(labels.predicate("sync-submitted-local", "CONTAINS")).firstMatch
         expect(pending, "the register, still waiting to be sent", timeout: 40)
 
-        tap(button("nav-messages", prefix: true), "the Messages tab")
+        // 033: Messages opens the chat list; a teacher's announcements are a Home link.
+        tap(button("nav-home", prefix: true), "the Home tab")
+        tap(button("inbox-title"), "the announcements")
         tap(button("inbox-drafts"), "drafts")
         tap(button("inbox-new-draft"), "new draft")
         let restored = field("inbox-body")

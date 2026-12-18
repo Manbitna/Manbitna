@@ -16,8 +16,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek
     // 017 FR-034 to FR-039 (UX audit 2026-12-12; parity P42 to P48).
     case Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory, Search
-    // 028 M01: the office roles' full directory.
-    case More
+    // 033: the School tab of the Hub roles (replaces 028's More).
+    case School
     case Suggestions
     // 028: the office week agenda.
     case Week
@@ -78,7 +78,7 @@ struct SchoolAccess: Sendable, Equatable {
     func allows(_ page: SchoolPage) -> Bool {
         switch page {
         case .Home, .Account, .DemoMailbox: true
-        case .More: ["director", "administrator", "finance_officer"].contains(role)
+        case .School: RoleLayout.hubRoles.contains(role)
         case .Inbox: role != "operator"
         // 030 FR-001: the school decides per person; never a student.
         case .Suggestions: suggestionBox && role != "student" && role != "operator"

@@ -2373,7 +2373,7 @@
     <string name="nav_registers">السجلات</string>
     <string name="nav_week">الأسبوع</string>
     <string name="nav_attendance">الحضور</string>
-    <string name="nav_messages">المحادثات</string>
+    <string name="nav_messages">الرسائل</string>
     <string name="greeting_morning">صباح الخير، %1$s</string>
     <string name="greeting_evening">مساء الخير، %1$s</string>
     <string name="list_pair">%1$s و%2$s</string>
@@ -2792,6 +2792,10 @@
     <string name="nav_section_office">المكتب</string>
     <string name="nav_section_daily">المتابعة اليومية</string>
     <string name="nav_section_planning">التخطيط</string>
+    <string name="nav_school">المدرسة</string>
+    <string name="nav_section_attendance">الحضور</string>
+    <string name="nav_section_finance">المالية</string>
+    <string name="school_favourites">المفضّلة</string>
     <string name="nav_section_comms">التواصل والإدارة</string>
     <string name="nav_sessions_search">البحث في الحصص</string>
     <string name="nav_sessions_short">الحصص</string>
@@ -3562,8 +3566,4 @@
     <string name="audit_action_conversation_room_created">إنشاء مجموعة تواصل</string>
     <string name="audit_action_conversation_moderated">إجراء إشراف في التواصل</string>
     <string name="audit_action_conversation_corrected">تصحيح مشاركة في التواصل</string>
-    <string name="nav_school">المدرسة</string>
-    <string name="nav_section_attendance">الحضور</string>
-    <string name="nav_section_finance">المالية</string>
-    <string name="school_favourites">المفضّلة</string>
 </resources>

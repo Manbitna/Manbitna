@@ -1,14 +1,17 @@
 import SwiftUI
 
-/// The pages a phone shell shows with the bottom bar (Android `shellPages`).
-private let shellPages: Set<SchoolPage> = [.Home, .Registers, .FamilyAttendance, .FamilyWeek, .Inbox, .Scan]
+/// The pages a phone shell shows with the bottom bar (Android `shellPages`); 033: the School tab and the
+/// Messages segments keep the bar.
+private let shellPages: Set<SchoolPage> = [
+    .Home, .Registers, .FamilyAttendance, .FamilyWeek, .Inbox, .Scan, .School, .Conversations, .Suggestions,
+]
 
 extension SchoolPage {
     /// An icon from `Icons.xcassets` for the drawer and the bottom bar.
     var icon: String {
         switch self {
         case .Home: "house"
-        case .More: "layout-grid"
+        case .School: "layout-grid"
         case .Inbox, .Suggestions: "inbox"
         case .Conversations, .ConversationDetail: "message-circle"
         case .Account: "user"
@@ -90,8 +93,10 @@ private struct ShellContent: View {
     /// The summary of the director, administrator and finance-officer home; nil for any other role.
     @State private var officeHome: OfficeHomeModel?
     @State private var showingSwitcher = false
-    /// Unread notices of the received inbox, for the Messages tab; nil until the school answers.
-    @State private var unread: Int?
+    /// Unread announcements and unread unmuted rooms, for the Messages tab and its segments (033 FR-016).
+    @State private var messages = MessagesSummary()
+    /// The School tab's open sections; dropped with the shell on a role, school or session change (033 R7).
+    @State private var schoolExpanded: Set<String> = []
     @State private var logo: SchoolLogo?
     /// What the person may scan; the scan entry shows only once the school said so (028 T028).
     @State private var scanAccess = ScanAccess()
@@ -112,8 +117,9 @@ private struct ShellContent: View {
 
     private var hasBottomBarRole: Bool { ["teacher", "guardian", "student"].contains(access.role) }
 
-    /// The director, administrator and finance officer: the 028 bar and المزيد.
-    private var isOffice: Bool { access.allows(.More) }
+    /// The director, administrator and finance officer: the 028 office chrome (raised header, start-aligned
+    /// titles). The bar itself comes from `RoleLayout` for every role (033).
+    private var isOffice: Bool { ["director", "administrator", "finance_officer"].contains(access.role) }
 
     /// The office bar stays everywhere except a dated register, which has its own progress footer.
     private var hasBottomBar: Bool {
@@ -122,7 +128,7 @@ private struct ShellContent: View {
     }
 
     /// The pages the office bar opens; as a tab they show no back button.
-    private static let officeTabs: [SchoolPage] = [.Week, .Scan, .Inbox, .More]
+    private static let officeTabs: [SchoolPage] = [.Week, .Scan, .Conversations, .Inbox, .School]
 
     private var logoPath: String? {
         guard let context = app.context else { return nil }
@@ -135,7 +141,8 @@ private struct ShellContent: View {
             DemoBar(app: app) { open(SchoolRoute(.DemoMailbox)) }
                 .accessibilityHidden(gateBlocksShell)
             #endif
-            if !isOffice || navigation.path.isEmpty {
+            // The office Home carries the school in its green app bar (028 M02); its other pages have a navigation bar.
+            if !isOffice {
                 header
                 // The chrome stops growing at xxxLarge, as Apple's navigation and tab bars do: at the accessibility
                 // sizes it took half the screen. The page below keeps the full size.
@@ -143,7 +150,7 @@ private struct ShellContent: View {
                     .accessibilityHidden(gateBlocksShell)
             }
             NavigationStack(path: $navigation.path) {
-                RoleHomeView(app: app, home: home, officeHome: officeHome, scanEntrance: scanEntrance, open: open)
+                RoleHomeView(app: app, home: home, officeHome: officeHome, officeIdentity: officeIdentity, scanEntrance: scanEntrance, open: open)
                     .toolbar(.hidden, for: .navigationBar)
                     .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
@@ -163,6 +170,12 @@ private struct ShellContent: View {
             if hasBottomBar { bottomBar.accessibilityHidden(gateBlocksShell) }
         }
         .background(theme.colors.bg)
+        // The app bar's green runs up under the status bar on the office Home, as a full-width bar would.
+        .background(alignment: .top) {
+            if isOffice, navigation.path.isEmpty {
+                theme.colors.main.frame(height: 1).ignoresSafeArea(edges: .top)
+            }
+        }
         .mbContextSwitcher(
             isPresented: $showingSwitcher, memberships: switcherItems,
             onAccount: { showingSwitcher = false; open(SchoolRoute(.Account)) },
@@ -249,12 +262,23 @@ private struct ShellContent: View {
     // MARK: - Unread
 
 
+    /// The Messages badge: unread announcements plus unread posts of unmuted rooms; suggestions never count.
+    /// A failed rooms read adds nothing rather than hiding the count (Android `rememberMessagesSummary`).
     private func loadUnread() async {
-        guard hasBottomBarRole || isOffice, let membershipId = app.context?.membershipId else { return }
-        let service = LiveInboxService(api: app.api, membershipId: membershipId)
-        let count = try? await service.notices(view: .received, childId: nil, cursor: nil).unreadCount
+        guard let membershipId = app.context?.membershipId else { return }
+        let inbox = LiveInboxService(api: app.api, membershipId: membershipId)
+        let count = try? await inbox.notices(view: .received, childId: nil, cursor: nil).unreadCount
+        var rooms: ConvWire.ConversationListResponse?
+        if access.allows(.Conversations) {
+            rooms = try? await LiveConversationsService(api: app.api, membershipId: membershipId).list(kind: "all")
+        }
         // A cancelled load (the page changed again) keeps what was known.
-        if !Task.isCancelled { unread = count }
+        guard !Task.isCancelled else { return }
+        messages = MessagesSummary(
+            inboxUnread: count.map { Int($0) },
+            roomUnread: MessagesSummary.roomUnread(rooms?.items.map { ($0.muted, Int($0.unreadCount)) } ?? []),
+            chatEnabled: rooms?.settings.groupChatEnabled
+        )
     }
 
     // MARK: - Header
@@ -285,6 +309,15 @@ private struct ShellContent: View {
             if isOffice { MbHairline() }
         }
         .environment(\.mbSurfaceFill, isOffice ? theme.colors.raised : nil)
+    }
+
+    /// The school row of the office app bar; tapping it opens the switcher, which also holds the account.
+    private var officeIdentity: OfficeIdentity? {
+        guard isOffice else { return nil }
+        return OfficeIdentity(
+            schoolName: app.context?.school.name ?? "", roleAndPerson: personLine, logo: logo,
+            onSwitch: { showingSwitcher = true }
+        )
     }
 
     private var firstName: String {
@@ -345,40 +378,49 @@ private struct ShellContent: View {
             .background(theme.colors.bg)
         } else {
             switch page {
-            case .Home: RoleHomeView(app: app, home: home, officeHome: officeHome, scanEntrance: scanEntrance, open: open)
+            case .Home: RoleHomeView(app: app, home: home, officeHome: officeHome, officeIdentity: officeIdentity, scanEntrance: scanEntrance, open: open)
             case .Account: AccountView(model: app)
-            case .More:
-                MoreView(access: access, person: personLine, open: open, onSwitchSchool: { showingSwitcher = true })
-            default:
-                if let view = SchoolPageRouter.view(PageContext(app: app, route: entry.route, open: open, back: { navigation = navigation.pop() })) {
-                    view
-                } else {
-                    PendingPageView(page: page, role: access.role)
+            case .School:
+                SchoolHubView(
+                    access: access, scanEntrance: scanAccess.entrance, person: personLine, expanded: $schoolExpanded,
+                    open: open, onSwitchSchool: { showingSwitcher = true }
+                )
+            case .Conversations, .Suggestions:
+                MessagesHubView(access: access, summary: messages, current: page, onSelect: { go(to: $0) }) {
+                    routed(entry)
                 }
+            default:
+                routed(entry)
             }
+        }
+    }
+
+    @ViewBuilder private func routed(_ entry: SchoolEntry) -> some View {
+        if let view = SchoolPageRouter.view(PageContext(app: app, route: entry.route, open: open, back: { navigation = navigation.pop() })) {
+            view
+        } else {
+            PendingPageView(page: entry.route.page, role: access.role)
         }
     }
 
     // MARK: - Bottom bar
 
+    /// 033 layouts table: Hub roles Home, their working page, Scan, Messages, School; Simple roles Home,
+    /// Attendance, Week, Messages. Scan waits for the school's answer. The suggestion box and the announcements
+    /// live in Messages (or the School tab), never in the bar.
     private var bottomBar: some View {
-        var items: [MbNavItem] = if isOffice {
-            // 028 M01 order: Home, Week, Scan, Messages, More. Scan waits for the school's answer.
-            [navItem(.Home)] + (access.allows(.Week) ? [navItem(.Week, label: "nav-timetable")] : [])
-                + (scanAccess.entrance ? [scanItem] : [])
-                + [navItem(.Inbox, label: "nav-messages", badge: unread), navItem(.More)]
-        } else if access.role == "teacher" {
-            [navItem(.Home), navItem(.Registers)] + (scanAccess.entrance ? [scanItem] : [])
-                + [navItem(.Inbox, label: "nav-messages", badge: unread)]
-        } else {
-            [navItem(.Home), navItem(.FamilyAttendance), navItem(.FamilyWeek), navItem(.Inbox, label: "nav-messages", badge: unread)]
+        let items: [MbNavItem] = RoleLayout.barPages(access, scanEntrance: scanAccess.entrance).map { page in
+            switch page {
+            case .Scan: scanItem
+            case .Week: navItem(.Week, label: "nav-timetable")
+            case .Conversations, .Inbox: navItem(page, label: "nav-messages", badge: messages.total)
+            case .School: navItem(.School, label: "nav-school")
+            default: navItem(page)
+            }
         }
-        // 030 FR-001: the suggestion box is reached from Messages (and More for the office), not the bar,
-        // where its name wrapped.
-        // 031: beside the inbox for eligible adult roles (teachers and guardians; never students).
-        if access.allows(.Conversations) && items.count < 5 { items.append(navItem(.Conversations)) }
-        return MbBottomBar(items: items, selectedId: navigation.current.route.page.rawValue) { id in
-            if let page = SchoolPage(rawValue: id), page != navigation.current.route.page { go(to: page) }
+        let current = navigation.current.route.page
+        return MbBottomBar(items: items, selectedId: MessagesSegments.barOwner(current, access: access).rawValue) { id in
+            if let page = SchoolPage(rawValue: id), page != current { go(to: page) }
         }
     }
 

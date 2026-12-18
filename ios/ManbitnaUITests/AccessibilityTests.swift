@@ -81,8 +81,8 @@ final class AccessibilityTests: ManbitnaUITestCase {
         try requireDemo()
         try start(.ar, dark: true)
         try enterOffice("نبيلة حداد")
-        let moreTab = app.buttons[labels.t("nav-more")].firstMatch
-        XCTAssertTrue(moreTab.waitForExistence(timeout: 40), "the director's More tab")
+        let moreTab = app.buttons[labels.t("nav-school")].firstMatch
+        XCTAssertTrue(moreTab.waitForExistence(timeout: 40), "the director's School tab")
         try steps.wait("the home blocks load", timeout: 40) {
             self.app.descendants(matching: .any).matching(identifier: "home.registers").firstMatch.exists
         }
@@ -92,21 +92,21 @@ final class AccessibilityTests: ManbitnaUITestCase {
         swipeDown()
         moreTab.tap()
         check("more")
-        try steps.tap(app.buttons["more.Search"], "the people search row", aboveBars: false)
+        try steps.tap(app.buttons["school.Search"], "the people search row", aboveBars: false)
         XCTAssertTrue(steps.backButton().waitForExistence(timeout: 20), "the search page has a back button")
         check("search")
         try goBack()
         try enterOffice("حورية خليفي")
-        XCTAssertTrue(app.buttons[labels.t("nav-more")].firstMatch.waitForExistence(timeout: 40), "the finance officer's More tab")
+        XCTAssertTrue(app.buttons[labels.t("nav-school")].firstMatch.waitForExistence(timeout: 40), "the finance officer's School tab")
         check("finance home")
-        try openFromMore("Tuition")
+        try openFromSchool("Tuition", section: "nav-section-finance")
         check("tuition follow-up")
         try goBack()
         try enterOffice("نبيلة حداد")
-        try openFromMore("Inventory")
+        try openFromSchool("Inventory", section: "nav-section-community")
         check("inventory")
         try goBack()
-        try openFromMore("Students")
+        try openFromSchool("Students", section: "nav-section-community")
         check("students directory")
         try goBack()
         try enterOffice("أمينة بوزيد", office: false)
@@ -115,11 +115,13 @@ final class AccessibilityTests: ManbitnaUITestCase {
         check("teacher home scrolled")
     }
 
-    private func openFromMore(_ page: String) throws {
-        app.buttons[labels.t("nav-more")].firstMatch.tap()
-        // المزيد keeps where it was scrolled to (028 FR-028), so go back to its top.
+    private func openFromSchool(_ page: String, section: String) throws {
+        app.buttons[labels.t("nav-school")].firstMatch.tap()
+        // المدرسة keeps where it was scrolled to and which sections are open (033 FR-010), so filter to the page.
         for _ in 0..<8 { swipeDown() }
-        try steps.tap(app.buttons["more.\(page)"], page, aboveBars: false)
+        let row = app.buttons["school.\(page)"]
+        if !row.exists { try steps.tap(app.buttons["school.section.\(section)"], section, aboveBars: false) }
+        try steps.tap(row, page, aboveBars: false)
         XCTAssertTrue(steps.backButton().waitForExistence(timeout: 30), "\(page): the page has a back button")
     }
 
@@ -151,7 +153,7 @@ final class AccessibilityTests: ManbitnaUITestCase {
         let viaSheet = role.exists
         if viaSheet { role.tap() }
         try steps.tap(viaSheet ? steps.roleRow(name) : steps.persona(name), name, aboveBars: !viaSheet)
-        let shell = office ? app.buttons[labels.t("nav-more")].firstMatch : app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", labels.t("nav-home"), labels.t("nav-messages"))).firstMatch
+        let shell = office ? app.buttons[labels.t("nav-school")].firstMatch : app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", labels.t("nav-home"), labels.t("nav-messages"))).firstMatch
         XCTAssertTrue(shell.waitForExistence(timeout: 90), "\(name)'s shell")
     }
 
@@ -201,9 +203,9 @@ final class AccessibilityTests: ManbitnaUITestCase {
         check("guardian home scrolled (\(l))")
         swipeDown()
 
-        // Inbox: a tab page, so the navigation bar has a back button to Home.
+        // Messages (033: the chat list, announcements among its rooms): a tab page, so the bar has a back button.
         try openTab("nav-messages")
-        XCTAssertTrue(steps.backButton().waitForExistence(timeout: 20), "the inbox has a bar with a back button")
+        XCTAssertTrue(steps.backButton().waitForExistence(timeout: 20), "Messages has a bar with a back button")
         check("inbox (\(l))")
         assertNavigationBar("inbox (\(l))")
         let notice = app.descendants(matching: .any).matching(identifier: "inbox.notice").firstMatch

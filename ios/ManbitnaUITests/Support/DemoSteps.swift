@@ -146,7 +146,7 @@ struct DemoSteps {
         let role = app.buttons["demo-bar.role"]
         try wait("the demo entrance or the demo bar", timeout: 40) { entrance.exists || role.exists }
         guard role.exists else { return }
-        try tap(app.buttons["school-header.account"], "the account page")
+        try openAccount()
         try tap(button("action-sign-out"), "sign out")
         try wait("the demo entrance after signing out", timeout: 30) { self.entrance.exists }
     }
@@ -155,8 +155,20 @@ struct DemoSteps {
     /// Best effort, for a tearDown: the app may not be there any more.
     func signOutIfSignedIn() {
         guard app.state == .runningForeground, app.buttons["demo-bar.role"].exists else { return }
-        try? tap(app.buttons["school-header.account"], "the account page", timeout: 20)
+        try? openAccount(timeout: 20)
         try? tap(button("action-sign-out"), "sign out", timeout: 20)
+    }
+
+    /// The account page: the header's account button, or, on the office Home (028 M02 app bar), the school row's
+    /// switcher, which lists the account.
+    func openAccount(timeout: TimeInterval = 30) throws {
+        let account = app.buttons["school-header.account"]
+        if account.waitForExistence(timeout: 5) {
+            try tap(account, "the account page", timeout: timeout)
+        } else {
+            try tap(app.buttons["school-header.switch"], "the school row", timeout: timeout)
+            try tap(button("nav-account"), "the account page", timeout: timeout)
+        }
     }
 
     func openDemoMenuItem(_ id: String) throws {

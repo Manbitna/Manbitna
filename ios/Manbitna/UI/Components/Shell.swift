@@ -111,6 +111,42 @@ struct MbBandButton: View {
     }
 }
 
+/// The school row at the top of the office Home's app bar (028 M02, as the responsive web): logo, school name,
+/// role and person, and a chevron. The whole row is one button that opens the account and school switch.
+struct MbBandIdentity<Logo: View>: View {
+    let schoolName: String
+    let roleAndPerson: String
+    let switchLabel: String
+    let action: () -> Void
+    @ViewBuilder var logo: () -> Logo
+    @Environment(\.mbTheme) private var theme
+    @ScaledMetric(relativeTo: .body) private var logoSide: CGFloat = 46
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Tokens.Space.s3) {
+                logo()
+                    .frame(width: logoSide, height: logoSide)
+                    .background(theme.colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
+                    .clipShape(RoundedRectangle(cornerRadius: theme.radius.control))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: schoolName).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.onMain)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !roleAndPerson.isEmpty { MbBandMeta(text: roleAndPerson, lineLimit: 1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                MbIconImage(name: "chevron-down", size: 18, color: theme.colors.onMain)
+            }
+            .frame(minHeight: Tokens.Size.touchTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(switchLabel)
+        .accessibilityIdentifier("school-header.switch")
+    }
+}
+
 /// A small translucent chip inside the band (room, time, pupil count).
 struct MbBandChip: View {
     let text: String

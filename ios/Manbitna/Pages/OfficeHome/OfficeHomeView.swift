@@ -9,6 +9,8 @@ struct OfficeHomeView: View {
     let money: SchoolMoney
     let monthNames: String?
     let greeting: String
+    /// The school row of the app bar; the shell draws no other school header on this page (028 M02).
+    var identity: OfficeIdentity?
     var scanEntrance: (() -> Void)?
     let open: (SchoolRoute) -> Void
     let openWeb: (String) -> Void
@@ -22,21 +24,23 @@ struct OfficeHomeView: View {
     private var number: (Int) -> String { { digits.format(String($0)) } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+        VStack(alignment: .leading, spacing: 0) {
             hero
-            if let failure = model.failure {
-                MbBanner(
-                    kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
-                    onAction: { Task { await model.load() } }
-                )
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                if let failure = model.failure {
+                    MbBanner(
+                        kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
+                        onAction: { Task { await model.load() } }
+                    )
+                }
+                if let summary = model.summary {
+                    blocks(summary)
+                } else if model.loading {
+                    MbSkeleton(rows: 4)
+                }
             }
-            if let summary = model.summary {
-                blocks(summary)
-            } else if model.loading {
-                MbSkeleton(rows: 4)
-            }
+            .padding(Tokens.Space.s4)
         }
-        .padding(Tokens.Space.s4)
         .mbBottomSheet(isPresented: $showingAbsentees, title: l10n.t("absent-today-title")) { absenteeList }
     }
 
@@ -52,9 +56,22 @@ struct OfficeHomeView: View {
 
     // MARK: - Hero
 
+    /// The app bar (028 M02, as the responsive web): full width from the top, the school row, then the greeting.
     private var hero: some View {
-        MbHeaderBand(bottomPadding: Tokens.Space.s4, card: true) {
+        MbHeaderBand(bottomPadding: Tokens.Space.s5) {
             VStack(alignment: .leading, spacing: Tokens.Space.s1) {
+                if let identity {
+                    MbBandIdentity(
+                        schoolName: identity.schoolName, roleAndPerson: identity.roleAndPerson,
+                        switchLabel: l10n.t("nav-switch-context"), action: identity.onSwitch
+                    ) {
+                        // the same mark the school header falls back to when the school has no logo
+                        if let logo = identity.logo { SchoolLogoView(logo: logo).padding(4) } else {
+                            MbMark(kind: .school, size: 36, contentDescription: l10n.t("logo-alt", identity.schoolName))
+                        }
+                    }
+                    .padding(.bottom, Tokens.Space.s4)
+                }
                 if let summary = model.summary, let day = LocalDate(iso: summary.date) {
                     HStack {
                         MbBandMeta(text: formatFullDate(day, language: l10n.language.rawValue, monthNames: monthNames, digits: digits))
@@ -396,4 +413,12 @@ struct OfficeHomeView: View {
             MbButton(l10n.t("tuition-home-open"), variant: .secondary) { go(fees.target) }
         }
     }
+}
+
+/// What the office app bar shows of the school and the person; the shell owns the logo and the switcher.
+struct OfficeIdentity {
+    var schoolName: String
+    var roleAndPerson: String
+    var logo: SchoolLogo?
+    var onSwitch: () -> Void
 }

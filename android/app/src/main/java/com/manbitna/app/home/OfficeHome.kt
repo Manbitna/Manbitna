@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import com.manbitna.app.ui.components.MbBandIdentity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -328,32 +332,22 @@ internal fun OfficeHomeContent(
     val day = sessions?.let { daySessions(it, summary?.now.orEmpty()) }
 
     Column(modifier.fillMaxSize().background(colors.bg)) {
-        // The school and the role stay visible (001 FR-014, constitution III).
-        CompositionLocalProvider(LocalMbShell provides MbShell()) {
-            MbTopBar(
-                title = context.school.nameAr,
-                subtitle = roleLabelFor(context),
-                modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
-                leading = { Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { logo() } },
-                actions = {
-                    val label = stringResource(R.string.nav_account)
-                    Row(
-                        Modifier
-                            .defaultMinSize(minWidth = space.touchTarget, minHeight = space.touchTarget)
-                            .clickable(role = Role.Button, onClick = onAccount)
-                            .semantics(mergeDescendants = true) { contentDescription = label }
-                            .padding(horizontal = space.s2),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(space.s1),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_user), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(MbTokens.Size.iconMd))
-                    }
-                },
-            )
-        }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+        // 028 M02 app bar: the green runs under the status bar and stays there when the page scrolls; the band
+        // below draws the school and the role (001 FR-014, constitution III).
+        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(colors.main))
+        LazyColumn(
+            Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars),
+            verticalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
             item(key = "hero") {
-                MbHeaderBand(Modifier.padding(start = space.s4, end = space.s4, top = space.s4), card = true) {
+                MbHeaderBand(bottomPadding = space.s5) {
+                    MbBandIdentity(
+                        schoolName = context.school.nameAr,
+                        roleAndPerson = roleLabelFor(context),
+                        onClick = onAccount,
+                        logo = logo,
+                        modifier = Modifier.padding(bottom = space.s4),
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
                         date?.let {
                             MbBandMeta(formatDayDate(it, language, context.settings.monthNames, digits), Modifier.weight(1f), maxLines = 1)

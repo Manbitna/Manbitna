@@ -4,7 +4,7 @@ import Testing
 @testable import Manbitna
 
 /// 028 FR-015: a notice starts with no audience, a restricted choice needs its targets, and a change of category clears
-/// the old ones; FR-028: one Arabic-tolerant comparison; FR-029: More lists the suggestion box beside Messages.
+/// the old ones; FR-028: one Arabic-tolerant comparison; 033 (replaces FR-029): the School tab lists the suggestion box.
 struct RecipientSelectionTests {
     @Test func aNewNoticeHasNoAudienceAndRestrictedChoicesNeedTargets() {
         #expect(!NoticeDraftContent.blank.selection.isChosen)
@@ -32,11 +32,10 @@ struct RecipientSelectionTests {
         #expect(ArabicSearch.matches("anything", "  "))
     }
 
-    @Test func moreListsTheSuggestionBoxBesideMessages() {
+    @Test func theSchoolTabListsTheSuggestionBoxWithTheCommunity() {
         let access = SchoolAccess(role: "director", permissions: [], suggestionBox: true)
-        let pages = NavSections.directory(for: access).first { $0.pages.contains(.Inbox) }?.pages ?? []
-        #expect(pages.contains(.Suggestions))
-        #expect(abs((pages.firstIndex(of: .Inbox) ?? -9) - (pages.firstIndex(of: .Suggestions) ?? 9)) == 1)
+        let community = SchoolSections.sections(for: access, scanEntrance: false).first { $0.titleKey == "nav-section-community" }
+        #expect(community?.pages.contains(.Suggestions) == true)
     }
 }
 
@@ -47,8 +46,8 @@ struct SuggestionBoxExposureTests {
         for role in ["director", "teacher", "guardian", "student"] {
             let access = SchoolAccess(role: role, permissions: [], suggestionBox: false)
             #expect(!access.allows(.Suggestions))
-            #expect(!NavSections.directory(for: access).contains { $0.pages.contains(.Suggestions) })
-            #expect(!NavSections.pages(for: access).contains(.Suggestions))
+            #expect(!SchoolSections.sections(for: access, scanEntrance: true).contains { $0.pages.contains(.Suggestions) })
+            #expect(!MessagesSegments.segments(access).contains(.Suggestions))
         }
     }
 
@@ -59,7 +58,8 @@ struct SuggestionBoxExposureTests {
 
     @Test func searchAndBarsNameNoSuggestionPage() {
         let office = SchoolAccess(role: "director", permissions: [], suggestionBox: true)
-        // Search is its own page and the bar carries no suggestion entry (it is reached from Messages and More).
-        #expect(NavSections.directory(for: office).first?.pages.contains(.Suggestions) == false)
+        // Search is its own page and the bar carries no suggestion entry (it is reached from Messages or School).
+        #expect(!RoleLayout.barPages(office, scanEntrance: true).contains(.Suggestions))
+        #expect(!RoleLayout.favourites(office).contains(.Suggestions))
     }
 }

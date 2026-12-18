@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -139,6 +140,41 @@ fun MbBandButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(21.dp))
+    }
+}
+
+/**
+ * The school row at the top of the office Home's app bar (028 M02, as the responsive web): logo, school name,
+ * role and person, and a chevron. The whole row is one button that opens the account and school switch.
+ */
+@Composable
+fun MbBandIdentity(
+    schoolName: String,
+    roleAndPerson: String,
+    onClick: () -> Unit,
+    logo: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    Row(
+        modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = space.touchTarget)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(space.s3),
+    ) {
+        Box(
+            Modifier.size(46.dp).clip(RoundedCornerShape(space.radiusControl)).background(colors.raised).padding(4.dp),
+            contentAlignment = Alignment.Center,
+        ) { logo() }
+        Column(Modifier.weight(1f)) {
+            BasicText(schoolName, style = LocalMbType.current.bodyStrong.copy(color = colors.onMain))
+            if (roleAndPerson.isNotEmpty()) MbBandMeta(roleAndPerson, maxLines = 1)
+        }
+        Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(18.dp))
     }
 }
 
