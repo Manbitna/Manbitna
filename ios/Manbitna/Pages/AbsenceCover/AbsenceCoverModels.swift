@@ -399,6 +399,7 @@ final class CoverOptionsModel {
 
     private func decide(sessionId: String, _ request: CoverDecisionRequest) async -> Bool {
         guard !loading else { return false }
+        TelemetryHub.current.action("decide")
         conflictDetected = false
         conflictDecision = nil
         loading = true

@@ -1,4 +1,4 @@
-# Data model · 032
+# Data model · 033
 
 No stored data and no server data. Everything is a compile-time table or transient UI state.
 

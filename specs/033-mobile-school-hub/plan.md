@@ -1,6 +1,6 @@
-# Implementation plan · 032 mobile school hub
+# Implementation plan · 033 mobile school hub
 
-**Branch**: `032-mobile-school-hub` | **Date**: 2026-12-17 | **Spec**: [spec.md](spec.md) · [Research](research.md) · [Data model](data-model.md) · [Layout contract](contracts/layouts.md) · [Quickstart](quickstart.md)
+**Branch**: `033-mobile-school-hub` | **Date**: 2026-12-17 | **Spec**: [spec.md](spec.md) · [Research](research.md) · [Data model](data-model.md) · [Layout contract](contracts/layouts.md) · [Quickstart](quickstart.md)
 
 ## Summary
 
@@ -34,7 +34,7 @@ Re-checked after design: no violation.
 ## Project structure
 
 ```text
-specs/032-mobile-school-hub/  spec.md plan.md research.md data-model.md quickstart.md contracts/layouts.md tasks.md
+specs/033-mobile-school-hub/  spec.md plan.md research.md data-model.md quickstart.md contracts/layouts.md tasks.md
 android/app/src/main/java/com/manbitna/app/home/
   RoleLayout.kt        NEW   role → layout table, bar, favourites (contracts/layouts.md)
   SchoolSections.kt    NEW   six sections and pages, filter by SchoolAccess

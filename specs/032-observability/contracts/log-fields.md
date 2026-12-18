@@ -1,0 +1,57 @@
+# Contract: server log entries
+
+Every entry is one JSON object on one line. Keys are fixed. Values are numbers, UUIDs, enum names or route
+templates. A key not in this list MUST NOT be added without changing this file and the privacy test.
+
+## Common keys
+
+| Key | Type | Meaning |
+|---|---|---|
+| `ev` | `request`, `job`, `send`, `db_wait`, `error` | entry kind |
+| `lvl` | `error`, `warn`, `info`, `debug` | level; `debug` is off by default |
+| `env` | `production`, `staging`, `demo`, `dev` | deployment |
+| `rev` | text | deployed revision (short commit) |
+| `req` | UUID | server request ID, also in `X-Request-ID` |
+| `creq` | UUID | the client's `X-Client-Request-ID`, when well formed |
+| `school` | UUID | from the request context only; absent when none |
+| `n` | integer | how many identical entries this one stands for (collapse) |
+
+## `ev=request`
+
+| Key | Type | Meaning |
+|---|---|---|
+| `surface` | `web`, `api` | `Surface` of the path |
+| `method` | text | HTTP method |
+| `route` | text | matched route template, or `unmatched`; never the raw path |
+| `status` | integer | response status |
+| `ms` | integer | wall time in milliseconds |
+| `db_q` | integer | statements sent to the database |
+| `db_ms` | integer | wall time spent waiting on the database |
+| `sub` | integer | subrequests (outbound HTTP, queue sends, Durable Object calls) |
+| `outcome` | `ok`, `refused`, `invalid`, `failed`, `timed_out` | outcome class |
+| `code` | text | `ProblemCode` name when the response was a problem |
+| `check` | text | `domain::policy::Action` variant name of the first policy deny of the request, on a 403 or 404 that no handler explained itself (best effort: only the gating checks report it) |
+| `deny` | text | `DenyReason` name when `domain::policy::can` refused |
+
+## `ev=job`
+
+`job` (kind, for example `timetable.materialise`, `email.invitation`, `cron.outbox_sweep`), `attempt`, `ms`,
+`outcome` (`done`, `retry`, `gave_up`, `failed`), `class` on failure.
+
+## `ev=send`
+
+`channel` (`email`, `web_push`, `fcm`, `apns`, `demo`), `school` when the send has one, `outcome` (`sent`, `retry`, `refused`, `failed`), `class` (`provider_refused`, `timeout`,
+`transport`, `quota`, `internal`).
+
+## `ev=error`
+
+`class` (`binding_missing`, `database`, `timeout`, `transport`, `provider_refused`, `quota`, `unreadable`, `internal`), `req` when inside a request, and `what`, a fixed name of the thing concerned (`database`, `timetable_queue`, `events_queue`, `services`, `demo_guard`, a job step). Never the error's text.
+
+## `ev=db_wait`
+
+As in `infra/README.md` today (operation, fingerprint, elapsed), plus `req` and `school`.
+
+## Never present
+
+Names, email addresses, phone numbers, one-time codes, tokens, session values, message or suggestion text,
+SQL text, bind values, request or response bodies, raw paths and query strings.

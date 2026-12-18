@@ -233,6 +233,23 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   (100k requests/day, 100k database queries/day, 10k queue operations/day, email daily caps).
 - Vendor-specific APIs stay behind adapters. No vendor feature is adopted without a reasonable
   replacement path.
+- Sentry, on its free Developer plan, is an accepted vendor for crash and error reports from the
+  Android and iPhone apps (feature 032). It sits behind a `Telemetry` adapter on each platform and
+  can be replaced without changing a screen.
+
+**Observability**
+
+- The server writes logs through one typed module with fixed fields. A log entry holds numbers,
+  identifiers, enum values and route templates; it never holds free text, personal data, SQL,
+  bind values or request and response bodies. A test fails the build when a marker value reaches a
+  log.
+- The apps report crashes and errors through a thin adapter to Sentry. Reports are scrubbed on the
+  phone before sending, carry no person identifier, and are never sent from a demo build. The
+  project key is supplied at build time from CI secrets and is never committed.
+- The Sentry organisation's team, projects, alert rules and keys are declared in OpenTofu like every
+  other provider resource.
+- Server and app reports meet at the request ID: the server returns its own ID on every response,
+  and the apps send a client request ID that the server logs beside it.
 
 **Infrastructure as code**
 
@@ -294,4 +311,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.9.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-16
+**Version**: 1.10.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-17

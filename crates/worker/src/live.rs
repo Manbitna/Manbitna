@@ -198,7 +198,10 @@ impl WorkerLiveNotifier {
         };
         let mut init = RequestInit::new();
         init.with_method(Method::Post).with_body(Some(body.into()));
-        if let Ok(req) = Request::new_with_init(&format!("https://school-live.internal{path}"), &init) {
+        if let Ok(req) =
+            Request::new_with_init(&format!("https://school-live.internal{path}"), &init)
+        {
+            app::obs::subrequest();
             let _ = stub.fetch_with_request(req).await;
         }
     }
@@ -258,7 +261,10 @@ pub async fn forward_upgrade(
     let headers = Headers::new();
     headers.set("upgrade", "websocket")?;
     headers.set("sec-websocket-protocol", LIVE_SUBPROTOCOL)?;
-    headers.set("x-mb-m-tag", &membership_tag(&secret, school_id, membership_id))?;
+    headers.set(
+        "x-mb-m-tag",
+        &membership_tag(&secret, school_id, membership_id),
+    )?;
     headers.set("x-mb-s-tag", &session_tag(&secret, school_id, session_id))?;
     let exp_ms = crate::runtime::now_ms().saturating_add(SOCKET_LEASE_MS);
     headers.set("x-mb-exp-ms", &exp_ms.to_string())?;

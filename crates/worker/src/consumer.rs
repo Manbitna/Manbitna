@@ -12,45 +12,108 @@ use app::jobs::{self, Delivery};
 use app::mail::{QueuedInvitation, Quota};
 use worker::{Env, MessageBatch, MessageExt, QueueRetryOptionsBuilder, RawMessage};
 
+use crate::obs;
 use crate::runtime;
+use app::obs::{ErrorClass, JobOutcome};
 
 fn retry_in(message: &RawMessage, secs: u32) {
-    message.retry_with_options(&QueueRetryOptionsBuilder::new().with_delay_seconds(secs).build());
+    message.retry_with_options(
+        &QueueRetryOptionsBuilder::new()
+            .with_delay_seconds(secs)
+            .build(),
+    );
 }
 
 pub async fn handle(batch: MessageBatch<QueuedInvitation>, env: Env) -> worker::Result<()> {
     let db = runtime::db(&env)?;
-    let mailer = runtime::mailer(&env)?;
+    let log = runtime::logger(&env);
+    let mailer: std::sync::Arc<dyn app::mail::Mailer> = std::sync::Arc::new(
+        app::obs::decorators::LoggedMailer::new(runtime::mailer(&env)?, log.clone()),
+    );
     let quota = Quota::default();
 
     for message in batch.raw_iter() {
+        let started = runtime::now_ms();
+        let attempt = message.attempts();
         let body: QueuedInvitation = match serde_wasm_bindgen::from_value(message.body()) {
             Ok(body) => body,
-            Err(e) => {
+            Err(_) => {
                 // A message nobody can read will never be readable: acknowledge it.
-                worker::console_error!("email queue: dropping an unreadable message: {e}");
+                obs::job(
+                    &log,
+                    "email.invitation",
+                    None,
+                    attempt,
+                    started,
+                    JobOutcome::GaveUp,
+                    Some(ErrorClass::Unreadable),
+                );
                 message.ack();
                 continue;
             }
         };
         match jobs::deliver_invitation(&db, &*mailer, &quota, &body, runtime::now_ms()).await {
-            Ok(Delivery::Sent | Delivery::NoLongerNeeded) => message.ack(),
-            Ok(Delivery::Wait { retry_in_secs } | Delivery::Hold { retry_in_secs }) => {
-                retry_in(&message, retry_in_secs);
-            }
-            Ok(Delivery::Retry { retry_in_secs }) => match retry_in_secs {
-                Some(secs) => retry_in(&message, secs),
-                None => message.retry(),
-            },
-            Ok(Delivery::Failed(detail)) => {
-                worker::console_error!(
-                    "email queue: invitation {} refused by the provider: {detail}",
-                    body.invitation_id
+            Ok(Delivery::Sent | Delivery::NoLongerNeeded) => {
+                obs::job(
+                    &log,
+                    "email.invitation",
+                    Some(body.school_id),
+                    attempt,
+                    started,
+                    JobOutcome::Done,
+                    None,
                 );
                 message.ack();
             }
-            Err(e) => {
-                worker::console_error!("email queue: invitation {}: {e}", body.invitation_id);
+            Ok(Delivery::Wait { retry_in_secs } | Delivery::Hold { retry_in_secs }) => {
+                obs::job(
+                    &log,
+                    "email.invitation",
+                    Some(body.school_id),
+                    attempt,
+                    started,
+                    JobOutcome::Retry,
+                    Some(ErrorClass::Quota),
+                );
+                retry_in(&message, retry_in_secs);
+            }
+            Ok(Delivery::Retry { retry_in_secs }) => {
+                obs::job(
+                    &log,
+                    "email.invitation",
+                    Some(body.school_id),
+                    attempt,
+                    started,
+                    JobOutcome::Retry,
+                    Some(ErrorClass::Transport),
+                );
+                match retry_in_secs {
+                    Some(secs) => retry_in(&message, secs),
+                    None => message.retry(),
+                }
+            }
+            Ok(Delivery::Failed(_)) => {
+                obs::job(
+                    &log,
+                    "email.invitation",
+                    Some(body.school_id),
+                    attempt,
+                    started,
+                    JobOutcome::Failed,
+                    Some(ErrorClass::ProviderRefused),
+                );
+                message.ack();
+            }
+            Err(_) => {
+                obs::job(
+                    &log,
+                    "email.invitation",
+                    Some(body.school_id),
+                    attempt,
+                    started,
+                    JobOutcome::Retry,
+                    Some(ErrorClass::Database),
+                );
                 message.retry();
             }
         }

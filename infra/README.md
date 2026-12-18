@@ -36,6 +36,7 @@ time-limited support grant.
 | `bootstrap/` | Applied once from a laptop: the R2 bucket `manbitna-tofu-state` and the scoped CI API token. Local state, encrypted, committed. |
 | `modules/neon/` | Neon project (EU), root branch named after the environment, database `manbitna`, roles `manbitna_owner` and `manbitna_app`. |
 | `modules/cloudflare/` | Zone and registrar settings and DNS (production only), R2 buckets, the email, timetable and events queues (each with a dead-letter queue), Hyperdrive (query caching off), the generated Worker secrets `OTP_PEPPER` and `CHECK_IN_SECRET` (student attendance cards, feature 020), and the deploy outputs. |
+| `modules/sentry/` | Sentry team `manbitna`, the app projects `manbitna-android` and `manbitna-ios`, one client key each, the DSN outputs and, optionally, the CI upload token (feature 032). Production only. |
 | `modules/github/` | Repository settings (production only), the GitHub Actions environment, its variables and secrets. |
 | `envs/staging/`, `envs/demo/`, `envs/production/` | One root per environment, each with its own state key, encryption and the same modules (`envs/demo/` omits the email queue and email secret, 010 R11). |
 | `.opentofu-version` | The OpenTofu version CI installs. |
@@ -149,13 +150,27 @@ uses the plan-review and manual apply flow above. No dashboard change or paid up
 The free observability allowance is shared across logs and traces: 0.5 GB/day, after which ingestion
 stops until 00:00 UTC ([Cloudflare pricing](https://developers.cloudflare.com/observability/pricing/)).
 
-For an HTTP timeout or database disconnect, search Worker logs for the response's `X-Request-ID`
-(also visible on the error page). The `db_wait` line gives the operation outstanding at the deadline
-or the operation whose connection failed, and its elapsed wall time. The statement fingerprint is
-hexadecimal FNV-1a of the outgoing statement template (up to the 16 KiB protocol capture limit,
-excluding its framing and terminator). Compare it against a candidate query from the deployed revision. The line contains no
-SQL text, bind values or results. `http_wait` with `db_operation=none` means the timer fired with no
-database operation outstanding. Queue and scheduled jobs use their existing tracing and retry policy.
+Every Worker log line is one JSON object with fixed keys, listed in
+[`specs/032-observability/contracts/log-fields.md`](../specs/032-observability/contracts/log-fields.md).
+Workers Logs indexes each key, so filter on a field, not on text.
+
+- One request: filter `req` equal to the response's `X-Request-ID` (also on the error page). It returns
+  the `request` summary line and any `error`, `db_wait`, `job` or `send` line of that request.
+- From an app report: the apps send their own `X-Client-Request-ID`; filter `creq` equal to it, then read `req`
+  from the line to follow the request.
+- A refusal: the `request` line carries `outcome`, `code`, and for a policy refusal `check` and `deny`.
+- A database timeout or disconnect: the `db_wait` line gives the operation outstanding at the deadline (or the
+  one whose connection failed) and its wall time, with a fingerprint of the statement template (hexadecimal
+  FNV-1a, up to the 16 KiB protocol capture limit). Compare it against a candidate query from the deployed
+  revision. The line holds no SQL text, bind values or results. `db_operation=none` means the timer fired with
+  no database operation outstanding.
+- Queue and scheduled jobs log `ev=job` with `job`, `attempt` and `outcome`.
+
+Levels are `error`, `warn`, `info` and `debug`. `info` is the default and the only level the pilot needs. To turn
+`debug` on for one environment, set `log_level = "debug"` on the Cloudflare module call in
+`infra/envs/<env>/`, apply through CI and deploy (the value flows through the deploy output into
+`wrangler.jsonc` as `LOG_LEVEL`, the same path as the observability flag above). Set it back to `info` after
+the investigation; no code change is involved. Lines never hold names, addresses, SQL or request bodies.
 
 ### Production school hosts (014 FR-001, FR-005)
 
@@ -299,6 +314,7 @@ Repository secrets (Settings, Secrets and variables, Actions). GitHub does not a
 | `TOFU_GITHUB_TOKEN` | the fine-grained token from step 1.3 |
 | `TOFU_STATE_PASSPHRASE` | the state passphrase |
 | `EMAIL_API_KEY` | the Resend API key (step 4). Until then use a placeholder such as `unset`. |
+| `TOFU_SENTRY_TOKEN` | the Sentry token of the provider (step 6). The `infra` and `infra-drift` workflows pass it as `TF_VAR_sentry_token`. |
 
 Repository variables (not secret): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID` (used by production), and
 `INFRA_READY=true` last. Until `INFRA_READY` is set, the `plan`, `apply` and weekly drift jobs are skipped, so
@@ -429,3 +445,43 @@ in `infra.yml`). The demo environment gets none of them.
 Use staging and fictional data to verify delivery and recovery before adding the first school
 or enabling the Events consumer. Keep attendance events generated before cutover outside the
 alert window and validate late-event recovery with the 005 quickstart.
+
+### 6. Sentry (feature 032)
+
+Crash reports of the Android and iPhone apps. The module `modules/sentry` is applied by `envs/production` only
+(the organisation `dogganidhal`, US region, is shared by both environments). No server errors go to Sentry in
+v1 (research R11).
+
+**Provider token (bootstrap secret `TOFU_SENTRY_TOKEN`).** In Sentry, Settings, Developer Settings, create an
+internal integration named `manbitna-opentofu` with Admin on Project, Team and Alerts, Read on Organization.
+Store its token as the repository secret `TOFU_SENTRY_TOKEN`. Locally, export it as `TF_VAR_sentry_token`.
+
+**Adopted, not created.** The team `manbitna` and the projects `manbitna-android` and `manbitna-ios` were
+made with the Sentry CLI on 2026-12-17. `envs/production/main.tf` imports them, so the first apply only
+updates their settings. By hand the same is
+`tofu import module.sentry.sentry_team.this dogganidhal/manbitna` and
+`tofu import 'module.sentry.sentry_project.this["manbitna-android"]' dogganidhal/manbitna-android` (and
+`-ios`). The projects' first client key ("Default") stays unmanaged: after the apps use the key from this
+module, delete it in the Sentry UI. Keep each project's default alert: it is the new-issue email (FR-019).
+
+**`manbitna-server`.** Not managed. Delete it once, as it has no error source (R11):
+in Sentry, Settings, Projects, manbitna-server, Remove Project.
+
+**What is written to GitHub.** The apply sets the production-environment secrets `SENTRY_DSN_ANDROID` and
+`SENTRY_DSN_IOS`. They are read only by release jobs; debug and demo builds never get them (FR-017).
+
+**Upload token (`SENTRY_AUTH_TOKEN`).** Sentry refuses to create organisation tokens (403) for an
+internal-integration token, so the module creates it only when `sentry_create_ci_token = true`, with a
+provider token that is an OAuth token holding `org:read`, `org:write`, `org:ci` and `org:tokens`
+(`sentry auth login --scope org:read,org:write,org:ci,org:tokens`, then `sentry auth token`). Until then,
+create a token by hand (Settings, Developer Settings, Organization Tokens) and store it as the repository
+secret `SENTRY_AUTH_TOKEN`. The value is kept in the encrypted state when the module creates it.
+
+**Not in code.** Alerts are not declared. `sentry_issue_alert` got a 404 from Sentry on the first production
+apply (the resource is deprecated), so the new-issue email is each project's default alert, and the
+crash-free-sessions drop alert is not declared either. Create it in the Sentry UI (Alerts, Metric Alert, Crash Free Session Rate below 98 percent, email the owner) and
+list it here when it exists. The same applies to the Law 18-07 review of the US region (research R10).
+
+**Lock file.** After the first `tofu init`, run `tofu providers lock -platform=linux_amd64
+-platform=darwin_arm64 -platform=darwin_amd64` in `envs/production` and commit `.terraform.lock.hcl`
+(`plan` fails without the Sentry entry).

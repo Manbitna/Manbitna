@@ -171,7 +171,7 @@ pub fn member(actor: &Actor) -> Member {
 /// that need a relationship (a guardian's child) are not decided here: they are refused.
 pub fn may(actor: &Actor, action: Action) -> bool {
     matches!(
-        domain::can(&domain::Actor::Member(member(actor)), action, &Resource::School(actor.school_id)),
+        crate::obs::decided(action, domain::can(&domain::Actor::Member(member(actor)), action, &Resource::School(actor.school_id))),
         Decision::Allow
     )
 }

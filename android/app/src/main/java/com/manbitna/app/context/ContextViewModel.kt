@@ -1,6 +1,7 @@
 package com.manbitna.app.context
 
 import com.manbitna.api.ManbitnaApi
+import com.manbitna.app.obs.Obs
 import com.manbitna.api.Me
 import com.manbitna.api.MembershipContext
 import com.manbitna.api.MembershipSummary
@@ -200,6 +201,7 @@ class ContextViewModel(
     /** Demo start-over or an ended demo copy: nothing cached on the phone is valid any more. */
     fun onDemoReset() = launchSerial {
         safely(Unit) { offline.purgeAll() }
+        Obs.telemetry.clearScope()
         store.saveVerifiedIdentity(null)
         refused.clear()
         _state.update { it.copy(activeContext = null, offlineScope = null, sessionKey = null, unsentForEndedRoles = emptyList()) }
@@ -229,6 +231,7 @@ class ContextViewModel(
         if (accountKey != null) safely(Unit) { offline.onSignedOut(accountKey) }
         store.clear()
         refused.clear()
+        Obs.telemetry.clearScope()
         _state.value = AppContextState(loading = false, authenticated = false)
     }
 
@@ -332,6 +335,7 @@ class ContextViewModel(
         val me = _state.value.me
         val identity = rememberIdentity(token) { it.copy(contexts = it.contexts + (context.membershipId to context)) }
         val accountKey = identity?.accountKey ?: me?.offlineAccountKey(tokenFingerprint(token))
+        Obs.telemetry.setScope(context.school.schoolId, context.role)
         _state.update {
             it.copy(
                 loading = false,
@@ -402,6 +406,7 @@ class ContextViewModel(
     private suspend fun expire() {
         store.clear()
         refused.clear()
+        Obs.telemetry.clearScope()
         _state.value = AppContextState(loading = false, authenticated = false, sessionExpired = true)
     }
 

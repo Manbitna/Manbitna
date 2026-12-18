@@ -707,7 +707,7 @@ pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Load
         let provider = &provider;
         let subject = &subject;
         let resource = &resource;
-        async move { domain::can_with(subject, action, resource, provider, today).await == Decision::Allow }
+        async move { crate::obs::decided(action, domain::can_with(subject, action, resource, provider, today).await) == Decision::Allow }
     };
     if !can(Action::ViewStudentIdentity).await {
         return Ok(Err(LoadError::Forbidden));

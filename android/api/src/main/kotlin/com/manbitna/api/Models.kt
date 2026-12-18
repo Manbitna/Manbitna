@@ -17,7 +17,8 @@ data class Problem(
 )
 
 /** Exception carrying the server's localised problem details. */
-class ProblemException(val problem: Problem) : Exception(problem.title)
+/** [requestId] is the server `X-Request-ID` of the refused call (032 FR-014). */
+class ProblemException(val problem: Problem, val requestId: String? = null) : Exception(problem.title)
 
 @Serializable
 data class CodeRequest(val email: String)

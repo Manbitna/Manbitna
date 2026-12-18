@@ -620,6 +620,7 @@ final class ConversationsModel {
     ) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        TelemetryHub.current.action("send")
         let targetId = parentPostId ?? quotedPostId ?? "root"
         let scope = ConversationDraftKey(
             schoolId: schoolId, role: role, conversationId: conversationId, visibility: visibility, targetId: targetId

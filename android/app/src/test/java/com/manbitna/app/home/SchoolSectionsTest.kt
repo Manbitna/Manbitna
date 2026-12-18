@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 032 FR-003 to FR-005 and SC-002: every page in one section, nothing refused, nothing dropped. */
+/** 033 FR-003 to FR-005 and SC-002: every page in one section, nothing refused, nothing dropped. */
 class SchoolSectionsTest {
     private val director = SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility"), scanEntrance = true, suggestionBox = true)
     private val teacher = SchoolAccess("teacher", emptyList(), scanEntrance = true)

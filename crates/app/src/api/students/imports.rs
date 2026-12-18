@@ -204,12 +204,16 @@ async fn confirm(
     }
 }
 
-async fn apply(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn apply(auth: Auth, Extension(db): Extension<Db>, log: Option<Extension<crate::obs::Logger>>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
     let id = batch_id_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
-    match imports::apply(&req, id).await {
+    let result = match log {
+        Some(Extension(log)) => imports::apply_logged(&req, id, &log).await,
+        None => imports::apply(&req, id).await,
+    };
+    match result {
         Ok(batch) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::OK, &imports::batch_json(&batch)))

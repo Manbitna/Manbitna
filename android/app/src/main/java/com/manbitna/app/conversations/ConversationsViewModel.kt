@@ -1,5 +1,7 @@
 package com.manbitna.app.conversations
 
+import com.manbitna.app.obs.Obs
+import com.manbitna.app.obs.action
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -213,6 +215,7 @@ class ConversationsViewModel(
     ): ConversationPostItem? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
+        Obs.telemetry.action("send")
         val targetId = parentPostId ?: quotedPostId ?: "root"
         val scope = DraftScopeKey(schoolId, role, conversationId, visibility, targetId)
         val pending = PendingSend(

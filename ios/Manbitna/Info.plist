@@ -6,6 +6,8 @@
 	<string>تستعمل منبتنا الكاميرا لمسح رموز بطاقات الطلاب عند تسجيل الحضور.</string>
 	<key>ManbitnaAPIURL</key>
 	<string>$(MANBITNA_API_URL)</string>
+	<key>ManbitnaSentryDSN</key>
+	<string>$(MANBITNA_SENTRY_DSN)</string>
 	<key>CFBundleAllowMixedLocalizations</key>
 	<true/>
 	<key>CFBundleLocalizations</key>

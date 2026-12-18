@@ -1,4 +1,4 @@
-# Quickstart · 032
+# Quickstart · 033
 
 Prerequisites: the demo school with the roles of FR-013 (`tools/seed/src/demo/`), Android emulator `pixel8` (see the project notes), an iPhone simulator.
 

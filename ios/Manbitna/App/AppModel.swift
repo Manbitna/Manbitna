@@ -733,6 +733,8 @@ final class AppModel {
     /// Publishes the token and language the networking layer sends.
     private func commit() {
         credentials.update(token: session?.token, language: effectiveLanguage.rawValue)
+        // 032 FR-012: tags follow the open school and role; every sign-out, expiry and switch passes here with no context.
+        TelemetryHub.current.setScope(school: context?.schoolId, role: context?.role)
     }
 
     /// One account check at a time. The work is not cancelled with its caller: half a sign-in is worse

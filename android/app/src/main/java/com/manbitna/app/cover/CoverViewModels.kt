@@ -1,5 +1,7 @@
 package com.manbitna.app.cover
 
+import com.manbitna.app.obs.Obs
+import com.manbitna.app.obs.action
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -70,6 +72,7 @@ class CoverOptionsViewModel(private val api: AttendanceApi) {
     }
 
     suspend fun decide(sessionId: String, request: CoverDecisionRequestDto, selectedCandidate: CandidateDto? = null): Boolean {
+        Obs.telemetry.action("decide")
         conflictDetected = false
         if (request.kind == "assigned" && selectedCandidate != null) {
             if (selectedCandidate.blockedReasons.isNotEmpty()) {

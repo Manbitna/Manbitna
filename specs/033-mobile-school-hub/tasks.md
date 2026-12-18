@@ -12,7 +12,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Set the `032` row in `specs/README.md` to "In progress" when implementation starts, and mark 028 FR-002 and screen M01 as superseded by 032 in `specs/028-mobile-redesign/spec.md`.
+- [ ] T001 Set the `033` row in `specs/README.md` to "In progress" when implementation starts, and mark 028 FR-002 and screen M01 as superseded by 033 in `specs/028-mobile-redesign/spec.md`.
 
 ## Phase 2: Foundation, Android (blocks every story)
 
@@ -94,7 +94,7 @@
 - [ ] T037 Check the demo seed in `tools/seed/src/demo/` has a director, administrator, teacher, finance officer, guardian and student with school opt-ins on for chat and suggestions; add what is missing and bump the template version so `tests/access/tests/demo_template.rs` passes (FR-013).
 - [ ] T038 Run the whole `quickstart.md` on the Android emulator and an iPhone simulator, in Arabic RTL and at 200% text and 320 dp width; check home opens in 2 s on a low-end device; have an Arabic-speaking school user review the new labels; record failures as tasks. SC-003 (10-person usability test) is a pilot activity, not a build task.
 - [ ] T039 Add the negative tests of constitution III in `AT/home/RoleBarTest.kt` and `IT/Navigation/`: teacher without cover grant sees no cover desk, guardian has no School tab, expired role clears expanded state.
-- [ ] T040 Update `specs/README.md` (032 status), `specs/028-mobile-redesign/screens.md` M01 and M06 pointers, and this file's checkboxes.
+- [ ] T040 Update `specs/README.md` (033 status), `specs/028-mobile-redesign/screens.md` M01 and M06 pointers, and this file's checkboxes.
 
 ## Dependencies
 

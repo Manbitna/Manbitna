@@ -180,6 +180,7 @@ final class ComposeModel {
     /// Publishes the previewed audience. The command key is kept, so a lost answer is retried safely.
     func publish() async {
         guard let value = edit, let preview = value.preview, let id = value.id else { return }
+        TelemetryHub.current.action("send")
         var pending = value
         let key = value.publishKey ?? InboxActions.commandKey()
         pending.publishKey = key

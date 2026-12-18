@@ -1,4 +1,4 @@
-# Research · 032 mobile school hub
+# Research · 033 mobile school hub
 
 Read on 2026-12-17 from `android/app/src/main/java/com/manbitna/app/home/` (`SchoolNavigation.kt`, `OfficeNavigation.kt`, `RoleShell.kt`, `MoreScreen.kt`, `OfficeHome.kt`) and `ios/Manbitna/{Navigation,Home}/` (`NavSections.swift`, `RoleShell.swift`, `MoreView.swift`).
 
@@ -8,7 +8,7 @@ Decision: client only. Rooms already carry `unreadCount` and `muted` ([031 opena
 
 ## R2 · What exists today, and what changes
 
-| Today (Android, iOS the same unless noted) | After 032 |
+| Today (Android, iOS the same unless noted) | After 033 |
 |---|---|
 | Office bar: Home, Week, Scan, Messages, **More** (`officeTabs`; `DRAWER_ROLES` = director, administrator, finance_officer) | Same bar, last slot becomes **المدرسة** |
 | `MoreScreen`: people search, a service filter, three task groups (today, community, admin) as flat lists | Six domain sections that expand in place, favourites row, one search |

@@ -15,6 +15,7 @@ use app::inbox::delivery::{self, Work};
 use app::jobs::Uuid;
 use app::jobs::{EventsJobs, EventsMessage, JobError};
 use app::mail::QueueError;
+use app::obs::{ErrorClass, JobOutcome};
 use worker::send::{SendFuture, SendWrapper};
 use worker::{Env, MessageBatch, MessageExt, Queue};
 
@@ -38,6 +39,7 @@ impl EventsJobs for EventsProducer {
     fn send<'a>(&'a self, messages: &'a [EventsMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(SendFuture::new(async move {
             for chunk in messages.chunks(BATCH_MAX) {
+                app::obs::subrequest();
                 self.0
                     .0
                     .send_batch(chunk.to_vec())
@@ -50,6 +52,7 @@ impl EventsJobs for EventsProducer {
     fn send_inbox<'a>(&'a self, work: &'a [Work]) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(SendFuture::new(async move {
             for chunk in work.chunks(BATCH_MAX) {
+                app::obs::subrequest();
                 self.0
                     .0
                     .send_batch(chunk.to_vec())
@@ -82,22 +85,47 @@ pub async fn handle<T>(batch: MessageBatch<T>, env: Env) -> worker::Result<()> {
     let settings = crate::runtime::settings(&env)?;
     let outbound = crate::runtime::inbox_outbound(&env)?;
     let producer = EventsProducer::new(env.queue(BINDING)?);
+    let log = crate::runtime::logger(&env);
     for message in batch.raw_iter() {
+        let started = crate::runtime::now_ms();
+        let attempt = message.attempts();
         let work: Work = match serde_wasm_bindgen::from_value(message.body()) {
             Ok(work) => work,
             Err(_) => {
                 match serde_wasm_bindgen::from_value::<EventsMessage>(message.body()) {
                     // Feature 004's events become inbox notices (005 FR-028).
-                    Ok(events) => match app::inbox::attendance::project(&db, &events, crate::runtime::now_ms()).await {
+                    Ok(events) => match app::inbox::attendance::project(
+                        &db,
+                        &events,
+                        crate::runtime::now_ms(),
+                    )
+                    .await
+                    {
                         Ok(next) if next.is_empty() => message.ack(),
                         Ok(next) if producer.send_inbox(&next).await.is_ok() => message.ack(),
                         _ => {
-                            worker::console_error!("events queue: attendance projection failed");
+                            crate::obs::job(
+                                &log,
+                                "events.attendance_projection",
+                                None,
+                                attempt,
+                                started,
+                                JobOutcome::Retry,
+                                Some(ErrorClass::Database),
+                            );
                             message.retry();
                         }
                     },
                     Err(_) => {
-                        worker::console_error!("events queue: unreadable message");
+                        crate::obs::job(
+                            &log,
+                            "events.unreadable",
+                            None,
+                            attempt,
+                            started,
+                            JobOutcome::GaveUp,
+                            Some(ErrorClass::Unreadable),
+                        );
                         message.ack();
                     }
                 }
@@ -108,7 +136,15 @@ pub async fn handle<T>(batch: MessageBatch<T>, env: Env) -> worker::Result<()> {
             Ok(next) if next.is_empty() => message.ack(),
             Ok(next) if producer.send_inbox(&next).await.is_ok() => message.ack(),
             _ => {
-                worker::console_error!("events queue: inbox job failed");
+                crate::obs::job(
+                    &log,
+                    "events.inbox",
+                    None,
+                    attempt,
+                    started,
+                    JobOutcome::Retry,
+                    Some(ErrorClass::Database),
+                );
                 message.retry();
             }
         }

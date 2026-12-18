@@ -308,6 +308,7 @@ final class RegisterModel {
     /// only when the school accepted it (004 R3).
     func submit(lateReason: String? = nil) async -> Bool {
         guard let reg = register else { return false }
+        TelemetryHub.current.action("register_save")
         let missing = reg.roster.map(\.studentId).filter { marks[$0] == nil }
         if !missing.isEmpty {
             missingStudentIds = missing

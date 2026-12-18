@@ -84,3 +84,20 @@ variable "inbox_apns_private_key" {
   sensitive   = true
   default     = ""
 }
+
+variable "sentry_token" {
+  description = "Sentry API token for the provider (feature 032), from the CI secret TOFU_SENTRY_TOKEN. An internal-integration token with project, team and alert write scopes is enough unless sentry_create_ci_token is true."
+  type        = string
+  sensitive   = true
+}
+
+variable "sentry_organization" {
+  type    = string
+  default = "dogganidhal"
+}
+
+variable "sentry_create_ci_token" {
+  description = "Create the organisation token SENTRY_AUTH_TOKEN. Needs an OAuth provider token with org:tokens (infra/README.md, Sentry)."
+  type        = bool
+  default     = false
+}

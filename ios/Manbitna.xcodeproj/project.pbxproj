@@ -19,6 +19,7 @@
 		B1000000000000000000010A /* Suggestions030 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020A /* Suggestions030 */; };
 		B1000000000000000000010B /* Conversations031 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020B /* Conversations031 */; };
 		B10000000000000000000107 /* Home012 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000207 /* Home012 */; };
+		B10000000000000000000110 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000210 /* Sentry */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -97,6 +98,7 @@
 				B1000000000000000000010A /* Suggestions030 in Frameworks */,
 				B1000000000000000000010B /* Conversations031 in Frameworks */,
 				B10000000000000000000107 /* Home012 in Frameworks */,
+				B10000000000000000000110 /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -181,6 +183,7 @@
 				B1000000000000000000020A /* Suggestions030 */,
 				B1000000000000000000020B /* Conversations031 */,
 				B10000000000000000000207 /* Home012 */,
+				B10000000000000000000210 /* Sentry */,
 			);
 			productName = Manbitna;
 			productReference = A10000000000000000000201 /* Manbitna.app */;
@@ -268,6 +271,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				B10000000000000000000300 /* XCLocalSwiftPackageReference "ManbitnaAPI" */,
+				B10000000000000000000301 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000004 /* Products */;
@@ -557,6 +561,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B10000000000000000000301 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.37.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		B10000000000000000000200 /* Workspace001 */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -605,6 +620,11 @@
 		B1000000000000000000020B /* Conversations031 */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Conversations031;
+		};
+		B10000000000000000000210 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B10000000000000000000301 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

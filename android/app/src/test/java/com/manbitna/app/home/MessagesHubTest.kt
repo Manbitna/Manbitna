@@ -6,7 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 032 FR-015 to FR-018: one Messages tab, segments by role and opt-in, one unread total. */
+/** 033 FR-015 to FR-018: one Messages tab, segments by role and opt-in, one unread total. */
 class MessagesHubTest {
     private fun room(unread: Int, muted: Boolean = false) = ConversationSummary(
         "r$unread", "group", null, "n", "p", "open", "m", 3, unread, muted, true, false, false, false,
