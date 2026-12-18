@@ -72,7 +72,9 @@ pupil opens the card, and that no other role or school context can open it.
   submission. A daily register uses its anchor and can accept scans until its daily cutoff if that
   is later than the anchor session's end. Cancelled or withdrawn sessions cannot accept scans. Amended 2026-12-16 (028 FR-012): a scan made
   inside an explicitly selected register is also accepted after that window while the operator may
-  still mark the register by hand. Entrance scans keep the window.
+  still mark the register by hand. Amended 2026-12-18: every scan, entrance or in a selected register,
+  is also accepted for 24 hours after that window closes, until submission. After the 24 hours a
+  selected-register scan keeps the hand-marking rule above; an entrance scan is refused.
 - **FR-008** Authorized scan attempts retain the actor, target register or session, time and outcome
   under the existing retention policy. Unknown cards are logged without attributing them to a pupil.
 - **FR-009** The operator receives localized feedback on each result. A refused card reveals no

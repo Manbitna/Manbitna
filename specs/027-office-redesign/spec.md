@@ -96,7 +96,7 @@ Office staff find a pupil, check membership on a date, review the group week, co
 
 #### Matching and results
 
-- **FR-019** At the entrance, resolve the reusable card in the current school. Find effective roster memberships and scheduled occurrences using the school's clock, including one-off changes, substitutions and additional lessons. Apply the existing 020 scan window, including configured lead time, daily anchor and cutoff. Exclude cancelled, withdrawn, submitted and inaccessible registers. Deduplicate by actual register identity. Within a session consider only its own register.
+- **FR-019** At the entrance, resolve the reusable card in the current school. Find effective roster memberships and scheduled occurrences using the school's clock, including one-off changes, substitutions and additional lessons. Apply the existing 020 scan window, including configured lead time, daily anchor and cutoff, plus the 24 hours after it closes (020 FR-007, amended 2026-12-18). Exclude cancelled, withdrawn, submitted and inaccessible registers. Deduplicate by actual register identity. Within a session consider only its own register.
 - **FR-020** Apply the following decision table. Include already-marked eligible registers when resolving ambiguity so a repeat never silently marks a second class. Revalidate the chosen target before writing. If the set changes while choosing, refresh choices or explain closure. Never redirect a stale choice to another register.
 
 | Condition | Operator experience | Effect |

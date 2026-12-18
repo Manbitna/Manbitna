@@ -15,6 +15,7 @@ Download and open the HTML locally. The screen contract defines layout, labels, 
 ### Session 2026-12-16
 
 - **How long after a class ends can its cards be scanned?** As long as the operator may still mark that register by hand: a teacher of record or effective cover until the correction window of 004 closes, directors and administrators until the register is submitted.
+- **Is there a fixed time limit for late scans?** (amended 2026-12-18) Every scan is accepted for 24 hours after the scan window closes, whoever the operator is. Past 24 hours, only a selected-register scan by an operator who may still mark by hand is accepted. The 30-minute alert limit below is unchanged.
 - **Do guardians get the arrival alert for a late scan?** Yes if it is only slightly late. An alert is sent for a scan accepted up to 30 minutes after scanning would normally close (class end, or the daily cutoff). Later scans record the mark with no alert.
 - **Does late scanning apply to the web office?** Yes. One server rule for web, Android and iPhone.
 - **Are 027's postponed phone scanner tasks part of this feature?** Yes, the entrance scanner, capability gating and parity (027 T038–T042) are delivered here.
