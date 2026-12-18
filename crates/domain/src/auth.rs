@@ -10,7 +10,6 @@
 
 use chrono::{DateTime, Duration, Utc};
 
-use crate::roles::Permission;
 
 // ---------------------------------------------------------------------------------------------
 // Invitations
@@ -143,35 +142,15 @@ pub fn attempts_left(attempts: u8) -> u8 {
 pub const SESSION_LIFETIME_DAYS: i64 = 30;
 /// The default idle timeout equals the lifetime.
 pub const SESSION_IDLE_TIMEOUT_DAYS: i64 = 30;
-/// Once a membership holding `tuition` or `salary_visibility` is used, the session ends after this
-/// many idle hours (FR-009), and keeps that shorter timeout for the rest of its life.
-pub const SENSITIVE_IDLE_TIMEOUT_HOURS: i64 = 12;
 /// `last_seen_at` (and so the extension of the lifetime) is refreshed at most this often.
 pub const LAST_SEEN_REFRESH_MINUTES: i64 = 5;
 
 /// `Max-Age` of the web session cookie, in seconds.
 pub const SESSION_COOKIE_MAX_AGE_SECONDS: u64 = (SESSION_LIFETIME_DAYS as u64) * 24 * 60 * 60;
 
-/// Whether a membership with these grants is "sensitive": it can see tuition or salaries.
-pub fn is_sensitive(grants: &[Permission]) -> bool {
-    grants
-        .iter()
-        .any(|g| matches!(g, Permission::Tuition | Permission::SalaryVisibility))
-}
-
 /// `expires_at` of a session last used (or started) at `at`.
 pub fn session_expires_at(at: DateTime<Utc>) -> DateTime<Utc> {
     at + Duration::days(SESSION_LIFETIME_DAYS)
-}
-
-/// The idle timeout after a request that used a membership: the shorter one once the membership is
-/// sensitive, never raised again.
-pub fn idle_timeout_after_use(current: Duration, used_membership_is_sensitive: bool) -> Duration {
-    if used_membership_is_sensitive {
-        current.min(Duration::hours(SENSITIVE_IDLE_TIMEOUT_HOURS))
-    } else {
-        current
-    }
 }
 
 /// A stored session.
@@ -196,16 +175,15 @@ pub enum SessionCheck {
     Idle,
 }
 
-/// The decision of `app.begin_request` for a session and the membership it asks for
-/// (`used_membership_is_sensitive`).
-pub fn check_session(session: &SessionState, used_membership_is_sensitive: bool, now: DateTime<Utc>) -> SessionCheck {
+/// The decision of `app.begin_request` for a session.
+pub fn check_session(session: &SessionState, now: DateTime<Utc>) -> SessionCheck {
     if session.revoked {
         return SessionCheck::Revoked;
     }
     if session.expires_at <= now {
         return SessionCheck::Expired;
     }
-    let idle_timeout = idle_timeout_after_use(session.idle_timeout, used_membership_is_sensitive);
+    let idle_timeout = session.idle_timeout;
     if session.last_seen_at + idle_timeout < now {
         return SessionCheck::Idle;
     }
@@ -299,36 +277,18 @@ mod tests {
     fn a_session_unused_for_thirty_days_is_refused() {
         let s = session(0, Duration::days(SESSION_IDLE_TIMEOUT_DAYS));
         let day = |d: i64| t(24 * d);
-        assert!(matches!(check_session(&s, false, day(29)), SessionCheck::Valid { refresh: true, .. }));
-        assert_eq!(check_session(&s, false, day(31)), SessionCheck::Expired);
+        assert!(matches!(check_session(&s, day(29)), SessionCheck::Valid { refresh: true, .. }));
+        assert_eq!(check_session(&s, day(31)), SessionCheck::Expired);
         // Idle past the timeout while the absolute lifetime was extended by a later use.
         let extended = SessionState {
             expires_at: day(60),
             ..s
         };
-        assert_eq!(check_session(&extended, false, day(31)), SessionCheck::Idle);
+        assert_eq!(check_session(&extended, day(31)), SessionCheck::Idle);
         assert_eq!(
-            check_session(&SessionState { revoked: true, ..s }, false, day(1)),
+            check_session(&SessionState { revoked: true, ..s }, day(1)),
             SessionCheck::Revoked
         );
-    }
-
-    #[test]
-    fn a_sensitive_membership_times_out_after_twelve_hours_and_stays_short() {
-        let s = session(0, Duration::days(30));
-        assert!(matches!(check_session(&s, true, t(11)), SessionCheck::Valid { .. }));
-        assert_eq!(check_session(&s, true, t(13)), SessionCheck::Idle);
-        // An ordinary membership of the same session is still fine at 13 hours.
-        assert!(matches!(check_session(&s, false, t(13)), SessionCheck::Valid { .. }));
-        // Once lowered, the timeout is stored and never raised by an ordinary membership.
-        match check_session(&s, true, t(1)) {
-            SessionCheck::Valid { idle_timeout, .. } => {
-                assert_eq!(idle_timeout, Duration::hours(12));
-                let lowered = SessionState { idle_timeout, ..s };
-                assert_eq!(check_session(&lowered, false, t(13)), SessionCheck::Idle);
-            }
-            other => panic!("{other:?}"),
-        }
     }
 
     #[test]
@@ -336,19 +296,11 @@ mod tests {
         let s = session(0, Duration::days(30));
         let at = |minutes: i64| t(0) + Duration::minutes(minutes);
         for (minutes, refresh) in [(1, false), (5, false), (6, true), (60, true)] {
-            match check_session(&s, false, at(minutes)) {
+            match check_session(&s, at(minutes)) {
                 SessionCheck::Valid { refresh: r, .. } => assert_eq!(r, refresh, "{minutes} minutes"),
                 other => panic!("{other:?}"),
             }
         }
-    }
-
-    #[test]
-    fn tuition_and_salary_make_a_membership_sensitive() {
-        assert!(is_sensitive(&[Permission::Tuition]));
-        assert!(is_sensitive(&[Permission::ManageRoles, Permission::SalaryVisibility]));
-        assert!(!is_sensitive(&[Permission::ManageRoles, Permission::ContactVisibility]));
-        assert!(!is_sensitive(&[]));
     }
 
     #[test]
