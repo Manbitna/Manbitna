@@ -110,6 +110,10 @@ A production 503 on `POST /api/v1/m/{membershipId}/conversations/preview` could 
 - **FR-027** Every 5xx response MUST be matched by at least one `error` or `db_wait` entry with the same request ID that names its class, and the evidence of FR-025 when the database was involved.
 - **FR-028** `infra/README.md` MUST say how to find one request from its Cloudflare ray ID or `X-Request-ID` with the `cf observability` command, and what each fault name and SQLSTATE class means.
 
+### Temporary exception: database error text (added 2026-12-18)
+
+- **FR-033** Until the unexplained `conversations/preview` 503s are understood, `db_wait` and the 5xx summary MAY carry `pgerr`: every field of the database's error response (`M`, `D`, `H`, `W`, …) as `code=value` pairs, cut to 1 KiB. This overrides FR-006 for database error text only, because the message and its detail can quote data. It MUST be removed, with its test, once the cause is found, or narrowed to the primary message.
+
 ### Business steps inside a request (added 2026-12-18)
 
 The summary says how a request ended, not what it did. These entries say what it did, without storing any of the data it touched. They are `debug` entries: off at the default level, on per environment with `log_level = "debug"` and no code change (FR-007). The summary stays the one `info` line per request (FR-001).
