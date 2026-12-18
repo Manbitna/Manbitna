@@ -271,8 +271,8 @@ pub async fn create_post(
     ]);
     let new_id = req
         .tx
-        .query_one("SELECT app.uuid_v7()", &[])
-        .await?
+        .query_typed("SELECT app.uuid_v7()", &[])
+        .await?[0]
         .get::<_, Uuid>(0);
     let receipt = reserve_receipt(
         req,
@@ -385,12 +385,12 @@ pub async fn create_post(
 
     let author_name: String = req
         .tx
-        .query_one(
+        .query_typed(
             "SELECT coalesce(name_ar, name_latin, '') FROM persons
              WHERE school_id = app.current_school_id() AND id = app.current_person_id()",
             &[],
         )
-        .await?
+        .await?[0]
         .get(0);
     let trimmed = input.text.trim();
     let body_norm = arabic::normalise(trimmed);

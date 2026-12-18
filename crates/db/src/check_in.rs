@@ -693,14 +693,14 @@ pub async fn session_scan(req: &Request<'_>, session_id: Uuid, now: DateTime<Utc
 pub async fn session_progress(req: &Request<'_>, session_id: Uuid) -> crate::Result<(i64, i64)> {
     let row = req
         .tx
-        .query_one(
+        .query_typed(
             "SELECT (SELECT count(DISTINCT m.student_id) FROM attendance_marks m JOIN registers r ON r.id = m.register_id \
                       WHERE r.session_id = s.id AND m.mark IS NOT NULL), \
                     (SELECT count(*) FROM group_enrolments ge WHERE ge.group_id = s.group_id AND ge.starts_on <= s.session_date \
                         AND (ge.ends_on IS NULL OR s.session_date < ge.ends_on)) \
                FROM sessions s WHERE s.id = $1",
-            &[&session_id],
+            &[(&session_id, Type::UUID)],
         )
         .await?;
-    Ok((row.get(0), row.get(1)))
+    Ok((row[0].get(0), row[0].get(1)))
 }

@@ -76,7 +76,7 @@ pub async fn create_report(
     }
 
     let payload = json!([input.post_id, input.reason.trim()]);
-    let new_id: Uuid = req.tx.query_one("SELECT app.uuid_v7()", &[]).await?.get(0);
+    let new_id: Uuid = req.tx.query_typed("SELECT app.uuid_v7()", &[]).await?[0].get(0);
     let receipt = reserve_receipt(
         req,
         input.client_id,
@@ -106,13 +106,14 @@ pub async fn create_report(
 
     let row = req
         .tx
-        .query_one(
+        .query_typed(
             "SELECT id, conversation_id, post_id, reason, status, created_at
              FROM conversation_reports
              WHERE school_id = app.current_school_id() AND id = $1",
-            &[&receipt.id],
+            &[(&receipt.id, Type::UUID)],
         )
         .await?;
+    let row = &row[0];
     Ok(Report {
         id: row.get(0),
         conversation_id: row.get(1),
@@ -181,7 +182,7 @@ pub async fn perform_action(
         input.correction_text.as_deref().map(str::trim),
         input.reason.trim()
     ]);
-    let new_id: Uuid = req.tx.query_one("SELECT app.uuid_v7()", &[]).await?.get(0);
+    let new_id: Uuid = req.tx.query_typed("SELECT app.uuid_v7()", &[]).await?[0].get(0);
     let receipt = reserve_receipt(
         req,
         input.client_id,
@@ -442,12 +443,12 @@ pub async fn perform_action(
 
             let author_name: String = req
                 .tx
-                .query_one(
+                .query_typed(
                     "SELECT coalesce(name_ar, name_latin, '') FROM persons
                      WHERE school_id = app.current_school_id() AND id = app.current_person_id()",
                     &[],
                 )
-                .await?
+                .await?[0]
                 .get(0);
             let body_norm = arabic::normalise(text);
             req.tx
