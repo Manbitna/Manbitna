@@ -1,0 +1,91 @@
+# Feature 034: build the upload-signed Android App Bundle for Google Play, by hand only.
+# The bundle is kept as a run artifact; uploading it to Play stays a manual step (FR-005).
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: Version name shown on Google Play (for example 0.2.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    name: Signed release bundle
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    env:
+      VERSION_NAME: ${{ inputs.version_name }}
+    steps:
+      - name: Check inputs and upload secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if ! [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][A-Za-z0-9]+)*$ ]]; then
+            echo "::error::version_name must look like 1.2.3"; exit 1
+          fi
+          missing=()
+          [ -n "$KEYSTORE_B64" ] || missing+=(ANDROID_UPLOAD_KEYSTORE_B64)
+          [ -n "$STORE_PASSWORD" ] || missing+=(ANDROID_UPLOAD_STORE_PASSWORD)
+          [ -n "$KEY_ALIAS" ] || missing+=(ANDROID_UPLOAD_KEY_ALIAS)
+          [ -n "$KEY_PASSWORD" ] || missing+=(ANDROID_UPLOAD_KEY_PASSWORD)
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing production secrets: ${missing[*]}"; exit 1
+          fi
+          # Offset leaves room for bundles uploaded by hand before this job (research R3).
+          echo "VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Write the upload keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+      - name: Build the bundle
+        working-directory: android
+        env:
+          MANBITNA_UPLOAD_STORE_FILE: ${{ runner.temp }}/upload.jks
+          MANBITNA_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          MANBITNA_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          MANBITNA_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_manbitnaSentryDsn: ${{ secrets.SENTRY_DSN_ANDROID }}
+          ORG_GRADLE_PROJECT_manbitnaFirebaseAppId: ${{ vars.ANDROID_FIREBASE_APP_ID }}
+          ORG_GRADLE_PROJECT_manbitnaFirebaseApiKey: ${{ vars.ANDROID_FIREBASE_API_KEY }}
+          ORG_GRADLE_PROJECT_manbitnaFirebaseProjectId: ${{ vars.ANDROID_FIREBASE_PROJECT_ID }}
+          ORG_GRADLE_PROJECT_manbitnaFirebaseSenderId: ${{ vars.ANDROID_FIREBASE_SENDER_ID }}
+          # Uploads the R8 mapping to Sentry when the token exists (032 FR-020).
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: ./gradlew :app:bundleRelease "-PmanbitnaVersionCode=$VERSION_CODE" "-PmanbitnaVersionName=$VERSION_NAME"
+      - name: Check the bundle is upload-signed
+        run: |
+          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab | grep -q "jar verified" \
+            || { echo "::error::The bundle is not signed"; exit 1; }
+          mv android/app/build/outputs/bundle/release/app-release.aab "manbitna-$VERSION_NAME-$VERSION_CODE.aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manbitna-${{ inputs.version_name }}-${{ env.VERSION_CODE }}
+          path: manbitna-*.aab
+          retention-days: 30
+          if-no-files-found: error
+      - name: Remove the upload keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"

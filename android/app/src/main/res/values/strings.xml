@@ -3499,4 +3499,10 @@
     <string name="audit_action_conversation_room_created">Created conversation group</string>
     <string name="audit_action_conversation_moderated">Moderated conversation</string>
     <string name="audit_action_conversation_corrected">Corrected conversation post</string>
+    <string name="store_shot_guardian_home">Follow your children’s attendance every day</string>
+    <string name="store_shot_register">Take the register with one tap per student</string>
+    <string name="store_shot_scan">Scan a student’s card to record them present</string>
+    <string name="store_shot_school">Your whole school in your pocket</string>
+    <string name="store_shot_office_home">Everything that needs you today, on one page</string>
+    <string name="store_shot_tuition">Clear tuition accounts for every family</string>
 </resources>

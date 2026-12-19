@@ -3499,4 +3499,10 @@
     <string name="audit_action_conversation_room_created">Création d’un groupe de conversation</string>
     <string name="audit_action_conversation_moderated">Modération d’une conversation</string>
     <string name="audit_action_conversation_corrected">Correction d’une publication</string>
+    <string name="store_shot_guardian_home">Suivez la présence de vos enfants au quotidien</string>
+    <string name="store_shot_register">Faites l’appel en un geste par élève</string>
+    <string name="store_shot_scan">Scannez la carte de l’élève, sa présence est enregistrée</string>
+    <string name="store_shot_school">Toute l’école dans votre poche</string>
+    <string name="store_shot_office_home">Tout ce qui vous attend aujourd’hui, sur une page</string>
+    <string name="store_shot_tuition">Les frais de chaque famille, clairs et à jour</string>
 </resources>

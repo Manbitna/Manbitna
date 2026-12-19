@@ -3911,3 +3911,12 @@ audit-action-conversation-room-created = Création d’un groupe de conversation
 audit-action-conversation-moderated = Modération d’une conversation
 audit-action-conversation-corrected = Correction d’une publication
 
+
+## 034 Google Play store screenshots (captions above each screen)
+
+store-shot-guardian-home = Suivez la présence de vos enfants au quotidien
+store-shot-register = Faites l’appel en un geste par élève
+store-shot-scan = Scannez la carte de l’élève, sa présence est enregistrée
+store-shot-school = Toute l’école dans votre poche
+store-shot-office-home = Tout ce qui vous attend aujourd’hui, sur une page
+store-shot-tuition = Les frais de chaque famille, clairs et à jour
