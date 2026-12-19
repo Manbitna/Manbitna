@@ -40,6 +40,7 @@ pub mod students;
 pub mod subject_week;
 pub mod suggestions;
 pub mod teacher;
+pub mod privacy;
 pub mod well_known;
 
 /// The routes of every page of feature 001.
@@ -56,6 +57,7 @@ pub fn routes() -> Router<Config> {
         .merge(logos::routes())
         .merge(crate::profile_photos::web_routes())
         .merge(install::routes())
+        .merge(privacy::routes())
         .merge(well_known::routes())
         .merge(home::routes())
         .merge(search::routes())

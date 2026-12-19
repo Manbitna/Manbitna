@@ -129,7 +129,7 @@ import com.manbitna.app.home.favouriteEntries
 import com.manbitna.app.home.SchoolHubScreen
 import com.manbitna.app.home.MessagesSegmentRow
 import com.manbitna.app.home.rememberMessagesSummary
-import com.manbitna.app.home.barOwner
+import com.manbitna.app.home.selectedTab
 import com.manbitna.app.home.messagesRoot
 import com.manbitna.app.home.officeTabs
 import com.manbitna.app.ui.components.MbBottomBar
@@ -185,8 +185,10 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // AppCompat has an Activity delegate now, so it can read and persist the choice on API 33+.
-        if (AppCompatDelegate.getApplicationLocales().isEmpty) {
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar"))
+        // Plain "ar" (saved by older versions) would show Arabic-Indic digits before any school says otherwise.
+        val saved = AppCompatDelegate.getApplicationLocales()
+        if (saved.isEmpty || saved.toLanguageTags() == "ar") {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(appLocaleTag("ar", null)))
         }
         enableEdgeToEdge()
         openLink(intent)
@@ -341,9 +343,10 @@ private fun ManbitnaAppRoot(
     else AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar"
     val configuredLanguage = LocalConfiguration.current.locales[0]?.language
     val changingLanguage = configuredLanguage != language
-    LaunchedEffect(context != null, state.loading, language) {
-        if (context != null && !state.loading && AppCompatDelegate.getApplicationLocales()[0]?.language != language) {
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
+    val localeTag = appLocaleTag(language, context?.settings?.digitSystem)
+    LaunchedEffect(context != null, state.loading, localeTag) {
+        if (context != null && !state.loading && AppCompatDelegate.getApplicationLocales().toLanguageTags() != localeTag) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(localeTag))
         }
     }
 
@@ -587,7 +590,8 @@ private fun SignedInSchool(
     val twoPane = hasDrawer && LocalConfiguration.current.screenWidthDp >= TWO_PANE_DP
     // Phones have the bottom bar and المزيد (028 M01); a wide screen keeps the menu beside the page (022 FR-014).
     val hasBar = hasDrawer && !twoPane
-    val shell = MbShell(identity = identity, rootBack = back.takeIf { navigation.current.root })
+    // Sub-pages carry no school · role line: the home's green band names the school once (the drawer still does).
+    val shell = MbShell(rootBack = back.takeIf { navigation.current.root })
     // The directories print from the web page, in the system browser (018 plan, 022 FR-009).
     val androidContext = LocalContext.current
     val printLabel = stringResource(R.string.directory_print_action)
@@ -647,6 +651,7 @@ private fun SignedInSchool(
                         state.effectiveLanguage, context.settings.digitSystem == "arab", selectedChildId,
                         onSelectChild = onSelectChild, open = open, back = back,
                         onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 },
+                        replace = replace,
                     )
                     hasDrawer && route.page == SchoolPage.Home -> OfficeHomeScreen(
                         office = clients.office,
@@ -682,6 +687,9 @@ private fun SignedInSchool(
                             }
                         }
                     }
+                    route.page == SchoolPage.StudentProgress -> com.manbitna.app.students.progress.StudentProgressScreen(
+                        clients.progress, route.requiredId, back, detailInsets,
+                    )
                     route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets)
                     route.page in schedulingPages -> SchedulingDestination(
                         clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
@@ -767,6 +775,8 @@ private fun SignedInSchool(
                                     role = context.role,
                                     onOpenConversation = { id -> open(SchoolRoute(SchoolPage.ConversationDetail, id = id)) },
                                     modifier = Modifier.weight(1f),
+                                    onNewNotice = { open(SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.COMPOSE_ID)) }
+                                        .takeIf { context.role in setOf("director", "administrator", "teacher") },
                                 )
                             }
                             SchoolPage.Statement -> StatementScreen(clients.tuition, context.settings.currency, modifier)
@@ -904,10 +914,13 @@ private fun SignedInSchool(
                 val tabs = officeTabs(access)
                 MbBottomBar(
                     items = tabs.map {
-                        MbNavItem(it.page.name, stringResource(it.label), it.icon, badgeCount = messages.total.takeIf { _ -> it.page == messagesRoot(access) })
+                        MbNavItem(
+                            it.page.name, stringResource(it.label), it.icon, badgeCount = messages.total.takeIf { _ -> it.page == messagesRoot(access) },
+                            emphasized = it.page == SchoolPage.Scan,
+                        )
                     },
-                    // A tab is current on its own root page only, not on the pages pushed above it; the Messages segments are one tab.
-                    selectedId = barOwner(route.page, access).name.takeIf { navigation.current.root || route.page == SchoolPage.Home }.orEmpty(),
+                    // The tab that owns the stack stays marked on the pages pushed above it (033 FR-001).
+                    selectedId = selectedTab(navigation.entries.map { it.route.page }, tabs.map { it.page }, access).name,
                     onSelect = { navigator.top(SchoolRoute(SchoolPage.valueOf(it))) },
                 )
             }
@@ -959,3 +972,11 @@ private val AdminDestination.page: SchoolPage
         AdminDestination.Audit -> SchoolPage.Audit
         AdminDestination.Support -> SchoolPage.Support
     }
+
+/**
+ * The app locale for [language]. Arabic formats numbers with Arabic-Indic digits (١٠) unless told otherwise, so
+ * Arabic asks for Western digits (`-u-nu-latn`) everywhere, sign-in included, unless the school chose Arabic-Indic
+ * digits (`digitSystem == "arab"`). Resources still resolve from `values-ar`.
+ */
+internal fun appLocaleTag(language: String, digitSystem: String?): String =
+    if (language == "ar" && digitSystem != "arab") "ar-u-nu-latn" else language

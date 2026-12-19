@@ -63,12 +63,12 @@ final class AccessNegativeTests: ManbitnaUITestCase {
         XCTAssertFalse(app.otherElements["family.children"].exists, "one child: no child switcher")
         assertNobodyElse()
         tap(tab("nav-attendance"), "the Attendance tab")
-        let child = app.staticTexts["family.attendance.child"]
+        let child = app.otherElements["family.attendance.child"]
         XCTAssertTrue(child.waitForExistence(timeout: 30), "the attendance page names its child")
         waitForLabel(child, AccessFixtures.nameAmine)
         assertNobodyElse()
         tap(tab("nav-week"), "the Week tab")
-        let weekChild = app.staticTexts["family.week.child"]
+        let weekChild = app.staticTexts["family.subject"]
         XCTAssertTrue(weekChild.waitForExistence(timeout: 30))
         waitForLabel(weekChild, AccessFixtures.nameAmine)
         assertNobodyElse()

@@ -75,10 +75,6 @@ struct SuggestionsView: View {
     private var compose: some View {
         @Bindable var draft = model.draft
         let count = SuggestionText.count(draft.text)
-        let sender = [
-            app.context?.school.name,
-            app.context.map { roleAndPerson(role: $0.role, person: app.personName, formOfAddress: app.formOfAddress, l10n) },
-        ].compactMap { $0 }.joined(separator: " · ")
         let left = SuggestionText.max - count
         let tooLong = count > SuggestionText.max ? l10n.t("suggestions-error-text") : nil
         return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
@@ -87,7 +83,6 @@ struct SuggestionsView: View {
                 .mbText(theme.type.title).foregroundStyle(theme.colors.fg)
                 .accessibilityAddTraits(.isHeader)
             Group {
-                Text(verbatim: sender)
                 Text(verbatim: l10n.t("suggestions-privacy"))
                 Text(verbatim: l10n.t("suggestions-warning"))
             }

@@ -98,6 +98,8 @@ struct StaffDirectoryView: View {
                     )
                 }
             }
+            // Without .contain the label would replace every row's own label.
+            .accessibilityElement(children: .contain)
             .accessibilityLabel(l10n.t("staff-list-label"))
         }
     }

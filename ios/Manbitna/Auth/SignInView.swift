@@ -13,10 +13,13 @@ struct SignInView: View {
 
     var body: some View {
         let colors = theme.colors
+        // Short content sits in the middle of the screen; long content scrolls from the top (017 FR-003).
+        GeometryReader { geo in
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 MbMark(kind: l10n.language == .ar ? .lockupAr : .lockupLat, size: 40)
-                    .padding(.bottom, Tokens.Space.s2)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, Tokens.Space.s4)
                 switch model.step {
                 case .email: emailStep
                 case .code: codeStep
@@ -32,9 +35,10 @@ struct SignInView: View {
             }
             .padding(Tokens.Space.s6)
             .frame(maxWidth: 520, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: geo.size.height)
         }
         .scrollDismissesKeyboard(.interactively)
+        }
         .background(colors.bg)
         .onDisappear { model.stop() }
     }
@@ -51,7 +55,7 @@ struct SignInView: View {
         MbTextField(
             label: l10n.t("sign-in-email-label"),
             text: Binding(get: { model.email }, set: { model.setEmail($0) }),
-            kind: .ltr, error: model.fieldError("email")
+            kind: .ltr, error: model.fieldError("email"), labelCentered: true
         )
         .textContentType(.emailAddress)
         .submitLabel(.go)
@@ -60,6 +64,7 @@ struct SignInView: View {
             l10n.t("sign-in-submit"), size: .wide, loading: model.loading, enabled: model.canRequestCode
         ) { Task { await model.requestCode() } }
         paragraph(l10n.t("sign-in-no-account-hint"))
+        PrivacyPolicyLink()
     }
 
     @ViewBuilder private var codeStep: some View {
@@ -75,6 +80,9 @@ struct SignInView: View {
             error: model.fieldError("code") ?? attemptsText, locked: model.loading,
             onComplete: { Task { await model.verifyCode() } }
         )
+        // Six 42 pt boxes and five gaps: the row's own width, so the boxes sit centred like the rest.
+        .frame(width: 6 * 42 + 5 * Tokens.Space.s2)
+        .frame(maxWidth: .infinity)
         MbButton(
             l10n.t("sign-in-code-submit"), size: .wide, loading: model.loading, enabled: model.canVerify
         ) { Task { await model.verifyCode() } }
@@ -87,6 +95,7 @@ struct SignInView: View {
                 .accessibilityElement(children: .combine)
         }
         MbLink(l10n.t("sign-in-change-email")) { model.backToEmail() }
+            .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var invitationStep: some View {
@@ -104,6 +113,7 @@ struct SignInView: View {
                 l10n.t("invitation-accept"), size: .wide, loading: model.loading, enabled: !model.loading
             ) { Task { await model.acceptInvitation() } }
             MbLink(l10n.t("action-cancel")) { model.backToEmail() }
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -123,10 +133,26 @@ struct SignInView: View {
 
     private func heading(_ text: String) -> some View {
         Text(verbatim: text).mbText(theme.type.title).foregroundStyle(theme.colors.fg)
+            .multilineTextAlignment(.center).frame(maxWidth: .infinity)
             .accessibilityAddTraits(.isHeader)
     }
 
     private func paragraph(_ text: String) -> some View {
         Text(verbatim: text).mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
+            .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+    }
+}
+
+/// 035 FR-009: the public privacy policy in the app's language, opened in the phone's browser.
+struct PrivacyPolicyLink: View {
+    @Environment(\.l10n) private var l10n
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        MbButton(l10n.t("privacy-link"), variant: .quiet) {
+            guard var parts = API.webURL(path: "/privacy").flatMap({ URLComponents(url: $0, resolvingAgainstBaseURL: false) }) else { return }
+            parts.queryItems = [URLQueryItem(name: "lang", value: l10n.language.rawValue)]
+            if let url = parts.url { openURL(url) }
+        }
     }
 }

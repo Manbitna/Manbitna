@@ -52,6 +52,13 @@ internal fun messageSegments(access: SchoolAccess, summary: MessagesSummary = Me
 internal fun barOwner(page: SchoolPage, access: SchoolAccess): SchoolPage =
     if (page == SchoolPage.Inbox || page == SchoolPage.Conversations || page == SchoolPage.Suggestions) messagesRoot(access) else page
 
+/**
+ * The tab to mark for a stack: the nearest page, from the top, that a tab owns, so a chat opened from
+ * Messages keeps Messages marked (033 FR-001). The stack starts at Home, hence the fallback.
+ */
+internal fun selectedTab(stack: List<SchoolPage>, tabs: List<SchoolPage>, access: SchoolAccess): SchoolPage =
+    stack.asReversed().asSequence().map { barOwner(it, access) }.firstOrNull { it in tabs } ?: SchoolPage.Home
+
 /** Reads the unread counts for the bar and the segment row; refreshed whenever the page changes. */
 @Composable
 internal fun rememberMessagesSummary(

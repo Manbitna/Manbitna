@@ -1,5 +1,6 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,6 +59,8 @@ data class MbWeekTableDay(
     val label: String,
     /** The date in a dated week, in the school's digits; null for a recurring week. */
     val dateLabel: String? = null,
+    /** The day of the month alone, for the one-row switcher; the full date stays in the spoken label. */
+    val dayNumber: String? = null,
     val isToday: Boolean = false,
     /** A weekly rest day, shaded with its reason. Lessons on it (a weekend programme) still show. */
     val restDay: Boolean = false,
@@ -134,7 +137,6 @@ fun MbWeekTable(
                             hours = hours,
                             hourHeight = hourHeight,
                             shaded = day.restDay,
-                            today = day.isToday,
                             selection = selection,
                             onSelect = select,
                             modifier = Modifier.weight(1f),
@@ -176,7 +178,8 @@ private fun DaySwitcher(days: List<MbWeekTableDay>, counts: Map<Int, Int>, selec
     val today = stringResource(R.string.wg_today)
     val rest = stringResource(R.string.wg_rest_day)
     val none = stringResource(R.string.wg_day_empty)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // One row of equal cells: the weekday, and under it the day of the month (no month: the week is one page).
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         days.forEachIndexed { index, day ->
             val on = index == selectedIndex
             val lessonsToday = counts[index] ?: 0
@@ -188,7 +191,8 @@ private fun DaySwitcher(days: List<MbWeekTableDay>, counts: Map<Int, Int>, selec
             ).joinToString("، ")
             Column(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = TARGET, minHeight = TARGET)
+                    .weight(1f)
+                    .defaultMinSize(minHeight = TARGET)
                     .clip(shape)
                     .background(
                         when {
@@ -203,16 +207,17 @@ private fun DaySwitcher(days: List<MbWeekTableDay>, counts: Map<Int, Int>, selec
                         selected = on
                         contentDescription = spoken
                     }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 2.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 BasicText(
                     day.label,
-                    style = type.small.copy(color = if (on) colors.onMain else if (day.restDay) colors.fg2 else colors.fg, fontWeight = FontWeight(600)),
+                    style = type.caption.copy(color = if (on) colors.onMain else if (day.restDay) colors.fg2 else colors.fg, fontWeight = FontWeight(600)),
                     maxLines = 1,
+                    softWrap = false,
                 )
-                day.dateLabel?.let {
-                    BasicText(it, style = type.caption.copy(color = if (on) colors.onMain else colors.fg2), maxLines = 1)
+                (day.dayNumber ?: day.dateLabel)?.let {
+                    BasicText(it, style = type.bodyStrong.copy(color = if (on) colors.onMain else colors.fg2), maxLines = 1)
                 }
             }
         }
@@ -315,7 +320,6 @@ private fun WideTable(
                     hours = hours,
                     hourHeight = hourHeight,
                     shaded = day.restDay,
-                    today = day.isToday,
                     selection = selection,
                     onSelect = onSelect,
                     modifier = Modifier.weight(1f),
@@ -334,7 +338,6 @@ private fun DayBody(
     hours: IntRange,
     hourHeight: Dp,
     shaded: Boolean,
-    today: Boolean,
     selection: String?,
     onSelect: (String?) -> Unit,
     modifier: Modifier = Modifier,
@@ -348,7 +351,8 @@ private fun DayBody(
         modifier
             .height(totalHeight)
             .background(if (shaded) colors.surface else colors.bg)
-            .then(if (today) Modifier.border(1.5.dp, colors.main) else Modifier.border(space.hair, colors.line)),
+            // Today is marked on its day chip and column header, not by a frame around the body (as on iPhone).
+            .border(space.hair, colors.line),
     ) {
         val fit = (maxWidth / MIN_LANE).toInt().coerceAtLeast(1)
         for (h in hours.first until hours.last) {

@@ -203,11 +203,12 @@ struct PrintPage {
     note: Option<progress::Note>,
 }
 
-async fn print(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
+/// `family` is the web address used (staff or family); the API has one address for every reader (`None`).
+pub(super) async fn print(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: Option<bool>) -> Result<Response, Problem> {
     let student = student_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if family != (req.actor.role == Role::Guardian) {
+    if family.is_some_and(|family| family != (req.actor.role == Role::Guardian)) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let subject = subject(&req, &auth, student).await?;
@@ -286,7 +287,7 @@ async fn staff_print(
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    print(auth, db, params, query, false).await
+    print(auth, db, params, query, Some(false)).await
 }
 
 async fn family_print(
@@ -295,7 +296,7 @@ async fn family_print(
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    print(auth, db, params, query, true).await
+    print(auth, db, params, query, Some(true)).await
 }
 
 #[derive(Template)]

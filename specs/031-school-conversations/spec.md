@@ -9,6 +9,11 @@
 
 ## Clarifications
 
+### Session 2026-12-19
+
+- Q: Where do directors and staff write an announcement on a phone? → A: From the conversations tab's create button, next to new group (FR-012); it opens 005's existing composer.
+- Q: Do group and announcement audiences share one picker? → A: No. Rooms combine any segments; a 005 notice targets one mode and its picker (mode choice, then a searchable list) stays as it is. Only the room picker changes (FR-013).
+
 ### Session 2026-12-16
 
 - Q: Who may create group chat rooms and combine verified segments? → A: Office (director & administrator) across any school segment plus explicit adult committee grants; teachers for their own taught groups and named staff peers. Guardians, finance officers, and students cannot create rooms.
@@ -74,6 +79,8 @@ A role switch clears the visible thread. Recheck access and closure before retry
 - **FR-009** While connected, readers see new messages without refreshing. Recover missed, duplicate and reordered updates after resume. Indicate pending and failed sends separately from accepted posts. Never reuse a pending send across roles, schools or visibility choices.
 - **FR-010** On loss of access, deny further reads and sends, remove stale content on the next access check and stop subsequent alerts. Clear local state on sign-out or context change. Keep manual refresh and sending available during a live-update outage.
 - **FR-011** Schools opt in separately to group chat and discussion. Disabling either stops new shared posts there and retains authorised history. Each shared space requires an active staff moderator. Pause contributions when there is no eligible moderator. Closing a discussion leaves private enquiries open.
+- **FR-012** On the phone apps, the conversations tab's create button offers every kind of new message the person may start: an announcement (`إعلان`) and a group (`مجموعة`). Offer the announcement to the roles that may write 005 notices (office and teachers) and open the existing 005 compose flow, so drafts, preview and publishing stay as 005 defines them. Offer the group only when the person may create rooms and the school has group chat on (FR-011). With one choice, the button opens it directly. The web page is unchanged.
+- **FR-013** The group audience picker lists audiences by type, not one row per class with two buttons: the whole school (all staff, teachers only), the guardians of classes, the teachers of classes, and named staff. One search field filters every section. Each class section offers select all and shows how many are chosen. Chosen audiences appear at the top as removable chips, with their count and the deduplicated reach; a fully chosen class section shows as one chip. The segments sent to the server and the preview rules stay as FR-004 defines them. The 005 announcement picker keeps its one-mode-at-a-time rule (a notice goes to one kind of audience), so it is not merged with this one.
 
 ### Key Entities
 

@@ -42,7 +42,7 @@ internal val DRAWER_ROLES = setOf("director", "administrator", "finance_officer"
 
 /** The page of the drawer a screen belongs to: a record belongs to the list it was opened from. */
 internal fun drawerOwner(page: SchoolPage): SchoolPage = when (page) {
-    SchoolPage.StudentRecord, SchoolPage.EditStudent, SchoolPage.Enrol, SchoolPage.Duplicates,
+    SchoolPage.StudentRecord, SchoolPage.EditStudent, SchoolPage.Enrol, SchoolPage.Duplicates, SchoolPage.StudentProgress,
     SchoolPage.Import, SchoolPage.ImportHistory -> SchoolPage.Students
     SchoolPage.GuardianRecord -> SchoolPage.Guardians
     SchoolPage.StaffDetail -> SchoolPage.Staff

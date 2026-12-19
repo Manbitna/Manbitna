@@ -375,6 +375,57 @@ Not manageable by a provider (store metadata can later move to code with fastlan
    work, not infrastructure). Enrol in Play App Signing.
 5. Record the listing state in `specs/001-school-workspace-access/` notes when the Android task begins.
 
+#### Release bundle and listing (feature 034)
+
+**Upload key (once). It lives only in GitHub secrets.** Only the release job signs; no machine keeps the key.
+GitHub secrets are write-only, so there is no other copy: if the secrets are lost, ask Google for an upload key
+reset (see Play App Signing below). The founder runs, from the repository folder, in a temporary folder:
+
+```bash
+d=$(mktemp -d) && cd "$d"
+keytool -genkeypair -keystore upload.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000
+base64 -i upload.jks | gh secret set ANDROID_UPLOAD_KEYSTORE_B64 --env production --repo <owner>/<repo>
+gh secret set ANDROID_UPLOAD_STORE_PASSWORD --env production --repo <owner>/<repo>   # paste the password
+gh secret set ANDROID_UPLOAD_KEY_PASSWORD --env production --repo <owner>/<repo>     # same password (PKCS12)
+gh secret set ANDROID_UPLOAD_KEY_ALIAS --env production --repo <owner>/<repo>        # upload
+rm -P upload.jks && cd - && rmdir "$d"
+gh secret list --env production --repo <owner>/<repo>
+```
+
+Use a long generated password, paste it only at the prompts, and forget it once the secrets are set. This is an
+exception to "everything through OpenTofu": through `infra/modules/github` the keystore would be copied into the
+state and plan logs. The `production` environment has no required reviewer (decided 2026-12-19): one would also gate every production deploy. Anyone with write access can start the release job, which only builds; publishing still needs the Play Console. Upload key created 2026-12-19, certificate SHA-256 `97:EB:B6:55:09:75:F7:06:A2:59:B9:BC:AC:EE:DD:17:31:D8:1C:35:F7:8E:01:4F:FB:A5:76:5E:74:3B:7E:42`.
+
+**Local builds stay unsigned.** `./gradlew :app:bundleRelease` without the `manbitnaUpload*` values builds an
+unsigned bundle (`signed=no`) to check R8 and the release edition; with only some values it stops and names the
+missing ones. It never signs a release with the debug key.
+
+Optional `production` variables `ANDROID_FIREBASE_APP_ID`, `ANDROID_FIREBASE_API_KEY`,
+`ANDROID_FIREBASE_PROJECT_ID`, `ANDROID_FIREBASE_SENDER_ID` carry the public Firebase client values.
+`SENTRY_DSN_ANDROID` is already written by the Sentry module.
+
+**Release job.** Actions, **Android release**, Run workflow, enter the version name. The job uses version code
+`1000 + run number`, checks the bundle is signed and keeps `manbitna-<version>-<code>.aab` for 30 days. It
+does not upload to Google Play: download it and upload it to the internal testing track by hand.
+
+**Play App Signing.** Accept it on the first upload. Google then holds the app signing key; the upload key
+only proves the bundle comes from us. If the upload key is lost or leaked, ask for an upload key reset in
+Play Console (Setup, App signing): create a new key with the commands above, give Google its certificate
+(`keytool -exportcert -rfc -keystore upload.jks -alias upload -file upload.pem` before deleting it) and wait
+for Google to accept it, usually a few days. After the first upload, copy the **app
+signing** certificate SHA-256 from that page into `ANDROID_APP_CERT_SHA256`, or App Links stop working.
+
+**Listing.** Text and images are in `android/fastlane/metadata/android/{ar,fr-FR,en-US}/` (Arabic is the
+default language). To regenerate the screenshots after a screen changes:
+`./gradlew :app:recordPaparazziDebug --tests 'com.manbitna.app.store.StoreShotsTest'` then
+`./gradlew :app:syncStoreListing`. `StoreListingTest` fails when the folder is stale or over Google Play's
+limits.
+
+**Before production.** Check Google Play's target API level rule (raise `targetSdk` in its own change if it
+has moved past 35). Still outside 034: a public privacy policy page, a way to delete an account (in the app
+and on the web), and the App content forms (data safety, content rating, target audience, app access with a
+fictional reviewer account).
+
 ### 6. Apple developer account (feature 017)
 
 Not manageable by a provider. The yearly membership is an accepted cost (constitution 1.7.0). Store

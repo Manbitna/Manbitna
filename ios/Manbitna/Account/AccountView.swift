@@ -165,6 +165,7 @@ struct AccountView: View {
             MbButton(l10n.t("action-sign-out-all"), variant: .dangerFill, size: .wide, enabled: !signingOut) {
                 confirmingSignOutAll = true
             }
+            PrivacyPolicyLink()
         }
     }
 

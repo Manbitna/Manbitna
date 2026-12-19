@@ -14,13 +14,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.manbitna.api.KtorManbitnaApi
 import com.manbitna.api.SchoolIdentity
+import com.manbitna.app.ui.components.MbMark
+import com.manbitna.app.ui.components.MbMarkKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
 internal fun SchoolLogo(api: KtorManbitnaApi, school: SchoolIdentity) {
-    val path = school.logoUrl?.takeIf { it.startsWith("/logos/${school.schoolId}-") } ?: return
+    // No logo (or not loaded yet): the school mark, as the iPhone app and the school header fall back to.
+    val path = school.logoUrl?.takeIf { it.startsWith("/logos/${school.schoolId}-") } ?: return MbMark(kind = MbMarkKind.School, size = 36.dp)
     val bytes by produceState<Pair<String, ByteArray>?>(null, path) {
         value = null
         value = try {
@@ -31,7 +34,7 @@ internal fun SchoolLogo(api: KtorManbitnaApi, school: SchoolIdentity) {
             null
         }
     }
-    val content = bytes?.takeIf { it.first == path }?.second ?: return
+    val content = bytes?.takeIf { it.first == path }?.second ?: return MbMark(kind = MbMarkKind.School, size = 36.dp)
     if (path.endsWith(".svg")) {
         // School SVGs are validated by the server. Render as an isolated image with external
         // loads, JavaScript and file access disabled.

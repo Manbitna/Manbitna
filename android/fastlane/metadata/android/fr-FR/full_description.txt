@@ -1,0 +1,22 @@
+Manbitna est une application de gestion d’école, pensée d’abord en arabe et de droite à gauche, et disponible en français et en anglais.
+
+Pour les enseignants
+- Faites l’appel en un geste par élève, et marquez d’un coup les autres présents.
+- Scannez la carte de l’élève à l’entrée ou en classe : sa présence est enregistrée.
+- Emploi du temps de la semaine, séances à venir et groupes au même endroit.
+
+Pour la direction
+- Un accueil qui montre ce qui vous attend aujourd’hui : appels à compléter, absences, séances en cours.
+- Des annonces aux parents et aux groupes concernés, avec le suivi de lecture.
+- Les frais de chaque famille : dû, payé, en retard, et l’enregistrement des paiements.
+- Élèves, familles, personnel, groupes, emplois du temps, inventaire et boîte à idées.
+
+Pour les parents
+- La présence de chaque enfant au quotidien, les prochaines séances et les annonces de l’école.
+- Écrire à l’école et consulter son relevé de frais.
+
+Les données de chaque école restent séparées, et chacun ne voit que ce que son rôle et ses droits lui permettent.
+
+L’application demande un compte fourni par votre école.
+
+Politique de confidentialité : https://manbitna.com/privacy?lang=fr

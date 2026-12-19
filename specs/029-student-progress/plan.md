@@ -34,10 +34,15 @@ office staff.
 | VII Phone first | Teacher recording and family pages work one-handed at 320 px. |
 | VIII Simplicity | Allowed since 1.9.0. No new layer or dependency. |
 
-**Web only (parity rule).** Android and iPhone screens are deferred by the owner’s decision of
-2026-12-16: the school tries the grading rules on the web before they are built three times. A
-later feature adds both apps and the JSON API. `tokens parity` compares components only, so new
-web pages do not fail it; no new catalogue component is added.
+**Apps (parity rule, amended 2026-12-19).** The owner deferred the apps on 2026-12-16 so the school could try
+the grading rules on the web first. Slice 6 adds them read only (FR-031): one JSON API under
+`/api/v1/m/{membershipId}/students/{studentId}/progress…` (`contracts/openapi.yaml`, handlers in
+`crates/app/src/api/students/progress.rs`) that reuses the web's access check, periods, results and maps code and
+returns the values already worded by the school's translator and digits, so the three surfaces cannot disagree.
+The printout is the web's A4 document served under the API and handed to the system print sheet. Android
+(`students/progress/`) and iPhone (`Pages/Student/Progress*`) add the same `StudentProgress` page in one change;
+the juz ring is drawn by each page, not a catalogue component, so `tokens parity` stays green. Recording stays on
+the web.
 
 **MCP (026).** Director progress actions are not added to the MCP server in this release.
 

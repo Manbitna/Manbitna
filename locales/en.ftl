@@ -3859,6 +3859,20 @@ conversations-seg-committee = Named committee members
 conversations-preview-reach = Unique recipients
 conversations-preview-btn = Preview reach
 conversations-create-btn = Create group
+conversations-new-title = New message
+conversations-new-notice-hint = An official message from the school to the people you choose; replies stay private
+conversations-new-group-hint = A group chat to coordinate with its members
+conversations-audience-search = Search a class or a staff member
+conversations-audience-school = Whole school
+conversations-audience-guardians = Class guardians
+conversations-audience-teachers = Class teachers
+conversations-audience-chosen = Selected: { $n }
+conversations-audience-of = { $done } of { $total }
+conversations-audience-select-all = Select all
+conversations-audience-clear-all = Clear all
+conversations-audience-all-classes = All classes
+conversations-audience-remove = Remove { $label }
+conversations-audience-none = No audience chosen yet
 conversations-policy-label = Notice reply policy
 conversations-policy-private-only = Private replies only (default)
 conversations-policy-discussion = Recipient discussion plus private reply
@@ -3897,3 +3911,55 @@ audit-action-conversation-room-created = Created conversation group
 audit-action-conversation-moderated = Moderated conversation
 audit-action-conversation-corrected = Corrected conversation post
 
+
+## 034 Google Play store screenshots (captions above each screen)
+
+store-shot-guardian-home = Follow your children’s attendance every day
+store-shot-register = Take the register with one tap per student
+store-shot-scan = Scan a student’s card to record them present
+store-shot-school = Your whole school in your pocket
+store-shot-office-home = Everything that needs you today, on one page
+store-shot-tuition = Clear tuition accounts for every family
+
+## 035 Privacy policy page (/privacy)
+
+privacy-title = Privacy policy
+privacy-version = Version 1, in effect from 19 December 2026
+privacy-intro = This policy explains what Manbitna collects when a school uses it, why, and who can see it. Manbitna is run by its founder. For any question, write to privacy@manbitna.com.
+privacy-language = Language
+privacy-s1-title = Who is responsible
+privacy-s1-p1 = Manbitna provides a school management service to schools. Each school is responsible for the data of its pupils, families and staff and decides what is entered. Manbitna processes this data on the school’s behalf and for no other purpose.
+privacy-s2-title = What we collect
+privacy-s2-p1 = Depending on your role in the school, Manbitna holds:
+privacy-s2-li1 = Identity and contact details: names, email addresses, phone numbers and your role in the school.
+privacy-s2-li2 = Pupil records: enrolment, groups, guardians and their relationship to the pupil, and a profile photo if the school adds one.
+privacy-s2-li3 = School life: timetables, attendance marks and their corrections, student card scans, absences and cover, and learning progress records.
+privacy-s2-li4 = Communication: notices and who acknowledged them, conversations and suggestions.
+privacy-s2-li5 = Money: tuition charges, payments and their reversals, and teacher pay.
+privacy-s2-li6 = School equipment records.
+privacy-s2-li7 = Sign-in and device data: one-time sign-in codes sent by email, a cookie that keeps you signed in, the name of the device you signed in on, and a token used to send you push notifications.
+privacy-s2-li8 = Crash and error reports from the apps. They contain no personal details.
+privacy-s2-li9 = The emails we send you: sign-in codes, invitations and, when chosen, notices.
+privacy-s3-title = Why we use it
+privacy-s3-p1 = Only to run the school’s service (registers, notices, fees and timetables), to sign you in securely, to send the messages you or your school ask for, and to keep the service working and fix faults.
+privacy-s4-title = Who can see it
+privacy-s4-p1 = What each person sees depends on their role and permissions in their school. One school never sees another school’s data. Families never see other families’ contact details. Manbitna’s staff access a school’s data only to give support the school asked for, and that access is recorded.
+privacy-s5-title = What we never do
+privacy-s5-p1 = We do not sell data, show advertising, use advertising or analytics trackers, or use data to profile anyone.
+privacy-s6-title = Service providers
+privacy-s6-p1 = To run the service we use providers for hosting and the database, email delivery, push notifications and crash reporting. They act only to provide the service. Some of them operate outside your country.
+privacy-s7-title = How long we keep it
+privacy-s7-p1 = Data is kept as long as the school uses Manbitna and as agreed with the school. Corrections never erase history: they are added as new records. When a school leaves, it has 90 days to export its data, after which its data is deleted.
+privacy-s8-title = Your rights
+privacy-s8-p1 = You can ask to see, correct or delete data about you or your child. Ask your school first, or write to privacy@manbitna.com: we answer or pass your request to the school. To have your account deleted, write to the same address.
+privacy-s9-title = Children
+privacy-s9-p1 = Data about pupils, who are often children, is entered by their school. Children do not create accounts themselves. Guardians see only their own children.
+privacy-s10-title = Security
+privacy-s10-p1 = Data is encrypted in transit. Sign-in uses one-time codes sent by email, not passwords. Each school’s data is kept apart and access is checked on every request. Sensitive actions are recorded.
+privacy-s11-title = Cookies
+privacy-s11-p1 = We use one cookie, to keep you signed in. We use no other cookies.
+privacy-s12-title = Changes
+privacy-s12-p1 = When this policy changes, the new version is published here with its date. Schools are told of important changes before they take effect.
+privacy-s13-title = Contact
+privacy-s13-p1 = For any question about your data, write to privacy@manbitna.com.
+privacy-link = Privacy policy

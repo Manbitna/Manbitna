@@ -162,6 +162,14 @@ extension String {
     var schedTrimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
+extension View {
+    /// The page's own title in the navigation bar; nil keeps the shell's. Keep `text`'s nil-ness fixed for a page:
+    /// switching it changes the view's identity.
+    @ViewBuilder func schedTitle(_ text: String?) -> some View {
+        if let text { navigationTitle(text) } else { self }
+    }
+}
+
 /// A page heading and a line of body text in the school's theme.
 struct SchedHeading: View {
     let text: String

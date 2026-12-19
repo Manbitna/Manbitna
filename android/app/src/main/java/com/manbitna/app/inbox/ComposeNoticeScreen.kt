@@ -1,6 +1,14 @@
 package com.manbitna.app.inbox
 
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbType
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.manbitna.app.ui.components.MbSegmented
 import com.manbitna.app.ui.components.MbSearchField
 import com.manbitna.app.ui.components.MbOption
@@ -305,6 +313,15 @@ internal fun RecipientPicker(
             else -> null
         }
         if (listed != null) {
+            if (pending.mode == Selection.Mode.GROUPS) {
+                // Who receives it and which groups are two separate choices: a rule and a heading keep them apart.
+                Box(Modifier.fillMaxWidth().padding(vertical = space.s2).height(space.hair).background(LocalMbColors.current.line))
+                BasicText(
+                    stringResource(R.string.inbox_groups),
+                    style = LocalMbType.current.caption.copy(color = LocalMbColors.current.fg),
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
             MbSearchField(query, { query = it }, stringResource(R.string.inbox_search_recipients), showsLabel = false)
             val ticked = if (pending.mode == Selection.Mode.GROUPS) pending.groupIds.orEmpty() else pending.staffMembershipIds.orEmpty()
             // Rows keep their own air: a 48 dp target each, with a gap between them.

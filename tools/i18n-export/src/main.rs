@@ -767,7 +767,7 @@ mod tests {
         let ar = &exported["ar"].variables;
         let fr = &exported["fr"].variables;
         let en = &exported["en"].variables;
-        for prefix in ["students-", "guardians-", "import-"] {
+        for prefix in ["students-", "guardians-", "import-", "store-shot-", "privacy-"] {
             let ar_keys: Vec<&String> = ar.keys().filter(|k| k.starts_with(prefix)).collect();
             assert!(!ar_keys.is_empty(), "expected `{prefix}*` keys in locales/ar.ftl");
             for key in ar_keys {

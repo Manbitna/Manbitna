@@ -25,48 +25,22 @@ struct FamilyWeekContent: View {
         let days = model.days
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: l10n.t("schedule-family-title"))
-                        .mbText(theme.type.title).foregroundStyle(colors.fg)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(verbatim: model.subject.name)
-                        .mbText(theme.type.body).foregroundStyle(colors.fg2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("family.week.child")
-                }
                 if let failure = model.failure {
                     MbBanner(
                         kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
                         onAction: { Task { await model.load() } }
                     )
                 }
-                navigator(days: days)
+                MbWeekNavigator(
+                    days: days, monthNames: monthNames, showsCurrent: model.offset != 0, identifier: "family.week.label",
+                    onPrevious: model.previous, onCurrent: model.current, onNext: model.next
+                )
                 table(days: days)
             }
             .padding(Tokens.Space.s4)
         }
         .refreshable { await model.load() }
         .task(id: model.offset) { await model.load() }
-    }
-
-    private func navigator(days: [LocalDate]) -> some View {
-        let language = l10n.language.rawValue
-        let label = l10n.t(
-            "schedule-week-label",
-            formatShortDate(days[0], language: language, monthNames: monthNames, digits: digits),
-            formatShortDate(days[days.count - 1], language: language, monthNames: monthNames, digits: digits)
-        )
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: label)
-                .mbText(theme.type.bodyStrong).fontWeight(.semibold).foregroundStyle(theme.colors.fg)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("family.week.label")
-            MbChipFlowLayout(spacing: 6, lineSpacing: 6) {
-                MbButton(l10n.t("schedule-week-prev"), variant: .secondary) { model.previous() }
-                if model.offset != 0 { MbButton(l10n.t("wg-current-week"), variant: .secondary) { model.current() } }
-                MbButton(l10n.t("schedule-week-next"), variant: .secondary) { model.next() }
-            }
-        }
     }
 
     @ViewBuilder private func table(days: [LocalDate]) -> some View {

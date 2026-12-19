@@ -1,0 +1,22 @@
+Manbitna is a school management app, designed Arabic first and right to left, and also available in French and English.
+
+For teachers
+- Take the register with one tap per student, and mark everyone else present at once.
+- Scan a student's card at the entrance or in class to record them present.
+- The week's timetable, upcoming lessons and groups in one place.
+
+For the school office
+- A home page with what needs you today: registers to complete, absences, lessons in progress.
+- Notices to the right parents and groups, with who has read them.
+- Each family's fees: charged, paid and overdue, and recording payments.
+- Students, families, staff, groups, timetables, inventory and a suggestion box.
+
+For parents
+- Each child's attendance day by day, upcoming lessons and school notices.
+- Message the school and see your fee statement.
+
+Each school's data is kept apart, and everyone sees only what their role and permissions allow.
+
+The app needs an account given to you by your school.
+
+Privacy policy: https://manbitna.com/privacy?lang=en

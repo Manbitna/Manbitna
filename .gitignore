@@ -44,3 +44,7 @@ ios/build/
 ios/ManbitnaAPI/.build/
 ios/ManbitnaAPI/.swiftpm/
 ios/Config/Local.xcconfig
+
+# 034: Android upload keys never enter the repository
+*.jks
+*.keystore

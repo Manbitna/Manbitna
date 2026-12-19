@@ -85,7 +85,9 @@ module "cloudflare" {
   manage_zone      = true
   manage_registrar = var.manage_registrar
   dns_records      = var.email_dns_records
-  worker_subdomain = null
+  # 035: privacy@ contact forward (infra/README.md, Google Play release).
+  privacy_forward_to = var.privacy_forward_to
+  worker_subdomain   = null
 
   # 032: business steps (policy decisions, data changes) are debug lines. Set back to "info" to stop
   # them if the log volume nears the free allowance.

@@ -2,12 +2,10 @@ package com.manbitna.app.family
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,9 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.AttendanceApi
@@ -31,6 +26,7 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.attendanceWords
@@ -79,6 +75,7 @@ fun ChildAttendanceScreen(
     studentId: String,
     modifier: Modifier = Modifier,
     monthNames: String? = null,
+    header: @Composable () -> Unit = {},
 ) {
     var failure by remember(vm, studentId) { mutableStateOf<Throwable?>(null) }
     var attempt by remember(vm, studentId) { mutableStateOf(0) }
@@ -92,7 +89,7 @@ fun ChildAttendanceScreen(
             failure = error
         }
     }
-    FamilyAttendanceBody(vm.data, vm.problem, failure, vm.loading, monthNames, { attempt++ }, modifier)
+    FamilyAttendanceBody(vm.data, vm.problem, failure, vm.loading, monthNames, { attempt++ }, header, modifier)
 }
 
 /** Student's own released attendance screen (feature 004 US5 T132; FR-022). */
@@ -101,6 +98,7 @@ fun MyAttendanceScreen(
     vm: ChildAttendanceViewModel,
     modifier: Modifier = Modifier,
     monthNames: String? = null,
+    header: @Composable () -> Unit = {},
 ) {
     var failure by remember(vm) { mutableStateOf<Throwable?>(null) }
     var attempt by remember(vm) { mutableStateOf(0) }
@@ -114,7 +112,7 @@ fun MyAttendanceScreen(
             failure = error
         }
     }
-    FamilyAttendanceBody(vm.data, vm.problem, failure, vm.loading, monthNames, { attempt++ }, modifier)
+    FamilyAttendanceBody(vm.data, vm.problem, failure, vm.loading, monthNames, { attempt++ }, header, modifier)
 }
 
 /** Released entries, newest first: the day, then the later session first. */
@@ -122,8 +120,8 @@ internal fun historyOrder(entries: List<FamilyEntryDto>): List<FamilyEntryDto> =
     entries.sortedWith(compareByDescending<FamilyEntryDto> { it.registerDate }.thenByDescending { it.startTime.orEmpty() })
 
 /**
- * The child's attendance history (015 FR-033, FR-035). It scrolls to the oldest entry, names the
- * child, writes each state and date in the app language and the school's digits, and tells
+ * The child's attendance history (015 FR-033, FR-035) under [header] (the today card). It scrolls
+ * to the oldest entry, writes each state and date in the app language and the school's digits, and tells
  * loading, nothing published and unavailable apart: loading never says "no attendance".
  */
 @Composable
@@ -134,6 +132,7 @@ private fun FamilyAttendanceBody(
     loading: Boolean,
     monthNames: String?,
     onRetry: () -> Unit,
+    header: @Composable () -> Unit,
     modifier: Modifier,
 ) {
     val colors = LocalMbColors.current
@@ -147,20 +146,9 @@ private fun FamilyAttendanceBody(
 
     LazyColumn(
         modifier = modifier.fillMaxSize().background(colors.bg),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = space.s6),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = space.s3, bottom = space.s6),
         verticalArrangement = Arrangement.spacedBy(space.s1),
     ) {
-        item(key = "title") {
-            Column(Modifier.padding(horizontal = space.s4, vertical = space.s3), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                BasicText(
-                    stringResource(R.string.family_attendance_title),
-                    modifier = Modifier.semantics { heading() },
-                    style = type.title.copy(color = colors.fg),
-                )
-                // Who the history is about, by the stored name, once it is known.
-                data?.student?.name?.let { BasicText(it, style = type.body.copy(color = colors.fg2)) }
-            }
-        }
         if (unavailable) {
             item(key = "problem") {
                 MbBanner(
@@ -172,6 +160,9 @@ private fun FamilyAttendanceBody(
                 )
             }
         }
+        // The band and the tab name the child and the page; today and the week come first, then every session.
+        item(key = "today") { header() }
+        item(key = "sessions") { MbSectionHeader(text = stringResource(R.string.sessions_title), modifier = Modifier.padding(top = space.s2)) }
         when {
             loading && data == null -> item(key = "loading") { MbSkeleton(rows = 5, modifier = Modifier.padding(horizontal = space.s4)) }
             data != null && entries.isEmpty() -> item(key = "empty") { MbEmptyState(text = stringResource(R.string.family_attendance_empty)) }

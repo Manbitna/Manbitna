@@ -68,4 +68,10 @@ enum MessagesSegments {
     static func barOwner(_ page: SchoolPage, access: SchoolAccess) -> SchoolPage {
         [.Inbox, .Conversations, .Suggestions].contains(page) ? RoleLayout.messagesRoot(access) : page
     }
+
+    /// The tab to mark for a stack: the nearest page, from the top, that a tab owns, so a chat opened from
+    /// Messages keeps Messages marked (033 FR-001). The stack starts at Home, hence the fallback.
+    static func selectedTab(_ stack: [SchoolPage], tabs: [SchoolPage], access: SchoolAccess) -> SchoolPage {
+        stack.reversed().lazy.map { barOwner($0, access: access) }.first(where: tabs.contains) ?? .Home
+    }
 }

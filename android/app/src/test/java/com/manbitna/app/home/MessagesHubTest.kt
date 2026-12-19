@@ -50,4 +50,14 @@ class MessagesHubTest {
         assertEquals(SchoolPage.Inbox, barOwner(SchoolPage.Inbox, SchoolAccess("student", emptyList())))
         assertEquals(SchoolPage.Week, barOwner(SchoolPage.Week, teacher))
     }
+
+    @Test fun aPushedPageKeepsItsTabSelected() {
+        val director = SchoolAccess("director", emptyList())
+        val tabs = listOf(SchoolPage.Home, SchoolPage.Week, SchoolPage.Conversations, SchoolPage.School)
+        val home = SchoolPage.Home
+        assertEquals(SchoolPage.Conversations, selectedTab(listOf(home, SchoolPage.Conversations, SchoolPage.ConversationDetail), tabs, director))
+        assertEquals(SchoolPage.Conversations, selectedTab(listOf(home, SchoolPage.Inbox, SchoolPage.ConversationDetail), tabs, director))
+        assertEquals(SchoolPage.School, selectedTab(listOf(home, SchoolPage.School, SchoolPage.Students, SchoolPage.StudentRecord), tabs, director))
+        assertEquals(SchoolPage.Home, selectedTab(listOf(home, SchoolPage.Outstanding), tabs, director))
+    }
 }

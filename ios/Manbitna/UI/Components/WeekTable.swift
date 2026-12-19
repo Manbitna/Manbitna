@@ -9,6 +9,8 @@ struct MbWeekTableDay: Equatable, Sendable {
     var label: String
     /// The date in a dated week, in the school's digits; nil for a recurring week.
     var dateLabel: String?
+    /// The day of the month alone, for the one-row switcher; the full date stays in the spoken label.
+    var dayNumber: String? = nil
     var isToday = false
     /// A weekly rest day, shaded with its reason. Lessons on it (a weekend programme) still show.
     var restDay = false
@@ -56,6 +58,7 @@ enum SchoolWeek {
             MbWeekTableDay(
                 label: weekdayName(day, language: language),
                 dateLabel: formatShortDate(day, language: language, monthNames: monthNames, digits: digits),
+                dayNumber: digits.format(String(day.day)),
                 isToday: day == today,
                 restDay: weekendDays.contains(isoWeekday(day))
             )
@@ -211,7 +214,8 @@ struct MbWeekTable: View {
     private func daySwitcher(counts: [Int: Int], shown: Int) -> some View {
         let colors = theme.colors
         let shape = RoundedRectangle(cornerRadius: theme.radius.control)
-        return MbChipFlowLayout(spacing: 6, lineSpacing: 6) {
+        // One row of equal cells: the weekday, and under it the day of the month (no month: the week is one page).
+        return HStack(spacing: 4) {
             ForEach(Array(days.enumerated()), id: \.offset) { index, day in
                 let on = index == shown
                 Button {
@@ -220,19 +224,19 @@ struct MbWeekTable: View {
                 } label: {
                     VStack(spacing: 0) {
                         Text(verbatim: day.label)
-                            .mbText(theme.type.small).fontWeight(.semibold)
+                            .mbText(theme.type.caption).fontWeight(.semibold)
                             .foregroundStyle(on ? colors.onMain : day.restDay ? colors.fg2 : colors.fg)
-                            .lineLimit(1)
-                        if let date = day.dateLabel {
-                            Text(verbatim: date)
-                                .mbText(theme.type.caption)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        if let number = day.dayNumber {
+                            Text(verbatim: number)
+                                .mbText(theme.type.bodyStrong)
                                 .foregroundStyle(on ? colors.onMain : colors.fg2)
                                 .lineLimit(1)
                         }
                     }
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 2)
                     .padding(.vertical, 6)
-                    .frame(minWidth: touchTarget, minHeight: touchTarget)
+                    .frame(maxWidth: .infinity, minHeight: touchTarget)
                     .background(on ? colors.main : day.restDay ? colors.surface : colors.raised, in: shape)
                     .overlay(
                         shape.strokeBorder(

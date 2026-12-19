@@ -35,7 +35,7 @@ struct StudentPageContext {
 enum StudentPages: PageArea {
     static func view(_ context: PageContext) -> AnyView? {
         switch context.route.page {
-        case .Students, .StudentRecord, .Enrol, .EditStudent, .Duplicates, .Guardians, .GuardianRecord, .Import, .ImportHistory:
+        case .Students, .StudentRecord, .StudentProgress, .Enrol, .EditStudent, .Duplicates, .Guardians, .GuardianRecord, .Import, .ImportHistory:
             guard let page = StudentPageContext(context) else { return nil }
             return build(page)
         default:
@@ -47,6 +47,7 @@ enum StudentPages: PageArea {
         switch page.route.page {
         case .Students: AnyView(StudentDirectoryPage(page: page))
         case .StudentRecord: page.route.id.map { AnyView(StudentRecordPage(page: page, studentId: $0)) }
+        case .StudentProgress: page.route.id.map { AnyView(StudentProgressPage(page: page, studentId: $0)) }
         case .Enrol: AnyView(EnrolStudentPage(page: page))
         case .EditStudent: page.route.id.map { AnyView(EditStudentPage(page: page, studentId: $0)) }
         case .Duplicates: AnyView(DuplicatesPage(page: page))

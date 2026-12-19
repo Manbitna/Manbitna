@@ -118,7 +118,7 @@ fun SubjectWeekScreen(
             )
         }
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = space.s6),
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = space.s3, bottom = space.s6),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
             if (heading?.active == false) {

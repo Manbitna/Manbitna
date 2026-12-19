@@ -120,6 +120,10 @@ private struct ShellContent: View {
     /// The director, administrator and finance officer: the 028 office chrome (raised header, start-aligned
     /// titles). The bar itself comes from `RoleLayout` for every role (033).
     private var isOffice: Bool { ["director", "administrator", "finance_officer"].contains(access.role) }
+    private var isFamily: Bool { ["guardian", "student"].contains(access.role) }
+    /// The home draws the school row in its green band (office and family, 028 M02), so the shell header steps aside.
+    /// Sub-pages never repeat the school (their navigation bar names the page); the teacher's home, which has no band yet, keeps it.
+    private var homeOwnsHeader: Bool { isOffice || isFamily || !navigation.path.isEmpty }
 
     /// The office bar stays everywhere except a dated register, which has its own progress footer.
     private var hasBottomBar: Bool {
@@ -142,7 +146,7 @@ private struct ShellContent: View {
                 .accessibilityHidden(gateBlocksShell)
             #endif
             // The office Home carries the school in its green app bar (028 M02); its other pages have a navigation bar.
-            if !isOffice {
+            if !homeOwnsHeader {
                 header
                 // The chrome stops growing at xxxLarge, as Apple's navigation and tab bars do: at the accessibility
                 // sizes it took half the screen. The page below keeps the full size.
@@ -172,7 +176,7 @@ private struct ShellContent: View {
         .background(theme.colors.bg)
         // The app bar's green runs up under the status bar on the office Home, as a full-width bar would.
         .background(alignment: .top) {
-            if isOffice, navigation.path.isEmpty {
+            if isOffice || isFamily, navigation.path.isEmpty {
                 theme.colors.main.frame(height: 1).ignoresSafeArea(edges: .top)
             }
         }
@@ -313,9 +317,10 @@ private struct ShellContent: View {
 
     /// The school row of the office app bar; tapping it opens the switcher, which also holds the account.
     private var officeIdentity: OfficeIdentity? {
-        guard isOffice else { return nil }
+        guard isOffice || isFamily else { return nil }
+        // No role and name line: the greeting below names the person, and the switcher shows the role.
         return OfficeIdentity(
-            schoolName: app.context?.school.name ?? "", roleAndPerson: personLine, logo: logo,
+            schoolName: app.context?.school.name ?? "", roleAndPerson: "", logo: logo,
             onSwitch: { showingSwitcher = true }
         )
     }
@@ -409,7 +414,8 @@ private struct ShellContent: View {
     /// Attendance, Week, Messages. Scan waits for the school's answer. The suggestion box and the announcements
     /// live in Messages (or the School tab), never in the bar.
     private var bottomBar: some View {
-        let items: [MbNavItem] = RoleLayout.barPages(access, scanEntrance: scanAccess.entrance).map { page in
+        let pages = RoleLayout.barPages(access, scanEntrance: scanAccess.entrance)
+        let items: [MbNavItem] = pages.map { page in
             switch page {
             case .Scan: scanItem
             case .Week: navItem(.Week, label: "nav-timetable")
@@ -419,12 +425,13 @@ private struct ShellContent: View {
             }
         }
         let current = navigation.current.route.page
-        return MbBottomBar(items: items, selectedId: MessagesSegments.barOwner(current, access: access).rawValue) { id in
+        let selected = MessagesSegments.selectedTab(navigation.entries.map(\.route.page), tabs: pages, access: access)
+        return MbBottomBar(items: items, selectedId: selected.rawValue) { id in
             if let page = SchoolPage(rawValue: id), page != current { go(to: page) }
         }
     }
 
-    /// The scanner is the one filled item of the bar (028 M01).
+    /// The scanner is the one filled item of the bar, a school-coloured disc (028 M01).
     private var scanItem: MbNavItem {
         MbNavItem(id: SchoolPage.Scan.rawValue, label: l10n.t("nav-scan"), icon: SchoolPage.Scan.icon, emphasised: true)
     }

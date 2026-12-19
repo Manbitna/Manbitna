@@ -1,0 +1,237 @@
+import Foundation
+import Observation
+import Progress029
+
+/// 029 FR-031: the pupil's progress as the school words it (labels, values, dates and passage titles are shown
+/// as sent; nothing here formats or recomputes them).
+typealias ProgressWire = Progress029.Components.Schemas
+
+enum ProgressTab: String, CaseIterable, Sendable {
+    case report, absence, memorization, repetition
+
+    var isMap: Bool { self == .memorization || self == .repetition }
+}
+
+enum ProgressPeriod: String, CaseIterable, Sendable {
+    case month, term, year
+}
+
+/// The five 029 reads of one pupil, for one membership.
+struct StudentProgressService: Sendable {
+    let client: Progress029.Client
+    let membershipId: String
+
+    private func call<T: Sendable>(_ body: @Sendable () async throws -> T) async throws(StudentFailure) -> T {
+        do { return try await body() } catch { throw StudentFailure(error) }
+    }
+
+    func report(_ studentId: String, period: ProgressPeriod, on: String?) async throws(StudentFailure) -> ProgressWire.Report {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.getProgressReport(
+                path: .init(membershipId: id, studentId: studentId),
+                query: .init(period: .init(rawValue: period.rawValue), on: on)
+            ).ok.body.json
+        }
+    }
+
+    func absences(_ studentId: String, period: ProgressPeriod, on: String?) async throws(StudentFailure) -> ProgressWire.Absences {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.getProgressAbsences(
+                path: .init(membershipId: id, studentId: studentId),
+                query: .init(period: .init(rawValue: period.rawValue), on: on)
+            ).ok.body.json
+        }
+    }
+
+    func memorization(_ studentId: String, hizb: Int?, period: ProgressPeriod, on: String?) async throws(StudentFailure) -> ProgressWire.Map {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.getMemorizationMap(
+                path: .init(membershipId: id, studentId: studentId),
+                query: .init(hizb: hizb, period: .init(rawValue: period.rawValue), on: on)
+            ).ok.body.json
+        }
+    }
+
+    func repetition(_ studentId: String, hizb: Int?, period: ProgressPeriod, on: String?) async throws(StudentFailure) -> ProgressWire.Map {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.getRepetitionMap(
+                path: .init(membershipId: id, studentId: studentId),
+                query: .init(hizb: hizb, period: .init(rawValue: period.rawValue), on: on)
+            ).ok.body.json
+        }
+    }
+
+    /// The A4 document the web prints; the iPhone hands it to the system print sheet.
+    func printDocument(_ studentId: String, period: ProgressPeriod, on: String?) async throws(StudentFailure) -> String {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            let body = try await client.printProgressReport(
+                path: .init(membershipId: id, studentId: studentId),
+                query: .init(period: .init(rawValue: period.rawValue), on: on)
+            ).ok.body.html
+            return try await String(collecting: body, upTo: 4 << 20)
+        }
+    }
+}
+
+/// One screen's state. The period and the selected hizb live here, so a pull to refresh, a period change and a
+/// tap on a juz all go through `load`. Only the latest request may write its answer.
+@MainActor @Observable
+final class StudentProgressModel {
+    let studentId: String
+    private let service: StudentProgressService
+    private let onFailure: (StudentFailure) -> Void
+
+    private(set) var tab: ProgressTab = .report
+    private(set) var period: ProgressPeriod = .month
+    /// A date inside the period shown; nil is the school's current one.
+    private(set) var on: String?
+    private(set) var report: ProgressWire.Report?
+    private(set) var absences: ProgressWire.Absences?
+    private(set) var memorization: ProgressWire.Map?
+    private(set) var repetition: ProgressWire.Map?
+    private(set) var failure: StudentFailure?
+    private(set) var loading = false
+    private(set) var printing = false
+    /// The link receives no attendance: the school refused the absences (403), so the tab goes.
+    private(set) var attendanceRefused = false
+    private var hizb: [ProgressTab: Int] = [:]
+    private var generation = 0
+
+    init(studentId: String, service: StudentProgressService, onFailure: @escaping (StudentFailure) -> Void) {
+        self.studentId = studentId
+        self.service = service
+        self.onFailure = onFailure
+    }
+
+    var attendance: Bool { !attendanceRefused && (report?.attendance ?? true) }
+
+    /// The tabs of the segmented control; no absences without attendance.
+    var tabs: [ProgressTab] { attendance ? ProgressTab.allCases : [.report, .memorization, .repetition] }
+
+    var studentName: String? { report?.student.name ?? absences?.student.name ?? memorization?.student.name ?? repetition?.student.name }
+
+    /// The map on screen, when the tab is one.
+    var map: ProgressWire.Map? {
+        switch tab {
+        case .memorization: memorization
+        case .repetition: repetition
+        default: nil
+        }
+    }
+
+    /// The period of the tab on screen, as the school labels it.
+    var shownPeriod: ProgressWire.Period? {
+        switch tab {
+        case .report: report?.period
+        case .absence: absences?.period
+        case .memorization: memorization?.period
+        case .repetition: repetition?.period
+        }
+    }
+
+    var hasContent: Bool {
+        switch tab {
+        case .report: report != nil
+        case .absence: absences != nil
+        case .memorization: memorization != nil
+        case .repetition: repetition != nil
+        }
+    }
+
+    func select(_ next: ProgressTab) async {
+        guard tab != next else { return }
+        tab = next
+        failure = nil
+        if !hasContent { await load() }
+    }
+
+    func setPeriod(_ next: ProgressPeriod) async {
+        guard period != next else { return }
+        period = next
+        await reloadAll()
+    }
+
+    /// The previous or next period (`earlierOn`, `laterOn`).
+    func open(on date: String) async {
+        on = date
+        await reloadAll()
+    }
+
+    /// A juz or a passage of the map: the hizb to show.
+    func jump(toHizb value: Int) async {
+        guard tab.isMap else { return }
+        hizb[tab] = value
+        await load()
+    }
+
+    /// A new period makes the other tabs stale; only the one on screen is fetched now. The memorization map
+    /// covers the whole history, so it keeps its answer.
+    private func reloadAll() async {
+        report = nil
+        absences = nil
+        repetition = nil
+        await load()
+    }
+
+    func load() async {
+        generation += 1
+        let token = generation
+        let (current, kind, date) = (tab, period, on)
+        loading = true
+        failure = nil
+        defer { if token == generation { loading = false } }
+        do {
+            switch current {
+            case .report:
+                let value = try await service.report(studentId, period: kind, on: date)
+                guard token == generation else { return }
+                report = value
+            case .absence:
+                let value = try await service.absences(studentId, period: kind, on: date)
+                guard token == generation else { return }
+                absences = value
+            case .memorization:
+                let value = try await service.memorization(studentId, hizb: hizb[current], period: kind, on: date)
+                guard token == generation else { return }
+                memorization = value
+                hizb[current] = value.hizb
+            case .repetition:
+                let value = try await service.repetition(studentId, hizb: hizb[current], period: kind, on: date)
+                guard token == generation else { return }
+                repetition = value
+                hizb[current] = value.hizb
+            }
+        } catch {
+            guard token == generation, !error.cancelled else { return }
+            if current == .absence, error.problem?.status == 403 {
+                attendanceRefused = true
+                tab = .report
+                if report == nil { await load() }
+                return
+            }
+            failure = error
+            onFailure(error)
+        }
+    }
+
+    /// Fetches the printable report and opens the system print sheet; the answer is read once, never kept.
+    func printReport(jobName: String) async {
+        guard !printing else { return }
+        printing = true
+        defer { printing = false }
+        do {
+            let html = try await service.printDocument(studentId, period: period, on: on)
+            // The document links the school's stylesheets (print.css hides the menus): resolve them on its host.
+            PrintDocument.printHTML(html, baseURL: API.webURL(path: "/"), jobName: jobName)
+        } catch {
+            guard !error.cancelled else { return }
+            failure = error
+            onFailure(error)
+        }
+    }
+}

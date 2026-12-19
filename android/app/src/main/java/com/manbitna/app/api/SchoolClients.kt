@@ -20,6 +20,7 @@ class SchoolClients(
     val suggestions: SuggestionsApi = HttpSuggestionsApi(apiBaseUrl, membershipId, token, language)
     val conversations: ConversationsApi = HttpConversationsApi(apiBaseUrl, membershipId, token, language)
     val directories: DirectoryPrintApi = HttpDirectoryPrintApi(apiBaseUrl, membershipId, token, language)
+    val progress: ProgressApi = HttpProgressApi(apiBaseUrl, membershipId, token, language)
 }
 
 /** The host root the hand-written clients extend with `/api/v1/m/{membershipId}`. */

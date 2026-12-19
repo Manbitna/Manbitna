@@ -40,6 +40,7 @@ import com.manbitna.api.Person
 import com.manbitna.api.PersonMembership
 import com.manbitna.app.R
 import com.manbitna.app.admin.people.ReasonDialog
+import com.manbitna.app.auth.PrivacyPolicyLink
 import com.manbitna.app.context.roleLabel
 import com.manbitna.app.ui.components.MbDatePicker
 import com.manbitna.app.ui.components.monthStyleOf
@@ -274,6 +275,7 @@ fun AccountScreen(
         ) {
             Text(stringResource(R.string.action_sign_out_all))
         }
+        PrivacyPolicyLink()
     }
 
     if (confirmSignOutAll) {

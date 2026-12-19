@@ -101,3 +101,10 @@ variable "sentry_create_ci_token" {
   type        = bool
   default     = false
 }
+
+variable "privacy_forward_to" {
+  description = "035: where privacy@manbitna.com forwards. CI passes the secret PRIVACY_FORWARD_TO; empty disables it."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

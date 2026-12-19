@@ -24,6 +24,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     // 028 M05: the card scanner at the entrance.
     case Scan
     case Conversations, ConversationDetail
+    // 029 FR-031: one pupil's progress, read only.
+    case StudentProgress
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -50,7 +52,7 @@ struct SchoolRoute: Hashable, Codable, Sendable {
         case .TuitionCharge, .TuitionPayer, .RecordPayment: id != nil
         case .FamilyThread, .StudentRecord, .EditStudent, .GuardianRecord, .ChildProfile, .StaffDetail,
              .GroupDetail, .Timetable, .MyAbsence, .OfficeAbsence, .ReportTeacherAbsence, .CoverHistory,
-             .PupilAttendance, .CallGuardian, .Register, .ConversationDetail: id != nil
+             .PupilAttendance, .CallGuardian, .Register, .ConversationDetail, .StudentProgress: id != nil
         default: true
         }
     }
@@ -86,6 +88,8 @@ struct SchoolAccess: Sendable, Equatable {
         case .Scan: office || role == "teacher"
         // 031 FR-004: adults only; students keep 005 private enquiries.
         case .Conversations, .ConversationDetail: role != "student" && role != "operator"
+        // 029 FR-031: the school decides which pupil (links and assignments) and answers 403 or 404 otherwise.
+        case .StudentProgress: office || role == "teacher" || role == "guardian" || role == "student"
         case .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support, .MembershipManage:
             office && permissions.contains("manage_roles")
         case .Students, .StudentRecord: directory

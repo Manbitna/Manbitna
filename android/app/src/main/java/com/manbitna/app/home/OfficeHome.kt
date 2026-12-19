@@ -22,9 +22,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import com.manbitna.app.ui.components.MbBandIdentity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -334,7 +332,7 @@ internal fun OfficeHomeContent(
     Column(modifier.fillMaxSize().background(colors.bg)) {
         // 028 M02 app bar: the green runs under the status bar and stays there when the page scrolls; the band
         // below draws the school and the role (001 FR-014, constitution III).
-        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(colors.main))
+        MbStatusBarBand()
         LazyColumn(
             Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars),
             verticalArrangement = Arrangement.spacedBy(space.s3),
@@ -343,7 +341,8 @@ internal fun OfficeHomeContent(
                 MbHeaderBand(bottomPadding = space.s5) {
                     MbBandIdentity(
                         schoolName = context.school.nameAr,
-                        roleAndPerson = roleLabelFor(context),
+                        // No role line: the greeting below names the person, and the account sheet shows the role.
+                        roleAndPerson = "",
                         onClick = onAccount,
                         logo = logo,
                         modifier = Modifier.padding(bottom = space.s4),

@@ -102,7 +102,7 @@ fun DemoEntranceScreen(
                     MbButton(
                         text = stringResource(labelRes),
                         onClick = {
-                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
+                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(com.manbitna.app.appLocaleTag(code, null)))
                             onLanguageSelected(code)
                         },
                         variant = MbButtonVariant.Quiet,
