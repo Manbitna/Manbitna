@@ -34,13 +34,15 @@ private func latticeTile() -> Path {
 private struct MbLattice: View {
     let tint: Color
     let alpha: Double
+    /// Rows end on the bottom edge, so a strip above a band continues the band's pattern.
+    var fromBottom = false
     @Environment(\.layoutDirection) private var direction
 
     var body: some View {
         Canvas { context, size in
             let tile = latticeTile()
             let step: CGFloat = 56
-            var y: CGFloat = 0
+            var y: CGFloat = fromBottom ? size.height - (size.height / step).rounded(.up) * step : 0
             while y < size.height {
                 var x: CGFloat = 0
                 while x < size.width {
@@ -87,6 +89,27 @@ struct MbHeaderBand<Content: View>: View {
                 .ignoresSafeArea(edges: card ? [] : .top)
             }
             .clipShape(RoundedRectangle(cornerRadius: card ? theme.radius.panel : 0))
+    }
+}
+
+/// The header band's colour and lattice under the status bar, for a band at the top of a scroll view, whose
+/// own background cannot reach the safe area. Put it in a top overlay of the scroll view: it takes the status
+/// bar's height only where the scroll view touches the top safe area, and stays there when the page scrolls.
+struct MbStatusBarBand: View {
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        let alpha = theme.style.latticeAlpha(dark: theme.colors.isDark)
+        GeometryReader { proxy in
+            ZStack {
+                theme.colors.main
+                if alpha > 0 { MbLattice(tint: theme.colors.second, alpha: alpha, fromBottom: true) }
+            }
+            .frame(height: proxy.safeAreaInsets.top)
+            .ignoresSafeArea(edges: .top)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

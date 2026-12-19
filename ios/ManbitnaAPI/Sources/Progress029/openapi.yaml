@@ -1,0 +1,235 @@
+openapi: 3.0.3
+info:
+  title: Manbitna student progress API (read only, FR-031)
+  version: "1.0"
+  description: >-
+    One pupil's progress for the Android and iPhone apps. Every reader the web allows (the pupil, a linked
+    guardian, an assigned teacher, the office) reads here; the server checks access on each request and words
+    every value in the school's language and digits, so the apps show them as sent. `period` is month, term or
+    year and `on` a date inside it (default: the current month).
+servers:
+- url: https://manbitna.com/api/v1
+- url: http://localhost:8787/api/v1
+security:
+- bearer: []
+paths:
+  /m/{membershipId}/students/{studentId}/progress:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" } ]
+    get:
+      operationId: getProgressReport
+      description: الحصيلة. The results, never combined, beside the previous period's.
+      parameters: [ { $ref: "#/components/parameters/period" }, { $ref: "#/components/parameters/on" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/students/{studentId}/progress/absences:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" } ]
+    get:
+      operationId: getProgressAbsences
+      description: الغياب. Refused (403) when the reader's link receives no attendance.
+      parameters: [ { $ref: "#/components/parameters/period" }, { $ref: "#/components/parameters/on" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Absences" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/students/{studentId}/progress/memorization:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" } ]
+    get:
+      operationId: getMemorizationMap
+      description: خريطة الحفظ, over the whole history.
+      parameters:
+        - { $ref: "#/components/parameters/hizb" }
+        - { $ref: "#/components/parameters/period" }
+        - { $ref: "#/components/parameters/on" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Map" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/students/{studentId}/progress/repetition:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" } ]
+    get:
+      operationId: getRepetitionMap
+      description: خريطة التكرار, over the selected period.
+      parameters:
+        - { $ref: "#/components/parameters/hizb" }
+        - { $ref: "#/components/parameters/period" }
+        - { $ref: "#/components/parameters/on" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Map" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/students/{studentId}/progress/print:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" } ]
+    get:
+      operationId: printProgressReport
+      description: The one-pupil A4 report the web prints (FR-004, SC-003).
+      parameters: [ { $ref: "#/components/parameters/period" }, { $ref: "#/components/parameters/on" } ]
+      responses:
+        "200": { description: Printable document., content: { text/html: { schema: { type: string } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    membershipId: { name: membershipId, in: path, required: true, schema: { type: string, format: uuid } }
+    studentId: { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    period: { name: period, in: query, schema: { type: string, enum: [month, term, year] } }
+    on: { name: on, in: query, schema: { type: string, format: date } }
+    hizb: { name: hizb, in: query, description: 1 to 60; default the latest recited or the next to repeat., schema: { type: integer, minimum: 1, maximum: 60 } }
+  responses:
+    Problem: { description: Problem, content: { application/problem+json: { schema: { type: object } } } }
+  schemas:
+    Student:
+      type: object
+      required: [id, name]
+      properties: { id: { type: string, format: uuid }, name: { type: string } }
+    Period:
+      type: object
+      required: [kind, on]
+      properties:
+        kind: { type: string, enum: [month, term, year] }
+        on: { type: string, format: date }
+        label: { type: string, description: Absent when the school has no such period on that date. }
+        earlierOn: { type: string, format: date, description: Opens the previous period. }
+        laterOn: { type: string, format: date, description: Opens the next period, once it has started. }
+    Result:
+      type: object
+      required: [key, label, value]
+      properties:
+        key: { type: string, enum: [absence, memorization, repetition] }
+        label: { type: string }
+        value: { type: string }
+        previous: { type: string, description: The same result in the previous period. }
+    Lesson:
+      type: object
+      required: [passage, corrected, date, kind, mark, slips, repetition]
+      properties:
+        passage: { type: string }
+        corrected: { type: boolean }
+        date: { type: string }
+        kind: { type: string }
+        mark: { type: string }
+        slips: { type: string }
+        repetition: { type: string }
+    Goal:
+      type: object
+      required: [label, done, target]
+      properties: { label: { type: string }, done: { type: integer }, target: { type: integer } }
+    Note:
+      type: object
+      required: [feedback, homeActivity]
+      properties: { feedback: { type: string }, homeActivity: { type: string } }
+    Report:
+      type: object
+      required: [student, attendance, unit, period, results, goals, awards, subjects, outstanding, lessons]
+      properties:
+        student: { $ref: "#/components/schemas/Student" }
+        attendance: { type: boolean, description: False for a guardian whose link receives no attendance; no absence tab then. }
+        unit: { type: string, description: "«وحدة التعلّم: صفحة»" }
+        period: { $ref: "#/components/schemas/Period" }
+        previousLabel: { type: string }
+        results: { type: array, items: { $ref: "#/components/schemas/Result" } }
+        goals: { type: array, items: { $ref: "#/components/schemas/Goal" } }
+        awards: { type: array, items: { type: string } }
+        note: { $ref: "#/components/schemas/Note" }
+        subjects: { type: array, items: { type: string } }
+        outstanding: { type: array, items: { type: string } }
+        lessons: { type: array, items: { $ref: "#/components/schemas/Lesson" } }
+    Count:
+      type: object
+      required: [label, value]
+      properties: { label: { type: string }, value: { type: string } }
+    Day:
+      type: object
+      required: [date, label, excused]
+      properties: { date: { type: string }, label: { type: string }, excused: { type: boolean } }
+    Absences:
+      type: object
+      required: [student, period, counts, days]
+      properties:
+        student: { $ref: "#/components/schemas/Student" }
+        period: { $ref: "#/components/schemas/Period" }
+        counts: { type: array, items: { $ref: "#/components/schemas/Count" } }
+        days: { type: array, items: { $ref: "#/components/schemas/Day" } }
+    Mark:
+      type: object
+      required: [state, glyph, label]
+      properties:
+        state: { type: string, description: "untouched, learning, revision, memorized, mastered; or unassigned, pending, partial, complete" }
+        glyph: { type: string }
+        label: { type: string }
+    Juz:
+      type: object
+      required: [number, label, name, selected, active, ticks]
+      properties:
+        number: { type: integer }
+        label: { type: string, description: The number in the school's digits. }
+        name: { type: string }
+        selected: { type: boolean }
+        active: { type: boolean }
+        ticks: { type: array, items: { type: string }, description: The state of each unit of the juz, at most 40. }
+    Passage:
+      type: object
+      required: [title, label, hizb, at]
+      properties: { title: { type: string }, label: { type: string }, hizb: { type: integer }, at: { type: integer } }
+    Meter:
+      type: object
+      required: [done, target]
+      properties: { done: { type: integer }, target: { type: integer } }
+    Unit:
+      type: object
+      required: [at, badge, division, title, range, detail, mark]
+      properties:
+        at: { type: integer }
+        badge: { type: string }
+        division: { type: string }
+        title: { type: string }
+        range: { type: string }
+        detail: { type: string }
+        mark: { $ref: "#/components/schemas/Mark" }
+        meter: { $ref: "#/components/schemas/Meter" }
+    Half:
+      type: object
+      required: [hizb, label, selected]
+      properties: { hizb: { type: integer }, label: { type: string }, selected: { type: boolean } }
+    Strip:
+      type: object
+      required: [title, state]
+      properties: { title: { type: string }, state: { type: string } }
+    Logged:
+      type: object
+      required: [title, line, facts]
+      properties: { title: { type: string }, line: { type: string }, facts: { type: array, items: { type: string } } }
+    Center:
+      type: object
+      required: [title, value, detail]
+      properties: { title: { type: string }, value: { type: string }, detail: { type: string } }
+    Map:
+      type: object
+      required: [student, attendance, map, period, unit, hizb, juz, ring, center, legend, hizbTitle, strip, halves, subtotal, due, units, revise, plan, log, licence, artHtml]
+      properties:
+        student: { $ref: "#/components/schemas/Student" }
+        attendance: { type: boolean }
+        map: { type: string, enum: [memorization, repetition] }
+        period: { $ref: "#/components/schemas/Period" }
+        unit: { type: string }
+        hizb: { type: integer }
+        juz: { type: array, items: { $ref: "#/components/schemas/Juz" } }
+        ring: { type: integer, description: Share of the ring filled, 0 to 100. }
+        center: { $ref: "#/components/schemas/Center" }
+        legend: { type: array, items: { $ref: "#/components/schemas/Mark" } }
+        hizbTitle: { type: string }
+        strip: { type: array, items: { $ref: "#/components/schemas/Strip" } }
+        halves: { type: array, items: { $ref: "#/components/schemas/Half" } }
+        subtotal: { type: string }
+        total: { type: string }
+        due: { type: string }
+        units: { type: array, items: { $ref: "#/components/schemas/Unit" } }
+        next: { $ref: "#/components/schemas/Passage" }
+        revise: { type: array, items: { $ref: "#/components/schemas/Passage" } }
+        plan: { type: array, items: { $ref: "#/components/schemas/Passage" } }
+        log: { type: array, items: { $ref: "#/components/schemas/Logged" } }
+        licence: { type: string, description: The Warsh division tables' licence (FR-019). }
+        artHtml: { type: string, description: "The web map's night-sky medallion as a small HTML page (same markup and stylesheets), for the apps to draw the very same artwork. Load it with the school's address as base URL; a tap on a juz navigates to a link whose `hizb` query is the juz's first hizb." }

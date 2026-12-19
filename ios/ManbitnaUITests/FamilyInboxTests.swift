@@ -111,7 +111,7 @@ final class FamilyInboxTests: InboxUITestCase {
         let second = children.element(boundBy: 1).label
         check(first != second, "two different children")
         check(children.element(boundBy: 0).isSelected, "the first child is selected")
-        let attendanceChild = app.staticTexts["family.attendance.child"]
+        let attendanceChild = app.otherElements["family.attendance.child"]
         waitForLabel(attendanceChild, first)
 
         children.element(boundBy: 1).tap()
@@ -120,10 +120,9 @@ final class FamilyInboxTests: InboxUITestCase {
         check(!children.element(boundBy: 0).isSelected, "the first child is no longer selected")
 
         tap(button("nav-week"), "the week tab")
-        let weekChild = app.staticTexts["family.week.child"]
-        expect(weekChild, "the child named on the week")
-        waitForLabel(weekChild, second)
-        let weekLabel = app.staticTexts["family.week.label"]
+        // The band's switcher names the child; the page no longer repeats it.
+        check(children.element(boundBy: 1).isSelected, "the second child stays selected on the week")
+        let weekLabel = app.otherElements["family.week.label"]
         expect(weekLabel, "the week label")
         let thisWeek = weekLabel.label
         tap(button("schedule-week-next"), "next week")
@@ -131,7 +130,7 @@ final class FamilyInboxTests: InboxUITestCase {
         check(button("wg-current-week").exists, "a way back to the current week")
 
         children.element(boundBy: 0).tap()
-        waitForLabel(weekChild, first)
+        waitUntil("the first child is selected on the week", timeout: 20) { children.element(boundBy: 0).isSelected }
         tap(button("nav-attendance"), "the attendance tab")
         waitForLabel(attendanceChild, first)
     }

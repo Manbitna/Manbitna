@@ -53,7 +53,7 @@ class GroupsViewModel(private val api: SchedulingApi) {
         }
     }
 
-    suspend fun loadRoster(groupId: String, onDate: String) = runCatchingProblem {
+    suspend fun loadRoster(groupId: String, onDate: String?) = runCatchingProblem {
         rosterDate = onDate
         roster = api.getGroupRoster(groupId, on = onDate)
     }

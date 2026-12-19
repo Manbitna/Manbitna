@@ -88,6 +88,9 @@ internal fun StudentsNavGraph(
             onOpenTimetable = if (access.allows(SchoolPage.SubjectWeek)) {
                 { open(subjectWeek(SubjectKind.Student, route.requiredId)) }
             } else null,
+            onOpenProgress = if (access.allows(SchoolPage.StudentProgress)) {
+                { open(SchoolRoute(SchoolPage.StudentProgress, route.requiredId)) }
+            } else null,
             onBack = back,
             modifier = modifier,
         )
@@ -138,6 +141,9 @@ internal fun StudentsNavGraph(
         )
         SchoolPage.ChildProfile, SchoolPage.OwnStudentProfile -> ChildProfileScreen(
             api, membershipId, route.id, back, modifier,
+            onOpenProgress = if (access.allows(SchoolPage.StudentProgress)) {
+                { open(SchoolRoute(SchoolPage.StudentProgress, it)) }
+            } else null,
         )
         else -> error("Not a student destination: ${route.page}")
     }

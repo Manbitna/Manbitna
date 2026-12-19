@@ -66,6 +66,7 @@ fun StudentRecordScreen(
     modifier: Modifier = Modifier,
     onOpenAttendance: (() -> Unit)? = null,
     onOpenTimetable: (() -> Unit)? = null,
+    onOpenProgress: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -149,6 +150,13 @@ fun StudentRecordScreen(
                     onOpenAttendance?.let { MbButton(stringResource(R.string.pupil_attendance_title), it, Modifier.weight(1f)) }
                     onOpenTimetable?.let { MbButton(stringResource(R.string.subject_timetable_action), it, Modifier.weight(1f), variant = MbButtonVariant.Secondary) }
                 }
+            }
+            // 029: the pupil's results, absences and the two maps of the Qur'an, read only.
+            onOpenProgress?.let {
+                MbButton(
+                    stringResource(R.string.progress_open), it, Modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s1),
+                    variant = MbButtonVariant.Tinted, icon = R.drawable.ic_book_open,
+                )
             }
 
             MbTabs(

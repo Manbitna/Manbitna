@@ -1,6 +1,7 @@
 package com.manbitna.app.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -17,10 +18,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
@@ -310,7 +313,14 @@ data class MbNavItem(
     val emphasized: Boolean = false,
 )
 
-/** #19 Bottom tab bar · شريط التنقل السفلي. 3–5 destinations, the current one on a tinted tile. */
+/** The bar's icon slot: the scanner's disc, and the height every icon is centred in. */
+private val BAR_SLOT = 44.dp
+
+/**
+ * #19 Bottom tab bar · شريط التنقل السفلي. 3–5 destinations: the current one on a `main_tint` pill with a
+ * `main_text` semibold caption; the scanner is a `main` disc in line with the others, so it never covers
+ * the page above.
+ */
 @Composable
 fun MbBottomBar(
     items: List<MbNavItem>,
@@ -334,14 +344,14 @@ fun MbBottomBar(
                 .height(space.hair)
                 .background(colors.line),
         )
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = space.s1, end = space.s1, top = space.s2, bottom = space.s1),
+            verticalAlignment = Alignment.Top,
+        ) {
             items.forEach { item ->
                 val isSelected = item.id == selectedId
-                val itemColor = when {
-                    item.emphasized -> colors.onMain
-                    isSelected -> colors.mainText
-                    else -> colors.fg2
-                }
+                val itemColor = if (isSelected) colors.mainText else colors.fg2
+                val pill by animateColorAsState(if (isSelected) colors.mainTint else Color.Transparent, label = "tab-indicator")
                 val unreadWord = stringResource(R.string.android_unread_count, item.badgeCount ?: 0)
                 val a11yName = item.badgeDescription ?: if (item.badgeCount != null && item.badgeCount > 0) {
                     "${item.label}، $unreadWord"
@@ -351,34 +361,33 @@ fun MbBottomBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 56.dp)
+                        .defaultMinSize(minHeight = MbTokens.Size.touchTarget)
                         .clip(RoundedCornerShape(space.radiusControl))
-                        .background(
-                            when {
-                                item.emphasized -> colors.main
-                                isSelected -> colors.mainTint
-                                else -> Color.Transparent
-                            },
-                        )
                         .clickable(role = Role.Tab) { onSelect(item.id) }
                         .semantics(mergeDescendants = true) {
                             selected = isSelected
                             contentDescription = a11yName
                         }
-                        .padding(3.dp),
+                        .padding(horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                    verticalArrangement = Arrangement.spacedBy(space.s1),
                 ) {
-                    Box {
-                        Icon(
-                            painter = painterResource(item.icon),
-                            contentDescription = null,
-                            tint = itemColor,
-                            modifier = Modifier.size(MbTokens.Size.iconLg),
-                        )
-                        if (item.badgeCount != null && item.badgeCount > 0) {
-                            Box(modifier = Modifier.align(Alignment.TopEnd)) {
-                                MbBadge(count = item.badgeCount)
+                    // Every icon sits in a slot the scanner's disc fills, so the captions share one line.
+                    Box(Modifier.height(BAR_SLOT), contentAlignment = Alignment.Center) {
+                        if (item.emphasized) {
+                            // The scanner: a school-coloured disc, whether selected or not (028 M01).
+                            Box(Modifier.size(BAR_SLOT).background(colors.main, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(painterResource(item.icon), null, tint = colors.onMain, modifier = Modifier.size(MbTokens.Size.iconLg))
+                            }
+                        } else {
+                            // The selected destination: a tinted pill behind its icon.
+                            Box(Modifier.size(64.dp, 36.dp).background(pill, CircleShape), contentAlignment = Alignment.Center) {
+                                Box {
+                                    Icon(painterResource(item.icon), null, tint = itemColor, modifier = Modifier.size(MbTokens.Size.iconLg))
+                                    if (item.badgeCount != null && item.badgeCount > 0) {
+                                        Box(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp)) { MbBadge(count = item.badgeCount) }
+                                    }
+                                }
                             }
                         }
                     }
@@ -386,7 +395,11 @@ fun MbBottomBar(
                         text = item.label,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        style = type.caption.copy(color = itemColor, textAlign = TextAlign.Center),
+                        style = type.caption.copy(
+                            color = itemColor,
+                            textAlign = TextAlign.Center,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else type.caption.fontWeight,
+                        ),
                     )
                 }
             }

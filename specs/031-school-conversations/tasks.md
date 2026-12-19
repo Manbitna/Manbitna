@@ -98,6 +98,14 @@
 
 ---
 
+## Phase 9: New-message menu and audience picker on phones (FR-012, FR-013)
+
+**Goal**: Let directors and staff start an announcement from the conversations tab, and replace the per-class two-button audience list with a grouped, searchable picker. Web unchanged.
+
+- [x] T032 [P] iPhone: the create button of `ios/Manbitna/Pages/Conversations/ConversationsViews.swift` opens a choice of إعلان (005 compose route `SchoolRoute(.Inbox, relatedId: "compose")`) and مجموعة, each gated per FR-012; the room sheet uses the grouped picker in `ios/Manbitna/Pages/Conversations/AudiencePicker.swift`; selection logic tested in `ios/ManbitnaTests/Pages/ConversationsTests.swift` (FR-012, FR-013).
+- [x] T033 [P] Android: same in `android/app/src/main/java/com/manbitna/app/conversations/{ConversationsScreen.kt,AudiencePicker.kt}`, with an `onNewNotice` argument passed by `home/RoleShell.kt` and `MainActivity.kt` (`SchoolRoute(SchoolPage.Inbox, COMPOSE_ID)`); selection logic tested in `android/app/src/test/java/com/manbitna/app/conversations/AudienceSelectionTest.kt` (FR-012, FR-013).
+- [x] T034 Add the picker's strings to `locales/{ar,en,fr}.ftl` and their Android and iOS outputs (`cargo run -p i18n-export -- --check`), and fix the direction of forward chevrons in the conversations screens (FR-007).
+
 ## Dependencies & Execution Order
 
 - **Phase 2 (T006–T010)** blocks all user story work (`T006` migration first; `T007`, `T008`, `T009` in parallel; `T010` after `T006` & `T007`).

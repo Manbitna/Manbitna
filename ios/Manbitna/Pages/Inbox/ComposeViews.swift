@@ -529,6 +529,12 @@ struct ComposeNoticeView: View {
                 ],
                 selectedId: selection.wrappedValue.groupRecipients?.rawValue
             ) { id in selection.wrappedValue.groupRecipients = NoticeDraftSelection.GroupRecipients(rawValue: id) }
+            // Who receives it and which groups are two separate choices: a rule and a heading keep them apart.
+            Rectangle().fill(theme.colors.line).frame(height: Tokens.Size.hair)
+                .padding(.vertical, Tokens.Space.s3)
+            Text(verbatim: l10n.t("inbox-groups")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, Tokens.Space.s1)
             InboxOptionsView(env: env, kind: .groups) { options in
                 ForEach(options.groups.filter { ArabicSearch.matches($0.label, search) }, id: \.id) { group in
                     let selected = selection.wrappedValue.groupIds ?? []
@@ -641,5 +647,7 @@ private struct RecipientPicker: View {
         .background(theme.colors.raised)
         .presentationDetents([.fraction(0.9)])
         .presentationDragIndicator(.visible)
+        .presentationBackground(theme.colors.raised)
+        .presentationCornerRadius(theme.radius.panel)
     }
 }

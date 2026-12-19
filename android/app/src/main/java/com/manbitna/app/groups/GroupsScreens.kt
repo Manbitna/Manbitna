@@ -1,9 +1,6 @@
 package com.manbitna.app.groups
 
 import java.time.LocalDate
-import com.manbitna.app.ui.isolate
-import com.manbitna.app.ui.formatDayDate
-import com.manbitna.app.api.SessionView
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.foldedContains
@@ -27,7 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.manbitna.app.ui.components.MbDatePicker
+import com.manbitna.app.ui.components.monthStyleOf
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
 import com.manbitna.app.api.NamedRef
@@ -36,8 +36,6 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbDetailRow
-import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbListRow
@@ -110,9 +108,11 @@ internal fun GroupsListContent(groups: List<GroupSummary>, onOpenGroup: (String)
         if (shown.isEmpty()) MbEmptyState(stringResource(R.string.groups_no_match))
         else MbListCard(Modifier.padding(horizontal = space.s4)) {
             shown.forEachIndexed { i, g ->
-                val count = if (g.capacity != null) {
-                    stringResource(R.string.groups_count_of, g.studentCount, g.capacity.toString())
-                } else stringResource(R.string.groups_count_plain, g.studentCount)
+                // %d takes the device locale's digits; normalise the whole chip to the school's.
+                val count = digits.format(
+                    if (g.capacity != null) stringResource(R.string.groups_count_of, g.studentCount, g.capacity.toString())
+                    else stringResource(R.string.groups_count_plain, g.studentCount),
+                )
                 MbListRow(
                     primary = g.label,
                     secondary = listOfNotNull(g.teachers.joinToString("، ") { it.name }.ifEmpty { null }, g.programmeName).joinToString(" · "),
@@ -135,18 +135,12 @@ fun GroupDetailScreen(
     onOpenStudent: ((String) -> Unit)? = null,
     searchStudents: (suspend (String) -> List<NamedRef>?)? = null,
     onOpenWeek: (() -> Unit)? = null,
-    /** The group's coming lessons, dated (028 M08); each opens its register. */
-    loadLessons: (suspend () -> List<SessionView>)? = null,
-    onOpenSession: ((SessionView) -> Unit)? = null,
-    language: String = "ar",
     monthNames: String? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
     val digits = LocalMbDigits.current
-    var lessons by remember(groupId) { mutableStateOf<List<SessionView>?>(null) }
-    LaunchedEffect(groupId) { lessons = runCatching { loadLessons?.invoke() }.getOrNull() }
     var onDate by rememberSaveable { mutableStateOf("") }
     var query by rememberScreenDraft("group-student-search") { mutableStateOf("") }
     var studentChoices by remember { mutableStateOf<List<NamedRef>?>(emptyList()) }
@@ -202,62 +196,36 @@ fun GroupDetailScreen(
                 .padding(bottom = space.s6),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
-            if (group != null) {
-                MbDetails(
-                    rows = listOf(
-                        MbDetailRow(stringResource(R.string.groups_fact_programme), group.programmeName),
-                        MbDetailRow(stringResource(R.string.groups_field_year), group.periodLabel),
-                        MbDetailRow(
-                            stringResource(R.string.groups_fact_capacity),
-                            group.capacity?.toString() ?: stringResource(R.string.groups_capacity_none),
-                        ),
-                    ),
-                    modifier = Modifier.padding(horizontal = space.s4),
-                )
-                onOpenWeek?.let {
-                    MbButton(stringResource(R.string.subject_timetable_action), it, variant = MbButtonVariant.Secondary, modifier = Modifier.padding(horizontal = space.s4))
-                }
-            }
-
-            if (loadLessons != null) {
-                MbSectionHeader(text = stringResource(R.string.groups_lessons_title))
-                val next = lessons?.filter { it.status != "cancelled" }.orEmpty()
-                if (lessons != null && next.isEmpty()) {
-                    MbEmptyState(stringResource(R.string.groups_lessons_empty))
-                } else if (next.isNotEmpty()) {
-                    MbListCard(Modifier.padding(horizontal = space.s4)) {
-                        next.forEachIndexed { i, s ->
-                            val day = runCatching { LocalDate.parse(s.sessionDate) }.getOrNull()
-                            MbListRow(
-                                primary = day?.let { formatDayDate(it, language, monthNames, digits) } ?: s.sessionDate,
-                                secondary = listOfNotNull(
-                                    isolate(digits.format("${s.startTime.take(5)}–${s.endTime.take(5)}")), s.room?.name,
-                                ).joinToString(" · "),
-                                chevron = onOpenSession != null, showDivider = i < next.lastIndex,
-                                onClick = onOpenSession?.let { open -> { open(s) } },
-                            )
-                        }
-                    }
-                }
-            }
-            // Roster by date (names only — FR-010, Constitution III).
-            MbSectionHeader(text = stringResource(R.string.groups_roster_title))
-            Row(
+            // The group's facts on one line, its timetable at the end, so the roster starts near the top (as on iPhone).
+            if (group != null) Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4),
                 horizontalArrangement = Arrangement.spacedBy(space.s2),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                MbTextField(
-                    value = onDate,
-                    onValueChange = { onDate = it },
-                    label = stringResource(R.string.groups_roster_on),
-                    kind = MbFieldKind.Ltr,
+                val capacity = group.capacity?.let { stringResource(R.string.groups_fact_capacity) + " " + digits.format(it) }
+                BasicText(
+                    listOfNotNull(group.programmeName, group.periodLabel, capacity).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = LocalMbType.current.body.copy(color = colors.fg2),
                     modifier = Modifier.weight(1f),
                 )
-                MbButton(
-                    text = stringResource(R.string.groups_roster_show),
-                    onClick = { scope.launch { vm.loadRoster(groupId, onDate) } },
-                    variant = MbButtonVariant.Secondary,
+                onOpenWeek?.let { MbButton(stringResource(R.string.subject_timetable_action), it, variant = MbButtonVariant.Secondary) }
+            }
+            // Roster by date (names only — FR-010, Constitution III). Picking a day shows its list at once; no picked day is today's.
+            MbSectionHeader(text = stringResource(R.string.groups_roster_title))
+            Column(Modifier.padding(horizontal = space.s4)) {
+                MbDatePicker(
+                    label = stringResource(R.string.groups_roster_on),
+                    value = runCatching { LocalDate.parse(onDate) }.getOrNull(),
+                    onChange = { onDate = it.toString(); scope.launch { vm.loadRoster(groupId, onDate) } },
+                    monthStyle = monthStyleOf(monthNames),
                 )
+                if (onDate.isNotBlank()) {
+                    MbButton(
+                        text = stringResource(R.string.android_date_clear),
+                        onClick = { onDate = ""; scope.launch { vm.loadRoster(groupId, null) } },
+                        variant = MbButtonVariant.Quiet,
+                    )
+                }
             }
             val entries = vm.roster?.entries.orEmpty()
             if (entries.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {

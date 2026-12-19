@@ -249,10 +249,6 @@ private fun SuggestionComposer(identity: SuggestionIdentity, draft: SuggestionDr
             Modifier.semantics { heading() },
             style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg),
         )
-        BasicText(
-            "${identity.schoolName} · ${roleLabel(identity.role, identity.formOfAddress)} · ${isolate(identity.personName)}",
-            style = noteStyle(),
-        )
         BasicText(stringResource(R.string.suggestions_privacy), style = noteStyle())
         BasicText(stringResource(R.string.suggestions_warning), style = noteStyle())
         MbTextArea(

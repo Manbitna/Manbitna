@@ -1,0 +1,91 @@
+<!doctype html>
+{# The map's night-sky medallion alone, for the Android and iPhone apps (029 FR-031): the same markup and
+   stylesheets as the web map, so the apps draw the very same artwork. The apps load it with the school's
+   address as base URL and turn a tap on a juz (its link's `hizb`) into their own navigation. #}
+<html lang="{{ page.layout.lang }}" dir="{{ page.layout.dir }}"{% if let Some(p) = page.layout.palette %} data-palette="{{ p }}"{% endif %} data-style="{{ page.layout.style }}" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/progress.css">
+<link rel="stylesheet" href="/css/progress-art.css">
+<style>html, body { margin: 0; padding: 0; background: transparent; } .progress-atlas { display: block; margin: 0; } .progress-night { margin: 0; }</style>
+</head>
+<body>
+<div class="progress-map" data-map="{% if page.repetition %}repetition{% else %}memorization{% endif %}">
+<div class="progress-atlas">
+<section class="progress-night">
+  <div class="progress-scene">
+    {% include "progress/_sky.html" %}
+    <svg class="progress-dial" viewBox="-283 -283 566 566" role="group" aria-label="{{ page.tr.t("progress-juz-label") }}">
+      {% include "progress/_rosette.html" %}
+      {% for s in page.sectors %}
+      <a class="progress-sector" data-juz="{{ loop.index }}" href="{{ s.href }}" aria-label="{{ s.name }}"{% if s.selected %} aria-current="true"{% endif %}{% if s.active %} data-active{% endif %}>
+        <title>{{ s.name }}</title>
+        <g transform="rotate({{ s.angle }})">
+          <path class="tile" d="M-25 -248L-20 -202Q-10 -202 0 -192Q10 -202 20 -202L25 -248Q0 -252 -25 -248Z"/>
+          <path class="arch" d="M-15 -210Q0 -209 0 -201Q0 -209 15 -210"/>
+          <circle cy="-212" r="1.8"/>
+        </g>
+        {% for k in s.ticks %}<path class="tick" transform="rotate({{ k.rotation }})" d="M0 -263v{{ k.length }}" stroke-width="{{ k.width }}" data-state="{{ k.state }}"/>{% endfor %}
+        <text x="{{ s.number_at.0 }}" y="{{ s.number_at.1 }}" dy="7">{{ s.number }}</text>
+      </a>
+      {% endfor %}
+      <g class="progress-arc" transform="rotate(-90)">
+        <circle r="105"/>
+        <circle r="105" pathLength="100" stroke-dasharray="{{ page.ring }} 100"/>
+      </g>
+      <g class="progress-seal" aria-hidden="true">
+        <text y="-43">{{ page.center_title }}</text>
+        <text y="15" class="figure">{{ page.center_value }}</text>
+        <text y="55">{{ page.center_detail }}</text>
+      </g>
+    </svg>
+    <p class="visually-hidden">{{ page.center_title }}: {{ page.center_value }} · {{ page.center_detail }}</p>
+  </div>
+  <ul class="progress-key">
+    {% for m in page.legend %}<li><i data-state="{{ m.state }}" aria-hidden="true"></i>{{ m.label }}</li>{% endfor %}
+  </ul>
+  <p>{{ page.tr.t("progress-map-help") }}</p>
+</section>
+</div>
+</div>
+<script>
+// Redraws only what changes between two answers of the same map (the juz tiles, their unit marks, the ring
+// and the seal), so the apps never reload the page when the reader moves to another juz or period. Takes
+// the map JSON (`juz`, `ring`, `center`); returns false when the shape changed (another unit, so another
+// number of marks) and the app must load the new `artHtml` instead.
+window.mbArtUpdate = function (d) {
+  var sectors = document.querySelectorAll('.progress-sector');
+  if (!d || !d.juz || d.juz.length !== sectors.length) return false;
+  for (var i = 0; i < d.juz.length; i++) {
+    if (sectors[i].querySelectorAll('.tick').length !== d.juz[i].ticks.length) return false;
+  }
+  var first = d.legend && d.legend.length ? d.legend[0].state : '';
+  d.juz.forEach(function (j, i) {
+    var el = sectors[i];
+    if (j.selected) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
+    if (j.active) el.setAttribute('data-active', ''); else el.removeAttribute('data-active');
+    el.setAttribute('aria-label', j.name);
+    var t = el.querySelector('title'); if (t) t.textContent = j.name;
+    // A unit still in the first state of the key draws short, as on the server (maps.rs, `ticks`).
+    el.querySelectorAll('.tick').forEach(function (k, n) {
+      k.setAttribute('data-state', j.ticks[n]);
+      k.setAttribute('d', 'M0 -263v' + (j.ticks[n] === first ? 8 : 13));
+    });
+  });
+  var arc = document.querySelectorAll('.progress-arc circle')[1];
+  if (arc) arc.setAttribute('stroke-dasharray', d.ring + ' 100');
+  var seal = document.querySelectorAll('.progress-seal text');
+  if (d.center && seal.length === 3) {
+    seal[0].textContent = d.center.title; seal[1].textContent = d.center.value; seal[2].textContent = d.center.detail;
+    var p = document.querySelector('.progress-scene > p');
+    if (p) p.textContent = d.center.title + ': ' + d.center.value + ' · ' + d.center.detail;
+  }
+  return true;
+};
+</script>
+</body>
+</html>

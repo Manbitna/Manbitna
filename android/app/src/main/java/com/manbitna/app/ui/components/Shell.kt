@@ -1,5 +1,7 @@
 package com.manbitna.app.ui.components
 
+import android.app.Activity
+import android.content.ContextWrapper
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,6 +28,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 import com.manbitna.app.R
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
@@ -79,38 +91,9 @@ fun MbHeaderBand(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    val alpha = LocalMbStyle.current.latticeAlpha(colors.isDark)
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val tile = rememberVectorPainter(ImageVector.vectorResource(R.drawable.lattice))
-    val tint = ColorFilter.tint(colors.second)
-
     val shape = RoundedCornerShape(if (card) space.radiusCard else 0.dp)
     Box(modifier = modifier.fillMaxWidth().clip(shape).background(colors.main)) {
-        if (alpha > 0f) {
-            Canvas(
-                Modifier
-                    .matchParentSize()
-                    .clipToBounds()
-                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
-            ) {
-                val step = tile.intrinsicSize.width
-                var y = 0f
-                while (y < size.height) {
-                    var x = 0f
-                    while (x < size.width) {
-                        translate(x, y) { with(tile) { draw(tile.intrinsicSize, alpha = alpha, colorFilter = tint) } }
-                        x += step
-                    }
-                    y += step
-                }
-                // Fade toward the inline end so text at the inline end stays on a calm ground.
-                val fade = listOf(Color.Black, Color.Transparent)
-                drawRect(
-                    brush = Brush.horizontalGradient(if (rtl) fade.reversed() else fade),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
-        }
+        BandLattice(Modifier.matchParentSize())
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -118,6 +101,71 @@ fun MbHeaderBand(
                 .padding(start = space.s4, end = space.s4, top = if (card) space.s4 else space.s2, bottom = if (card) space.s4 else bottomPadding),
             content = content,
         )
+    }
+}
+
+/** The band's lattice; with [fromBottom] its rows end on the bottom edge, so a strip above a band continues it. */
+@Composable
+private fun BandLattice(modifier: Modifier, fromBottom: Boolean = false) {
+    val colors = LocalMbColors.current
+    val alpha = LocalMbStyle.current.latticeAlpha(colors.isDark)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val tile = rememberVectorPainter(ImageVector.vectorResource(R.drawable.lattice))
+    val tint = ColorFilter.tint(colors.second)
+
+    if (alpha > 0f) {
+        Canvas(
+            modifier
+                .clipToBounds()
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
+        ) {
+            val step = tile.intrinsicSize.width
+            var y = if (fromBottom) size.height - ceil(size.height / step) * step else 0f
+            while (y < size.height) {
+                var x = 0f
+                while (x < size.width) {
+                    translate(x, y) { with(tile) { draw(tile.intrinsicSize, alpha = alpha, colorFilter = tint) } }
+                    x += step
+                }
+                y += step
+            }
+            // Fade toward the inline end so text at the inline end stays on a calm ground.
+            val fade = listOf(Color.Black, Color.Transparent)
+            drawRect(
+                brush = Brush.horizontalGradient(if (rtl) fade.reversed() else fade),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
+}
+
+/**
+ * The header band's colour and lattice under the status bar, for a band at the top of a scrolling list: it stays
+ * when the list scrolls, and its lattice continues the band's. It takes the status bar's height only where that
+ * inset is not consumed above it (the demo bar's), and only then turns the status bar's icons light.
+ */
+@Composable
+fun MbStatusBarBand(modifier: Modifier = Modifier) {
+    var covers by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    if (covers && !view.isInEditMode) {
+        DisposableEffect(view) {
+            val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
+                .filterIsInstance<Activity>().firstOrNull()?.window
+            val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+            val before = bars?.isAppearanceLightStatusBars
+            bars?.isAppearanceLightStatusBars = false
+            onDispose { if (before != null) bars.isAppearanceLightStatusBars = before }
+        }
+    }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .windowInsetsTopHeight(WindowInsets.statusBars)
+            .onSizeChanged { covers = it.height > 0 }
+            .background(LocalMbColors.current.main),
+    ) {
+        BandLattice(Modifier.matchParentSize(), fromBottom = true)
     }
 }
 

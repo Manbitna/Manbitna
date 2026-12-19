@@ -40,7 +40,7 @@ final class FamilyTests: ManbitnaUITestCase {
         let second = children().element(boundBy: 1).label
         XCTAssertNotEqual(first, second)
         XCTAssertTrue(children().element(boundBy: 0).isSelected)
-        let attendanceChild = app.staticTexts["family.attendance.child"]
+        let attendanceChild = app.otherElements["family.attendance.child"]
         XCTAssertTrue(attendanceChild.waitForExistence(timeout: 15))
         waitForLabel(attendanceChild, first)
 
@@ -52,11 +52,10 @@ final class FamilyTests: ManbitnaUITestCase {
 
         // Week: the choice follows to the other tab, and the week moves.
         app.buttons["الأسبوع"].tap()
-        let weekChild = app.staticTexts["family.week.child"]
-        XCTAssertTrue(weekChild.waitForExistence(timeout: 15))
-        waitForLabel(weekChild, second)
+        // The band's switcher names the child; the page no longer repeats it.
+        XCTAssertTrue(children().element(boundBy: 1).waitForExistence(timeout: 15))
         XCTAssertTrue(children().element(boundBy: 1).isSelected)
-        let weekLabel = app.staticTexts["family.week.label"]
+        let weekLabel = app.otherElements["family.week.label"]
         XCTAssertTrue(weekLabel.waitForExistence(timeout: 15))
         let thisWeek = weekLabel.label
         app.buttons["الأسبوع التالي"].tap()
@@ -64,9 +63,10 @@ final class FamilyTests: ManbitnaUITestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: weekLabel)], timeout: 10), .completed)
         XCTAssertTrue(app.buttons["الأسبوع الحالي"].exists, "a way back to the current week")
 
-        // Back to the first child on the week: that child is named, and the attendance tab agrees.
+        // Back to the first child on the week: that child is selected, and the attendance tab agrees.
         children().element(boundBy: 0).tap()
-        waitForLabel(weekChild, first)
+        let firstSelected = NSPredicate(format: "isSelected == true")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: firstSelected, object: children().element(boundBy: 0))], timeout: 15), .completed)
         app.buttons["الحضور"].tap()
         waitForLabel(attendanceChild, first)
     }

@@ -140,12 +140,13 @@ struct MbIconTile: View {
 }
 
 /// A chevron that points to the end of the line in either direction.
+/// `chevron-right` is marked `language-direction: left-to-right` in Icons.xcassets, so SwiftUI
+/// mirrors it in RTL; choosing `chevron-left` here as well flipped it twice (constitution, RTL).
 struct MbChevron: View {
     @Environment(\.mbTheme) private var theme
-    @Environment(\.layoutDirection) private var direction
 
     var body: some View {
-        MbIconImage(name: direction == .rightToLeft ? "chevron-left" : "chevron-right", size: 18, color: theme.colors.fg2)
+        MbIconImage(name: "chevron-right", size: 18, color: theme.colors.fg2)
     }
 }
 

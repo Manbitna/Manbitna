@@ -6,9 +6,12 @@
 
 mod goals;
 mod homework;
+mod json;
 mod maps;
 mod office;
 mod periods;
+
+pub(crate) use json::{absences_json, map_json, print_document, report_json};
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -382,6 +385,9 @@ struct ReportPage {
     unit_label: String,
     /// The passage of the open form, when it was picked rather than typed.
     picked: String,
+    period_json: serde_json::Value,
+    attendance: bool,
+    goal_bars: Vec<(String, u32, u32)>,
 }
 
 /// What a refused POST gives back to the page.
@@ -404,6 +410,20 @@ async fn respond(
     typed: Typed,
     query: &HashMap<String, String>,
 ) -> Result<Response, Problem> {
+    let (page, status) = report(req, auth, subject, lesson, notice, typed, query).await?;
+    Ok(no_store(render(status, &page, &HeaderMap::new())?))
+}
+
+/// The report page, before it is rendered: the web shows it, the apps read it as JSON (FR-031).
+async fn report(
+    req: &Request<'_>,
+    auth: &Auth,
+    subject: Subject,
+    lesson: Option<Uuid>,
+    notice: Option<&str>,
+    typed: Typed,
+    query: &HashMap<String, String>,
+) -> Result<(ReportPage, StatusCode), Problem> {
     let actor: &Actor = &req.actor;
     let today = actor.school.today;
     let (tr, layout, shell) = chrome(req, auth, &subject.name).await?;
@@ -428,6 +448,7 @@ async fn respond(
     let earned = goals::load(req, &subject, &periods, &entries, &records.days).await.map_err(|e| auth.internal(e))?;
     let can_set_goals = may(req, Action::SetProgressGoals, subject.id).await;
     let section = goals::section(tr, &fmt, &earned, &periods, &href(&actor.school.slug, actor.role, subject.id), can_set_goals);
+    let earned_bars = section.bars.clone();
     let (subjects, owed) = homework_lines(tr, &fmt, records.homework.iter().filter(|h| shown.contains(h.due_on)), today);
     let page_href = href(&actor.school.slug, actor.role, subject.id);
     // shortcut: the newest 100 of the period are listed; page them when a school records more.
@@ -538,8 +559,11 @@ async fn respond(
         mark_label: limited(tr, "progress-mark"),
         errors: Messages(typed.errors.into_iter().map(|(field, key)| (field, limited(tr, key))).collect()),
         open,
+        period_json: periods.json(),
+        attendance: subject.attendance,
+        goal_bars: earned_bars,
     };
-    Ok(no_store(render(status, &page, &HeaderMap::new())?))
+    Ok((page, status))
 }
 
 /// «subject: handed in N of M» per subject, and one line per outstanding exercise (FR-027).
@@ -604,13 +628,19 @@ async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, query: Ha
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let subject = subject(&req, &auth, student).await?;
+    let page = absences_page(&req, &auth, subject, &query).await?;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn absences_page(req: &Request<'_>, auth: &Auth, subject: Subject, query: &HashMap<String, String>) -> Result<AbsencesPage, Problem> {
+    let (req, auth) = (req, auth);
     if !subject.attendance {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let actor = &req.actor;
-    let (tr, layout, shell) = chrome(&req, &auth, &subject.name).await?;
+    let (tr, layout, shell) = chrome(req, auth, &subject.name).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let periods = Periods::load(&req, tr, &fmt, &query).await.map_err(|e| auth.internal(e))?;
+    let periods = Periods::load(req, tr, &fmt, query).await.map_err(|e| auth.internal(e))?;
     let range = periods.range();
     let days = progress::absences(&req.tx, subject.id, range.from, range.to).await.map_err(|e| auth.internal(e))?;
     let base = href(&actor.school.slug, actor.role, subject.id);
@@ -628,9 +658,11 @@ async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, query: Ha
         back_href: home_path(&actor.school.slug, actor.role),
         tabs: destinations(tr, &base, true, "absences", &periods.query(), map_links(&base)),
         period: Nav::new(&periods, tr, &format!("{base}/absences")),
+        excused: days.iter().map(|d| d.1).rev().collect(),
         days: dated(tr, &fmt, days),
+        period_json: periods.json(),
     };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    Ok(page)
 }
 
 /// The missed days in words, the latest first.
@@ -651,7 +683,10 @@ struct AbsencesPage {
     tabs: Vec<Tab>,
     period: Nav,
     days: Vec<(String, String)>,
+    /// Whether each of `days` was excused, in the same order.
+    excused: Vec<bool>,
     counts: [(String, String); 3],
+    period_json: serde_json::Value,
 }
 
 async fn staff_absences(

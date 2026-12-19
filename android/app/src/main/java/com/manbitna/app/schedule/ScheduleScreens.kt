@@ -242,18 +242,16 @@ fun TeacherHomeScreen(
 
 /**
  * US6 Student or Guardian child week (015 FR-033, FR-035): the child's week as a seven-day
- * time-axis table (a day switcher on phones), previous, next and current week, the child's full
- * stored name on the destination, and loading, empty and unavailable told apart.
+ * time-axis table (a day switcher on phones), previous, next and current week (the family band
+ * above it names the child), and loading, empty and unavailable told apart.
  */
 @Composable
 fun FamilyWeekScreen(
     vm: ScheduleViewModel,
     studentId: String,
-    studentName: String,
     from: String,
     to: String,
     arabicIndic: Boolean = false,
-    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     today: LocalDate? = null,
     weekendDays: List<Int>? = null,
@@ -290,12 +288,6 @@ fun FamilyWeekScreen(
     }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        MbTopBar(
-            title = stringResource(R.string.schedule_family_title),
-            subtitle = studentName,
-            onBack = onBack,
-            backLabel = stringResource(R.string.action_back),
-        )
         if (vm.problem != null || failure != null) {
             MbBanner(
                 kind = MbBannerKind.Error,
@@ -311,7 +303,7 @@ fun FamilyWeekScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = space.s6),
+                .padding(top = space.s3, bottom = space.s6),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
             if (weekDays.isNotEmpty()) {

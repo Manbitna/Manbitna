@@ -22,6 +22,8 @@ internal enum class SchoolPage {
     Scan,
     // 031: school conversations.
     Conversations, ConversationDetail,
+    // 029: one pupil's progress (read only).
+    StudentProgress,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -43,7 +45,7 @@ internal data class SchoolRoute(
         SchoolPage.MyAbsence, SchoolPage.OfficeAbsence, SchoolPage.ReportTeacherAbsence,
         SchoolPage.CoverHistory, SchoolPage.PupilAttendance, SchoolPage.CallGuardian, SchoolPage.Register,
         SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge,
-        SchoolPage.ConversationDetail -> id != null
+        SchoolPage.ConversationDetail, SchoolPage.StudentProgress -> id != null
         SchoolPage.ReversePayment -> id != null && relatedId != null
         else -> true
     }
@@ -99,6 +101,7 @@ internal data class SchoolAccess(
         SchoolPage.Suggestions -> role != "student" && role != "operator"
         SchoolPage.Scan -> scanEntrance && (office || role == "teacher")
         SchoolPage.Conversations, SchoolPage.ConversationDetail -> role != "student" && role != "operator"
+        SchoolPage.StudentProgress -> office || role == "teacher" || role == "guardian" || role == "student"
     }
 
     fun awaitsCoordinator(page: SchoolPage): Boolean =

@@ -177,6 +177,12 @@ struct StudentRecordPage: View {
                             .accessibilityIdentifier("student.timetable")
                         }
                     }
+                    if page.access.allows(.StudentProgress) {
+                        MbButton(l10n.t("progress-open"), variant: .secondary, icon: "chart-bar", size: .wide) {
+                            page.open(.StudentProgress, id: current.studentId)
+                        }
+                        .accessibilityIdentifier("student.progress")
+                    }
                 }
                 .padding(Tokens.Space.s4)
             }

@@ -43,3 +43,12 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 - [x] T042 Second-school test for the slice 1, 3 and 4 journeys (SC-010).
 - [x] T043 RTL, phone widths, keyboard juz selector, hard-coded strings and JS budget checks; run `quickstart.md`; update `checklists/` and `specs/README.md` status (SC-001, SC-007).
   - Checked in the browser on a local demo school: RTL and no sideways scroll at 320 and 390 px and desktop on the new pages. A4 pagination of the certificate and printout was not checked on paper.
+
+## Slice 6 · Android and iPhone, read only (FR-031)
+
+- [x] T044 Contract `contracts/openapi.yaml` (report, absences, map, printout) and JSON handlers in `crates/app/src/api/students/progress.rs` reusing the web's access check, periods, results and maps (FR-031, FR-020–FR-023, SC-006).
+- [x] T045 Access tests in `tests/access/tests/progress.rs`: linked guardian, unrelated guardian, guardian without attendance, assigned and unassigned teacher, own student, other student, other school (SC-009).
+- [x] T046 iPhone: `Progress029` client, `StudentProgress` page with the four destinations, period switch, ring, hizb list and print; entries from the pupil record and the child and own profiles (FR-031).
+- [x] T047 Android: same page and entries, `ProgressApi`, print through the system sheet; `cargo run -p tokens -- parity` (FR-031, 017 FR-003).
+- [x] T048 Check in the demo school on both apps as guardian, teacher and director; demo data shows recitations for the pupils those personas reach.
+  - Checked on 2026-12-19 on an iPhone 17 Pro simulator and an Android 15 emulator against the demo devserver: guardian (all four destinations), teacher and director (report), printout on both. Not checked: VoiceOver/TalkBack, landscape, tablets.

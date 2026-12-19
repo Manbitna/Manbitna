@@ -23,9 +23,12 @@ struct SubjectWeekView: View {
 
     var body: some View {
         let days = model.days
+        let title = model.heading.map { l10n.t(model.subject.kind.titleKey, $0.name) } ?? l10n.t("subject-timetable-action")
         SchedPage {
-            SchedHeading(text: model.heading.map { l10n.t(model.subject.kind.titleKey, $0.name) } ?? l10n.t("subject-timetable-action"))
-                .accessibilityIdentifier("subject.week.title")
+            // The office's bar names its service, so the week names itself in the page; elsewhere the bar does.
+            if model.office {
+                SchedHeading(text: title).accessibilityIdentifier("subject.week.title")
+            }
             if let draft = model.draft {
                 Text(verbatim: l10n.t("subject-week-draft") + " · " + draft.label)
                     .mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
@@ -35,7 +38,10 @@ struct SubjectWeekView: View {
                 MbBanner(kind: .info, text: l10n.t("subject-week-inactive"))
             }
             if model.office && !model.drafts.isEmpty { versions }
-            navigator(days: days)
+            MbWeekNavigator(
+                days: days, monthNames: monthNames, showsCurrent: model.offset != 0, identifier: "subject.week.label",
+                onPrevious: model.previous, onCurrent: model.current, onNext: model.next
+            )
             table(days: days)
             ForEach(model.exceptions, id: \.date) { day in
                 MbListRow(primary: day.names.joined(separator: " · "), secondary: dateLabel(day.date))
@@ -44,6 +50,7 @@ struct SubjectWeekView: View {
                 MbListRow(primary: link.1) { onOpenSubject(link.0) }
             }
         }
+        .schedTitle(model.office ? nil : title)
         .task { await model.loadContext() }
         .task(id: "\(model.offset)|\(model.draftId ?? "")") { await model.load() }
         .refreshable { await model.load() }
@@ -61,25 +68,6 @@ struct SubjectWeekView: View {
                         variant: model.draftId == draft.id ? .primary : .secondary
                     ) { model.show(draft: draft.id) }
                 }
-            }
-        }
-    }
-
-    private func navigator(days: [LocalDate]) -> some View {
-        let label = l10n.t(
-            "schedule-week-label",
-            formatShortDate(days[0], language: language, monthNames: monthNames, digits: digits),
-            formatShortDate(days[days.count - 1], language: language, monthNames: monthNames, digits: digits)
-        )
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: label)
-                .mbText(theme.type.bodyStrong).fontWeight(.semibold).foregroundStyle(theme.colors.fg)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("subject.week.label")
-            MbChipFlowLayout(spacing: 6, lineSpacing: 6) {
-                MbButton(l10n.t("schedule-week-prev"), variant: .secondary) { model.previous() }
-                if model.offset != 0 { MbButton(l10n.t("wg-current-week"), variant: .secondary) { model.current() } }
-                MbButton(l10n.t("schedule-week-next"), variant: .secondary) { model.next() }
             }
         }
     }

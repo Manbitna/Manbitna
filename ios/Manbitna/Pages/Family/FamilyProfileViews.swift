@@ -4,6 +4,7 @@ import SwiftUI
 /// `family/ChildProfileScreen.kt`, 002 US2-4. Never another guardian, a contact number or a link flag: the
 /// school sends none of them, and none is asked for. Loading, unavailable and a withdrawn child are different states.
 struct FamilyProfilePage: View {
+    let context: PageContext
     let monthNames: String?
 
     @State private var model: FamilyProfileModel
@@ -13,6 +14,7 @@ struct FamilyProfilePage: View {
 
     /// A nil `studentId` is the signed-in student's own record.
     init(context: PageContext, studentId: String?) {
+        self.context = context
         monthNames = context.app.context?.school.monthNames
         _model = State(initialValue: FamilyProfileModel(
             reader: context.familyReader, studentId: studentId, onFailure: context.familyFailure
@@ -64,6 +66,12 @@ struct FamilyProfilePage: View {
         }
         MbStatusChip(kind: .neutral, label: l10n.t(profile.statusKey)).padding(.horizontal, Tokens.Space.s4)
         MbDetails(rows: rows(profile, language: language)).padding(.horizontal, Tokens.Space.s4)
+        // 029 FR-031: the pupil's progress; the school answers for the link (a guardian) or the pupil's own account.
+        MbButton(l10n.t("progress-open"), variant: .secondary, icon: "chart-bar", size: .wide) {
+            context.open(SchoolRoute(.StudentProgress, id: profile.studentId))
+        }
+        .padding(.horizontal, Tokens.Space.s4)
+        .accessibilityIdentifier("family.progress")
         if !profile.groups.isEmpty {
             MbSectionHeader(text: l10n.t("students-tab-groups"))
             ForEach(Array(profile.groups.enumerated()), id: \.offset) { _, group in

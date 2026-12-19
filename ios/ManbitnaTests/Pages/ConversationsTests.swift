@@ -134,3 +134,37 @@ struct ConversationsTests {
         #expect(model.draft(for: "conv-1", visibility: "public") == "")
     }
 }
+
+/// 031 FR-013: chips, chip removal and select all of the group audience picker.
+@Suite struct RoomAudienceTests {
+    let groups = ["g1", "g2", "g3"]
+    let staff = ["m1", "m2"]
+
+    @Test func aFullyChosenClassSectionIsOneChip() {
+        let audience = RoomAudience(groupTeachers: ["g2"], groupGuardians: ["g1", "g2", "g3"], committee: ["m2"])
+        #expect(audience.chips(groupIds: groups, staffIds: staff) == [.allGuardians, .teachers("g2"), .member("m2")])
+        #expect(audience.count == 5)
+    }
+
+    @Test func removingAChipClearsOnlyItsAudiences() {
+        var audience = RoomAudience(allStaff: true, groupTeachers: ["g1"], groupGuardians: ["g1", "g2", "g3"])
+        audience.remove(.allGuardians)
+        #expect(audience == RoomAudience(allStaff: true, groupTeachers: ["g1"]))
+    }
+
+    @Test func selectAllAddsTheVisibleItemsThenClearsThem() {
+        var set: Set<String> = ["g1"]
+        RoomAudience.toggleAll(&set, visible: ["g1", "g2"])
+        #expect(set == ["g1", "g2"])
+        RoomAudience.toggleAll(&set, visible: ["g1", "g2"])
+        #expect(set.isEmpty)
+        var filtered: Set<String> = ["g1", "g3"]
+        RoomAudience.toggleAll(&filtered, visible: ["g1"])
+        #expect(filtered == ["g3"])
+    }
+
+    @Test func segmentsKeepTheServerOrder() {
+        let audience = RoomAudience(teachersOnly: true, groupTeachers: ["g1"], groupGuardians: ["g2"], committee: ["m1"])
+        #expect(audience.segments.map(\.kind) == ["teachers_only", "group_teachers", "group_guardians", "committee_member"])
+    }
+}

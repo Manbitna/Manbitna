@@ -64,6 +64,8 @@ struct GroupsListView: View {
                                     )
                                 }
                             }
+                            // Without .contain the label would replace every row's own label.
+                            .accessibilityElement(children: .contain)
                             .accessibilityLabel(l10n.t("groups-list-label"))
                         }
                     }
@@ -97,6 +99,7 @@ struct GroupDetailView: View {
     @State private var onDate: LocalDate?
     @State private var overrideReason = ""
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
 
     init(
         model: GroupsModel, groupId: String, teacherMode: Bool, monthNames: String?, zone: TimeZone = .current,
@@ -118,18 +121,17 @@ struct GroupDetailView: View {
                 FailureBanner(failure: model.failure, onRetry: { Task { await load() } }) { model.clearProblem() }
                 NoticeBanner(text: noticeText, onClose: model.clearNotice)
                 if let group = model.current {
-                    SchedHeading(text: group.label)
-                    MbDetails(rows: [
-                        MbDetailRow(label: l10n.t("groups-fact-programme"), value: group.programmeName),
-                        MbDetailRow(label: l10n.t("groups-field-year"), value: group.periodLabel),
-                        MbDetailRow(
-                            label: l10n.t("groups-fact-capacity"),
-                            value: group.capacity.map(format.number) ?? l10n.t("groups-capacity-none")
-                        ),
-                    ])
-                    if let onOpenWeek {
-                        MbButton(l10n.t("subject-timetable-action"), variant: .secondary, action: onOpenWeek)
+                    // The office's bar names its service, so the group names itself in the page; a teacher's bar does.
+                    if !teacherMode { SchedHeading(text: group.label) }
+                    HStack(spacing: Tokens.Space.s2) {
+                        Text(verbatim: facts(group, format))
+                            .mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if let onOpenWeek {
+                            MbButton(l10n.t("subject-timetable-action"), variant: .secondary, action: onOpenWeek)
+                        }
                     }
+                    .schedTitle(teacherMode ? group.label : nil)
                 } else if model.failure == nil {
                     MbSkeleton(rows: 3)
                 }
@@ -145,6 +147,12 @@ struct GroupDetailView: View {
             }
             .task { await load() }
         }
+    }
+
+    /// Programme, year and capacity on one line: "الأقسام الكاملة · 2026/2027 · الفصل الأول · السعة 20".
+    private func facts(_ group: Sched.Group, _ format: PageFormat) -> String {
+        [group.programmeName, group.periodLabel, group.capacity.map { l10n.t("groups-fact-capacity") + " " + format.number($0) }]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
     private var noticeText: String? {
@@ -167,15 +175,12 @@ struct GroupDetailView: View {
 
     @ViewBuilder private func rosterSection(_ format: PageFormat) -> some View {
         MbSectionHeader(text: l10n.t("groups-roster-title")).padding(.horizontal, -Tokens.Space.s4)
-        if teacherMode { MbFieldMessage(text: l10n.t("groups-teacher-roster-help")) }
+        // Picking a day shows its list at once; no picked day is today's.
         SchedDateField(label: l10n.t("groups-roster-on"), value: $onDate, format: format, optional: true)
-        MbButton(l10n.t("groups-roster-show"), variant: .secondary, loading: model.loading) {
-            Task { await model.loadRoster(groupId: groupId, on: onDate.map { SchedDates.iso($0) }) }
-        }
+            .onChange(of: onDate) {
+                Task { await model.loadRoster(groupId: groupId, on: onDate.map { SchedDates.iso($0) }) }
+            }
         if let roster = model.roster {
-            MbSectionHeader(
-                text: format.t("groups-roster-count", roster.entries.count, format.date(roster.on))
-            ).padding(.horizontal, -Tokens.Space.s4)
             VStack(spacing: 0) {
                 ForEach(roster.entries) { entry in
                     MbListRow(primary: entry.name, onTap: { onOpenStudent(entry.id) })

@@ -31,7 +31,7 @@ val LocalPrintFilters = compositionLocalOf { PrintFilters() }
  * Hands [html] to the system print sheet (print, save as PDF, share). The WebView only renders the document, so
  * it loads no network page and keeps a reference until the job is queued.
  */
-internal fun printHtml(context: Context, jobName: String, html: String) {
+internal fun printHtml(context: Context, jobName: String, html: String, baseUrl: String? = null) {
     val web = WebView(context)
     web.settings.javaScriptEnabled = false
     web.webViewClient = object : WebViewClient() {
@@ -40,5 +40,5 @@ internal fun printHtml(context: Context, jobName: String, html: String) {
             manager.print(jobName, view.createPrintDocumentAdapter(jobName), PrintAttributes.Builder().build())
         }
     }
-    web.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+    web.loadDataWithBaseURL(baseUrl, html, "text/html", "UTF-8", null)
 }
