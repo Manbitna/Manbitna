@@ -134,7 +134,6 @@ private fun ColumnScope.EmailStep(state: SignInUiState, viewModel: SignInViewMod
         modifier = Modifier.fillMaxWidth(),
     )
     Paragraph(stringResource(R.string.sign_in_no_account_hint))
-    PrivacyPolicyLink()
 }
 
 @Composable

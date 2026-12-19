@@ -18,5 +18,3 @@ For parents
 Each school's data is kept apart, and everyone sees only what their role and permissions allow.
 
 The app needs an account given to you by your school.
-
-Privacy policy: https://manbitna.com/privacy?lang=en

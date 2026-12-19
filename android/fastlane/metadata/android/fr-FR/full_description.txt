@@ -18,5 +18,3 @@ Pour les parents
 Les données de chaque école restent séparées, et chacun ne voit que ce que son rôle et ses droits lui permettent.
 
 L’application demande un compte fourni par votre école.
-
-Politique de confidentialité : https://manbitna.com/privacy?lang=fr

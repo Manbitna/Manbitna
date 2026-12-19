@@ -64,7 +64,6 @@ struct SignInView: View {
             l10n.t("sign-in-submit"), size: .wide, loading: model.loading, enabled: model.canRequestCode
         ) { Task { await model.requestCode() } }
         paragraph(l10n.t("sign-in-no-account-hint"))
-        PrivacyPolicyLink()
     }
 
     @ViewBuilder private var codeStep: some View {
@@ -140,19 +139,5 @@ struct SignInView: View {
     private func paragraph(_ text: String) -> some View {
         Text(verbatim: text).mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
             .multilineTextAlignment(.center).frame(maxWidth: .infinity)
-    }
-}
-
-/// 035 FR-009: the public privacy policy in the app's language, opened in the phone's browser.
-struct PrivacyPolicyLink: View {
-    @Environment(\.l10n) private var l10n
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        MbButton(l10n.t("privacy-link"), variant: .quiet) {
-            guard var parts = API.webURL(path: "/privacy").flatMap({ URLComponents(url: $0, resolvingAgainstBaseURL: false) }) else { return }
-            parts.queryItems = [URLQueryItem(name: "lang", value: l10n.language.rawValue)]
-            if let url = parts.url { openURL(url) }
-        }
     }
 }
