@@ -83,6 +83,8 @@ struct MbTextField: View {
     var enabled = true
     var readOnly = false
     var required = false
+    /// Centres the label over the field, for centred pages such as sign-in.
+    var labelCentered = false
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.isEnabled) private var environmentEnabled
@@ -99,6 +101,7 @@ struct MbTextField: View {
             Text(verbatim: required ? "\(label) *" : label)
                 .mbText(theme.type.small).fontWeight(.semibold)
                 .foregroundStyle(colors.fg)
+                .frame(maxWidth: .infinity, alignment: labelCentered ? .center : .leading)
                 .accessibilityHidden(true)
             HStack(spacing: Tokens.Space.s2) {
                 field
@@ -265,7 +268,9 @@ struct MbCodeInput: View {
         let name = label ?? l10n.t("sign-in-code-label")
         let digits = Array(Self.sanitize(code))
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            // Centred over the six boxes, which sit centred on every page that uses them.
             Text(verbatim: name).mbText(theme.type.caption).foregroundStyle(colors.fg)
+                .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
             ZStack {
                 HStack(spacing: Tokens.Space.s2) {

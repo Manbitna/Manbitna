@@ -31,8 +31,11 @@ import com.manbitna.app.suggestions.SuggestionsScreen
 import com.manbitna.app.family.ChildAttendanceScreen
 import com.manbitna.app.family.ChildAttendanceViewModel
 import com.manbitna.app.family.MyAttendanceScreen
+import com.manbitna.app.home.family.FamilySubjectBand
+import com.manbitna.app.home.family.FamilyTodayCard
 import com.manbitna.app.home.family.GuardianHomeScreen
 import com.manbitna.app.home.family.StudentHomeScreen
+import com.manbitna.app.home.family.rememberFamilyToday
 import com.manbitna.app.inbox.InboxScreen
 import com.manbitna.app.schedule.FamilyWeekScreen
 import com.manbitna.app.schedule.ScheduleViewModel
@@ -78,6 +81,7 @@ internal fun RoleShell(
     back: () -> Unit,
     onSwitchContext: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    replace: (SchoolRoute) -> Unit = open,
 ) {
     val mId = context.membershipId
     val page = route.page
@@ -101,7 +105,10 @@ internal fun RoleShell(
     val isGuardian = context.role == "guardian"
     val tabs = barPages(access).map { p ->
         val entry = barEntry(p)
-        MbNavItem(p.name, stringResource(entry.label), entry.icon, badgeCount = summary.total.takeIf { p == messagesRoot(access) })
+        MbNavItem(
+            p.name, stringResource(entry.label), entry.icon, badgeCount = summary.total.takeIf { p == messagesRoot(access) },
+            emphasized = p == SchoolPage.Scan,
+        )
     }
     val plain = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)
 
@@ -162,6 +169,8 @@ internal fun RoleShell(
                         onMessageSchool = { id -> open(SchoolRoute(SchoolPage.Enquiry, id)) },
                         onOpenProfile = { open(SchoolRoute(SchoolPage.FamilyProfiles)) },
                         onOpenStatement = { open(SchoolRoute(SchoolPage.Statement)) },
+                        onOpenProgress = child?.studentId?.takeIf { access.allows(SchoolPage.StudentProgress) }
+                            ?.let { id -> { open(SchoolRoute(SchoolPage.StudentProgress, id)) } },
                     )
                     else -> StudentHomeScreen(
                         api = api,
@@ -184,37 +193,52 @@ internal fun RoleShell(
                     onOpenRegister = { open(SchoolRoute(SchoolPage.Register, it)) },
                     monthNames = context.settings.monthNames,
                 )
-                SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek -> Box(plain) {
+                SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek -> {
                     val routeChild = if (route.id == null) child else children.firstOrNull { it.studentId == route.id }
                     if (isGuardian && routeChild == null) {
-                        when {
-                            childResult == null -> MbSkeleton(modifier = Modifier.padding(LocalMbSpacing.current.s4))
-                            childResult?.isFailure == true -> MbEmptyState(text = stringResource(R.string.android_school_work_unavailable))
-                            else -> MbEmptyState(text = stringResource(R.string.empty_child_chooser))
+                        Box(plain) {
+                            when {
+                                childResult == null -> MbSkeleton(modifier = Modifier.padding(LocalMbSpacing.current.s4))
+                                childResult?.isFailure == true -> MbEmptyState(text = stringResource(R.string.android_school_work_unavailable))
+                                else -> MbEmptyState(text = stringResource(R.string.empty_child_chooser))
+                            }
                         }
-                    } else if (page == SchoolPage.FamilyAttendance) {
-                        val vm = remember(clients) { ChildAttendanceViewModel(clients.attendance) }
-                        if (isGuardian) ChildAttendanceScreen(vm = vm, studentId = requireNotNull(routeChild).studentId)
-                        else MyAttendanceScreen(vm = vm)
-                    } else {
-                        val vm = remember(clients) { ScheduleViewModel(clients.scheduling) }
-                        val weekDay = com.manbitna.app.home.family.nextSchoolDay(today, context.settings.weekendDays)
-                        val from = weekDay.toString()
-                        val to = weekDay.plusDays(7).toString()
-                        if (isGuardian) {
-                            val linked = requireNotNull(routeChild)
-                            FamilyWeekScreen(
-                                vm, linked.studentId, linked.name, from, to, arabicIndic,
-                                today = weekDay, weekendDays = context.settings.weekendDays,
-                                monthNames = context.settings.monthNames,
-                            )
-                        } else {
-                            LoadForRoute(clients, { clients.attendance.getMyAttendance().student }) { own ->
-                                FamilyWeekScreen(
-                                    vm, own.id, own.name, from, to, arabicIndic,
-                                    today = weekDay, weekendDays = context.settings.weekendDays,
-                                    monthNames = context.settings.monthNames,
-                                )
+                    } else Column(Modifier.fillMaxSize()) {
+                        // As on iOS: a bottom-bar destination with the family band and no top bar.
+                        val name = if (isGuardian) requireNotNull(routeChild).name else context.personName
+                        FamilySubjectBand(
+                            name = name,
+                            children = if (isGuardian) children else emptyList(),
+                            selectedId = routeChild?.studentId,
+                            onSelect = { id -> onSelectChild(id); replace(SchoolRoute(page, id)) },
+                        )
+                        Box(Modifier.weight(1f)) {
+                            if (page == SchoolPage.FamilyAttendance) {
+                                val vm = remember(clients) { ChildAttendanceViewModel(clients.attendance) }
+                                val todayLoad = rememberFamilyToday(api, clients, session, context, routeChild?.studentId?.takeIf { isGuardian }, language)
+                                val header = @Composable { FamilyTodayCard(todayLoad.data.copy(childName = name), onOpenAttendance = null, Modifier.padding(horizontal = LocalMbSpacing.current.s4)) }
+                                if (isGuardian) ChildAttendanceScreen(vm = vm, studentId = requireNotNull(routeChild).studentId, monthNames = context.settings.monthNames, header = header)
+                                else MyAttendanceScreen(vm = vm, monthNames = context.settings.monthNames, header = header)
+                            } else {
+                                val vm = remember(clients) { ScheduleViewModel(clients.scheduling) }
+                                val weekDay = com.manbitna.app.home.family.nextSchoolDay(today, context.settings.weekendDays)
+                                val from = weekDay.toString()
+                                val to = weekDay.plusDays(7).toString()
+                                if (isGuardian) {
+                                    FamilyWeekScreen(
+                                        vm, requireNotNull(routeChild).studentId, from, to, arabicIndic,
+                                        today = weekDay, weekendDays = context.settings.weekendDays,
+                                        monthNames = context.settings.monthNames,
+                                    )
+                                } else {
+                                    LoadForRoute(clients, { clients.attendance.getMyAttendance().student }) { own ->
+                                        FamilyWeekScreen(
+                                            vm, own.id, from, to, arabicIndic,
+                                            today = weekDay, weekendDays = context.settings.weekendDays,
+                                            monthNames = context.settings.monthNames,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -226,6 +250,8 @@ internal fun RoleShell(
                         api = clients.conversations, schoolId = context.school.slug, role = context.role,
                         onOpenConversation = { id -> open(SchoolRoute(SchoolPage.ConversationDetail, id = id)) },
                         modifier = Modifier.weight(1f),
+                        onNewNotice = { open(SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.COMPOSE_ID)) }
+                            .takeIf { context.role in setOf("director", "administrator", "teacher") },
                     )
                 }
                 SchoolPage.Suggestions -> Column(plain) {

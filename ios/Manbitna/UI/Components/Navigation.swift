@@ -355,8 +355,9 @@ struct MbNavItem: Identifiable, Equatable, Sendable {
     }
 }
 
-/// #19 Bottom tab bar · شريط التنقل السفلي. Three to five destinations: an icon above a caption, a
-/// 2-point `main` bar at the top edge of the selected one, an optional count badge. Place it with
+/// #19 Bottom tab bar · شريط التنقل السفلي. Three to five destinations: an icon above a caption, the
+/// selected one on a `main_tint` pill with a `main_text` semibold caption, an optional count badge; the
+/// scanner is a `main` disc in line with the others, so it never covers the page above. Place it with
 /// `safeAreaInset(edge: .bottom)`; it extends under the home indicator.
 ///
 /// Like Apple's tab bar, the bar stops growing at `xxxLarge`: at the accessibility sizes a caption would
@@ -380,41 +381,56 @@ private struct MbBottomBarContent: View {
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
-    @ScaledMetric(relativeTo: .caption) private var itemHeight: CGFloat = 56
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The scanner's disc, and the height of every icon slot so the captions share one line.
+    @ScaledMetric(relativeTo: .caption) private var slot: CGFloat = 44
+    @ScaledMetric(relativeTo: .caption) private var indicatorWidth: CGFloat = 64
+    @ScaledMetric(relativeTo: .caption) private var indicatorHeight: CGFloat = 36
 
     var body: some View {
         let colors = theme.colors
         VStack(spacing: 0) {
             MbHairline()
-            HStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 0) {
                 ForEach(items) { item in self.item(item) }
             }
-            .padding(.horizontal, Tokens.Space.s2)
-            .padding(.vertical, Tokens.Space.s2)
+            .padding(.horizontal, Tokens.Space.s1)
+            .padding(.top, Tokens.Space.s2)
+            .padding(.bottom, Tokens.Space.s1)
         }
         .background(colors.raised.ignoresSafeArea(edges: .bottom))
         .accessibilityElement(children: .contain)
+        .animation(reduceMotion ? nil : Tokens.Motion.ease.animation(duration: Double(Tokens.Motion.baseMs) / 1000), value: selectedId)
     }
 
     private func item(_ item: MbNavItem) -> some View {
         let colors = theme.colors
         let selected = item.id == selectedId
-        let ink = item.emphasised ? colors.onMain : selected ? colors.mainText : colors.fg2
-        let fill = item.emphasised ? colors.main : selected ? colors.mainTint : .clear
-        let shape = RoundedRectangle(cornerRadius: theme.radius.control)
+        let ink = selected ? colors.mainText : colors.fg2
         return Button { onSelect(item.id) } label: {
-            VStack(spacing: 2) {
-                MbIconImage(name: item.icon, size: Tokens.Size.iconLg, color: ink)
-                    .overlay(alignment: .topTrailing) {
-                        if let count = item.badgeCount, count > 0 { MbBadge(count: count).offset(x: 8, y: -4) }
+            VStack(spacing: Tokens.Space.s1) {
+                ZStack {
+                    if item.emphasised {
+                        // The scanner: a school-coloured disc, whether selected or not (028 M01).
+                        Circle().fill(colors.main).frame(width: slot, height: slot)
+                        MbIconImage(name: item.icon, size: Tokens.Size.iconLg, color: colors.onMain)
+                    } else {
+                        // The selected destination: a tinted pill behind its icon.
+                        Capsule().fill(selected ? colors.mainTint : .clear)
+                            .frame(width: indicatorWidth, height: indicatorHeight)
+                        MbIconImage(name: item.icon, size: Tokens.Size.iconLg, color: ink)
+                            .overlay(alignment: .topTrailing) {
+                                if let count = item.badgeCount, count > 0 { MbBadge(count: count).offset(x: 10, y: -6) }
+                            }
                     }
+                }
+                .frame(height: slot)
                 Text(verbatim: item.label)
-                    .mbText(theme.type.caption).foregroundStyle(ink)
+                    .mbText(theme.type.caption).fontWeight(selected ? .semibold : .regular).foregroundStyle(ink)
                     .lineLimit(2).multilineTextAlignment(.center)
                     .padding(.horizontal, 2)
             }
-            .frame(maxWidth: .infinity, minHeight: itemHeight)
-            .background(fill, in: shape)
+            .frame(maxWidth: .infinity, minHeight: Tokens.Size.touchTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

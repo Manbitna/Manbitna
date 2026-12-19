@@ -1,5 +1,6 @@
 package com.manbitna.app.home.family
 
+import androidx.compose.ui.semantics.contentDescription
 import com.manbitna.app.ui.components.MbButtonSize
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
@@ -62,6 +63,13 @@ import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbChild
 import com.manbitna.app.ui.components.MbChildSwitcher
 import com.manbitna.app.ui.components.MbHeaderBand
+import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.components.MbListCard
+import com.manbitna.app.ui.components.MbBottomSheet
+import com.manbitna.app.context.SchoolLogo
+import com.manbitna.app.ui.components.MbMarkKind
+import com.manbitna.app.ui.components.MbMark
+import com.manbitna.app.ui.components.MbBandIdentity
 import com.manbitna.app.ui.components.MbMarkCounts
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
@@ -138,6 +146,7 @@ fun GuardianHomeScreen(
     onMessageSchool: (childId: String?) -> Unit = onOpenMessages,
     onOpenProfile: (() -> Unit)? = null,
     onOpenStatement: (() -> Unit)? = null,
+    onOpenProgress: (() -> Unit)? = null,
 ) {
     val load = rememberFamilyData(
         api = api,
@@ -151,6 +160,7 @@ fun GuardianHomeScreen(
     val data = load.data
     val dial = rememberSchoolDialer()
     FamilyHomeContent(
+        logo = { SchoolLogo(api, context.school) },
         data = data.copy(children = children, selectedChildId = selectedChild?.studentId, childName = selectedChild?.name.orEmpty()),
         onSelectChild = onSelectChild,
         onOpenAttendance = onOpenAttendance,
@@ -161,6 +171,7 @@ fun GuardianHomeScreen(
         onMessageSchool = { onMessageSchool(selectedChild?.studentId) },
         onOpenProfile = onOpenProfile,
         onOpenStatement = onOpenStatement,
+        onOpenProgress = onOpenProgress,
         onRetry = load.retry,
         modifier = modifier,
     )
@@ -197,6 +208,7 @@ fun StudentHomeScreen(
     val data = load.data
     val dial = rememberSchoolDialer()
     FamilyHomeContent(
+        logo = { SchoolLogo(api, context.school) },
         data = data.copy(childName = context.personName),
         onSelectChild = {},
         onOpenAttendance = onOpenAttendance,
@@ -215,11 +227,40 @@ fun StudentHomeScreen(
     }
 }
 
+/**
+ * The data of [FamilyTodayCard] on the attendance tab: the guardian's [childId], or the student's
+ * own record when it is null. No notice is read: the tab does not show one.
+ */
+@Composable
+fun rememberFamilyToday(
+    api: KtorManbitnaApi,
+    clients: SchoolClients,
+    session: String,
+    context: MembershipContext,
+    childId: String?,
+    language: String,
+): FamilyLoad {
+    if (childId != null) {
+        return rememberFamilyData(
+            api, clients, session, context, childId, language,
+            loadAttendance = { id, from, to -> clients.attendance.getChildAttendance(id, from, to).entries },
+            withNotice = false,
+        )
+    }
+    var ownId by remember(context.membershipId) { mutableStateOf<String?>(null) }
+    return rememberFamilyData(
+        api, clients, session, context, OWN_RECORD, language,
+        loadAttendance = { _, from, to -> clients.attendance.getMyAttendance(from, to).also { ownId = it.student.id }.entries },
+        ownStudentId = { ownId },
+        withNotice = false,
+    )
+}
+
 /** Marker for "the signed-in student's own record" in [rememberFamilyData]. */
 private const val OWN_RECORD = "me"
 
 /** The home's data and the action that reads it again after a failure. */
-private class FamilyLoad(val data: FamilyHomeData, val retry: () -> Unit)
+class FamilyLoad(val data: FamilyHomeData, val retry: () -> Unit)
 
 @Composable
 private fun rememberFamilyData(
@@ -231,6 +272,7 @@ private fun rememberFamilyData(
     language: String,
     loadAttendance: suspend (id: String, from: String, to: String) -> List<FamilyEntryDto>,
     ownStudentId: () -> String? = { studentId },
+    withNotice: Boolean = true,
 ): FamilyLoad {
     val zone = remember(context.settings.timezone) { runCatching { ZoneId.of(context.settings.timezone) }.getOrDefault(ZoneId.systemDefault()) }
     val today = remember(zone) { LocalDate.now(zone) }
@@ -264,7 +306,7 @@ private fun rememberFamilyData(
                 failed = true
             }
         }
-        try {
+        if (withNotice) try {
             val child = id.takeUnless { it == OWN_RECORD }
             val item = api.inbox.withSession(session).forMembership(context.membershipId).notices("received", child).items.firstOrNull()
             notice = item?.let {
@@ -330,22 +372,42 @@ fun FamilyHomeContent(
     onRetry: (() -> Unit)? = null,
     onOpenStatement: (() -> Unit)? = null,
     onOpenCard: (() -> Unit)? = null,
+    onOpenProgress: (() -> Unit)? = null,
+    logo: @Composable () -> Unit = { MbMark(kind = MbMarkKind.School, size = 36.dp) },
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val words = attendanceWords()
     val digits = LocalMbDigits.current
-    val byDay = remember(data.entries) { entriesByDay(data.entries) }
-    val sessionDays = remember(data.weekSessions) {
-        data.weekSessions.filter { it.status != "cancelled" }.mapNotNull { runCatching { LocalDate.parse(it.sessionDate) }.getOrNull() }.toSet()
-    }
 
+    // The school row opens the account, and the context switch when there is another school or role (as the office home).
+    var menu by remember { mutableStateOf(false) }
+    if (menu && onSwitchContext != null) {
+        MbBottomSheet(onDismiss = { menu = false }, title = data.personName.trim()) {
+            MbListCard(Modifier.padding(space.s4)) {
+                MbListRow(
+                    primary = stringResource(R.string.nav_account),
+                    secondary = data.schoolName,
+                    icon = R.drawable.ic_user,
+                    chevron = true,
+                    showDivider = true,
+                    onClick = { menu = false; onOpenAccount() },
+                )
+                MbListRow(
+                    primary = stringResource(R.string.nav_switch_context),
+                    icon = R.drawable.ic_refresh_cw,
+                    chevron = true,
+                    showDivider = false,
+                    onClick = { menu = false; onSwitchContext() },
+                )
+            }
+        }
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize().background(colors.bg),
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
-        item(key = "band") { FamilyBand(data, onSelectChild, onOpenAccount, onSwitchContext) }
+        item(key = "band") { FamilyBand(data, onSelectChild, { if (onSwitchContext == null) onOpenAccount() else menu = true }, logo) }
         onOpenCard?.let { openCard ->
             item(key = "attendance-card") {
                 MbButton(
@@ -368,90 +430,7 @@ fun FamilyHomeContent(
                 )
             }
         }
-        item(key = "today") {
-            Column(
-                Modifier
-                    .padding(horizontal = space.s4)
-                    .mbCard()
-                    .padding(horizontal = space.s4, vertical = 14.dp),
-            ) {
-                // The selected child's full stored name: it wraps instead of being cut off.
-                BasicText(
-                    data.childName,
-                    modifier = Modifier.semantics { heading() },
-                    style = type.heading.copy(color = colors.fg),
-                )
-                Rule()
-                Overline(stringResource(R.string.family_today_overline, formatDayDate(data.today, data.language, data.monthNames, digits)))
-                val todayEntries = byDay[data.today].orEmpty()
-                val todayMark = dayMark(todayEntries)
-                val status = todayStatus(todayEntries, data.todaySessions, data.unavailable)
-                Row(
-                    Modifier.padding(top = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    when (status) {
-                        TodayStatus.Marked -> {
-                            MbStatusChip(kind = todayMark.statusKind(), label = words.labelOf(todayMark))
-                            arrivalEntry(todayEntries)?.let { e ->
-                                BasicText(
-                                    e.startTime?.takeIf { it.isNotBlank() }
-                                        ?.let { time -> stringResource(R.string.family_today_detail, e.groupLabel, isolate(digits.format(time))) }
-                                        ?: e.groupLabel,
-                                    style = type.body.copy(color = colors.fg),
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                        // A scheduled class whose mark is not released: never read as absent or present.
-                        TodayStatus.NotPublished -> {
-                            MbStatusChip(kind = null.statusKind(), label = stringResource(R.string.family_not_published_short))
-                            BasicText(stringResource(R.string.family_today_not_published), style = type.body.copy(color = colors.fg2), modifier = Modifier.weight(1f))
-                        }
-                        // A closure, a rest day or a cancelled class: nothing was scheduled, so nothing is missing.
-                        TodayStatus.NoClass -> BasicText(stringResource(R.string.family_today_no_class), style = type.body.copy(color = colors.fg), modifier = Modifier.weight(1f))
-                        TodayStatus.Loading -> MbSkeleton(rows = 1, modifier = Modifier.weight(1f))
-                        TodayStatus.Unavailable -> BasicText(stringResource(R.string.android_family_unavailable), style = type.body.copy(color = colors.fg2), modifier = Modifier.weight(1f))
-                    }
-                }
-                Rule()
-                val weekMarks = data.weekDays.filter { !it.isAfter(data.today) }.map { dayMark(byDay[it].orEmpty()) }
-                val counts = MbMarkCounts.of(weekMarks.filterNotNull())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Overline(stringResource(R.string.family_this_week), Modifier.weight(1f))
-                    BasicText(
-                        MbAttendanceMark.entries.filter { counts.of(it) > 0 }
-                            .joinToString(" · ") { "${isolate(digits.format(counts.of(it)))} ${words.labelOf(it)}" },
-                        style = type.small.copy(color = colors.fg2),
-                    )
-                }
-                val sessionsKnown = data.todaySessions != null
-                MbWeekStrip(
-                    days = data.weekDays.map { day ->
-                        val mark = dayMark(byDay[day].orEmpty())
-                        MbWeekDay(
-                            label = if (day == data.today) stringResource(R.string.family_today_short) else weekdayName(day, data.language),
-                            mark = mark,
-                            word = when {
-                                mark != null -> words.labelOf(mark)
-                                day.isAfter(data.today) -> "–"
-                                sessionsKnown && day !in sessionDays -> stringResource(R.string.android_family_no_class_short)
-                                else -> stringResource(R.string.family_not_published_short)
-                            },
-                            isToday = day == data.today,
-                        )
-                    },
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-                MbButton(
-                    text = stringResource(R.string.family_all_attendance),
-                    onClick = onOpenAttendance,
-                    variant = MbButtonVariant.Quiet,
-                    modifier = Modifier.padding(top = space.s2),
-                )
-            }
-        }
+        item(key = "today") { FamilyTodayCard(data, onOpenAttendance, Modifier.padding(horizontal = space.s4)) }
         item(key = "actions") {
             FlowRow(
                 Modifier.padding(horizontal = space.s4),
@@ -471,6 +450,10 @@ fun FamilyHomeContent(
                 }
                 onOpenStatement?.let { open ->
                     ActionTile(R.drawable.ic_wallet, stringResource(R.string.tuition_statement_title), open, Modifier.weight(1f))
+                }
+                // The selected child's memorization and results (029 FR-031), as the web's family home links them.
+                onOpenProgress?.let { open ->
+                    ActionTile(R.drawable.ic_book_open, stringResource(R.string.progress_open), open, Modifier.weight(1f))
                 }
             }
         }
@@ -553,30 +536,138 @@ fun FamilyHomeContent(
     }
 }
 
+/**
+ * Today and the week so far for one child (or the student's own record): today's mark with the
+ * arrival session, the week's counts and the week strip. The home and the attendance tab share it;
+ * [onOpenAttendance] adds the "all attendance" link (the home only).
+ */
 @Composable
-private fun FamilyBand(data: FamilyHomeData, onSelectChild: (String) -> Unit, onOpenAccount: () -> Unit, onSwitchContext: (() -> Unit)?) {
+fun FamilyTodayCard(data: FamilyHomeData, onOpenAttendance: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val words = attendanceWords()
+    val digits = LocalMbDigits.current
+    val byDay = remember(data.entries) { entriesByDay(data.entries) }
+    val sessionDays = remember(data.weekSessions) {
+        data.weekSessions.filter { it.status != "cancelled" }.mapNotNull { runCatching { LocalDate.parse(it.sessionDate) }.getOrNull() }.toSet()
+    }
+    Column(
+        modifier
+            .mbCard()
+            // The band names the child (switcher or greeting); screen readers still hear whose day it is.
+            .semantics { contentDescription = data.childName }
+            .padding(horizontal = space.s4, vertical = 14.dp),
+    ) {
+        Overline(stringResource(R.string.family_today_overline, formatDayDate(data.today, data.language, data.monthNames, digits)))
+        val todayEntries = byDay[data.today].orEmpty()
+        val todayMark = dayMark(todayEntries)
+        val status = todayStatus(todayEntries, data.todaySessions, data.unavailable)
+        Row(
+            Modifier.padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            when (status) {
+                TodayStatus.Marked -> {
+                    MbStatusChip(kind = todayMark.statusKind(), label = words.labelOf(todayMark))
+                    arrivalEntry(todayEntries)?.let { e ->
+                        BasicText(
+                            e.startTime?.takeIf { it.isNotBlank() }
+                                ?.let { time -> stringResource(R.string.family_today_detail, e.groupLabel, isolate(digits.format(time))) }
+                                ?: e.groupLabel,
+                            style = type.body.copy(color = colors.fg),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                // A scheduled class whose mark is not released: never read as absent or present.
+                TodayStatus.NotPublished -> {
+                    MbStatusChip(kind = null.statusKind(), label = stringResource(R.string.family_not_published_short))
+                    BasicText(stringResource(R.string.family_today_not_published), style = type.body.copy(color = colors.fg2), modifier = Modifier.weight(1f))
+                }
+                // A closure, a rest day or a cancelled class: nothing was scheduled, so nothing is missing.
+                TodayStatus.NoClass -> BasicText(stringResource(R.string.family_today_no_class), style = type.body.copy(color = colors.fg), modifier = Modifier.weight(1f))
+                TodayStatus.Loading -> MbSkeleton(rows = 1, modifier = Modifier.weight(1f))
+                TodayStatus.Unavailable -> BasicText(stringResource(R.string.android_family_unavailable), style = type.body.copy(color = colors.fg2), modifier = Modifier.weight(1f))
+            }
+        }
+        Rule()
+        val weekMarks = data.weekDays.filter { !it.isAfter(data.today) }.map { dayMark(byDay[it].orEmpty()) }
+        val counts = MbMarkCounts.of(weekMarks.filterNotNull())
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Overline(stringResource(R.string.family_this_week), Modifier.weight(1f))
+            BasicText(
+                MbAttendanceMark.entries.filter { counts.of(it) > 0 }
+                    .joinToString(" · ") { "${isolate(digits.format(counts.of(it)))} ${words.labelOf(it)}" },
+                style = type.small.copy(color = colors.fg2),
+            )
+        }
+        val sessionsKnown = data.todaySessions != null
+        MbWeekStrip(
+            days = data.weekDays.map { day ->
+                val mark = dayMark(byDay[day].orEmpty())
+                MbWeekDay(
+                    label = if (day == data.today) stringResource(R.string.family_today_short) else weekdayName(day, data.language),
+                    mark = mark,
+                    word = when {
+                        mark != null -> words.labelOf(mark)
+                        day.isAfter(data.today) -> "–"
+                        sessionsKnown && day !in sessionDays -> stringResource(R.string.android_family_no_class_short)
+                        else -> stringResource(R.string.family_not_published_short)
+                    },
+                    isToday = day == data.today,
+                )
+            },
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        onOpenAttendance?.let { openAll ->
+            MbButton(
+                text = stringResource(R.string.family_all_attendance),
+                onClick = openAll,
+                variant = MbButtonVariant.Quiet,
+                modifier = Modifier.padding(top = space.s2),
+            )
+        }
+    }
+}
+
+/**
+ * The band of the attendance and week tabs: the guardian's children as a switcher when there are
+ * several, otherwise the one name it is about, whole (015 FR-035; iOS `FamilyBand`).
+ */
+@Composable
+fun FamilySubjectBand(name: String, children: List<ChildSummary>, selectedId: String?, onSelect: (String) -> Unit) {
+    val colors = LocalMbColors.current
+    MbHeaderBand(bottomPadding = LocalMbSpacing.current.s4) {
+        if (children.size > 1) {
+            MbBandMeta(stringResource(R.string.section_child_chooser))
+            MbChildSwitcher(
+                children = children.map { MbChild(it.studentId, it.name.trim()) },
+                selectedId = selectedId,
+                onSelect = onSelect,
+                modifier = Modifier.padding(top = LocalMbSpacing.current.s2),
+            )
+        } else {
+            BasicText(name.trim(), modifier = Modifier.semantics { heading() }, style = LocalMbType.current.heading.copy(color = colors.onMain))
+        }
+    }
+}
+
+@Composable
+private fun FamilyBand(data: FamilyHomeData, onSelectChild: (String) -> Unit, onOpenAccount: () -> Unit, logo: @Composable () -> Unit) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     MbHeaderBand {
-        Row(
-            Modifier.fillMaxWidth().padding(top = space.s1),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_school), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(24.dp))
-            BasicText(
-                data.schoolName,
-                modifier = Modifier.weight(1f),
-                style = type.bodyStrong.copy(color = colors.onMain),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            onSwitchContext?.let {
-                MbBandButton(icon = R.drawable.ic_arrow_up_down, contentDescription = stringResource(R.string.nav_switch_context), onClick = it)
-            }
-            MbBandButton(icon = R.drawable.ic_user, contentDescription = stringResource(R.string.nav_account), onClick = onOpenAccount)
-        }
+        // The school row of the green band, as on the office home (028 M02); no role line, the greeting names the person.
+        MbBandIdentity(
+            schoolName = data.schoolName,
+            roleAndPerson = "",
+            onClick = onOpenAccount,
+            logo = logo,
+            modifier = Modifier.padding(top = space.s1, bottom = space.s2),
+        )
         // The stored names, whole: the first word of «عبد الرحمن» and «عبد الله» is the same (015 FR-035).
         val fullName = data.personName.trim()
         BasicText(

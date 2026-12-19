@@ -15,7 +15,10 @@ enum ConversationsPages: PageArea {
                 service: service,
                 schoolId: active.schoolId,
                 role: active.role,
-                onOpen: { id in context.open(SchoolRoute(.ConversationDetail, id: id)) }
+                onOpen: { id in context.open(SchoolRoute(.ConversationDetail, id: id)) },
+                // 031 FR-012: the roles that write 005 notices open its existing composer.
+                onNewNotice: ["director", "administrator", "teacher"].contains(active.role)
+                    ? { context.open(SchoolRoute(.Inbox, relatedId: "compose")) } : nil
             ))
         case .ConversationDetail:
             guard let convId = context.route.id else { return nil }
@@ -39,15 +42,27 @@ private struct ConversationsListView: View {
     @State private var showPartnerConcept = false
     @State private var showCreateRoom = false
     @State private var showSettings = false
+    @State private var showNewMenu = false
     let onOpen: (String) -> Void
+    let onNewNotice: (() -> Void)?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var direction
 
-    init(service: any ConversationsService, schoolId: String, role: String, onOpen: @escaping (String) -> Void) {
+    init(
+        service: any ConversationsService, schoolId: String, role: String,
+        onOpen: @escaping (String) -> Void, onNewNotice: (() -> Void)?
+    ) {
         _model = State(initialValue: ConversationsModel(service: service, schoolId: schoolId, role: role))
         self.onOpen = onOpen
+        self.onNewNotice = onNewNotice
+    }
+
+    /// 031 FR-012: a group needs the right to create rooms and group chat switched on (FR-011).
+    private var canCreateGroup: Bool {
+        model.options?.canCreateRoom == true && model.settings?.groupChatEnabled != false
     }
 
     var body: some View {
@@ -107,6 +122,28 @@ private struct ConversationsListView: View {
                 }
             }
         }
+        .mbBottomSheet(isPresented: $showNewMenu, title: l10n.t("conversations-new-title"), detents: [.height(280)]) {
+            MbListCard {
+                MbListRow(
+                    primary: l10n.t("conversations-new-notice"), secondary: l10n.t("conversations-new-notice-hint"),
+                    onTap: { showNewMenu = false; onNewNotice?() },
+                    leading: { MbIconTile(icon: "pencil") }, trailing: { MbChevron() }
+                )
+                .accessibilityIdentifier("conversations.new.notice")
+                MbListRow(
+                    primary: l10n.t("conversations-new-group"), secondary: l10n.t("conversations-new-group-hint"),
+                    showDivider: false,
+                    onTap: {
+                        showNewMenu = false
+                        // The room sheet opens once this one has gone.
+                        Task { try? await Task.sleep(nanoseconds: 350_000_000); showCreateRoom = true }
+                    },
+                    leading: { MbIconTile(icon: "users") }, trailing: { MbChevron() }
+                )
+                .accessibilityIdentifier("conversations.new.group")
+            }
+            .padding(Tokens.Space.s4)
+        }
         .sheet(isPresented: $showSettings) {
             if let current = model.settings {
                 ConversationSettingsSheet(model: model, current: current) {
@@ -165,16 +202,22 @@ private struct ConversationsListView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(l10n.t("conversations-settings-title"))
                 }
-                if model.options?.canCreateRoom == true {
+                if canCreateGroup || onNewNotice != nil {
                     Button {
-                        showCreateRoom = true
+                        if canCreateGroup, onNewNotice != nil { showNewMenu = true }
+                        else if canCreateGroup { showCreateRoom = true }
+                        else { onNewNotice?() }
                     } label: {
                         MbIconImage(name: "plus", size: 18, color: colors.onMain)
                             .frame(width: 34, height: 34)
                             .background(colors.main, in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(l10n.t("conversations-new-group"))
+                    .accessibilityLabel(l10n.t(
+                        canCreateGroup && onNewNotice != nil ? "conversations-new-title"
+                            : canCreateGroup ? "conversations-new-group" : "conversations-new-notice"
+                    ))
+                    .accessibilityIdentifier("conversations.new")
                 }
             }
         }
@@ -254,7 +297,7 @@ private struct ConversationsListView: View {
         let colors = theme.colors
         return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             Button {
-                withAnimation(.easeInOut(duration: 0.2)) { showPartnerConcept.toggle() }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showPartnerConcept.toggle() }
             } label: {
                 HStack(spacing: Tokens.Space.s2) {
                     MbIconImage(name: "info", size: 16, color: colors.fg2)
@@ -419,6 +462,7 @@ private struct ConversationDetailView: View {
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var direction
 
     init(service: any ConversationsService, schoolId: String, role: String, conversationId: String) {
@@ -533,14 +577,14 @@ private struct ConversationDetailView: View {
                                     proxy.scrollTo("conv-bottom-anchor", anchor: .bottom)
                                 }
                             } else {
-                                withAnimation(.easeOut(duration: 0.22)) {
+                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
                                     proxy.scrollTo("conv-bottom-anchor", anchor: .bottom)
                                 }
                             }
                         }
                         .onChange(of: model.pendingSends.count) { _, count in
                             if count > 0 {
-                                withAnimation(.easeOut(duration: 0.2)) {
+                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
                                     proxy.scrollTo("conv-bottom-anchor", anchor: .bottom)
                                 }
                             }
@@ -760,7 +804,7 @@ private struct ConversationDetailView: View {
                         .foregroundStyle(colors.fg2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
-                        withAnimation(.easeOut(duration: 0.15)) { showGuardianNotice = false }
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { showGuardianNotice = false }
                     } label: {
                         MbIconImage(name: "x", size: 14, color: colors.fg2)
                             .frame(width: 24, height: 24)
@@ -887,7 +931,7 @@ private struct ConversationDetailView: View {
                             parentPostId: parent,
                             quotedPostId: quote
                         )
-                        withAnimation(.easeOut(duration: 0.2)) {
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
                             proxy.scrollTo("conv-bottom-anchor", anchor: .bottom)
                         }
                     }
@@ -939,14 +983,14 @@ private struct ConversationDetailView: View {
     }
 
     private func jumpToPost(_ postId: String, proxy: ScrollViewProxy) {
-        withAnimation(.easeInOut(duration: 0.28)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) {
             proxy.scrollTo(postId, anchor: .center)
             highlightedPostId = postId
         }
         Task {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             if highlightedPostId == postId {
-                withAnimation(.easeOut(duration: 0.35)) {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) {
                     highlightedPostId = nil
                 }
             }
@@ -954,10 +998,10 @@ private struct ConversationDetailView: View {
     }
 
     private func showToast(_ text: String) {
-        withAnimation { toastText = text }
+        withAnimation(reduceMotion ? nil : .default) { toastText = text }
         Task {
             try? await Task.sleep(nanoseconds: 2_500_000_000)
-            withAnimation { toastText = nil }
+            withAnimation(reduceMotion ? nil : .default) { toastText = nil }
         }
     }
 }
@@ -986,6 +1030,7 @@ private struct ConversationPostBubble: View {
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var direction
 
     private var bubbleFill: Color {
@@ -1187,7 +1232,7 @@ private struct ConversationPostBubble: View {
                 bubbleShape
                     .strokeBorder(bubbleBorder, lineWidth: isHighlighted ? 1.5 : Tokens.Size.hair)
             )
-            .animation(.easeInOut(duration: 0.2), value: isHighlighted)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isHighlighted)
 
             if post.isOwn {
                 Spacer(minLength: 52)
@@ -1230,6 +1275,7 @@ private struct PollOptionsBlock: View {
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var totalVotes: Int {
         options.reduce(0) { $0 + $1.votes }
@@ -1249,7 +1295,7 @@ private struct PollOptionsBlock: View {
                             RoundedRectangle(cornerRadius: theme.radius.control)
                                 .fill(opt.selected ? colors.main.opacity(0.18) : colors.surface)
                                 .frame(width: max(0, geo.size.width * fraction))
-                                .animation(.easeOut(duration: 0.25), value: fraction)
+                                .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: fraction)
                         }
                         HStack(spacing: Tokens.Space.s2) {
                             if opt.selected {
@@ -1399,14 +1445,7 @@ private struct CreateRoomSheet: View {
 
     @State private var name = ""
     @State private var purpose = ""
-    @State private var allStaff = false
-    @State private var teachersOnly = false
-    @State private var groupTeacherIds: Set<String> = []
-    @State private var groupGuardianIds: Set<String> = []
-    @State private var committeeIds: Set<String> = []
-    @State private var showGroups = true
-    @State private var showCommittee = false
-    @State private var staffQuery = ""
+    @State private var audience = RoomAudience()
     @State private var preview: ConvWire.RoomPreviewResponse?
     @State private var previewing = false
     @State private var creating = false
@@ -1416,39 +1455,11 @@ private struct CreateRoomSheet: View {
     @Environment(\.l10n) private var l10n
 
     private var selectedSegments: [ConvWire.SegmentInput] {
-        var result: [ConvWire.SegmentInput] = []
-        if allStaff, let k = ConvWire.SegmentInput.KindPayload(rawValue: "all_staff") {
-            result.append(.init(kind: k))
+        audience.segments.compactMap { seg in
+            ConvWire.SegmentInput.KindPayload(rawValue: seg.kind).map {
+                ConvWire.SegmentInput(kind: $0, groupId: seg.groupId, membershipId: seg.membershipId)
+            }
         }
-        if teachersOnly, let k = ConvWire.SegmentInput.KindPayload(rawValue: "teachers_only") {
-            result.append(.init(kind: k))
-        }
-        if let k = ConvWire.SegmentInput.KindPayload(rawValue: "group_teachers") {
-            for id in groupTeacherIds.sorted() { result.append(.init(kind: k, groupId: id)) }
-        }
-        if let k = ConvWire.SegmentInput.KindPayload(rawValue: "group_guardians") {
-            for id in groupGuardianIds.sorted() { result.append(.init(kind: k, groupId: id)) }
-        }
-        if let k = ConvWire.SegmentInput.KindPayload(rawValue: "committee_member") {
-            for id in committeeIds.sorted() { result.append(.init(kind: k, membershipId: id)) }
-        }
-        return result
-    }
-
-    private var selectionSignature: String {
-        [
-            allStaff ? "1" : "0",
-            teachersOnly ? "1" : "0",
-            groupTeacherIds.sorted().joined(separator: ","),
-            groupGuardianIds.sorted().joined(separator: ","),
-            committeeIds.sorted().joined(separator: ","),
-        ].joined(separator: "|")
-    }
-
-    private var filteredStaff: [ConvWire.StaffMemberOption] {
-        let q = staffQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        if q.isEmpty { return options.staff }
-        return options.staff.filter { $0.label.localizedCaseInsensitiveContains(q) }
     }
 
     private var canCreate: Bool {
@@ -1460,7 +1471,15 @@ private struct CreateRoomSheet: View {
 
     var body: some View {
         let colors = theme.colors
-        NavigationStack {
+        // Same shape as every other sheet (#36): leading title, plain cancel, raised panel, sticky footer.
+        VStack(spacing: 0) {
+            HStack {
+                Text(verbatim: l10n.t("conversations-new-group")).mbText(theme.type.heading).foregroundStyle(colors.fg)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(l10n.t("conversations-cancel")) { dismiss() }.mbText(theme.type.bodyStrong).foregroundStyle(colors.mainText)
+            }
+            .padding(Tokens.Space.s4)
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Space.s4) {
                     if let err = model.lastError, !err.isEmpty {
@@ -1473,134 +1492,10 @@ private struct CreateRoomSheet: View {
                         fieldBlock(title: l10n.t("conversations-room-purpose"), text: $purpose)
                     }
 
-                    // Section header
-                    Text(verbatim: l10n.t("conversations-room-segments"))
-                        .mbText(theme.type.small)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(colors.fg2)
-
-                    // 1. School-wide staff shortcuts
-                    if options.canTargetAllStaff || options.canTargetTeachersOnly {
-                        VStack(spacing: 0) {
-                            if options.canTargetAllStaff {
-                                checkRow(
-                                    label: l10n.t("conversations-seg-all-staff"),
-                                    selected: allStaff
-                                ) { allStaff.toggle() }
-                            }
-                            if options.canTargetAllStaff && options.canTargetTeachersOnly {
-                                MbHairline(inset: Tokens.Space.s3)
-                            }
-                            if options.canTargetTeachersOnly {
-                                checkRow(
-                                    label: l10n.t("conversations-seg-teachers-only"),
-                                    selected: teachersOnly
-                                ) { teachersOnly.toggle() }
-                            }
-                        }
-                        .background(colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.card))
-                        .overlay(RoundedRectangle(cornerRadius: theme.radius.card).strokeBorder(colors.line, lineWidth: Tokens.Size.hair))
-                    }
-
-                    // 2. Classes / groups (1 clean row per class with Teachers & Guardians pills)
-                    if !options.groups.isEmpty {
-                        let groupCount = groupTeacherIds.count + groupGuardianIds.count
-                        VStack(spacing: 0) {
-                            accordionHeader(
-                                title: l10n.t("groups-title"),
-                                count: groupCount,
-                                expanded: showGroups
-                            ) {
-                                withAnimation(.easeInOut(duration: 0.18)) { showGroups.toggle() }
-                            }
-                            if showGroups {
-                                MbHairline()
-                                ForEach(Array(options.groups.enumerated()), id: \.element.id) { idx, group in
-                                    VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                                        Text(verbatim: group.label)
-                                            .mbText(theme.type.bodyStrong)
-                                            .foregroundStyle(colors.fg)
-                                        HStack(spacing: Tokens.Space.s2) {
-                                            miniRoleChip(
-                                                label: l10n.t("conversations-seg-group-teachers"),
-                                                selected: groupTeacherIds.contains(group.id)
-                                            ) {
-                                                if groupTeacherIds.contains(group.id) { groupTeacherIds.remove(group.id) }
-                                                else { groupTeacherIds.insert(group.id) }
-                                            }
-                                            miniRoleChip(
-                                                label: l10n.t("conversations-seg-group-guardians"),
-                                                selected: groupGuardianIds.contains(group.id)
-                                            ) {
-                                                if groupGuardianIds.contains(group.id) { groupGuardianIds.remove(group.id) }
-                                                else { groupGuardianIds.insert(group.id) }
-                                            }
-                                        }
-                                    }
-                                    .padding(.horizontal, Tokens.Space.s3)
-                                    .padding(.vertical, Tokens.Space.s2 + 2)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    if idx < options.groups.count - 1 {
-                                        MbHairline(inset: Tokens.Space.s3)
-                                    }
-                                }
-                            }
-                        }
-                        .background(colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.card))
-                        .overlay(RoundedRectangle(cornerRadius: theme.radius.card).strokeBorder(colors.line, lineWidth: Tokens.Size.hair))
-                    }
-
-                    // 3. Specific staff / committee (collapsed by default, searchable!)
-                    if !options.staff.isEmpty {
-                        VStack(spacing: 0) {
-                            accordionHeader(
-                                title: l10n.t("conversations-seg-committee"),
-                                count: committeeIds.count,
-                                expanded: showCommittee
-                            ) {
-                                withAnimation(.easeInOut(duration: 0.18)) { showCommittee.toggle() }
-                            }
-                            if showCommittee {
-                                MbHairline()
-                                HStack(spacing: Tokens.Space.s2) {
-                                    MbIconImage(name: "search", size: 15, color: colors.fg2)
-                                    TextField("", text: $staffQuery)
-                                    .mbText(theme.type.small)
-                                    .foregroundStyle(colors.fg)
-                                    .mbPlaceholder(l10n.t("search-title"), shown: staffQuery.isEmpty, style: theme.type.small)
-                                    if !staffQuery.isEmpty {
-                                        Button { staffQuery = "" } label: {
-                                            MbIconImage(name: "x", size: 14, color: colors.fg2)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                                .padding(.horizontal, Tokens.Space.s3)
-                                .padding(.vertical, 8)
-                                .background(colors.surface)
-                                MbHairline()
-
-                                ForEach(Array(filteredStaff.enumerated()), id: \.element.membershipId) { idx, member in
-                                    checkRow(
-                                        label: member.label,
-                                        selected: committeeIds.contains(member.membershipId)
-                                    ) {
-                                        if committeeIds.contains(member.membershipId) { committeeIds.remove(member.membershipId) }
-                                        else { committeeIds.insert(member.membershipId) }
-                                    }
-                                    if idx < filteredStaff.count - 1 {
-                                        MbHairline(inset: Tokens.Space.s3)
-                                    }
-                                }
-                            }
-                        }
-                        .background(colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.card))
-                        .overlay(RoundedRectangle(cornerRadius: theme.radius.card).strokeBorder(colors.line, lineWidth: Tokens.Size.hair))
-                    }
+                    RoomAudiencePicker(audience: $audience, options: options)
                 }
                 .padding(Tokens.Space.s4)
             }
-            .background(colors.bg)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: Tokens.Space.s2) {
                     MbHairline()
@@ -1660,18 +1555,16 @@ private struct CreateRoomSheet: View {
                     }
                     .padding(.horizontal, Tokens.Space.s4)
                     .padding(.vertical, Tokens.Space.s3)
-                    .background(colors.bg)
-                }
-            }
-            .navigationTitle(l10n.t("conversations-new-group"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(l10n.t("conversations-cancel")) { dismiss() }
+                    .background(colors.raised)
                 }
             }
         }
-        .task(id: selectionSignature) {
+        .background(colors.raised)
+        .presentationDetents([.fraction(0.9)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(colors.raised)
+        .presentationCornerRadius(theme.radius.panel)
+        .task(id: audience) {
             let segs = selectedSegments
             guard !segs.isEmpty else {
                 preview = nil
@@ -1698,77 +1591,6 @@ private struct CreateRoomSheet: View {
                 .background(colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
                 .overlay(RoundedRectangle(cornerRadius: theme.radius.control).strokeBorder(colors.line, lineWidth: Tokens.Size.hair))
         }
-    }
-
-    private func accordionHeader(title: String, count: Int, expanded: Bool, action: @escaping () -> Void) -> some View {
-        let colors = theme.colors
-        return Button(action: action) {
-            HStack(spacing: Tokens.Space.s2) {
-                Text(verbatim: title)
-                    .mbText(theme.type.bodyStrong)
-                    .foregroundStyle(colors.fg)
-                if count > 0 {
-                    Text(verbatim: "\(count)")
-                        .mbText(theme.type.caption)
-                        .fontWeight(.semibold)
-                        .monospacedDigit()
-                        .foregroundStyle(colors.onMain)
-                        .padding(.horizontal, 7)
-                        .frame(minWidth: 20, minHeight: 20)
-                        .background(colors.main, in: Capsule())
-                }
-                Spacer()
-                MbIconImage(name: expanded ? "chevron-up" : "chevron-down", size: 15, color: colors.fg2)
-            }
-            .padding(.horizontal, Tokens.Space.s3)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func checkRow(label: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        let colors = theme.colors
-        return Button(action: action) {
-            HStack(spacing: Tokens.Space.s3) {
-                if selected {
-                    MbIconImage(name: "circle-check", size: 18, color: colors.main)
-                } else {
-                    Circle()
-                        .strokeBorder(colors.stone, lineWidth: 1.5)
-                        .frame(width: 17, height: 17)
-                }
-                Text(verbatim: label)
-                    .mbText(selected ? theme.type.bodyStrong : theme.type.body)
-                    .foregroundStyle(colors.fg)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, Tokens.Space.s3)
-            .padding(.vertical, 11)
-            .background(selected ? colors.mainTint.opacity(0.45) : Color.clear)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func miniRoleChip(label: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        let colors = theme.colors
-        return Button(action: action) {
-            HStack(spacing: 5) {
-                if selected {
-                    MbIconImage(name: "check", size: 13, color: colors.main)
-                }
-                Text(verbatim: label)
-                    .mbText(theme.type.caption)
-                    .fontWeight(selected ? .semibold : .regular)
-                    .foregroundStyle(selected ? colors.mainText : colors.fg2)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(selected ? colors.mainTint : colors.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? colors.main : colors.line, lineWidth: Tokens.Size.hair))
-        }
-        .buttonStyle(.plain)
     }
 }
 

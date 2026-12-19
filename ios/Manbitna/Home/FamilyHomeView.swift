@@ -3,13 +3,15 @@ import SwiftUI
 /// The guardian's and student's home (P10; 012 US3 FR-023, FR-024; port of Android `home/family/FamilyHomeScreens.kt`):
 /// the greeting and child switcher in the band, today's mark with the arrival session, the week strip, the
 /// actions, the latest notice and the next school day. "Message the school" opens a private enquiry for the
-/// selected child; dialling appears only when the school's own number is known. The school name, the context
-/// switcher and the account button are the shell's header, above this view.
+/// selected child; dialling appears only when the school's own number is known. The school row (name, role, context
+/// switcher, which holds the account) opens the green band, as on the office home.
 struct FamilyHomeView: View {
     let app: AppModel
     /// The role home as saved or loaded: its children name the guardian in the band before the school answers.
     let home: HomeModel
     let open: (SchoolRoute) -> Void
+    /// The school row of the green band, as on the office home and the web (028 M02); its switcher holds the account.
+    var identity: OfficeIdentity?
 
     @State private var model: FamilyHomeModel
     @State private var dialUnavailable = false
@@ -19,9 +21,10 @@ struct FamilyHomeView: View {
     @Environment(\.schoolDigits) private var digits
     @Environment(\.openURL) private var openURL
 
-    init(app: AppModel, home: HomeModel, open: @escaping (SchoolRoute) -> Void) {
+    init(app: AppModel, home: HomeModel, identity: OfficeIdentity? = nil, open: @escaping (SchoolRoute) -> Void) {
         self.app = app
         self.home = home
+        self.identity = identity
         self.open = open
         let context = app.context
         _model = State(initialValue: FamilyHomeModel(
@@ -115,6 +118,18 @@ struct FamilyHomeView: View {
     private var band: some View {
         let children = model.children.isEmpty ? seedChildren : model.children
         return MbHeaderBand {
+            if let identity {
+                MbBandIdentity(
+                    schoolName: identity.schoolName, roleAndPerson: identity.roleAndPerson,
+                    switchLabel: l10n.t("nav-switch-context"), action: identity.onSwitch
+                ) {
+                    // the same mark the school header falls back to when the school has no logo
+                    if let logo = identity.logo { SchoolLogoView(logo: logo).padding(4) } else {
+                        MbMark(kind: .school, size: 36, contentDescription: l10n.t("logo-alt", identity.schoolName))
+                    }
+                }
+                .padding(.bottom, Tokens.Space.s4)
+            }
             MbBandTitle(text: greeting)
             if let meta = bandMeta(children) { MbBandMeta(text: meta, lineLimit: 10) }
             if model.children.count > 1 {
@@ -164,13 +179,6 @@ struct FamilyHomeView: View {
     private var todayCard: some View {
         let colors = theme.colors
         return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            // The selected child's full stored name: it wraps instead of being cut off.
-            Text(verbatim: model.subject?.name ?? "")
-                .mbText(theme.type.heading).foregroundStyle(colors.fg)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("family.subject")
-            MbHairline()
             Text(verbatim: l10n.t(
                 "family-today-overline", formatDayDate(model.today, language: language, monthNames: monthNames, digits: digits)
             ))
@@ -187,6 +195,10 @@ struct FamilyHomeView: View {
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .mbCard()
+        // The band names the child (switcher or greeting); screen readers still hear whose day it is.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(model.subject?.name ?? "")
+        .accessibilityIdentifier("family.subject")
         .padding(.horizontal, Tokens.Space.s4)
     }
 
@@ -260,27 +272,54 @@ struct FamilyHomeView: View {
                     onClose: { dialUnavailable = false }, closeLabel: l10n.t("action-close")
                 )
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: Tokens.Space.s2, alignment: .top)], alignment: .center, spacing: Tokens.Space.s2) {
-                // Dial only the school's own number, when the school supplied one (015 FR-040).
-                if let phone = schoolPhone {
-                    actionTile("phone", l10n.t("family-action-call"), id: "family.call") { call(phone) }
-                }
-                // Straight to a private enquiry for the selected child, not to the inbox list.
-                actionTile("message-circle", l10n.t("family-action-message"), id: "family.message") {
-                    open(SchoolRoute(.Enquiry, id: model.isGuardian ? model.subject?.id : nil))
-                }
-                if app.access?.allows(profilePage) == true {
-                    actionTile(
-                        "user", l10n.t(model.isGuardian ? "android-family-records" : "android-my-school-record"), id: "family.profile"
-                    ) { open(SchoolRoute(profilePage)) }
-                }
-                // 006 FR-012: only a guardian who pays has a statement; the others read charges on the child's page.
-                if model.isGuardian, model.children.contains(where: \.isPayer), app.access?.allows(.Statement) == true {
-                    actionTile("wallet", l10n.t("tuition-statement-title"), id: "family.statement") { open(SchoolRoute(.Statement)) }
+            // Rows of three that fill the width, a short last row included, as the Android FlowRow does.
+            ForEach(Array(actionRows.enumerated()), id: \.offset) { _, row in
+                HStack(alignment: .top, spacing: Tokens.Space.s2) {
+                    ForEach(row, id: \.id) { item in actionTile(item.icon, item.label, id: item.id, action: item.action) }
                 }
             }
         }
         .padding(.horizontal, Tokens.Space.s4)
+    }
+
+    private struct ActionItem {
+        let icon: String
+        let label: String
+        let id: String
+        let action: () -> Void
+    }
+
+    private var actionItems: [ActionItem] {
+        var tiles: [ActionItem] = []
+        // Dial only the school's own number, when the school supplied one (015 FR-040).
+        if let phone = schoolPhone {
+            tiles.append(ActionItem(icon: "phone", label: l10n.t("family-action-call"), id: "family.call", action: { call(phone) }))
+        }
+        // Straight to a private enquiry for the selected child, not to the inbox list.
+        tiles.append(ActionItem(icon: "message-circle", label: l10n.t("family-action-message"), id: "family.message", action: {
+            open(SchoolRoute(.Enquiry, id: model.isGuardian ? model.subject?.id : nil))
+        }))
+        if app.access?.allows(profilePage) == true {
+            tiles.append(ActionItem(
+                icon: "user", label: l10n.t(model.isGuardian ? "android-family-records" : "android-my-school-record"),
+                id: "family.profile", action: { open(SchoolRoute(profilePage)) }
+            ))
+        }
+        // 006 FR-012: only a guardian who pays has a statement; the others read charges on the child's page.
+        if model.isGuardian, model.children.contains(where: \.isPayer), app.access?.allows(.Statement) == true {
+            tiles.append(ActionItem(icon: "wallet", label: l10n.t("tuition-statement-title"), id: "family.statement", action: { open(SchoolRoute(.Statement)) }))
+        }
+        // 029 FR-031: the selected child's progress, as the web family home's link.
+        if model.isGuardian, let child = model.subject?.id, app.access?.allows(.StudentProgress) == true {
+            tiles.append(ActionItem(icon: "chart-bar", label: l10n.t("progress-open"), id: "family.progress", action: { open(SchoolRoute(.StudentProgress, id: child)) }))
+        }
+        return tiles
+    }
+
+    /// The tiles in rows of three; the last row's tiles share its whole width.
+    private var actionRows: [[ActionItem]] {
+        let items = actionItems
+        return stride(from: 0, to: items.count, by: 3).map { Array(items[$0..<min($0 + 3, items.count)]) }
     }
 
     private var profilePage: SchoolPage { model.isGuardian ? .FamilyProfiles : .OwnStudentProfile }

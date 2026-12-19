@@ -457,3 +457,69 @@ async fn the_second_school_has_the_same_journeys_of_its_own() {
     assert_eq!((records.lessons.len(), records.homework.len(), records.deduction), (0, 0, 1));
     assert!(progress::exercises(&sidr.tx, gid::NOUR_FIRST).await.unwrap().is_empty());
 }
+
+/// 029 FR-031: the apps read the same progress over the API, read only, with the web's access rules
+/// re-checked on every request (FR-020 to FR-023, SC-009).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_apps_read_progress_with_the_webs_access_rules() {
+    use crate::common::AttendanceSite;
+    use access_tests::attendance::Who;
+    use axum::http::{Method, StatusCode};
+
+    let Some(site) = AttendanceSite::start().await else { return };
+    let own: Uuid = site
+        .db
+        .owner
+        .query_one("SELECT s.id FROM students s JOIN memberships m ON m.person_id = s.person_id WHERE m.id = $1", &[&Who::Omar.membership()])
+        .await
+        .unwrap()
+        .get(0);
+    let pages = ["", "/absences", "/memorization", "/repetition?hizb=60", "/print"];
+    // (who, pupil, reads)
+    let cases = [
+        (Who::Busy, PUPIL, true),
+        (Who::Director, PUPIL, true),
+        (Who::AminaGuardian, PUPIL, true),
+        (Who::Omar, own, true),
+        (Who::Amina, PUPIL, false),
+        (Who::Fatima, PUPIL, false),
+        (Who::Omar, PUPIL, false),
+        (Who::NourDirector, PUPIL, false),
+    ];
+    for (who, pupil, reads) in cases {
+        for page in pages {
+            let reply = site.api(who, Method::GET, &format!("/students/{pupil}/progress{page}"), None).await;
+            match reads {
+                true => assert_eq!(reply.status, StatusCode::OK, "{who:?} {page}: {}", reply.body),
+                false => assert!(matches!(reply.status, StatusCode::FORBIDDEN | StatusCode::NOT_FOUND), "{who:?} {page}: {}", reply.status),
+            }
+        }
+    }
+
+    let report = site.api(Who::AminaGuardian, Method::GET, &format!("/students/{PUPIL}/progress?period=year"), None).await.json();
+    assert_eq!(report["student"]["id"], PUPIL.to_string());
+    assert_eq!(report["period"]["kind"], "year");
+    let keys: Vec<&str> = report["results"].as_array().unwrap().iter().map(|r| r["key"].as_str().unwrap()).collect();
+    assert_eq!(keys, ["absence", "memorization", "repetition"], "three results, never combined (FR-010)");
+    let map = site.api(Who::Busy, Method::GET, &format!("/students/{PUPIL}/progress/memorization?hizb=3"), None).await.json();
+    assert_eq!((map["juz"].as_array().unwrap().len(), map["hizb"].as_u64()), (30, Some(3)));
+    assert!(!map["licence"].as_str().unwrap().is_empty(), "FR-019");
+    let print = site.api(Who::Director, Method::GET, &format!("/students/{PUPIL}/progress/print"), None).await;
+    assert!(print.headers["content-type"].to_str().unwrap().starts_with("text/html"));
+
+    // A guardian whose link receives no attendance reads no absences, and the report says so.
+    site.db
+        .owner
+        .execute(
+            "UPDATE guardian_links l SET receives_attendance = false FROM memberships m JOIN guardians g ON g.person_id = m.person_id \
+              WHERE m.id = $1 AND l.guardian_id = g.id AND l.student_id = $2",
+            &[&Who::AminaGuardian.membership(), &PUPIL],
+        )
+        .await
+        .unwrap();
+    let report = site.api(Who::AminaGuardian, Method::GET, &format!("/students/{PUPIL}/progress"), None).await.json();
+    assert_eq!(report["attendance"], false);
+    assert!(report["results"].as_array().unwrap().iter().all(|r| r["key"] != "absence"));
+    let absences = site.api(Who::AminaGuardian, Method::GET, &format!("/students/{PUPIL}/progress/absences"), None).await;
+    assert_eq!(absences.status, StatusCode::FORBIDDEN);
+}

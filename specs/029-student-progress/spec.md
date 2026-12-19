@@ -10,7 +10,8 @@ screens. This specification governs the product, and where the two differ this
 document wins.
 
 The first release is on the web, on phone and desktop widths. The Android and
-iPhone apps follow in a later feature.
+iPhone apps show the same report, absences and maps read only (amended 19 December 2026); recording
+stays on the web.
 
 ## Clarifications
 
@@ -24,6 +25,12 @@ iPhone apps follow in a later feature.
 - Q: Who records and who configures? → A: Only teachers assigned to the pupil’s group record. Directors and administrators set the deduction and learning units and read reports.
 - Q: What is one day of unexcused absence with per-session registers? → A: A day on which the pupil missed every recorded session.
 - Q: What is homework here? → A: A teacher creates an exercise for a group and ticks who handed it in. No file uploads.
+
+### Session 2026-12-19
+
+- Q: Do the Android and iPhone apps show progress? → A: Yes, read only, for every reader the web allows: the four
+  destinations, the period switch, the month navigator and the printable report. Recording, correcting, practice,
+  learning units, goals, notes and homework stay on the web.
 
 ## User scenarios and testing
 
@@ -57,6 +64,18 @@ Stories are listed in build order. Each is demonstrable on its own with the demo
 - **FR-009** Show personal goals, milestones and printable recognition. Do not rank pupils.
 - **FR-014** Keep four main destinations: الحصيلة، الغياب، خريطة الحفظ، خريطة التكرار. Keep
   achievements and schoolwork under الحصيلة and the recitation plan under خريطة الحفظ.
+
+### Apps
+
+- **FR-031** The Android and iPhone apps show a pupil’s progress read only, with the same four destinations
+  (FR-014), the month, term and year switch with previous and next period (FR-001), the three results and their
+  comparison (FR-010), the dated absences, both maps with the juz ring, the hizb list and its states (FR-006,
+  FR-015), the unit in use (FR-018), the licence notice (FR-019) and the printable report (FR-004, SC-003). The
+  server computes and words every value, so web and apps agree (SC-006). The apps follow the web page’s layout
+  and draw the maps’ night-sky medallion from the very markup and stylesheets of the web map (`artHtml`), so the
+  artwork is identical everywhere. Entry points: the pupil record for teachers and the office, the child profile
+  and the family home (for the chosen child) for a guardian, the own profile for a student. Access is the web’s,
+  checked by the server on every read (FR-020 to FR-023).
 
 ### Access
 
@@ -205,7 +224,7 @@ needed to produce the report each story describes.
 
 ## Assumptions and scope
 
-Out of scope for this release: Android and iPhone screens, notifications, file uploads, importing
+Out of scope for this release: recording from the Android and iPhone apps (they read only, FR-031), notifications, file uploads, importing
 past Qur’an history, MCP tools (026), readings other than Warsh, and whole-school statistics. Season
 means academic term.
 

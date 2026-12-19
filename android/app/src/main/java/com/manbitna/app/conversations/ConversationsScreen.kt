@@ -85,6 +85,9 @@ import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonSize
 import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbBottomSheet
+import com.manbitna.app.ui.components.MbListCard
+import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbTextField
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -151,8 +154,11 @@ internal fun ConversationsListScreen(
     role: String,
     onOpenConversation: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** 031 FR-012: opens the 005 composer; null for roles that cannot write notices. */
+    onNewNotice: (() -> Unit)? = null,
 ) {
     val vm = remember(api, schoolId, role) { ConversationsViewModel(api, schoolId, role) }
+    var showNewMenu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
     var searchText by remember { mutableStateOf("") }
@@ -310,14 +316,28 @@ internal fun ConversationsListScreen(
                         )
                     }
                 }
-                if (vm.options?.canCreateRoom == true) {
-                    val createLabel = stringResource(R.string.conversations_new_group)
+                // 031 FR-012: a group needs the right to create rooms and group chat switched on (FR-011).
+                val canCreateGroup = vm.options?.canCreateRoom == true && vm.settings?.groupChatEnabled != false
+                if (canCreateGroup || onNewNotice != null) {
+                    val createLabel = stringResource(
+                        when {
+                            canCreateGroup && onNewNotice != null -> R.string.conversations_new_title
+                            canCreateGroup -> R.string.conversations_new_group
+                            else -> R.string.conversations_new_notice
+                        },
+                    )
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
                             .background(colors.main)
-                            .clickable(role = Role.Button) { showCreateRoom = true }
+                            .clickable(role = Role.Button) {
+                                when {
+                                    canCreateGroup && onNewNotice != null -> showNewMenu = true
+                                    canCreateGroup -> showCreateRoom = true
+                                    else -> onNewNotice?.invoke()
+                                }
+                            }
                             .semantics { contentDescription = createLabel },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -333,6 +353,25 @@ internal fun ConversationsListScreen(
         }
 
         Hairline()
+
+        if (showNewMenu) {
+            MbBottomSheet(onDismiss = { showNewMenu = false }, title = stringResource(R.string.conversations_new_title)) {
+                MbListCard(Modifier.padding(sp.s4)) {
+                    MbListRow(
+                        primary = stringResource(R.string.conversations_new_notice),
+                        secondary = stringResource(R.string.conversations_new_notice_hint),
+                        icon = R.drawable.ic_pencil, chevron = true,
+                        onClick = { showNewMenu = false; onNewNotice?.invoke() },
+                    )
+                    MbListRow(
+                        primary = stringResource(R.string.conversations_new_group),
+                        secondary = stringResource(R.string.conversations_new_group_hint),
+                        icon = R.drawable.ic_users, chevron = true, showDivider = false,
+                        onClick = { showNewMenu = false; showCreateRoom = true },
+                    )
+                }
+            }
+        }
 
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -1946,27 +1985,14 @@ private fun CreateRoomSheet(
 
     var name by remember { mutableStateOf("") }
     var purpose by remember { mutableStateOf("") }
-    var allStaff by remember { mutableStateOf(false) }
-    var teachersOnly by remember { mutableStateOf(false) }
-    var groupTeachers by remember { mutableStateOf(setOf<String>()) }
-    var groupGuardians by remember { mutableStateOf(setOf<String>()) }
-    var committee by remember { mutableStateOf(setOf<String>()) }
-    var showGroups by remember { mutableStateOf(true) }
-    var showCommittee by remember { mutableStateOf(false) }
-    var staffQuery by remember { mutableStateOf("") }
+    var audience by remember { mutableStateOf(RoomAudience()) }
     var preview by remember { mutableStateOf<RoomPreviewResult?>(null) }
     var previewing by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
 
-    fun selectedSegments(): List<SegmentSpec> = buildList {
-        if (allStaff) add(SegmentSpec("all_staff"))
-        if (teachersOnly) add(SegmentSpec("teachers_only"))
-        groupTeachers.sorted().forEach { add(SegmentSpec("group_teachers", groupId = it)) }
-        groupGuardians.sorted().forEach { add(SegmentSpec("group_guardians", groupId = it)) }
-        committee.sorted().forEach { add(SegmentSpec("committee_member", membershipId = it)) }
-    }
+    fun selectedSegments(): List<SegmentSpec> = audience.segments()
 
-    LaunchedEffect(allStaff, teachersOnly, groupTeachers, groupGuardians, committee) {
+    LaunchedEffect(audience) {
         val segs = selectedSegments()
         if (segs.isEmpty()) {
             preview = null
@@ -1979,16 +2005,17 @@ private fun CreateRoomSheet(
         previewing = false
     }
 
-    val filteredStaff = remember(options.staff, staffQuery) {
-        val q = staffQuery.trim()
-        if (q.isEmpty()) options.staff else options.staff.filter { it.second.contains(q, ignoreCase = true) }
-    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    // Same chrome as MbBottomSheet (#36): raised panel, panel corners, house scrim, no Material handle.
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.bg,
+        shape = RoundedCornerShape(topStart = sp.radiusPanel, topEnd = sp.radiusPanel),
+        containerColor = colors.raised,
+        scrimColor = colors.scrim,
+        tonalElevation = 0.dp,
+        dragHandle = null,
     ) {
         Column(
             modifier = Modifier
@@ -2046,146 +2073,7 @@ private fun CreateRoomSheet(
                     value = purpose,
                     onValueChange = { purpose = it },
                 )
-                BasicText(
-                    text = stringResource(R.string.conversations_room_segments),
-                    style = type.small.copy(color = colors.fg2, fontWeight = FontWeight.SemiBold),
-                )
-
-                // 1. School-wide staff toggles
-                if (options.canTargetAllStaff || options.canTargetTeachersOnly) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(sp.radiusCard))
-                            .background(colors.raised)
-                            .border(sp.hair, colors.line, RoundedCornerShape(sp.radiusCard)),
-                    ) {
-                        if (options.canTargetAllStaff) {
-                            AudienceCheckRow(stringResource(R.string.conversations_seg_all_staff), allStaff) {
-                                allStaff = !allStaff
-                            }
-                        }
-                        if (options.canTargetAllStaff && options.canTargetTeachersOnly) {
-                            Hairline(modifier = Modifier.padding(start = sp.s3))
-                        }
-                        if (options.canTargetTeachersOnly) {
-                            AudienceCheckRow(stringResource(R.string.conversations_seg_teachers_only), teachersOnly) {
-                                teachersOnly = !teachersOnly
-                            }
-                        }
-                    }
-                }
-
-                // 2. Classes / groups (1 clean row per class)
-                if (options.groups.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(sp.radiusCard))
-                            .background(colors.raised)
-                            .border(sp.hair, colors.line, RoundedCornerShape(sp.radiusCard)),
-                    ) {
-                        AudienceAccordionHeader(
-                            title = stringResource(R.string.groups_title),
-                            count = groupTeachers.size + groupGuardians.size,
-                            expanded = showGroups,
-                            onClick = { showGroups = !showGroups },
-                        )
-                        if (showGroups) {
-                            Hairline()
-                            options.groups.forEachIndexed { idx, (id, label) ->
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = sp.s3, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(sp.s2),
-                                ) {
-                                    BasicText(label, style = type.bodyStrong.copy(color = colors.fg))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(sp.s2)) {
-                                        MiniRolePill(
-                                            label = stringResource(R.string.conversations_seg_group_teachers),
-                                            selected = id in groupTeachers,
-                                            onClick = {
-                                                groupTeachers = if (id in groupTeachers) groupTeachers - id else groupTeachers + id
-                                            },
-                                        )
-                                        MiniRolePill(
-                                            label = stringResource(R.string.conversations_seg_group_guardians),
-                                            selected = id in groupGuardians,
-                                            onClick = {
-                                                groupGuardians = if (id in groupGuardians) groupGuardians - id else groupGuardians + id
-                                            },
-                                        )
-                                    }
-                                }
-                                if (idx < options.groups.lastIndex) {
-                                    Hairline(modifier = Modifier.padding(start = sp.s3))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 3. Specific staff / committee (collapsed by default, searchable)
-                if (options.staff.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(sp.radiusCard))
-                            .background(colors.raised)
-                            .border(sp.hair, colors.line, RoundedCornerShape(sp.radiusCard)),
-                    ) {
-                        AudienceAccordionHeader(
-                            title = stringResource(R.string.conversations_seg_committee),
-                            count = committee.size,
-                            expanded = showCommittee,
-                            onClick = { showCommittee = !showCommittee },
-                        )
-                        if (showCommittee) {
-                            Hairline()
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(colors.surface)
-                                    .padding(horizontal = sp.s3, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(sp.s2),
-                            ) {
-                                Icon(painterResource(R.drawable.ic_search), null, tint = colors.fg2, modifier = Modifier.size(15.dp))
-                                Box(modifier = Modifier.weight(1f)) {
-                                    if (staffQuery.isEmpty()) {
-                                        BasicText(stringResource(R.string.search_title), style = type.small.copy(color = colors.fg2))
-                                    }
-                                    BasicTextField(
-                                        value = staffQuery,
-                                        onValueChange = { staffQuery = it },
-                                        singleLine = true,
-                                        textStyle = type.small.copy(color = colors.fg, textDirection = TextDirection.Content),
-                                        cursorBrush = SolidColor(colors.main),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                                if (staffQuery.isNotEmpty()) {
-                                    Icon(
-                                        painterResource(R.drawable.ic_x),
-                                        contentDescription = stringResource(R.string.conversations_cancel),
-                                        tint = colors.fg2,
-                                        modifier = Modifier.size(15.dp).clickable { staffQuery = "" },
-                                    )
-                                }
-                            }
-                            Hairline()
-                            filteredStaff.forEachIndexed { idx, (mid, label, _) ->
-                                AudienceCheckRow(label, mid in committee) {
-                                    committee = if (mid in committee) committee - mid else committee + mid
-                                }
-                                if (idx < filteredStaff.lastIndex) {
-                                    Hairline(modifier = Modifier.padding(start = sp.s3))
-                                }
-                            }
-                        }
-                    }
-                }
+                RoomAudiencePicker(audience, options) { audience = it }
             }
 
             // Sticky live reach summary + Create CTA
@@ -2193,7 +2081,7 @@ private fun CreateRoomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.bg)
+                    .background(colors.raised)
                     .padding(horizontal = sp.s4, vertical = sp.s3),
                 verticalArrangement = Arrangement.spacedBy(sp.s2),
             ) {
@@ -2247,97 +2135,6 @@ private fun CreateRoomSheet(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun AudienceAccordionHeader(title: String, count: Int, expanded: Boolean, onClick: () -> Unit) {
-    val colors = LocalMbColors.current
-    val type = LocalMbType.current
-    val sp = LocalMbSpacing.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = sp.s3, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(sp.s2),
-    ) {
-        BasicText(title, style = type.bodyStrong.copy(color = colors.fg))
-        if (count > 0) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(colors.main)
-                    .padding(horizontal = 7.dp, vertical = 1.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText("$count", style = type.caption.copy(color = colors.onMain, fontWeight = FontWeight.SemiBold))
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        Icon(
-            painterResource(if (expanded) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down),
-            contentDescription = null,
-            tint = colors.fg2,
-            modifier = Modifier.size(15.dp),
-        )
-    }
-}
-
-@Composable
-private fun AudienceCheckRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = LocalMbColors.current
-    val type = LocalMbType.current
-    val sp = LocalMbSpacing.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (selected) colors.mainTint.copy(alpha = 0.45f) else Color.Transparent)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = sp.s3, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(sp.s3),
-    ) {
-        if (selected) {
-            Icon(painterResource(R.drawable.ic_circle_check), null, tint = colors.main, modifier = Modifier.size(18.dp))
-        } else {
-            Box(modifier = Modifier.size(17.dp).border(1.5.dp, colors.stone, CircleShape))
-        }
-        BasicText(
-            text = label,
-            style = (if (selected) type.bodyStrong else type.body).copy(color = colors.fg),
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun MiniRolePill(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = LocalMbColors.current
-    val type = LocalMbType.current
-    val sp = LocalMbSpacing.current
-    Row(
-        modifier = Modifier
-            .height(30.dp)
-            .clip(CircleShape)
-            .background(if (selected) colors.mainTint else colors.surface)
-            .border(sp.hair, if (selected) colors.main else colors.line, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        if (selected) {
-            Icon(painterResource(R.drawable.ic_check), null, tint = colors.main, modifier = Modifier.size(13.dp))
-        }
-        BasicText(
-            text = label,
-            style = type.caption.copy(
-                color = if (selected) colors.mainText else colors.fg2,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            ),
-        )
     }
 }
 

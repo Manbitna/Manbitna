@@ -1,5 +1,10 @@
 package com.manbitna.app.schedule
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -67,6 +72,7 @@ internal fun SessionWeekTable(
         MbWeekTableDay(
             label = weekdayName(day, language),
             dateLabel = formatShortDate(day, language, monthNames, digits),
+            dayNumber = digits.format(day.dayOfMonth.toString()),
             isToday = day == today,
             restDay = day.dayOfWeek.value in weekendDays,
         )
@@ -135,16 +141,15 @@ internal fun WeekNavigator(
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BasicText(
-            label,
-            modifier = Modifier.semantics { heading() },
-            style = type.bodyStrong.copy(color = colors.fg, fontWeight = FontWeight(600)),
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            MbButton(stringResource(R.string.schedule_week_prev), onPrevious, variant = MbButtonVariant.Secondary)
-            onCurrent?.let { MbButton(stringResource(R.string.wg_current_week), it, variant = MbButtonVariant.Secondary) }
-            MbButton(stringResource(R.string.schedule_week_next), onNext, variant = MbButtonVariant.Secondary)
-        }
+    // Previous and next at the two ends; the days below carry the dates, so the week's range is only spoken.
+    Row(
+        modifier.fillMaxWidth().semantics { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MbButton(stringResource(R.string.schedule_week_prev), onPrevious, variant = MbButtonVariant.Secondary)
+        Spacer(Modifier.weight(1f))
+        onCurrent?.let { MbButton(stringResource(R.string.wg_current_week), it, variant = MbButtonVariant.Quiet) }
+        Spacer(Modifier.weight(1f))
+        MbButton(stringResource(R.string.schedule_week_next), onNext, variant = MbButtonVariant.Secondary)
     }
 }

@@ -233,11 +233,6 @@ internal fun SchedulingDestination(
                 vm, route.requiredId, !access.office, back, modifier,
                 onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
                 onOpenWeek = { open(subjectWeek(SubjectKind.Group, route.requiredId)) },
-                loadLessons = {
-                    api.listSubjectSessions(com.manbitna.app.api.WeekSubject(SubjectKind.Group, route.requiredId), today.toString(), today.plusDays(14).toString())
-                        .sortedWith(compareBy({ it.sessionDate }, { it.startTime }))
-                },
-                onOpenSession = { open(sessionRoute(it)) },
                 monthNames = monthNames,
                 searchStudents = if (!access.office) null else { query ->
                     val result = studentRequest { students.listStudents(membershipId, q = query, statuses = listOf(StudentStatus.Enrolled), limit = 25) }

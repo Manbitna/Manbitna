@@ -105,6 +105,18 @@ impl Periods {
         (self.previous.as_ref().map(|p| to(p.range.from)).unwrap_or_default(), self.next.map(to).unwrap_or_default())
     }
 
+    /// The period for the apps (FR-031): its kind and date, the school's name for it, and the dates
+    /// that open the previous and the next one. `label` is null when the school has no such period.
+    pub(super) fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "kind": self.kind.as_str(),
+            "on": self.on.to_string(),
+            "label": self.current.as_ref().map(|p| p.label.clone()),
+            "earlierOn": self.previous.as_ref().map(|p| p.range.from.to_string()),
+            "laterOn": self.next.map(|d| d.to_string()),
+        })
+    }
+
     /// The current range, or an empty one.
     pub(super) fn range(&self) -> Range {
         self.current.as_ref().map_or(Range { from: self.today, to: self.today }, |p| p.range)

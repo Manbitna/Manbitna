@@ -711,9 +711,13 @@ struct LiveRegisterAPITests {
         // The batch read back from the phone's file, as after a restart.
         let stored = try JSONDecoder().decode(SyncBody.self, from: JSONEncoder().encode(body))
         for sealed in [body, stored, body] {
-            await #expect(throws: APIError.problem(APIProblem(status: 503, code: "unavailable", title: "", errors: nil))) {
+            // Each try carries its own random client request id (032), so match the problem, not the id.
+            let error = await #expect(throws: APIError.self) {
                 try await api.syncRegister(membershipId: "m", sessionId: "s-1", body: sealed, token: "tok-a")
             }
+            guard case .problem(let problem)? = error else { Issue.record("expected a problem, got \(String(describing: error))"); continue }
+            #expect(problem.status == 503)
+            #expect(problem.code == "unavailable")
         }
         let bodies = transport.requests.map(\.body)
         #expect(bodies.count == 3)

@@ -1,5 +1,7 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -39,6 +42,7 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -115,6 +119,10 @@ fun MbTextField(
     enabled: Boolean = true,
     readOnly: Boolean = false,
     required: Boolean = false,
+    imeAction: ImeAction = ImeAction.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** Centres the label over the field, for centred pages such as sign-in. */
+    labelCentered: Boolean = false,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -147,7 +155,8 @@ fun MbTextField(
     ) {
         BasicText(
             text = if (required) "$label *" else label,
-            style = type.small.copy(color = colors.fg, fontWeight = FontWeight(600)),
+            style = type.small.copy(color = colors.fg, fontWeight = FontWeight(600), textAlign = if (labelCentered) TextAlign.Center else TextAlign.Unspecified),
+            modifier = Modifier.fillMaxWidth(),
         )
         Row(
             modifier = Modifier
@@ -175,7 +184,8 @@ fun MbTextField(
                     enabled = enabled,
                     readOnly = readOnly,
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+                    keyboardActions = keyboardActions,
                     textStyle = (if (kind == MbFieldKind.Time) type.mono else type.body).copy(
                         color = if (enabled) colors.fg else colors.stone,
                         fontFeatureSettings = if (kind == MbFieldKind.Amount || kind == MbFieldKind.Time) "tnum" else null,
@@ -317,7 +327,8 @@ fun MbCodeInput(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(space.s2),
     ) {
-        BasicText(text = label, style = type.caption.copy(color = colors.fg))
+        // Centred over the six boxes, which sit centred on every page that uses them.
+        BasicText(text = label, style = type.caption.copy(color = colors.fg, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth())
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -362,7 +373,8 @@ fun MbCodeInput(
                     },
                     enabled = !locked,
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    // Ask for a Western-digit pad (0–9), whatever the keyboard's language; typed ١٢٣ still converts.
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, hintLocales = LocaleList("en")),
                     modifier = Modifier
                         .matchParentSize()
                         .alpha(0.01f)

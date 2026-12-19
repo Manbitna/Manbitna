@@ -11,6 +11,7 @@ extension SchoolPage {
         case .Inbox: "inbox-title"
         case .Suggestions: "suggestions-title"
         case .Conversations, .ConversationDetail: "conversations-title"
+        case .StudentProgress: "progress-open"
         case .Registers: "nav-registers"
         case .FamilyAttendance: "nav-attendance"
         case .FamilyWeek: "nav-week"
@@ -131,7 +132,7 @@ struct RoleHomeView: View {
     let app: AppModel
     let home: HomeModel
     var officeHome: OfficeHomeModel?
-    /// The school row of the office app bar (028 M02); nil for every other home.
+    /// The school row of the green app bar on the office and family homes (028 M02); nil for a teacher.
     var officeIdentity: OfficeIdentity?
     /// Opens the entrance scanner; nil until the school allows it.
     var scanEntrance: (() -> Void)?
@@ -146,7 +147,12 @@ struct RoleHomeView: View {
     var body: some View {
         if let role = app.context?.role, role == "guardian" || role == "student" {
             // The family blocks (T087); recreated for each membership so no child carries over.
-            FamilyHomeView(app: app, home: home, open: open).id(app.context?.membershipId)
+            FamilyHomeView(app: app, home: home, identity: officeIdentity, open: open).id(app.context?.membershipId)
+                // The green band runs up under the status bar, with light status bar content (028 M02).
+                .overlay(alignment: .top) { if officeIdentity != nil { MbStatusBarBand() } }
+                #if !DEMO
+                .toolbarColorScheme(officeIdentity != nil ? .dark : nil, for: .navigationBar)
+                #endif
         } else {
             staffHome
         }
@@ -202,6 +208,12 @@ struct RoleHomeView: View {
             }
         }
         .background(colors.bg)
+        // The office app bar's green runs up under the status bar (028 M02), with light status bar content; the
+        // demo build's bar sits above it, so there the strip has no height and the status bar keeps its look.
+        .overlay(alignment: .top) { if officeHome != nil { MbStatusBarBand() } }
+        #if !DEMO
+        .toolbarColorScheme(officeHome != nil ? .dark : nil, for: .navigationBar)
+        #endif
         .refreshable {
             await home.load()
             await officeHome?.load()

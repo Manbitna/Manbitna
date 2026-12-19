@@ -18,8 +18,9 @@
 		B10000000000000000000108 /* Inventory021 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000208 /* Inventory021 */; };
 		B1000000000000000000010A /* Suggestions030 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020A /* Suggestions030 */; };
 		B1000000000000000000010B /* Conversations031 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020B /* Conversations031 */; };
+		B1000000000000000000010C /* Progress029 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020C /* Progress029 */; };
 		B10000000000000000000107 /* Home012 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000207 /* Home012 */; };
-		B10000000000000000000110 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000210 /* Sentry */; };
+		B10000000000000000000110 /* Sentry-Dynamic in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000210 /* Sentry-Dynamic */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -97,8 +98,9 @@
 				B10000000000000000000108 /* Inventory021 in Frameworks */,
 				B1000000000000000000010A /* Suggestions030 in Frameworks */,
 				B1000000000000000000010B /* Conversations031 in Frameworks */,
+				B1000000000000000000010C /* Progress029 in Frameworks */,
 				B10000000000000000000107 /* Home012 in Frameworks */,
-				B10000000000000000000110 /* Sentry in Frameworks */,
+				B10000000000000000000110 /* Sentry-Dynamic in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -182,8 +184,9 @@
 				B10000000000000000000208 /* Inventory021 */,
 				B1000000000000000000020A /* Suggestions030 */,
 				B1000000000000000000020B /* Conversations031 */,
+				B1000000000000000000020C /* Progress029 */,
 				B10000000000000000000207 /* Home012 */,
-				B10000000000000000000210 /* Sentry */,
+				B10000000000000000000210 /* Sentry-Dynamic */,
 			);
 			productName = Manbitna;
 			productReference = A10000000000000000000201 /* Manbitna.app */;
@@ -621,10 +624,14 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = Conversations031;
 		};
-		B10000000000000000000210 /* Sentry */ = {
+		B1000000000000000000020C /* Progress029 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Progress029;
+		};
+		B10000000000000000000210 /* Sentry-Dynamic */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = B10000000000000000000301 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
-			productName = Sentry;
+			productName = "Sentry-Dynamic";
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -14,11 +14,13 @@ pub mod duplicates;
 pub mod guardians;
 pub mod imports;
 pub mod links;
+// 029 FR-031: progress, read only.
+pub mod progress;
 // The contract names the file `api/students/students.rs` (T042).
 #[allow(clippy::module_inception)]
 pub mod students;
 
 /// The routes of the student API, mounted by [`super::routes`].
 pub fn routes() -> Router<Config> {
-    Router::new().merge(students::routes()).merge(guardians::routes()).merge(links::routes()).merge(imports::routes()).merge(duplicates::routes())
+    Router::new().merge(students::routes()).merge(guardians::routes()).merge(links::routes()).merge(imports::routes()).merge(duplicates::routes()).merge(progress::routes())
 }

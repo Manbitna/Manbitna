@@ -252,6 +252,8 @@ fn point(radius: f64, degrees: f64) -> (String, String) {
 
 struct Unitrow {
     href: String,
+    /// Where the unit starts, to select it.
+    at: u32,
     /// The number in the folio badge.
     badge: String,
     /// "الثمن ١" before the verses, for the divisions of a hizb.
@@ -283,6 +285,7 @@ struct Segment {
 
 struct Passage {
     href: String,
+    at: u32,
     title: String,
     label: String,
 }
@@ -330,10 +333,17 @@ struct Preview {
     size: u32,
 }
 
+/// The map's medallion alone, for the apps: the same markup and stylesheets as the web map (FR-031).
+#[derive(Template)]
+#[template(path = "progress/art.html")]
+struct MapArt<'a> {
+    page: &'a MapPage,
+}
+
 #[derive(Template)]
 #[template(path = "progress/map.html")]
 #[allow(dead_code)]
-struct MapPage {
+pub(super) struct MapPage {
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -390,6 +400,7 @@ struct MapPage {
     practice_action: String,
     today: String,
     sources_href: String,
+    period_json: serde_json::Value,
 }
 
 /// The assignments, grouped by the unit where each one's passage begins (FR-019).
@@ -420,6 +431,12 @@ fn plan(entries: &[Entry], coverage: &Coverage, shown: Preference, from: u32, re
 }
 
 async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, query: &HashMap<String, String>) -> Result<Response, Problem> {
+    let page = build(req, auth, subject, map, query).await?;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+/// The map page, before it is rendered: the web shows it, the apps read it as JSON (FR-031).
+pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, query: &HashMap<String, String>) -> Result<MapPage, Problem> {
     let actor = &req.actor;
     let today = actor.school.today;
     let (tr, layout, shell) = chrome(req, auth, &subject.name).await?;
@@ -566,6 +583,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
             // A group of verses is already named by its range.
             let range = if shown.unit == Unit::Verses { String::new() } else { super::verses_text(tr, &fmt, *u) };
             Unitrow {
+                at: u.from,
                 href: address.to(map, hizb, Some(u.from)),
                 badge,
                 division,
@@ -580,6 +598,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
         .collect();
 
     let link = |u: Interval, label: String| Passage {
+        at: u.from,
         href: address.to(map, rules::hizb_of(u.from), Some(u.from)),
         title: passage_text(tr, &fmt, u),
         label,
@@ -812,8 +831,9 @@ async fn respond(req: &Request<'_>, auth: &Auth, subject: Subject, map: Map, que
         practice_action: format!("{base}/practice"),
         today: today.to_string(),
         sources_href: school_path(&actor.school.slug, format_args!("/{}/progress/sources", actor.role.as_str())),
+        period_json: periods.json(),
     };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    Ok(page)
 }
 
 async fn show(
@@ -914,4 +934,52 @@ async fn sources(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, P
         notice: warsh::QURAN_META_NOTICE,
     };
     render(StatusCode::OK, &page, &HeaderMap::new())
+}
+
+/// The map page as JSON for the apps (FR-031): the 30 juz of the ring, the listed hizb and its units,
+/// the plan and the log, worded as on the web. The apps draw the ring themselves from `juz`.
+pub(super) fn json(page: &MapPage) -> serde_json::Value {
+    use serde_json::json;
+    let mark = |m: &Mark| json!({ "state": m.state, "glyph": m.glyph, "label": m.label });
+    let passage = |p: &Passage| json!({ "title": p.title, "label": p.label, "hizb": rules::hizb_of(p.at), "at": p.at });
+    let first_of_juz = (page.hizb - 1) / 2 * 2 + 1;
+    json!({
+        "map": if page.repetition { "repetition" } else { "memorization" },
+        "period": page.period_json,
+        "unit": page.unit_label,
+        "hizb": page.hizb,
+        "juz": page.sectors.iter().zip(1u32..).map(|(s, number)| json!({
+            "number": number,
+            "label": s.number,
+            "name": s.name,
+            "selected": s.selected,
+            "active": s.active,
+            "ticks": s.ticks.iter().map(|t| t.state).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+        "ring": page.ring,
+        "center": { "title": page.center_title, "value": page.center_value, "detail": page.center_detail },
+        "legend": page.legend.iter().map(mark).collect::<Vec<_>>(),
+        "hizbTitle": page.strip_title,
+        "strip": page.strip.iter().map(|s| json!({ "title": s.title, "state": s.state })).collect::<Vec<_>>(),
+        "halves": page.halves.iter().zip([first_of_juz, first_of_juz + 1]).map(|(t, hizb)| json!({ "hizb": hizb, "label": t.label, "selected": t.selected })).collect::<Vec<_>>(),
+        "subtotal": page.subtotal,
+        "total": Some(page.total.clone()).filter(|t| !t.is_empty()),
+        "due": page.due,
+        "units": page.units.iter().map(|u| json!({
+            "at": u.at,
+            "badge": u.badge,
+            "division": u.division,
+            "title": u.title,
+            "range": u.range,
+            "detail": u.detail,
+            "mark": mark(&u.mark),
+            "meter": u.meter.map(|(done, target)| json!({ "done": done, "target": target })),
+        })).collect::<Vec<_>>(),
+        "next": page.next.as_ref().map(passage),
+        "revise": page.revise.iter().map(passage).collect::<Vec<_>>(),
+        "plan": page.plan.iter().map(passage).collect::<Vec<_>>(),
+        "log": page.log.iter().map(|l| json!({ "title": l.title, "line": l.line, "facts": l.facts })).collect::<Vec<_>>(),
+        "licence": warsh::QURAN_META_NOTICE,
+        "artHtml": MapArt { page }.render().unwrap_or_default(),
+    })
 }

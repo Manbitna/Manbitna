@@ -35,17 +35,6 @@ struct FamilyAttendanceContent: View {
         let colors = theme.colors
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: l10n.t("family-attendance-title"))
-                        .mbText(theme.type.title).foregroundStyle(colors.fg)
-                        .accessibilityAddTraits(.isHeader)
-                    // Who the history is about, by the stored name.
-                    Text(verbatim: model.attendance?.studentName ?? model.subject.name)
-                        .mbText(theme.type.body).foregroundStyle(colors.fg2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("family.attendance.child")
-                }
-                .padding(.horizontal, Tokens.Space.s4)
                 if let failure = model.failure {
                     MbBanner(
                         kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
@@ -80,6 +69,10 @@ struct FamilyAttendanceContent: View {
         .padding(.horizontal, Tokens.Space.s4)
         .padding(.vertical, 14)
         .mbCard()
+        // The tab and the band's switcher name the page and the child; screen readers still hear whose it is.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(model.attendance?.studentName ?? model.subject.name)
+        .accessibilityIdentifier("family.attendance.child")
         .padding(.horizontal, Tokens.Space.s4)
     }
 
@@ -147,7 +140,7 @@ struct FamilyAttendanceContent: View {
     // MARK: History
 
     @ViewBuilder private var history: some View {
-        MbSectionHeader(text: l10n.t("section-child-attendance"))
+        MbSectionHeader(text: l10n.t("sessions-title"))
         if model.attendance == nil, model.failure == nil {
             MbSkeleton(rows: 5).padding(.horizontal, Tokens.Space.s4)
         } else if model.attendance != nil, model.entries.isEmpty {
