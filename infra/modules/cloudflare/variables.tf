@@ -192,3 +192,10 @@ variable "observability" {
     }
   }
 }
+
+variable "privacy_forward_to" {
+  description = "035: mailbox that privacy@<zone> forwards to (the founder's). Empty: no Email Routing. A secret, never in the repository."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
