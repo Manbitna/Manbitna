@@ -3911,3 +3911,12 @@ audit-action-conversation-room-created = Created conversation group
 audit-action-conversation-moderated = Moderated conversation
 audit-action-conversation-corrected = Corrected conversation post
 
+
+## 034 Google Play store screenshots (captions above each screen)
+
+store-shot-guardian-home = Follow your children’s attendance every day
+store-shot-register = Take the register with one tap per student
+store-shot-scan = Scan a student’s card to record them present
+store-shot-school = Your whole school in your pocket
+store-shot-office-home = Everything that needs you today, on one page
+store-shot-tuition = Clear tuition accounts for every family

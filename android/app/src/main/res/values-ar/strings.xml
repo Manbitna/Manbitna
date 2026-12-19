@@ -3580,4 +3580,10 @@
     <string name="audit_action_conversation_room_created">إنشاء مجموعة تواصل</string>
     <string name="audit_action_conversation_moderated">إجراء إشراف في التواصل</string>
     <string name="audit_action_conversation_corrected">تصحيح مشاركة في التواصل</string>
+    <string name="store_shot_guardian_home">تابعوا حضور أبنائكم وأخبار المدرسة يومًا بيوم</string>
+    <string name="store_shot_register">سجّلوا الحضور بلمسة واحدة لكل طالب</string>
+    <string name="store_shot_scan">امسحوا بطاقة الطالب فيُسجَّل حضوره فورًا</string>
+    <string name="store_shot_school">كل خدمات المدرسة في متناول يدكم</string>
+    <string name="store_shot_office_home">كل ما يحتاج متابعتكم اليوم في صفحة واحدة</string>
+    <string name="store_shot_tuition">حساب رسوم واضح لكل عائلة</string>
 </resources>

@@ -4001,3 +4001,12 @@ audit-action-conversation-room-created = إنشاء مجموعة تواصل
 audit-action-conversation-moderated = إجراء إشراف في التواصل
 audit-action-conversation-corrected = تصحيح مشاركة في التواصل
 
+
+## 034 Google Play store screenshots (captions above each screen)
+
+store-shot-guardian-home = تابعوا حضور أبنائكم وأخبار المدرسة يومًا بيوم
+store-shot-register = سجّلوا الحضور بلمسة واحدة لكل طالب
+store-shot-scan = امسحوا بطاقة الطالب فيُسجَّل حضوره فورًا
+store-shot-school = كل خدمات المدرسة في متناول يدكم
+store-shot-office-home = كل ما يحتاج متابعتكم اليوم في صفحة واحدة
+store-shot-tuition = حساب رسوم واضح لكل عائلة
