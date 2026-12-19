@@ -74,6 +74,8 @@ jobs:
           ORG_GRADLE_PROJECT_manbitnaFirebaseSenderId: ${{ vars.ANDROID_FIREBASE_SENDER_ID }}
           # Uploads the R8 mapping to Sentry when the token exists (032 FR-020).
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: dogganidhal
+          SENTRY_PROJECT: manbitna-android
         run: ./gradlew :app:bundleRelease "-PmanbitnaVersionCode=$VERSION_CODE" "-PmanbitnaVersionName=$VERSION_NAME"
       - name: Check the bundle is upload-signed
         run: |
