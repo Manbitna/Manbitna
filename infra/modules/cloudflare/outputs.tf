@@ -62,6 +62,6 @@ output "check_in_secret" {
 
 output "review_sign_in" {
   description = "036: REVIEW_SIGN_IN (`email:code`). While reviewer access is off it is `off:store-review`, which does not parse (so access stays off) and, unlike an empty value, is a secret wrangler can push over an old one."
-  value       = var.store_review_email == "" ? "off:store-review" : "${lower(trimspace(var.store_review_email))}:${random_password.review_code[0].result}"
+  value       = var.store_review_email == "" ? "off:store-review" : "${lower(trimspace(var.store_review_email))}:${trimspace(var.store_review_code)}"
   sensitive   = true
 }
