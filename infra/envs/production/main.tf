@@ -79,8 +79,8 @@ module "cloudflare" {
   source = "../../modules/cloudflare"
 
   # 036: store reviewer sign-in, off unless store_review_email is set.
-  store_review_email    = var.store_review_email
-  store_review_code     = var.store_review_code
+  store_review_email = var.store_review_email
+  store_review_code  = var.store_review_code
 
   environment      = local.environment
   account_id       = var.cloudflare_account_id
