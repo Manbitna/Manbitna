@@ -63,8 +63,9 @@ module "cloudflare" {
   zone_name        = var.zone_name
   worker_subdomain = "staging"
 
-  # Enable when feature 004's audience projectors and cutover are ready.
-  events_consumer_enabled = false
+  # Feature 005's projector is deployed; staging handles fictional data only.
+  # The consumer is attached by the application deploy after the database migrations.
+  events_consumer_enabled = true
 
   hyperdrive_origin = {
     host     = module.neon.host
