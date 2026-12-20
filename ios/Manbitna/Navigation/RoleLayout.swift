@@ -54,12 +54,9 @@ struct MessagesSummary: Equatable, Sendable {
 }
 
 enum MessagesSegments {
-    /// The segments above Conversations and Suggestions, in order. Roles with a School tab reach the box there,
-    /// so only the Simple layout has a row; one segment left means no row (FR-015).
+    /// The permitted inbox, conversations and suggestion segments, in order (033 FR-015).
     static func segments(_ access: SchoolAccess, summary: MessagesSummary = MessagesSummary()) -> [SchoolPage] {
-        guard RoleLayout.kind(access.role) == .simple else { return [] }
-        // Announcements are a filter inside the chat list, not a segment of their own.
-        return [SchoolPage.Conversations, .Suggestions].filter {
+        return [SchoolPage.Inbox, .Conversations, .Suggestions].filter {
             access.allows($0) && ($0 != .Conversations || summary.chatEnabled != false)
         }
     }

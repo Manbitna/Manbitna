@@ -132,14 +132,19 @@ enum PushEnableResult: Equatable, Sendable {
     case unavailable
 }
 
+enum PushOnboarding {
+    static func shouldOffer(answered: Bool, offline: Bool, enrolled: Bool) -> Bool {
+        !answered && !offline && !enrolled
+    }
+}
+
 /// Device registration for school alerts (005, 017 research R7, FR-016, FR-019). One instance per
 /// signed-in session: `scope` is the session fingerprint, so a second account on the phone has its
 /// own registrations and a sign-out removes exactly these.
 ///
 /// What it keeps in `UserDefaults` per membership is `data-model.md` `PushRegistration`: the
 /// `registrationId`, the SHA-256 of the token and `registeredAt`. The token itself is never stored.
-/// Alerts are opt-in per membership and the permission prompt only ever appears from `enable` or the
-/// first `inboxOpened`, never at launch.
+/// Alerts are opt-in per membership and the permission prompt only appears from an explicit `enable`.
 @Observable @MainActor
 final class PushRegistrations {
     /// What is stored for one membership (data-model.md `PushRegistration`).
@@ -219,17 +224,6 @@ final class PushRegistrations {
     @discardableResult
     func enable(membershipId: String) async throws(APIError) -> PushEnableResult {
         try await serialized { await self.enableNow(membershipId) }.get()
-    }
-
-    /// The inbox was opened. The first time, while the system has never asked, this is the moment to
-    /// ask (FR-016) and, if the person agrees, register. Afterwards it does nothing: a person who
-    /// turned alerts off or refused is not asked again. Failures are left to the settings screen.
-    func inboxOpened(membershipId: String) async {
-        #if !DEMO
-        await refreshPermissionState()
-        guard permissionState == .notDetermined else { return }
-        _ = try? await enable(membershipId: membershipId)
-        #endif
     }
 
     /// Turning notifications off for one membership: revokes the registration, then forgets it.

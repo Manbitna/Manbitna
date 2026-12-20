@@ -9,10 +9,12 @@ import SwiftUI
 /// the one session this phone knows, marked as this device.
 struct AccountView: View {
     let model: AppModel
+    let onNotificationPreferences: () -> Void
     @State private var sessionsModel: AccountSessionsModel
 
-    init(model: AppModel) {
+    init(model: AppModel, onNotificationPreferences: @escaping () -> Void) {
         self.model = model
+        self.onNotificationPreferences = onNotificationPreferences
         _sessionsModel = State(
             initialValue: AccountSessionsModel(loader: LiveAccountSessions(api: model.api), thisDevice: AppModel.deviceLabel))
     }
@@ -39,6 +41,11 @@ struct AccountView: View {
                     }
                 }
                 preferences
+                MbListRow(
+                    primary: l10n.t("inbox-alert-preferences"), showDivider: false,
+                    onTap: onNotificationPreferences,
+                    leading: { MbIconTile(icon: "bell") }, trailing: { MbChevron() }
+                ).mbCard()
                 sessions
                 signOutSection
                 #if DEBUG && !DEMO

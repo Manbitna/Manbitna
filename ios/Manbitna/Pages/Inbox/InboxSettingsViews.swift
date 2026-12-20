@@ -133,6 +133,7 @@ struct NotificationPreferencesView: View {
 
     @State private var actions: InboxActions
     @State private var preferences: InboxSchemas.NotificationPreferences?
+    @State private var categories: [PushCategory] = []
     @State private var pushUnavailable = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.l10n) private var l10n
@@ -166,7 +167,10 @@ struct NotificationPreferencesView: View {
     }
 
     private func load() async {
-        await actions.perform { [env] in preferences = try await env.service.preferences() }
+        await actions.perform { [env] in
+            preferences = try await env.service.preferences()
+            if let api = env.api { categories = try await api.notificationCategories(membershipId: env.membershipId) }
+        }
     }
 
     @ViewBuilder private func content(_ preferences: InboxSchemas.NotificationPreferences) -> some View {
@@ -178,6 +182,22 @@ struct NotificationPreferencesView: View {
                 self.preferences = try await env.service.preferences()
             }
         }
+        ForEach(categories) { category in
+            if let key = categoryLabel(category.category) {
+                Toggle(isOn: Binding(
+                    get: { category.mandatory || category.enabled },
+                    set: { enabled in
+                        guard !category.mandatory, let api = env.api else { return }
+                        actions.write { key in
+                            categories = try await api.notificationCategories(
+                                membershipId: env.membershipId, change: (category.category, enabled, key))
+                        }
+                    }
+                )) { Text(verbatim: l10n.t(key)) }
+                .disabled(category.mandatory || actions.busy)
+                .accessibilityHint(category.mandatory ? Text(verbatim: l10n.t("notification-category-required")) : Text(""))
+            }
+        }
         if preferences.demo != Self.isDemo {
             InboxText(text: l10n.t("inbox-push-unavailable"))
         } else if let push = env.push {
@@ -186,7 +206,9 @@ struct NotificationPreferencesView: View {
                 InboxText(text: l10n.t("inbox-push-unavailable"))
                 // The refusal costs nothing in the inbox itself (FR-019).
                 InboxText(text: l10n.t("inbox-push-still-in-inbox"))
-                // Only the phone's settings can turn alerts back on.
+            }
+            // System permission can be managed even while notifications are currently enabled.
+            if !Self.isDemo {
                 InboxButton(l10n.t("android-notification-settings")) { push.openSystemSettings() }
             }
             if enrolled {
@@ -206,6 +228,14 @@ struct NotificationPreferencesView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func categoryLabel(_ category: String) -> String? {
+        switch category {
+        case "essential_notices", "cover_action", "school_notices", "register_reminders", "attendance":
+            "notification-category-" + category.replacingOccurrences(of: "_", with: "-")
+        default: nil
         }
     }
 }

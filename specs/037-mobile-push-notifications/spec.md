@@ -24,7 +24,7 @@ A recipient controls optional categories separately for each school role on both
 **Acceptance Scenarios**:
 1. Given a disabled optional category, when its event occurs, then no push is sent but the underlying item remains accessible.
 2. Given a second role or school, when the user changes a preference, then that other context remains unchanged.
-3. Given a mandatory category, when preferences are shown, then it is identified as required without an in-app off switch; system settings remain under user control.
+3. Given a mandatory category, when preferences are shown, then it has an always-on disabled switch identified as required to assistive technology; system settings remain under user control.
 
 ### User Story 3 - Private suggestions and progress (Priority: P2)
 A director learns that a suggestion needs review, its author learns of a decision, and a linked guardian learns when meaningful progress is recorded. Notifications contain no private content.
@@ -74,6 +74,8 @@ No automatic push is created for sign-in codes and invitations (existing email f
 - **FR-001**: Generate only the inventory's events, with the specified eligible recipients, category and trigger; respect existing source feature policies and per-recipient deduplication.
 - **FR-002**: Offer separate optional category switches per active school membership/role; each category defaults on when no explicit preference exists. Persist changes across devices. Mandatory categories are displayed but cannot be disabled in the product.
 - **FR-003**: Respect device permission, OS settings and delivery failure. Explain permission state and offer a path to device settings. Do not equate push acceptance with receipt, reading or acknowledgement.
+- **FR-003a**: After the first authenticated school context on an Android or iPhone installation, explain push notifications and offer to enable them or decide later. On acceptance request OS permission when needed and register the current school role; declining or denial must leave the app usable. Offer a clearly labelled route to notification preferences from account preferences. Do not repeatedly prompt after a choice; users can change it later.
+- **FR-003b**: Notification settings must let a person retry activation after declining. Request permission again when the OS permits it; always offer a direct route to the device notification settings and recheck when the app returns.
 - **FR-004**: Resolve current membership, school, role, relationships, source permissions, category preference and event relevance at dispatch. On opening, re-check current membership, school, role, relationships and source permissions; changing a push preference never removes access to an otherwise authorised destination. Never reveal another school, an unrelated child, another payer, expired cover or revoked access.
 - **FR-005**: Send only the school name, generic translated prompt and opaque navigation reference; omit names, message text, counts, marks, money and sensitive details. Authenticate and re-authorise on open; show a safe unavailable state on failure.
 - **FR-006**: Preserve source records and the existing inbox or feature destination regardless of push or preference. Do not create a suggestion inbox preview or expose suggestion content or counts in notifications.

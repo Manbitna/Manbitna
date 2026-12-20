@@ -18,12 +18,14 @@ final class InboxEnv {
     let recovery: DraftRecovery
     /// Device registration for alerts of this session; nil where the app has none (previews, tests).
     let push: PushRegistrations?
+    let api: API?
     /// A failed call is reported to the app model: a `401` ends the sign-in, a `403` re-checks the role.
     let onFailure: @MainActor (APIError) -> Void
 
     init(
         service: any InboxService, membershipId: String, role: String, permissions: Set<String>, timezone: String,
-        recovery: DraftRecovery, push: PushRegistrations?, onFailure: @escaping @MainActor (APIError) -> Void
+        recovery: DraftRecovery, push: PushRegistrations?, onFailure: @escaping @MainActor (APIError) -> Void,
+        api: API? = nil
     ) {
         self.service = service
         self.membershipId = membershipId
@@ -32,6 +34,7 @@ final class InboxEnv {
         self.timezone = timezone
         self.recovery = recovery
         self.push = push
+        self.api = api
         self.onFailure = onFailure
     }
 
@@ -47,7 +50,7 @@ final class InboxEnv {
             membershipId: context.membershipId, role: context.role, permissions: Set(context.permissions),
             timezone: context.school.timezone,
             recovery: DraftRecovery(scope: DraftScope(session: session.token, schoolId: context.schoolId, membershipId: context.membershipId)),
-            push: push, onFailure: { [weak app] in app?.noteFailure($0) }
+            push: push, onFailure: { [weak app] in app?.noteFailure($0) }, api: app.api
         )
     }
 }

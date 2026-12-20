@@ -26,6 +26,9 @@
 **Goal**: Essential notices and cover actions reach eligible devices with safe fallback.
 **Independent test**: Trigger urgent notice and cover event with permission enabled and denied; verify recipients, generic payload and authorised destination.
 
+- [ ] T039 [US1] Add Android and iPhone first-login notification explanation, permission and current-role registration; provide account links to alert preferences, and validate acceptance, decline, denial and retry (FR-003a).
+- [ ] T040 [US2] Connect iPhone notification category preferences to the 037 API with default-on optional switches and disabled-on required switches (FR-002, FR-003a, FR-009).
+
 - [ ] T013 [US1] Test urgent versus ordinary notice classification including correction/reminder version changes, cover recipients, denied permission, revocation, retries including provider acceptance followed by lost response, and safe links in `tests/access/tests/notifications.rs` and `crates/app/tests/demo_mailbox.rs` (FR-001, FR-003–008; SC-001, SC-003–004).
 - [ ] T014 [US1] Integrate notice publishing, significant corrections and outstanding reminders with essential event mapping in `crates/db/src/inbox/notices.rs`, `crates/db/src/inbox/revisions.rs`, `crates/db/src/inbox/followup.rs` and `crates/app/src/inbox/delivery.rs`; preserve 005 source audience and email behaviour (FR-001, FR-006, FR-013).
 - [ ] T015 [US1] Emit absence and cover events with current coordinator, backup, affected teacher and substitute eligibility through `crates/db/src/absences.rs` and `crates/app/src/inbox/attendance.rs` (FR-001, FR-004).

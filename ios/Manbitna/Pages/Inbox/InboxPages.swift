@@ -101,8 +101,6 @@ struct InboxView: View {
 
     var body: some View {
         screen
-            // The first time the inbox opens is when the system is asked about alerts (FR-016).
-            .task { await env.push?.inboxOpened(membershipId: env.membershipId) }
     }
 
     private func go(_ next: InboxRoute) { onOpen(next.schoolRoute) }
