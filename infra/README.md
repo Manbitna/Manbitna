@@ -424,7 +424,28 @@ limits.
 **Before production.** Check Google Play's target API level rule (raise `targetSdk` in its own change if it
 has moved past 35). Still outside 034: a public privacy policy page, a way to delete an account (in the app
 and on the web), and the App content forms (data safety, content rating, target audience, app access with a
-fictional reviewer account).
+fictional reviewer account: see "Store reviewer access" below).
+
+**Store reviewer access (feature 036).** Google Play (and later App Store) reviewers sign in to the
+production app with one address and a fixed six-digit code, with no email. Off by default; turn it on only
+while a review is pending.
+
+1. Set `store_review_email` (for example `play-review@manbitna.com`) in `infra/envs/production` (a
+   `review.auto.tfvars` file or the CI variables), merge and let CI apply. The deploy then pushes
+   `REVIEW_SIGN_IN` and runs `seed reviewer-school`, which writes the fictional school `review` (the demo
+   school's content) with that address as its director. The log says `seed: wrote the reviewer school` or
+   `already there`.
+2. Read the code: `tofu output -json worker_secrets | jq -r .REVIEW_SIGN_IN` in `infra/envs/production`
+   (the part after the last `:`). Never paste it in the repository, a ticket or a chat.
+3. Play Console, App content, App access: "All or some functionality is restricted", with the address,
+   the code and: "Enter the email, tap Send code, then type this code."
+4. After the review: set `store_review_email` back to `""` (or change `store_review_rotation` for a new
+   code), merge. The deploy pushes `REVIEW_SIGN_IN=off:store-review`, which turns the exception off; check that
+   the old code is refused. The fictional school stays; nobody can sign in to it.
+
+Only the app sign-in API accepts the code; the web sign-in refuses the address while access is on. The
+code obeys the 001 rules (10 minutes, single use, five tries, rate limits); the remaining risk is guessing
+within the rate window (036 research R7), hence the short window.
 
 ### 6. Apple developer account (feature 017)
 

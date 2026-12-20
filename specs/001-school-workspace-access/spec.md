@@ -271,6 +271,8 @@ access appears in the school's audit trail and stops after expiry.
   the person's email address; no passwords are stored. A person without an email address cannot
   have an account until one is added. WhatsApp verification MAY be added later only if it can be
   offered at no cost; SMS codes are out of scope for the pilot.
+  Exception: one fictional store-reviewer account on the phone apps, see
+  [036](../036-store-reviewer-sign-in/spec.md).
 - **FR-009**: One-time codes MUST expire, be single-use and limit failed attempts. Sessions MUST
   persist on a personal device so teachers and families are not asked to sign in every day;
   every session lasts 30 days, extended by use, whatever access the person holds (amended: the

@@ -1224,3 +1224,54 @@ async fn fixture_invitation_tokens_follow_the_token_convention() {
         assert_eq!(Some(parsed.hash()), seed::token_hash(token));
     }
 }
+
+/// 036: the store reviewer's fixed code signs in through the app API only, with no email, and every
+/// other address and the web keep 001's rules.
+#[cfg(not(feature = "demo"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_store_reviewer_signs_in_to_the_app_with_the_fixed_code_only() {
+    let Some(mut site) = site().await else { return };
+    let reviewer = seed::SIDR_DIRECTOR_EMAIL;
+    let review = app::code::ReviewSignIn::parse(&format!("{reviewer}:042917")).unwrap();
+    site.app = site.app.layer(axum::Extension(review));
+    let verify = |code: &str| json!({"email": reviewer, "code": code, "device_label": "Pixel"});
+
+    // The fixed code, no email.
+    let r = site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": reviewer}))).await;
+    let other = site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": "nobody@example.test"}))).await;
+    assert_eq!((r.status, r.body.clone()), (StatusCode::ACCEPTED, other.body), "the answer does not reveal the reviewer");
+    assert!(site.mailer.outbox().iter().all(|m| m.to != reviewer));
+    // The web neither issues nor accepts a code for the reviewer.
+    site.form("/sign-in", "", &format!("email={}", enc(reviewer))).await;
+    assert!(site.mailer.outbox().iter().all(|m| m.to != reviewer));
+    let web = site.form("/sign-in/code", "", &format!("email={}&code=042917", enc(reviewer))).await;
+    assert!(web.cookie().is_empty() && web.status.is_client_error());
+    // The API signs in once; the code is single-use as any other.
+    let ok = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(verify("042917"))).await;
+    assert_eq!(ok.status, StatusCode::OK);
+    assert!(!ok.json()["token"].as_str().unwrap_or_default().is_empty());
+    let again = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(verify("042917"))).await;
+    assert!(again.status.is_client_error());
+    // Five wrong tries lock it, even with the right code after.
+    site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": reviewer}))).await;
+    for _ in 0..5 {
+        site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(verify("111111"))).await;
+    }
+    assert!(site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(verify("042917"))).await.status.is_client_error());
+    // Any other address still gets a random code by email.
+    let email = seed::YUSUF_EMAIL;
+    site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": email}))).await;
+    assert_ne!(site.last_code(email), "042917");
+}
+
+/// 036: without the setting, the reviewer's address is an ordinary one.
+#[cfg(not(feature = "demo"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn without_the_reviewer_setting_sign_in_is_unchanged() {
+    let Some(site) = site().await else { return };
+    let email = seed::SIDR_DIRECTOR_EMAIL;
+    site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": email}))).await;
+    let code = site.last_code(email);
+    let ok = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(json!({"email": email, "code": code}))).await;
+    assert_eq!(ok.status, StatusCode::OK);
+}

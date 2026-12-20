@@ -27,7 +27,7 @@ use i18n::{Args, Translator};
 
 use crate::Config;
 use crate::auth::{Token, clear_session_cookie, session_cookie, session_token};
-use crate::code::{code_hmac, generate_code, normalise_code, normalise_email};
+use crate::code::{ReviewSignIn, code_hmac, generate_code, normalise_code, normalise_email};
 use crate::forms::{Form, url_encode};
 use crate::http::{Db, Problem, ProblemCode, Surface, translator_for};
 use crate::layout::Layout;
@@ -110,6 +110,7 @@ async fn sign_in_submit(
     Extension(db): Extension<Db>,
     Extension(services): Extension<Services>,
     school_host: Option<Extension<SchoolHost>>,
+    review: Option<Extension<ReviewSignIn>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let tr = translator_for(&headers);
@@ -130,9 +131,12 @@ async fn sign_in_submit(
         return Err(p);
     }
 
+    // 036 FR-003: the web never issues a code for the store reviewer, which would also replace the
+    // fixed one. The page answers as for any address.
+    let reviewer = review.is_some_and(|Extension(r)| r.is_reviewer(&email));
     let code = generate_code();
     let hmac = code_hmac(&services.settings.otp_pepper, &email, &code);
-    let send = {
+    let send = !reviewer && {
         let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &headers))?;
         db::auth::request_sign_in_code(&*conn, &email, &hmac)
             .await
@@ -219,6 +223,7 @@ async fn code_submit(
     host: Option<Extension<SchoolHost>>,
     Extension(db): Extension<Db>,
     Extension(services): Extension<Services>,
+    review: Option<Extension<ReviewSignIn>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let tr = translator_for(&headers);
@@ -226,6 +231,10 @@ async fn code_submit(
     let Some(email) = normalise_email(&form.text("email")) else {
         return Ok(see_other("/sign-in"));
     };
+    // 036 FR-003: the store reviewer's code never opens a web session.
+    if review.is_some_and(|Extension(r)| r.is_reviewer(&email)) {
+        return code_form(&headers, &email, tr.t("problem-code-invalid"), false, StatusCode::BAD_REQUEST, 0);
+    }
     let Some(code) = normalise_code(form.get("code").unwrap_or_default()) else {
         return code_form(
             &headers,

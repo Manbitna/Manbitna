@@ -905,6 +905,11 @@ async fn serve(root: &Path) -> Result<(), String> {
         .layer(axum::Extension(live_hub))
         .layer(axum::Extension(live_handle))
         .layer(axum::middleware::from_fn(local_webkit_cookies));
+    // 036: the store reviewer's sign-in, from `REVIEW_SIGN_IN`; never in the demo build.
+    #[cfg(not(feature = "demo"))]
+    if let Some(review) = std::env::var("REVIEW_SIGN_IN").ok().and_then(|raw| app::code::ReviewSignIn::parse(&raw)) {
+        router = router.layer(axum::Extension(review));
+    }
     match db {
         Some(db) => router = router.layer(axum::Extension(db)),
         None => println!("devserver: DATABASE_URL_APP is not set; running without a database"),

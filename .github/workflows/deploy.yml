@@ -114,6 +114,16 @@ jobs:
           export DATABASE_URL_OWNER
           cargo run --release --locked -p migrate -- up
 
+      # 036: the store reviewer's fictional school, only while store_review_email is set (idempotent).
+      - name: Reviewer school (seed reviewer-school, 036)
+        if: steps.code.outputs.migrate == 'true'
+        run: |
+          email="$(jq -r '.store_review_email.value // ""' "$RUNNER_TEMP/outputs.json")"
+          if [ -z "$email" ]; then echo "036: reviewer access is off"; exit 0; fi
+          DATABASE_URL_OWNER="$(jq -r '.owner_database_url.value' "$RUNNER_TEMP/outputs.json")"
+          export DATABASE_URL_OWNER
+          cargo run --release --locked -p seed -- reviewer-school --email "$email"
+
       - name: The app role cannot bypass row-level security (001 R15)
         if: steps.code.outputs.worker == 'true' || steps.code.outputs.migrate == 'true'
         run: |

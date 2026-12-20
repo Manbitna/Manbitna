@@ -38,6 +38,7 @@ output "worker_secrets" {
   value = {
     OTP_PEPPER      = module.cloudflare.otp_pepper
     CHECK_IN_SECRET = module.cloudflare.check_in_secret
+    REVIEW_SIGN_IN  = module.cloudflare.review_sign_in
     EMAIL_API_KEY   = var.email_api_key
   }
   sensitive = true
@@ -47,4 +48,9 @@ output "owner_database_url" {
   description = "Owner-role connection URL for tools/migrate."
   value       = module.neon.owner_connection_url
   sensitive   = true
+}
+
+output "store_review_email" {
+  description = "036: the reviewer address the deploy gives the reviewer school (seed reviewer-school); empty while off."
+  value       = lower(trimspace(var.store_review_email))
 }

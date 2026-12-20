@@ -225,6 +225,11 @@ async fn fetch_inner(
     }
     req.extensions_mut().insert(runtime::asset_links(&env));
     req.extensions_mut().insert(runtime::apple_app_ids(&env));
+    // 036: never in the demo build.
+    #[cfg(not(feature = "demo"))]
+    if let Some(review) = runtime::review_sign_in(&env) {
+        req.extensions_mut().insert(review);
+    }
     req.extensions_mut()
         .insert(live::WorkerLiveNotifier::handle(&env));
     // The demo's limits, and its startup guard once per isolate (feature 010 research R1, R8).
