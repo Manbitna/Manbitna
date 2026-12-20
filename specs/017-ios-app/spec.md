@@ -85,9 +85,10 @@ receives nothing.
 
 **Acceptance Scenarios**:
 
-1. **Given** a guardian who allowed notifications, **When** the school sends a notice to her
-   child's group, **Then** a notification arrives and tapping it opens that notice in the right
-   school and child context.
+1. **Given** a guardian who allowed notifications and whose applicable optional category is enabled
+   or whose notice is mandatory, **When** the school sends a notice to her child's group, **Then**
+   a discreet push is attempted and, if delivered, tapping it opens the notice in the right school
+   and child context.
 2. **Given** a guardian who refused notifications, **When** a notice is sent, **Then** it is in her
    inbox the next time she opens the app, and the app offers a way to the system notification
    settings.
@@ -264,7 +265,8 @@ verify every action is reachable, labelled and in the right direction.
 - **FR-016**: The app MUST receive school notifications on the phone (005) and MUST ask for
   permission at a moment the person understands, not at first launch.
 - **FR-017**: Tapping a notification MUST open its content in the right school, role and child
-  context, re-checking access first.
+  context, re-checking access first. Grouped 037 notifications open the authorised feature list
+  instead of an arbitrary item.
 - **FR-018**: A notification MUST show only the school name and a generic prompt, with no personal
   details, on the lock screen and everywhere else (005 FR-010).
 - **FR-019**: After permission is refused, the app MUST say that notices still arrive in the inbox
@@ -378,8 +380,11 @@ No new school data. The app uses the records of 001–016. Two device-side conce
 - **SC-004**: Tenant and relationship tests (other school, unrelated child, sibling under another
   payer, expired cover, ended membership, second account on the same phone) show zero leaks
   through screens, cache or notifications.
-- **SC-005**: 95% of notices sent to a reachable iPhone with notifications allowed show a
-  notification within 1 minute; 100% are in the inbox regardless.
+- **SC-005**: In a controlled staging trial, 95% of eligible notices sent to a reachable iPhone with OS
+  permission and the applicable optional category enabled (or a mandatory category) show a
+  notification within 1 minute; 100% of notices remain in the inbox regardless of push settings.
+  This is a trial target, not a delivery guarantee; suppressed notices are excluded from the push
+  denominator.
 - **SC-006**: The register, guardian home and sign-in are completed with VoiceOver and at the
   largest text size, and Arabic-speaking school users approve the iPhone wording before release.
 - **SC-007**: The app opens to a usable home within 2 seconds on the oldest supported iPhone and

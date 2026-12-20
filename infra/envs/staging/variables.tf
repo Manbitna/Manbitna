@@ -73,3 +73,9 @@ variable "store_review_code" {
   default     = ""
   sensitive   = true
 }
+
+variable "firebase_project_id" {
+  description = "Optional globally unique Firebase staging project ID; empty disables provisioning."
+  type        = string
+  default     = ""
+}

@@ -59,8 +59,8 @@ Stories are listed in build order. Each is demonstrable on its own with the demo
 - **FR-003** A teacher’s entry appears in every period that contains its date, for every role
   allowed to see it, as soon as it is saved.
 - **FR-004** Provide a filterable group roster and a printable single-pupil report.
-- **FR-005** Limit access as set out in [Access](#access). No new messages, emails or push
-  notifications are sent by this feature.
+- **FR-005** Limit access as set out in [Access](#access). Generic optional progress push notifications are
+  specified by [037 FR-001, FR-004–006 and FR-012](../037-mobile-push-notifications/spec.md), including its explicit teacher-authored event and correction list; no progress email is added.
 - **FR-009** Show personal goals, milestones and printable recognition. Do not rank pupils.
 - **FR-014** Keep four main destinations: الحصيلة، الغياب، خريطة الحفظ، خريطة التكرار. Keep
   achievements and schoolwork under الحصيلة and the recitation plan under خريطة الحفظ.
@@ -224,7 +224,7 @@ needed to produce the report each story describes.
 
 ## Assumptions and scope
 
-Out of scope for this release: recording from the Android and iPhone apps (they read only, FR-031), notifications, file uploads, importing
+Out of scope for this release: recording from the Android and iPhone apps (they read only, FR-031), file uploads, importing
 past Qur’an history, MCP tools (026), readings other than Warsh, and whole-school statistics. Season
 means academic term.
 

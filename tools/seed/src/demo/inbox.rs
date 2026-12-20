@@ -275,6 +275,11 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
             $4::text::timestamptz + interval '1 day', $4::text::timestamptz)",
         &[&ids.device, &SCHOOL, &membership, &when],
     ).await?;
+    // Explicit enabled value illustrates a saved preference without changing default behaviour.
+    tx.execute(
+        "INSERT INTO notification_preferences (school_id, membership_id, category, enabled) VALUES ($1, $2, 'attendance', true)",
+        &[&SCHOOL, &membership],
+    ).await?;
     tx.execute(
         "INSERT INTO inbox_email_preferences (id, school_id, membership_id, enabled_at) VALUES ($1, $2, $3, $4::text::timestamptz)",
         &[&ids.consent, &SCHOOL, &membership, &when],

@@ -575,3 +575,40 @@ list it here when it exists. The same applies to the Law 18-07 review of the US 
 **Lock file.** After the first `tofu init`, run `tofu providers lock -platform=linux_amd64
 -platform=darwin_arm64 -platform=darwin_amd64` in `envs/production` and commit `.terraform.lock.hcl`
 (`plan` fails without the Sentry entry).
+
+### Firebase staging bootstrap (037)
+
+The 037 Firebase module is opt-in in the staging root via `firebase_project_id`. It declares a
+separate no-billing Google project, Firebase, the FCM API, the Android app, a sender with only
+`cloudmessaging.messages.create`, and a separate CI identity scoped to that project. Android client
+configuration and the sender address are published to the staging GitHub environment by OpenTofu.
+The staging app and Worker must use the same project. Do not configure Firebase for the demo.
+
+This setup has a one-time bootstrap: a personal Google account without an organisation is the
+project creator, so the new project's CI identity cannot exist before the first apply. The owner
+signs in with `gcloud auth login` and provides a **short-lived** access token as the staging
+`GOOGLE_BOOTSTRAP_ACCESS_TOKEN` CI secret. The token can be piped directly to `gh secret set`;
+never print it, commit it, or put it in a plan or state. Bootstrap credentials and key issuance are
+exceptions because the CI identity cannot create itself and OpenTofu-managed private keys would put
+key material in state. CI runs `infra/scripts/bootstrap-firebase-keys.sh` after apply to create and
+store a distinct CI credential and sender private key as GitHub environment secrets. The script
+is idempotent and removes temporary key files and uninstalled keys on failure.
+
+1. Review and merge the infrastructure change with its globally unique staging project ID and
+   a fresh `GOOGLE_BOOTSTRAP_ACCESS_TOKEN` secret. The existing CI workflow plans and applies the
+   project, registers the app, creates the two initial credentials and publishes the nonsecret
+   Android configuration. No local `tofu apply`, billing account or paid service is needed.
+2. The bootstrap token expires. Later CI runs prefer `GOOGLE_CI_CREDENTIALS`, scoped to the new
+   project, and the sender uses the separate `INBOX_FCM_PRIVATE_KEY`. After a successful subsequent
+   CI plan using the dedicated identity, remove `GOOGLE_BOOTSTRAP_ACCESS_TOKEN` from staging.
+   Keep keys out of logs, artifacts and source; rotate or revoke on departure or suspected exposure.
+3. The staging application deploy applies migrations before attaching the 005 events consumer.
+   Confirm the consumer cutover and recovery checks, and build a staging Android app with the
+   environment's `ANDROID_FIREBASE_*` values. Verify registration, generic push, preference
+   suppression and authorised tap using fictional data. Record device and queue results in 037's
+   validation checklist. Do not use real school data until the data-handling and international-
+   transfer gates above have been resolved.
+
+Keep the bootstrap and CI credentials separate from the FCM sender credential. Google account
+reauthentication or a project quota/permission failure is a setup blocker, not evidence that a
+notification was delivered. Production requires its own separate project and credentials.

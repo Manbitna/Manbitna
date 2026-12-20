@@ -7,6 +7,9 @@ provider "cloudflare" {}
 
 provider "neon" {}
 
+# ADC or the CI-provided Google credential; configured only for the optional Firebase module.
+provider "google-beta" {}
+
 provider "github" {
   owner = var.github_owner
 }
@@ -33,6 +36,14 @@ removed {
   }
 }
 
+# Opt in only after the staging CI identity is bootstrapped and the plan is reviewed.
+module "firebase" {
+  count  = var.firebase_project_id == "" ? 0 : 1
+  source = "../../modules/firebase"
+
+  project_id = var.firebase_project_id
+}
+
 module "neon" {
   source = "../../modules/neon"
 
@@ -52,8 +63,9 @@ module "cloudflare" {
   zone_name        = var.zone_name
   worker_subdomain = "staging"
 
-  # Enable when feature 004's audience projectors and cutover are ready.
-  events_consumer_enabled = false
+  # Feature 005's projector is deployed; staging handles fictional data only.
+  # The consumer is attached by the application deploy after the database migrations.
+  events_consumer_enabled = true
 
   hyperdrive_origin = {
     host     = module.neon.host
@@ -79,6 +91,13 @@ module "github" {
       WORKER_NAME           = module.cloudflare.deploy.worker_name
       APP_ORIGIN            = "https://${module.cloudflare.worker_hostname}"
     },
+    var.firebase_project_id == "" ? {} : {
+      INBOX_FCM_PROJECT           = module.firebase[0].project_id
+      ANDROID_FIREBASE_APP_ID     = module.firebase[0].android_app_id
+      ANDROID_FIREBASE_PROJECT_ID = module.firebase[0].project_id
+      ANDROID_FIREBASE_API_KEY    = module.firebase[0].android_api_key
+      ANDROID_FIREBASE_SENDER_ID  = module.firebase[0].android_sender_id
+    },
     {
       for name, value in {
         INBOX_APNS_TEAM_ID = var.inbox_apns_team_id
@@ -92,6 +111,7 @@ module "github" {
 
   environment_secrets = merge(
     { EMAIL_API_KEY = var.email_api_key },
+    var.firebase_project_id == "" ? {} : { INBOX_FCM_CLIENT_EMAIL = module.firebase[0].sender_email },
     nonsensitive(var.inbox_apns_private_key != "") ? { INBOX_APNS_PRIVATE_KEY = var.inbox_apns_private_key } : {},
   )
 }

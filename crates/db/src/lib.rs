@@ -66,6 +66,7 @@ pub mod inventory;
 pub mod invitations;
 pub mod links;
 pub mod memberships;
+pub mod notifications;
 pub mod numbers;
 pub mod operator;
 pub mod outbox;

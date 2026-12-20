@@ -47,6 +47,9 @@ jobs:
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version_file: infra/.opentofu-version
+      - name: Firebase credential bootstrap tests
+        if: matrix.dir == 'envs/staging'
+        run: infra/scripts/test-bootstrap-firebase-keys.sh
       - name: tofu fmt -check
         run: tofu fmt -check -recursive -diff infra
       - name: tofu init -backend=false
@@ -81,6 +84,7 @@ jobs:
 
   plan:
     name: plan (${{ matrix.environment }})
+    environment: ${{ matrix.environment }}
     needs: [validate, select]
     # Skipped until the bootstrap runbook (infra/README.md) sets the repository variable
     # INFRA_READY=true, so CI stays green before the accounts and secrets exist.
@@ -114,6 +118,10 @@ jobs:
       TF_VAR_sentry_token: ${{ secrets.TOFU_SENTRY_TOKEN }}
       TF_VAR_privacy_forward_to: ${{ secrets.PRIVACY_FORWARD_TO }}
       TF_VAR_store_review_code: ${{ vars.STORE_REVIEW_CODE }}
+      # Firebase staging only: bootstrap uses a short-lived access token; subsequent
+      # runs use the dedicated CI identity. Neither value enters OpenTofu state.
+      GOOGLE_BOOTSTRAP_ACCESS_TOKEN: ${{ secrets.GOOGLE_BOOTSTRAP_ACCESS_TOKEN }}
+      GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CI_CREDENTIALS }}
     defaults:
       run:
         working-directory: infra/envs/${{ matrix.environment }}
@@ -126,6 +134,12 @@ jobs:
         run: test -f .terraform.lock.hcl || { echo "::error::commit .terraform.lock.hcl first (infra/README.md)"; exit 1; }
       - name: tofu init
         run: tofu init
+      - name: Select Google bootstrap credential when needed
+        if: matrix.environment == 'staging'
+        run: |
+          if [ -z "$GOOGLE_CREDENTIALS" ] && [ -n "$GOOGLE_BOOTSTRAP_ACCESS_TOKEN" ]; then
+            printf 'GOOGLE_OAUTH_ACCESS_TOKEN=%s\n' "$GOOGLE_BOOTSTRAP_ACCESS_TOKEN" >> "$GITHUB_ENV"
+          fi
       - name: tofu plan
         run: tofu plan -lock-timeout=10m -out=tfplan
       - name: Plan in the job summary
@@ -155,6 +169,8 @@ jobs:
       cancel-in-progress: false
     environment: staging
     env:
+      GOOGLE_BOOTSTRAP_ACCESS_TOKEN: ${{ secrets.GOOGLE_BOOTSTRAP_ACCESS_TOKEN }}
+      GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CI_CREDENTIALS }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
       GITHUB_TOKEN: ${{ secrets.TOFU_GITHUB_TOKEN }}
@@ -174,13 +190,28 @@ jobs:
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version_file: infra/.opentofu-version
+          tofu_wrapper: false
       - uses: actions/download-artifact@v4
         with:
           name: tfplan-staging
           path: infra/envs/staging
       - run: tofu init
+      - name: Select Google bootstrap credential when needed
+        run: |
+          if [ -z "$GOOGLE_CREDENTIALS" ] && [ -n "$GOOGLE_BOOTSTRAP_ACCESS_TOKEN" ]; then
+            printf 'GOOGLE_OAUTH_ACCESS_TOKEN=%s\n' "$GOOGLE_BOOTSTRAP_ACCESS_TOKEN" >> "$GITHUB_ENV"
+          fi
       - name: tofu apply (the reviewed plan)
         run: tofu apply -lock-timeout=10m tfplan
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Provision Firebase bootstrap credentials
+        env:
+          GH_TOKEN: ${{ secrets.TOFU_GITHUB_TOKEN }}
+        run: |
+          export FIREBASE_PROJECT_ID="$(tofu output -raw firebase_project_id)"
+          export FIREBASE_CI_EMAIL="$(tofu output -raw firebase_ci_email)"
+          export FIREBASE_SENDER_EMAIL="$(tofu output -raw firebase_sender_email)"
+          ../../scripts/bootstrap-firebase-keys.sh
 
   deploy-staging:
     name: deploy (staging)

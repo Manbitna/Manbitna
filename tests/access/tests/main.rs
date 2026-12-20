@@ -132,3 +132,5 @@ fn every_suite_file_is_declared_in_this_target() {
         }
     }
 }
+
+mod notifications;
