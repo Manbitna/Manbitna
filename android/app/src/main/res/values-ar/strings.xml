@@ -3460,7 +3460,7 @@
     <string name="conversations_search_placeholder">بحث في المحادثات</string>
     <string name="conversations_search_empty">لا توجد نتائج</string>
     <string name="conversations_filter_all">الكل</string>
-    <string name="conversations_filter_notices">مناقشات الإعلانات</string>
+    <string name="conversations_filter_notices">النقاشات الرسمية</string>
     <string name="messages_announcements">الإعلانات</string>
     <string name="conversations_filter_groups">المجموعات</string>
     <string name="conversations_empty">لا توجد محادثات هنا بعد</string>

@@ -3379,7 +3379,7 @@
     <string name="conversations_search_placeholder">Rechercher dans les conversations</string>
     <string name="conversations_search_empty">Aucun résultat</string>
     <string name="conversations_filter_all">Tout</string>
-    <string name="conversations_filter_notices">Discussions des annonces</string>
+    <string name="conversations_filter_notices">Discussions officielles</string>
     <string name="messages_announcements">Annonces</string>
     <string name="conversations_filter_groups">Groupes</string>
     <string name="conversations_empty">Aucune conversation pour le moment</string>

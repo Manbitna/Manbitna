@@ -13568,19 +13568,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مناقشات الإعلانات"
+            "value" : "النقاشات الرسمية"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notice discussions"
+            "value" : "Official discussions"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Discussions des annonces"
+            "value" : "Discussions officielles"
           }
         }
       }
