@@ -199,3 +199,15 @@ variable "privacy_forward_to" {
   default     = ""
   sensitive   = true
 }
+
+variable "store_review_email" {
+  description = "036: the store reviewer's sign-in address. Empty (the default): reviewer access is off (REVIEW_SIGN_IN is pushed as `off:store-review`)."
+  type        = string
+  default     = ""
+}
+
+variable "store_review_rotation" {
+  description = "036: change this value to issue a new reviewer code."
+  type        = string
+  default     = "1"
+}

@@ -136,6 +136,11 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
 }
 
 pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
+    // The reviewer school (036) is written where the demo tables do not exist.
+    let demo: bool = tx.query_one("SELECT to_regclass('public.demo_personas') IS NOT NULL", &[]).await?.get(0);
+    if !demo {
+        return Ok(());
+    }
     for (key, membership, sort) in &r.personas {
         tx.execute(
             "INSERT INTO public.demo_personas (school_id, key, membership_id, sort) VALUES ($1, $2, $3, $4)",

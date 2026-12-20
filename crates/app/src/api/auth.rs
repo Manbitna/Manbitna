@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use crate::Config;
 use crate::account::Session;
 use crate::auth::{Token, session_token};
-use crate::code::{code_hmac, generate_code, normalise_code, normalise_email};
+use crate::code::{ReviewSignIn, code_hmac, generate_code, normalise_code, normalise_email};
 use crate::http::{Db, Problem, ProblemCode, Surface, translator_for, uuid_v7};
 use crate::mail::render_sign_in_code;
 use crate::page::display_name;
@@ -87,6 +87,7 @@ async fn code_request(
     headers: HeaderMap,
     Extension(db): Extension<Db>,
     Extension(services): Extension<Services>,
+    review: Option<Extension<ReviewSignIn>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let tr = translator_for(&headers);
@@ -99,7 +100,10 @@ async fn code_request(
         p.retry_after = Some(CODE_RESEND_AFTER_SECONDS);
         return Err(p);
     }
-    let code = generate_code();
+    // 036: the store reviewer gets the configured code and no email; every other rule is unchanged.
+    let fixed = review.and_then(|Extension(r)| r.code_for(&email));
+    let reviewer = fixed.is_some();
+    let code = fixed.unwrap_or_else(generate_code);
     let hmac = code_hmac(&services.settings.otp_pepper, &email, &code);
     let send = {
         let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &headers))?;
@@ -110,7 +114,7 @@ async fn code_request(
     let message = render_sign_in_code(
         &email, &code, CODE_VALIDITY_MINUTES, tr, None, services.settings.app_origin.base(),
     ).map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
-    if send {
+    if send && !reviewer {
         let mailer = services.mailer.clone();
         services
             .background

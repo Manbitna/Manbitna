@@ -75,6 +75,34 @@ pub fn code_hmac(pepper: &str, email: &str, code: &str) -> [u8; 32] {
     hmac_sha256(pepper.as_bytes(), &message)
 }
 
+/// The store reviewer's sign-in (feature 036): one address that the app sign-in API gives a fixed
+/// code, read from the `REVIEW_SIGN_IN` secret as `email:code`. Present only when that value parses;
+/// absent, sign-in is exactly as 001 describes.
+#[derive(Clone)]
+pub struct ReviewSignIn {
+    email: String,
+    code: String,
+}
+
+impl ReviewSignIn {
+    /// `None` for an empty or malformed value, which leaves reviewer access off (036 FR-001).
+    pub fn parse(value: &str) -> Option<ReviewSignIn> {
+        let (email, code) = value.trim().rsplit_once(':')?;
+        let code = (code.len() == CODE_LENGTH && code.chars().all(|c| c.is_ascii_digit())).then(|| code.to_string())?;
+        Some(ReviewSignIn { email: normalise_email(email)?, code })
+    }
+
+    /// Whether `email` (normalised) is the reviewer's address.
+    pub fn is_reviewer(&self, email: &str) -> bool {
+        self.email == email
+    }
+
+    /// The fixed code for the reviewer's address, `None` for any other.
+    pub fn code_for(&self, email: &str) -> Option<String> {
+        self.is_reviewer(email).then(|| self.code.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,6 +161,17 @@ mod tests {
         assert_eq!(normalise_code(" 123 456 ").as_deref(), Some("123456"));
         for bad in ["", "12345", "1234567", "12345a", "١٢٣٤٥", "12-34-56"] {
             assert_eq!(normalise_code(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn reviewer_sign_in_is_off_unless_the_value_parses() {
+        let review = ReviewSignIn::parse(" Reviewer@Example.TEST:042917 ").expect("valid");
+        assert_eq!(review.code_for("reviewer@example.test").as_deref(), Some("042917"));
+        assert_eq!(review.code_for("other@example.test"), None);
+        for bad in ["", ":", "reviewer@example.test", "reviewer@example.test:", "reviewer@example.test:12345",
+                    "reviewer@example.test:1234567", "reviewer@example.test:12345a", "not-an-email:123456", ":123456"] {
+            assert!(ReviewSignIn::parse(bad).is_none(), "{bad}");
         }
     }
 

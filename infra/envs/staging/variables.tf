@@ -60,3 +60,15 @@ variable "inbox_apns_private_key" {
   sensitive   = true
   default     = ""
 }
+
+variable "store_review_email" {
+  description = "036: the store reviewer's sign-in address; empty keeps reviewer access off. Set only while a store review needs it (infra/README.md)."
+  type        = string
+  default     = ""
+}
+
+variable "store_review_rotation" {
+  description = "036: change to issue a new reviewer code."
+  type        = string
+  default     = "1"
+}

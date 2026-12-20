@@ -257,6 +257,13 @@ pub fn apple_app_ids(env: &Env) -> AppleAppIds {
         .unwrap_or_default()
 }
 
+/// The store reviewer's sign-in (`REVIEW_SIGN_IN`, `email:code`; feature 036). `None`, and so off,
+/// when unset, empty or malformed. Never in the demo build.
+#[cfg(not(feature = "demo"))]
+pub fn review_sign_in(env: &Env) -> Option<app::code::ReviewSignIn> {
+    setting(env, "REVIEW_SIGN_IN").ok().and_then(|raw| app::code::ReviewSignIn::parse(&raw))
+}
+
 /// Daily usage source (`CLOUDFLARE_ANALYTICS_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`). Returns a no-op
 /// source when those credentials are not provisioned yet (feature 001 T084).
 pub fn usage_source(env: &Env) -> Arc<dyn UsageSource> {

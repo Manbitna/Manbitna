@@ -60,12 +60,32 @@ async fn demo_template(args: impl Iterator<Item = String>) -> seed::Result<()> {
     Ok(())
 }
 
+async fn reviewer_school(mut args: impl Iterator<Item = String>) -> seed::Result<()> {
+    const USAGE: &str = "usage: seed reviewer-school --email <address>";
+    let email = match (args.next().as_deref(), args.next(), args.next()) {
+        (Some("--email"), Some(email), None) => email.trim().to_lowercase(),
+        _ => return Err(USAGE.into()),
+    };
+    if !email.contains('@') {
+        return Err(USAGE.into());
+    }
+    let url = std::env::var("DATABASE_URL_OWNER")
+        .map_err(|_| "DATABASE_URL_OWNER is not set (a postgres:// URL of the owner role)")?;
+    let mut client = migrate::connect(&url).await?;
+    match seed::demo::reviewer_school(&mut client, &email).await? {
+        seed::demo::ReviewerOutcome::Written => println!("seed: wrote the reviewer school"),
+        seed::demo::ReviewerOutcome::AlreadyThere => println!("seed: the reviewer school is already there"),
+    }
+    Ok(())
+}
+
 async fn run() -> seed::Result<()> {
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("fixtures") => {}
         Some("demo-template") => return demo_template(args).await,
-        _ => return Err("usage: seed fixtures [--skip scheduling] [--with-attendance] | seed demo-template [--erase-copies]".into()),
+        Some("reviewer-school") => return reviewer_school(args).await,
+        _ => return Err("usage: seed fixtures [--skip scheduling] [--with-attendance] | seed demo-template [--erase-copies] | seed reviewer-school --email <address>".into()),
     }
     let mut options = seed::Options { timetable: true, ..seed::Options::default() };
     while let Some(arg) = args.next() {

@@ -436,6 +436,53 @@ pub async fn demo_template(client: &mut Client, options: &Options) -> Result<Out
         }
     };
     write(&tx, &build()).await?;
+    tx.execute(
+        "INSERT INTO public.demo_template (school_id, version, anchor_week) VALUES ($1, $2, $3)",
+        &[&SCHOOL, &VERSION, &ANCHOR],
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(outcome)
+}
+
+/// The store reviewer school's slug (feature 036).
+pub const REVIEWER_SLUG: &str = "review";
+
+/// What `seed reviewer-school` did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ReviewerOutcome {
+    Written,
+    /// The school was there; its director's address and status were checked.
+    AlreadyThere,
+}
+
+/// `seed reviewer-school --email <address>` (feature 036 research R6): the template's rows as an
+/// ordinary active school, slug [`REVIEWER_SLUG`], whose director signs in with `email`. For a
+/// database without the demo migrations (production); refused on a database that has them, where
+/// the ids are the template's. Idempotent: a second run only keeps the address and status.
+pub async fn reviewer_school(client: &mut Client, email: &str) -> Result<ReviewerOutcome> {
+    let tx = client.transaction().await?;
+    tx.execute("SELECT pg_advisory_xact_lock(hashtextextended('manbitna.reviewer.school', 0))", &[]).await?;
+    let demo: bool = tx.query_one("SELECT to_regclass('public.demo_template') IS NOT NULL", &[]).await?.get(0);
+    if demo {
+        return Err("this database has the demo migrations: the reviewer school is for production only".into());
+    }
+    let r = build();
+    let director_account = r.memberships.iter().find(|m| m.id == r.director).and_then(|m| m.account)
+        .ok_or("the template's director has no account")?;
+    let present: bool = tx.query_one("SELECT EXISTS (SELECT FROM public.schools WHERE id = $1)", &[&SCHOOL]).await?.get(0);
+    let outcome = if present {
+        ReviewerOutcome::AlreadyThere
+    } else {
+        write(&tx, &r).await?;
+        tx.execute("UPDATE public.schools SET slug = $2, status = 'active' WHERE id = $1", &[&SCHOOL, &REVIEWER_SLUG]).await?;
+        ReviewerOutcome::Written
+    };
+    tx.execute(
+        "UPDATE public.accounts SET email = $2::text::citext WHERE id = $1 AND email IS DISTINCT FROM $2::text::citext",
+        &[&director_account, &email],
+    )
+    .await?;
     tx.commit().await?;
     Ok(outcome)
 }
@@ -505,12 +552,6 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     conversations::write(tx, r).await?;
     progress::write(tx, r).await?;
     write_audit(tx, r).await?;
-
-    tx.execute(
-        "INSERT INTO public.demo_template (school_id, version, anchor_week) VALUES ($1, $2, $3)",
-        &[&school, &VERSION, &ANCHOR],
-    )
-    .await?;
     Ok(())
 }
 
