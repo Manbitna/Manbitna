@@ -2351,6 +2351,7 @@ inbox-alert-preferences = Alert preferences
 inbox-email-enable = Enable fallback email
 inbox-email-disable = Disable fallback email
 inbox-push-enable = Enable push alerts
+inbox-first-login-explanation = Receive alerts about important school updates. You can change optional alerts later in your account preferences.
 inbox-push-disable = Disable push alerts
 inbox-push-unavailable = Push alerts are unavailable on this device.
 inbox-push-still-in-inbox = You will not receive push alerts, but school notices stay available in the school inbox.

@@ -2156,6 +2156,7 @@
     <string name="inbox_email_enable">تفعيل التنبيه الاحتياطي بالبريد الإلكتروني</string>
     <string name="inbox_email_disable">إيقاف التنبيه الاحتياطي بالبريد الإلكتروني</string>
     <string name="inbox_push_enable">تفعيل الإشعارات الفورية</string>
+    <string name="inbox_first_login_explanation">تصلك تنبيهات عن أخبار المدرسة المهمة. يمكنك تغيير التنبيهات الاختيارية لاحقًا من تفضيلات حسابك.</string>
     <string name="inbox_push_disable">إيقاف الإشعارات الفورية</string>
     <string name="inbox_push_unavailable">الإشعارات الفورية غير متاحة على هذا الجهاز.</string>
     <string name="inbox_push_still_in_inbox">لن تصلك إشعارات فورية، لكن إعلانات المدرسة تبقى متاحة في صندوق رسائل المدرسة.</string>

@@ -2349,6 +2349,7 @@ inbox-alert-preferences = Préférences d’alerte
 inbox-email-enable = Activer le courriel de secours
 inbox-email-disable = Désactiver le courriel de secours
 inbox-push-enable = Activer les notifications push
+inbox-first-login-explanation = Recevez des alertes sur les informations importantes de l’école. Vous pourrez modifier les alertes facultatives dans les préférences de votre compte.
 inbox-push-disable = Désactiver les notifications push
 inbox-push-unavailable = Les notifications push sont indisponibles sur cet appareil.
 inbox-push-still-in-inbox = Vous ne recevrez pas de notifications push, mais les annonces de l’école restent disponibles dans la boîte de réception de l’école.

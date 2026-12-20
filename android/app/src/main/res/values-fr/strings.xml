@@ -2098,6 +2098,7 @@
     <string name="inbox_email_enable">Activer le courriel de secours</string>
     <string name="inbox_email_disable">Désactiver le courriel de secours</string>
     <string name="inbox_push_enable">Activer les notifications push</string>
+    <string name="inbox_first_login_explanation">Recevez des alertes sur les informations importantes de l’école. Vous pourrez modifier les alertes facultatives dans les préférences de votre compte.</string>
     <string name="inbox_push_disable">Désactiver les notifications push</string>
     <string name="inbox_push_unavailable">Les notifications push sont indisponibles sur cet appareil.</string>
     <string name="inbox_push_still_in_inbox">Vous ne recevrez pas de notifications push, mais les annonces de l’école restent disponibles dans la boîte de réception de l’école.</string>

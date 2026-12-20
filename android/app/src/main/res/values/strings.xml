@@ -2100,6 +2100,7 @@
     <string name="inbox_email_enable">Enable fallback email</string>
     <string name="inbox_email_disable">Disable fallback email</string>
     <string name="inbox_push_enable">Enable push alerts</string>
+    <string name="inbox_first_login_explanation">Receive alerts about important school updates. You can change optional alerts later in your account preferences.</string>
     <string name="inbox_push_disable">Disable push alerts</string>
     <string name="inbox_push_unavailable">Push alerts are unavailable on this device.</string>
     <string name="inbox_push_still_in_inbox">You will not receive push alerts, but school notices stay available in the school inbox.</string>

@@ -33,6 +33,7 @@ Provider choice and limitations documented in [research.md](research.md); no unr
 4. Extend 005 notification adapter with generic payloads and safe opaque links, FCM/APNs errors, token refresh and cleanup. Validate transport HTTP/2 compatibility on Workers before rollout; if existing adapter cannot provide it, document a conforming adapter and free-tier cost decision before building.
 5. Add 029 and 030 producers with the spec's audience and privacy conditions. Retain source record as the only authority; never send suggestion content or counts. Create demo fixtures and mailbox implementations for every event.
 6. Extend generated OpenAPI clients and build matching settings and permission guidance in Android/iPhone; handle sign-in, role switch, token rotation, sign-out, revoked permission, safe navigation and background/foreground delivery. Integrate with existing 017 routing and 005 registration.
+   Android first-login onboarding presents an optional explanation after a school role is selected, then uses the existing permission and registration path. Account preferences exposes notification settings. iPhone onboarding follows the deferred iPhone delivery work.
 7. Validate unit, access, demo, API, mobile parity and RTL tests; device checks on Android and a signed iPhone; two-school access matrix, replay and queue budget; Arabic school review. Re-run Spec Kit analysis against affected features 005, 017, 020, 029, 030 and 031 after tasks are written.
 
 ## Firebase staging provision (owner decision: new project)

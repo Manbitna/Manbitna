@@ -187,6 +187,7 @@ fun AccountScreen(
     onSignOut: (allDevices: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     signOutAllUnconfirmed: Boolean = false,
+    onNotificationPreferences: () -> Unit = {},
 ) {
     var language by rememberSaveable(me) { mutableStateOf(me.preferredLanguage) }
     var appearance by rememberSaveable(me) { mutableStateOf(me.appearance) }
@@ -212,6 +213,9 @@ fun AccountScreen(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(MbTokens.Space.s4), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
                 Text(stringResource(R.string.account_preferences_title), style = MaterialTheme.typography.titleMedium)
+                OutlinedButton(onClick = onNotificationPreferences, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.inbox_alert_preferences))
+                }
                 Text(stringResource(R.string.account_language), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
                     listOf(

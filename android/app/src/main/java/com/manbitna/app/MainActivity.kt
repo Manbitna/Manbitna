@@ -507,6 +507,7 @@ private fun SignedInSchool(
     onRefreshMailbox: (Boolean) -> Unit,
 ) {
     val membership = context.membershipId
+    com.manbitna.app.inbox.FirstLoginPushPrompt(api, membership, session, state.offline)
     val application = LocalContext.current.applicationContext
     val language = remember { { AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar" } }
     val clients = remember(stateKey) { SchoolClients(BuildConfig.API_BASE_URL, membership, session, language) }
@@ -793,7 +794,15 @@ private fun SignedInSchool(
                                 modifier,
                             )
                             SchoolPage.Account -> state.me?.let {
-                                AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier, state.signOutAllUnconfirmed)
+                                if (route.id == "notifications") {
+                                    com.manbitna.app.inbox.NotificationPreferencesScreen(
+                                        remember(api, membership, session) { api.inbox.withSession(session).forMembership(membership) },
+                                        membership, session, modifier, back,
+                                    )
+                                } else {
+                                    AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier, state.signOutAllUnconfirmed,
+                                        onNotificationPreferences = { open(SchoolRoute(SchoolPage.Account, "notifications")) })
+                                }
                             }
                             SchoolPage.DemoMailbox -> DemoMailboxScreen(
                                 demoState, { onRefreshMailbox(true) }, { onRefreshMailbox(false) },
