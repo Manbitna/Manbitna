@@ -1,7 +1,7 @@
 # 037 FR-014: staging only. No billing account, analytics, databases, or credential
 # keys are declared here. The sender key is never written to OpenTofu state.
 resource "google_project" "staging" {
-  provider   = google-beta
+  provider   = google-beta.bootstrap
   name       = "Manbitna notifications staging"
   project_id = var.project_id
   # FR-014: false makes the Google provider enable Compute Engine to delete
@@ -12,7 +12,7 @@ resource "google_project" "staging" {
 }
 
 resource "google_project_service" "firebase" {
-  provider           = google-beta
+  provider           = google-beta.bootstrap
   project            = google_project.staging.project_id
   service            = "firebase.googleapis.com"
   disable_on_destroy = false
@@ -21,22 +21,33 @@ resource "google_project_service" "firebase" {
 resource "google_project_service" "messaging" {
   provider           = google-beta
   project            = google_project.staging.project_id
-  service            = "firebasemessaging.googleapis.com"
+  service            = "fcm.googleapis.com"
+  disable_on_destroy = false
+
+  depends_on = [google_firebase_project.staging]
+}
+
+resource "google_project_service" "serviceusage" {
+  provider           = google-beta.bootstrap
+  project            = google_project.staging.project_id
+  service            = "serviceusage.googleapis.com"
   disable_on_destroy = false
 }
 
 resource "google_project_service" "iam" {
-  provider           = google-beta
+  provider           = google-beta.bootstrap
   project            = google_project.staging.project_id
   service            = "iam.googleapis.com"
   disable_on_destroy = false
+
+  depends_on = [google_project_service.serviceusage]
 }
 
 resource "google_firebase_project" "staging" {
   provider = google-beta
   project  = google_project.staging.project_id
 
-  depends_on = [google_project_service.firebase]
+  depends_on = [google_project_service.firebase, google_project_service.serviceusage]
 }
 
 resource "google_firebase_android_app" "staging" {
@@ -113,6 +124,8 @@ resource "google_project_iam_custom_role" "infra_project_metadata" {
   role_id     = "manbitnaInfraProjectMetadata"
   title       = "Manbitna infrastructure project metadata"
   permissions = ["resourcemanager.projects.get", "resourcemanager.projects.update"]
+
+  depends_on = [google_project_service.serviceusage]
 }
 
 resource "google_project_iam_member" "infra_project_metadata" {

@@ -8,7 +8,15 @@ provider "cloudflare" {}
 provider "neon" {}
 
 # ADC or the CI-provided Google credential; configured only for the optional Firebase module.
-provider "google-beta" {}
+provider "google-beta" {
+  project               = var.firebase_project_id
+  user_project_override = true
+}
+
+provider "google-beta" {
+  alias                 = "bootstrap"
+  user_project_override = false
+}
 
 provider "github" {
   owner = var.github_owner
@@ -40,6 +48,11 @@ removed {
 module "firebase" {
   count  = var.firebase_project_id == "" ? 0 : 1
   source = "../../modules/firebase"
+
+  providers = {
+    google-beta           = google-beta
+    google-beta.bootstrap = google-beta.bootstrap
+  }
 
   project_id = var.firebase_project_id
 }

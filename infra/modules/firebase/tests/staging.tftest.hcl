@@ -1,10 +1,18 @@
 mock_provider "google-beta" {}
+mock_provider "google-beta" {
+  alias = "bootstrap"
+}
 
 run "staging_is_free_and_scoped" {
   command = plan
 
   variables {
     project_id = "manbitna-notify-test"
+  }
+
+  assert {
+    condition     = google_project_service.messaging.service == "fcm.googleapis.com" && google_project_service.serviceusage.service == "serviceusage.googleapis.com"
+    error_message = "FR-014: enable the correct FCM and quota services for staging."
   }
 
   assert {
