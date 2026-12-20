@@ -14,18 +14,21 @@ body:has(.conv-frame) {
 .app-shell:has(.conv-frame) {
   flex: 1 1 0;
   min-block-size: 0;
-  min-block-size: 0;
   overflow: hidden;
 }
 
 @media (min-width: 600px) {
-  .app-shell:has(.conv-frame) > .app-rail {
+  .app-shell:has(.conv-frame) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .app-shell:has(.side-nav):has(.conv-frame) > .app-rail {
     block-size: 100%;
+    min-block-size: 0;
   }
 
   .app-shell:has(.conv-frame) > .app-main {
     block-size: 100%;
-    min-block-size: 0;
     overflow: hidden;
   }
 }
