@@ -73,6 +73,7 @@
 - [ ] T036 Define and validate a separate Firebase staging project, Android registration, messaging API and least-privilege sender identity with OpenTofu in `infra/modules/` and `infra/envs/staging/`; update `.github/workflows/infra.yml` for CI authentication without storing private key material in state (FR-014).
 - [ ] T037 Document and perform the approved CI credential bootstrap, project/app configuration and 005 queue cutover in `infra/README.md` and `specs/037-mobile-push-notifications/checklists/validation.md`; keep staging fictional and preserve free-tier and data-transfer gates (FR-014).
 - [ ] T038 Build a staging Android app with the staging project configuration and verify real FCM registration, delivery, optional suppression, mandatory delivery and authorised tap on a test device; record outcomes in `specs/037-mobile-push-notifications/checklists/validation.md` (FR-014).
+- [x] T039 Replace the Android notification envelope with the monochrome Manbitna mark and validate the Android build (FR-015).
 
 ## Dependencies and execution order
 

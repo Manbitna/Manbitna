@@ -87,6 +87,7 @@ No automatic push is created for sign-in codes and invitations (existing email f
 - **FR-012**: For progress coalesce saves per recipient and pupil over a 15-minute window; for suggestion submissions coalesce per director over 15 minutes. On opening a grouped alert navigate to the authorised feature list, not an arbitrary item. Check current eligibility when dispatching.
 - **FR-013**: Update the existing specs 029 and 030 to allow the above events while maintaining their access restrictions; 005 notice delivery and opt-in email fallback follow the amended 005 FR-010, FR-026 and FR-028. Suppressing an optional category alone does not trigger email fallback; fallback still requires no active push destination, separate email opt-in and a verified address.
 - **FR-014**: Provision a new, separate staging Firebase project and Android app for fictional staging data, with Cloud Messaging on the free tier. Infrastructure and CI configuration MUST follow the constitution's infrastructure-as-code and secret-handling rules. A real device delivery test is required before claiming staging delivery works.
+- **FR-015**: Android push notifications show a monochrome version of the Manbitna app mark as their small system notification icon.
 
 
 ### Access Boundaries
