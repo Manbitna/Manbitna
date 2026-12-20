@@ -262,8 +262,9 @@ verify every action is reachable, labelled and in the right direction.
 
 **Notifications**
 
-- **FR-016**: The app MUST receive school notifications on the phone (005) and MUST ask for
-  permission at a moment the person understands, not at first launch.
+- **FR-016**: The app MUST receive school notifications on the phone (005). After the first
+  authenticated school selection, it explains notifications and offers to request system permission;
+  it does not ask before sign-in. Account preferences provide a later activation path (037 FR-003a–b).
 - **FR-017**: Tapping a notification MUST open its content in the right school, role and child
   context, re-checking access first. Grouped 037 notifications open the authorised feature list
   instead of an arbitrary item.

@@ -2,14 +2,20 @@ openapi: 3.0.3
 info:
   title: Mobile notification preferences
   version: 0.1.0
+servers:
+  - url: https://manbitna.com/api/v1
+  - url: http://localhost:8787/api/v1
+security:
+  - bearerAuth: []
 paths:
-  /api/v1/m/{membershipId}/notification-preferences:
+  /m/{membershipId}/notification-preferences:
     parameters:
       - in: path
         name: membershipId
         required: true
         schema: { type: string, format: uuid }
     get:
+      operationId: listNotificationCategories
       summary: List category policy and effective preferences for the authenticated membership
       responses:
         '200':
@@ -19,18 +25,18 @@ paths:
               schema: { $ref: '#/components/schemas/Preferences' }
         '403': { description: Membership not accessible }
     put:
+      operationId: setNotificationCategory
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, format: uuid }
       summary: Change one optional category for the authenticated membership
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [category, enabled]
-              additionalProperties: false
-              properties:
-                category: { type: string }
-                enabled: { type: boolean }
+            schema: { $ref: '#/components/schemas/CategoryChange' }
       responses:
         '200':
           description: Effective preferences after update
@@ -40,17 +46,27 @@ paths:
         '400': { description: Unknown or mandatory category }
         '403': { description: Membership not accessible }
 components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
   schemas:
+    CategoryChange:
+      type: object
+      required: [category, enabled]
+      additionalProperties: false
+      properties:
+        category: { type: string }
+        enabled: { type: boolean }
+    Category:
+      type: object
+      required: [category, mandatory, enabled]
+      properties:
+        category: { type: string }
+        mandatory: { type: boolean }
+        enabled: { type: boolean }
     Preferences:
       type: object
       required: [categories]
       properties:
         categories:
           type: array
-          items:
-            type: object
-            required: [category, mandatory, enabled]
-            properties:
-              category: { type: string }
-              mandatory: { type: boolean }
-              enabled: { type: boolean }
+          items: { $ref: '#/components/schemas/Category' }

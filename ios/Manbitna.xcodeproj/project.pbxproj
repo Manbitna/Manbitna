@@ -19,6 +19,7 @@
 		B1000000000000000000010A /* Suggestions030 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020A /* Suggestions030 */; };
 		B1000000000000000000010B /* Conversations031 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020B /* Conversations031 */; };
 		B1000000000000000000010C /* Progress029 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020C /* Progress029 */; };
+		B1000000000000000000010D /* Notifications037 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020D /* Notifications037 */; };
 		B10000000000000000000107 /* Home012 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000207 /* Home012 */; };
 		B10000000000000000000110 /* Sentry-Dynamic in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000210 /* Sentry-Dynamic */; };
 /* End PBXBuildFile section */
@@ -99,6 +100,7 @@
 				B1000000000000000000010A /* Suggestions030 in Frameworks */,
 				B1000000000000000000010B /* Conversations031 in Frameworks */,
 				B1000000000000000000010C /* Progress029 in Frameworks */,
+				B1000000000000000000010D /* Notifications037 in Frameworks */,
 				B10000000000000000000107 /* Home012 in Frameworks */,
 				B10000000000000000000110 /* Sentry-Dynamic in Frameworks */,
 			);
@@ -185,6 +187,7 @@
 				B1000000000000000000020A /* Suggestions030 */,
 				B1000000000000000000020B /* Conversations031 */,
 				B1000000000000000000020C /* Progress029 */,
+				B1000000000000000000020D /* Notifications037 */,
 				B10000000000000000000207 /* Home012 */,
 				B10000000000000000000210 /* Sentry-Dynamic */,
 			);
@@ -627,6 +630,10 @@
 		B1000000000000000000020C /* Progress029 */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Progress029;
+		};
+		B1000000000000000000020D /* Notifications037 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Notifications037;
 		};
 		B10000000000000000000210 /* Sentry-Dynamic */ = {
 			isa = XCSwiftPackageProductDependency;
