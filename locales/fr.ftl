@@ -3963,3 +3963,15 @@ privacy-s12-p1 = Quand cette politique change, la nouvelle version est publiée 
 privacy-s13-title = Contact
 privacy-s13-p1 = Pour toute question sur vos données, écrivez à privacy@manbitna.com.
 privacy-link = Politique de confidentialité
+
+# 037: mobile notification categories
+notification-category-essential-notices = Annonces essentielles
+notification-category-cover-action = Absences et remplacements
+notification-category-school-notices = Annonces de l’école
+notification-category-private-messages = Messages privés
+notification-category-register-reminders = Rappels du registre de présence
+notification-category-attendance = Présence
+notification-category-conversations = Conversations
+notification-category-suggestions = Suggestions
+notification-category-student-progress = Progression de l’élève
+notification-category-required = Obligatoire

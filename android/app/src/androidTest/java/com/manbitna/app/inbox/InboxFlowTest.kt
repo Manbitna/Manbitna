@@ -2,6 +2,7 @@ package com.manbitna.app.inbox
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -19,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.manbitna.api.KtorManbitnaApi
 import com.manbitna.api.inbox.InboxApi
+import com.manbitna.app.BuildConfig
 import com.manbitna.app.R
 import com.manbitna.app.ui.theme.MbTheme
 import io.ktor.client.engine.mock.MockEngine
@@ -41,6 +44,47 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class InboxFlowTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun notificationCategoryChoiceIsSavedAndMandatoryHasNoSwitch() {
+        val enabled = AtomicBoolean(true)
+        val writes = AtomicInteger()
+        val engine = MockEngine { request ->
+            val path = request.url.encodedPath
+            val body = if (path.endsWith("/notification-preferences")) {
+                if (request.method.value == "PUT") {
+                    enabled.set(false)
+                    writes.incrementAndGet()
+                }
+                """{"categories":[{"category":"essential_notices","mandatory":true,"enabled":true},{"category":"school_notices","mandatory":false,"enabled":${enabled.get()}}]}"""
+            } else {
+                """{"emailEnabled":false,"pushRegistered":false,"webPushPublicKey":null,"demo":${BuildConfig.INBOX_DEMO}}"""
+            }
+            respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        val arabic = arabicContext()
+        val optional = arabic.getString(R.string.notification_category_school_notices)
+        val required = arabic.getString(R.string.notification_category_essential_notices)
+        compose.setContent {
+            val registryOwner = requireNotNull(LocalActivityResultRegistryOwner.current)
+            CompositionLocalProvider(
+                LocalContext provides arabic,
+                LocalConfiguration provides arabic.resources.configuration,
+                LocalActivityResultRegistryOwner provides registryOwner,
+            ) {
+                MbTheme(layoutDirection = LayoutDirection.Rtl) {
+                    NotificationPreferencesScreen(membership(engine), "guardian", "fictional-test-token", Modifier) {}
+                }
+            }
+        }
+        awaitText(optional)
+        compose.onNodeWithText(required).assertIsDisplayed()
+        compose.onNodeWithContentDescription(required).assertDoesNotExist()
+        compose.onNodeWithContentDescription(optional).performScrollTo().performClick()
+        compose.waitUntil(5_000) { writes.get() == 1 }
+        assertEquals(false, enabled.get())
+    }
+
 
     /**
      * 015 FR-026. Looking at a notice is what records that it was opened: no tap, and nothing on

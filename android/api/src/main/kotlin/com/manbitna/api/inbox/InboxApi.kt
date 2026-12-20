@@ -17,10 +17,20 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.TextContent
 import io.ktor.http.isSuccess
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+@Serializable
+data class NotificationCategory(val category: String, val mandatory: Boolean, val enabled: Boolean)
+
+@Serializable
+data class NotificationCategories(val categories: List<NotificationCategory>)
+
+@Serializable
+private data class NotificationCategoryUpdate(val category: String, val enabled: Boolean)
 
 class InboxApi internal constructor(
     private val base: String,
@@ -86,6 +96,11 @@ class InboxApi internal constructor(
         suspend fun resolve(id: String, key: String): ThreadRef =
             request(HttpMethod.Post, "$path/threads/$id/resolve", key = key)
 
+        suspend fun notificationCategories(): NotificationCategories =
+            read("${path.removeSuffix("/inbox")}/notification-preferences")
+        suspend fun setNotificationCategory(category: String, enabled: Boolean, key: String): NotificationCategories =
+            write(HttpMethod.Put, "${path.removeSuffix("/inbox")}/notification-preferences", key,
+                NotificationCategoryUpdate(category, enabled))
         suspend fun preferences(): NotificationPreferences = read("$path/preferences")
         suspend fun email(enabled: Boolean, key: String) {
             write<EmailPreference, Unit>(HttpMethod.Put, "$path/preferences/email", key, EmailPreference(enabled))

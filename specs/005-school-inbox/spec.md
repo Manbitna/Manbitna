@@ -242,8 +242,11 @@ group B; verify only the first sees it.
 
 - **FR-008**: Each notice MUST show whether it comes from the school office or a named class teacher.
 - **FR-009**: Families MUST be able to filter their inbox by child.
-- **FR-010**: Recipients with push enabled MUST receive a discreet push notification (school name
-  and a generic prompt, no personal details) that opens the notice after sign-in.
+- **FR-010**: For eligible recipients with an active push destination and permission, the product MUST attempt
+  discreet push (school name and a generic prompt, no personal details) that opens the notice after
+  sign-in, subject to mandatory and optional category policy in [037](../037-mobile-push-notifications/spec.md).
+  Push delivery is best effort; a disabled optional category suppresses its push while mandatory
+  categories have no in-product off switch.
 - **FR-011**: The inbox MUST keep every notice regardless of push status, with an unread count.
 - **FR-012**: Only an explicit action by the recipient MUST count as acknowledgement; opening is
   recorded separately.
@@ -293,14 +296,16 @@ group B; verify only the first sees it.
 
 - **FR-026**: The product MUST offer optional email for newly published notices, reminders and
   significant corrections when the recipient has no active push destination in that school role.
-  Email is off by default. It requires the recipient's opt-in and verified sign-in address.
+  Turning off an optional push category alone does not make an active destination inactive and MUST
+  NOT trigger email fallback. Email is off by default. It requires the recipient's opt-in and verified sign-in address.
   Each email contains the school name, a generic prompt and a link requiring sign-in, with no
   notice text or personal details. Consent and access are checked again at dispatch.
 - **FR-027**: Every push or email the demo would send MUST appear in that visitor's own demo
   mailbox under its channel. Demo builds MUST use mailbox-backed implementations for both
   channels and MUST send neither externally (feature 010 FR-012).
-- **FR-028**: Feature 005 MUST deliver the inbox items and discreet push promised by feature 004
-  for its absence, cover, register reminder and released attendance events. The audience MUST be
+- **FR-028**: Feature 005 MUST deliver the inbox items and attempt discreet push for feature 004
+  absence, cover, register reminder and released attendance events, subject to the category and
+  permission rules in [037](../037-mobile-push-notifications/spec.md). The audience MUST be
   re-resolved from current relationships and attendance preferences at delivery. Optional email
   in FR-026 is for school notices and their follow-ups.
 

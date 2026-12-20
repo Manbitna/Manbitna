@@ -575,3 +575,40 @@ list it here when it exists. The same applies to the Law 18-07 review of the US 
 **Lock file.** After the first `tofu init`, run `tofu providers lock -platform=linux_amd64
 -platform=darwin_arm64 -platform=darwin_amd64` in `envs/production` and commit `.terraform.lock.hcl`
 (`plan` fails without the Sentry entry).
+
+### Firebase staging bootstrap (037)
+
+The 037 Firebase module is opt-in in the staging root via `firebase_project_id`. It declares a
+separate no-billing Google project, Firebase, the FCM API, the Android app, a sender with only
+`cloudmessaging.messages.create`, and a separate CI identity scoped to that project. Android client
+configuration and the sender address are published to the staging GitHub environment by OpenTofu.
+The staging app and Worker must use the same project. Do not configure Firebase for the demo.
+
+This setup has a one-time bootstrap: a personal Google account without an organisation is the
+project creator, so the new project's CI identity cannot exist before the first apply. The owner
+signs in with `gcloud auth login` and provides a **short-lived** access token as the staging
+`GOOGLE_BOOTSTRAP_ACCESS_TOKEN` CI secret. The token can be piped directly to `gh secret set`;
+never print it, commit it, or put it in a plan or state. Bootstrap credentials and key issuance are
+manual exceptions because the credential needed to create the CI identity cannot be created by
+that identity, and OpenTofu-managed private keys would put key material in state.
+
+1. Set a globally unique `firebase_project_id` in a reviewed infrastructure change; obtain an
+   encrypted CI plan and apply it through the existing `infra` workflow. No local `tofu apply`.
+   Do not link a billing account or enable paid services. The owner must have Google project quota.
+2. With the new project's `infra-ci` identity, issue a dedicated CI credential outside OpenTofu
+   state and pipe it into the staging `GOOGLE_CI_CREDENTIALS` secret. Issue a separate key for the
+   `push-sender` identity and pipe its PEM private key into staging `INBOX_FCM_PRIVATE_KEY`.
+   Do not reuse the sender key for infrastructure. Keep key material out of logs, artifacts and
+   the repository; record issuance and rotate or revoke it on departure or suspected exposure.
+3. Remove the short-lived `GOOGLE_BOOTSTRAP_ACCESS_TOKEN` secret and run a CI plan using only the
+   dedicated CI identity. Verify its access is limited to the staging project and the Worker has
+   the `INBOX_FCM_PROJECT`, `INBOX_FCM_CLIENT_EMAIL` and `INBOX_FCM_PRIVATE_KEY` values.
+4. Complete 005's queue cutover and recovery checks before enabling the staging events consumer.
+   Build a staging Android app with the environment's `ANDROID_FIREBASE_*` values and verify
+   registration, generic push, preference suppression and authorised tap using fictional data.
+   Record device and queue results in 037's validation checklist. Do not use real school data until
+   the data-handling and international-transfer gates above have been resolved.
+
+Keep the bootstrap and CI credentials separate from the FCM sender credential. Google account
+reauthentication or a project quota/permission failure is a setup blocker, not evidence that a
+notification was delivered. Production requires its own separate project and credentials.

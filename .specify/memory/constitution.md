@@ -123,6 +123,9 @@ Rationale: the second school must be onboarded by configuration, not by a fork.
   every screen remains usable on a phone.
 - Push notifications are an accelerator, never the only channel: the inbox always holds the
   notice, and the office can always call the registered guardian.
+- Every new feature spec MUST assess its communications for mobile push, record which events
+  warrant a notification and their intended recipients, or state why none do. Its plan MUST
+  account for the resulting notification requirements and existing access and privacy rules.
 
 Rationale: the pilot scorecard requires a teacher to complete a roster on a phone without
 founder help, and families mostly use phones.
@@ -311,4 +314,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.10.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-17
+**Version**: 1.11.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-20

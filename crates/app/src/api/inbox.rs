@@ -28,6 +28,10 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route("/api/v1/inbox/links/{locator}", get(link))
         .route(
+            "/api/v1/m/{membershipId}/notification-preferences",
+            get(notification_categories).put(set_notification_category),
+        )
+        .route(
             "/api/v1/m/{membershipId}/inbox/preferences",
             get(preferences),
         )
@@ -642,10 +646,12 @@ async fn threads(
         let children = inbox::question_children(&req)
             .await
             .map_err(|e| problem(&auth, e))?;
-        body["questionChildren"] = json!(children
-            .iter()
-            .map(|child| json!({"id": child.id, "label": child.label}))
-            .collect::<Vec<_>>());
+        body["questionChildren"] = json!(
+            children
+                .iter()
+                .map(|child| json!({"id": child.id, "label": child.label}))
+                .collect::<Vec<_>>()
+        );
     }
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
@@ -1111,6 +1117,61 @@ async fn preferences(
             "webPushPublicKey": public_key.map(|key| key.0.0), "demo": cfg!(feature = "demo"),
         }),
     ))
+}
+
+async fn notification_categories(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let saved = db::notifications::preferences(&req)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let categories: Vec<Value> = domain::notifications::Category::ALL.into_iter().map(|category| {
+        let value = saved.iter().find(|(key, _)| *key == category).map(|(_, enabled)| *enabled);
+        json!({"category": category.code(), "mandatory": category.mandatory(), "enabled": category.enabled(value)})
+    }).collect();
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({"categories": categories})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NotificationCategoryInput {
+    category: String,
+    enabled: bool,
+}
+
+async fn set_notification_category(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: NotificationCategoryInput = read_json(&headers, &body)?;
+    let Some(category) =
+        domain::notifications::Category::parse(&input.category).filter(|c| !c.mandatory())
+    else {
+        return Ok(reply(
+            StatusCode::BAD_REQUEST,
+            &json!({"code": "invalid_notification_category"}),
+        ));
+    };
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    db::notifications::set_preference(&req, category, input.enabled)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let saved = db::notifications::preferences(&req)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let categories: Vec<Value> = domain::notifications::Category::ALL.into_iter().map(|category| {
+        let value = saved.iter().find(|(key, _)| *key == category).map(|(_, enabled)| *enabled);
+        json!({"category": category.code(), "mandatory": category.mandatory(), "enabled": category.enabled(value)})
+    }).collect();
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({"categories": categories})))
 }
 
 #[derive(Deserialize)]

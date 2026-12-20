@@ -4053,3 +4053,15 @@ privacy-s12-p1 = عند تعديل هذه السياسة، يُنشر الإصد
 privacy-s13-title = التواصل
 privacy-s13-p1 = لأي سؤال عن بياناتكم، راسلونا على privacy@manbitna.com.
 privacy-link = سياسة الخصوصية
+
+# 037: mobile notification categories
+notification-category-essential-notices = الإعلانات الضرورية
+notification-category-cover-action = الغياب والتعويض
+notification-category-school-notices = إعلانات المدرسة
+notification-category-private-messages = الرسائل الخاصة
+notification-category-register-reminders = تذكيرات سجل الحضور
+notification-category-attendance = الحضور
+notification-category-conversations = المحادثات
+notification-category-suggestions = الاقتراحات
+notification-category-student-progress = تقدم التلميذ
+notification-category-required = ضروري

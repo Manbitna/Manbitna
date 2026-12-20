@@ -286,7 +286,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
     let sql = format!("{SCOPE},
         pending AS MATERIALIZED (
             SELECT d.*, lower(e.language) AS language, e.digit_system::text AS digit_system, e.name_ar, e.name_latin,
-                   e.email, e.demo_label, e.membership_id, e.email_enabled, e.deadline,
+                   e.email, e.demo_label, e.membership_id, e.email_enabled, e.push_enabled, e.deadline,
                    dev.kind, dev.destination, dev.p256dh, dev.auth_key,
                    EXISTS (SELECT FROM live_devices other WHERE other.school_id = e.school_id AND other.membership_id = e.membership_id) AS has_push
             FROM inbox_dispatches d
@@ -298,7 +298,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         ), assessed AS (
             SELECT p.*,
                    p.membership_id IS NOT NULL AND p.attempts < 6
-                       AND CASE p.channel WHEN 'push' THEN p.kind IS NOT NULL ELSE p.email_enabled AND NOT p.has_push END AS can_send
+                       AND CASE p.channel WHEN 'push' THEN p.kind IS NOT NULL AND p.push_enabled ELSE p.email_enabled AND NOT p.has_push END AS can_send
             FROM pending p
         ), updated AS (
             UPDATE inbox_dispatches d SET state = CASE WHEN p.can_send THEN 'leased' ELSE 'skipped' END,

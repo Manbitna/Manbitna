@@ -22,6 +22,7 @@ pub mod inventory;
 pub mod import;
 pub mod logo;
 pub mod money;
+pub mod notifications;
 pub mod phone;
 pub mod policy;
 pub mod ports;

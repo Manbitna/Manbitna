@@ -9,15 +9,23 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.manbitna.api.inbox.InboxApi
+import com.manbitna.api.inbox.NotificationCategories
 import com.manbitna.api.inbox.generated.models.NotificationPreferences
 import com.manbitna.app.BuildConfig
 import com.manbitna.app.R
@@ -32,11 +40,26 @@ internal fun NotificationPreferencesScreen(
     modifier: Modifier,
     back: () -> Unit,
 ) {
+    // Recreate all loaded state and cancel in-flight work when the school role or session changes.
+    key(membershipId, token) {
+        NotificationPreferencesContent(membership, membershipId, token, modifier, back)
+    }
+}
+
+@Composable
+private fun NotificationPreferencesContent(
+    membership: InboxApi.Membership,
+    membershipId: String,
+    token: String,
+    modifier: Modifier,
+    back: () -> Unit,
+) {
     val context = LocalContext.current
     val registrations = remember(context, token) { PushRegistrations(context, token) }
     val actions = rememberInboxActions()
     var updated by remember { mutableStateOf<NotificationPreferences?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
+    var categories by remember(membershipId) { mutableStateOf<NotificationCategories?>(null) }
     val enable: () -> Unit = {
         permissionDenied = false
         actions.write { key ->
@@ -50,13 +73,48 @@ internal fun NotificationPreferencesScreen(
         if (granted && inboxPushAllowed(context)) enable() else permissionDenied = true
     }
     InboxPage(R.string.inbox_alert_preferences, modifier, back) {
-        InboxLoad(actions, { membership.preferences() }) { first, _ ->
+        InboxLoad(actions, {
+            val preferences = membership.preferences()
+            categories = membership.notificationCategories()
+            preferences
+        }) { first, _ ->
             val preferences = updated ?: first
             val emailAction = if (preferences.emailEnabled) R.string.inbox_email_disable else R.string.inbox_email_enable
             InboxButton(emailAction, !actions.busy) {
                 actions.write { key ->
                     membership.email(!preferences.emailEnabled, key)
                     updated = membership.preferences()
+                }
+            }
+            categories?.categories?.forEach { category ->
+                // Show only categories already enforced by the current dispatch pipeline.
+                val label = when (category.category) {
+                    "essential_notices" -> R.string.notification_category_essential_notices
+                    "cover_action" -> R.string.notification_category_cover_action
+                    "school_notices" -> R.string.notification_category_school_notices
+                    "register_reminders" -> R.string.notification_category_register_reminders
+                    "attendance" -> R.string.notification_category_attendance
+                    else -> null
+                }
+                if (label != null) {
+                    val categoryLabel = stringResource(label)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(categoryLabel, modifier = Modifier.weight(1f))
+                        if (category.mandatory) {
+                            Text(stringResource(R.string.notification_category_required))
+                        } else {
+                            Switch(
+                                modifier = Modifier.semantics { contentDescription = categoryLabel },
+                                checked = category.enabled,
+                                enabled = !actions.busy,
+                                onCheckedChange = { enabled ->
+                                    actions.write { key ->
+                                        categories = membership.setNotificationCategory(category.category, enabled, key)
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             }
             if (preferences.demo != BuildConfig.INBOX_DEMO) {
@@ -70,14 +128,7 @@ internal fun NotificationPreferencesScreen(
                 // Only the device's settings can turn alerts back on; the inbox itself stays fully usable.
                 InboxButton(R.string.android_notification_settings) { openNotificationSettings(context) }
             }
-            if (enrolled) {
-                InboxButton(R.string.inbox_push_disable, !actions.busy) {
-                    actions.write { key ->
-                        registrations.disable(membershipId, membership, key)
-                        updated = membership.preferences()
-                    }
-                }
-            } else {
+            if (!enrolled) {
                 InboxButton(R.string.inbox_push_enable, !actions.busy) {
                     when {
                         BuildConfig.INBOX_DEMO || inboxPushAllowed(context) -> enable()

@@ -810,3 +810,27 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
     .unwrap();
     assert_eq!(push.0.lock().unwrap().len(), 2);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn notification_categories_are_scoped_and_mandatory_categories_cannot_be_disabled() {
+    let Some(db) = TestDb::start().await else { return };
+    let db = Arc::new(db);
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let fatima = session(&db, family::MEMBERSHIP_SIDR_FATIMA).await;
+    let karim = session(&db, family::MEMBERSHIP_SIDR_KARIM).await;
+    let path = format!("/api/v1/m/{}/notification-preferences", family::MEMBERSHIP_SIDR_FATIMA);
+    let (status, body) = api(&router, "GET", &path, &fatima, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    let categories = body["categories"].as_array().unwrap();
+    assert_eq!(categories.len(), 9);
+    assert!(categories.iter().all(|c| c["enabled"] == true));
+    let (status, body) = api(&router, "PUT", &path, &fatima, json!({"category":"school_notices", "enabled":false})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["categories"].as_array().unwrap().iter().find(|c| c["category"] == "school_notices").unwrap()["enabled"], false);
+    for category in ["essential_notices", "cover_action", "unknown"] {
+        let (status, _) = api(&router, "PUT", &path, &fatima, json!({"category":category, "enabled":false})).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    let (status, _) = api(&router, "GET", &path, &karim, Value::Null).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
