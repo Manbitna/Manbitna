@@ -24,18 +24,18 @@ class MessagesHubTest {
 
     @Test fun segmentsFollowTheRoleAndTheSchoolOptIns() {
         val guardian = SchoolAccess("guardian", emptyList(), suggestionBox = true)
-        assertEquals(listOf(SchoolPage.Conversations, SchoolPage.Suggestions), messageSegments(guardian))
+        assertEquals(listOf(SchoolPage.Inbox, SchoolPage.Conversations, SchoolPage.Suggestions), messageSegments(guardian))
         // the school did not enable group chat: no chat segment, announcements unchanged
         assertEquals(
-            listOf(SchoolPage.Suggestions),
+            listOf(SchoolPage.Inbox, SchoolPage.Suggestions),
             messageSegments(guardian, MessagesSummary(chatEnabled = false)),
         )
         // a guardian whose school offers no suggestion box has chat and announcements
-        assertEquals(listOf(SchoolPage.Conversations), messageSegments(SchoolAccess("guardian", emptyList())))
+        assertEquals(listOf(SchoolPage.Inbox, SchoolPage.Conversations), messageSegments(SchoolAccess("guardian", emptyList())))
     }
 
     @Test fun aStudentHasOnlyAnnouncementsSoNoRowIsShown() {
-        assertEquals(emptyList<SchoolPage>(), messageSegments(SchoolAccess("student", emptyList(), suggestionBox = true)))
+        assertEquals(listOf(SchoolPage.Inbox), messageSegments(SchoolAccess("student", emptyList(), suggestionBox = true)))
     }
 
     @Test fun suggestionsAreNeverPartOfTheCount() {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// الرسائل (033 US4; Android `MessagesSegmentRow`): the segment row above the Conversations and Suggestions
-/// pages of the Simple layout, the existing screens unchanged below it. One segment left: no row (FR-015).
+/// pages of each role, the existing screens unchanged below it. One segment left: no row (FR-015).
 struct MessagesHubView<Content: View>: View {
     let access: SchoolAccess
     let summary: MessagesSummary
@@ -29,7 +29,7 @@ struct MessagesHubView<Content: View>: View {
         case .Conversations:
             MbTabItem(id: page.rawValue, label: l10n.t("conversations-title"), badgeCount: summary.roomUnread > 0 ? summary.roomUnread : nil)
         case .Suggestions: MbTabItem(id: page.rawValue, label: l10n.t("suggestions-title"))
-        default: MbTabItem(id: page.rawValue, label: l10n.t("inbox-title"), badgeCount: summary.inboxUnread.flatMap { $0 > 0 ? $0 : nil })
+        default: MbTabItem(id: page.rawValue, label: l10n.t("messages-announcements"), badgeCount: summary.inboxUnread.flatMap { $0 > 0 ? $0 : nil })
         }
     }
 }

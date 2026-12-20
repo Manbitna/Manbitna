@@ -36,11 +36,9 @@ internal fun roomUnread(rooms: List<ConversationSummary>): Int = rooms.filterNot
 internal fun suggestionsOffered(access: SchoolAccess): Boolean =
     access.allows(SchoolPage.Suggestions) && (access.suggestionBox || access.role == "director")
 
-/** Roles with a School tab reach the box there, so only the Simple layout keeps a segment row. */
+/** Include the notice inbox alongside conversations and the suggestion box when available. */
 internal fun messageSegments(access: SchoolAccess, summary: MessagesSummary = MessagesSummary()): List<SchoolPage> =
-    if (layoutKind(access.role) == LayoutKind.Hub) emptyList() else
-    // Announcements are a filter inside the chat list, not a segment of their own.
-    listOf(SchoolPage.Conversations, SchoolPage.Suggestions).filter {
+    listOf(SchoolPage.Inbox, SchoolPage.Conversations, SchoolPage.Suggestions).filter {
         access.allows(it) && when (it) {
             SchoolPage.Conversations -> summary.chatEnabled != false
             SchoolPage.Suggestions -> suggestionsOffered(access)
@@ -107,7 +105,7 @@ internal fun MessagesSegmentRow(
         when (it) {
             SchoolPage.Conversations -> MbTabItem(it.name, stringResource(R.string.conversations_title), summary.roomUnread.takeIf { n -> n > 0 })
             SchoolPage.Suggestions -> MbTabItem(it.name, stringResource(R.string.suggestions_title))
-            else -> MbTabItem(it.name, stringResource(R.string.inbox_title), summary.inboxUnread?.takeIf { n -> n > 0 })
+            else -> MbTabItem(it.name, stringResource(R.string.messages_announcements), summary.inboxUnread?.takeIf { n -> n > 0 })
         }
     }
     MbTabs(tabs, selectedId = current.name, onSelect = { onSelect(SchoolPage.valueOf(it)) }, modifier = modifier)

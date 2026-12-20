@@ -430,6 +430,10 @@ private struct ShellContent: View {
                 MessagesHubView(access: access, summary: messages, current: page, onSelect: { go(to: $0) }) {
                     routed(entry)
                 }
+            case .Inbox where entry.route.id == nil && entry.route.relatedId == nil:
+                MessagesHubView(access: access, summary: messages, current: page, onSelect: { go(to: $0) }) {
+                    routed(entry)
+                }
             default:
                 routed(entry)
             }

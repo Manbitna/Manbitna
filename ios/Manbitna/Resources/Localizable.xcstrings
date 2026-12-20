@@ -13568,19 +13568,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الإعلانات"
+            "value" : "مناقشات الإعلانات"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notices"
+            "value" : "Notice discussions"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Annonces"
+            "value" : "Discussions des annonces"
           }
         }
       }
@@ -39563,6 +39563,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du %1$@ au %2$@"
+          }
+        }
+      }
+    },
+    "messages-announcements" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإعلانات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Announcements"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annonces"
           }
         }
       }

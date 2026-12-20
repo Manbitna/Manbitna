@@ -714,7 +714,10 @@ private fun SignedInSchool(
                         val inbox = remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) }
                         ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
                     }
-                    route.page == SchoolPage.Inbox -> Box(detailInsets.fillMaxSize()) { InboxScreen(api, context, session, route.id, back) }
+                    route.page == SchoolPage.Inbox -> Column(detailInsets.fillMaxSize()) {
+                        if (route.id == null) MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
+                        Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back) }
+                    }
                     route.page == SchoolPage.ConversationDetail -> ConversationDetailScreen(
                         api = clients.conversations,
                         schoolId = context.school.slug,
