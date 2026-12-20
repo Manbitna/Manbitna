@@ -578,11 +578,14 @@ list it here when it exists. The same applies to the Law 18-07 review of the US 
 
 ### Firebase staging bootstrap (037)
 
-The 037 Firebase module is opt-in in the staging root via `firebase_project_id`. It declares a
+The 037 Firebase module is enabled in the staging root via `firebase_project_id`. It declares a
 separate no-billing Google project, Firebase, the FCM API, the Android app, a sender with only
 `cloudmessaging.messages.create`, and a separate CI identity scoped to that project. Android client
 configuration and the sender address are published to the staging GitHub environment by OpenTofu.
 The staging app and Worker must use the same project. Do not configure Firebase for the demo.
+The project leaves Google's default-network setting unchanged: asking the Google provider to delete
+the default network activates the Compute Engine API and triggers a billing requirement. No virtual
+machines or other Compute resources are provisioned by this module.
 
 This setup has a one-time bootstrap: a personal Google account without an organisation is the
 project creator, so the new project's CI identity cannot exist before the first apply. The owner
@@ -608,6 +611,14 @@ is idempotent and removes temporary key files and uninstalled keys on failure.
    suppression and authorised tap using fictional data. Record device and queue results in 037's
    validation checklist. Do not use real school data until the data-handling and international-
    transfer gates above have been resolved.
+
+If the first apply reports that deleting the default network requires Compute billing, do not
+retry the old apply or delete the project. After deploying the fix that leaves the default network
+setting unchanged, run `infra.yml` with `environment=staging`, `apply=false`, and
+`recover_firebase_project=true`. CI verifies the exact existing project ID, clears only its taint
+in state, and produces a plan for review. Run a separate staging apply after confirming that the
+plan does not replace or destroy the project. This recovery is an exceptional state operation;
+normal runs do not alter taint markers.
 
 Keep the bootstrap and CI credentials separate from the FCM sender credential. Google account
 reauthentication or a project quota/permission failure is a setup blocker, not evidence that a
