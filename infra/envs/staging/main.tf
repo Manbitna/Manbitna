@@ -10,6 +10,7 @@ provider "neon" {}
 # ADC or the CI-provided Google credential; configured only for the optional Firebase module.
 provider "google-beta" {
   project               = var.firebase_project_id
+  billing_project       = var.firebase_project_id
   user_project_override = true
 }
 
