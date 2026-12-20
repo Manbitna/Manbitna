@@ -48,4 +48,20 @@ test.describe('027: the office shell', () => {
     const first = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
     expect(first.length).toBeGreaterThan(0);
   });
+
+  test('031 FR-005 and 027 FR-002: short conversation viewport keeps the composer and expanded navigation reachable', async ({ browser, baseURL }) => {
+    const page = await asDirector(browser, baseURL ?? 'http://localhost:8787');
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto('/s/sidr/director/conversations');
+    await page.locator('.conv-entry').first().click();
+    const composer = page.locator('.conv-send-row');
+    await expect(composer).toBeVisible();
+    const bounds = await composer.boundingBox();
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(600);
+    const nav = page.locator('.side-nav');
+    await nav.locator('summary').click();
+    const late = nav.locator('a[href$="/registers/outstanding"]');
+    await late.scrollIntoViewIfNeeded();
+    await expect(late).toBeInViewport();
+  });
 });
