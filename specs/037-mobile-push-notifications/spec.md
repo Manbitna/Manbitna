@@ -24,7 +24,7 @@ A recipient controls optional categories separately for each school role on both
 **Acceptance Scenarios**:
 1. Given a disabled optional category, when its event occurs, then no push is sent but the underlying item remains accessible.
 2. Given a second role or school, when the user changes a preference, then that other context remains unchanged.
-3. Given a mandatory category, when preferences are shown, then it is identified as required without an in-app off switch; system settings remain under user control.
+3. Given a mandatory category, when preferences are shown, then it has an always-on disabled switch identified as required to assistive technology; system settings remain under user control.
 
 ### User Story 3 - Private suggestions and progress (Priority: P2)
 A director learns that a suggestion needs review, its author learns of a decision, and a linked guardian learns when meaningful progress is recorded. Notifications contain no private content.

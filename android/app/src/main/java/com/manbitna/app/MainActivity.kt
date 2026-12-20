@@ -723,7 +723,7 @@ private fun SignedInSchool(
                         onBack = backAction,
                         modifier = detailInsets,
                     )
-                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Conversations || (route.page == SchoolPage.Suggestions && layoutKind(context.role) == LayoutKind.Simple)) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Conversations || (route.page == SchoolPage.Suggestions && layoutKind(context.role) == LayoutKind.Simple) || (route.page == SchoolPage.Account && route.id == "notifications")) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(

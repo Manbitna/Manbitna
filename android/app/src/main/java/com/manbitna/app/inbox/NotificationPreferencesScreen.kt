@@ -98,21 +98,9 @@ private fun NotificationPreferencesContent(
                 }
                 if (label != null) {
                     val categoryLabel = stringResource(label)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(categoryLabel, modifier = Modifier.weight(1f))
-                        if (category.mandatory) {
-                            Text(stringResource(R.string.notification_category_required))
-                        } else {
-                            Switch(
-                                modifier = Modifier.semantics { contentDescription = categoryLabel },
-                                checked = category.enabled,
-                                enabled = !actions.busy,
-                                onCheckedChange = { enabled ->
-                                    actions.write { key ->
-                                        categories = membership.setNotificationCategory(category.category, enabled, key)
-                                    }
-                                },
-                            )
+                    NotificationCategoryRow(categoryLabel, category.mandatory, category.enabled, !actions.busy) { enabled ->
+                        actions.write { key ->
+                            categories = membership.setNotificationCategory(category.category, enabled, key)
                         }
                     }
                 }
@@ -138,6 +126,21 @@ private fun NotificationPreferencesContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun NotificationCategoryRow(label: String, mandatory: Boolean, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val required = stringResource(R.string.notification_category_required)
+    val description = if (mandatory) "$label, $required" else label
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(
+            modifier = Modifier.semantics { contentDescription = description },
+            checked = mandatory || checked,
+            enabled = enabled && !mandatory,
+            onCheckedChange = onChange,
+        )
     }
 }
 

@@ -42,6 +42,7 @@ import com.manbitna.app.R
 import com.manbitna.app.admin.people.ReasonDialog
 import com.manbitna.app.context.roleLabel
 import com.manbitna.app.ui.components.MbDatePicker
+import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.monthStyleOf
 import com.manbitna.app.ui.failureText
 import com.manbitna.app.ui.theme.MbTokens
@@ -213,9 +214,6 @@ fun AccountScreen(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(MbTokens.Space.s4), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
                 Text(stringResource(R.string.account_preferences_title), style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(onClick = onNotificationPreferences, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.inbox_alert_preferences))
-                }
                 Text(stringResource(R.string.account_language), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
                     listOf(
@@ -263,6 +261,16 @@ fun AccountScreen(
                     Text(stringResource(R.string.action_save))
                 }
             }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            MbListRow(
+                primary = stringResource(R.string.inbox_alert_preferences),
+                icon = R.drawable.ic_bell,
+                chevron = true,
+                showDivider = false,
+                onClick = onNotificationPreferences,
+            )
         }
 
         OutlinedButton(onClick = { onSignOut(false) }, modifier = Modifier.fillMaxWidth()) {
