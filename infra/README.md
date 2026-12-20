@@ -612,14 +612,6 @@ is idempotent and removes temporary key files and uninstalled keys on failure.
    validation checklist. Do not use real school data until the data-handling and international-
    transfer gates above have been resolved.
 
-If the first apply reports that deleting the default network requires Compute billing, do not
-retry the old apply or delete the project. After deploying the fix that leaves the default network
-setting unchanged, run `infra.yml` with `environment=staging`, `apply=false`, and
-`recover_firebase_project=true`. CI verifies the exact existing project ID, clears only its taint
-in state, and produces a plan for review. Run a separate staging apply after confirming that the
-plan does not replace or destroy the project. This recovery is an exceptional state operation;
-normal runs do not alter taint markers.
-
 Keep the bootstrap and CI credentials separate from the FCM sender credential. Google account
 reauthentication or a project quota/permission failure is a setup blocker, not evidence that a
 notification was delivered. Production requires its own separate project and credentials.

@@ -19,10 +19,6 @@ on:
         description: Apply the plan after reading it (false = plan only)
         type: boolean
         default: false
-      recover_firebase_project:
-        description: Clear the taint on the existing staging Firebase project before a plan (plan only)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -51,11 +47,9 @@ jobs:
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version_file: infra/.opentofu-version
-      - name: Firebase credential bootstrap and recovery tests
+      - name: Firebase credential bootstrap tests
         if: matrix.dir == 'envs/staging'
-        run: |
-          infra/scripts/test-bootstrap-firebase-keys.sh
-          infra/scripts/test-recover-firebase-project.sh
+        run: infra/scripts/test-bootstrap-firebase-keys.sh
       - name: tofu fmt -check
         run: tofu fmt -check -recursive -diff infra
       - name: tofu init -backend=false
@@ -136,7 +130,6 @@ jobs:
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version_file: infra/.opentofu-version
-          tofu_wrapper: false
       - name: Lock file present
         run: test -f .terraform.lock.hcl || { echo "::error::commit .terraform.lock.hcl first (infra/README.md)"; exit 1; }
       - name: tofu init
@@ -147,14 +140,6 @@ jobs:
           if [ -z "$GOOGLE_CREDENTIALS" ] && [ -n "$GOOGLE_BOOTSTRAP_ACCESS_TOKEN" ]; then
             printf 'GOOGLE_OAUTH_ACCESS_TOKEN=%s\n' "$GOOGLE_BOOTSTRAP_ACCESS_TOKEN" >> "$GITHUB_ENV"
           fi
-      - name: Recover the existing staging Firebase project state
-        if: github.event_name == 'workflow_dispatch' && matrix.environment == 'staging' && inputs.recover_firebase_project
-        run: |
-          if [ "${{ inputs.apply }}" = "true" ]; then
-            echo "::error::Recovery must run as a plan-only workflow; review it before a separate apply."
-            exit 1
-          fi
-          ../../scripts/recover-firebase-project.sh
       - name: tofu plan
         run: tofu plan -lock-timeout=10m -out=tfplan
       - name: Plan in the job summary
