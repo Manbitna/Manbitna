@@ -17,7 +17,7 @@
 
 ## Phase 3: Turning it on and off (US2, P2)
 
-- [x] T008 [US2] `infra/modules/cloudflare`: variable `store_review_email` (default `""`), `store_review_rotation`, 6-digit `random_password`, output `review_sign_in`; envs production and staging add `REVIEW_SIGN_IN` to `worker_secrets` and output `store_review_email` (FR-006)
+- [x] T008 [US2] `infra/modules/cloudflare`: variable `store_review_email` (default `""`), `store_review_code` (from the repository variable `STORE_REVIEW_CODE`), output `review_sign_in`; envs production and staging add `REVIEW_SIGN_IN` to `worker_secrets` and output `store_review_email` (FR-006)
 - [x] T009 [US2] `.github/workflows/deploy.yml`: after Migrations, run `seed reviewer-school` when `store_review_email` is set
 - [x] T010 [US2] `infra/README.md` runbook and `.dev.vars.example` (FR-009)
 

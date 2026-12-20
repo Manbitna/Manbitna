@@ -430,18 +430,16 @@ fictional reviewer account: see "Store reviewer access" below).
 production app with one address and a fixed six-digit code, with no email. Off by default; turn it on only
 while a review is pending.
 
-1. Set `store_review_email` (for example `play-review@manbitna.com`) in `infra/envs/production` (a
-   `review.auto.tfvars` file or the CI variables), merge and let CI apply. The deploy then pushes
-   `REVIEW_SIGN_IN` and runs `seed reviewer-school`, which writes the fictional school `review` (the demo
-   school's content) with that address as its director. The log says `seed: wrote the reviewer school` or
-   `already there`.
-2. Read the code: `tofu output -json worker_secrets | jq -r .REVIEW_SIGN_IN` in `infra/envs/production`
-   (the part after the last `:`). Never paste it in the repository, a ticket or a chat.
-3. Play Console, App content, App access: "All or some functionality is restricted", with the address,
-   the code and: "Enter the email, tap Send code, then type this code."
-4. After the review: set `store_review_email` back to `""` (or change `store_review_rotation` for a new
-   code), merge. The deploy pushes `REVIEW_SIGN_IN=off:store-review`, which turns the exception off; check that
-   the old code is refused. The fictional school stays; nobody can sign in to it.
+1. Pick six digits and save them as the GitHub **repository variable** `STORE_REVIEW_CODE` (Settings,
+   Secrets and variables, Actions, Variables). It stays readable there; that is the only copy you need.
+2. Set `store_review_email` in `infra/envs/production/review.auto.tfvars` (currently
+   `store-reviewer@manbitna.com`), merge and let CI apply. The deploy pushes `REVIEW_SIGN_IN` and runs
+   `seed reviewer-school`, which writes the fictional school `review` with that address as its director.
+3. Play Console, App content, App access (and App Store Connect, App Review Information): the address,
+   the code and "Enter the email, tap Send code, then type this code."
+4. New code: change the variable and re-run the infra workflow. After the review: delete
+   `review.auto.tfvars` and merge; the deploy pushes `REVIEW_SIGN_IN=off:store-review`, which turns the
+   exception off. The fictional school stays; nobody can sign in to it.
 
 Only the app sign-in API accepts the code; the web sign-in refuses the address while access is on. The
 code obeys the 001 rules (10 minutes, single use, five tries, rate limits); the remaining risk is guessing

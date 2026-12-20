@@ -85,8 +85,9 @@ code by email and the old code no longer works.
   school with fictional data only (010), and MUST NOT belong to any real school.
 - **FR-006**: Removing or changing the setting MUST take effect without a new build or deploy of the
   apps.
-- **FR-007**: The reviewer code MUST NOT appear in the repository, logs or emails; it lives only in the
-  secret store and the store consoles' reviewer-access forms.
+- **FR-007**: The reviewer code MUST NOT appear in the repository files, logs or emails; it lives only in
+  the CI configuration (a repository variable readable by repository admins), the Worker's secrets and
+  the store consoles' reviewer-access forms.
 - **FR-008**: The reviewer school MUST hold the same kind of fictional content as the demo school
   (people, groups, timetable, attendance, inbox), so a reviewer sees a working school; writing it twice
   MUST NOT duplicate it.

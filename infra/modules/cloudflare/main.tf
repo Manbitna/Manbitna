@@ -215,20 +215,6 @@ resource "random_password" "otp_pepper" {
   special = false
 }
 
-# 036: the store reviewer's six-digit code, only while reviewer access is on (research R3).
-resource "random_password" "review_code" {
-  count   = var.store_review_email == "" ? 0 : 1
-  length  = 6
-  special = false
-  upper   = false
-  lower   = false
-  numeric = true
-  keepers = {
-    email    = var.store_review_email
-    rotation = var.store_review_rotation
-  }
-}
-
 # Root of the self check-in code keys (feature 020 research R1).
 resource "random_password" "check_in_secret" {
   length  = 48

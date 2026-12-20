@@ -19,10 +19,6 @@ and one director; on a demo database it refuses.
 2. In the Android app (pointing at the devserver), sign in with that email and code: the school opens.
 3. Restart without the variable: the same email now receives an emailed code.
 
-## Production (runbook, infra/README.md)
+## Production
 
-1. Set `store_review_email` in the production tf variables, merge, let CI apply and deploy. The deploy
-   writes the reviewer school and its director (`seed reviewer-school`).
-2. Check the deploy log line `seed: wrote the reviewer school` (or `already there`).
-3. Read the code with `tofu output -json worker_secrets` and enter email and code in Play Console, App access.
-4. After the review: set the variable back to `""`, merge; check the old code is refused.
+See infra/README.md, "Store reviewer access".

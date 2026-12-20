@@ -67,8 +67,9 @@ variable "store_review_email" {
   default     = ""
 }
 
-variable "store_review_rotation" {
-  description = "036: change to issue a new reviewer code."
+variable "store_review_code" {
+  description = "036: the reviewer's six-digit code, from the GitHub repository variable STORE_REVIEW_CODE (readable in the repository settings)."
   type        = string
-  default     = "1"
+  default     = ""
+  sensitive   = true
 }

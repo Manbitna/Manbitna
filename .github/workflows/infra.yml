@@ -113,6 +113,7 @@ jobs:
       TF_VAR_inbox_apns_private_key: ${{ secrets.INBOX_APNS_PRIVATE_KEY }}
       TF_VAR_sentry_token: ${{ secrets.TOFU_SENTRY_TOKEN }}
       TF_VAR_privacy_forward_to: ${{ secrets.PRIVACY_FORWARD_TO }}
+      TF_VAR_store_review_code: ${{ vars.STORE_REVIEW_CODE }}
     defaults:
       run:
         working-directory: infra/envs/${{ matrix.environment }}
