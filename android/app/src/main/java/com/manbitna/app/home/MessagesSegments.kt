@@ -7,12 +7,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.manbitna.api.KtorManbitnaApi
 import com.manbitna.app.R
 import com.manbitna.app.api.ConversationSummary
 import com.manbitna.app.api.SchoolClients
 import com.manbitna.app.ui.components.MbTabItem
-import com.manbitna.app.ui.components.MbTabs
+import com.manbitna.app.ui.components.MbBadge
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbType
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -108,5 +126,29 @@ internal fun MessagesSegmentRow(
             else -> MbTabItem(it.name, stringResource(R.string.messages_announcements), summary.inboxUnread?.takeIf { n -> n > 0 })
         }
     }
-    MbTabs(tabs, selectedId = current.name, onSelect = { onSelect(SchoolPage.valueOf(it)) }, modifier = modifier)
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(14.dp)).background(colors.surface).padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEach { tab ->
+            val active = tab.id == current.name
+            Row(
+                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (active) colors.mainTint else colors.surface)
+                    .clickable(role = Role.Tab) { onSelect(SchoolPage.valueOf(tab.id)) }
+                    .semantics { selected = active }.padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text(tab.label, modifier = Modifier.weight(1f, fill = false), textAlign = TextAlign.Center,
+                    style = if (active) type.bodyStrong else type.body, color = if (active) colors.mainText else colors.fg2,
+                    maxLines = 2)
+                tab.badgeCount?.takeIf { it > 0 }?.let { MbBadge(count = it, modifier = Modifier.padding(start = 4.dp)) }
+            }
+        }
+    }
 }

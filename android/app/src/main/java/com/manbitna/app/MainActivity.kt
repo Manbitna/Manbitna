@@ -646,8 +646,7 @@ private fun SignedInSchool(
                     !access.allows(route.page) -> SchoolFrame(route, backAction, detailInsets) { modifier ->
                         MbEmptyState(text = stringResource(R.string.problem_forbidden), modifier = modifier)
                     }
-                    context.role in SHELL_ROLES && route.page in shellPages &&
-                        !(route.page == SchoolPage.Suggestions && layoutKind(context.role) == LayoutKind.Hub) -> RoleShell(
+                    context.role in SHELL_ROLES && route.page in shellPages -> RoleShell(
                         api, clients, context, session, access, route, registerVm, today, zone,
                         state.effectiveLanguage, context.settings.digitSystem == "arab", selectedChildId,
                         onSelectChild = onSelectChild, open = open, back = back,
@@ -726,7 +725,7 @@ private fun SignedInSchool(
                         onBack = backAction,
                         modifier = detailInsets,
                     )
-                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Conversations || (route.page == SchoolPage.Suggestions && layoutKind(context.role) == LayoutKind.Simple) || (route.page == SchoolPage.Account && route.id == "notifications")) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || (route.page == SchoolPage.Account && route.id == "notifications")) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(

@@ -430,6 +430,7 @@ private struct ShellContent: View {
                 MessagesHubView(access: access, summary: messages, current: page, onSelect: { go(to: $0) }) {
                     routed(entry)
                 }
+                .toolbar(page == .Suggestions ? .hidden : .automatic, for: .navigationBar)
             case .Inbox where entry.route.id == nil && entry.route.relatedId == nil:
                 MessagesHubView(access: access, summary: messages, current: page, onSelect: { go(to: $0) }) {
                     routed(entry)
