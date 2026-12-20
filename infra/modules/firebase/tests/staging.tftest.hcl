@@ -8,8 +8,8 @@ run "staging_is_free_and_scoped" {
   }
 
   assert {
-    condition     = google_project.staging.auto_create_network == false
-    error_message = "The staging push project must not create a default network."
+    condition     = google_project.staging.auto_create_network == true
+    error_message = "FR-014: disabling the default network makes the provider require Compute billing."
   }
 
   assert {

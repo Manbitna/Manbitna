@@ -1,10 +1,13 @@
 # 037 FR-014: staging only. No billing account, analytics, databases, or credential
 # keys are declared here. The sender key is never written to OpenTofu state.
 resource "google_project" "staging" {
-  provider            = google-beta
-  name                = "Manbitna notifications staging"
-  project_id          = var.project_id
-  auto_create_network = false
+  provider   = google-beta
+  name       = "Manbitna notifications staging"
+  project_id = var.project_id
+  # FR-014: false makes the Google provider enable Compute Engine to delete
+  # the default network, which requires billing even when FCM itself is free.
+  # Leave the provider default alone; this project creates no compute resources.
+  auto_create_network = true
   deletion_policy     = "PREVENT"
 }
 

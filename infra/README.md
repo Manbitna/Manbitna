@@ -578,11 +578,14 @@ list it here when it exists. The same applies to the Law 18-07 review of the US 
 
 ### Firebase staging bootstrap (037)
 
-The 037 Firebase module is opt-in in the staging root via `firebase_project_id`. It declares a
+The 037 Firebase module is enabled in the staging root via `firebase_project_id`. It declares a
 separate no-billing Google project, Firebase, the FCM API, the Android app, a sender with only
 `cloudmessaging.messages.create`, and a separate CI identity scoped to that project. Android client
 configuration and the sender address are published to the staging GitHub environment by OpenTofu.
 The staging app and Worker must use the same project. Do not configure Firebase for the demo.
+The project leaves Google's default-network setting unchanged: asking the Google provider to delete
+the default network activates the Compute Engine API and triggers a billing requirement. No virtual
+machines or other Compute resources are provisioned by this module.
 
 This setup has a one-time bootstrap: a personal Google account without an organisation is the
 project creator, so the new project's CI identity cannot exist before the first apply. The owner
