@@ -2,14 +2,15 @@
 
 Arabic RTL mockup using the school's Waha style and Sidr palette. All examples are fictional. The board contains desktop, Android browser, iPhone browser, Android app and iPhone app views. Start from Home and follow the highlighted entry point. The source view, settings and browser permission actions are simulations.
 
-## Navigation and settings · founder feedback, rounds 1 and 2
+## Navigation and settings · founder review
 
-The founder asked to see how to reach the center and what happens to notification settings. The founder then shared a production iPhone 16 Pro Max screenshot showing the full school name, context switcher, greeting, date and two primary actions. The revised phone entry is a full-width, labeled row between the hero and «حصص اليوم». It adds no control to the school identity, greeting or hero actions. The More menu gives a second route on phone web. Native clients use their existing school menu for the secondary shortcut. The mockup uses a long fictional school name to exercise the layout.
+The founder asked to see how to reach the center and what happens to notification settings. The founder then shared a production iPhone 16 Pro Max screenshot showing the full school name, context switcher, greeting, date and two primary actions. The revised phone entry is a full-width, labeled row between the hero and «حصص اليوم». It adds no control to the school identity, greeting or hero actions. The More menu gives a second route on phone web. The native iPhone reference additionally shows a register attention card immediately below the hero and an existing School tab alongside Home, Schedule, Scan and Messages. On both native clients, retain the attention block first and put the Notifications row immediately below it, before the day timeline. When there are no attention cards, the row follows the hero. Offer a second route inside the existing School tab, with no added tab. The mockup recreates the layout with fictional identities and uses a long school name to exercise the layout.
 
 | Surface | Entry point | Settings |
 | --- | --- | --- |
 | Desktop web | Home → «الإشعارات» in the school rail, with unread count | «الإعدادات» in the center header |
-| Mobile web, Android and iPhone | Home → «الإشعارات» directly below the hero, with unread count | «الإعدادات» in the center header |
+| Mobile web | Home → «الإشعارات» below the hero, or More → «الإشعارات» | «الإعدادات» in the center header |
+| Android and iPhone | Home → «الإشعارات» below attention cards, or School → «الإشعارات» | «الإعدادات» in the center header |
 
 Use one notification settings destination per school membership. Keep the existing Account and Messages links as shortcuts where they exist, so roles outside the first center release can still manage delivery. On the web, reuse 005's notification preferences and include 037's applicable category controls. Android and iPhone reuse their existing preference surfaces and add the center shortcut. Show device delivery, school-role categories and existing email fallback in separately labelled sections:
 
