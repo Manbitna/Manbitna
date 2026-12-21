@@ -1,0 +1,35 @@
+{# 039 history (T056; FR-035, FR-036): every add, edit, cancel and «اطّلعت» with its actor, time, channel and, when
+   given, its reason. Insert-only, newest last. `lines` is `Vec<crate::extra_sessions::HistoryLine>`. #}
+{% macro history(lines) %}
+<section class="stack xs-history" aria-labelledby="xs-history-h" data-testid="extra-history">
+  <h3 class="t-heading" id="xs-history-h">{{ tr.t("extra-detail-history") }}</h3>
+  <ol class="xs-history-list">
+    {%- for h in lines.iter() %}
+    <li data-kind="{{ h.kind }}" data-testid="extra-history-line">
+      <span class="row-primary">{{ h.text }}</span>
+      <span class="row-secondary">{% if let Some(a) = h.actor %}<bdi>{{ a }}</bdi> · {% endif %}<bdi>{{ h.when }}</bdi> · {{ h.channel }}</span>
+      {%- if let Some(r) = h.reason %}<span class="row-secondary">{{ tr.t("extra-detail-reason") }}: <bdi>{{ r }}</bdi></span>{% endif %}
+    </li>
+    {%- endfor %}
+  </ol>
+</section>
+{% endmacro %}
+
+{# The extra-session part of a dated session page (the office's `session_detail`, the teacher's register): the
+   mark, the type, the note, the reason (direction and the adding teacher only), the history and the actions.
+   `b` is `web::teacher::extra_sessions::Block`. #}
+{% macro block(b) %}
+<section class="of-panel of-pad stack xs-block" aria-labelledby="xs-block-h" data-testid="extra-block">
+  <h2 class="t-heading" id="xs-block-h"><span class="chip" data-kind="extra"><svg class="icon chip-icon" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ tr.t("extra-mark") }}</span></span></h2>
+  <dl class="details">
+    <div class="details-row"><dt class="details-label t-small">{{ tr.t("extra-detail-type") }}</dt><dd class="details-value">{{ b.type_label }}</dd></div>
+    {% if !b.note.is_empty() %}<div class="details-row"><dt class="details-label t-small">{{ tr.t("extra-detail-note") }}</dt><dd class="details-value"><bdi>{{ b.note }}</bdi></dd></div>{% endif %}
+    <div class="details-row"><dt class="details-label t-small">{{ tr.t("extra-detail-reason") }}</dt><dd class="details-value">{% if b.reason.is_empty() %}{{ tr.t("extra-no-reason") }}{% else %}<bdi>{{ b.reason }}</bdi>{% endif %}</dd></div>
+  </dl>
+  {% call history(b.history) %}{% endcall %}
+  {% if !b.edit_href.is_empty() || !b.list_href.is_empty() %}<div class="xs-actions">
+    {% if !b.edit_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ b.edit_href }}" data-testid="extra-edit-link">{{ tr.t("extra-edit") }}</a>{% endif %}
+    {% if !b.list_href.is_empty() %}<a class="link" href="{{ b.list_href }}">{{ tr.t("extra-list-title") }}</a>{% endif %}
+  </div>{% endif %}
+</section>
+{% endmacro %}

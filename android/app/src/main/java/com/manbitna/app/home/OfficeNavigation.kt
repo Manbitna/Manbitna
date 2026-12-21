@@ -55,6 +55,7 @@ internal fun drawerOwner(page: SchoolPage): SchoolPage = when (page) {
     SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge, SchoolPage.ReversePayment -> SchoolPage.Tuition
     SchoolPage.FamilyThread, SchoolPage.Enquiry -> SchoolPage.Inbox
     SchoolPage.ConversationDetail -> SchoolPage.Conversations
+    SchoolPage.ExtraSessionForm, SchoolPage.ExtraSessionTypes -> SchoolPage.ExtraSessions
     else -> page
 }
 

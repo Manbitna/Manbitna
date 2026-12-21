@@ -199,7 +199,12 @@ async fn list(
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
-async fn start(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+async fn start(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    queue: Option<Extension<crate::jobs::EventsQueue>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let form = Form::parse(&body);
     let child = optional_id(form.get("child"), &auth)?;
     let notice = optional_id(form.get("notice"), &auth)?;
@@ -230,8 +235,15 @@ async fn start(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<
     )
     .await
     .map_err(|e| problem(&auth, e))?;
+    // 040 behaviour notes: a family's private reply alerts the note's author (040 FR-035).
+    let alerts = match notice {
+        Some(n) => crate::behaviour::family_answered(&req, Some(n), None).await.map_err(|e| auth.internal(e))?,
+        None => Vec::new(),
+    };
+    let school = req.actor.school_id;
     let path = format!("{}/threads/{id}", base(&req.actor));
     req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::inbox::delivery::announce_staff(queue.as_ref().map(|q| &q.0), school, alerts).await;
     Ok(no_store(see_other(&path)))
 }
 
@@ -406,6 +418,7 @@ async fn message(
     auth: Auth,
     Extension(db): Extension<Db>,
     Path(p): Path<HashMap<String, String>>,
+    queue: Option<Extension<crate::jobs::EventsQueue>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let id = path_id(&p, &auth)?;
@@ -420,8 +433,12 @@ async fn message(
     )
     .await
     .map_err(|e| problem(&auth, e))?;
+    // 040 behaviour notes: a family's reply in a note's thread alerts the note's author (040 FR-035).
+    let alerts = crate::behaviour::family_answered(&req, None, Some(id)).await.map_err(|e| auth.internal(e))?;
+    let school = req.actor.school_id;
     let path = format!("{}/threads/{id}", base(&req.actor));
     req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::inbox::delivery::announce_staff(queue.as_ref().map(|q| &q.0), school, alerts).await;
     Ok(no_store(see_other(&path)))
 }
 

@@ -24,6 +24,14 @@ internal enum class SchoolPage {
     Conversations, ConversationDetail,
     // 029: one pupil's progress (read only).
     StudentProgress,
+    // 005 FR-033: a child-specific notice, opened from Home, the child's page or a push, outside الرسائل.
+    ChildItem,
+    // 039: the extra-session form (id = session when editing, relatedId = group to prefill and lock, date), the direction's list (id opens its sheet), and the session types.
+    ExtraSessionForm, ExtraSessions, ExtraSessionTypes,
+    // 038: a presence request (guardian detail or office tracking), a group request, and the office compose.
+    PresenceRequest, PresenceGroup, PresenceCompose,
+    // 040 behaviour notes: the director's feed «ملاحظات السلوك» and the teacher's «ملاحظاتي»; with an id, one note.
+    BehaviourNotes, MyBehaviourNotes,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -45,7 +53,8 @@ internal data class SchoolRoute(
         SchoolPage.MyAbsence, SchoolPage.OfficeAbsence, SchoolPage.ReportTeacherAbsence,
         SchoolPage.CoverHistory, SchoolPage.PupilAttendance, SchoolPage.CallGuardian, SchoolPage.Register,
         SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge,
-        SchoolPage.ConversationDetail, SchoolPage.StudentProgress -> id != null
+        SchoolPage.ConversationDetail, SchoolPage.StudentProgress, SchoolPage.ChildItem,
+        SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose -> id != null
         SchoolPage.ReversePayment -> id != null && relatedId != null
         else -> true
     }
@@ -91,7 +100,7 @@ internal data class SchoolAccess(
         SchoolPage.OfficeAbsences, SchoolPage.OfficeAbsence, SchoolPage.CoverDesk,
         SchoolPage.CoverOptions, SchoolPage.CoverHistory -> coverDesk
         SchoolPage.CallGuardian -> office && contacts
-        SchoolPage.FamilyProfiles, SchoolPage.ChildProfile -> role == "guardian"
+        SchoolPage.FamilyProfiles, SchoolPage.ChildProfile, SchoolPage.ChildItem -> role == "guardian"
         SchoolPage.OwnStudentProfile -> role == "student"
         SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek, SchoolPage.Enquiry, SchoolPage.FamilyThread -> family
         SchoolPage.Search -> office || role == "finance_officer" || role == "teacher"
@@ -102,6 +111,15 @@ internal data class SchoolAccess(
         SchoolPage.Scan -> scanEntrance && (office || role == "teacher")
         SchoolPage.Conversations, SchoolPage.ConversationDetail -> role != "student" && role != "operator"
         SchoolPage.StudentProgress -> office || role == "teacher" || role == "guardian" || role == "student"
+        SchoolPage.ExtraSessionForm -> office || role == "teacher"
+        SchoolPage.ExtraSessions, SchoolPage.ExtraSessionTypes -> office
+        // 038 FR-005: only the director and administrators handle requests; a guardian reads their own.
+        SchoolPage.PresenceRequest -> office || role == "guardian"
+        SchoolPage.PresenceGroup, SchoolPage.PresenceCompose -> office
+        // 040 behaviour notes: the direction is the Director role only, never administrators (FR-019). A teacher reaches
+        // this page only with a note id (attention card or staff alert for her own note); the server checks the note.
+        SchoolPage.BehaviourNotes -> role == "director" || role == "teacher"
+        SchoolPage.MyBehaviourNotes -> role == "teacher"
     }
 
     fun awaitsCoordinator(page: SchoolPage): Boolean =

@@ -40,6 +40,8 @@ struct OfficeSession: Equatable, Sendable, Identifiable {
     /// Pupils marked and enrolled, only for the office (028 R7); nil elsewhere.
     var marked: Int?
     var total: Int?
+    /// 039 R13: set for an extra session.
+    var extraSession: ExtraMark? = nil
 }
 
 struct OfficeClosure: Equatable, Sendable {
@@ -360,7 +362,8 @@ private extension OfficeSession {
                     usualEndTime: mark.usualEndTime, usualTeacher: mark.usualTeacher
                 )
             },
-            groupId: view.group.id, marked: view.marked, total: view.total
+            groupId: view.group.id, marked: view.marked, total: view.total,
+            extraSession: view.extraSession.map { ExtraMark(type: $0._type, note: $0.note) }
         )
     }
 }

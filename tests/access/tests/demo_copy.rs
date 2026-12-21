@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 /// Uuid columns whose value names no row: a request id, and the key a slot hands its sessions.
 /// They are mapped like every uuid, so they must not equal the template's either.
-const IDENTITIES: [(&str, &str); 11] = [
+const IDENTITIES: [(&str, &str); 12] = [
     ("audit_events", "request_id"),
     ("timetable_slots", "slot_key"),
     ("sessions", "slot_key"),
@@ -34,6 +34,8 @@ const IDENTITIES: [(&str, &str); 11] = [
     ("inbox_command_receipts", "command_key"),
     ("conversation_write_receipts", "client_id"),
     ("check_in_attempts", "scan_id"),
+    // 040 behaviour notes: the notes written together share it; it names no row.
+    ("behaviour_notes", "batch_id"),
 ];
 
 async fn ready() -> Option<TestDb> {
@@ -199,7 +201,7 @@ async fn every_uuid_of_a_copy_points_to_a_row_of_the_copy_and_none_to_the_templa
         assert_eq!(n, 0, "{table}.{column} equals the template's");
     }
     // A uuid written inside a jsonb value is mapped as well: the drafted room change names a room of the copy.
-    let room: String = db.owner.query_one("SELECT after ->> 'room_id' FROM session_changes WHERE school_id = $1", &[&copy]).await.unwrap().get(0);
+    let room: String = db.owner.query_one("SELECT after ->> 'room_id' FROM session_changes WHERE school_id = $1 AND kind = 'room'", &[&copy]).await.unwrap().get(0);
     assert!(copy_ids.contains(&room.parse::<Uuid>().unwrap()));
     assert!(!template_ids.contains(&room.parse::<Uuid>().unwrap()));
 }
@@ -228,6 +230,10 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
                 "suggestion_events", "conversation_settings", "conversation_member_windows",
                 "conversation_votes", "conversation_changes", "conversation_participation",
                 "conversation_write_receipts",
+                // 037's preferences: keyed by membership and category, with only `updated_at`.
+                "notification_preferences",
+                // 040 behaviour notes: keyed by note (and version), like 030's events.
+                "behaviour_note_versions", "behaviour_note_items", "behaviour_note_reads",
             ].contains(&table.as_str()) {
                 continue;
             }

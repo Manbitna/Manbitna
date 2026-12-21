@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-palette="sidr" data-style="waha" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منبتنا · 040 ملاحظات السلوك (نماذج)</title>
+<!-- The product's own stylesheets, so every frame is the shipped Waha look (Sidr palette, demo school). -->
+<link rel="stylesheet" href="../../../static/css/tokens.css">
+<link rel="stylesheet" href="../../../static/css/base.css">
+<link rel="stylesheet" href="../../../static/css/components.css">
+<style>
+/* tokens.css and components.css load fonts and the lattice from the site root; point them at static/. */
+@font-face{font-family:"Noto Kufi Arabic";src:url("../../../static/fonts/noto-kufi-arabic.woff2") format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-600.woff2") format("woff2");font-weight:600;font-display:swap}
+.lattice::before{mask:url("../../../static/img/lattice.svg") center/56px 56px,linear-gradient(to left,transparent 18%,var(--mb-fg) 78%);mask-composite:intersect}
+
+/* ---------- Proposed 040 pieces (only --mb-* tokens; everything else is the shipped CSS) ---------- */
+.bn-kind{display:inline-flex;align-items:center;gap:6px;block-size:28px;padding-inline:8px 12px;border-radius:var(--mb-radius-pill);font-size:var(--mb-small-size);font-weight:600;white-space:nowrap}
+.bn-kind svg{inline-size:16px;block-size:16px}
+.bn-kind[data-bn=positive]{background:var(--mb-main-tint);color:var(--mb-main-text)}
+.bn-kind[data-bn=concern]{background:var(--mb-sunken);color:var(--mb-fg2);box-shadow:inset 0 0 0 1px var(--mb-line-strong)}
+.bn-kind[data-bn=incident]{background:color-mix(in srgb,var(--mb-absent) 13%,var(--mb-surface));color:color-mix(in srgb,var(--mb-absent) 82%,var(--mb-fg))}
+.bn-tags{display:flex;flex-wrap:wrap;gap:8px}
+.bn-tag{display:inline-flex;align-items:center;gap:6px;min-block-size:40px;padding-inline:14px;border-radius:var(--mb-radius-pill);border:1px solid var(--mb-line-strong);background:var(--mb-surface);color:var(--mb-fg);font-weight:600;font-size:var(--mb-small-size)}
+.bn-tag[aria-pressed=true]{background:var(--mb-main-tint);border-color:var(--mb-main);color:var(--mb-main-text)}
+.bn-tag svg{inline-size:16px;block-size:16px}
+.bn-seg-ic{display:inline-flex;align-items:center;gap:6px}
+.bn-seg-ic svg{inline-size:18px;block-size:18px}
+.bn-preview{border:1.5px dashed var(--mb-line-strong);border-radius:var(--mb-radius-card);padding:14px 16px;background:var(--mb-bg);display:grid;gap:8px}
+.bn-preview-over{display:flex;align-items:center;gap:6px;color:var(--mb-fg2);font-size:var(--mb-caption-size);font-weight:600}
+.bn-preview-card{background:var(--mb-surface);border-radius:14px;padding:12px 14px;display:grid;gap:6px;box-shadow:var(--mb-shadow-card)}
+.bn-step{color:var(--mb-fg2);font-size:var(--mb-caption-size);font-weight:600}
+.bn-who{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bn-person{display:inline-flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border-radius:var(--mb-radius-pill);background:var(--mb-sunken);font-weight:600}
+.bn-person .avatar{inline-size:28px;block-size:28px;font-size:13px}
+.bn-q{display:inline-flex;align-items:center;justify-content:center;min-inline-size:30px;block-size:22px;padding-inline:6px;border-radius:6px;background:var(--mb-second);color:var(--mb-on-second);font:600 11px/1 var(--mb-font-mono);direction:ltr;vertical-align:middle}
+.bn-note{display:grid;gap:6px}
+.bn-meta{color:var(--mb-fg2);font-size:var(--mb-small-size)}
+.bn-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bn-between{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bn-text{white-space:pre-wrap}
+.bn-quiet-box{background:var(--mb-sunken);border-radius:12px;padding:10px 12px;color:var(--mb-fg2);font-size:var(--mb-small-size)}
+.bn-struck{color:var(--mb-fg2);text-decoration:line-through;text-decoration-color:var(--mb-stone)}
+.bn-timeline{display:grid;gap:0;position:relative}
+.bn-tl{display:grid;grid-template-columns:28px 1fr;gap:10px;padding-block:10px;border-block-start:1px solid var(--mb-line)}
+.bn-tl:first-child{border:0}
+.bn-tl-dot{inline-size:28px;block-size:28px;border-radius:50%;display:grid;place-items:center;background:var(--mb-sunken);color:var(--mb-fg2)}
+.bn-tl-dot svg{inline-size:16px;block-size:16px}
+.bn-tl-dot[data-bn=positive]{background:var(--mb-main-tint);color:var(--mb-main-text)}
+.bn-tl-dot[data-bn=incident]{background:color-mix(in srgb,var(--mb-absent) 13%,var(--mb-surface));color:var(--mb-absent)}
+.att-reg-name{display:flex;align-items:center;gap:8px}
+.bn-note-btn{display:inline-flex;align-items:center;gap:6px;min-block-size:40px;margin-inline-start:auto;padding-inline:12px 14px;border:1px solid var(--mb-line-strong);border-radius:var(--mb-radius-pill);background:var(--mb-surface);color:var(--mb-main-text);font-weight:600;font-size:var(--mb-small-size);position:relative}
+.bn-note-btn::after{content:"";position:absolute;inset:-4px -2px}
+.bn-note-btn svg{inline-size:16px;block-size:16px}
+.bn-note-btn[data-sent]{background:var(--mb-main-tint);border-color:transparent}
+.bn-note-btn b{display:inline-grid;place-items:center;min-inline-size:20px;block-size:20px;border-radius:10px;background:var(--mb-main);color:var(--mb-on-main);font-size:12px}
+.bn-tag[data-other]{border-style:dashed}
+.bn-tag[data-other][aria-pressed=true]{border-style:solid}
+.bn-required .field-input{border:2px solid var(--mb-main)}
+.bn-motives{display:flex;flex-wrap:wrap;gap:6px;margin-block-end:4px}
+.bn-motives .chip{block-size:24px}
+/* Selected states (founder, final round): never the shipped ink fill. Same override as 038: school tint with
+   main-colour text, danger tint only where the option means danger (an incident). */
+.seg-input:checked + .seg-text{background-color:var(--mb-main-tint);color:var(--mb-main-text);box-shadow:inset 0 0 0 1px var(--mb-main)}
+.seg-input:checked + .seg-text[data-tone=danger]{background-color:color-mix(in srgb,var(--mb-absent) 12%,var(--mb-raised));color:color-mix(in srgb,var(--mb-absent) 85%,var(--mb-fg));box-shadow:inset 0 0 0 1px var(--mb-absent)}
+.seg-input:checked:focus-visible + .seg-text{outline-color:var(--mb-focus)}
+.filter-bar .btn[aria-current]{background-color:var(--mb-main-tint);color:var(--mb-main-text);border-color:var(--mb-main)}
+/* Guardian placement (founder: same as 038 option A): Home action card while unacknowledged, list on the child's page */
+.bn-nc{background:var(--mb-raised);border-radius:18px;box-shadow:0 1px 2px rgba(74,54,24,.06),0 10px 24px -14px rgba(74,54,24,.22);margin:12px 16px 0;padding:14px 16px;display:grid;gap:6px}
+.bn-nc h3{margin:0;font:600 18px/1.6 var(--mb-font-heading)}
+.bn-nc[data-tone=note]{background:color-mix(in srgb,var(--mb-stone) 6%,var(--mb-raised));border:1px solid var(--mb-line-strong)}
+.bn-nc[data-tone=praise]{background:color-mix(in srgb,var(--mb-main) 6%,var(--mb-raised));border:1px solid color-mix(in srgb,var(--mb-main) 22%,transparent)}
+.bn-nc .btn{margin-top:4px}
+.bn-nc-h{font:600 13px/1.4 var(--mb-font);color:var(--mb-fg2);margin:8px 0 0}
+.bn-rq{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--mb-line)}
+.bn-nc-h+.bn-rq{border-top:0}
+.bn-rq-i{inline-size:38px;block-size:38px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--mb-sunken);color:var(--mb-fg2)}
+.bn-rq-i[data-bn=positive]{background:var(--mb-main-tint);color:var(--mb-main-text)}
+.bn-rq-i[data-bn=incident]{background:color-mix(in srgb,var(--mb-absent) 14%,var(--mb-raised));color:var(--mb-absent)}
+.bn-rq-t{flex:1;min-inline-size:0}
+.bn-rq-t b{display:block;font-size:16px;line-height:1.5}
+.bn-rq-t small{display:block;color:var(--mb-fg2);font-size:13px;line-height:1.5}
+.bn-rq-t .bn-line{margin-top:4px}
+.bn-rq>svg{margin-top:8px;color:var(--mb-fg2)}
+.bn-rq[data-gone] b{color:var(--mb-fg2);font-weight:600}
+.bn-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 16px 0}
+.bn-tiles span{background:var(--mb-raised);border-radius:18px;min-block-size:88px;display:grid;justify-items:center;align-content:center;gap:6px;font-weight:600;font-size:14px;text-align:center;box-shadow:0 1px 2px rgba(74,54,24,.06)}
+.bn-tiles i{inline-size:38px;block-size:38px;border-radius:12px;background:var(--mb-main-tint);color:var(--mb-main-text);display:grid;place-items:center}
+.bn-from038{opacity:.62}
+.bn-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px;margin:0}
+.bn-dl dt{color:var(--mb-fg2)}.bn-dl dd{margin:0;font-weight:600}
+.bn-counts{display:flex;flex-wrap:wrap;gap:8px}
+.bn-side{display:grid;gap:16px;align-content:start}
+.bn-two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.bn-versions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bn-version{border:1px solid var(--mb-line);border-radius:14px;padding:12px 14px;display:grid;gap:6px;background:var(--mb-surface)}
+.bn-version[data-old]{background:var(--mb-bg)}
+.bn-actions{display:flex;flex-wrap:wrap;gap:8px}
+.bn-stack{display:grid;gap:12px}
+.bn-sel{display:inline-flex;align-items:center;gap:6px;min-block-size:44px;padding-inline:12px;border:1px solid var(--mb-stone);border-radius:var(--mb-radius-control);background:var(--mb-surface);color:var(--mb-fg)}
+.bn-unread{inline-size:8px;block-size:8px;border-radius:50%;background:var(--mb-second-ui);display:inline-block;flex:none}
+.bn-hl{background:color-mix(in srgb,var(--mb-second) 22%,var(--mb-surface))}
+.table td .bn-kind{vertical-align:middle}
+
+/* ---------- Device chrome inside a frame ---------- */
+html.frame body{margin:0}
+html.dev-iphone,html.dev-android{overflow:hidden}
+.dev{display:flex;flex-direction:column;block-size:100vh}
+.dev-status{flex:none;display:flex;align-items:center;justify-content:space-between;direction:ltr;padding-inline:28px;background:var(--mb-main);color:var(--mb-on-main);font:600 15px/1 -apple-system,"SF Pro Text",system-ui,sans-serif;position:relative}
+.dev-iphone .dev-status{block-size:54px;padding-block-start:8px}
+.dev-iphone .dev-status::after{content:"";position:absolute;inset-inline-start:50%;translate:-50% 0;inset-block-start:11px;inline-size:124px;block-size:36px;border-radius:20px;background:#000}
+.dev-android .dev-status{block-size:34px;padding-inline:18px;font:500 13px/1 system-ui,sans-serif}
+.dev-android .dev-status::after{content:"";position:absolute;inset-inline-start:50%;translate:-50% 0;inset-block-start:9px;inline-size:16px;block-size:16px;border-radius:50%;background:#000}
+.dev-icons{display:flex;gap:6px;align-items:center}
+.dev-icons i{display:block;inline-size:17px;block-size:11px;border-radius:3px;border:1.5px solid currentColor}
+.dev-icons b{display:block;inline-size:15px;block-size:11px;background:currentColor;clip-path:polygon(0 100%,100% 0,100% 100%)}
+.dev-screen{flex:1;overflow:auto;position:relative;background:var(--mb-bg)}
+.dev-screen .app-shell{min-block-size:100%}
+.dev-home{flex:none;display:grid;place-items:center;background:var(--mb-surface)}
+.dev-iphone .dev-home{block-size:30px}
+.dev-iphone .dev-home::after{content:"";inline-size:134px;block-size:5px;border-radius:3px;background:var(--mb-fg)}
+.dev-android .dev-home{block-size:22px}
+.dev-android .dev-home::after{content:"";inline-size:108px;block-size:4px;border-radius:2px;background:var(--mb-fg2)}
+.dev-light .dev-status{background:var(--mb-bg);color:var(--mb-fg)}
+/* Lock screen and notification shade */
+.lock{position:absolute;inset:0;background:linear-gradient(160deg,#0f5a50 0%,#1e2a44 70%,#121417 100%);color:#fff;display:flex;flex-direction:column;align-items:center;padding:24px 14px}
+.lock-date{font:500 19px/1.2 -apple-system,system-ui,sans-serif;opacity:.9;margin-block-start:8px}
+.lock-time{font:700 88px/1 -apple-system,system-ui,sans-serif;letter-spacing:-2px;direction:ltr}
+.push{inline-size:100%;margin-block-start:auto;margin-block-end:90px;background:rgb(245 242 234 / .82);backdrop-filter:blur(20px);color:#1b1b1b;border-radius:22px;padding:12px 14px;display:grid;grid-template-columns:38px 1fr;gap:10px;align-items:start}
+.push+.push{margin-block-start:-82px}
+.push-ic{inline-size:38px;block-size:38px;border-radius:9px;background:var(--mb-main);display:grid;place-items:center;color:var(--mb-on-main)}
+.push-ic svg{inline-size:22px;block-size:22px}
+.push-head{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.push-head small{font-weight:400;color:#555}
+.push p{font-size:15px;line-height:1.45}
+.shade{position:absolute;inset:0;background:#e9e4da;display:flex;flex-direction:column;gap:10px;padding:18px 12px}
+.shade-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-block-end:6px}
+.shade-tiles i{block-size:58px;border-radius:20px;background:#d6cfc2}
+.shade-card{background:#fbf8f2;border-radius:24px;padding:14px 16px;display:grid;gap:4px;font-family:system-ui,sans-serif}
+.shade-app{display:flex;align-items:center;gap:8px;color:#4a4a4a;font-size:12px}
+.shade-app span:first-child{inline-size:22px;block-size:22px;border-radius:50%;background:var(--mb-main);display:grid;place-items:center;color:var(--mb-on-main)}
+.shade-app svg{inline-size:13px;block-size:13px}
+.shade-card b{font-size:15px;color:#1b1b1b}
+.shade-card p{font-size:14px;color:#3a3a3a}
+.shade-btns{display:flex;gap:18px;color:var(--mb-main-text);font:600 13px system-ui,sans-serif;margin-block-start:6px}
+
+/* ---------- The board (overview page, never inside a frame) ---------- */
+html.board,html.board body{background:#e9e4da}
+html.board body{font-family:var(--mb-font)}
+.bd{max-inline-size:1880px;margin-inline:auto;padding:36px 40px 80px;display:grid;gap:40px}
+.bd-head{display:grid;gap:10px;max-inline-size:1100px}
+.bd-head h1{font:700 2rem/1.3 var(--mb-font-heading)}
+.bd-en{direction:ltr;text-align:left;unicode-bidi:isolate;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif}
+.bd-lede{font-size:17px;color:var(--mb-fg2);max-inline-size:960px}
+.bd-keys{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bd-sec{display:grid;gap:20px}
+.bd-sec>h2{font:700 1.5rem/1.4 var(--mb-font-heading);display:flex;align-items:baseline;gap:12px;border-block-end:2px solid var(--mb-line-strong);padding-block-end:8px}
+.bd-sec>h2 small{font:400 15px var(--mb-font);color:var(--mb-fg2)}
+.bd-row{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.bd-shot{display:grid;gap:10px;align-content:start}
+.bd-cap{max-inline-size:var(--w);font-size:14px;line-height:1.5;color:#3d372e}
+.bd-cap b{display:block;font-size:15px;color:var(--mb-fg)}
+.bd-cap .bn-q{margin-inline-end:4px}
+.bd-dev{font:600 11px/1 var(--mb-font-mono);letter-spacing:.06em;text-transform:uppercase;color:#7a7060;direction:ltr;text-align:left}
+.bd-frame{inline-size:var(--w);block-size:var(--h);overflow:hidden;background:#fff;position:relative}
+.bd-frame iframe{border:0;inline-size:var(--fw);block-size:var(--fh);transform:scale(var(--k));transform-origin:top left;position:absolute;inset-block-start:0;left:0}
+.bd-frame[data-dev=iphone]{border-radius:46px;outline:10px solid #1c1a17;box-shadow:0 30px 60px -20px rgba(74,54,24,.45)}
+.bd-frame[data-dev=android]{border-radius:30px;outline:8px solid #24221e;box-shadow:0 30px 60px -20px rgba(74,54,24,.45)}
+.bd-frame[data-dev=desktop]{border-radius:12px;outline:1px solid #c9bfae;box-shadow:0 30px 60px -24px rgba(74,54,24,.4);padding-block-start:30px;background:#ddd5c6}
+.bd-frame[data-dev=desktop]::before{content:"school.manbitna.com";position:absolute;inset-block-start:7px;left:50%;translate:-50% 0;direction:ltr;font:12px var(--mb-font-mono);color:#6e6556;background:#f3eee5;border-radius:6px;padding:2px 60px}
+.bd-frame[data-dev=desktop] iframe{inset-block-start:30px}
+.bd-open{font-size:13px;direction:ltr}
+.bd-qs{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}
+.bd-qs li{background:var(--mb-surface);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.5}
+.bd-qs li b{display:block}
+</style>
+</head>
+<body>
+<!-- Icon sprite copied from static/icons.svg (generated by tools/tokens) so <use> works from file:// too. -->
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" class="sprite">
+<symbol id="i-arrow-left" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 18v-2a4 4 0 0 0-4-4H4"/><path d="m9 17-5-5 5-5"/></symbol>
+<symbol id="i-undo-2" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+<symbol id="i-external-link" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+<symbol id="i-chart-bar" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16h8"/><path d="M7 11h12"/><path d="M7 6h3"/></symbol>
+<symbol id="i-thumbs-up" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></symbol>
+<symbol id="i-message-circle" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></symbol>
+<symbol id="i-user-plus" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+<symbol id="i-arrow-down" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+<symbol id="i-arrow-up-down" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></symbol>
+<symbol id="i-chevron-up" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+<symbol id="i-ellipsis" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-ellipsis-vertical" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+<symbol id="i-house" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+<symbol id="i-printer" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></symbol>
+<symbol id="i-calendar-days" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></symbol>
+<symbol id="i-school" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M18 4.933V21"/><path d="m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6"/><path d="m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11"/><path d="M6 4.933V21"/><circle cx="12" cy="9" r="2"/></symbol>
+<symbol id="i-graduation-cap" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V7"/><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-banknote" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+<symbol id="i-clipboard-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+<symbol id="i-triangle-alert" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-circle-alert" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+<symbol id="i-circle-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+<symbol id="i-circle-x" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+<symbol id="i-circle-dashed" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></symbol>
+<symbol id="i-circle-minus" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></symbol>
+<symbol id="i-wifi-off" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol>
+<symbol id="i-refresh-cw" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-shield-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="i-layout-grid" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="i-circle-help" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-funnel" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/></symbol>
+</svg>
+<script>
+(() => {
+"use strict";
+/* Each screen is an iframe whose srcdoc is this same page with the screen id set in window.__S: no network
+   response, so a proxy's frame-ancestors CSP cannot block it, and every frame keeps its own viewport so the
+   product's media queries apply. ?s=<id> still opens one screen on its own. */
+const S = window.__S || new URLSearchParams(location.search).get("s");
+const SOURCE = S ? "" : "<!doctype html>\n" + document.documentElement.outerHTML;
+const $ = (s, r = document) => r.querySelector(s);
+
+/* ---------------- small builders, mirroring the shipped macros ---------------- */
+const ic = (n, size = "md", cls = "") => {
+  const m = document.getElementById("i-" + n)?.dataset.mirror === "true" ? ' data-mirror="true"' : "";
+  return `<svg class="icon icon-${size} ${cls}" aria-hidden="true"${m}><use href="#i-${n}"/></svg>`;
+};
+const btn = (label, variant = "secondary", icon = "", extra = "") =>
+  `<a class="btn" data-variant="${variant}" href="#"${extra}>${icon ? ic(icon) : ""}<span class="btn-label">${label}</span></a>`;
+const chip = (kind, label, icon = "") =>
+  `<span class="chip" data-kind="${kind}">${icon ? ic(icon, "sm", "chip-icon") : ""}<span>${label}</span></span>`;
+const KIND = {
+  positive: ["thumbs-up", "إشادة"],
+  concern: ["circle-alert", "تنبيه"],
+  incident: ["triangle-alert", "حادثة"],
+};
+const kind = (k) => `<span class="bn-kind" data-bn="${k}">${ic(KIND[k][0], "sm")}${KIND[k][1]}</span>`;
+const av = (name, size = 40) => `<span class="avatar" data-size="${size}" aria-hidden="true">${name[0]}</span>`;
+const Q = (n) => `<span class="bn-q" title="Open question in NOTES.md">Q${n}</span>`;
+const field = (label, inner, help = "") =>
+  `<div class="field"><label class="field-label">${label}</label><div class="field-wrap">${inner}</div>${help}</div>`;
+const help = (t) => `<p class="fmsg" data-kind="help"><span>${t}</span></p>`;
+const radios = (legend, opts, value) =>
+  `<fieldset class="radios" role="radiogroup"><legend class="field-label">${legend}</legend>${opts
+    .map(([v, l, h]) => `<label class="radio"><input class="radio-input" type="radio" name="r-${legend.length}" value="${v}"${v === value ? " checked" : ""}><span class="radio-text"><span class="radio-label">${l}</span>${h ? `<span class="radio-hint t-small">${h}</span>` : ""}</span></label>`)
+    .join("")}</fieldset>`;
+const check = (label, on = true, hint = "") =>
+  `<label class="check"><input class="check-input" type="checkbox"${on ? " checked" : ""}><span class="check-mark" aria-hidden="true">${ic("check", "sm")}</span><span class="check-label">${label}${hint ? `<br><span class="t-small bn-meta">${hint}</span>` : ""}</span></label>`;
+const seg = (legend, opts, value) =>
+  `<fieldset class="seg" role="radiogroup"><legend class="field-label">${legend}</legend><span class="seg-track">${opts
+    .map(([v, l, i]) => `<label class="seg-item"><input class="seg-input" type="radio" name="seg-${legend.length}" value="${v}"${v === value ? " checked" : ""}><span class="seg-text bn-seg-ic"${v === "incident" ? ' data-tone="danger"' : ""}>${i ? ic(i, "sm") : ""}${l}</span></label>`)
+    .join("")}</span></fieldset>`;
+const tags = (list, on = []) =>
+  `<div class="bn-tags" role="group">${[...list, "أخرى"].map((t) => `<button type="button" class="bn-tag" aria-pressed="${on.includes(t)}"${t === "أخرى" ? " data-other" : ""}>${on.includes(t) ? ic("check", "sm") : t === "أخرى" ? ic("plus", "sm") : ""}${t}</button>`).join("")}</div>`;
+const motivesField = (list, on) => `<div class="field"><p class="field-label">الأسباب <span class="t-small bn-meta">· اختر سببًا أو أكثر${on.length ? ` (${on.length} مختارة)` : ""}</span></p>${tags(list, on)}</div>`;
+const motives = (list) => `<div class="bn-motives">${list.map((t) => chip("neutral", t)).join("")}</div>`;
+const row = (primary, secondary = "", { person = "", icon = "", trail = "", chev = true, sel = false } = {}) =>
+  `<li class="row"${sel ? ' data-selected="true"' : ""}${person || icon ? ' data-lead="true"' : ""}><a class="row-main" href="#">${person ? av(person) : icon ? ic(icon, "lg", "row-lead") : ""}<span class="row-text"><span class="row-primary">${primary}</span>${secondary ? `<span class="row-secondary">${secondary}</span>` : ""}</span>${trail || chev ? `<span class="row-trail">${trail}${chev ? ic("chevron-right") : ""}</span>` : ""}</a></li>`;
+const pageHeader = (title, { back = false, sub = "", actions = [], home = false } = {}) =>
+  `<header class="page-header band lattice">${back ? `<a class="hdr-btn" href="#" aria-label="رجوع">${ic("arrow-left", "lg")}</a>` : ""}<div class="page-titles band-titles"><h1 class="page-title ${home ? "t-display" : "t-title"}">${title}</h1>${sub ? `<p class="page-sub t-small">${sub}</p>` : ""}</div>${actions.length ? `<div class="page-actions band-actions">${actions.map(([i, l]) => `<a class="hdr-btn header-action" href="#">${ic(i, "lg")}<span>${l}</span></a>`).join("")}</div>` : ""}</header>`;
+/* The shipped bottom sheet: a centred modal from 600 px, a bottom sheet below. No side drawers (founder, round 1). */
+const sheet = (id, title, body, { open = true } = {}) =>
+  `<dialog class="sheet" id="${id}" aria-labelledby="${id}-t"${open ? " data-open" : ""}><div class="sheet-handle" aria-hidden="true"></div><div class="sheet-head"><h2 class="sheet-title t-heading" id="${id}-t">${title}</h2><form method="dialog"><button class="sheet-close" aria-label="إغلاق">${ic("x", "lg")}</button></form></div><div class="sheet-body">${body}</div></dialog>`;
+const dialog = (id, title, body, actions) =>
+  `<dialog class="dialog" id="${id}" data-open><form class="dialog-form" method="dialog"><h2 class="dialog-title t-title">${title}</h2>${body}<div class="dialog-actions">${actions}</div></form></dialog>`;
+const textarea = (value, rows = 3) => `<textarea class="field-input" dir="auto" rows="${rows}">${value}</textarea>`;
+const counter = (n) => `<p class="t-small bn-meta"><bdi>${n} / 280</bdi></p>`;
+const tl = (k, head, meta, body = "") =>
+  `<li class="bn-tl"><span class="bn-tl-dot" data-bn="${k}">${ic(KIND[k] ? KIND[k][0] : k, "sm")}</span><div class="bn-note"><div class="bn-line">${head}</div>${body}<span class="bn-meta">${meta}</span></div></li>`;
+const ev = (text, meta, reason = "") =>
+  `<li class="history-item"><span class="history-text">${text}</span><span class="history-meta">${meta}</span>${reason ? `<span class="history-meta">السبب: ${reason}</span>` : ""}</li>`;
+
+/* ---------------- people and copy (fictional demo school, 010 seed names) ---------------- */
+const SCHOOL = "مدرسة النور النموذجية";
+const T = { name: "أمينة بوزيد", role: "معلّمة العربية" };
+const D = { name: "نبيلة حداد", role: "المديرة" };
+const G = { name: "فاطمة قادري", rel: "الأم" };
+const TXT_CONCERN = "تحدّث ياسين مع زملائه كثيرًا أثناء شرح الدرس اليوم، ونبّهته مرتين. أرجو تذكيره بالإصغاء في القسم.";
+const TXT_POSITIVE = "ساعد ياسين زميله في قراءة النص اليوم بصبر ولطف. أحسنت يا ياسين!";
+const TXT_FIXED = "تحدّث ياسين مع زميله أثناء شرح الدرس اليوم، ونبّهته مرة واحدة. أرجو تذكيره بالإصغاء في القسم.";
+
+/* ---------------- navigation: web rail (crate::nav) and native bars (033) ---------------- */
+const side = (groups) =>
+  `<nav class="side-nav" aria-label="التنقل الرئيس">${groups
+    .map(([label, items, fold]) => {
+      const ul = `${label ? `<p class="side-h">${label}</p>` : ""}<ul class="side-items">${items
+        .map(([l, i, cur, badge]) => `<li><a class="side-item" href="#"${cur ? ' aria-current="page"' : ""}>${ic(i)}<span class="side-label">${l}</span>${badge ? `<span class="badge" aria-hidden="true">${badge}</span>` : ""}</a></li>`)
+        .join("")}</ul>`;
+      return fold ? `<details><summary class="side-item">${ic("ellipsis")}<span class="side-label">المزيد</span></summary>${ul}</details>` : ul;
+    })
+    .join("")}</nav>`;
+const NAV = {
+  teacher: (cur) =>
+    side([
+      ["", [["الرئيسية", "house", cur === "home"], ["رسائل المدرسة", "inbox", cur === "inbox"]]],
+      ["اليوم والتخطيط", [["جدولي", "calendar-days", cur === "week"]]],
+      ["المجتمع المدرسي", [["مجموعاتي", "users", cur === "groups"], ["ملاحظاتي", "file-text", cur === "notes"], ["بياناتي", "user"], ["التواصل", "message-circle"], ["صندوق الاقتراحات", "inbox"]]],
+    ]),
+  director: (cur) =>
+    side([
+      ["المكتب", [["الرئيسية", "house", cur === "home"]]],
+      ["المتابعة اليومية", [["حصص اليوم", "sun"], ["البحث في الحصص", "search"]]],
+      ["التخطيط", [["الجداول الأسبوعية", "calendar-days"], ["المجموعات", "users"], ["جدول المجموعة", "calendar-days"]]],
+      ["التواصل والإدارة", [["رسائل المدرسة", "inbox"], ["التواصل", "message-circle"], ["صندوق الاقتراحات", "inbox"], ["ملاحظات السلوك", "file-text", cur === "notes", "٤"], ["التقويم والبنية", "calendar"]]],
+      ["", [["الطلاب", "graduation-cap", cur === "students"], ["المعلّمون", "user"], ["الأشخاص", "user-plus"], ["إعدادات المدرسة", "settings"]], true],
+    ]),
+};
+const BAR = {
+  teacher: [["الرئيسية", "house"], ["السجلات", "clipboard-check"], ["الرسائل", "message-circle"], ["المدرسة", "layout-grid"]],
+  director: [["الرئيسية", "house"], ["الجدول", "calendar-days"], ["الرسائل", "message-circle"], ["المدرسة", "layout-grid"]],
+  guardian: [["الرئيسية", "house"], ["الحضور", "clipboard-check"], ["الأسبوع", "calendar-days"], ["الرسائل", "message-circle"]],
+};
+const bar = (role, cur, badges = {}) =>
+  `<nav class="bottom-bar" aria-label="التنقل الرئيس">${BAR[role]
+    .map(([l, i]) => `<a class="bar-item" href="#"${l === cur ? ' aria-current="page"' : ""}><span class="bar-icon">${ic(i, "lg")}${badges[l] ? `<span class="badge" aria-hidden="true">${badges[l]}</span>` : ""}</span><span class="bar-label t-caption">${l}</span></a>`)
+    .join("")}</nav>`;
+const PERSON = { teacher: T, director: D, guardian: { name: G.name, role: "وليّة أمر" } };
+const shell = (sc) => {
+  const p = PERSON[sc.role];
+  const native = sc.dev !== "desktop";
+  return `<div class="app-shell"${sc.task ? ' data-task="true"' : ""}><aside class="app-rail" aria-label="${SCHOOL}"><header class="school-header" data-variant="full"><span class="school-mark" aria-hidden="true">${ic("book-open", "lg")}</span><button type="button" class="school-trigger"><span class="school-id"><span class="school-name">${SCHOOL}</span><span class="school-person">${p.name} · ${p.role}</span></span>${ic("chevron-down", "md", "school-chevron")}</button></header>${native ? "" : `<form class="rail-search" role="search">${ic("search", "sm")}<input type="search" placeholder="ابحث عن طالب أو عائلة أو موظف"></form>${NAV[sc.role](sc.nav)}<button type="button" class="rail-person">${av(p.name, 32)}<span class="rail-person-id"><span class="rail-person-name">${p.name}</span><span class="rail-person-role">${p.role}</span></span>${ic("chevron-down", "sm")}</button>`}</aside><div class="app-main" data-nav="true"><main id="main" class="page stack app-page">${sc.body}</main>${native ? "" : '<footer class="app-footer"><p class="t-small">بدعم من منبتنا</p></footer>'}</div>${native && !sc.task ? bar(sc.role, sc.bar, sc.badges) : ""}</div>${sc.after || ""}`;
+};
+
+/* ---------------- shared content blocks ---------------- */
+const ROSTER = [
+  ["ياسين قادري", ""], ["مريم مرابط", "present"], ["حمزة عمراني", "present"], ["لينا سليماني", "late"],
+  ["عمر طاهري", ""], ["هاجر زروقي", ""], ["أنس بلقاسم", "present"], ["إلياس حمدي", ""],
+];
+const regRow = ([name, mark], { noted = 0 } = {}) =>
+  `<div class="att-reg-row" data-student-row><span class="att-reg-name"><strong>${name}</strong><button class="bn-note-btn" type="button" aria-label="ملاحظة سلوك عن ${name}"${noted ? " data-sent" : ""}>${ic("pencil", "sm")}ملاحظة${noted ? ` <b>${noted}</b>` : ""}</button></span><div class="att-reg-controls" role="radiogroup" aria-label="${name}">${[
+    ["present", "check", "حاضر"], ["absent", "x", "غائب"], ["late", "clock", "متأخر"], ["excused", "circle-minus", "بعذر"],
+  ]
+    .map(([v, i, w]) => `<label class="att-reg-radio" data-status="${v}"><input type="radio" name="m-${name}" value="${v}"${mark === v ? " checked" : ""}>${ic(i, "sm")}<span>${w}</span></label>`)
+    .join("")}</div></div>`;
+const register = (opts = {}) => {
+  const un = ROSTER.filter((r) => !r[1]), mk = ROSTER.filter((r) => r[1]);
+  return `<div class="register stack"><header class="page-header lattice reg-band"><a class="hdr-btn" href="#" aria-label="رجوع">${ic("arrow-left", "lg")}</a><div class="page-titles"><p class="page-sub">العربية · الأحد</p><h1 class="page-title t-title">الثانية أ</h1><p class="reg-chips"><span>${ic("clock", "sm")}<bdi>09:00–09:45</bdi></span><span>${ic("school", "sm")}<bdi>غرفة 2</bdi></span><span>قيد التسجيل</span></p></div></header>
+  <div class="card att-prog"><p class="att-prog-top"><b>4</b><span>من 8 تلاميذ</span><span class="att-prog-rest">4 لم يُسجَّلوا</span></p><span class="att-cells" aria-hidden="true">${ROSTER.map((r) => `<i${r[1] ? ` data-kind="${r[1]}"` : ""}></i>`).join("")}</span></div>
+  <div class="reg-sec"><h2 class="reg-sec-title">لم يُسجَّلوا بعد <span class="count">4</span></h2><button class="btn" data-variant="tinted" type="button">${ic("circle-check")}<span class="btn-label">الباقون حاضرون</span></button></div>
+  <div class="card reg-list">${un.map((r, i) => regRow(r, { noted: opts.noted && i === 0 ? 1 : 0 })).join("")}</div>
+  <div class="reg-sec"><h2 class="reg-sec-title">تم تسجيلهم <span class="count">4</span></h2></div>
+  <div class="card reg-list">${mk.map((r) => regRow(r)).join("")}</div>
+  <div class="task-foot att-sticky-bar"><span class="reg-foot-info"><b>4</b><small>لم يُسجَّلوا</small></span><a class="btn" data-variant="primary" data-size="wide" href="#">${ic("send")}<span class="btn-label">إرسال السجل</span></a></div></div>`;
+};
+const groupPage = (sel = []) => `<div class="stack">${pageHeader("الثانية أ", { back: true, sub: "مجموعاتي · العربية · 8 تلاميذ" })}
+  <div class="bn-between"><p class="t-small bn-meta">اختر تلميذًا أو أكثر لملاحظة مشتركة</p><a class="btn" data-variant="quiet" data-size="small" href="#">إلغاء التحديد</a></div>
+  <ul class="rows card">${ROSTER.map(([n]) => `<li class="row"${sel.includes(n) ? ' data-selected="true"' : ""}><div class="row-main">${check(n, sel.includes(n))}</div></li>`).join("")}</ul>
+  <div class="task-foot att-sticky-bar"><span class="reg-foot-info"><b>${sel.length}</b><small>محدَّدون</small></span><a class="btn" data-variant="primary" data-size="wide" href="#">${ic("file-text")}<span class="btn-label">ملاحظة سلوك للمحدَّدين (${sel.length})</span></a></div></div>`;
+const MULTI = ["مريم مرابط", "حمزة عمراني", "أنس بلقاسم"];
+const PRESETS = {
+  positive: ["ساعد زميله", "شارك بفاعلية", "أتقن الحفظ", "رتّب مكانه"],
+  concern: ["الكلام أثناء الدرس", "لم يُحضر الواجب", "لم يُحضر أدواته", "تشتّت الانتباه"],
+  incident: ["شجار بسيط مع زميل", "إتلاف أدوات", "خروج دون إذن"],
+};
+const guardianCard = (k, text, tagsList, { who = "ياسين", from = T.name } = {}) =>
+  `<div class="bn-preview-card"><div class="bn-between"><b>ملاحظة عن ${who}</b>${kind(k)}</div><span class="bn-meta">من الأستاذة ${from} · العربية · الأحد</span>${tagsList.length ? motives(tagsList) : ""}<p class="bn-text">${text}</p></div>`;
+const AUD = [
+  ["direction", "الإدارة فقط", "تقرؤها المديرة، ولها أن تحيلها إلى الأسرة."],
+  ["guardians", "أولياء الأمور فقط", "تصل إلى الأسرة مباشرة، وتبقى ظاهرة للإدارة."],
+  ["both", "الإدارة وأولياء الأمور", "تصل إلى الأسرة، وتظهر في قائمة الإدارة كجديدة."],
+];
+
+const famBand = (kidNote = "") => `<header class="page-header lattice fam-band"><div class="page-titles"><h1 class="page-title t-display">صباح الخير، فاطمة</h1><p class="page-sub">وليّة أمر ياسين وهدى</p></div><nav class="kids" aria-label="الأبناء"><a class="kid" href="#" aria-current="true">${av("ياسين", 32)}<b>ياسين</b>${kidNote ? `<small>${kidNote}</small>` : ""}</a><a class="kid" href="#">${av("هدى", 32)}<b>هدى</b></a></nav></header>`;
+const famToday = `<section class="card home-card fam-today"><div class="fam-who"><span><b>ياسين قادري</b><small><bdi>الثانية أ</bdi></small></span>${chip("present", "حاضر")}</div></section>`;
+const famTiles = `<div class="bn-tiles"><span><i>${ic("phone")}</i>اتصال بالمدرسة</span><span><i>${ic("message-circle")}</i>مراسلة المدرسة</span><span><i>${ic("user")}</i>ملفات الأبناء</span></div>`;
+const noteCard = (k, over, title, text, meta, cta, extra = "") => `<div class="bn-nc" data-tone="${k === "positive" ? "praise" : "note"}"><div class="bn-line">${kind(k)}<span class="bn-meta">${over}</span>${extra}</div><b>${title}</b><p class="bn-text">${text}</p><span class="t-small bn-meta">${meta}</span><a class="btn" data-variant="${k === "positive" ? "secondary" : "primary"}" data-size="wide" href="#"><span class="btn-label">${cta}</span></a></div>`;
+const rq = (k, title, sub, chips = "", gone = false) => `<div class="bn-rq"${gone ? " data-gone" : ""}><span class="bn-rq-i" data-bn="${k}">${ic(KIND[k] ? KIND[k][0] : k)}</span><span class="bn-rq-t"><b>${title}</b><small>${sub}</small>${chips ? `<span class="bn-line">${chips}</span>` : ""}</span>${ic("chevron-right")}</div>`;
+const childPage = (correction = false) => `${pageHeader("ياسين قادري", { back: true, sub: "الثانية أ" })}
+  <div class="bn-nc bn-from038"><h3>طلبات المدرسة <span class="t-small bn-meta">(038)</span></h3><p class="bn-nc-h">السابقة</p>${rq("calendar", "لقاء بخصوص متابعة الحفظ", "الإدارة · 2 ديسمبر · اكتمل")}</div>
+  <div class="bn-nc"><h3>ملاحظات المعلّمين</h3>
+  <p class="bn-nc-h">الحالية</p>${correction
+    ? rq("concern", "الكلام أثناء الدرس · تشتّت الانتباه", "أمينة بوزيد · اليوم <bdi>14:10</bdi>", `<span class="badge">تصحيح مهم</span>${chip("late", "بانتظار تأكيدك")}`)
+    : rq("concern", "الكلام أثناء الدرس · تشتّت الانتباه", "أمينة بوزيد · اليوم <bdi>09:31</bdi>", chip("late", "بانتظار تأكيدك"))}
+  <p class="bn-nc-h">السابقة</p>${rq("positive", "ساعد زميله", "أمينة بوزيد · الثلاثاء 10 ديسمبر · أكّدتِ وأرسلتِ ردًّا")}
+  ${rq("positive", "أتقن الحفظ", "رشيد زيتوني · الإثنين 9 ديسمبر · أكّدتِ")}
+  ${rq("undo-2", "سحبت المعلّمة هذه الملاحظة", "هند راشدي · الخميس 5 ديسمبر · السبب: كُتبت عن تلميذ آخر خطأً", "", true)}
+  ${rq("positive", "شارك بفاعلية", "أمينة بوزيد · الأحد 1 ديسمبر · أكّدتِ")}</div>
+  <div class="bn-nc"><dl class="bn-dl"><dt>الحالة</dt><dd>مسجَّل</dd><dt>هذا الفصل</dt><dd>${kind("positive")} 3 · ${kind("concern")} 1</dd></dl></div>
+  <div style="margin:12px 16px 0"><a class="btn" data-variant="secondary" data-size="wide" href="#">${ic("chart-bar")}<span class="btn-label">متابعة الحفظ</span></a></div>`;
+
+/* ---------------- the screens ---------------- */
+const SCREENS = [
+/* ===== Teacher ===== */
+{ id: "t-register", sec: "teacher", dev: "android", role: "teacher", task: true,
+  cap: ["Entry 1 · one tap from the live register", "Every pupil row has a visible «ملاحظة» button next to the name: one tap opens the compose sheet with that pupil already chosen. No menu, no long-press, marks stay as they are. The web register uses the same row.", 1],
+  body: register({}) },
+{ id: "t-register-sent", sec: "teacher", dev: "iphone", role: "teacher", task: true,
+  cap: ["Back in the register after sending", "The sheet closes on the register where the teacher was; a toast confirms and the row's button shows a count for this lesson. Same row and button on iPhone, Android and web.", 1],
+  body: register({ noted: true }),
+  after: `<div class="toast-region" style="inset-block-end:186px"><div class="toast"><span class="toast-text">أُرسلت الملاحظة عن ياسين قادري</span><button class="toast-undo" type="button">عرض</button></div></div>` },
+{ id: "t-compose", sec: "teacher", dev: "iphone", role: "teacher", task: true,
+  cap: ["Compose · step 1 of 2 (sheet over the register)", "Kind as icon + word, then one or more motives (multi-select, ticked chips, count shown) and «أخرى» for anything else. Text is optional unless «أخرى» is ticked (280, same no-health hint as 029).", 2],
+  body: register({}),
+  after: sheet("compose", "ملاحظة سلوك", `<div class="stack"><p class="bn-step">الخطوة 1 من 2 · ما الذي حدث؟</p>
+    <div class="bn-who"><span class="bn-person">${av("ياسين")}ياسين قادري</span><a class="btn" data-variant="quiet" data-size="small" href="#">${ic("plus")}<span class="btn-label">تلميذ آخر</span></a></div>
+    ${seg("النوع", [["positive", "إشادة", "thumbs-up"], ["concern", "تنبيه", "circle-alert"], ["incident", "حادثة", "triangle-alert"]], "concern")}
+    ${motivesField(PRESETS.concern, ["الكلام أثناء الدرس", "تشتّت الانتباه"])}
+    ${field("بكلماتك (اختياري)", textarea(TXT_CONCERN, 4), counter(98) + help("صف ما رأيته فقط. لا تفاصيل صحية، ولا أسماء تلاميذ آخرين."))}
+    <div class="sheet-actions"><a class="btn" data-variant="primary" data-size="wide" href="#"><span class="btn-label">التالي: لمن تُرسل؟</span>${ic("arrow-right")}</a></div></div>`) },
+{ id: "t-audience", sec: "teacher", dev: "android", role: "teacher", task: true,
+  cap: ["Compose · step 2 of 2: audience + what the family will read", "Audience is explicit every time (no default to guardians). The preview is exactly the guardian's screen; the push itself stays generic (037).", 3],
+  body: register({}),
+  after: sheet("aud", "ملاحظة سلوك", `<div class="stack"><p class="bn-step">الخطوة 2 من 2 · لمن تُرسل؟</p>
+    ${radios("المرسَل إليهم", AUD, "both")}
+    <div class="bn-preview"><p class="bn-preview-over">${ic("eye", "sm")}هكذا تقرؤها أسرة ياسين (الأم والأب)</p>${guardianCard("concern", TXT_CONCERN, ["الكلام أثناء الدرس", "تشتّت الانتباه"])}</div>
+    <p class="t-small bn-meta">${ic("bell", "sm")} يصل إلى الهاتف تنبيه عام فقط: «لديك تنبيه جديد في بريد المدرسة».</p>
+    <div class="sheet-actions"><a class="btn" data-variant="primary" data-size="wide" href="#">${ic("send")}<span class="btn-label">إرسال الملاحظة</span></a><a class="btn" data-variant="secondary" href="#"><span class="btn-label">رجوع</span></a></div></div>`) },
+{ id: "t-group", sec: "teacher", dev: "android", role: "teacher", task: true,
+  cap: ["Entry 3 · group page, select several pupils", "«مجموعاتي ← الثانية أ»: tick pupils, then one action for all of them. Same on the web group page.", 4],
+  body: groupPage(MULTI) },
+{ id: "t-multi", sec: "teacher", dev: "iphone", role: "teacher", task: true,
+  cap: ["Several pupils at once → one record per child", "Each family sees only its own child's name; the preview switches child by child. Ticking «أخرى» makes the text required and focuses it; the family sees the text, not the word «أخرى». Motives take each pupil's gender (شارك/شاركت).", 21],
+  body: groupPage(MULTI),
+  after: sheet("multi", "إشادة لثلاثة تلاميذ", `<div class="stack"><div class="bn-who">${["مريم مرابط", "حمزة عمراني", "أنس بلقاسم"].map((n) => `<span class="bn-person">${av(n)}${n}</span>`).join("")}</div>
+    ${seg("النوع", [["positive", "إشادة", "thumbs-up"], ["concern", "تنبيه", "circle-alert"], ["incident", "حادثة", "triangle-alert"]], "positive")}
+    ${motivesField(PRESETS.positive, ["شارك بفاعلية", "أخرى"])}
+    <div class="bn-required">${field("صف «أخرى» (مطلوب)", textarea("مشاركة متميّزة في مسابقة القراءة اليوم، ومثال في الالتزام.", 2), counter(58) + help("مع «أخرى» يصبح النص مطلوبًا."))}</div>
+    <div class="banner" data-kind="info">${ic("info", "md", "banner-icon")}<div class="banner-text t-small"><p>ستُرسل 3 ملاحظات منفصلة. كل أسرة ترى اسم طفلها فقط.</p></div></div>
+    <nav class="tabs" aria-label="معاينة"><a class="tab" href="#" aria-current="page" data-selected="true"><span>مريم</span></a><a class="tab" href="#"><span>حمزة</span></a><a class="tab" href="#"><span>أنس</span></a></nav>
+    <div class="bn-preview"><p class="bn-preview-over">${ic("eye", "sm")}هكذا تقرؤها أسرة مريم</p>${guardianCard("positive", "مشاركة متميّزة في مسابقة القراءة اليوم، ومثال في الالتزام.", ["شاركت بفاعلية"], { who: "مريم" })}</div></div>`) },
+{ id: "t-web-student", sec: "teacher", dev: "desktop", role: "teacher", nav: "groups",
+  cap: ["Teacher on the web · student page, new «السلوك» tab", "«ملاحظة سلوك» opens the same compose as a centred modal (a bottom sheet on a narrow window); no side drawer. The teacher sees the notes she wrote, plus (proposed) positive notes from colleagues teaching the same pupil.", 7],
+  body: `${pageHeader("ياسين قادري", { back: true, sub: "الثانية أ · العربية", actions: [["file-text", "ملاحظة سلوك"]] })}
+    <nav class="tabs" aria-label="أقسام الملف"><a class="tab" href="#"><span>نبذة</span></a><a class="tab" href="#"><span>المجموعات</span></a><a class="tab" href="#" aria-current="page" data-selected="true"><span>السلوك</span></a><a class="tab" href="#"><span>السجل</span></a></nav>
+    <div class="bn-two"><section class="of-panel of-pad stack"><div class="bn-between"><h2 class="t-heading">ملاحظاتي عن ياسين</h2><div class="bn-counts">${chip("neutral", "هذا الفصل: 3")}</div></div>
+      <ol class="bn-timeline">${tl("concern", `${kind("concern")}<b>الكلام أثناء الدرس</b>`, "اليوم 09:31 · إلى الإدارة وأولياء الأمور · أكّدت الأم الاطّلاع", `<p class="bn-text">${TXT_CONCERN}</p>`)}
+      ${tl("positive", `${kind("positive")}<b>ساعد زميله</b>`, "الثلاثاء 10 ديسمبر · إلى أولياء الأمور · ردّت الأم", `<p class="bn-text">${TXT_POSITIVE}</p>`)}
+      ${tl("concern", `${kind("concern")}<b>لم يُحضر الواجب</b> ${chip("neutral", "سُحبت", "undo-2")}`, "الأحد 1 ديسمبر · إلى الإدارة فقط · سحبتِها: «أحضر الواجب في الحصة التالية»", "")}</ol></section>
+      <aside class="bn-side"><section class="of-panel of-pad stack"><h2 class="t-heading">من زملائك ${Q(7)}</h2><ul class="rows">${row(`${kind("positive")} أتقن الحفظ`, "رشيد زيتوني · حلقة القرآن · الإثنين", { chev: false })}</ul><p class="t-small bn-meta">لا تظهر هنا تنبيهات زملائك ولا الحوادث؛ تبقى للإدارة.</p></section>
+</aside></div>`,
+  after: sheet("webc", "ملاحظة سلوك · ياسين قادري", `<div class="stack">${seg("النوع", [["positive", "إشادة", "thumbs-up"], ["concern", "تنبيه", "circle-alert"], ["incident", "حادثة", "triangle-alert"]], "concern")}
+    ${motivesField(PRESETS.concern, ["الكلام أثناء الدرس", "تشتّت الانتباه"])}
+    ${field("بكلماتك (اختياري)", textarea(TXT_CONCERN, 3), counter(98))}
+    ${radios("المرسَل إليهم", AUD, "both")}
+    <div class="bn-preview"><p class="bn-preview-over">${ic("eye", "sm")}هكذا تقرؤها أسرة ياسين</p>${guardianCard("concern", TXT_CONCERN, ["الكلام أثناء الدرس", "تشتّت الانتباه"])}</div>
+    <div class="sheet-actions"><a class="btn" data-variant="primary" href="#">${ic("send")}<span class="btn-label">إرسال الملاحظة</span></a><a class="btn" data-variant="secondary" href="#">إلغاء</a></div></div>`) },
+{ id: "t-history", sec: "teacher", dev: "iphone", role: "teacher", bar: "المدرسة",
+  cap: ["Teacher's own notes («ملاحظاتي»)", "Every note with where it went and what happened next: read by the direction, forwarded, acknowledged, replied, corrected or withdrawn. Reached from the School hub (033) and the student page.", 5],
+  body: `${pageHeader("ملاحظاتي", { sub: "هذا الأسبوع: 5 ملاحظات" })}
+    ${seg("عرض", [["all", "الكل"], ["reply", "ردود (2)"], ["out", "أرسلتُها"]], "all")}
+    <div class="section-head"><h2 class="section-head-text t-caption">اليوم</h2></div>
+    <ul class="rows card">${row(`ياسين قادري ${kind("concern")}`, "إلى الإدارة والأسرة · اطّلعت المديرة · أكّدت الأم", { person: "ياسين", trail: '<span class="row-value">09:31</span>' })}
+    ${row(`مريم مرابط ${kind("positive")}`, "إلى الأسرة · لم تُفتح بعد", { person: "مريم", trail: '<span class="row-value">09:40</span>' })}</ul>
+    <div class="section-head"><h2 class="section-head-text t-caption">هذا الأسبوع</h2></div>
+    <ul class="rows card">${row(`عمر طاهري ${kind("incident")}`, `<span class="bn-unread"></span> ردّت المديرة: «سأتصل بوالده اليوم»`, { person: "عمر", trail: '<span class="row-value">الإثنين</span>' })}
+    ${row(`هاجر زروقي ${kind("positive")}`, "إلى الأسرة · ردّت الأم بردّ خاص", { person: "هاجر", trail: '<span class="row-value">الإثنين</span>' })}
+    ${row(`إلياس حمدي ${kind("concern")}`, "صحّحتِها · إلى الإدارة فقط", { person: "إلياس", trail: '<span class="row-value">الأحد</span>' })}</ul>` },
+
+/* ===== Direction ===== */
+{ id: "d-feed", sec: "direction", dev: "desktop", role: "director", nav: "notes",
+  cap: ["Direction feed · web office", "New «ملاحظات السلوك» entry under التواصل والإدارة, badge = unread. Same filter-bar + table pattern as the 030 suggestion box. Incidents float up; nothing auto-forwards.", 5],
+  body: `<div class="of-page">${pageHeader("ملاحظات السلوك", { sub: "ما كتبه المعلّمون عن التلاميذ هذا الأسبوع", actions: [["download", "تصدير"]] })}
+    <dl class="stats"><div class="card stat"><dt class="stat-label">جديدة</dt><dd class="stat-value">4</dd></div><div class="card stat"><dt class="stat-label">حوادث هذا الأسبوع</dt><dd class="stat-value">1</dd></div><div class="card stat"><dt class="stat-label">بانتظار متابعة</dt><dd class="stat-value">2</dd></div><div class="card stat"><dt class="stat-label">إشادات</dt><dd class="stat-value">9</dd></div></dl>
+    <div class="bn-between"><nav class="filter-bar" aria-label="تصفية"><a class="btn" data-variant="secondary" href="#" aria-current="true">غير مقروءة (4)</a><a class="btn" data-variant="quiet" href="#">الكل</a><a class="btn" data-variant="quiet" href="#">حوادث</a><a class="btn" data-variant="quiet" href="#">تنبيهات</a><a class="btn" data-variant="quiet" href="#">إشادات</a><a class="btn" data-variant="quiet" href="#">بانتظار متابعة</a></nav>
+    <div class="bn-line"><span class="bn-sel">${ic("users", "sm")}كل المجموعات ${ic("chevron-down", "sm")}</span><span class="bn-sel">${ic("user", "sm")}كل المعلّمين ${ic("chevron-down", "sm")}</span></div></div>
+    <div class="table-responsive-wrap"><table class="table table-responsive"><thead><tr><th>التلميذ</th><th>النوع</th><th>الملاحظة</th><th>من</th><th>إلى</th><th>الحالة</th><th>الوقت</th></tr></thead><tbody>
+    ${[
+      ["عمر طاهري", "الثالثة أ", "incident", [["شجار بسيط مع زميل"], "في الساحة، وفصلتُ بينهما فورًا."], "سعيد قدّور", "الإدارة فقط", chip("late", "جديدة"), "10:05", true],
+      ["ياسين قادري", "الثانية أ", "concern", [["الكلام أثناء الدرس", "تشتّت الانتباه"], "تحدّث مع زملائه كثيرًا أثناء الشرح…"], "أمينة بوزيد", "الإدارة والأسرة", chip("late", "جديدة"), "09:31", true],
+      ["سلمى بن علي", "الأولى ب", "concern", [["لم تُحضر الواجب", "لم تُحضر أدواتها"], "للمرة الثالثة هذا الأسبوع"], "خالد بن صالح", "الإدارة فقط", chip("late", "جديدة"), "08:50", true],
+      ["مريم مرابط", "الثانية أ", "positive", [["شاركت بفاعلية", "أخرى"], "مشاركة متميّزة في مسابقة القراءة"], "أمينة بوزيد", "الأسرة", chip("neutral", "للاطّلاع"), "09:40", true],
+      ["أيمن عثماني", "الثانية ب", "concern", [["تشتّت الانتباه"], "يحتاج مقعدًا قرب السبورة"], "هند راشدي", "الإدارة فقط", chip("neutral", "بانتظار متابعة", "clock"), "الإثنين", false],
+      ["هاجر زروقي", "الثانية أ", "positive", [["ساعدت زميلتها", "رتّبت مكانها"], "بادرت بمساعدة زميلتها في القراءة"], "أمينة بوزيد", "الأسرة", chip("present", "أكّدت الأسرة"), "الإثنين", false],
+    ].map(([n, g, k, t, by, to, st, when, un]) => `<tr${un ? ' class="bn-hl"' : ""}><td><a class="cell-link link" href="#"><b>${un ? '<span class="bn-unread"></span> ' : ""}${n}</b></a><span class="cell-sub">${g}</span></td><td>${kind(k)}</td><td>${motives(t[0])}<span class="cell-sub">${t[1]}</span></td><td>${by}</td><td>${to}</td><td>${st}</td><td><bdi>${when}</bdi></td></tr>`).join("")}
+    </tbody></table></div></div>` },
+{ id: "d-detail", sec: "direction", dev: "desktop", role: "director", nav: "notes",
+  cap: ["Note detail · the direction's actions", "Acknowledge (the teacher sees it), reply to the teacher, forward to guardians when it was direction-only, plan a follow-up, call a guardian through the existing 002 call sheet. Every action is a dated event below.", 6],
+  body: `<div class="of-page">${pageHeader("حادثة · عمر طاهري", { back: true, sub: "الثالثة أ · العلوم · اليوم 10:05" })}
+    <div class="bn-two"><div class="bn-stack"><article class="of-panel of-pad stack"><div class="bn-between"><div class="bn-line">${av("سعيد قدّور", 32)}<b>سعيد قدّور</b><span class="bn-meta">معلّم العلوم · إلى الإدارة فقط</span></div>${kind("incident")}</div>
+      <div class="bn-line">${chip("neutral", "شجار بسيط مع زميل")}</div><p class="of-message bn-text" dir="auto">تدافع عمر مع زميل في الساحة أثناء الاستراحة، وفصلتُ بينهما فورًا. لم يُصب أحد. تحدّثت معهما وتصالحا.</p></article>
+      <section class="of-panel of-pad stack"><h2 class="t-heading">الإجراءات</h2><div class="bn-actions">${btn("أؤكّد الاطّلاع", "primary", "check")}${btn("ردّ على المعلّم", "secondary", "reply")}${btn("إحالة إلى أولياء الأمور", "secondary", "send")}${btn("الاتصال بوليّ الأمر", "secondary", "phone")}${btn("متابعة لاحقًا", "quiet", "clock")}</div>
+      <div class="field"><label class="field-label">ردّ على سعيد قدّور (يراه المعلّم وحده)</label><div class="field-wrap">${textarea("شكرًا. سأتصل بوالد عمر اليوم وأطلعك.", 2)}</div></div><div>${btn("إرسال الردّ", "secondary", "send")}</div></section></div>
+      <aside class="bn-side"><section class="of-panel of-pad stack"><h2 class="t-heading">ما جرى على هذه الملاحظة</h2><ol class="history-list">${ev("كتبها سعيد قدّور · إلى الإدارة فقط", "اليوم 10:05")}${ev("فتحتِها", "اليوم 10:12 · نبيلة حداد")}</ol></section>
+      <section class="of-panel of-pad stack"><div class="bn-between"><h2 class="t-heading">عمر هذا الفصل</h2><a class="link" href="#">الملف</a></div><div class="bn-counts">${kind("positive")}<b>2</b>${kind("concern")}<b>1</b>${kind("incident")}<b>1</b></div><p class="t-small bn-meta">أولياء الأمور: الأب — مراد طاهري (أولوية 1) · الأم — سمية طاهري</p></section></aside></div></div>` },
+{ id: "d-forward", sec: "direction", dev: "desktop", role: "director", nav: "notes",
+  cap: ["Forward a direction-only note to guardians", "Forwarding sends the teacher's words unchanged plus an optional word from the direction; it is a new record (who, when). The director picks which linked guardians receive it. A centred modal on the desktop web, never a side drawer.", 8],
+  body: `<div class="of-page">${pageHeader("تنبيه · سلمى بن علي", { back: true, sub: "الأولى ب · العربية · اليوم 08:50" })}<article class="of-panel of-pad stack"><div class="bn-between"><b>خالد بن صالح · إلى الإدارة فقط</b>${kind("concern")}</div><p class="of-message">لم تُحضر سلمى الواجب للمرة الثالثة هذا الأسبوع.</p></article></div>`,
+  after: sheet("fwd", "إحالة إلى أولياء الأمور", `<div class="stack"><p class="t-small bn-meta">تصل كلمات المعلّم كما هي. يمكنك إضافة كلمة من الإدارة.</p>
+    <fieldset class="stack" style="border:0;padding:0"><legend class="field-label">من يستلمها؟ ${Q(9)}</legend>${check("الأم — ليلى بن علي", true, "مرتبطة · تستلم الإعلانات")}${check("الأب — أمين بن علي", true, "مرتبط · تستلم الإعلانات")}</fieldset>
+    ${field("كلمة من الإدارة (اختياري)", textarea("نرجو متابعة سلمى في واجباتها هذا الأسبوع، وشكرًا لتعاونكم.", 2))}
+    ${check("أطلب تأكيد الاطّلاع", true)}
+    <div class="bn-preview"><p class="bn-preview-over">${ic("eye", "sm")}هكذا تقرؤها الأسرة</p>${guardianCard("concern", "لم تُحضر سلمى الواجب للمرة الثالثة هذا الأسبوع.", ["لم تُحضر الواجب"], { who: "سلمى", from: "خالد بن صالح" })}<div class="bn-quiet-box"><b>من الإدارة · نبيلة حداد</b><br>نرجو متابعة سلمى في واجباتها هذا الأسبوع، وشكرًا لتعاونكم.</div></div>
+    <div class="sheet-actions"><a class="btn" data-variant="primary" href="#">${ic("send")}<span class="btn-label">إحالة</span></a><a class="btn" data-variant="secondary" href="#">إلغاء</a></div></div>`) },
+{ id: "d-forward-phone", sec: "direction", dev: "android", role: "director", bar: "الرئيسية",
+  cap: ["Same forward as a bottom sheet (phone and narrow web)", "Forwarding sends the teacher's words unchanged plus an optional word from the direction; it is a new record (who, when). The same `.sheet` turns into a bottom sheet below 600 px, in the app and on a narrow browser.", 8],
+  body: `<div class="of-page">${pageHeader("تنبيه · سلمى بن علي", { back: true, sub: "الأولى ب · العربية · اليوم 08:50" })}<article class="of-panel of-pad stack"><div class="bn-between"><b>خالد بن صالح · إلى الإدارة فقط</b>${kind("concern")}</div><p class="of-message">لم تُحضر سلمى الواجب للمرة الثالثة هذا الأسبوع.</p></article></div>`,
+  after: sheet("fwd", "إحالة إلى أولياء الأمور", `<div class="stack"><p class="t-small bn-meta">تصل كلمات المعلّم كما هي. يمكنك إضافة كلمة من الإدارة.</p>
+    <fieldset class="stack" style="border:0;padding:0"><legend class="field-label">من يستلمها؟ ${Q(9)}</legend>${check("الأم — ليلى بن علي", true, "مرتبطة · تستلم الإعلانات")}${check("الأب — أمين بن علي", true, "مرتبط · تستلم الإعلانات")}</fieldset>
+    ${field("كلمة من الإدارة (اختياري)", textarea("نرجو متابعة سلمى في واجباتها هذا الأسبوع، وشكرًا لتعاونكم.", 2))}
+    ${check("أطلب تأكيد الاطّلاع", true)}
+    <div class="bn-preview"><p class="bn-preview-over">${ic("eye", "sm")}هكذا تقرؤها الأسرة</p>${guardianCard("concern", "لم تُحضر سلمى الواجب للمرة الثالثة هذا الأسبوع.", ["لم تُحضر الواجب"], { who: "سلمى", from: "خالد بن صالح" })}<div class="bn-quiet-box"><b>من الإدارة · نبيلة حداد</b><br>نرجو متابعة سلمى في واجباتها هذا الأسبوع، وشكرًا لتعاونكم.</div></div>
+    <div class="sheet-actions"><a class="btn" data-variant="primary" href="#">${ic("send")}<span class="btn-label">إحالة</span></a><a class="btn" data-variant="secondary" href="#">إلغاء</a></div></div>`) },
+{ id: "d-phone-feed", sec: "direction", dev: "android", role: "director", bar: "الرئيسية",
+  cap: ["Director on the phone · home decision row → feed", "A decision row on the director's home (like missing registers), and the same list stacked for the phone. Also listed in the School hub (033).", 5],
+  body: `${pageHeader("صباح الخير، نبيلة", { home: true, sub: "الأحد 15 ديسمبر" })}
+    <a class="of-short card" href="#" style="display:flex;align-items:center;gap:12px;padding:14px 16px"><span class="of-tile">${ic("file-text")}</span><span class="of-short-text"><b>4 ملاحظات سلوك جديدة</b><br><span class="bn-meta">منها حادثة واحدة</span></span>${ic("chevron-right")}</a>
+    <div class="section-head"><h2 class="section-head-text t-caption">ملاحظات السلوك · غير مقروءة</h2><a class="section-head-action t-small" href="#">الكل</a></div>
+    <ul class="rows card">${row(`عمر طاهري ${kind("incident")}`, "سعيد قدّور · إلى الإدارة فقط · 10:05", { person: "عمر" })}${row(`ياسين قادري ${kind("concern")}`, "أمينة بوزيد · الإدارة والأسرة · 09:31", { person: "ياسين" })}${row(`سلمى بن علي ${kind("concern")}`, "خالد بن صالح · إلى الإدارة فقط · 08:50", { person: "سلمى" })}${row(`مريم مرابط ${kind("positive")}`, "أمينة بوزيد · إلى الأسرة · 09:40", { person: "مريم" })}</ul>`,
+  },
+{ id: "d-phone-call", sec: "direction", dev: "iphone", role: "director", bar: "الرئيسية",
+  cap: ["Phone detail → call the guardian", "The existing call sheet (002 FR-011): relationship and name before dialling, then the contact outcome (004 FR-024) is saved on the note's history.", 6],
+  body: `${pageHeader("حادثة · عمر طاهري", { back: true, sub: "سعيد قدّور · اليوم 10:05" })}<article class="card stack" style="padding:16px 20px">${kind("incident")}<p class="bn-text">تدافع عمر مع زميل في الساحة أثناء الاستراحة، وفصلتُ بينهما فورًا. لم يُصب أحد.</p></article><div class="bn-actions">${btn("أؤكّد الاطّلاع", "primary", "check")}${btn("الاتصال بوليّ الأمر", "secondary", "phone")}</div>`,
+  after: sheet("call", "الاتصال بوليّ الأمر", `<div class="call-sheet"><p class="call-sheet-who">الأب — مراد طاهري</p><p class="call-sheet-number"><bdi dir="ltr">+213 555 00 01 12</bdi></p><p><span class="verified-chip" data-verified="true">${ic("check", "sm")}رقم موثَّق</span></p><a class="call-sheet-dial" href="#">${ic("phone")}<span>اتصال</span></a>
+    <div class="field" style="margin-top:12px"><p class="field-label">نتيجة الاتصال</p>${seg("نتيجة الاتصال", [["r", "تم الرد"], ["n", "لا رد"], ["m", "تُركت رسالة"]], "r")}</div>${field("ملاحظة قصيرة (اختياري)", textarea("تحدّثت مع الأب، سيتحدّث مع عمر الليلة.", 2), help("لا تكتب تفاصيل صحية."))}<a class="btn" data-variant="primary" data-size="wide" href="#">حفظ النتيجة</a></div>`) },
+{ id: "d-student", sec: "direction", dev: "desktop", role: "director", nav: "students",
+  cap: ["Student record · «السلوك» timeline (office view)", "All notes from every teacher, newest first, with what the direction did. Withdrawn and corrected notes stay, labelled. Term counts give the pattern at a glance; link to the 029 term report.", 10],
+  body: `${pageHeader("عمر طاهري", { back: true, sub: "الثالثة أ · الرقم المدرسي 2024-0137", actions: [["phone", "اتصال"], ["file-text", "ملاحظة"]] })}
+    <nav class="tabs" aria-label="أقسام الملف"><a class="tab" href="#"><span>نبذة</span></a><a class="tab" href="#"><span>الأسرة</span></a><a class="tab" href="#"><span>المجموعات</span></a><a class="tab" href="#" aria-current="page" data-selected="true"><span>السلوك</span><span class="badge">1</span></a><a class="tab" href="#"><span>السجل</span></a></nav>
+    <div class="bn-two"><section class="of-panel of-pad stack"><div class="bn-between"><h2 class="t-heading">كل الملاحظات · الفصل الأول</h2><nav class="filter-bar"><a class="btn" data-variant="secondary" href="#">الكل</a><a class="btn" data-variant="quiet" href="#">ما وصل الأسرة</a></nav></div>
+      <ol class="bn-timeline">${tl("incident", `${kind("incident")}<b>شجار بسيط مع زميل</b>`, "اليوم 10:05 · سعيد قدّور · إلى الإدارة فقط", `<p class="bn-text">تدافع عمر مع زميل في الساحة، وفصلتُ بينهما فورًا. لم يُصب أحد.</p><div class="bn-quiet-box">${ic("phone", "sm")} اتصلت نبيلة حداد بالأب 10:40 · تم الرد · «سيتحدّث مع عمر الليلة»</div>`)}
+      ${tl("positive", `${kind("positive")}<b>أتقن الحفظ</b>`, "الإثنين 9 ديسمبر · رشيد زيتوني · إلى الأسرة · أكّدت الأم", "")}
+      ${tl("concern", `${kind("concern")}<b>لم يُحضر أدواته</b> ${chip("neutral", "صُحّحت", "pencil")}`, "الخميس 5 ديسمبر · هند راشدي · الإدارة فقط · صحّحتها: «كان القلم مع أخيه»", `<p class="bn-text bn-struck">لم يُحضر عمر أدواته للمرة الثانية.</p><p class="bn-text">نسي عمر كرّاسه، وأحضره في الحصة التالية.</p>`)}
+      ${tl("positive", `${kind("positive")}<b>رتّب مكانه</b>`, "الأحد 1 ديسمبر · سعيد قدّور · إلى الأسرة", "")}</ol></section>
+      <aside class="bn-side"><section class="of-panel of-pad stack"><h2 class="t-heading">هذا الفصل</h2><div class="bn-counts">${kind("positive")}<b>2</b>${kind("concern")}<b>1</b>${kind("incident")}<b>1</b></div><p class="t-small bn-meta">يظهر ملخّص الإشادات في تقرير الفصل (029)؟ ${Q(11)}</p></section>
+      <section class="of-panel of-pad stack"><h2 class="t-heading">من يرى هذه الصفحة</h2><p class="t-small">الإدارة: كل الملاحظات. المعلّمون: ما كتبوه فقط. الأسرة: ما وصلها فقط.</p></section></aside></div>` },
+
+/* ===== Guardian ===== */
+{ id: "g-lock", sec: "guardian", dev: "iphone", role: "guardian", raw: true,
+  cap: ["Push on the lock screen (iPhone)", "Generic by rule (037 FR-005): school name + the standard prompt, no child name, no kind, no text, even for praise. Tapping opens the note detail directly, never الرسائل.", 12],
+  body: `<div class="lock"><p class="lock-date">الأحد 15 ديسمبر</p><p class="lock-time">9:41</p><div class="push"><span class="push-ic">${ic("book-open")}</span><div><p class="push-head"><span>${SCHOOL}</span><small>الآن</small></p><p>لديك تنبيه جديد في بريد المدرسة.</p></div></div></div>` },
+{ id: "g-shade", sec: "guardian", dev: "android", role: "guardian", raw: true,
+  cap: ["Push in the Android shade", "Same generic text; tapping opens the note detail itself (opaque link), not الرسائل. The app records «opened», not acknowledged (005 FR-012).", 12],
+  body: `<div class="shade"><div class="shade-tiles"><i></i><i></i><i></i><i></i></div><div class="shade-card"><p class="shade-app"><span>${ic("book-open")}</span><span>منبتنا · ${SCHOOL} · الآن</span></p><b>${SCHOOL}</b><p>لديك تنبيه جديد في بريد المدرسة.</p><p class="shade-btns"><span>فتح</span></p></div><div class="shade-card"><p class="shade-app"><span>${ic("book-open")}</span><span>منبتنا · أمس</span></p><b>${SCHOOL}</b><p>لديك تنبيه جديد في بريد المدرسة.</p></div></div>` },
+{ id: "g-home", sec: "guardian", dev: "android", role: "guardian", bar: "الرئيسية",
+  cap: ["Home · a new note is an action card until acknowledged", "Same card pattern and place as 038's open requests: above the child's day, until «أؤكّد الاطّلاع». Praise uses a calmer tint and a secondary button. Notes never appear in الرسائل (founder, aligned with 038 option A).", 13],
+  body: `${famBand("ملاحظة جديدة")}
+    ${noteCard("concern", "ملاحظة من المعلّمة · بانتظار تأكيدك", "الكلام أثناء الدرس · تشتّت الانتباه", "تحدّث ياسين مع زملائه كثيرًا أثناء شرح الدرس اليوم…", "أمينة بوزيد · العربية · <bdi>09:31</bdi>", "قراءة الملاحظة")}
+    ${noteCard("positive", "إشادة من المعلّم · جديدة", "رتّب مكانه", "رتّب ياسين مكانه وساعد في ترتيب القسم بعد النشاط.", "رشيد زيتوني · حلقة القرآن · أمس", "قراءة الإشادة")}
+    ${famToday}${famTiles}` },
+{ id: "g-detail", sec: "guardian", dev: "iphone", role: "guardian", bar: "الرئيسية",
+  cap: ["Note detail · opened from the push, the Home card or the child's list", "The 005 notice block: «أؤكّد الاطّلاع» and «ردّ خاص». Acknowledging removes the Home card. The reply goes to the teacher and the direction can read it (005 warning shown).", 14],
+  body: `${pageHeader("ملاحظة عن ياسين", { back: true })}<article class="notice"><header class="notice-head"><p class="notice-sender t-small">الأستاذة أمينة بوزيد · العربية · <time>اليوم 09:31</time></p><div class="bn-line">${kind("concern")}</div>${motives(["الكلام أثناء الدرس", "تشتّت الانتباه"])}</header>
+    <div class="notice-text t-body"><p dir="auto">${TXT_CONCERN}</p></div>
+    <div class="ack"><form class="ack-form"><a class="btn" data-variant="primary" href="#">أؤكّد الاطّلاع</a><a class="btn" data-variant="secondary" href="#">ردّ خاص</a></form></div></article>
+    <p class="t-small bn-meta">ترى المعلّمة والإدارة تأكيدك. لا يرى هذه الملاحظة أحد من الأسر الأخرى.</p>` },
+{ id: "g-reply", sec: "guardian", dev: "android", role: "guardian", bar: "الرئيسية",
+  cap: ["After acknowledging · the reply thread lives on the note", "The 005 private thread with the teacher opens under the note, not in الرسائل. Only participants see it; a director can open it only with a recorded reason (005 FR-014).", 14],
+  body: `${pageHeader("ملاحظة عن ياسين", { back: true })}<article class="notice"><div class="bn-line">${kind("concern")}<span class="bn-meta">أمينة بوزيد · اليوم 09:31</span></div><div class="notice-text t-body"><p>${TXT_CONCERN}</p></div><div class="ack"><p class="ack-done t-body">${ic("check", "lg", "ack-check")}<span>تم تأكيد الاطّلاع · 12:05</span></p></div></article>
+    <h2 class="t-heading">ردّ خاص</h2><p class="t-small">لا يظهر ردّك لباقي المستلمين. يمكن للإدارة مراجعته عند الحاجة.</p>
+    <ol class="thread" aria-label="ردّ خاص"><li class="msg" data-own="true"><p class="msg-head t-caption"><span class="msg-author">فاطمة قادري · الأم</span> <time class="msg-time">12:07</time></p><p class="msg-text t-body">شكرًا على التنبيه، تحدّثنا معه وسيلتزم إن شاء الله.</p></li><li class="msg"><p class="msg-head t-caption"><span class="msg-author">أمينة بوزيد · المعلّمة</span> <time class="msg-time">13:20</time></p><p class="msg-text t-body">جزاكم الله خيرًا. لاحظت تحسّنه في الحصة الثانية.</p></li></ol>
+    <form class="composer"><textarea class="composer-input" rows="2" dir="auto" aria-label="ردّ خاص"></textarea><button type="button" class="send-btn" aria-label="إرسال">${ic("send", "lg")}</button></form>` },
+{ id: "g-child", sec: "guardian", dev: "iphone", role: "guardian", bar: "الرئيسية",
+  cap: ["Child's page · «ملاحظات المعلّمين» beside 038's «طلبات المدرسة»", "Reached from «ملفات الأبناء». Current notes (awaiting acknowledgement) first, then past ones, newest first. Only notes sent or forwarded to the family; a withdrawn note stays as one quiet line. The faded card is 038's list, drawn for placement.", 13],
+  body: childPage() },
+
+/* ===== Corrections ===== */
+{ id: "c-correct", sec: "corrections", dev: "iphone", role: "teacher", task: true,
+  cap: ["Teacher corrects a sent note", "Never edited in place: the new wording is a new version with a required reason. The original stays readable to whoever received it, marked as corrected.", 15],
+  body: `${pageHeader("ملاحظة عن ياسين", { back: true, sub: "أُرسلت اليوم 09:31" })}<article class="card stack" style="padding:16px 20px">${kind("concern")}<p class="bn-text">${TXT_CONCERN}</p></article><div class="bn-actions">${btn("تصحيح", "secondary", "pencil")}${btn("سحب الملاحظة", "danger", "undo-2")}</div>`,
+  after: sheet("fix", "تصحيح الملاحظة", `<div class="stack"><div class="bn-quiet-box"><b>النص المرسَل</b><br>${TXT_CONCERN}</div>
+    ${field("النص الصحيح", textarea(TXT_FIXED, 3), counter(94))}
+    ${field("سبب التصحيح (مطلوب)", `<input class="field-input" dir="auto" value="كان التنبيه مرة واحدة لا مرتين">`)}
+    <div class="banner" data-kind="warning">${ic("triangle-alert", "md", "banner-icon")}<div class="banner-text t-small"><p>أكّدت الأم الاطّلاع. ستصلها النسخة الجديدة بعلامة «تصحيح مهم»، وتبقى الأولى في السجل.</p></div></div>
+    <div class="sheet-actions"><a class="btn" data-variant="primary" data-size="wide" href="#">إرسال التصحيح</a></div></div>`) },
+{ id: "c-withdraw", sec: "corrections", dev: "android", role: "teacher", task: true,
+  cap: ["Teacher withdraws a note", "Withdraw = a new «withdrawn» record with reason. The note leaves the family's Home card; if they had opened it, the child's list keeps «سحبت المعلّمة هذه الملاحظة». It stays in the office history.", 16],
+  body: `${pageHeader("ملاحظة عن إلياس", { back: true, sub: "أُرسلت الأحد · إلى الإدارة فقط" })}<article class="card stack" style="padding:16px 20px">${kind("concern")}<p class="bn-text">لم يُحضر إلياس الواجب.</p></article>`,
+  after: dialog("wd", "سحب الملاحظة؟", `<p class="t-body">تبقى في سجلّ الإدارة بعلامة «سُحبت» مع السبب. إن كانت الأسرة قد فتحتها، ترى في صفحة الطفل «سحبت المعلّمة هذه الملاحظة».</p>${field("السبب (مطلوب)", `<input class="field-input" dir="auto" value="أحضر الواجب في الحصة التالية">`)}`, `<button class="btn" data-variant="secondary" type="button">إلغاء</button><button class="btn" data-variant="danger" type="button" style="background:var(--mb-absent);color:var(--mb-on-status)">سحب</button>`) },
+{ id: "c-guardian-home", sec: "corrections", dev: "android", role: "guardian", bar: "الرئيسية",
+  cap: ["Where a correction surfaces for the family", "The Home card comes back with «تصحيح مهم» and asks to acknowledge the new version; the child's list shows the same badge on that note, and a withdrawn note as «سحبت المعلّمة هذه الملاحظة». Nothing goes to الرسائل.", 15],
+  body: `${famBand("تصحيح مهم")}
+    ${noteCard("concern", "ملاحظة من المعلّمة", "الكلام أثناء الدرس · تشتّت الانتباه", "تحدّث ياسين مع زميله أثناء شرح الدرس اليوم، ونبّهته مرة واحدة…", "أمينة بوزيد · صُحّحت اليوم <bdi>14:10</bdi> · السبب: كان التنبيه مرة واحدة لا مرتين", "قراءة النسخة المصحَّحة", '<span class="badge">تصحيح مهم</span>')}
+    ${famToday}${famTiles}` },
+{ id: "c-guardian-list", sec: "corrections", dev: "iphone", role: "guardian", bar: "الرئيسية",
+  cap: ["Child's page after the correction", "The note keeps its place with «تصحيح مهم» and «بانتظار تأكيدك»; the earlier withdrawn note reads «سحبت المعلّمة هذه الملاحظة» with its reason.", 16],
+  body: childPage(true), scroll: 300 },
+{ id: "c-guardian", sec: "corrections", dev: "iphone", role: "guardian", bar: "الرئيسية",
+  cap: ["Guardian sees the correction", "The 005 «تصحيح مهم» badge, the current text, and the note's history with both versions, who changed it, when and why.", 15],
+  body: `${pageHeader("ملاحظة عن ياسين", { back: true })}<article class="notice"><header class="notice-head"><p class="notice-sender t-small">الأستاذة أمينة بوزيد · <time>اليوم 09:31</time></p><p><span class="badge">تصحيح مهم</span> · 14:10</p><div class="bn-line">${kind("concern")}</div></header><div class="notice-text t-body"><p>${TXT_FIXED}</p></div><div class="ack"><form class="ack-form"><a class="btn" data-variant="primary" href="#">أؤكّد الاطّلاع</a><a class="btn" data-variant="secondary" href="#">ردّ خاص</a></form></div></article>
+    <section class="card stack" style="padding:16px 20px"><h2 class="t-heading">سجلّ الملاحظة</h2><ol class="history-list">${ev("صحّحتها أمينة بوزيد", "اليوم 14:10", "كان التنبيه مرة واحدة لا مرتين")}${ev("أكّدتِ الاطّلاع على النسخة الأولى", "اليوم 12:05")}${ev("أرسلتها أمينة بوزيد", "اليوم 09:31")}</ol><details class="disclosure-card"><summary>النسخة الأولى</summary><div class="disclosure-body"><p class="bn-text bn-struck">${TXT_CONCERN}</p></div></details></section>` },
+{ id: "c-audit", sec: "corrections", dev: "desktop", role: "director", nav: "notes",
+  cap: ["Office · full history of one note (audit)", "Every version side by side and every event: written, opened, read by the direction, forwarded, acknowledged, replied, corrected, withdrawn, called. Nothing is deleted outside the retention process.", 17],
+  body: `<div class="of-page">${pageHeader("تنبيه · ياسين قادري", { back: true, sub: "الثانية أ · العربية · أمينة بوزيد" })}
+    <section class="of-panel of-pad stack"><div class="bn-between"><h2 class="t-heading">النسخ</h2>${chip("neutral", "صُحّحت مرة", "pencil")}</div><div class="bn-versions"><div class="bn-version" data-old><span class="bn-meta">النسخة 1 · 09:31</span><p class="bn-text">${TXT_CONCERN}</p></div><div class="bn-version"><span class="bn-meta">النسخة 2 · 14:10 · الحالية</span><p class="bn-text">${TXT_FIXED}</p><span class="bn-meta">السبب: كان التنبيه مرة واحدة لا مرتين</span></div></div></section>
+    <section class="of-panel of-pad stack"><h2 class="t-heading">ما جرى على هذه الملاحظة</h2><ol class="history-list">${ev("صحّحتها أمينة بوزيد · أُعلمت الأم بالتصحيح", "اليوم 14:10", "كان التنبيه مرة واحدة لا مرتين")}${ev("ردّت الأم بردّ خاص على المعلّمة", "اليوم 12:07 · فاطمة قادري")}${ev("أكّدت الأم الاطّلاع (النسخة 1)", "اليوم 12:05 · فاطمة قادري")}${ev("فتحت الأم الملاحظة من التنبيه", "اليوم 11:58 · فاطمة قادري")}${ev("فتح الأب الملاحظة", "اليوم 10:20 · مراد قادري")}${ev("اطّلعت عليها المديرة", "اليوم 09:50 · نبيلة حداد")}${ev("أرسلتها أمينة بوزيد · إلى الإدارة وأولياء الأمور", "اليوم 09:31")}</ol></section></div>` },
+];
+
+/* ---------------- one screen inside a frame ---------------- */
+if (S) {
+  const sc = SCREENS.find((x) => x.id === S);
+  const html = document.documentElement;
+  html.classList.add("frame", "dev-" + sc.dev);
+  document.title = sc.id;
+  const inner = sc.raw ? sc.body : shell(sc);
+  if (sc.dev === "desktop") {
+    document.body.insertAdjacentHTML("beforeend", inner);
+  } else {
+    const time = sc.dev === "iphone" ? "9:41" : "09:41";
+    document.body.insertAdjacentHTML("beforeend", `<div class="dev"><div class="dev-status"><span>${sc.raw ? "" : time}</span><span class="dev-icons"><b></b><i></i></span></div><div class="dev-screen">${inner}</div><div class="dev-home"></div></div>`);
+    if (sc.raw) $(".dev-status").style.background = "transparent", $(".dev-status").style.position = "absolute", $(".dev-status").style.insetInline = "0", $(".dev-status").style.zIndex = "2";
+  }
+  if (sc.scroll) $(".dev-screen").scrollTop = sc.scroll;
+  document.querySelectorAll("dialog[data-open]").forEach((d) => d.showModal());
+  document.querySelectorAll("a[href='#']").forEach((a) => a.addEventListener("click", (e) => e.preventDefault()));
+  return;
+}
+
+/* ---------------- the board ---------------- */
+document.documentElement.classList.add("board");
+const DEV = { iphone: [393, 852, 1], android: [412, 915, 0.93], desktop: [1440, 900, 0.6] };
+const SECS = [
+  ["teacher", "١ · المعلّم", "Teacher: phone first, from inside the live register; web on the student page"],
+  ["direction", "٢ · الإدارة", "Direction: web office feed, detail, actions; phone home and call"],
+  ["guardian", "٣ · وليّ الأمر", "Guardian: generic push, home card, acknowledge, private reply, child page"],
+  ["corrections", "٤ · التصحيح والسحب", "Corrections: new records with actor, time, reason. Nothing is rewritten"],
+];
+const shot = (sc) => {
+  const [fw, fh, k] = DEV[sc.dev];
+  const w = Math.round(fw * k), h = Math.round(fh * k) + (sc.dev === "desktop" ? 30 : 0);
+  return `<figure class="bd-shot" style="--w:${w}px;--h:${h}px;--fw:${fw}px;--fh:${fh}px;--k:${k};margin:0"><p class="bd-dev">${sc.dev} · ${fw}×${fh}${k !== 1 ? ` · shown at ${Math.round(k * 100)}%` : ""} · <a class="bd-open" href="?s=${sc.id}" target="_blank">open 1:1</a></p><div class="bd-frame" data-dev="${sc.dev}"><iframe data-s="${sc.id}" title="${sc.cap[0]}" loading="eager" width="${fw}" height="${fh}"></iframe></div><figcaption class="bd-cap bd-en">${sc.cap[2] ? Q(sc.cap[2]) : ""}<b>${sc.cap[0]}</b>${sc.cap[1]}</figcaption></figure>`;
+};
+document.body.insertAdjacentHTML("beforeend", `<div class="bd">
+  <header class="bd-head"><p class="bd-dev">Manbitna · design/mockups/040-behaviour-notes · fictional demo school (مدرسة النور النموذجية, Sidr palette)</p>
+  <h1>٠٤٠ · ملاحظات السلوك</h1>
+  <p class="bd-lede bd-en">Teachers write a short note about a pupil (praise, concern or incident) for the direction, the family, or both. Every frame below loads the product's own <code>tokens.css</code>, <code>base.css</code> and <code>components.css</code> and reuses the shipped markup (register rows, sheets, notice + acknowledgement, private thread, call sheet, history list). New pieces are marked <code>bn-*</code> in the source. Yellow <span class="bn-q">Q#</span> tags point to open product questions in NOTES.md; nothing here settles them.</p>
+  <div class="bd-keys">${kind("positive")}${kind("concern")}${kind("incident")}<span class="bd-en t-small" style="color:var(--mb-fg2)">Proposed kinds: icon + word always; colour never carries the meaning alone (Q2).</span></div></header>
+  ${SECS.map(([key, ar, en]) => `<section class="bd-sec"><h2>${ar} <small class="bd-en">${en}</small></h2><div class="bd-row">${SCREENS.filter((s) => s.sec === key).map(shot).join("")}</div></section>`).join("")}
+</div>`);
+const MAIN = "<script>\n(() => {";
+document.querySelectorAll("iframe[data-s]").forEach((f) => {
+  f.srcdoc = SOURCE.replace(MAIN, `<script>window.__S=${JSON.stringify(f.dataset.s)}<\/script>` + MAIN);
+});
+})();
+</script>
+</body>
+</html>

@@ -120,6 +120,12 @@ internal fun ComposeNoticeScreen(
     }
     BackHandler(onBack = close)
     var picking by rememberSaveable { mutableStateOf(false) }
+    // A pupils audience shows its pupils' names, which only the preview carries (the same call for the teacher and the office).
+    val pupilsDraftId = current?.takeIf { it.content.selection.mode == Selection.Mode.PUPILS }?.id
+    var pupilNames by remember(pupilsDraftId) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(pupilsDraftId) {
+        pupilNames = pupilsDraftId?.let { id -> runCatching { membership.preview(id).pupils.orEmpty().map { it.label } }.getOrNull() }.orEmpty()
+    }
     val groups = rememberOptionList(membership, "groups") { o -> o.groups.map { it.id to it.label } }
     val staff = rememberOptionList(membership, "staff") { o -> o.staff.map { it.membershipId to it.label } }
     MbBottomSheet(onDismiss = close, title = stringResource(if (picking) R.string.inbox_audience else R.string.inbox_new_notice)) {
@@ -166,6 +172,7 @@ internal fun ComposeNoticeScreen(
                     input, canEdit, invalidPin, saved, value.dirty,
                     onChange = onEdit, onPick = { picking = true },
                     onSave = { persist(false) }, onReview = { persist(true) },
+                    pupilNames = pupilNames,
                 )
             }
             if ((actions.error as? ProblemException)?.problem?.status == 409 && value.id != null) {
@@ -207,7 +214,16 @@ private fun modeLabel(mode: Selection.Mode): Int = when (mode) {
     Selection.Mode.TEACHERS_ONLY -> R.string.inbox_teachers_only
     Selection.Mode.SELECTED_STAFF -> R.string.inbox_selected_staff
     Selection.Mode.ALL_GUARDIANS -> R.string.inbox_all_guardians
+    // The phones only show a pupils audience (005 FR-029, T075); the label with its count is [audienceLabel].
+    Selection.Mode.PUPILS -> R.string.inbox_audience
 }
+
+/** The audience in words: a pupils audience says how many pupils («تلاميذ محدّدون (n)»), every other mode its name. */
+@Composable
+internal fun audienceLabel(selection: Selection): String =
+    if (selection.mode == Selection.Mode.PUPILS) {
+        stringResource(R.string.inbox_audience_pupils_readonly, selection.studentIds?.size ?: 0).let { LocalMbDigits.current.format(it) }
+    } else stringResource(modeLabel(selection.mode))
 
 /** A changed category starts empty: ticks never carry over to another category. */
 internal fun Selection.withMode(next: Selection.Mode): Selection = if (next == mode) this else Selection(next)
@@ -216,6 +232,7 @@ internal fun Selection.withMode(next: Selection.Mode): Selection = if (next == m
 internal fun Selection.isChosen(): Boolean = when (mode) {
     Selection.Mode.GROUPS -> !groupIds.isNullOrEmpty() && groupRecipients != null
     Selection.Mode.SELECTED_STAFF -> !staffMembershipIds.isNullOrEmpty()
+    Selection.Mode.PUPILS -> !studentIds.isNullOrEmpty()
     else -> true
 }
 
@@ -231,12 +248,15 @@ internal fun NoticeForm(
     onPick: () -> Unit,
     onSave: () -> Unit,
     onReview: () -> Unit,
+    /** The names of a pupils audience, from the draft's preview (005 FR-030); empty until they are read. */
+    pupilNames: List<String> = emptyList(),
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s3)) {
         val space = LocalMbSpacing.current
         val selection = input.selection
+        val pupils = selection.mode == Selection.Mode.PUPILS
         val summary = if (!selection.isChosen()) stringResource(R.string.inbox_choose_recipients) else buildString {
-            append(stringResource(modeLabel(selection.mode)))
+            append(audienceLabel(selection))
             val n = when (selection.mode) {
                 Selection.Mode.GROUPS -> selection.groupIds?.size
                 Selection.Mode.SELECTED_STAFF -> selection.staffMembershipIds?.size
@@ -245,10 +265,15 @@ internal fun NoticeForm(
             if (n != null) append(" · ").append(LocalMbDigits.current.format(n.toString()))
         }
         MbListCard {
+            // A pupils audience is read-only on the phones: no picker, and it is saved back exactly as it came (T075).
             MbListRow(
-                stringResource(R.string.inbox_audience), secondary = summary, chevron = true, showDivider = false,
-                enabled = canEdit, onClick = onPick,
+                stringResource(R.string.inbox_audience), secondary = summary, chevron = !pupils, showDivider = false,
+                enabled = canEdit || pupils, onClick = onPick.takeUnless { pupils },
             )
+        }
+        if (pupils) {
+            if (pupilNames.isNotEmpty()) InboxText(pupilNames.joinToString("، "))
+            InboxText(stringResource(R.string.inbox_audience_pupils_web_hint))
         }
         MbTextArea(input.body, { onChange(input.copy(body = it)) }, stringResource(R.string.inbox_body), maxChars = 4000, enabled = canEdit)
         val flags = input.flags
@@ -286,7 +311,7 @@ internal fun RecipientPicker(
         var query by remember { mutableStateOf("") }
         if (office) {
             MbListCard {
-                val modes = Selection.Mode.entries
+                val modes = Selection.Mode.entries.filter { it != Selection.Mode.PUPILS }
                 modes.forEachIndexed { i, mode ->
                     MbListRow(
                         stringResource(modeLabel(mode)), selected = pending.mode == mode, showDivider = i < modes.lastIndex,
@@ -354,7 +379,7 @@ internal fun NoticeReview(
     Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s3)) {
         val space = LocalMbSpacing.current
         MbListCard {
-            MbListRow(preview.schoolName, secondary = listOf(stringResource(modeLabel(audience.mode))) .plus(preview.classLabels).joinToString(" · "), showDivider = true)
+            MbListRow(preview.schoolName, secondary = listOf(audienceLabel(audience)).plus(preview.classLabels).joinToString(" · "), showDivider = true)
             MbListRow(
                 stringResource(R.string.inbox_preview_count, preview.recipientCount).let { LocalMbDigits.current.format(it) },
                 showDivider = false,

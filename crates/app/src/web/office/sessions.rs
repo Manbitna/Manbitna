@@ -57,7 +57,8 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{o}/sessions"), get(list))
         .route(&format!("{o}/sessions/week"), get(week))
-        .route(&format!("{o}/sessions/new"), get(new_form).post(create_extra))
+        // 039 exceptional session: the add page takes the type, the note, the optional reason and the live check.
+        .route(&format!("{o}/sessions/new"), get(super::extra_sessions::new_form).post(super::extra_sessions::create))
         .route(&format!("{o}/sessions/{{id}}"), get(detail))
         .route(&format!("{o}/sessions/{{id}}/change"), get(change_form))
         .route(&format!("{o}/sessions/{{id}}/changes"), axum::routing::post(draft_change))
@@ -95,6 +96,8 @@ async fn week(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
 struct SessionDetailPage {
     layout: Layout, tr: Translator, shell: Shell, title: String, no_actions: Vec<HeaderAction>,
     back_href: String, date: String, row: Row, group_href: String, teacher_href: String, room_href: String,
+    /// 039 T056: the extra session's type, note, reason and history.
+    extra: Option<crate::web::teacher::extra_sessions::Block>,
 }
 
 async fn detail(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
@@ -111,7 +114,8 @@ async fn detail(auth: Auth, Path(params): Path<HashMap<String, String>>, Extensi
     let teacher_href = view.teacher_id.map_or_else(String::new, |id| format!("{root}/staff/{id}/timetable?week={}", view.date));
     let room_href = view.room_id.map_or_else(String::new, |id| format!("{root}/rooms/{id}?week={}", view.date));
     let row = schedule::row(&view, tr, &fmt, &format!("{root}/sessions/{id}/change"));
-    let page = SessionDetailPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/sessions/week?week={}", view.date), date, row, group_href, teacher_href, room_href };
+    let extra = if view.extra { crate::web::teacher::extra_sessions::block(&req, id, tr).await.map_err(|e| auth.internal(e))? } else { None };
+    let page = SessionDetailPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/sessions/week?week={}", view.date), date, row, group_href, teacher_href, room_href, extra };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
@@ -533,12 +537,6 @@ async fn change_form(auth: Auth, Path(params): Path<HashMap<String, String>>, Ex
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
-async fn new_form(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
-    begin!(auth, db, conn, req, Action::ManageSessionChanges);
-    let page = build_dialog(&req, &auth, None, None, None).await?;
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
-}
-
 fn change_form_of(form: &Form, kind: &str, session_id: String) -> ChangeForm {
     ChangeForm {
         kind: kind.to_string(),
@@ -586,15 +584,4 @@ async fn draft_change(
     let form = Form::parse(&body);
     let input = change_form_of(&form, &form.text("kind"), session_id.to_string());
     submit(auth, db, Some(session_id), uuid_v7((config.now_ms)()), input, form).await
-}
-
-async fn create_extra(
-    auth: Auth,
-    axum::extract::State(config): axum::extract::State<Config>,
-    Extension(db): Extension<Db>,
-    body: Bytes,
-) -> Result<Response, Problem> {
-    let form = Form::parse(&body);
-    let input = change_form_of(&form, "add", String::new());
-    submit(auth, db, None, uuid_v7((config.now_ms)()), input, form).await
 }

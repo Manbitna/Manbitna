@@ -27,6 +27,8 @@ final class RegisterModel {
     private(set) var register: RegisterSnapshot?
     private(set) var corrected: Set<String> = []
     private(set) var room: String?
+    /// 039 FR-017: the extra session's type and note; nil for an ordinary class or an offline copy.
+    private(set) var extra: ExtraMark?
     private(set) var marks: [String: RegisterMark] = [:]
     /// Pupil order, steady while marking: the unmarked first section is the first `unmarkedAtOpen`.
     private(set) var order: [String] = []
@@ -171,6 +173,7 @@ final class RegisterModel {
         register = view
         corrected = opened.corrected
         room = opened.room
+        extra = opened.extra
         marks = merged
         undoIds = []
         savedCopyAt = savedAt

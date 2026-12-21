@@ -14,18 +14,19 @@ candidates AS (
            coalesce(a.labels, '{}') AS recipient_labels, coalesce(a.children, '{}') AS children,
            a.notice_id IS NOT NULL AS is_recipient, a.recipient_id,
            (ctx.actor_role IN ('director', 'administrator')
-             OR (ctx.actor_role = 'teacher' AND n.author_id = ctx.membership_id AND EXISTS (
+             OR (ctx.actor_role = 'teacher' AND n.author_id = ctx.membership_id AND (EXISTS (
                  SELECT FROM inbox_drafts d JOIN publishable_groups g ON g.id = ANY (d.group_ids)
                  WHERE d.school_id = n.school_id AND d.published_notice_id = n.id
-             ))) AS is_sender,
+             ) OR EXISTS (SELECT FROM teacher_pupil_notices t WHERE t.notice_id = n.id AND t.some_in_reach)))) AS is_sender,
            (n.author_id IS NOT NULL AND (
               ctx.actor_role IN ('director', 'administrator')
               OR (ctx.actor_role = 'teacher' AND n.author_id = ctx.membership_id
                   AND coalesce((SELECT settings.sender_corrections FROM inbox_settings settings
                                WHERE settings.school_id = n.school_id), true)
-                  AND EXISTS (SELECT FROM inbox_drafts d
-                    WHERE d.school_id = n.school_id AND d.published_notice_id = n.id AND cardinality(d.group_ids) =
-                      (SELECT count(*) FROM publishable_groups g WHERE g.id = ANY (d.group_ids))))
+                  AND (EXISTS (SELECT FROM inbox_drafts d
+                    WHERE d.school_id = n.school_id AND d.published_notice_id = n.id AND d.mode <> 'pupils' AND cardinality(d.group_ids) =
+                      (SELECT count(*) FROM publishable_groups g WHERE g.id = ANY (d.group_ids)))
+                    OR EXISTS (SELECT FROM teacher_pupil_notices t WHERE t.notice_id = n.id AND t.all_in_reach)))
            )) AS can_correct
     FROM context ctx JOIN inbox_notices n ON n.school_id = ctx.school_id
     LEFT JOIN authorized_recipients a ON a.notice_id = n.id

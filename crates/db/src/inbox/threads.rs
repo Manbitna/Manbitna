@@ -77,8 +77,11 @@ pub async fn start_thread(
             }
             let sql = format!(
                 "{PUBLISH_SCOPE}{NOTICE_SCOPE}
-                SELECT n.author_id, n.attribution_kind FROM readable r
+                SELECT coalesce(ci.reply_to, n.author_id),
+                       CASE WHEN ci.reply_to IS NOT NULL THEN 'teacher' ELSE n.attribution_kind END
+                FROM readable r
                 JOIN inbox_notices n ON n.school_id = app.current_school_id() AND n.id = r.id
+                LEFT JOIN inbox_child_items ci ON ci.school_id = n.school_id AND ci.notice_id = n.id
                 WHERE r.id = $1 AND r.is_recipient AND NOT r.archived
                   AND ($2::uuid IS NULL OR $2 = ANY(r.children))"
             );

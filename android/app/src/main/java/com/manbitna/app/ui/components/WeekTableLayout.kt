@@ -21,6 +21,10 @@ data class MbLesson(
     val statusWord: String? = null,
     /** What changed, for example the usual room; read in the details of the lesson. */
     val notes: List<String> = emptyList(),
+    /** 039 FR-017: an extra session, drawn in the school's second colour with a plus beside [statusWord]. */
+    val extra: Boolean = false,
+    /** A line under the status word, for example an extra session's type. */
+    val subLine: String? = null,
 )
 
 /** A lesson with the lane it occupies among the lessons that overlap it. */

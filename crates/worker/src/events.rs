@@ -62,6 +62,20 @@ impl EventsJobs for EventsProducer {
             Ok(())
         }))
     }
+    /// 038 R6: the escalation checks, each delivered after the school's delay.
+    fn send_inbox_delayed<'a>(&'a self, work: &'a [Work], delay_secs: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(SendFuture::new(async move {
+            for item in work {
+                app::obs::subrequest();
+                self.0
+                    .0
+                    .send(worker::MessageBuilder::new(item).delay_seconds(delay_secs).build())
+                    .await
+                    .map_err(|_| QueueError("inbox queue unavailable".into()))?;
+            }
+            Ok(())
+        }))
+    }
 }
 
 /// After the commit that wrote the outbox rows `ids` of `school_id`: enqueue them and record it. The helper

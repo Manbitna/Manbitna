@@ -20,6 +20,7 @@ import com.manbitna.app.family.ChildProfileScreen
 import com.manbitna.app.guardians.GuardianListScreen
 import com.manbitna.app.guardians.GuardianRecordScreen
 import com.manbitna.app.home.SchoolAccess
+import com.manbitna.app.inbox.ChildItemsSource
 import com.manbitna.app.home.SchoolPage
 import com.manbitna.app.home.SchoolRoute
 import com.manbitna.app.home.family.FamilyHomeScreen
@@ -47,6 +48,11 @@ internal fun StudentsNavGraph(
     back: () -> Unit,
     replace: (SchoolRoute) -> Unit,
     modifier: Modifier = Modifier,
+    childItems: ChildItemsSource? = null,
+    presence: com.manbitna.app.presence.PresenceApi? = null,
+    // 040 behaviour notes: the student page's «السلوك» tab for teachers and directors.
+    behaviour: com.manbitna.app.api.BehaviourNotesApi? = null,
+    timezone: String? = null,
 ) {
     if (!access.allows(route.page)) return
     when (route.page) {
@@ -91,6 +97,24 @@ internal fun StudentsNavGraph(
             onOpenProgress = if (access.allows(SchoolPage.StudentProgress)) {
                 { open(SchoolRoute(SchoolPage.StudentProgress, route.requiredId)) }
             } else null,
+            onRequestPresence = if (access.allows(SchoolPage.PresenceCompose)) {
+                { guardian -> open(SchoolRoute(SchoolPage.PresenceCompose, route.requiredId, guardian)) }
+            } else null,
+            presenceBanner = presence?.takeIf { access.allows(SchoolPage.PresenceCompose) }?.let { api ->
+                {
+                    com.manbitna.app.presence.PresenceRecordBanner(api, route.requiredId) { open(SchoolRoute(SchoolPage.PresenceRequest, it)) }
+                }
+            },
+            // 040 behaviour notes: a note opens in the reader's own notes page (feed for a director, «ملاحظاتي» for a teacher).
+            behaviourTab = behaviour?.let { notes ->
+                val page = if (access.role == "director") SchoolPage.BehaviourNotes else SchoolPage.MyBehaviourNotes
+                if (!access.allows(page)) null else { student ->
+                    com.manbitna.app.behaviour.StudentBehaviourTab(
+                        notes, student.studentId, student.displayName, access.role == "director", timezone,
+                        onOpenNote = { open(SchoolRoute(page, it)) },
+                    )
+                }
+            },
             onBack = back,
             modifier = modifier,
         )
@@ -144,6 +168,8 @@ internal fun StudentsNavGraph(
             onOpenProgress = if (access.allows(SchoolPage.StudentProgress)) {
                 { open(SchoolRoute(SchoolPage.StudentProgress, it)) }
             } else null,
+            childItems = childItems,
+            onOpenChildItem = { open(SchoolRoute(SchoolPage.ChildItem, it)) },
         )
         else -> error("Not a student destination: ${route.page}")
     }

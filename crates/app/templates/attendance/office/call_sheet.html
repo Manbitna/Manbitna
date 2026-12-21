@@ -39,7 +39,8 @@
         <form method="post" action="{{ attempt_action }}" class="stack form-body" data-testid="call-outcome-form">
           <input type="hidden" name="guardian_id" value="{{ g.guardian_id }}">
           <input type="hidden" name="client_id" value="{{ g.client_id }}">
-          <input type="hidden" name="purpose" value="absence_follow_up">
+          <input type="hidden" name="purpose" value="{{ purpose }}">
+          {% if !presence_request_id.is_empty() %}<input type="hidden" name="presence_request_id" value="{{ presence_request_id }}">{% endif %}
           <input type="hidden" name="date" value="{{ date_input }}">
           {% let outcome_id = format!("call-outcome-{}", g.guardian_id) %}
           {% call oc::outcome_field(outcome_id, tr) %}{% endcall %}
@@ -53,7 +54,7 @@
       {% endif %}
     </div>
     {% if let Some(c) = g.sheet %}
-    <a class="btn" data-variant="primary" href="tel:{{ c.tel }}" data-attempt="{{ attempt_action }}" data-guardian="{{ g.guardian_id }}" data-client="{{ g.client_id }}" aria-label="{{ c.open_aria }}" data-testid="btn-dial"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>
+    <a class="btn" data-variant="primary" href="tel:{{ c.tel }}" data-attempt="{{ attempt_action }}" data-guardian="{{ g.guardian_id }}" data-client="{{ g.client_id }}" data-purpose="{{ purpose }}" data-request="{{ presence_request_id }}" aria-label="{{ c.open_aria }}" data-testid="btn-dial"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>
     {% endif %}
   </li>
   {% endfor %}

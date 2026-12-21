@@ -1,0 +1,84 @@
+{% extends "layouts/app.html" %}
+{# The compose sheet (feature 040 T016; FR-002, FR-004 to FR-011). Step 1: the kind (praise first,
+   icon and word) and its presets worded for the pupil, «أخرى» making the text required; step 2: the
+   audience, with no default, and exactly what each family will read. Both steps are plain forms:
+   step 1 posts to `preview`, step 2 posts the note. The device's ids (`pupil` = student:client) ride
+   along so a repeated post is one note (FR-003). The close link goes back where the sheet came from. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% import "behaviour/_macros.html" as bn %}
+{% block page_head %}<link rel="stylesheet" href="/css/behaviour.css"><script src="/js/behaviour.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, close_href, tr.t("action-back"), about) }}
+{% call bn::sheet("bn-compose", title, tr.t("action-close"), close_href) %}
+{% if step == 1 %}
+<form method="post" action="{{ preview_action }}" class="stack form-body bn-compose" data-bn-compose data-testid="bn-compose-step1">
+  {% for p in pupils %}<input type="hidden" name="pupil" value="{{ p.pupil_id }}:{{ p.client }}">{% endfor %}
+  {% if !session.is_empty() %}<input type="hidden" name="session" value="{{ session }}">{% endif %}
+  {% if !group.is_empty() %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+  <p class="bn-meta">{{ about }}</p>
+  {% if let Some(e) = error %}{{ fb::banner("error", e) }}{% endif %}
+  <fieldset class="bn-tags" role="radiogroup">
+    <legend>{{ tr.t("behaviour-compose-kind") }}</legend>
+    {% for k in kinds %}
+    <label class="bn-tag" data-kind="{{ k.kind.code }}"><input type="radio" name="kind" value="{{ k.kind.code }}"{% if k.checked %} checked{% endif %}><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{{ k.kind.icon }}"/></svg><span>{{ k.kind.word }}</span></label>
+    {% endfor %}
+  </fieldset>
+  {% for k in kinds %}
+  <fieldset class="bn-tags bn-motives" data-kind="{{ k.kind.code }}" data-testid="bn-motives">
+    <legend data-bn-motives-label>{{ motives_label }} · {{ k.kind.word }}</legend>
+    {% for m in k.motives %}
+    <label class="bn-tag"{% if m.other %} data-other{% endif %}><input type="checkbox" name="motive" value="{{ m.key }}"{% if m.checked %} checked{% endif %}{% if m.other %} data-bn-other{% endif %}><span>{{ m.label }}</span></label>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+  <div class="field{% if text_required %} bn-required{% endif %}">
+    <label class="field-label" for="bn-body" data-bn-text-label data-optional="{{ tr.t("behaviour-compose-text") }}" data-required="{{ tr.t("behaviour-compose-text-required") }}">{{ text_label }}</label>
+    <div class="field-wrap"><textarea class="field-input" id="bn-body" name="body" rows="3" maxlength="280" dir="auto" aria-describedby="bn-hints bn-counter"{% if text_required %} required{% endif %}{% if focus_text %} autofocus aria-invalid="true"{% endif %}>{{ body }}</textarea></div>
+    <p class="bn-counter" id="bn-counter" data-bn-counter>{{ counter }}</p>
+  </div>
+  <div class="stack bn-hint" id="bn-hints">
+    <p>{{ tr.t("behaviour-compose-hint-health") }}</p>
+    <p>{{ tr.t("behaviour-compose-hint-wording") }}</p>
+    {% if many %}<p data-testid="bn-hint-others">{{ tr.t("behaviour-compose-hint-others") }}</p>{% endif %}
+  </div>
+  <div class="sheet-actions">
+    <button class="btn" data-variant="primary" type="submit" data-testid="bn-next">{{ tr.t("behaviour-compose-next") }}</button>
+  </div>
+</form>
+{% else %}
+<form method="post" action="{{ send_action }}" class="stack form-body bn-compose" data-bn-compose data-testid="bn-compose-step2">
+  {% for p in pupils %}<input type="hidden" name="pupil" value="{{ p.pupil_id }}:{{ p.client }}">{% endfor %}
+  {% if !session.is_empty() %}<input type="hidden" name="session" value="{{ session }}">{% endif %}
+  {% if !group.is_empty() %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+  <input type="hidden" name="kind" value="{{ kind_code }}">
+  {% for m in motives %}<input type="hidden" name="motive" value="{{ m }}">{% endfor %}
+  <input type="hidden" name="body" value="{{ body }}">
+  <p class="bn-meta">{{ about }}</p>
+  {% if let Some(e) = error %}{{ fb::banner("error", e) }}{% endif %}
+  <fieldset class="bn-tags" role="radiogroup"{% if audience_error %} aria-invalid="true"{% endif %} data-testid="bn-audience">
+    <legend>{{ tr.t("behaviour-compose-audience") }}</legend>
+    {% for a in audiences %}
+    <label class="bn-tag"><input type="radio" name="audience" value="{{ a.value }}" required{% if a.checked %} checked{% endif %}><span>{{ a.label }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <section class="stack bn-family-only" aria-labelledby="bn-preview-h">
+    <h3 class="t-caption" id="bn-preview-h">{{ tr.t("behaviour-compose-preview") }}</h3>
+    {% for p in pupils %}
+    <details class="bn-preview"{% if loop.first %} open{% endif %} data-testid="bn-preview">
+      <summary><bdi>{{ p.name }}</bdi> · {{ p.recipients }}</summary>
+      {% call bn::family_card(p) %}{% endcall %}
+      {% if p.no_recipient %}<p class="bn-quiet-box">{{ tr.t("behaviour-compose-no-recipient") }}</p>{% endif %}
+    </details>
+    {% endfor %}
+    <p class="bn-hint">{{ tr.t("behaviour-compose-push-line") }}</p>
+  </section>
+  {% if many %}<p class="bn-hint">{{ tr.t("behaviour-compose-hint-others") }}</p>{% endif %}
+  <div class="sheet-actions">
+    <button class="btn" data-variant="secondary" type="submit" formaction="{{ preview_action }}" formnovalidate name="back" value="1">{{ tr.t("behaviour-compose-back") }}</button>
+    <button class="btn" data-variant="primary" type="submit" data-testid="bn-send"><svg class="icon icon-md" aria-hidden="true"><use href="#i-send"/></svg><span class="btn-label">{{ tr.t("behaviour-compose-send") }}</span></button>
+  </div>
+</form>
+{% endif %}
+{% endcall %}
+{% endblock %}

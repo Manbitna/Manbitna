@@ -1,7 +1,8 @@
 use chrono::{DateTime, Utc};
 use domain::{
     Role,
-    inbox::{Content, Flags, GroupRecipients, Selection},
+    inbox::{ChildItem, Content, Flags, GroupRecipients, Selection},
+    notifications::Event,
 };
 use serde_json::{Value, json};
 use tokio_postgres::{
@@ -14,7 +15,7 @@ use crate::inbox::{Refusal, access::PUBLISH_SCOPE, commands::reserve};
 use crate::{Error, context::Request};
 
 const DRAFT_FIELDS: &str = "id, revision, body, mode, group_ids, staff_ids, group_recipients,
-    important, request_acknowledgement, pin_until, discussion_enabled";
+    important, request_acknowledgement, pin_until, discussion_enabled, student_ids, item";
 pub(super) const NOTICE_SCOPE: &str = include_str!("read_notice.sql");
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -87,6 +88,13 @@ fn draft_from(row: &Row) -> Result<Draft, Refusal> {
                 .get::<_, Option<&str>>("group_recipients")
                 .and_then(GroupRecipients::parse),
         },
+        "pupils" => Selection::Pupils {
+            ids: row.get("student_ids"),
+            item: row
+                .get::<_, Option<Value>>("item")
+                .map(|item| item_from(&item))
+                .transpose()?,
+        },
         _ => return Err(Error::Data("unknown inbox audience mode".into()).into()),
     };
     Ok(Draft {
@@ -97,6 +105,31 @@ fn draft_from(row: &Row) -> Result<Draft, Refusal> {
             selection,
             flags: flags(row),
         },
+    })
+}
+
+/// The draft keeps the item type's settings as one object; the publication copies them per pupil.
+fn item_json(item: &ChildItem) -> Value {
+    json!({
+        "type": item.item_type, "urgent": item.urgent, "event": item.event.code(),
+        "category": item.event.category().code(),
+        "attendanceGuardiansOnly": item.attendance_guardians_only,
+        "teachersMaySend": item.teachers_may_send, "replyTo": item.reply_to,
+    })
+}
+
+fn item_from(value: &Value) -> Result<ChildItem, Refusal> {
+    let invalid = || Refusal::Db(Error::Data("invalid child item on a draft".into()));
+    Ok(ChildItem {
+        item_type: value["type"].as_str().ok_or_else(invalid)?.into(),
+        urgent: value["urgent"].as_bool().ok_or_else(invalid)?,
+        event: value["event"]
+            .as_str()
+            .and_then(Event::parse)
+            .ok_or_else(invalid)?,
+        attendance_guardians_only: value["attendanceGuardiansOnly"].as_bool().unwrap_or(false),
+        teachers_may_send: value["teachersMaySend"].as_bool().unwrap_or(false),
+        reply_to: value["replyTo"].as_str().and_then(|v| v.parse().ok()),
     })
 }
 
@@ -111,12 +144,19 @@ fn flags(row: &Row) -> Flags {
 
 fn publisher(req: &Request<'_>, content: &Content) -> Result<(), Refusal> {
     let role = req.actor.role;
-    if !role.is_office()
-        && (role != Role::Teacher || !matches!(content.selection, Selection::Groups { .. }))
-    {
+    let teacher_may = match &content.selection {
+        Selection::Groups { .. } => true,
+        Selection::Pupils { item, .. } => item.as_ref().is_none_or(|i| i.teachers_may_send),
+        _ => false,
+    };
+    if !role.is_office() && (role != Role::Teacher || !teacher_may) {
         return Err(Refusal::Forbidden);
     }
-    if !content.fits_draft() {
+    if !content.fits_draft() || content.selection.item().is_some_and(|i| !i.valid_type()) {
+        return Err(Refusal::Invalid);
+    }
+    // A per-pupil audience is always private to each family (FR-031).
+    if content.flags.discussion_enabled && matches!(content.selection, Selection::Pupils { .. }) {
         return Err(Refusal::Invalid);
     }
     if content.flags.discussion_enabled
@@ -166,7 +206,9 @@ fn command_payload(content: &Content) -> Value {
         content.flags.important,
         content.flags.request_acknowledgement,
         content.flags.pin_until.map(|d| d.to_string()),
-        content.flags.discussion_enabled
+        content.flags.discussion_enabled,
+        content.selection.student_ids(),
+        content.selection.item().map(item_json)
     ])
 }
 
@@ -241,7 +283,9 @@ async fn write_draft(
         .selection
         .group_recipients()
         .map(GroupRecipients::as_str);
-    let params: [(&(dyn ToSql + Sync), Type); 10] = [
+    let student_ids = content.selection.student_ids();
+    let item = content.selection.item().map(item_json);
+    let params: [(&(dyn ToSql + Sync), Type); 12] = [
         (&id, Type::UUID),
         (&content.body, Type::TEXT),
         (&content.selection.mode(), Type::TEXT),
@@ -252,22 +296,25 @@ async fn write_draft(
         (&content.flags.request_acknowledgement, Type::BOOL),
         (&content.flags.pin_until, Type::DATE),
         (&content.flags.discussion_enabled, Type::BOOL),
+        (&student_ids, Type::UUID_ARRAY),
+        (&item, Type::JSONB),
     ];
     let changed = if let Some(expected) = expected {
         let mut params = params.to_vec();
         params.push((&expected, Type::INT4));
         req.tx.query_typed(
             "UPDATE inbox_drafts SET body = $2, mode = $3, group_ids = $4, staff_ids = $5, group_recipients = $6,
-                    important = $7, request_acknowledgement = $8, pin_until = $9, discussion_enabled = $10, revision = revision + 1
+                    important = $7, request_acknowledgement = $8, pin_until = $9, discussion_enabled = $10,
+                    student_ids = $11, item = $12, revision = revision + 1
              WHERE id = $1 AND school_id = app.current_school_id() AND owner_id = app.current_membership_id()
-               AND published_notice_id IS NULL AND revision = $11 RETURNING id",
+               AND published_notice_id IS NULL AND revision = $13 RETURNING id",
             &params,
         ).await?
     } else {
         req.tx.query_typed(
             "INSERT INTO inbox_drafts (id, school_id, owner_id, body, mode, group_ids, staff_ids,
-                 group_recipients, important, request_acknowledgement, pin_until, discussion_enabled)
-             VALUES ($1, app.current_school_id(), app.current_membership_id(), $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                 group_recipients, important, request_acknowledgement, pin_until, discussion_enabled, student_ids, item)
+             VALUES ($1, app.current_school_id(), app.current_membership_id(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              RETURNING id",
             &params,
         ).await?
@@ -326,7 +373,10 @@ pub async fn list_notices(
     let query = format!("{PUBLISH_SCOPE}{NOTICE_SCOPE}
         , selected AS MATERIALIZED (
             SELECT * FROM readable r
-            WHERE CASE $1
+            -- FR-033: child-specific items live on Home and the child's page, never in الرسائل.
+            WHERE NOT EXISTS (SELECT FROM inbox_child_items ci
+                              WHERE ci.school_id = app.current_school_id() AND ci.notice_id = r.id)
+            AND CASE $1
                 WHEN 'received' THEN r.is_recipient AND NOT r.archived
                 WHEN 'sent' THEN r.is_sender AND NOT r.archived
                 WHEN 'archived' THEN (r.is_recipient OR r.is_sender) AND r.archived

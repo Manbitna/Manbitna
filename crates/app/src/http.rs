@@ -416,6 +416,8 @@ pub enum ProblemCode {
     InboxAudienceChanged,
     InboxKeyReused,
     InboxAcknowledgementUnavailable,
+    /// 005 FR-030 (2026-12-20): a selected pupil reaches no guardian and the sender did not confirm.
+    InboxPupilsUnconfirmed,
     // Feature 006 (contracts/openapi.yaml). `reason_required`, `validation_failed`, `forbidden` and
     // `not_found` are the ones above.
     AmountInvalid,
@@ -429,6 +431,14 @@ pub enum ProblemCode {
     InstalmentsMismatch,
     PreviewChanged,
     NoPayer,
+    // 038 guardian presence request (contracts/openapi.yaml `Problem.code`).
+    PresenceNotHandler,
+    PresenceUrgentOpen,
+    PresenceClosed,
+    PresenceNoRecipient,
+    PresenceReasonRequired,
+    PresenceSlotsInvalid,
+    PresenceAnswerKindInvalid,
 }
 
 impl ProblemCode {
@@ -492,6 +502,17 @@ impl ProblemCode {
         ProblemCode::InstalmentsMismatch,
         ProblemCode::PreviewChanged,
         ProblemCode::NoPayer,
+    ];
+
+    /// The codes feature 038 adds (guardian presence requests).
+    pub const FEATURE_038: [ProblemCode; 7] = [
+        ProblemCode::PresenceNotHandler,
+        ProblemCode::PresenceUrgentOpen,
+        ProblemCode::PresenceClosed,
+        ProblemCode::PresenceNoRecipient,
+        ProblemCode::PresenceReasonRequired,
+        ProblemCode::PresenceSlotsInvalid,
+        ProblemCode::PresenceAnswerKindInvalid,
     ];
 
     /// The ledger refusal of a `db::tuition` problem code, if it is one of 006's.
@@ -563,6 +584,7 @@ impl ProblemCode {
             ProblemCode::InboxAudienceChanged => "audience_changed",
             ProblemCode::InboxKeyReused => "idempotency_key_reused",
             ProblemCode::InboxAcknowledgementUnavailable => "acknowledgement_unavailable",
+            ProblemCode::InboxPupilsUnconfirmed => "pupils_unconfirmed",
             ProblemCode::AmountInvalid => "amount_invalid",
             ProblemCode::AllocationExceedsPayment => "allocation_exceeds_payment",
             ProblemCode::AllocationExceedsOutstanding => "allocation_exceeds_outstanding",
@@ -574,6 +596,13 @@ impl ProblemCode {
             ProblemCode::InstalmentsMismatch => "instalments_mismatch",
             ProblemCode::PreviewChanged => "preview_changed",
             ProblemCode::NoPayer => "no_payer",
+            ProblemCode::PresenceNotHandler => "presence_not_handler",
+            ProblemCode::PresenceUrgentOpen => "presence_urgent_open",
+            ProblemCode::PresenceClosed => "presence_closed",
+            ProblemCode::PresenceNoRecipient => "presence_no_recipient",
+            ProblemCode::PresenceReasonRequired => "presence_reason_required",
+            ProblemCode::PresenceSlotsInvalid => "presence_slots_invalid",
+            ProblemCode::PresenceAnswerKindInvalid => "presence_answer_kind_invalid",
         }
     }
 
@@ -639,6 +668,7 @@ impl ProblemCode {
             | ProblemCode::InboxAudienceChanged
             | ProblemCode::InboxKeyReused
             | ProblemCode::InboxAcknowledgementUnavailable => StatusCode::CONFLICT,
+            ProblemCode::InboxPupilsUnconfirmed => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::AmountInvalid => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::AllocationExceedsPayment => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::AllocationExceedsOutstanding => StatusCode::UNPROCESSABLE_ENTITY,
@@ -650,6 +680,13 @@ impl ProblemCode {
             ProblemCode::InstalmentsMismatch => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::PreviewChanged => StatusCode::CONFLICT,
             ProblemCode::NoPayer => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::PresenceNotHandler => StatusCode::FORBIDDEN,
+            ProblemCode::PresenceUrgentOpen => StatusCode::CONFLICT,
+            ProblemCode::PresenceClosed => StatusCode::CONFLICT,
+            ProblemCode::PresenceNoRecipient => StatusCode::CONFLICT,
+            ProblemCode::PresenceReasonRequired => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::PresenceSlotsInvalid => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::PresenceAnswerKindInvalid => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
 
@@ -714,6 +751,7 @@ impl ProblemCode {
             ProblemCode::InboxRevisionConflict => "problem-inbox-revision",
             ProblemCode::InboxAudienceChanged => "problem-inbox-audience",
             ProblemCode::InboxKeyReused => "problem-inbox-key-reused",
+            ProblemCode::InboxPupilsUnconfirmed => "inbox-publish-pupils-no-recipient",
             ProblemCode::InboxAcknowledgementUnavailable => {
                 "problem-inbox-acknowledgement-unavailable"
             }
@@ -728,6 +766,13 @@ impl ProblemCode {
             ProblemCode::InstalmentsMismatch => "problem-instalments-mismatch",
             ProblemCode::PreviewChanged => "problem-preview-changed",
             ProblemCode::NoPayer => "problem-no-payer",
+            ProblemCode::PresenceNotHandler => "presence-problem-not-handler",
+            ProblemCode::PresenceUrgentOpen => "presence-problem-urgent-open",
+            ProblemCode::PresenceClosed => "presence-problem-closed",
+            ProblemCode::PresenceNoRecipient => "presence-problem-no-recipient",
+            ProblemCode::PresenceReasonRequired => "presence-problem-reason-required",
+            ProblemCode::PresenceSlotsInvalid => "presence-problem-slots-invalid",
+            ProblemCode::PresenceAnswerKindInvalid => "presence-problem-answer-invalid",
         }
     }
 

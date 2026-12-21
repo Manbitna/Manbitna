@@ -11,6 +11,11 @@ paths:
         schema: { type: string, format: uuid }
     get:
       summary: List category policy and effective preferences for the authenticated membership
+      description: >-
+        Lists only the categories the membership's role is reached by and that have a producer
+        (FR-002). Amended 2026-12-20: urgent_presence_requests (mandatory; guardians, director,
+        administrators), teacher_notes (guardians, directors, teachers) and extra_sessions (director,
+        administrators, teachers) are hidden until 038, 039 and 040 deliver them.
       responses:
         '200':
           description: Effective preferences, including defaults
@@ -37,7 +42,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Preferences' }
-        '400': { description: Unknown or mandatory category }
+        '400': { description: 'Unknown, mandatory, or not listed for this role: {"code": "invalid_notification_category"}' }
         '403': { description: Membership not accessible }
 components:
   schemas:
@@ -51,6 +56,11 @@ components:
             type: object
             required: [category, mandatory, enabled]
             properties:
-              category: { type: string }
+              category:
+                type: string
+                description: >-
+                  A 037 category code, e.g. school_notices, essential_notices, urgent_presence_requests,
+                  teacher_notes, extra_sessions. Push payloads carry the same code (FCM data and APNs
+                  key "category").
               mandatory: { type: boolean }
               enabled: { type: boolean }

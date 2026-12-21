@@ -175,6 +175,7 @@ class HttpAttendanceApi(
             endTime = o.getString("end_time"),
             room = rm,
             status = o.optString("status", "scheduled"),
+            extraSession = o.optJSONObject("extra_session")?.let(::parseExtraSessionInfo),
         )
     }
 
@@ -386,6 +387,7 @@ class HttpAttendanceApi(
             request.changeReason?.let { put("change_reason", it) }
             request.inviteEmail?.let { put("invite_email", it) }
             if (request.allowAnnouncements) put("allow_announcements", true)
+            request.presence?.let { (ask, place) -> put("presence", JSONObject().put("ask_guardians", ask).put("waiting_place", place ?: JSONObject.NULL)) }
         }
         return parseDecision(request("PUT", "/sessions/$sessionId/cover", body)!!)
     }

@@ -172,8 +172,10 @@ pub struct SessionView {
     /// The teacher of record (`app.session_teacher_of_record`).
     pub teacher_id: Option<Uuid>,
     pub teacher_name: Option<String>,
-    /// An extra session the office added (no slot behind it).
+    /// An extra session (039: a one-off session with an `extra_sessions` row).
     pub extra: bool,
+    /// 039: the extra session's type and note, when `extra`.
+    pub extra_info: Option<ExtraInfo>,
     /// Whether a slot is behind the session, so that the usual values below mean something.
     pub has_slot: bool,
     pub usual_start: Option<NaiveTime>,
@@ -189,6 +191,16 @@ pub struct SessionView {
     pub editable: bool,
     /// True when the teacher of record comes from an active cover assignment (`source = 'cover'`, 004 T073).
     pub cover: bool,
+}
+
+/// 039: what the week views show of an extra session (FR-017).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtraInfo {
+    /// The default type's code (label from the catalogue) or `None` for a school's own type.
+    pub type_key: Option<String>,
+    /// The school's label, when renamed or added.
+    pub type_label: Option<String>,
+    pub note: Option<String>,
 }
 
 /// What differs from the usual timetable (FR-019), for the "changed" marks.
@@ -227,7 +239,7 @@ impl SessionView {
 }
 
 const COLUMNS: &str = "s.id, s.group_id, g.label, s.session_date, s.start_time, s.end_time, s.status::text, s.cancel_reason::text, s.cancel_note, \
-        ce.label, s.room_id, rm.name, sor.staff_id, tp.name_ar, tp.name_latin, (s.source = 'one_off'), (sl.id IS NOT NULL), \
+        ce.label, s.room_id, rm.name, sor.staff_id, tp.name_ar, tp.name_latin, (xs.session_id IS NOT NULL), (sl.id IS NOT NULL), \
         sl.start_time, sl.end_time, sl.room_id, urm.name, sl.teacher_id, utp.name_ar, utp.name_latin, \
         CASE WHEN s.status NOT IN ('scheduled', 'changed') THEN 'none' \
              WHEN sor.staff_id IS NULL THEN 'unassigned' \
@@ -240,7 +252,7 @@ const COLUMNS: &str = "s.id, s.group_id, g.label, s.session_date, s.start_time, 
              THEN 'absent_uncovered' \
              ELSE 'none' END AS needs, \
         ((s.status IN ('scheduled', 'changed') OR (s.status = 'cancelled' AND s.cancel_reason = 'office')) AND s.locked_at IS NULL AND s.taught_at IS NULL), \
-        (sor.source = 'cover')";
+        (sor.source = 'cover'), xt.default_key::text, xt.label, xs.note";
 
 const FROM: &str = "sessions s \
         JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id \
@@ -252,7 +264,9 @@ const FROM: &str = "sessions s \
         LEFT JOIN rooms urm ON urm.school_id = sl.school_id AND urm.id = sl.room_id \
         LEFT JOIN staff uts ON uts.school_id = sl.school_id AND uts.id = sl.teacher_id \
         LEFT JOIN persons utp ON utp.school_id = uts.school_id AND utp.id = uts.person_id \
-        LEFT JOIN calendar_exceptions ce ON ce.school_id = s.school_id AND ce.id = s.cancel_exception_id";
+        LEFT JOIN calendar_exceptions ce ON ce.school_id = s.school_id AND ce.id = s.cancel_exception_id \
+        LEFT JOIN extra_sessions xs ON xs.school_id = s.school_id AND xs.session_id = s.id \
+        LEFT JOIN extra_session_types xt ON xt.school_id = xs.school_id AND xt.id = xs.type_id";
 
 const ORDER: &str = "ORDER BY s.session_date, s.start_time, g.label, s.id";
 
@@ -289,6 +303,7 @@ fn view_of(r: &tokio_postgres::Row) -> Result<SessionView> {
         needs_teacher: r.try_get(24)?,
         editable: r.try_get(25)?,
         cover: r.try_get(26)?,
+        extra_info: extra_info(r, 0)?,
     })
 }
 
@@ -461,6 +476,11 @@ pub async fn family_week(tx: &impl GenericClient, person_id: Uuid, reach: Reach,
     Ok(Some(week))
 }
 
+fn extra_info(r: &tokio_postgres::Row, o: usize) -> Result<Option<ExtraInfo>> {
+    let extra: bool = r.try_get(o + 15)?;
+    Ok(extra.then(|| ExtraInfo { type_key: r.get(o + 27), type_label: r.get(o + 28), note: r.get(o + 29) }))
+}
+
 fn view_of_offset(r: &tokio_postgres::Row, o: usize) -> Result<SessionView> {
     Ok(SessionView {
         id: r.try_get(o)?,
@@ -494,6 +514,7 @@ fn view_of_offset(r: &tokio_postgres::Row, o: usize) -> Result<SessionView> {
         needs_teacher: r.try_get(o + 24)?,
         editable: r.try_get(o + 25)?,
         cover: r.try_get(o + 26)?,
+        extra_info: extra_info(r, o)?,
     })
 }
 

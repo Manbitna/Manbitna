@@ -30,6 +30,10 @@ internal fun NoticeScreen(
     onThread: (String) -> Unit,
     /** Shown in a bottom sheet: no header of its own (028 M06). */
     sheet: Boolean = false,
+    // 040 behaviour notes: an item type's own rendering in place of the notice body; null keeps the body.
+    body: (@Composable () -> Unit)? = null,
+    // 040 behaviour notes: the item type's own title; with [body] its history is in the body, so no notice history.
+    title: String? = null,
 ) {
     val actions = rememberInboxActions()
     val scope = rememberCoroutineScope()
@@ -41,7 +45,7 @@ internal fun NoticeScreen(
     // out when the screen was recreated is gone, so the new screen sends it again. The school
     // records an opening once, so a repeat of an unconfirmed one is harmless and a lost one is not.
     var sending by remember(id) { mutableStateOf<Int?>(null) }
-    InboxPage(R.string.inbox_notice, modifier, back, framed = !sheet) {
+    InboxPage(R.string.inbox_notice, modifier, back, framed = !sheet, titleText = title) {
         androidx.compose.runtime.key(reload) {
             val load = rememberInboxActions()
             InboxLoad(load, { membership.notice(id) }) { notice, _ ->
@@ -71,7 +75,7 @@ internal fun NoticeScreen(
                 InboxText(inboxDate(item.publishedAt, timezone))
                 if (item.classLabels.isNotEmpty()) InboxText(item.classLabels.joinToString(" · "))
                 noticeBadges(item).forEach { InboxText(it) }
-                InboxText(notice.body)
+                if (body != null) body() else InboxText(notice.body) // 040 behaviour notes
                 InboxFeedback(actions)
                 // One deliberate acknowledgement; the server records a missing opening in the same step.
                 if (notice.canAcknowledge) {
@@ -94,7 +98,7 @@ internal fun NoticeScreen(
                         actions.write { key -> onThread(membership.startThread(input, key).id) }
                     }
                 }
-                InboxButton(R.string.inbox_history, !actions.busy, onHistory)
+                if (body == null) InboxButton(R.string.inbox_history, !actions.busy, onHistory) // 040: a note shows its own versions
                 if (notice.canViewStatus == true) InboxButton(R.string.inbox_recipient_status, !actions.busy, onStatus)
             }
         }

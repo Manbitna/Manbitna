@@ -1,7 +1,9 @@
-//! School inbox draft and audience rules (005 FR-001–FR-007).
+//! School inbox draft and audience rules (005 FR-001–FR-007, FR-029–FR-036).
 
 use chrono::NaiveDate;
 use uuid::Uuid;
+
+use crate::notifications::Event;
 
 pub const MAX_BODY: usize = 4_000;
 
@@ -31,6 +33,32 @@ impl GroupRecipients {
     }
 }
 
+/// A child-specific item type (005 FR-032), named by the feature that defines it (038, 040).
+/// Each selected pupil gets its own copy, outside الرسائل.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChildItem {
+    /// Lower-case code, e.g. `presence_request`.
+    pub item_type: String,
+    pub urgent: bool,
+    /// The inventory row of the item's own pushes (sending, reminders, corrections).
+    pub event: Event,
+    /// FR-029's narrowing hook: preselect only guardians who receive attendance updates.
+    pub attendance_guardians_only: bool,
+    pub teachers_may_send: bool,
+    /// FR-032: the teacher membership a private reply goes to, when not the sender (040: the
+    /// note's author).
+    pub reply_to: Option<Uuid>,
+}
+
+impl ChildItem {
+    pub fn valid_type(&self) -> bool {
+        let mut bytes = self.item_type.bytes();
+        bytes.next().is_some_and(|b| b.is_ascii_lowercase())
+            && self.item_type.len() <= 63
+            && bytes.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Selection {
     AllStaff,
@@ -40,6 +68,12 @@ pub enum Selection {
     Groups {
         ids: Vec<Uuid>,
         recipients: Option<GroupRecipients>,
+    },
+    /// The guardians of these pupils (FR-029). With an item, one copy per pupil (FR-031);
+    /// without, one ordinary notice (FR-036).
+    Pupils {
+        ids: Vec<Uuid>,
+        item: Option<ChildItem>,
     },
 }
 
@@ -51,6 +85,7 @@ impl Selection {
             Self::SelectedStaff(_) => "selected_staff",
             Self::AllGuardians => "all_guardians",
             Self::Groups { .. } => "groups",
+            Self::Pupils { .. } => "pupils",
         }
     }
 
@@ -68,6 +103,20 @@ impl Selection {
         }
     }
 
+    pub fn student_ids(&self) -> &[Uuid] {
+        match self {
+            Self::Pupils { ids, .. } => ids,
+            _ => &[],
+        }
+    }
+
+    pub fn item(&self) -> Option<&ChildItem> {
+        match self {
+            Self::Pupils { item, .. } => item.as_ref(),
+            _ => None,
+        }
+    }
+
     pub fn group_recipients(&self) -> Option<GroupRecipients> {
         match self {
             Self::Groups { recipients, .. } => *recipients,
@@ -77,7 +126,7 @@ impl Selection {
 
     pub fn canonicalise(&mut self) {
         let ids = match self {
-            Self::SelectedStaff(ids) | Self::Groups { ids, .. } => ids,
+            Self::SelectedStaff(ids) | Self::Groups { ids, .. } | Self::Pupils { ids, .. } => ids,
             _ => return,
         };
         ids.sort_unstable();
@@ -88,6 +137,7 @@ impl Selection {
         match self {
             Self::SelectedStaff(ids) => !ids.is_empty(),
             Self::Groups { ids, recipients } => !ids.is_empty() && recipients.is_some(),
+            Self::Pupils { ids, .. } => !ids.is_empty(),
             _ => true,
         }
     }

@@ -20,6 +20,21 @@
   {% if children.len() > 1 %}{{ fam::child_switcher(&children, switch_label) }}{% endif %}
 </header>
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
+{% if !presence.is_empty() %}<section aria-label="{{ tr.t("presence-app-child-title") }}" data-block="presence">{% include "presence/_guardian_cards.html" %}</section>{% endif %}
+{% if !behaviour.is_empty() %}
+{# 040 behaviour notes (FR-014): an open note's card until the family acknowledges it; praise is calmer. #}
+<section aria-label="{{ tr.t("behaviour-family-title") }}" data-block="behaviour-notes">
+  <ul class="stack" data-testid="behaviour-home-cards">
+    {% for c in behaviour %}
+    {# The card pattern of 038's cards above: one link line (kind chip inline, at its own width), then a muted line. #}
+    <li class="card home-card" data-praise="{{ c.praise }}">
+      <a class="home-quote" href="{{ c.href }}"><span class="chip" data-kind="neutral"><svg class="icon chip-icon" aria-hidden="true"><use href="#i-{{ c.kind.icon }}"/></svg><span>{{ c.kind.word }}</span></span> <b>{{ c.label }}</b>{% if !c.child.is_empty() %} · <bdi>{{ c.child }}</bdi>{% endif %}</a>
+      <p class="home-muted">{{ c.when }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if let Some(f) = family %}
 <section class="card home-card fam-today" data-block="today" aria-label="{{ f.today_title }}">
   <div class="fam-who"><span><b>{{ f.name }}</b><small><bdi>{{ f.meta }}</bdi></small></span>{% if !f.note.is_empty() %}{% call content::status("neutral", f.note) %}{% endcall %}{% endif %}<a class="home-more" href="{{ f.profile_href }}">{{ tr.t("family-profile-title") }}</a></div>

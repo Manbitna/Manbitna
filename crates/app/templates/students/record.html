@@ -21,7 +21,7 @@
 </div>
 {{ nav::tabs(tabs_label, tabs, "record-panel") }}
 <div id="record-panel" role="tabpanel" class="stack">
-  {% if tab == "guardians" %}{% include "students/_tab_guardians.html" %}{% else if tab == "groups" %}{% include "students/_tab_groups.html" %}{% else if tab == "history" %}{% include "students/_tab_history.html" %}{% else %}{% include "students/_tab_overview.html" %}{% endif %}
+  {% if tab == "guardians" %}{% include "students/_tab_guardians.html" %}{% else if tab == "groups" %}{% include "students/_tab_groups.html" %}{% else if tab == "history" %}{% include "students/_tab_history.html" %}{% else if tab == "behaviour" %}{% include "behaviour/_student_tab.html" %}{% else %}{% include "students/_tab_overview.html" %}{% endif %}
 </div>
 {% if photo_edit %}{{ portrait::editor(tr, photo_action, photo) }}{% endif %}
 {% endblock %}

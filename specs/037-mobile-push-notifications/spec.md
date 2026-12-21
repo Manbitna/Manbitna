@@ -3,7 +3,19 @@
 **Feature**: 037-mobile-push-notifications
 **Created**: 2026-12-20
 **Status**: Draft
+**Amended**: 2026-12-20. New categories for 038, 039 and 040: the mandatory «طلبات الحضور العاجلة» and the optional «ملاحظات المعلّمين» and «الحصص الإضافية» (FR-015–FR-022, new inventory rows). Input: `design/mockups/038-040-review/index.html`, 038 NOTES questions 1, 3, 7, 8 and 12, 040 NOTES questions 9, 12 and 14. The existing plan and tasks predate this amendment and need a `/speckit-converge` pass.
 **Input**: Mobile push delivery, mandatory and optional categories, default-on settings, and complete communication inventory; include suggestions and progress.
+
+## Clarifications
+
+### Session 2026-12-20
+
+- Q: Is the push for an urgent presence request (038) in a mandatory category the guardian cannot switch off in the app? → A: Yes. «طلبات الحضور العاجلة» is mandatory, with no in-app switch; operating-system settings still win. (Founder decision; FR-015, FR-016.)
+- Q: When the office cancels an urgent presence request, do the guardians asked to come get a push? → A: Yes, in the mandatory «طلبات الحضور العاجلة» category, so nobody comes in for nothing. (Founder decision; inventory, FR-015.)
+- Q: When a teacher sends a behaviour note or incident to the direction (040), is the direction pushed? → A: Yes, in the optional «ملاحظات المعلّمين» category, on by default, generic prompt. (Founder decision; inventory, FR-019.)
+- Q: What does the lock screen say for a non-urgent presence request or a teacher's note to a guardian, now that these items are not in الرسائل? → A: One neutral line for both, «لديك تنبيه جديد من المدرسة.», naming no child, type or mailbox. Today's «لديك تنبيه جديد في بريد المدرسة.» stays for items that are in الرسائل. (Founder decision, Plannotator Inbox; FR-018, FR-019.)
+- Q: Is a note's author pushed when the direction or a family acknowledges or replies to her note (040)? → A: Yes, in the optional «ملاحظات المعلّمين» category, only while she still teaches or covers the pupil, never to the person who acted. (Founder decision, Plannotator Inbox, recorded in 040 FR-035; inventory, FR-019.)
+- Q: When a teacher adds an exceptional extra session (039), is the director pushed? → A: Yes, in a new optional staff category, on by default, which the director can switch off. (Founder decision; inventory, FR-022.) Extended by the founder in 039's clarification the same day (039 FR-034): the director and administrators for each extra session a teacher adds, edits or cancels, and the session's teacher when someone else adds, changes or cancels it; never the actor.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -15,6 +27,8 @@ A guardian receives an urgent school notice and opens the authorised item. A tea
 **Acceptance Scenarios**:
 1. Given an urgent notice, when published, then a generic push is attempted for each eligible recipient with permission; no in-app category switch disables it.
 2. Given system permission is denied, when the event occurs, then its authorised destination remains available and staff can use established phone follow-up.
+3. *(Amended 2026-12-20)* Given an urgent presence request (038), when the office sends it, then each selected guardian with an active device gets a push in «طلبات الحضور العاجلة» that has no in-app off switch, shows as time-sensitive on iPhone and on its own high-importance channel on Android, reads «طلب عاجل: نرجو حضوركم إلى المدرسة» with no child or reason, and opens the request directly.
+4. *(Amended 2026-12-20)* Given a guardian has switched off «ملاحظات المعلّمين», when a teacher's note about their child is delivered, then no push is sent, and the note is still on Home and on the child's page.
 
 ### User Story 2 - Choose optional notifications (Priority: P1)
 A recipient controls optional categories separately for each school role on both mobile platforms. They start enabled, including newly introduced categories, and persist across devices.
@@ -41,12 +55,13 @@ A director learns that a suggestion needs review, its author learns of a decisio
 - Duplicate source events and job replays produce one logical delivery per destination. A provider timeout after possible acceptance has an unknown outcome; a bounded retry can produce a duplicate device notification. Delayed events are suppressed if access, relevance or preference has changed.
 - Suggestion review and progress saves may happen in bursts: group events for the same recipient and destination in a bounded window without losing access to any underlying item.
 - Arrivals obey 020 FR-014's 30-minute boundary, guardian flag, school setting and deduplication.
+- *(Amended 2026-12-20)* A guardian has turned off the Android urgent channel, iPhone time-sensitive delivery or all notifications: the urgent push is delivered only as the operating system allows. The request stays on Home and the child's page, and the office call list (038) is the fallback.
 
 ## Requirements *(mandatory)*
 
 ### Notification inventory
 
-This inventory covers the currently specified product through 036. Mandatory means no category opt-out in Manbitna, not an override of operating-system settings. Existing audience, release, acknowledgement and school policies remain in force. New notification types below are product decisions of this feature; they do not imply that their delivery is already implemented.
+This inventory covers the currently specified product through 036, and 038, 039 and 040 (amended 2026-12-20). Mandatory means no category opt-out in Manbitna, not an override of operating-system settings. Existing audience, release, acknowledgement and school policies remain in force. New notification types below are product decisions of this feature; they do not imply that their delivery is already implemented.
 
 | Event and trigger | Eligible recipient | Category | Classification and source |
 |---|---|---|---|
@@ -62,8 +77,23 @@ This inventory covers the currently specified product through 036. Mandatory mea
 | New suggestion submitted | Current directors | Suggestions | Optional; 030 FR-005–007, amended by this feature |
 | Suggestion decision or corrected decision | Originating author while still authorised | Suggestions | Optional; 030 FR-004, 006–007, amended by this feature |
 | An assigned teacher saves a recitation, repetition assignment or practice addition, homework exercise or hand-in, feedback note or suggested home activity, or a linked correction that changes one of these | Currently linked guardians permitted to read that pupil's progress; exclude actor | Student progress | Optional; 029 FR-003, 005, amended by this feature; coalesce multiple saves |
+| Urgent presence request sent, or an office reminder while it is unanswered | Guardians in the request's saved audience who are still linked to that pupil | Urgent presence requests | Mandatory; 038 FR-028; 005 FR-029–FR-034; amended 2026-12-20 |
+| Urgent presence request with no answer after the school's escalation delay, or answered «اتصلوا بي» | Urgent follow-up owner, then the backup (005 FR-021) | Urgent presence requests | Mandatory; 038 FR-027, FR-028; amended 2026-12-20 |
+| Urgent presence request cancelled by the office | Guardians in the saved audience still linked | Urgent presence requests | Mandatory; 038 FR-026, FR-028; amended 2026-12-20 |
+| Non-urgent presence request sent, or an office reminder while it is unanswered | Guardians in the saved audience still linked | School notices | Optional; 038 FR-028; amended 2026-12-20 |
+| Behaviour note delivered to guardians (sent by the teacher or forwarded by the direction), a significant correction that asks for a new acknowledgement, or a reminder while unacknowledged | Guardians in the note's saved audience still linked to that pupil | Teacher notes | Optional; 040 FR-035; 005 FR-029–FR-034; amended 2026-12-20 |
+| Behaviour note or incident addressed to the direction | The direction members 040 addresses, still in role; exclude actor | Teacher notes | Optional; 040 FR-035; amended 2026-12-20 |
+| The direction acknowledges or replies to a behaviour note, or a guardian acknowledges it or replies privately | The note's author while she still teaches or covers the pupil; exclude actor | Teacher notes | Optional; 040 FR-035; amended 2026-12-20 |
+| The note's author replies to a guardian's private reply under the note | Guardians in that thread, still linked to the pupil; exclude actor | Teacher notes | Optional; 040 FR-017, FR-035; amended 2026-12-20 (cross-check) |
+| Extra session goes live (teacher add, office apply or published office draft) | Guardians with an active link to a pupil who is a member of the group on the session's date | School notices | Optional; 039 FR-028, FR-033; amended 2026-12-20 |
+| Extra session's date, time or room changed | Guardians who received the first notice and are still eligible; a guardian made newly eligible by a date change gets the first notice instead, and one no longer eligible gets the cancel follow-up | School notices | Optional; 039 FR-031, FR-033; amended 2026-12-20 (cross-check) |
+| Extra session cancelled | Guardians who received the first notice and are still linked | School notices | Optional; 039 FR-030, FR-033; amended 2026-12-20 (cross-check) |
+| A teacher adds, edits or cancels an extra session | Current director and administrators, excluding the actor | Extra sessions | Optional; 039 FR-034; amended 2026-12-20 |
+| Someone other than the session's teacher (usually the office) adds, changes or cancels an extra session for that teacher | That teacher while currently assigned, excluding the actor | Extra sessions | Optional; 039 FR-034; amended 2026-12-20 |
 
 For each notice event, classify it from the underlying notice version at that event: urgent means both important and acknowledgement requested; all other notices are non-urgent. A correction uses its resulting published version; a reminder uses the current version. A version change can therefore change the category for subsequent events but does not reclassify earlier events. A reminder is eligible only while outstanding.
+
+*(Amended 2026-12-20)* Replies under a presence request use the existing private-messages row (005 FR-013–FR-015; 038 FR-028). Private replies under a behaviour note go between the family and the note's author (040 FR-017), even when the direction forwarded it. Both directions use the teacher-notes rows above, the family's acknowledgement or reply toward the author and the author's answer back to the family, and never also the private-messages row. Withdrawing a behaviour note sends no push; the family sees the withdrawal on the child's page. A presence request's urgency is its own setting in 038, not the notice rule above.
 
 For progress, send only for the listed teacher-authored records and linked corrections that change their family-visible content. A correction changing only the reason or metadata, a no-op save, goals, unit preferences, recognition recomputation, reads and prints produce no separate push. An exercise addressed to a group is resolved per currently enrolled pupil and authorised guardian. Existing source access and 029 correction rules apply.
 
@@ -75,7 +105,7 @@ No automatic push is created for sign-in codes and invitations (existing email f
 - **FR-002**: Offer separate optional category switches per active school membership/role; each category defaults on when no explicit preference exists. Persist changes across devices. Mandatory categories are displayed but cannot be disabled in the product.
 - **FR-003**: Respect device permission, OS settings and delivery failure. Explain permission state and offer a path to device settings. Do not equate push acceptance with receipt, reading or acknowledgement.
 - **FR-004**: Resolve current membership, school, role, relationships, source permissions, category preference and event relevance at dispatch. On opening, re-check current membership, school, role, relationships and source permissions; changing a push preference never removes access to an otherwise authorised destination. Never reveal another school, an unrelated child, another payer, expired cover or revoked access.
-- **FR-005**: Send only the school name, generic translated prompt and opaque navigation reference; omit names, message text, counts, marks, money and sensitive details. Authenticate and re-authorise on open; show a safe unavailable state on failure.
+- **FR-005**: Send only the school name, generic translated prompt and opaque navigation reference; omit names, message text, counts, marks, money and sensitive details. Authenticate and re-authorise on open; show a safe unavailable state on failure. *Amended 2026-12-20:* FR-017, FR-018 and FR-019 give presence requests and teacher notes their own generic wording; the same limits apply.
 - **FR-006**: Preserve source records and the existing inbox or feature destination regardless of push or preference. Do not create a suggestion inbox preview or expose suggestion content or counts in notifications.
 - **FR-007**: Process asynchronous delivery in small idempotent batches, with bounded retries, expiry, invalid-target cleanup and one logical delivery per event or group and destination. Retry unknown provider outcomes within the same bounds; this can result in duplicate device notifications. Do not retry permanent failures indefinitely.
 - **FR-008**: Register and refresh each installation's destination only after permission and authenticated context; unregister or deactivate it on logout, permission withdrawal, invalidation and membership loss without disabling another device or school role.
@@ -85,7 +115,17 @@ No automatic push is created for sign-in codes and invitations (existing email f
 - **FR-012**: For progress coalesce saves per recipient and pupil over a 15-minute window; for suggestion submissions coalesce per director over 15 minutes. On opening a grouped alert navigate to the authorised feature list, not an arbitrary item. Check current eligibility when dispatching.
 - **FR-013**: Update the existing specs 029 and 030 to allow the above events while maintaining their access restrictions; 005 notice delivery and opt-in email fallback follow the amended 005 FR-010, FR-026 and FR-028. Suppressing an optional category alone does not trigger email fallback; fallback still requires no active push destination, separate email opt-in and a verified address.
 - **FR-014**: Provision a new, separate staging Firebase project and Android app for fictional staging data, with Cloud Messaging on the free tier. Infrastructure and CI configuration MUST follow the constitution's infrastructure-as-code and secret-handling rules. A real device delivery test is required before claiming staging delivery works.
+- **FR-015** *(amended 2026-12-20)*: Add the mandatory category «طلبات الحضور العاجلة» (urgent presence requests), separate from «الإعلانات الضرورية». It carries only the inventory's urgent presence request events. Preferences show it as required with no in-app off switch (FR-002). It never overrides operating-system settings: permission, a disabled channel, Focus or a turned-off time-sensitive setting win.
+- **FR-016** *(amended 2026-12-20)*: Present urgent presence request pushes with the `time-sensitive` interruption level on iPhone; Critical Alerts are not used. On Android, post them on their own high-importance channel named «طلبات الحضور العاجلة», distinct from the school-inbox channel, and create it before the first such push so guardians can manage it in the system settings. Other categories keep their current presentation.
+- **FR-017** *(amended 2026-12-20)*: The guardian push for an urgent presence request reads «طلب عاجل: نرجو حضوركم إلى المدرسة» under the school name, with no child name, reason, note, waiting place or time. The escalation push to staff reads «طلب حضور عاجل يحتاج متابعتك.» with no child, guardian or reason. *(Amended 2026-12-20 after the spec cross-check.)* The guardian push when the office cancels an urgent request reads «أُلغي الطلب العاجل، لا حاجة للحضور.», with no child or reason; it reveals nothing the first push did not. Final Arabic wording is reviewed with an Arabic-speaking school user (SC-005).
+- **FR-018** *(amended 2026-12-20)*: Non-urgent presence requests follow the guardian's school-notices preference. Their push reads «لديك تنبيه جديد من المدرسة.» under the school name, with no child, type or mailbox.
+- **FR-019** *(amended 2026-12-20)*: Add the optional category «ملاحظات المعلّمين» (teacher notes), on by default like the other optional categories (FR-002). It covers the guardian events, the note or incident sent to the direction, and acknowledgements and replies sent back to the note's author (040 FR-035). Every push in it reads «لديك تنبيه جديد من المدرسة.» under the school name, with no child, kind (praise, concern or incident), note text or name of who acted, the same for praise.
+- **FR-020** *(amended 2026-12-20)*: 039's extra-session notice to families (039 FR-028), its update after a change of date, time or room (039 FR-031) and its cancellation follow-up (039 FR-030) use the existing optional school-notices category (039 FR-033) and the existing generic prompt, since these notices are in الرسائل.
+- **FR-021** *(amended 2026-12-20)*: A push for a child-specific item (005 FR-032), whether a presence request or a behaviour note, opens that item directly after sign-in and re-authorisation, never «الرسائل». If access has ended it shows the safe unavailable state (FR-005). Android and iPhone behave the same (FR-009), and the demo writes each of these pushes to its mailbox (FR-010).
+- **FR-022** *(amended 2026-12-20)*: Add the optional staff category «الحصص الإضافية» (extra sessions), on by default, for the two 039 staff events in the inventory (039 FR-034): the direction when a teacher adds, edits or cancels an extra session, and the session's teacher when someone else does. The actor is never pushed. Its push reads «لديك تنبيه جديد من المدرسة.» under the school name, with no teacher, group, room or time *(wording amended 2026-12-20 after the spec cross-check)*. Its Arabic name is reviewed with the other new strings (SC-005).
 
+
+*Reference for planning, not a requirement (amended 2026-12-20).* The code paths these categories change: `crates/app/src/inbox/delivery.rs` (category, wording and navigation reference per event), `crates/worker/src/push.js` (APNs `interruption-level` and the FCM Android channel), the Android messaging service `android/app/src/product/java/com/manbitna/app/inbox/InboxMessagingService.kt` (the new channel and opening the item) and the iPhone `ios/Manbitna/App/NotificationRouter.swift` (routing to the request or note). `locales/*.ftl` gains the three category names.
 
 ### Access Boundaries
 
@@ -105,7 +145,8 @@ All data belongs to one school. A role sees only its own preferences and eligibl
 - **SC-004**: Retry, duplicate, rotated-token and revoked-access tests produce one logical delivery per event or group and destination and no unauthorised disclosure. Simulate provider acceptance followed by a lost response: bounded retries may create duplicate device notifications, which must remain generic and safely authorised on opening.
 - **SC-005**: At least four of five school users can find and change a category on a phone in one minute; an Arabic-speaking school user approves the copy.
 - **SC-006**: Demo sends zero real pushes and displays isolated mailbox entries for all tested event types.
+- **SC-007** *(amended 2026-12-20)*: On a real Android device and a real iPhone, an urgent presence request push arrives on its own channel or as time-sensitive, its lock-screen text has no child name or reason in 100% of checks, and «طلبات الحضور العاجلة» has no in-app off control.
 
 ## Assumptions
 
-Urgent means both important and acknowledgement requested, matching 005 FR-020. Defaults are product decisions pending school review. Push is best effort, not a safety-critical delivery guarantee. Existing email settings remain independent and off by default. School-specific arrival and guardian attendance eligibility are not replaced by category preferences. Progress alerts cover the explicitly listed saved changes, not views, and exclude finance. No new retention period or real data transfer is authorised here.
+For notices, urgent means both important and acknowledgement requested, matching 005 FR-020; a presence request is urgent when 038 marks it so. Defaults are product decisions pending school review. Push is best effort, not a safety-critical delivery guarantee. Existing email settings remain independent and off by default. School-specific arrival and guardian attendance eligibility are not replaced by category preferences. Progress alerts cover the explicitly listed saved changes, not views, and exclude finance. No new retention period or real data transfer is authorised here.

@@ -134,6 +134,7 @@ struct NotificationPreferencesView: View {
     @State private var actions: InboxActions
     @State private var preferences: InboxSchemas.NotificationPreferences?
     @State private var pushUnavailable = false
+    @State private var optionalAlerts: OptionalAlertsModel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.l10n) private var l10n
 
@@ -141,6 +142,7 @@ struct NotificationPreferencesView: View {
         self.env = env
         self.onBack = onBack
         _actions = State(initialValue: InboxActions(onFailure: env.onFailure))
+        _optionalAlerts = State(initialValue: OptionalAlertsModel(service: env.categories))
     }
 
     private static let isDemo: Bool = {
@@ -159,6 +161,7 @@ struct NotificationPreferencesView: View {
         .task {
             await env.push?.refreshPermissionState()
             await load()
+            await actions.perform { [optionalAlerts] in try await optionalAlerts.load() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await env.push?.refreshPermissionState() } }
@@ -190,11 +193,16 @@ struct NotificationPreferencesView: View {
                 InboxButton(l10n.t("android-notification-settings")) { push.openSystemSettings() }
             }
             if enrolled {
-                InboxButton(l10n.t("inbox-push-disable"), enabled: !actions.busy) {
-                    actions.run { [env] in
-                        try await push.disable(membershipId: env.membershipId)
-                        self.preferences = try await env.service.preferences()
+                // Optional categories only: the registration stays, so mandatory alerts still arrive (037 FR-015).
+                if optionalAlerts.offered {
+                    InboxButton(
+                        l10n.t(optionalAlerts.allOff ? "inbox-push-optional-on" : "inbox-push-optional-off"),
+                        enabled: !actions.busy && !optionalAlerts.busy
+                    ) {
+                        actions.run { [optionalAlerts] in try await optionalAlerts.toggle() }
                     }
+                    .accessibilityIdentifier("settings.optional-alerts")
+                    if !optionalAlerts.allOff { InboxText(text: l10n.t("inbox-push-optional-off-hint")) }
                 }
             } else {
                 InboxButton(l10n.t("inbox-push-enable"), enabled: !actions.busy) {

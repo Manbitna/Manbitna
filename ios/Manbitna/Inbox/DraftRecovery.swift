@@ -13,6 +13,8 @@ struct NoticeDraftSelection: Codable, Equatable, Sendable {
         case selectedStaff = "selected_staff"
         case allGuardians = "all_guardians"
         case groups
+        /// The guardians of named pupils (005 FR-029). Set on the web; a phone keeps it as it is (028 FR-016).
+        case pupils
     }
 
     enum GroupRecipients: String, Codable, Sendable {
@@ -25,6 +27,8 @@ struct NoticeDraftSelection: Codable, Equatable, Sendable {
     var staffMembershipIds: [String]?
     var groupIds: [String]?
     var groupRecipients: GroupRecipients?
+    /// Pupils mode only; kept as the school sent it so a saved text change never alters the audience.
+    var studentIds: [String]?
 }
 
 /// Mirrors `Flags`. `pinUntil` is the contract's `yyyy-MM-dd` date as text.

@@ -79,6 +79,10 @@ struct OfficePupilRow {
     origin: String,
     pupil_href: String,
     profile_href: String,
+    // 040 behaviour notes (FR-002): the director's «ملاحظة» button and this lesson's count.
+    note_href: String,
+    note_label: String,
+    note_sent: bool,
 }
 
 struct HistRow {
@@ -367,10 +371,14 @@ pub(crate) async fn render_register_page(
         })
         .collect();
 
+    // 040 behaviour notes (FR-002): directors only (the office register's other readers write no notes).
+    let director = req.actor.role == domain::Role::Director;
+    let notes = if director { crate::web::behaviour::lesson_counts(req, session_id).await } else { HashMap::new() };
     let roster: Vec<OfficePupilRow> = view
         .roster
         .iter()
         .map(|e| {
+            let n = notes.get(&e.student_id).copied().unwrap_or(0);
             let m = e.mark.clone().unwrap_or_else(|| "unmarked".into());
             if let Some(count) = counts.iter_mut().find(|c| c.kind == m) {
                 count.value += 1;
@@ -399,6 +407,9 @@ pub(crate) async fn render_register_page(
                 origin,
                 pupil_href: format!("{root}/students/{}/attendance", e.student_id),
                 profile_href: crate::web::students::common::record_path(&req.actor, e.student_id),
+                note_href: if director { crate::web::behaviour::compose_href(&req.actor, &[e.student_id], Some(session_id), Some(view.session.group_id), &auth.path) } else { String::new() },
+                note_label: if n > 0 { tr.t_args("behaviour-note-button-count", &i18n::Args::new().num("count", n)) } else { tr.t("behaviour-note-button") },
+                note_sent: n > 0,
             }
         })
         .collect();

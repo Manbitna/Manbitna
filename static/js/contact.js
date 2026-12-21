@@ -4,6 +4,6 @@ document.addEventListener('click', (e) => {
   if (!a) return;
   const d = a.dataset;
   const f = document.getElementById('outcome-' + d.guardian);
-  if (navigator.sendBeacon) navigator.sendBeacon(d.attempt, new URLSearchParams({ client_id: d.client, guardian_id: d.guardian, purpose: 'absence_follow_up' }));
+  if (navigator.sendBeacon) navigator.sendBeacon(d.attempt, new URLSearchParams(Object.assign({ client_id: d.client, guardian_id: d.guardian, purpose: d.purpose || 'absence_follow_up' }, d.request ? { presence_request_id: d.request } : {})));
   if (f) f.open = true;
 });

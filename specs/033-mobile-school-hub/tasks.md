@@ -109,3 +109,13 @@ Phase 2 blocks everything. US2 (Phase 3) before US1 (the bar must open the Schoo
 ## Strategy
 
 MVP = Phases 2, 3, 4 (layouts and School tab) on Android: that already removes the flat More list for the director. US4 follows as the second slice since it changes the most existing screens; US3, US5 and US6 are small. Ship Android in one pull request with slices S0 = Phase 2, S1 = US2, S2 = US1, S3 = US4, S4 = US3/US5/US6; iPhone follows the same slices in its own pull request.
+
+## Phase 11: Foundation for 038–040 (2026-12-20)
+
+Convergence pass for the 2026-12-20 amendment (FR-020, User Story 6 scenario 5). Starting point: the phone office home renders `summary.decisions` (Android `android/app/src/main/java/com/manbitna/app/home/OfficeHomeBlocks.kt` and `OfficeHome.kt`, iPhone `ios/Manbitna/Pages/OfficeHome/OfficeHomeView.swift`), parsed from `/home/summary` in `android/app/src/main/java/com/manbitna/app/api/OfficeApi.kt` and `ios/ManbitnaAPI/Sources/Home012/openapi.yaml`. The `attention` block comes from 027 T059. Unchecked tasks T028 and T029 (Home order) are untouched; the tasks below place the new block before what they order.
+
+- [X] T041 Parse the `attention` block in `android/app/src/main/java/com/manbitna/app/api/OfficeApi.kt` and render it first on the director's and administrator's Home in `android/app/src/main/java/com/manbitna/app/home/OfficeHome.kt` and `OfficeHomeBlocks.kt`: one card shape, at most five with «عرض الكل (n)» expanding in place, hidden when empty, the action opening a bottom sheet or pushing its page with رجوع per FR-020, FR-010 (missing)
+- [X] T042 Extend `android/app/src/test/java/com/manbitna/app/redesign/OfficeHomeScreensTest.kt`: the block comes first with an urgent card on top, then FR-009's cards; teacher and guardian homes unchanged per US6/AC5, FR-020 (missing)
+- [X] T043 Regenerate the Home012 client and render the same block first in `ios/Manbitna/Pages/OfficeHome/OfficeHomeModels.swift` and `ios/Manbitna/Pages/OfficeHome/OfficeHomeView.swift`, with the same order, labels and actions as Android per FR-020, FR-012 (missing)
+- [X] T044 Add the iPhone test for the block order and the expand action in `ios/ManbitnaTests/` per US6/AC5 (missing)
+- [ ] T045 Run `cargo run -p tokens -- parity` and a side-by-side check of the block on both phones in the demo school per FR-012, SC-005 (missing)

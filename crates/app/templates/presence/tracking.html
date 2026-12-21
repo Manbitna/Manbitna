@@ -1,0 +1,81 @@
+{% extends "layouts/app.html" %}
+{# 038 office tracking of one pupil's request (FR-021, FR-024, FR-025, FR-032): the reason for request
+   handlers only, each guardian on one line with the answer or «لم يصله إشعار» and, with the contact
+   permission, the 004 call sheet opened for this request from the start (FR-007); the history; remind,
+   «سُلِّم», cancel with a reason, and close for a non-urgent request. Dialogs are native <dialog> (#35). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name) }}
+{% if let Some(p) = problem %}{{ fb::banner("error", p) }}{% endif %}
+<section class="card stack" data-testid="presence-summary">
+  <div class="cluster">{% if urgent %}{{ content::status("absent", tr.t("presence-app-urgent")) }}{% endif %}{{ content::status("neutral", state_label) }}<span class="t-small">{{ sent_line }}</span></div>
+  {% if !reason.is_empty() %}<p class="t-body" data-testid="presence-reason"><b>{{ tr.t("presence-app-reason") }}:</b> {{ reason }}</p>{% endif %}
+  {% if !waiting_place.is_empty() %}<p class="t-body"><b>{{ tr.t("presence-app-waiting-place") }}:</b> {{ waiting_place }}</p>{% endif %}
+  {% if !note.is_empty() %}<p class="t-body" dir="auto">{{ note }}</p>{% endif %}
+  {% if !subject.is_empty() %}<p class="t-heading" dir="auto">{{ subject }}</p>{% endif %}
+  {% if !message.is_empty() %}<p class="t-body" dir="auto">{{ message }}</p>{% endif %}
+  {% if !slots.is_empty() %}<ul class="stack">{% for s in slots %}<li class="t-small">{{ s }}</li>{% endfor %}</ul>{% endif %}
+  <p class="t-body" data-testid="presence-replies">{{ replies }}</p>
+  {% if !escalated_to.is_empty() %}<p class="t-small" data-testid="presence-escalated">{{ escalated_to }}</p>{% endif %}
+  {% if !handover.is_empty() %}<p class="t-body" data-testid="presence-handover">{{ handover }}</p>{% endif %}
+  {% if !cancel_reason.is_empty() %}<p class="t-body" data-testid="presence-cancelled">{{ cancel_reason }}</p>{% endif %}
+  {% if !group_href.is_empty() %}<a class="link" href="{{ group_href }}">{{ tr.t("presence-ios-group-title") }}</a>{% endif %}
+</section>
+
+<section class="stack" aria-labelledby="presence-guardians-h" id="call">
+  <h2 class="t-heading" id="presence-guardians-h">{{ tr.t("presence-app-recipients") }}</h2>
+  <ul class="guardian-rows">
+    {% for g in guardians %}
+    <li class="guardian-row" data-testid="presence-guardian" data-state="{{ g.chip }}">
+      <div class="guardian-row-main">
+        <div class="guardian-row-name"><bdi>{{ g.name }}</bdi> <span class="t-small">({{ g.relationship }})</span></div>
+        <div class="guardian-row-detail">{{ content::status(g.chip, g.label) }}{% if !g.opened.is_empty() %} <span class="t-small">{{ g.opened }}</span>{% endif %}</div>
+      </div>
+      {% if !g.call_href.is_empty() %}<a class="btn" data-variant="{% if g.not_reached %}primary{% else %}secondary{% endif %}" href="{{ g.call_href }}" data-testid="presence-call"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ tr.t("presence-app-call") }}</span></a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if open %}
+<div class="cluster" data-testid="presence-actions">
+  <form method="post" action="{{ remind_action }}"><button class="btn" data-variant="secondary" type="submit">{{ tr.t("presence-app-remind") }}</button></form>
+  {% if urgent %}{{ fb::dialog_open("presence-handover", tr.t("presence-app-handover"), "primary") }}{% else %}
+  <form method="post" action="{{ close_action }}"><button class="btn" data-variant="primary" type="submit">{{ tr.t("presence-app-close") }}</button></form>{% endif %}
+  {{ fb::dialog_open("presence-cancel", tr.t("presence-app-cancel"), "quiet") }}
+</div>
+{% if urgent %}
+<dialog class="dialog" id="presence-handover" aria-labelledby="presence-handover-title"{% if open_dialog == "handover" %} open{% endif %}>
+  <form class="dialog-form" method="post" action="{{ handover_action }}">
+    <h2 class="dialog-title t-title" id="presence-handover-title">{{ tr.t("presence-app-handover-title") }}</h2>
+    <fieldset class="field">
+      <legend class="visually-hidden">{{ tr.t("presence-app-handover-title") }}</legend>
+      {% for c in collectors %}<label class="choice"><input type="radio" name="collector" value="{{ c.value }}" required{% if loop.first %} checked{% endif %}> <span>{{ c.label }}</span></label>{% endfor %}
+    </fieldset>
+    <div class="field">
+      <label class="field-label" for="collector-name">{{ tr.t("presence-app-collector-name") }}</label>
+      <div class="field-wrap"><input class="field-input" id="collector-name" name="collector_name" type="text" maxlength="80" dir="auto"></div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="collector-relationship">{{ tr.t("presence-app-collector-relationship") }}</label>
+      <div class="field-wrap"><input class="field-input" id="collector-relationship" name="collector_relationship" type="text" maxlength="40" dir="auto"></div>
+    </div>
+    <div class="dialog-actions">
+      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+      <button type="submit" class="btn" data-variant="primary" data-testid="btn-handover">{{ tr.t("presence-app-handover") }}</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{{ fb::dialog("presence-cancel", tr.t("presence-app-cancel"), tr.t("presence-ios-cancel-message"), tr.t("presence-app-cancel"), tr.t("action-back"), cancel_action, true, tr.t("presence-app-cancel-reason"), "", true) }}
+{% endif %}
+
+<section class="stack" aria-labelledby="presence-history-h">
+  <h2 class="t-heading" id="presence-history-h">{{ tr.t("presence-app-history") }}</h2>
+  <ol class="stack" data-testid="presence-history">
+    {% for h in history %}<li class="t-small"><bdi>{{ h.at }}</bdi> · <bdi>{{ h.actor }}</bdi> · {{ h.label }}</li>{% endfor %}
+  </ol>
+</section>
+{% endblock %}

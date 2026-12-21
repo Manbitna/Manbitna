@@ -1,0 +1,47 @@
+{# 039 one extra session for the direction (T036; FR-020, FR-024, FR-035): the facts, the reason or «لم يذكر المعلّم
+   سببًا», the note, the full check with every name, the history and the actions. The body of the list's sheet
+   (htmx) and of the session's own page. `d` is `web::office::extra_sessions::Detail`. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/actions.html" as actions %}
+{% import "extra_sessions/_block.html" as xb %}
+{% macro detail(d) %}
+<article class="stack xs-detail" data-testid="extra-detail" data-session="{{ d.id }}">
+  <h2 class="t-heading">{{ d.heading }}</h2>
+  <p>{% if d.state == "cancelled" %}{{ content::status("neutral", d.state_label) }}{% else if d.state == "new" || d.state == "needs_decision" %}{{ content::status("late", d.state_label) }}{% else %}{{ content::status("extra", d.state_label) }}{% endif %} <span class="t-small">{{ d.added_by }}</span></p>
+  {% if d.needs_decision %}{{ fb::banner("warning", tr.t("extra-needs-decision-hint")) }}{% endif %}
+  {{ content::details(d.facts) }}
+  <dl class="details">
+    {% if !d.note.is_empty() %}<div class="details-row"><dt class="details-label t-small">{{ tr.t("extra-detail-note") }}</dt><dd class="details-value"><bdi>{{ d.note }}</bdi></dd></div>{% endif %}
+    <div class="details-row" data-testid="extra-reason"><dt class="details-label t-small">{{ tr.t("extra-detail-reason") }}</dt><dd class="details-value">{% if d.reason.is_empty() %}{{ tr.t("extra-no-reason") }}{% else %}<bdi>{{ d.reason }}</bdi>{% endif %}</dd></div>
+  </dl>
+  {% if d.check_ran %}
+  <section class="xs-check" aria-labelledby="xs-dcheck-h" data-testid="extra-check">
+    <h3 class="t-caption" id="xs-dcheck-h">{{ tr.t("extra-detail-check") }}</h3>
+    <ul class="xs-check-lines">
+      {%- if d.check.is_empty() %}<li class="xs-check-line" data-severity="ok">{% call actions::sym("check", "sm") %}{% endcall %}<span>{{ tr.t("extra-check-ok") }}</span></li>{% endif %}
+      {%- for l in d.check %}<li class="xs-check-line" data-severity="{{ l.severity }}" data-kind="{{ l.kind }}">{% if l.severity == "block" %}{% call actions::sym("x", "sm") %}{% endcall %}{% else if l.severity == "warn" %}{% call actions::sym("triangle-alert", "sm") %}{% endcall %}{% else %}{% call actions::sym("circle-minus", "sm") %}{% endcall %}{% endif %}<span>{{ l.text }}</span></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% call xb::history(d.history) %}{% endcall %}
+  <div class="xs-actions">
+    {% if !d.seen_action.is_empty() %}<form method="post" action="{{ d.seen_action }}"><input type="hidden" name="back" value="{{ d.back }}"><button class="btn" type="submit" data-variant="primary" data-testid="extra-seen">{{ tr.t("extra-seen") }}</button></form>{% endif %}
+    {% if !d.edit_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ d.edit_href }}" data-testid="extra-edit-link">{{ tr.t("extra-edit") }}</a>{% endif %}
+    <a class="btn" data-variant="quiet" href="{{ d.open_href }}" data-testid="extra-open-session">{{ tr.t("extra-open-session") }}</a>
+  </div>
+  {% if !d.cancel_action.is_empty() %}
+  <details class="xs-disclosure" data-testid="extra-cancel">
+    <summary>{{ tr.t("extra-cancel-session") }}</summary>
+    <form method="post" action="{{ d.cancel_action }}" class="stack form-body">
+      <p class="t-body">{{ tr.t("extra-cancel-lead") }}</p>
+      <div class="field" data-kind="textarea">
+        <label class="field-label" for="xs-cancel-reason">{{ tr.t("extra-field-reason") }}</label>
+        <textarea class="field-input" id="xs-cancel-reason" name="reason" rows="3" dir="auto" maxlength="500"></textarea>
+      </div>
+      <div class="xs-actions"><button class="btn" type="submit" data-variant="danger" data-fill="true" data-testid="extra-cancel-submit">{{ tr.t("extra-cancel-session") }}</button></div>
+    </form>
+  </details>
+  {% endif %}
+</article>
+{% endmacro %}

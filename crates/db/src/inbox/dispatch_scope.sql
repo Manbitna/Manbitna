@@ -8,18 +8,22 @@ WITH job_school AS (
 valid_intent AS (
     SELECT i.*, least(i.created_at, coalesce(source.created_at, i.created_at)) + interval '23 hours' AS deadline,
            r.ack_epoch,
-           CASE
+           -- 037 FR-015 to FR-022: an alert naming its inventory row, or a child-specific item, takes
+           -- that row's category; otherwise the notice's classification.
+           coalesce(i.category, item.category, CASE
              WHEN i.kind = 'attendance' AND source.kind::text = 'register.reminder' THEN 'register_reminders'
              WHEN i.kind = 'attendance' AND source.kind::text IN ('attendance.visible', 'attendance.arrived') THEN 'attendance'
              WHEN i.kind = 'attendance' THEN 'cover_action'
              WHEN classification.important AND classification.request_acknowledgement THEN 'essential_notices'
              ELSE 'school_notices'
-           END AS push_category,
+           END) AS push_category,
+           coalesce(i.event, item.event) AS push_event, item.notice_id IS NOT NULL AS child_item,
            school.name_ar, school.name_latin, school.default_language, school.enabled_languages,
            school.digit_system, school.school_day
     FROM job_school school JOIN inbox_alert_intents i ON i.school_id = school.id
     JOIN inbox_notices n ON n.school_id = i.school_id AND n.id = i.notice_id
     LEFT JOIN attendance_outbox source ON source.school_id = n.school_id AND source.id = n.attendance_event_id
+    LEFT JOIN inbox_child_items item ON item.school_id = n.school_id AND item.notice_id = n.id
     CROSS JOIN LATERAL (
         SELECT rev.ack_epoch, rev.kind FROM inbox_notice_revisions rev
         WHERE rev.school_id = i.school_id AND rev.notice_id = i.notice_id ORDER BY rev.sequence DESC LIMIT 1
@@ -40,9 +44,12 @@ eligible AS (
            CASE WHEN route.language = ANY (i.enabled_languages) THEN route.language ELSE i.default_language END AS language,
            i.digit_system, i.name_ar, i.name_latin, route.email,
            coalesce(person.name_ar, person.name_latin) AS demo_label,
-           consent.enabled_at IS NOT NULL AND i.kind <> 'attendance' AS email_enabled,
-           CASE WHEN i.push_category IN ('essential_notices', 'cover_action') THEN true
-                ELSE coalesce(pref.enabled, true) END AS push_enabled
+           -- 005 FR-034: a child-specific item never falls back to email.
+           consent.enabled_at IS NOT NULL AND i.kind <> 'attendance' AND NOT i.child_item AS email_enabled,
+           -- Mandatory categories ignore any in-app preference (037 FR-002, FR-015).
+           CASE WHEN i.push_category IN ('essential_notices', 'cover_action', 'urgent_presence_requests') THEN true
+                ELSE coalesce(pref.enabled, true) END AS push_enabled,
+           i.push_category, i.push_event
     FROM valid_intent i JOIN inbox_recipients r ON r.school_id = i.school_id AND r.notice_id = i.notice_id
     JOIN persons person ON person.school_id = r.school_id AND person.id = r.person_id AND person.archived_at IS NULL
     JOIN memberships m ON m.school_id = r.school_id AND m.person_id = r.person_id AND m.role = r.addressed_role
@@ -51,7 +58,11 @@ eligible AS (
     LEFT JOIN notification_preferences pref ON pref.school_id = m.school_id AND pref.membership_id = m.id
       AND pref.category = i.push_category
     LEFT JOIN inbox_email_preferences consent ON consent.school_id = m.school_id AND consent.membership_id = m.id
-    WHERE EXISTS (
+    WHERE NOT EXISTS (
+        -- The person who acted is never pushed (037 FR-004).
+        SELECT FROM memberships actor WHERE actor.school_id = i.school_id AND actor.id = i.actor_id
+          AND actor.person_id = r.person_id
+    ) AND EXISTS (
         SELECT FROM inbox_live_paths p WHERE p.school_id = r.school_id AND p.recipient_id = r.id
           AND (p.staff_membership_id IS NULL OR p.staff_membership_id = m.id)
           AND (i.kind <> 'attendance' OR r.addressed_role <> 'guardian' OR EXISTS (

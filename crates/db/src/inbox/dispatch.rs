@@ -186,6 +186,27 @@ pub async fn intent_for_revision(
         .map(|row| row.get(0)))
 }
 
+/// The pending publication alerts of one send: the notice's own, and for a child-specific item every
+/// other pupil's copy of the same send (FR-031), so a sender can announce them all at once.
+pub async fn publication_intents(req: &Request<'_>, notice: Uuid) -> Result<Vec<Uuid>> {
+    Ok(req
+        .tx
+        .query_typed(
+            "SELECT i.id FROM inbox_alert_intents i
+             WHERE i.school_id = app.current_school_id() AND i.revision = 1 AND i.kind = 'publication'
+               AND NOT i.complete AND (i.notice_id = $1 OR i.notice_id IN (
+                   SELECT other.notice_id FROM inbox_child_items item
+                   JOIN inbox_child_items other ON other.school_id = item.school_id AND other.draft_id = item.draft_id
+                   WHERE item.school_id = app.current_school_id() AND item.notice_id = $1))
+             ORDER BY i.id",
+            &[(&notice, Type::UUID)],
+        )
+        .await?
+        .iter()
+        .map(|row| row.get(0))
+        .collect())
+}
+
 pub struct Fanout {
     pub dispatches: Vec<Uuid>,
     pub more: bool,
@@ -275,6 +296,10 @@ pub struct Target {
     pub destination: Option<String>,
     pub p256dh: Option<String>,
     pub auth: Option<String>,
+    /// 037 category code sent with the push (contract D).
+    pub category: String,
+    /// The inventory row (`domain::notifications::Event`) that picks the wording, if any.
+    pub event: Option<String>,
 }
 
 pub struct Claim {
@@ -287,6 +312,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         pending AS MATERIALIZED (
             SELECT d.*, lower(e.language) AS language, e.digit_system::text AS digit_system, e.name_ar, e.name_latin,
                    e.email, e.demo_label, e.membership_id, e.email_enabled, e.push_enabled, e.deadline,
+                   e.push_category, e.push_event,
                    dev.kind, dev.destination, dev.p256dh, dev.auth_key,
                    EXISTS (SELECT FROM live_devices other WHERE other.school_id = e.school_id AND other.membership_id = e.membership_id) AS has_push
             FROM inbox_dispatches d
@@ -324,7 +350,8 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
                (SELECT name_ar FROM job_school) AS school_name_ar,
                (SELECT name_latin FROM job_school) AS school_name_latin,
                (SELECT palette_id FROM job_school) AS palette_id,
-               (SELECT logo_object_key FROM job_school) AS logo_object_key
+               (SELECT logo_object_key FROM job_school) AS logo_object_key,
+               p.push_category, p.push_event
         FROM assessed p JOIN updated u ON u.id = p.id");
     let rows = job
         .tx
@@ -358,6 +385,8 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         p256dh: r.get(11),
         auth: r.get(12),
         registration_id: r.get(13),
+        category: r.get::<_, Option<String>>("push_category").unwrap_or_default(),
+        event: r.get("push_event"),
     });
     Ok(Claim {
         target,
@@ -378,17 +407,24 @@ pub enum Completion {
     Retry(u32),
 }
 
+impl Completion {
+    /// (state, outcome, retry delay in seconds), shared with staff alerts.
+    pub(crate) fn parts(self) -> (&'static str, Option<&'static str>, Option<i32>) {
+        match self {
+            Completion::Accepted => ("accepted", None, None),
+            Completion::Skipped(reason) => ("skipped", Some(reason), None),
+            Completion::Failed(reason) => ("failed", Some(reason), None),
+            Completion::Retry(after) => (
+                "pending",
+                Some("retry"),
+                Some(i32::try_from(after).unwrap_or(i32::MAX)),
+            ),
+        }
+    }
+}
+
 pub async fn finish(job: &Job<'_>, target: &Target, result: Completion) -> Result<()> {
-    let (state, reason, delay) = match result {
-        Completion::Accepted => ("accepted", None, None),
-        Completion::Skipped(reason) => ("skipped", Some(reason), None),
-        Completion::Failed(reason) => ("failed", Some(reason), None),
-        Completion::Retry(after) => (
-            "pending",
-            Some("retry"),
-            Some(i32::try_from(after).unwrap_or(i32::MAX)),
-        ),
-    };
+    let (state, reason, delay) = result.parts();
     job.tx.execute_typed("UPDATE inbox_dispatches SET state = $3, outcome = $4, lease_id = NULL, leased_until = NULL,
         due_at = coalesce(now() + make_interval(secs => $5::integer), due_at),
         finished_at = CASE WHEN $3 <> 'pending' THEN now() END

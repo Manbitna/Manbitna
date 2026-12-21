@@ -64,6 +64,9 @@ class InboxApi internal constructor(
         suspend fun notices(view: String, child: String?, cursor: String? = null): NoticePage =
             read("$path/notices", "view" to view, "childId" to child, "cursor" to cursor)
         suspend fun notice(id: String): NoticeDetail = read("$path/notices/$id")
+        /** Child-specific items for a guardian: [state] is `open` or `all`, [studentId] narrows to one child. */
+        suspend fun childItems(studentId: String? = null, state: String = "all"): List<ChildItem> =
+            read<ChildItems>("$path/child-items", "studentId" to studentId, "state" to state).items
         suspend fun opened(id: String, sequence: Int, key: String): Receipt =
             write(HttpMethod.Post, "$path/notices/$id/opened", key, Open(sequence))
         suspend fun acknowledge(id: String, sequence: Int, key: String): Receipt =

@@ -1,0 +1,12 @@
+{% extends "layouts/app.html" %}
+{# 038 office list (FR-021): one line per pupil, sorted by what needs action; open or past. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+<nav class="seg" aria-label="{{ title }}"><span class="seg-track">
+  <a class="seg-item" href="{{ open_href }}"{% if open %} aria-current="page"{% endif %}><span class="seg-text">{{ tr.t("presence-state-open") }}</span></a>
+  <a class="seg-item" href="{{ past_href }}"{% if !open %} aria-current="page"{% endif %}><span class="seg-text">{{ tr.t("presence-web-past") }}</span></a>
+</span></nav>
+{{ content::table(title, columns, rows, tr.t("presence-web-empty")) }}
+{% endblock %}

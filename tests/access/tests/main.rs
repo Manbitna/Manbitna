@@ -134,3 +134,16 @@ fn every_suite_file_is_declared_in_this_target() {
 }
 
 mod notifications;
+
+// Foundation 038–040 (2026-12-20)
+mod inbox_child_items;
+
+// Foundation 038–040 (2026-12-20): staff alerts
+mod staff_alerts;
+// 039 exceptional session
+mod extra_sessions;
+// 038 guardian presence request
+mod presence;
+
+// 040 behaviour notes
+mod behaviour_notes;

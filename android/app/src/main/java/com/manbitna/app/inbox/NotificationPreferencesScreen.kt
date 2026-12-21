@@ -62,6 +62,7 @@ private fun NotificationPreferencesContent(
     var categories by remember(membershipId) { mutableStateOf<NotificationCategories?>(null) }
     val enable: () -> Unit = {
         permissionDenied = false
+        ensureInboxChannels(context)
         actions.write { key ->
             val fcmToken = if (BuildConfig.INBOX_DEMO) null else
                 withTimeoutOrNull(12_000) { InboxPushProvider.token(context) } ?: throw PushUnavailable()
@@ -70,7 +71,7 @@ private fun NotificationPreferencesContent(
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && inboxPushAllowed(context)) enable() else permissionDenied = true
+        if (granted && inboxRegistrationAllowed(context)) enable() else permissionDenied = true
     }
     InboxPage(R.string.inbox_alert_preferences, modifier, back) {
         InboxLoad(actions, {
@@ -88,14 +89,7 @@ private fun NotificationPreferencesContent(
             }
             categories?.categories?.forEach { category ->
                 // Show only categories already enforced by the current dispatch pipeline.
-                val label = when (category.category) {
-                    "essential_notices" -> R.string.notification_category_essential_notices
-                    "cover_action" -> R.string.notification_category_cover_action
-                    "school_notices" -> R.string.notification_category_school_notices
-                    "register_reminders" -> R.string.notification_category_register_reminders
-                    "attendance" -> R.string.notification_category_attendance
-                    else -> null
-                }
+                val label = notificationCategoryLabel(category.category)
                 if (label != null) {
                     val categoryLabel = stringResource(label)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -131,7 +125,7 @@ private fun NotificationPreferencesContent(
             if (!enrolled) {
                 InboxButton(R.string.inbox_push_enable, !actions.busy) {
                     when {
-                        BuildConfig.INBOX_DEMO || inboxPushAllowed(context) -> enable()
+                        BuildConfig.INBOX_DEMO || inboxRegistrationAllowed(context) -> enable()
                         Build.VERSION.SDK_INT >= 33 -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else -> permissionDenied = true
                     }
@@ -139,6 +133,23 @@ private fun NotificationPreferencesContent(
             }
         }
     }
+}
+
+/**
+ * The word for a category the school sends (037 FR-002, FR-015, FR-019, FR-022); a code this app does not know is not drawn.
+ * The school lists a category only once something sends it. `urgent_presence_requests` comes with `mandatory`, which the
+ * screen shows as «ضروري» with no switch.
+ */
+internal fun notificationCategoryLabel(code: String): Int? = when (code) {
+    "essential_notices" -> R.string.notification_category_essential_notices
+    "cover_action" -> R.string.notification_category_cover_action
+    "school_notices" -> R.string.notification_category_school_notices
+    "register_reminders" -> R.string.notification_category_register_reminders
+    "attendance" -> R.string.notification_category_attendance
+    "urgent_presence_requests" -> R.string.notification_category_urgent_presence_requests
+    "teacher_notes" -> R.string.notification_category_teacher_notes
+    "extra_sessions" -> R.string.notification_category_extra_sessions
+    else -> null
 }
 
 /**
@@ -168,7 +179,8 @@ internal suspend fun refreshInboxPush(context: Context, api: InboxApi, token: St
     val registrations = PushRegistrations(context, token)
     val ids = registrations.enrolledMemberships()
     if (ids.isEmpty()) return
-    val allowed = inboxPushAllowed(context)
+    ensureInboxChannels(context)
+    val allowed = inboxRegistrationAllowed(context)
     val fcmToken = if (allowed) {
         try {
             withTimeoutOrNull(12_000) { InboxPushProvider.token(context) } ?: return

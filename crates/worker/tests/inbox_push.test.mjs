@@ -221,3 +221,49 @@ test('APNs treats a network failure as retryable and refuses unsafe input before
     globalThis.fetch = original;
   }
 });
+
+// 037 FR-016 (amended 2026-12-20): only urgent presence requests are time-sensitive; every alert
+// carries its category next to the path, never inside aps.
+test('APNs marks only urgent presence requests time-sensitive and carries the category', async () => {
+  const key = await apnsKey();
+  const alert = (category) => JSON.stringify({ id: 'x', title: 'Fictional School', prompt: 'Line', path: '/inbox/open/n2', category });
+  await withApns([{ status: 200 }], async (calls) => {
+    for (const category of ['urgent_presence_requests', 'teacher_notes']) {
+      assert.equal(await sendInboxApns('TEAM123456', 'KEY1234567', key.pem, 'com.manbitna.app',
+        'api.sandbox.push.apple.com', apnsToken, 600, 'dispatch-2', alert(category)), 'accepted');
+    }
+    const [urgent, note] = calls.map((call) => JSON.parse(call.body));
+    assert.equal(urgent.aps['interruption-level'], 'time-sensitive');
+    assert.equal(urgent.category, 'urgent_presence_requests');
+    assert.equal(note.aps['interruption-level'], undefined);
+    assert.equal(note.category, 'teacher_notes');
+    assert.equal(urgent.aps.category, undefined);
+  });
+});
+
+test('FCM forwards the category and the urgent channel as string data', async () => {
+  const algorithm = {
+    name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256',
+  };
+  const { privateKey } = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
+  const pem = Buffer.from(await crypto.subtle.exportKey('pkcs8', privateKey)).toString('base64');
+  const original = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (url, options) => {
+    if (url === 'https://oauth2.googleapis.com/token') {
+      return Response.json({ access_token: 'fictional-oauth-token-2', expires_in: 3600 });
+    }
+    sent.push(JSON.parse(options.body).message.data);
+    return Response.json({});
+  };
+  try {
+    const payload = { id: 'x', title: 'Fictional School', prompt: 'Line', path: '/inbox/open/n3',
+      category: 'urgent_presence_requests', channel: 'presence_urgent' };
+    assert.equal(await sendInboxFcm('fictional', 'other@example.test', pem, 'test-device', 600, JSON.stringify(payload)), 'accepted');
+    assert.deepEqual(sent[0], payload);
+    assert.ok(Object.values(sent[0]).every((value) => typeof value === 'string'));
+  } finally {
+    globalThis.fetch = original;
+  }
+});

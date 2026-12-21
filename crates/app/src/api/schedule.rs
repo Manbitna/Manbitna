@@ -74,8 +74,8 @@ fn uuid_query(query: &HashMap<String, String>, key: &str, auth: &Auth) -> Result
     }
 }
 
-fn list_json(views: &[SessionView]) -> Value {
-    Value::Array(views.iter().map(session_json).collect())
+fn list_json(views: &[SessionView], tr: i18n::Translator) -> Value {
+    Value::Array(views.iter().map(|v| session_json(v, tr)).collect())
 }
 
 async fn sessions(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
@@ -94,7 +94,7 @@ async fn sessions(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<
         status,
     };
     let views = db::timetable::reads::office_sessions(&req.tx, from, to, &filter).await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &list_json(&views)))
+    Ok(reply(StatusCode::OK, &list_json(&views, crate::page::translator_for_actor(&req.actor))))
 }
 
 async fn my_sessions(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
@@ -104,7 +104,7 @@ async fn my_sessions(auth: Auth, Extension(db): Extension<Db>, Query(query): Que
     let (from, to) = window(&query, &auth, tr)?;
     let views = db::timetable::reads::teacher_sessions(&req.tx, req.actor.person_id, from, to).await.map_err(|e| auth.internal(e))?;
     let shown: Vec<SessionView> = views.into_iter().filter(|v| !v.is_holiday()).collect();
-    Ok(reply(StatusCode::OK, &list_json(&shown)))
+    Ok(reply(StatusCode::OK, &list_json(&shown, crate::page::translator_for_actor(&req.actor))))
 }
 
 /// How the signed-in person reaches a child's schedule, from the access policy's role rule: the office reads any
@@ -171,7 +171,7 @@ async fn group_sessions(
     let filter = Filter { group_id: Some(group), ..Filter::default() };
     let views = reads::office_sessions(&req.tx, from, to, &filter).await.map_err(|e| auth.internal(e))?;
     let shown: Vec<SessionView> = views.into_iter().filter(|v| !v.is_holiday()).collect();
-    Ok(reply(StatusCode::OK, &list_json(&shown)))
+    Ok(reply(StatusCode::OK, &list_json(&shown, crate::page::translator_for_actor(&req.actor))))
 }
 
 /// `GET /calendar/week?from&to&{subject}` (019 research R3): the days of a subject's week, shaded by the
@@ -214,7 +214,7 @@ async fn student_sessions(
     let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
     let week = db::timetable::reads::family_week(&req.tx, req.actor.person_id, reach, student, today, from, to).await.map_err(|e| auth.internal(e))?;
     match week {
-        Some(w) => Ok(reply(StatusCode::OK, &list_json(&w.sessions))),
+        Some(w) => Ok(reply(StatusCode::OK, &list_json(&w.sessions, crate::page::translator_for_actor(&req.actor)))),
         None => Err(auth.problem(ProblemCode::Forbidden)),
     }
 }
@@ -258,7 +258,7 @@ async fn session(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
     if !allowed || (req.actor.role != Role::Director && req.actor.role != Role::Administrator && view.is_holiday()) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    Ok(reply(StatusCode::OK, &session_json(&view)))
+    Ok(reply(StatusCode::OK, &session_json(&view, crate::page::translator_for_actor(&req.actor))))
 }
 
 async fn today(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
@@ -280,7 +280,7 @@ async fn today(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Has
         HashMap::new()
     };
     let with_progress = |v: &SessionView| {
-        let mut json = session_json(v);
+        let mut json = session_json(v, crate::page::translator_for_actor(&req.actor));
         if let Some((marked, total)) = progress.get(&v.id) {
             json["marked"] = serde_json::json!(marked);
             json["total"] = serde_json::json!(total);
@@ -302,7 +302,7 @@ async fn today(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Has
             "group": { "id": id, "label": label },
             "sessions": views.iter().map(with_progress).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
-        "needs_teacher": data.needs_teacher.iter().map(session_json).collect::<Vec<_>>(),
+        "needs_teacher": data.needs_teacher.iter().map(|v| session_json(v, crate::page::translator_for_actor(&req.actor))).collect::<Vec<_>>(),
         "counts": { "scheduled": data.scheduled, "changed": data.changed, "cancelled": data.cancelled },
     });
     Ok(reply(StatusCode::OK, &body))

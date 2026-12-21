@@ -261,6 +261,10 @@ impl Shell {
         };
         let mut entries = nav::items(&member(actor), &actor.school.slug);
         entries.retain(|e| e.id != "suggestions" || actor.suggestion_box);
+        // 040 behaviour notes: the director's unread count on «ملاحظات السلوك» (FR-019).
+        if let Some(e) = entries.iter_mut().find(|e| e.id == "behaviour-notes") {
+            e.badge = u32::try_from(actor.behaviour_unread).unwrap_or(u32::MAX);
+        }
         Shell {
             nav: nav::view(&entries, tr),
             entries,

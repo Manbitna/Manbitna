@@ -4065,3 +4065,650 @@ notification-category-conversations = المحادثات
 notification-category-suggestions = الاقتراحات
 notification-category-student-progress = تقدم التلميذ
 notification-category-required = ضروري
+
+## Foundation 038–040 (2026-12-20)
+## 037 FR-015 to FR-022: categories and push wording
+notification-category-urgent-presence-requests = طلبات الحضور العاجلة
+notification-category-teacher-notes = ملاحظات المعلّمين
+notification-category-extra-sessions = الحصص الإضافية
+push-urgent-request = طلب عاجل: نرجو حضوركم إلى المدرسة
+push-urgent-cancelled = أُلغي الطلب العاجل، لا حاجة للحضور.
+push-urgent-escalation = طلب حضور عاجل يحتاج متابعتك.
+push-neutral = لديك تنبيه جديد من المدرسة.
+## 037 T051: optional alerts switch
+inbox-push-optional-off = إيقاف التنبيهات الاختيارية
+inbox-push-optional-off-hint = تبقى التنبيهات الضرورية مفعّلة، ومنها طلبات الحضور العاجلة.
+inbox-push-optional-on = تشغيل التنبيهات الاختيارية
+## 005 FR-033: child-specific items on Home and the child's page
+child-items-title = من المدرسة
+child-items-open = فتح
+child-items-current = الحالية
+child-items-past = السابقة
+child-items-urgent = عاجل
+## 005 FR-029 and FR-030: per-pupil audience in the web composer
+inbox-pupils = أولياء تلاميذ محدَّدين
+inbox-search-pupils = ابحث عن تلميذ لإضافته
+inbox-pupil-no-recipient = لا يوجد مستلم لهذا التلميذ.
+inbox-guardian-excluded = مستبعَد
+inbox-guardian-exclude = استبعاد
+inbox-guardian-include = إضافة
+inbox-confirm-no-recipient = أؤكد النشر رغم وجود تلميذ بلا مستلم
+## 005 T075
+inbox-audience-pupils-readonly = تلاميذ محدّدون ({ $count })
+inbox-audience-pupils-web-hint = يُغيَّر هؤلاء المستلمون من موقع المدرسة.
+inbox-publish-pupils-no-recipient = لا يمكن نشر هذا الإعلان من الهاتف: تلميذ واحد على الأقل لا يصل إلى أي ولي أمر. أكمِل من موقع المدرسة.
+## 027 FR-028 to FR-033: the office home's needs-attention list
+attention-title = يحتاج انتباهك
+attention-show-all = عرض الكل ({ $count })
+attention-kind-generic = تنبيه
+## 039 exceptional session (2026-12-20)
+ops-tab-extra-sessions = الحصص الإضافية
+extra-mark = حصة إضافية
+extra-type-makeup = حصة تعويضية
+extra-type-revision = مراجعة إضافية
+extra-type-recitation-catchup = استدراك الحفظ والتلاوة
+extra-type-activity-assessment = نشاط أو تقييم
+extra-type-other = أخرى
+extra-add-action = إضافة حصة إضافية
+extra-form-lead = حصة لمرة واحدة خارج الجدول الأسبوعي
+extra-form-back = رجوع إلى جدولي
+extra-form-back-list = رجوع إلى الحصص الإضافية
+extra-form-details = تفاصيل الحصة
+extra-step-when = الموعد والمكان
+extra-step-why = النوع والملاحظة
+extra-step-next = متابعة
+extra-field-group = المجموعة
+extra-field-group-hint = مجموعاتك في هذا التاريخ فقط
+extra-field-date = التاريخ
+extra-field-date-hint = من اليوم حتى نهاية الفصل
+extra-field-start = وقت البداية
+extra-field-end = وقت النهاية
+extra-field-room = الغرفة (اختيارية)
+extra-room-none = بلا غرفة
+extra-field-teacher = المعلّم
+extra-field-type = نوع الحصة
+extra-field-reason = السبب (اختياري)
+extra-field-reason-hint = تراه الإدارة ويُحفظ في السجل، ولا يظهر للأسر. لا تكتب تفاصيل صحية ولا أسماء الطلاب.
+extra-field-note = ملاحظة للطلاب (اختيارية)
+extra-field-note-hint = تظهر مع الحصة في جدول الطالب وفي رسالة الأسر. لا تكتب تفاصيل صحية ولا أسماء الطلاب.
+extra-form-footer-teacher = تُضاف الحصة إلى جدول المجموعة لهذا التاريخ وحده، ولا تمسّ الجدول الأسبوعي. تُبلَّغ الإدارة والأسر فورًا.
+extra-form-footer-office = تُضاف الحصة لهذا التاريخ وحده ولا تمسّ الجدول الأسبوعي. يُبلَّغ المعلّم والأسر عند النشر.
+extra-submit = إضافة الحصة
+extra-form-cancel = إلغاء
+extra-apply-now = تأكيد التغيير
+extra-save-draft = حفظ المسودّة
+extra-check-title = التحقق من التوفّر
+extra-check-ok = لا تعارض في هذا الموعد.
+extra-check-blocked = يوجد تعارض يمنع الحفظ.
+extra-check-teacher-busy-self = لديك حصة أخرى في هذا الوقت.
+extra-check-teacher-busy = لدى { $teacher } حصة أخرى في هذا الوقت: «{ $group }».
+extra-check-group-busy = لدى «{ $group }» حصة أخرى في هذا الوقت.
+extra-check-room-taken-self = { $room } محجوزة في هذا الوقت. اختر غرفة أخرى أو «بلا غرفة».
+extra-check-room-taken = { $room } محجوزة في هذا الوقت: «{ $group }» مع { $teacher }.
+extra-check-holiday = هذا اليوم عطلة أو إغلاق منشور: { $label }.
+extra-check-outside-window = اختر موعدًا لم يبدأ بعد، قبل نهاية الفصل وداخل فترة نشاط المجموعة.
+extra-check-pupils-self = لدى بعض طلابك حصة أخرى في هذا الوقت: { $names }. يمكنك المتابعة.
+extra-check-pupils = لدى هؤلاء الطلاب حصة أخرى في هذا الوقت: { $names } («{ $groups }»). يمكن المتابعة.
+extra-check-outside-availability = الموعد خارج أوقات عمل المعلّم المعلنة. يمكن المتابعة.
+extra-check-rest-day = هذا اليوم عطلة أسبوعية للمدرسة. يمكن المتابعة.
+extra-check-programme-day-off = هذا اليوم ليس من أيام برنامج المجموعة. يمكن المتابعة.
+extra-check-no-room = لم تُختر غرفة، فلا يجري التحقق من الغرف.
+extra-free-rooms = غرف متاحة في هذا الوقت:
+extra-teachers-free = متاحون
+extra-teachers-busy = غير متاحين
+extra-teacher-why-busy = لديه حصة في هذا الوقت
+extra-teacher-why-availability = خارج أوقات عمله
+extra-error-not-reachable = لا يمكنك إضافة حصة لهذه المجموعة في هذا التاريخ.
+extra-error-not-editable = لا يمكن تعديل هذه الحصة أو إلغاؤها بعد بدايتها أو بعد تسجيل الحضور فيها.
+extra-error-type-inactive = هذا النوع لم يعد متاحًا. اختر نوعًا آخر.
+extra-error-types-limit = يبقى بين نوع واحد و12 نوعًا مفعّلًا.
+extra-error-blocked = تعذّر الحفظ بسبب تعارض. راجع التحقق من التوفّر.
+extra-error-note-length = الملاحظة 300 حرف على الأكثر.
+extra-error-reason-length = السبب 500 حرف على الأكثر.
+extra-error-label-length = اسم النوع من حرف واحد إلى 40 حرفًا.
+extra-added-banner = أُضيفت الحصة، وأُبلغت الإدارة.
+extra-added-banner-office = أُضيفت الحصة، وأُبلغ المعلّم والأسر.
+extra-draft-banner = حُفظت المسودّة. تُنشر من «مسودّات للنشر».
+extra-updated-banner = عُدّلت الحصة.
+extra-cancelled-banner = أُلغيت الحصة.
+extra-list-title = الحصص الإضافية
+extra-period-week = هذا الأسبوع
+extra-period-month = هذا الشهر
+extra-period-all = كل الفترة
+extra-filter-all = الكل
+extra-filter-unseen = لم تُراجَع
+extra-filter-teachers = أضافها المعلّمون
+extra-filter-office = أضافتها الإدارة
+extra-filter-cancelled = ملغاة
+extra-summary-count =
+    { $count ->
+        [zero] لا حصص إضافية
+        [one] حصة إضافية واحدة
+        [two] حصتان إضافيتان
+        [few] { $count } حصص إضافية
+        [many] { $count } حصة إضافية
+       *[other] { $count } حصة إضافية
+    }
+extra-summary-teachers = منها { $total } أضافها المعلّمون
+extra-summary-time = المجموع { $time }
+extra-col-when = الموعد
+extra-col-group = المجموعة
+extra-col-teacher = المعلّم
+extra-col-type = النوع
+extra-col-state = الحالة
+extra-state-new = جديدة
+extra-state-office = من الإدارة
+extra-state-scheduled = مقرّرة
+extra-state-taught = عُقدت
+extra-state-cancelled = ملغاة
+extra-state-needs-decision = تحتاج قرارًا
+extra-needs-decision-hint = المعلّم لم يعد مُسندًا إلى المجموعة في هذا التاريخ.
+extra-added-by = بإضافة { $name }
+extra-seen = اطّلعت
+extra-seen-all = اطّلعت على الكل
+extra-edit = تعديل
+extra-cancel-session = إلغاء الحصة
+extra-open-session = فتح الحصة
+extra-close = إغلاق
+extra-empty = لا حصص إضافية في هذه الفترة.
+extra-detail-type = النوع
+extra-detail-reason = السبب
+extra-no-reason = لم يذكر المعلّم سببًا.
+extra-detail-note = ملاحظة للطلاب
+extra-detail-check = التحقق
+extra-detail-history = السجل
+extra-event-added = أُضيفت الحصة
+extra-event-edited = عُدّلت الحصة
+extra-event-cancelled = أُلغيت الحصة
+extra-event-seen = اطّلعت الإدارة
+extra-event-notice-sent = أُبلغت الأسر
+extra-event-update-sent = أُرسل تحديث للأسر
+extra-event-cancel-notice-sent = أُبلغت الأسر بالإلغاء
+extra-event-flagged = تحتاج قرارًا
+extra-channel-web = من الموقع
+extra-channel-android = من تطبيق أندرويد
+extra-channel-iphone = من تطبيق آيفون
+extra-channel-mcp = من المساعد
+extra-channel-system = تلقائيًا
+extra-cancel-title = إلغاء الحصة الإضافية
+extra-cancel-lead = تبقى الحصة في السجل ملغاة، وتُبلَّغ الأسر بالإلغاء.
+extra-cancel-keep = تراجع
+extra-edit-title = تعديل الحصة الإضافية
+extra-edit-submit = حفظ التعديل
+extra-edit-families-hint = تغيير التاريخ أو الوقت أو الغرفة يُرسل تحديثًا للأسر.
+extra-types-title = أنواع الحصص الإضافية
+extra-types-lead = يبقى بين نوع واحد و12 نوعًا مفعّلًا. إخفاء نوع لا يغيّر الحصص التي تستعمله.
+extra-types-add = إضافة نوع
+extra-types-label = اسم النوع
+extra-types-rename = إعادة التسمية
+extra-types-hide = إخفاء
+extra-types-show = إظهار
+extra-types-hidden = مخفي
+extra-types-save = حفظ
+extra-notice-title = حصة إضافية لـ«{ $group }»
+extra-notice-body = تُعقد حصة إضافية ({ $kind }) لمجموعة «{ $group }» يوم { $date } من { $start } إلى { $to } في { $room }، مع { $teacher }.
+extra-notice-body-no-room = تُعقد حصة إضافية ({ $kind }) لمجموعة «{ $group }» يوم { $date } من { $start } إلى { $to }، مع { $teacher }.
+extra-notice-note = ملاحظة للطلاب: { $note }
+extra-notice-week = تظهر الحصة في جدول الأسبوع.
+extra-notice-update-title = تغيّر موعد الحصة الإضافية لـ«{ $group }»
+extra-notice-update-lead = تغيّر موعد الحصة الإضافية. الموعد الجديد:
+extra-notice-cancel-title = أُلغيت الحصة الإضافية لـ«{ $group }»
+extra-notice-cancel-body = أُلغيت الحصة الإضافية المقرّرة يوم { $date } من { $start } إلى { $to }.
+extra-notice-follows = تتبع هذه الرسالة إشعار «{ $label }».
+extra-card-word = حصة إضافية
+extra-card-unseen-title =
+    { $count ->
+        [zero] لا حصص إضافية جديدة
+        [one] حصة إضافية جديدة
+        [two] حصتان إضافيتان جديدتان
+        [few] { $count } حصص إضافية جديدة
+        [many] { $count } حصة إضافية جديدة
+       *[other] { $count } حصة إضافية جديدة
+    }
+extra-card-unseen-status = بإضافة { $names }
+extra-card-unseen-action = عرض الحصص الإضافية
+extra-card-decision-title = حصة إضافية تحتاج قرارًا: «{ $group }»، { $date }
+extra-card-decision-status = { $teacher } لم يعد مُسندًا إلى المجموعة في هذا التاريخ.
+extra-card-decision-action = مراجعة
+extra-picker-title = اختيار المعلّم
+
+
+## 038 guardian presence request
+presence-title-urgent = طلب حضور عاجل
+presence-title-meeting = دعوة إلى المدرسة
+presence-waiting-place-default = مكتب الإدارة
+presence-group-message = { $reason }. نرجو حضوركم لاصطحاب ابنكم. مكان الانتظار: { $place }.
+presence-slot = { $when } · { $minutes } د
+presence-reason-teacher-absent = غياب الأستاذ وإلغاء الحصة
+presence-reason-medical-emergency = حالة صحية طارئة
+presence-reason-programme-finished = أنهى التلميذ برنامجه ويجب أن يغادر
+presence-reason-removed = حُذف السبب بعد انقضاء مدة الحفظ
+presence-answer-coming =
+    { $gender ->
+        [female] قادمة · خلال { $minutes } د
+       *[male] قادم · خلال { $minutes } د
+    }
+presence-answer-coming-no-eta =
+    { $gender ->
+        [female] قادمة
+       *[male] قادم
+    }
+presence-answer-someone-else = سيأتي: { $name } ({ $relationship }) · خلال { $minutes } د
+presence-answer-call-me = اتصلوا بي
+presence-answer-slot = الموعد المختار: { $slot }
+presence-answer-propose = موعد مقترح: { $when }
+presence-row-call-me = طلب الاتصال
+presence-row-not-reached = لم يصله إشعار
+presence-row-no-answer = لم يردّ بعد
+presence-row-coming = في الطريق
+presence-row-someone-else = سيأتي شخص آخر
+presence-row-answered = ردّ
+presence-row-handed-over = سُلِّم
+presence-row-cancelled = أُلغي الطلب
+presence-row-closed = أُغلق
+presence-state-open = جارٍ
+presence-state-handed-over = سُلِّم
+presence-state-closed = أُغلق
+presence-state-cancelled = أُلغي الطلب
+presence-replies = ردود الأولياء { $answered }/{ $total }
+presence-history-sent = أُرسل الطلب
+presence-history-answered = { $who }: { $answer }
+presence-history-answered-plain = ردّ وليّ الأمر
+presence-history-reminded = أُرسل تذكير ({ $count })
+presence-history-escalated = نُبّه { $name } للاتصال
+presence-history-called = اتصال بـ{ $guardian }: { $outcome }
+presence-history-printed = طُبعت قائمة الاستلام
+presence-history-handed-over = سُلِّم إلى { $collector }
+presence-history-cancelled = أُلغي الطلب: { $reason }
+presence-history-closed = أُغلق الطلب
+presence-history-reason-removed = حُذف السبب بعد انقضاء مدة الحفظ
+presence-actor-system = النظام
+presence-call-no-outcome = بلا نتيجة بعد
+presence-button-coming =
+    { $gender ->
+        [female] أنا قادمة
+       *[male] أنا قادم
+    }
+presence-button-someone-else = سيأتي شخص آخر
+presence-button-call-me = اتصلوا بي
+presence-waiting-for-you =
+    { $gender ->
+        [female] ينتظر ردّكِ
+       *[male] ينتظر ردّك
+    }
+presence-card-word-urgent = طلب حضور عاجل
+presence-card-word-escalated = يحتاج اتصالًا
+presence-card-word-follow-up = طلب حضور للمتابعة
+presence-card-call = اتصال
+presence-card-replies = ردود الأولياء
+presence-card-open = فتح الطلب
+presence-card-no-answer-since = بلا ردّ منذ { $duration }
+presence-duration-minutes =
+    { $count ->
+        [zero] أقل من دقيقة
+        [one] دقيقة واحدة
+        [two] دقيقتين
+        [few] { $count } دقائق
+        [many] { $count } دقيقة
+       *[other] { $count } دقيقة
+    }
+presence-duration-hours =
+    { $count ->
+        [zero] أقل من ساعة
+        [one] ساعة واحدة
+        [two] ساعتين
+        [few] { $count } ساعات
+        [many] { $count } ساعة
+       *[other] { $count } ساعة
+    }
+presence-duration-days =
+    { $count ->
+        [zero] أقل من يوم
+        [one] يوم واحد
+        [two] يومين
+        [few] { $count } أيام
+        [many] { $count } يومًا
+       *[other] { $count } يوم
+    }
+presence-duration-and = { $first } و{ $second }
+presence-card-group = حصة { $group } الملغاة
+presence-card-reply-by = آخر أجل للرد: { $date }
+presence-excluded-other-session = لديه حصة أخرى لاحقًا اليوم
+presence-excluded-adult-learner = متعلّم بالغ
+presence-excluded-age-18 = بلغ 18 سنة
+presence-problem-not-handler = طلبات الحضور خاصة بالمدير والإداريين.
+presence-problem-urgent-open = لهذا التلميذ طلب حضور عاجل جارٍ.
+presence-problem-closed = أُغلق هذا الطلب، ولم يعد يقبل ردًّا.
+presence-problem-no-recipient = لا يصل هذا الطلب إلى أي وليّ أمر بإشعار. أكّد الإرسال ليُسجَّل الطلب وتتصل المدرسة.
+presence-problem-reason-required = اختر سبب الطلب العاجل.
+presence-problem-slots-invalid = راجع المواعيد المقترحة وآخر أجل للرد.
+presence-problem-answer-invalid = هذا الرد غير متاح لهذا الطلب.
+
+## 038 guardian presence request (apps)
+presence-app-title = طلب حضور
+presence-app-compose-title = طلب حضور وليّ الأمر
+presence-app-tracking-title = ردود الأولياء
+presence-app-child-title = طلبات المدرسة
+presence-app-urgent = عاجل
+presence-app-non-urgent = غير عاجل
+presence-app-reason = السبب
+presence-app-waiting-place = مكان الانتظار
+presence-app-note = ملاحظة (اختيارية)
+presence-app-note-hint = لا تكتب تفاصيل صحية أو طبية.
+presence-app-eta = وقت الوصول
+presence-app-eta-15 = 15 د
+presence-app-eta-30 = 30 د
+presence-app-eta-60 = ساعة
+presence-app-other-name = الاسم الكامل
+presence-app-other-relationship = صلة القرابة بالطفل
+presence-app-other-id = سيُطلب منه إظهار بطاقة الهوية عند الاستلام.
+presence-app-send-answer = إرسال الرد
+presence-app-your-answer = ردّك: { $answer }
+presence-app-call-school = اتصال بالمدرسة
+presence-app-co-guardians = الأولياء الآخرون
+presence-app-no-answer-yet = لم يردّ بعد
+presence-app-cancelled-reason = أُلغي الطلب: { $reason }
+presence-app-collected = استلمه { $collector } · { $time }
+presence-app-slots = المواعيد المقترحة
+presence-app-pick-slot = اختيار هذا الموعد
+presence-app-propose = اقتراح موعد آخر
+presence-app-reply-privately = ردّ خاص على الإدارة
+presence-app-reply-by = الرد قبل { $date }
+presence-app-date = التاريخ
+presence-app-time = الوقت (س:د)
+presence-app-recipients = المُرسَل إليهم
+presence-app-flag-attendance = يتلقى إشعارات الحضور
+presence-app-flag-verified = رقم موثّق
+presence-app-flag-app = التطبيق مفعّل
+presence-app-flag-no-app = بدون التطبيق
+presence-app-escalation-line = إن لم يردّ أحد خلال { $minutes } دقيقة، يُنبَّه المكلَّف بالمتابعة للاتصال.
+presence-app-lock-preview = على شاشة القفل
+presence-app-no-reachable = لا يمكن تنبيه أي وليّ مختار عبر التطبيق: سيظهر الطلب في قائمة الاتصال.
+presence-app-confirm-send = أؤكد الإرسال
+presence-app-send = إرسال الطلب
+presence-app-open-urgent = لهذا التلميذ طلب عاجل مفتوح.
+presence-app-open-existing = فتح الطلب
+presence-app-subject = الموضوع
+presence-app-message = الرسالة
+presence-app-add-slot = إضافة موعد
+presence-app-remove-slot = حذف
+presence-app-policy-slots = المواعيد المقترحة فقط
+presence-app-policy-slots-or-propose = المواعيد أو يقترح الوليّ موعدًا آخر
+presence-app-policy-guardian-proposes = الوليّ يقترح الموعد
+presence-app-reply-by-label = آخر أجل للرد
+presence-app-remind = تذكير من لم يردّ
+presence-app-reminded = أُرسل التذكير إلى { $total }
+presence-app-handover = سُلِّم
+presence-app-handover-title = من استلم التلميذ؟
+presence-app-collector-guardian = وليّ تلقّى الطلب
+presence-app-collector-named = الشخص المذكور في الرد
+presence-app-collector-other = شخص آخر
+presence-app-collector-name = اسم المستلِم
+presence-app-collector-relationship = صلته بالتلميذ
+presence-app-cancel = إلغاء الطلب
+presence-app-cancel-reason = سبب الإلغاء
+presence-app-close = إغلاق الطلب
+presence-app-call = اتصال
+presence-app-history = السجل
+presence-app-outcome-title = ما نتيجة المكالمة؟
+presence-app-minutes-ago = { $minutes } د
+presence-app-escalated-to = نُبِّه: { $name }
+presence-app-group-ask = اطلب من الأولياء الحضور لاستلام أبنائهم
+presence-app-group-counts = { $students } تلميذًا · { $guardians } وليًّا · { $total } بدون التطبيق
+presence-app-group-excluded = مستثنون
+presence-app-waiting-place-hint = فارغ: مكتب الإدارة
+presence-app-message-preview = ما سيقرؤه الأولياء
+presence-app-quick-coming = أنا قادم/ة
+presence-app-quick-call-me = اتصلوا بي
+presence-app-unavailable = هذا الطلب لم يعد متاحًا.
+presence-app-err-eta = اختر وقت الوصول.
+presence-app-err-answer = أكمل الاسم وصلة القرابة ووقت الوصول.
+presence-app-err-slots = تحقّق من تاريخ ووقت كل موعد (5 على الأكثر).
+presence-app-err-reason = اختر سببًا.
+presence-app-err-fields = أكمل الموضوع والرسالة وآخر أجل للرد.
+presence-app-err-confirm = أكّد الإرسال أولًا.
+presence-app-err-note = الملاحظة أطول من 280 حرفًا.
+presence-app-err-collector = حدّد من استلم التلميذ.
+presence-app-err-cancel = اكتب سبب الإلغاء.
+presence-app-count-coming = في الطريق { $total }
+presence-app-count-someone-else = شخص آخر { $total }
+presence-app-count-call-me = اتصلوا بي { $total }
+presence-app-count-no-answer = بلا رد { $total }
+presence-app-count-not-reached = لم يصله { $total }
+presence-app-count-handed-over = سُلِّم { $total }
+
+## 038 guardian presence request (ios)
+presence-ios-change-answer = تغيير الرد
+presence-ios-answer-sent = أُرسل ردّك.
+presence-ios-flag-unverified = رقم غير موثّق
+presence-ios-slot-policy = طريقة تحديد الموعد
+presence-ios-slot-duration = المدة (د)
+presence-ios-cancel-message = سيرى الأولياء أن الطلب أُلغي.
+presence-ios-group-title = طلب الحضور الجماعي
+
+## 038 guardian presence request (web)
+presence-web-answered =
+    { $gender ->
+        [female] أرسلتِ ردّكِ
+       *[male] أرسلتَ ردّك
+    }
+presence-web-ask = اطلب الحضور
+presence-web-banner-urgent = طلب حضور عاجل جارٍ
+presence-web-banner-meeting = دعوة إلى المدرسة جارية
+presence-web-child-empty = لا طلبات من المدرسة لهذا الطفل.
+presence-web-empty = لا طلبات حضور هنا.
+presence-web-list-title = طلبات الحضور
+presence-web-opened = فُتح { $time }
+presence-web-past = السابقة
+presence-web-print = طباعة قائمة الاستلام
+presence-web-print-title = قائمة الاستلام
+presence-web-sent-by = أرسله { $name } · { $time }
+
+## 040 behaviour notes
+## Kinds (FR-005): always shown with their icon.
+behaviour-kind-praise = إشادة
+behaviour-kind-concern = تنبيه
+behaviour-kind-incident = حادثة
+## Preset motives (FR-006, FR-007): worded for the pupil's recorded sex.
+behaviour-motive-praise-helped-classmate =
+    { $gender ->
+        [female] ساعدت زميلتها
+       *[male] ساعد زميله
+    }
+behaviour-motive-praise-participated =
+    { $gender ->
+        [female] شاركت بفاعلية
+       *[male] شارك بفاعلية
+    }
+behaviour-motive-praise-memorised =
+    { $gender ->
+        [female] أتقنت الحفظ
+       *[male] أتقن الحفظ
+    }
+behaviour-motive-praise-tidy =
+    { $gender ->
+        [female] رتّبت مكانها
+       *[male] رتّب مكانه
+    }
+behaviour-motive-praise-other = أخرى
+behaviour-motive-concern-talking = الكلام أثناء الدرس
+behaviour-motive-concern-no-homework =
+    { $gender ->
+        [female] لم تُحضر الواجب
+       *[male] لم يُحضر الواجب
+    }
+behaviour-motive-concern-no-supplies =
+    { $gender ->
+        [female] لم تُحضر أدواتها
+       *[male] لم يُحضر أدواته
+    }
+behaviour-motive-concern-distracted = تشتّت الانتباه
+behaviour-motive-concern-other = أخرى
+behaviour-motive-incident-minor-fight =
+    { $gender ->
+        [female] شجار بسيط مع زميلة
+       *[male] شجار بسيط مع زميل
+    }
+behaviour-motive-incident-damaged-items = إتلاف أدوات
+behaviour-motive-incident-left-without-permission =
+    { $gender ->
+        [female] خرجت دون إذن
+       *[male] خرج دون إذن
+    }
+behaviour-motive-incident-other = أخرى
+## Compose (FR-002, FR-005 to FR-011)
+behaviour-note-button = ملاحظة
+behaviour-note-button-count = ملاحظة ({ $count })
+behaviour-note-action = ملاحظة سلوك
+behaviour-note-selected = ملاحظة سلوك للمحدَّدين ({ $count })
+behaviour-compose-title = ملاحظة سلوك
+behaviour-compose-about = عن: { $name }
+behaviour-compose-about-many = عن { $count } تلاميذ
+behaviour-compose-kind = النوع
+behaviour-compose-motives = الأسباب
+behaviour-compose-motives-count = الأسباب ({ $count })
+behaviour-compose-text = نص (اختياري)
+behaviour-compose-text-required = نص (مطلوب مع «أخرى»)
+behaviour-compose-counter = { $count } / 280
+behaviour-compose-hint-health = لا تكتب تفاصيل صحية أو طبية.
+behaviour-compose-hint-others = لا تذكر أسماء تلاميذ آخرين.
+behaviour-compose-hint-wording = يُكتب النص كما هو؛ اختر صياغة لا تحتاج إلى تذكير أو تأنيث.
+behaviour-compose-audience = إلى من؟
+behaviour-audience-direction = الإدارة فقط
+behaviour-audience-guardians = الأولياء فقط
+behaviour-audience-both = الإدارة والأولياء
+behaviour-compose-audience-required = اختر لمن تُرسل الملاحظة.
+behaviour-compose-preview = ما ستقرؤه الأسرة
+behaviour-compose-recipients = { $count ->
+        [zero] لا يصل إلى أي وليّ أمر
+        [one] وليّ أمر واحد
+        [two] وليّا أمر
+        [few] { $count } أولياء أمور
+        [many] { $count } وليّ أمر
+       *[other] { $count } وليّ أمر
+    }
+behaviour-compose-no-recipient = لا يصل هذا التلميذ إلى أي وليّ أمر؛ ستصل الملاحظة إلى الإدارة فقط إن اخترتها.
+behaviour-compose-push-line = يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من المدرسة.»
+behaviour-compose-next = التالي
+behaviour-compose-back = رجوع
+behaviour-compose-send = إرسال
+behaviour-compose-sent = أُرسلت الملاحظة.
+behaviour-compose-queued = حُفظت الملاحظة وستُرسل مع السجلّ عند عودة الاتصال.
+behaviour-compose-refused = لم تُرسل الملاحظة: { $reason }
+behaviour-error-motives = اختر سببًا واحدًا على الأقل.
+behaviour-error-body = النص مطلوب مع «أخرى»، وبحدّ أقصى 280 حرفًا.
+behaviour-error-reach = لم تعد تدرّس هذا التلميذ.
+behaviour-error-reason = اكتب السبب (280 حرفًا على الأكثر).
+behaviour-error-window = لا يمكن تغيير الملاحظة بعد الاطّلاع عليها.
+behaviour-error-stale = تغيّرت الملاحظة؛ أعد فتحها.
+behaviour-error-withdrawn = سُحبت هذه الملاحظة.
+behaviour-error-too-many = أكثر من 200 ملاحظة؛ ضيّق التصفية.
+behaviour-error-purpose = اكتب الغرض من التصدير.
+## Family copy (FR-014 to FR-017, FR-028, FR-029)
+behaviour-family-title = ملاحظات المعلّمين
+behaviour-family-read = قراءة الملاحظة
+behaviour-family-read-praise = قراءة الإشادة
+behaviour-family-item-body = ملاحظة من المدرسة عن طفلكم
+behaviour-family-from =
+    { $gender ->
+        [female] من المعلّمة { $name }
+       *[male] من المعلّم { $name }
+    }
+behaviour-family-acknowledge = أؤكّد الاطّلاع
+behaviour-family-acknowledged = تمّ تأكيد الاطّلاع
+behaviour-family-reply = ردّ خاص
+behaviour-family-corrected = تصحيح مهم
+behaviour-family-history = النسخة الأولى
+behaviour-family-withdrawn =
+    { $gender ->
+        [female] سحبت المعلّمة هذه الملاحظة
+       *[male] سحب المعلّم هذه الملاحظة
+    }
+behaviour-family-direction-word = كلمة الإدارة
+## Direction (FR-019 to FR-023)
+behaviour-feed-title = ملاحظات السلوك
+behaviour-mine-title = ملاحظاتي
+behaviour-feed-empty = لا ملاحظات بعد.
+behaviour-feed-summary-total = كل الملاحظات
+behaviour-feed-summary-unread = غير مقروءة
+behaviour-feed-summary-incidents = حوادث تنتظر الإدارة
+behaviour-feed-summary-follow-ups = متابعات مستحقة
+behaviour-filter-all = الكل
+behaviour-filter-unread = غير مقروءة
+behaviour-filter-kind = النوع
+behaviour-filter-follow-up = متابعة
+behaviour-filter-group = الفوج
+behaviour-filter-teacher = المعلّم
+behaviour-col-pupil = التلميذ
+behaviour-col-kind = النوع
+behaviour-col-motives = الأسباب
+behaviour-col-author = الكاتب
+behaviour-col-date = التاريخ
+behaviour-col-state = الحالة
+behaviour-more-motives = +{ $count }
+behaviour-state-sent = أُرسلت
+behaviour-state-read-direction = قرأتها الإدارة
+behaviour-state-acknowledged-direction =
+    { $gender ->
+        [female] اطّلعت المديرة
+       *[male] اطّلع المدير
+    }
+behaviour-state-forwarded = أُحيلت إلى الأسرة
+behaviour-state-opened = فتحتها الأسرة
+behaviour-state-acknowledged = أكّدت الأسرة الاطّلاع
+behaviour-state-replied = ردّت الأسرة
+behaviour-state-corrected = صُحّحت
+behaviour-state-withdrawn = سُحبت
+behaviour-state-follow-up = متابعة: { $date }
+behaviour-unread = جديدة
+behaviour-action-acknowledge = اطّلعت
+behaviour-action-reply-author = ردّ على الكاتب
+behaviour-action-forward = إحالة إلى الأسرة
+behaviour-action-call = اتصال بوليّ الأمر
+behaviour-action-follow-up = متابعة
+behaviour-action-follow-up-clear = إلغاء المتابعة
+behaviour-action-correct = تصحيح
+behaviour-action-withdraw = سحب
+behaviour-action-export = تصدير
+behaviour-detail-title = ملاحظة عن { $name }
+behaviour-detail-history = السجلّ
+behaviour-detail-staff-thread = بين الإدارة والكاتب
+behaviour-detail-staff-placeholder = اكتب رسالة
+behaviour-detail-send = إرسال
+behaviour-event-direction-acknowledged = اطّلعت الإدارة
+behaviour-event-forwarded = أُحيلت إلى الأسرة
+behaviour-event-called = اتصال: { $outcome }
+behaviour-event-follow-up-set = متابعة في { $date }
+behaviour-event-follow-up-cleared = أُلغيت المتابعة
+behaviour-event-withdrawn = سُحبت: { $reason }
+behaviour-event-written = كُتبت
+behaviour-event-corrected = صُحّحت: { $reason }
+behaviour-forward-title = إحالة إلى الأسرة
+behaviour-forward-recipients = من يستلم
+behaviour-forward-word = كلمة الإدارة (اختياري)
+behaviour-forward-ack = طلب تأكيد الاطّلاع
+behaviour-forward-unchanged = يصل نصّ الكاتب كما هو.
+behaviour-forward-send = إحالة
+behaviour-follow-up-title = تاريخ المتابعة
+behaviour-follow-up-hint = تذكير للإدارة فقط؛ لا يُعلَم به أحد.
+behaviour-correct-title = تصحيح الملاحظة
+behaviour-correct-original = النسخة الحالية
+behaviour-correct-reason = سبب التصحيح
+behaviour-correct-warning = تصل الأسرة «تصحيح مهم» ويُطلب منها تأكيد الاطّلاع من جديد.
+behaviour-withdraw-title = سحب الملاحظة
+behaviour-withdraw-reason = سبب السحب
+behaviour-withdraw-warning = لا يُرسل أي تنبيه. إن كانت الأسرة قد فتحتها، يبقى سطر واحد مع السبب.
+behaviour-export-title = تصدير الملاحظات
+behaviour-export-purpose = الغرض من التصدير
+behaviour-export-confidential = سرّي: ملاحظات سلوك عن قُصّر. لا يُشارك إلا مع من وافقت عليه المدرسة.
+behaviour-export-file = ملاحظات-السلوك.csv
+## Student tab (FR-025)
+behaviour-tab = السلوك
+behaviour-term-counts = حسب الفصل
+behaviour-term-row = { $term }: إشادة { $praise } · تنبيه { $concern } · حادثة { $incident }
+## «يحتاج انتباهك» cards (FR-044)
+behaviour-card-incident = حادثة للإدارة
+behaviour-card-incident-status = { $author } · { $time }
+behaviour-card-follow-up = متابعة مستحقة
+behaviour-card-follow-up-status = متابعة: { $date }
+behaviour-card-open = فتح الملاحظة

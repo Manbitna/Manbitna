@@ -1,0 +1,120 @@
+/* 039 exceptional session (2026-12-20): the «حصة إضافية» mark (FR-017), accent tokens only */
+.wg-slot[data-extra] {
+  background-color: color-mix(in srgb, var(--mb-second) 18%, var(--mb-surface));
+  border-color: var(--mb-second-ui);
+  color: var(--mb-fg);
+}
+.wg-slot[data-extra] .wg-mark {
+  color: color-mix(in srgb, var(--mb-second-ui) 55%, var(--mb-fg));
+  font-weight: 600;
+}
+.chip[data-kind="extra"] {
+  background-color: color-mix(in srgb, var(--mb-second) 22%, var(--mb-surface));
+  color: color-mix(in srgb, var(--mb-second-ui) 45%, var(--mb-fg));
+}
+/* end 039 exceptional session */
+
+/* 039 exceptional session (web): filter chips in the school tint, the check block, uniform list rows */
+.xs-chips {
+display: flex;
+flex-wrap: wrap;
+gap: var(--mb-space-2);
+}
+.xs-chip {
+display: inline-flex;
+align-items: center;
+min-block-size: var(--mb-target);
+padding-inline: var(--mb-space-3);
+background-color: var(--mb-surface);
+color: var(--mb-fg);
+border: var(--mb-hair) solid var(--mb-line);
+border-radius: var(--mb-radius-pill);
+font: inherit;
+text-decoration: none;
+cursor: pointer;
+}
+.xs-chip[aria-current="true"],
+.xs-chip[aria-pressed="true"] {
+background-color: var(--mb-main-tint);
+border-color: var(--mb-main);
+color: var(--mb-main-text);
+font-weight: 600;
+}
+.xs-check {
+display: grid;
+gap: var(--mb-space-2);
+padding: var(--mb-space-3);
+background-color: var(--mb-bg);
+border: var(--mb-hair) solid var(--mb-line);
+border-radius: var(--mb-radius-control);
+}
+.xs-check-lines,
+.xs-history-list {
+display: grid;
+gap: var(--mb-space-2);
+margin: 0;
+padding: 0;
+list-style: none;
+}
+.xs-check-line {
+display: flex;
+gap: var(--mb-space-2);
+align-items: flex-start;
+}
+.xs-check-line[data-severity="block"] {
+color: var(--mb-absent);
+font-weight: 600;
+}
+.xs-history-list > li {
+display: grid;
+gap: var(--mb-space-1);
+}
+.xs-actions {
+display: flex;
+flex-wrap: wrap;
+gap: var(--mb-space-2);
+align-items: center;
+}
+.xs-table tbody tr {
+block-size: 64px;
+}
+.xs-table td {
+overflow: hidden;
+white-space: nowrap;
+text-overflow: ellipsis;
+}
+/* Desktop: the five columns share the panel's width (long names end in "…"), so «الحالة» never leaves it. */
+@media (min-width: 741px) {
+.xs-table {
+table-layout: fixed;
+}
+.xs-table th:first-child {
+inline-size: 12.5rem;
+}
+.xs-table td.xs-when,
+.xs-table td.xs-when .cell-sub {
+overflow: visible;
+text-overflow: clip;
+}
+.xs-table th:last-child {
+inline-size: 10rem;
+}
+}
+.xs-table .cell-sub {
+display: block;
+overflow: hidden;
+text-overflow: ellipsis;
+}
+.xs-type {
+display: flex;
+flex-wrap: wrap;
+gap: var(--mb-space-3);
+align-items: flex-end;
+}
+.xs-type-rename {
+display: flex;
+flex-wrap: wrap;
+gap: var(--mb-space-2);
+align-items: flex-end;
+}
+/* end 039 exceptional session (web) */

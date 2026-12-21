@@ -61,6 +61,9 @@ struct WeekAgendaView: View {
             MbIconButton(icon: "chevron-left", label: l10n.t("schedule-week-prev")) { selected = SchoolWeek.adding(-7, to: day) }
             MbButton(l10n.t("week-today"), variant: .quiet) { selected = today }
             MbIconButton(icon: "chevron-right", label: l10n.t("schedule-week-next")) { selected = SchoolWeek.adding(7, to: day) }
+            // 039 FR-002: the direction adds an extra session from its «الجدول», on the day shown.
+            MbIconButton(icon: "plus", label: l10n.t("extra-add-action")) { open(SchoolRoute(.ExtraSessionForm, date: SchedDates.iso(day))) }
+                .accessibilityIdentifier("week.extra.add")
         }
     }
 
@@ -177,7 +180,7 @@ struct WeekAgendaView: View {
             var loaded = Week(lessons: sessions.map {
                 DatedLesson(
                     id: $0.id, groupId: $0.groupId, group: $0.groupLabel, date: $0.date, start: $0.startTime, end: $0.endTime,
-                    teacher: $0.teacherName, room: $0.roomName, cancelled: $0.cancelled
+                    teacher: $0.teacherName, room: $0.roomName, cancelled: $0.cancelled, extra: $0.extra
                 )
             })
             loaded.outstanding = try? await registers.outstanding()

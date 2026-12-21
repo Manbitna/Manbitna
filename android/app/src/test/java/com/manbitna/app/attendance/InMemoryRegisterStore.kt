@@ -5,6 +5,7 @@ import com.manbitna.app.attendance.local.LocalRegisterEntity
 import com.manbitna.app.attendance.local.OutboxBatchEntity
 import com.manbitna.app.attendance.sync.LocalRegisterStore
 import com.manbitna.app.auth.OfflineScope
+import com.manbitna.app.behaviour.OutboxNoteEntity
 
 /**
  * In-memory [LocalRegisterStore] for JVM tests, keyed exactly like the Room tables: registers by
@@ -38,9 +39,18 @@ internal class InMemoryRegisterStore : LocalRegisterStore {
     override suspend fun deleteRegisters(entities: List<LocalRegisterEntity>) { entities.forEach { registers.remove(key(it)) } }
     override suspend fun deleteMarks(marks: List<LocalMarkEntity>) { marks.forEach { this.marks.remove(key(it)) } }
     override suspend fun deleteBatch(batchId: String) { batches.remove(batchId) }
-    override suspend fun deleteAll() { registers.clear(); marks.clear(); batches.clear() }
+    override suspend fun deleteAll() { registers.clear(); marks.clear(); batches.clear(); notes.clear() }
 
     /** Set by tests that model a phone upgraded from store version 1. */
     var legacy = false
     override suspend fun hasLegacyUnsent() = legacy
+
+    // 040 behaviour notes
+    val notes = linkedMapOf<String, OutboxNoteEntity>()
+    override suspend fun notes(scope: OfflineScope, sessionId: String) = notes.values
+        .filter { it.accountKey == scope.accountKey && it.membershipId == scope.membershipId && it.sessionId == sessionId }
+        .sortedWith(compareBy({ it.createdAtMs }, { it.clientNoteId }))
+    override suspend fun allNotes() = notes.values.sortedWith(compareBy({ it.createdAtMs }, { it.clientNoteId }))
+    override suspend fun putNote(note: OutboxNoteEntity) { notes[note.clientNoteId] = note }
+    override suspend fun deleteNote(clientNoteId: String) { notes.remove(clientNoteId) }
 }

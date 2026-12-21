@@ -117,4 +117,39 @@ import Testing
         await model.loadAbsentees()
         #expect(model.absentees?.map(\.mark) == ["absent", "excused"])
     }
+
+    // 033 FR-020, US6/AC5: the «يحتاج انتباهك» cards arrive ordered by the school; the app shows five and expands.
+    private static func card(_ id: String, urgent: Bool = false, route: String = "unregistered") -> String {
+        """
+        {"id":"\(id)","kind":"future_kind","word":"","title":"t-\(id)","status":"s","urgent":\(urgent),"escalated":false,
+         "since":"2026-12-12T08:00:00Z","action":{"label":"فتح","route":"\(route)","id":null,"presentation":"page"}}
+        """
+    }
+
+    private func director(attention: String) throws -> HomeWire.HomeSummary {
+        try decode(Self.director.replacingOccurrences(of: #""uncoveredNone":true"#, with: #""attention":\#(attention),"uncoveredNone":true"#))
+    }
+
+    @Test func attentionIsNullForARoleWithoutCardsAndAbsentFromOlderAnswers() throws {
+        #expect(try decode(Self.director).attention == nil)
+        #expect(try director(attention: "null").attention == nil)
+    }
+
+    @Test func attentionShowsTheFirstFiveInTheSchoolsOrderAndExpandsInPlace() throws {
+        let ids = (1...7).map { "c\($0)" }
+        let cards = try #require(try director(attention: #"{"cards":[\#(ids.map { Self.card($0, urgent: $0 == "c1") }.joined(separator: ","))]}"#).attention?.cards)
+        #expect(cards.map(\.id) == ids)
+        #expect(AttentionBlock.shown(cards, expanded: false).map(\.id) == Array(ids.prefix(5)))
+        #expect(AttentionBlock.hiddenCount(cards, expanded: false) == 7)
+        #expect(AttentionBlock.shown(cards, expanded: true).map(\.id) == ids)
+        #expect(AttentionBlock.hiddenCount(cards, expanded: true) == nil)
+        #expect(AttentionBlock.hiddenCount(Array(cards.prefix(5)), expanded: false) == nil)
+    }
+
+    @Test func anUnknownCardTypeGetsTheBellAndAnUnknownRouteDisablesTheAction() throws {
+        let cards = try #require(try director(attention: #"{"cards":[\#(Self.card("c1"))]}"#).attention?.cards)
+        #expect(AttentionBlock.icon(kind: cards[0].kind) == "bell")
+        #expect(AttentionBlock.route(for: cards[0].action) == nil)
+        #expect(cards[0].action.presentation == .page && cards[0].action.id == nil)
+    }
 }

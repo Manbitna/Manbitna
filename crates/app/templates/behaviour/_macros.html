@@ -1,0 +1,78 @@
+{# Behaviour notes (feature 040): the pieces the 040 pages share. Every word comes from the caller. #}
+{% import "components/feedback.html" as fb %}
+
+{# A kind: its icon and its word, never colour alone (FR-005). `k`: web::behaviour::KindView. #}
+{% macro kind(k) %}<span class="bn-kind" data-kind="{{ k.code }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{{ k.icon }}"/></svg><span>{{ k.word }}</span></span>{% endmacro %}
+
+{# A sheet the page opens on load (ui.js makes it a modal: centred from 600 px, a bottom sheet
+   below; FR-037). Its close is a link back to the page under it, so it works without JavaScript. #}
+{% macro sheet(id, title, close_label, close_href) %}
+<dialog class="sheet bn-sheet" id="{{ id }}" aria-labelledby="{{ id }}-title" open>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 class="sheet-title t-heading" id="{{ id }}-title">{{ title }}</h2>
+    <a class="sheet-close" href="{{ close_href }}" aria-label="{{ close_label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></a>
+  </div>
+  <div class="sheet-body">{{ caller() }}</div>
+</dialog>
+{% endmacro %}
+
+{# The family's copy of one pupil (FR-011): kind, motives worded for the child («أخرى» left out),
+   text, author and date. `p`: web::behaviour::FamilyPreview. #}
+{% macro family_card(p) %}
+<div class="bn-card" data-testid="bn-family-card">
+  <div class="bn-line">{% call kind(p.kind) %}{% endcall %}<span class="bn-meta">{{ p.when }}</span></div>
+  {% if !p.motives.is_empty() %}<ul class="bn-line" role="list">{% for m in p.motives %}<li class="chip" data-kind="neutral">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if !p.body.is_empty() %}<p class="bn-text" dir="auto">{{ p.body }}</p>{% endif %}
+  <p class="bn-meta"><bdi>{{ p.from }}</bdi></p>
+</div>
+{% endmacro %}
+
+{# The uniform rows of the feed, «ملاحظاتي» and the student tab (FR-019, FR-024, FR-025): one row
+   height, at most two motive chips. `rows`: Vec<web::behaviour::RowView>. #}
+{% macro rows(tr, rows, show_author, show_pupil) %}
+{% if rows.is_empty() %}
+{{ fb::empty(tr.t("behaviour-feed-empty"), "", "", "", "thumbs-up") }}
+{% else %}
+<div class="table-responsive-wrap">
+<table class="table table-responsive bn-table" data-testid="bn-rows">
+  <thead><tr>
+    <th scope="col">{{ tr.t("behaviour-col-date") }}</th>
+    {% if show_pupil %}<th scope="col">{{ tr.t("behaviour-col-pupil") }}</th>{% endif %}
+    <th scope="col">{{ tr.t("behaviour-col-kind") }}</th>
+    <th scope="col">{{ tr.t("behaviour-col-motives") }}</th>
+    {% if show_author %}<th scope="col">{{ tr.t("behaviour-col-author") }}</th>{% endif %}
+    <th scope="col">{{ tr.t("behaviour-col-state") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows.iter() %}
+  <tr data-testid="bn-row"{% if r.withdrawn %} data-withdrawn{% endif %}>
+    <td data-label="{{ tr.t("behaviour-col-date") }}"><a class="cell-link link" href="{{ r.href }}"><bdi>{{ r.when }}</bdi></a>{% if r.unread %} <span class="badge" data-testid="bn-unread">{{ tr.t("behaviour-unread") }}</span>{% endif %}</td>
+    {% if show_pupil %}<td data-label="{{ tr.t("behaviour-col-pupil") }}"><bdi>{{ r.pupil }}</bdi></td>{% endif %}
+    <td data-label="{{ tr.t("behaviour-col-kind") }}">{% call kind(r.kind) %}{% endcall %}</td>
+    <td data-label="{{ tr.t("behaviour-col-motives") }}"><span class="bn-chips">{% for c in r.chips %}<span class="chip" data-kind="neutral" data-testid="bn-chip">{{ c }}</span>{% endfor %}{% if !r.more.is_empty() %}<span class="chip" data-kind="neutral"><bdi>{{ r.more }}</bdi></span>{% endif %}</span></td>
+    {% if show_author %}<td data-label="{{ tr.t("behaviour-col-author") }}"><bdi>{{ r.author }}</bdi></td>{% endif %}
+    <td data-label="{{ tr.t("behaviour-col-state") }}">{{ r.state }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endmacro %}
+
+{# The director's export (FR-031a): a required purpose, the filters carried as hidden fields. #}
+{% macro export_form(tr, action, fields) %}
+<details class="stack" data-testid="bn-export">
+  <summary class="btn" data-variant="secondary"><svg class="icon icon-md" aria-hidden="true"><use href="#i-download"/></svg><span class="btn-label">{{ tr.t("behaviour-action-export") }}</span></summary>
+  <form method="post" action="{{ action }}" class="stack form-body">
+    {% for (k, v) in fields.iter() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <p class="bn-hint">{{ tr.t("behaviour-export-confidential") }}</p>
+    <div class="field">
+      <label class="field-label" for="bn-export-purpose">{{ tr.t("behaviour-export-purpose") }}</label>
+      <div class="field-wrap"><input class="field-input" id="bn-export-purpose" name="purpose" type="text" required maxlength="280" dir="auto"></div>
+    </div>
+    <div><button class="btn" data-variant="primary" type="submit">{{ tr.t("behaviour-action-export") }}</button></div>
+  </form>
+</details>
+{% endmacro %}

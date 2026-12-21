@@ -371,13 +371,13 @@ async fn get_student_attendance(
             })
         })
         .collect();
-    Ok(reply(
-        StatusCode::OK,
-        &json!({
-            "student": { "id": view.student_id, "name": view.student_name },
-            "entries": entries,
-        }),
-    ))
+    let mut body = json!({
+        "student": { "id": view.student_id, "name": view.student_name },
+        "entries": entries,
+    });
+    // 039 exceptional session
+    crate::api::registers::fill_extra_sessions(&req.tx, translator_for_actor(&req.actor), &mut body).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
 }
 
 async fn get_child_attendance(
@@ -480,7 +480,10 @@ async fn list_absent_pupils(
             })
         })
         .collect();
-    Ok(reply(StatusCode::OK, &json!({ "date": date.to_string(), "items": json_items, "next_cursor": next })))
+    let mut body = json!({ "date": date.to_string(), "items": json_items, "next_cursor": next });
+    // 039 exceptional session
+    crate::api::registers::fill_extra_sessions(&req.tx, translator_for_actor(&req.actor), &mut body).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
 }
 
 async fn list_contact_attempts(
@@ -557,6 +560,7 @@ async fn start_contact_attempt(
             guardian_id,
             attendance_mark_id,
             purpose,
+            presence_request_id: input.get("presence_request_id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()),
             outcome,
             note,
             on: today,

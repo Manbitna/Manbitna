@@ -1,0 +1,154 @@
+{% extends "layouts/app.html" %}
+{# A note, for the direction and its author (feature 040 T045, T058; FR-017, FR-020 to FR-023,
+   FR-027 to FR-030): the current version, the direction's actions, the follow-up date (a reminder
+   for the direction only), the direction↔author thread and every version and event. Forward,
+   correct, withdraw and call are pages of their own with their sheet open (`sheet`), so every
+   form works without JavaScript. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% import "behaviour/_macros.html" as bn %}
+{% import "attendance/office/_contact_outcome.html" as oc %}
+{% block page_head %}<link rel="stylesheet" href="/css/behaviour.css"><script src="/js/behaviour.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(n) = notice %}{{ fb::banner("success", n, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(p) = problem %}{{ fb::banner("error", p) }}{% endif %}
+
+<article class="card bn-card" data-testid="bn-note"{% if withdrawn %} data-withdrawn{% endif %}>
+  <div class="bn-line">{% call bn::kind(kind) %}{% endcall %}<strong><bdi>{{ pupil }}</bdi></strong>{% if withdrawn %}<span class="chip" data-kind="neutral" data-testid="bn-withdrawn">{{ tr.t("behaviour-state-withdrawn") }}</span>{% endif %}</div>
+  <p class="bn-meta"><bdi>{{ meta }}</bdi></p>
+  {% if !motives.is_empty() %}<ul class="bn-line" role="list">{% for m in motives %}<li class="chip" data-kind="neutral">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if !body.is_empty() %}<p class="bn-text" dir="auto">{{ body }}</p>{% endif %}
+  <p class="bn-meta">{{ audience }} · <span data-testid="bn-state">{{ state }}</span></p>
+</article>
+
+{% if !withdrawn %}
+<div class="cluster" data-testid="bn-actions">
+  {% if direction && !acknowledged %}
+  <form method="post" action="{{ href }}/acknowledge"><button class="btn" data-variant="primary" type="submit" data-testid="bn-acknowledge"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg><span class="btn-label">{{ tr.t("behaviour-action-acknowledge") }}</span></button></form>
+  {% endif %}
+  {% if may_forward %}<a class="btn" data-variant="secondary" href="{{ href }}/forward" data-testid="bn-forward">{{ tr.t("behaviour-action-forward") }}</a>{% endif %}
+  {% if may_call %}<a class="btn" data-variant="secondary" href="{{ href }}/call" data-testid="bn-call"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ tr.t("behaviour-action-call") }}</span></a>{% endif %}
+  {% if may_correct %}<a class="btn" data-variant="secondary" href="{{ href }}/correct" data-testid="bn-correct">{{ tr.t("behaviour-action-correct") }}</a>{% endif %}
+  {% if may_withdraw %}<a class="btn" data-variant="danger" href="{{ href }}/withdraw" data-testid="bn-withdraw">{{ tr.t("behaviour-action-withdraw") }}</a>{% endif %}
+</div>
+{% if direction %}
+<form method="post" action="{{ href }}/follow-up" class="filter-bar form-body" data-testid="bn-follow-up">
+  <div class="field">
+    <label class="field-label" for="bn-follow-up-on">{{ tr.t("behaviour-follow-up-title") }}</label>
+    <div class="field-wrap"><input class="field-input" id="bn-follow-up-on" name="on" type="date" value="{{ follow_up }}" aria-describedby="bn-follow-up-hint"></div>
+    <p class="bn-hint" id="bn-follow-up-hint">{{ tr.t("behaviour-follow-up-hint") }}</p>
+  </div>
+  <div class="cluster">
+    <button class="btn" data-variant="secondary" type="submit">{{ tr.t("behaviour-action-follow-up") }}</button>
+    {% if follow_up_set %}<button class="btn" data-variant="quiet" type="submit" name="clear" value="1" formnovalidate>{{ tr.t("behaviour-action-follow-up-clear") }}</button>{% endif %}
+  </div>
+</form>
+{% endif %}
+{% endif %}
+
+<section class="stack" aria-labelledby="bn-thread-h" data-testid="bn-thread">
+  <h2 class="t-heading" id="bn-thread-h">{{ tr.t("behaviour-detail-staff-thread") }}</h2>
+  {% if !messages.is_empty() %}
+  <ol class="bn-thread">
+    {% for m in messages %}<li class="bn-msg"{% if m.mine %} data-mine{% endif %}><p class="bn-meta"><bdi>{{ m.sender }}</bdi> · {{ m.when }}</p><p class="bn-text" dir="auto">{{ m.body }}</p></li>{% endfor %}
+  </ol>
+  {% endif %}
+  <form method="post" action="{{ href }}/messages" class="stack form-body">
+    <input type="hidden" name="message_id" value="{{ message_id }}">
+    <div class="field">
+      <label class="field-label" for="bn-message">{% if direction %}{{ tr.t("behaviour-action-reply-author") }}{% else %}{{ tr.t("behaviour-detail-staff-placeholder") }}{% endif %}</label>
+      <div class="field-wrap"><textarea class="field-input" id="bn-message" name="text" rows="2" maxlength="1000" required dir="auto"></textarea></div>
+    </div>
+    <div><button class="btn" data-variant="secondary" type="submit">{{ tr.t("behaviour-detail-send") }}</button></div>
+  </form>
+</section>
+
+<section class="stack" aria-labelledby="bn-history-h">
+  <h2 class="t-heading" id="bn-history-h">{{ tr.t("behaviour-detail-history") }}</h2>
+  <ol class="bn-timeline" data-testid="bn-history">
+    {% for h in history %}<li class="bn-tl"><div><p>{{ h.text }}</p>{% if !h.detail.is_empty() %}<p class="bn-meta" dir="auto">{{ h.detail }}</p>{% endif %}<p class="bn-meta"><bdi>{{ h.who }}</bdi> · {{ h.when }}</p></div></li>{% endfor %}
+  </ol>
+</section>
+
+{% if sheet == "forward" %}
+{% call bn::sheet("bn-forward", tr.t("behaviour-forward-title"), tr.t("action-close"), href) %}
+<form method="post" action="{{ href }}/forward" class="stack form-body" data-testid="bn-forward-form">
+  <fieldset class="stack">
+    <legend class="field-label">{{ tr.t("behaviour-forward-recipients") }}</legend>
+    {% for g in guardians %}<div class="choice-field"><label class="check"><input class="check-input" type="checkbox" name="guardian" value="{{ g.id }}" checked><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg></span><span class="check-label">{{ g.label }}</span></label></div>{% endfor %}
+  </fieldset>
+  <div class="field">
+    <label class="field-label" for="bn-word">{{ tr.t("behaviour-forward-word") }}</label>
+    <div class="field-wrap"><textarea class="field-input" id="bn-word" name="word" rows="2" maxlength="280" dir="auto"></textarea></div>
+  </div>
+  <div class="choice-field"><label class="check"><input class="check-input" type="checkbox" name="ack" value="1" checked><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("behaviour-forward-ack") }}</span></label></div>
+  <p class="bn-hint">{{ tr.t("behaviour-forward-unchanged") }}</p>
+  {% if let Some(p) = family %}<div class="bn-preview"><p class="t-caption">{{ tr.t("behaviour-compose-preview") }} · {{ p.recipients }}</p>{% call bn::family_card(p) %}{% endcall %}</div>{% endif %}
+  <p class="bn-hint">{{ tr.t("behaviour-compose-push-line") }}</p>
+  <div class="sheet-actions"><button class="btn" data-variant="primary" type="submit">{{ tr.t("behaviour-forward-send") }}</button></div>
+</form>
+{% endcall %}
+{% else if sheet == "correct" %}
+{% call bn::sheet("bn-correct", tr.t("behaviour-correct-title"), tr.t("action-close"), href) %}
+<form method="post" action="{{ href }}/correct" class="stack form-body bn-compose" data-bn-compose data-testid="bn-correct-form">
+  <input type="hidden" name="version" value="{{ version }}">
+  <div class="bn-quiet-box"><p class="t-caption">{{ tr.t("behaviour-correct-original") }}</p>{% call bn::kind(kind) %}{% endcall %} {% for m in motives %}{{ m }}{% if !loop.last %} · {% endif %}{% endfor %}{% if !current_body.is_empty() %}<p class="bn-text" dir="auto">{{ current_body }}</p>{% endif %}</div>
+  <fieldset class="bn-tags" role="radiogroup">
+    <legend>{{ tr.t("behaviour-compose-kind") }}</legend>
+    {% for k in kinds %}<label class="bn-tag" data-kind="{{ k.kind.code }}"><input type="radio" name="kind" value="{{ k.kind.code }}"{% if k.checked %} checked{% endif %}><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{{ k.kind.icon }}"/></svg><span>{{ k.kind.word }}</span></label>{% endfor %}
+  </fieldset>
+  {% for k in kinds %}
+  <fieldset class="bn-tags bn-motives" data-kind="{{ k.kind.code }}">
+    <legend>{{ tr.t("behaviour-compose-motives") }} · {{ k.kind.word }}</legend>
+    {% for m in k.motives %}<label class="bn-tag"{% if m.other %} data-other{% endif %}><input type="checkbox" name="motive" value="{{ m.key }}"{% if m.checked %} checked{% endif %}{% if m.other %} data-bn-other{% endif %}><span>{{ m.label }}</span></label>{% endfor %}
+  </fieldset>
+  {% endfor %}
+  <div class="field">
+    <label class="field-label" for="bn-body">{{ tr.t("behaviour-compose-text") }}</label>
+    <div class="field-wrap"><textarea class="field-input" id="bn-body" name="body" rows="3" maxlength="280" dir="auto">{{ current_body }}</textarea></div>
+  </div>
+  <div class="field">
+    <label class="field-label" for="bn-reason">{{ tr.t("behaviour-correct-reason") }}</label>
+    <div class="field-wrap"><textarea class="field-input" id="bn-reason" name="reason" rows="2" maxlength="280" required dir="auto"></textarea></div>
+  </div>
+  {% if with_family %}<p class="bn-quiet-box" role="note">{{ tr.t("behaviour-correct-warning") }}</p>{% endif %}
+  <div class="sheet-actions"><button class="btn" data-variant="primary" type="submit">{{ tr.t("behaviour-action-correct") }}</button></div>
+</form>
+{% endcall %}
+{% else if sheet == "withdraw" %}
+{% call bn::sheet("bn-withdraw", tr.t("behaviour-withdraw-title"), tr.t("action-close"), href) %}
+<form method="post" action="{{ href }}/withdraw" class="stack form-body" data-testid="bn-withdraw-form">
+  <p class="bn-quiet-box" role="note">{{ tr.t("behaviour-withdraw-warning") }}</p>
+  <div class="field">
+    <label class="field-label" for="bn-withdraw-reason">{{ tr.t("behaviour-withdraw-reason") }}</label>
+    <div class="field-wrap"><textarea class="field-input" id="bn-withdraw-reason" name="reason" rows="2" maxlength="280" required dir="auto"></textarea></div>
+  </div>
+  <div class="sheet-actions"><button class="btn" data-variant="danger" data-fill="true" type="submit">{{ tr.t("behaviour-action-withdraw") }}</button></div>
+</form>
+{% endcall %}
+{% else if sheet == "call" %}
+{% call bn::sheet("bn-call", tr.t("behaviour-action-call"), tr.t("action-close"), href) %}
+<ul class="stack" role="list" data-testid="bn-call-guardians">
+  {% for g in calls %}
+  <li class="stack" id="guardian-{{ g.guardian_id }}">
+    <p><strong><bdi>{{ g.who }}</bdi></strong></p>
+    {% if let Some(c) = g.sheet %}<a class="btn" data-variant="primary" href="#{{ c.id }}" data-call-open aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>{% else %}<p class="bn-hint">{{ tr.t("call-no-number") }}</p>{% endif %}
+    <form method="post" action="{{ href }}/call" class="stack form-body">
+      <input type="hidden" name="guardian_id" value="{{ g.guardian_id }}">
+      <input type="hidden" name="client_id" value="{{ g.client_id }}">
+      {% let outcome_id = format!("bn-outcome-{}", g.guardian_id) %}
+      {% call oc::outcome_field(outcome_id, tr) %}{% endcall %}
+      <div class="field">
+        <label class="field-label" for="bn-call-note-{{ g.guardian_id }}">{{ tr.t("ui-col-details") }}</label>
+        <div class="field-wrap"><input class="field-input" id="bn-call-note-{{ g.guardian_id }}" name="note" type="text" maxlength="280" dir="auto"></div>
+      </div>
+      <div><button class="btn" data-variant="secondary" type="submit">{{ tr.t("contact-outcome-save") }}</button></div>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endcall %}
+{% for g in calls %}{% if let Some(c) = g.sheet %}{% include "students/_call_sheet.html" %}{% endif %}{% endfor %}
+{% endif %}
+{% endblock %}

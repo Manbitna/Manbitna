@@ -101,3 +101,25 @@ specs/005-school-inbox/
 
 The design needs no constitution exception. Provider credential availability, legal approval and
 measured performance are implementation and release gates documented in the quickstart.
+
+## Foundation for 038–040 (2026-12-20)
+
+The amendment (FR-029 to FR-036) adds a `pupils` audience and child-specific items on top of the existing publication, recipient-path, dispatch and thread tables, without a parallel sender. One copy per pupil per guardian; the child-specific item carries a type code that 038 and 040 register. Tasks: Phase 11 of `tasks.md` (T063 to T074).
+
+### Shared files
+
+These files are touched by more than one foundation task, in 005, 037, 027 and 033, and later by 038, 039 and 040. One writer at a time; merge in the order given.
+
+- **Migrations**: the last migration is `0083_notification_preferences.sql`. The foundation takes `0084_inbox_child_items.sql` (005 T063) and `0085_notification_categories_038_040.sql` (037 T040). 027 and 033 add none. 038, 039 and 040 take the next free numbers when they merge, never reusing one.
+- **Strings**: `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl` (005 T071, 037 T042, 027 T060).
+- **Demo seed**: `tools/seed/src/demo/` and `VERSION` in `tools/seed/src/demo/mod.rs` (now 18): bump once per merged change that adds seed rows (005 T074), and keep `tests/access/tests/demo_template.rs` passing.
+- **Access tests**: `tests/access/tests/main.rs` gets one `mod` line per new suite (005 T073 adds `inbox_child_items`; `notifications` exists).
+- **Allowlist**: `APP_CALLABLE_FUNCTIONS` in `tests/access/src/lib.rs`, for any new SQL function the app calls (005 T063).
+- **Routes**: `crates/app/src/api/inbox.rs` and `crates/app/src/api/home.rs`, merged in `crates/app/src/api/mod.rs` (005 T070, 037 T046, 027 T059).
+- **OpenAPI**: `specs/005-school-inbox/contracts/openapi.yaml`, `specs/037-mobile-push-notifications/contracts/openapi.yaml`, `specs/012-school-styles-redesign/contracts/openapi.yaml`, and the client copies `ios/ManbitnaAPI/Sources/Inbox005/openapi.yaml` and `ios/ManbitnaAPI/Sources/Home012/openapi.yaml`; Android `android/api/src/main/kotlin/com/manbitna/api/inbox/InboxApi.kt` and `android/app/src/main/java/com/manbitna/app/api/OfficeApi.kt`.
+- **Web styles**: `static/css/components.css` (005 T071, 027 T058).
+- **Android home and inbox**: `android/app/src/main/java/com/manbitna/app/home/OfficeHome.kt`, `home/OfficeHomeBlocks.kt`, `home/family/FamilyHomeScreen.kt`, `family/ChildProfileScreen.kt`, `inbox/NotificationPreferencesScreen.kt`, `inbox/InboxLinkGate.kt`, and `android/app/src/product/java/com/manbitna/app/inbox/InboxMessagingService.kt`.
+- **iPhone home and inbox**: `ios/Manbitna/Pages/OfficeHome/OfficeHomeView.swift`, `OfficeHomeModels.swift`, `ios/Manbitna/Home/FamilyHomeView.swift`, `FamilyHomeModel.swift`, `ios/Manbitna/Pages/Family/FamilyProfileViews.swift`, `ios/Manbitna/Pages/Inbox/InboxSettingsViews.swift`, `InboxLinkGate.swift`, `ios/Manbitna/App/NotificationRouter.swift` and `ios/Manbitna/Manbitna.entitlements`.
+- **Push delivery**: `crates/app/src/inbox/delivery.rs`, `crates/db/src/inbox/dispatch.rs`, `crates/worker/src/push.rs`, `crates/worker/src/push.js`, `crates/app/src/demo/inbox_delivery.rs` (005 T069, 037 T042 to T048).
+
+Files with recent edits from another session, read before writing: `migrations/0083_notification_preferences.sql`, `android/api/src/main/kotlin/com/manbitna/api/inbox/InboxApi.kt`, `android/app/src/main/java/com/manbitna/app/inbox/NotificationPreferencesScreen.kt` and `.specify/memory/constitution.md`.

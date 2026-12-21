@@ -25,6 +25,19 @@ extension AppModel: LinkGateHost {
     func holds(_ membershipId: String) -> Bool { memberships.contains { $0.id == membershipId } }
 }
 
+/// What an alert opens: a notice (possibly a child-specific item), or a staff alert that has no notice and
+/// names a route a feature registers (037 T054).
+enum LinkDestination: Equatable {
+    case notice(id: String, childItem: Bool)
+    case staffAlert(route: String, id: String)
+
+    var id: String {
+        switch self {
+        case .notice(let id, _), .staffAlert(_, let id): id
+        }
+    }
+}
+
 @Observable @MainActor
 final class LinkGateModel {
     enum State: Equatable {
@@ -41,12 +54,17 @@ final class LinkGateModel {
 
     let id = UUID()
     private(set) var state = State.resolving
-    /// Called once the alert's membership is open, with the membership and the notice.
-    @ObservationIgnored var onOpened: (@MainActor (_ membershipId: String, _ noticeId: String) -> Void)?
+    /// Called once the alert's membership is open, with the membership and the notice; `childItem` when the
+    /// notice is a child-specific item, which opens outside الرسائل (005 FR-033, 037 FR-021).
+    @ObservationIgnored var onOpened: (@MainActor (_ membershipId: String, _ noticeId: String, _ childItem: Bool) -> Void)?
     @ObservationIgnored private let locator: String
     @ObservationIgnored private let resolver: any InboxLinkResolving
     @ObservationIgnored private let host: any LinkGateHost
-    @ObservationIgnored private var target: (membershipId: String, noticeId: String)?
+    @ObservationIgnored private var target: (membershipId: String, destination: LinkDestination)?
+    /// Called instead of `onOpened` for a staff alert: the membership, its route key and the item's id.
+    @ObservationIgnored var onStaffAlert: (@MainActor (_ membershipId: String, _ route: String, _ id: String) -> Void)?
+    /// The child-specific item's type (038 `presence_request` opens its own page), once resolved.
+    @ObservationIgnored private(set) var itemType: String?
 
     init(locator: String, resolver: any InboxLinkResolving, host: any LinkGateHost, state: State = .resolving) {
         self.locator = locator
@@ -80,15 +98,25 @@ final class LinkGateModel {
             return
         }
         guard !Task.isCancelled else { return }
-        target = (resolved.membershipId, resolved.noticeId)
+        let destination: LinkDestination
+        if let noticeId = resolved.noticeId {
+            destination = .notice(id: noticeId, childItem: resolved.childItem != nil)
+        } else if let alert = resolved.staffAlert {
+            destination = .staffAlert(route: alert.route, id: alert.id)
+        } else {
+            state = .unavailable(denied: false)
+            return
+        }
+        target = (resolved.membershipId, destination)
+        itemType = resolved.childItem?.itemType
         guard host.holds(resolved.membershipId) else {
             state = .unavailable(denied: true)
             return
         }
         if host.openMembershipId == resolved.membershipId {
-            opened(resolved.membershipId, resolved.noticeId)
+            opened(resolved.membershipId, destination)
         } else if host.openMembershipId != nil {
-            state = .confirming(membershipId: resolved.membershipId, noticeId: resolved.noticeId)
+            state = .confirming(membershipId: resolved.membershipId, noticeId: destination.id)
         } else {
             await switchAndOpen()
         }
@@ -106,15 +134,19 @@ final class LinkGateModel {
         await host.switchContext(to: target.membershipId)
         guard !Task.isCancelled else { return }
         if host.openMembershipId == target.membershipId {
-            opened(target.membershipId, target.noticeId)
+            opened(target.membershipId, target.destination)
         } else {
             state = .unavailable(denied: true)
         }
     }
 
-    private func opened(_ membershipId: String, _ noticeId: String) {
-        state = .opened(noticeId: noticeId)
-        onOpened?(membershipId, noticeId)
+    private func opened(_ membershipId: String, _ destination: LinkDestination) {
+        // `noticeId` of the states is the id of whatever opens (a staff alert has no notice).
+        state = .opened(noticeId: destination.id)
+        switch destination {
+        case .notice(let id, let childItem): onOpened?(membershipId, id, childItem)
+        case .staffAlert(let route, let id): onStaffAlert?(membershipId, route, id)
+        }
     }
 }
 

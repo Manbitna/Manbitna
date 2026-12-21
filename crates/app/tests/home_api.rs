@@ -231,10 +231,11 @@ async fn a_finance_officer_gets_the_fees_and_nothing_about_pupils() {
     let r = site.api(Method::GET, &format!("/api/v1/m/{m}/home/summary"), &t, None).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.body);
     let home = r.json();
-    let expected = ["role", "date", "weekday", "now", "refreshSeconds", "quickActions", "fees"].map(String::from).into_iter().collect();
+    let expected = ["role", "date", "weekday", "now", "refreshSeconds", "quickActions", "attention", "fees"].map(String::from).into_iter().collect();
     assert_eq!(keys(&home), expected, "{home}");
     assert_eq!(home["role"], "finance_officer");
     assert_eq!(home["quickActions"], json!([]));
+    assert!(home["attention"].is_null(), "a finance officer has no needs-attention block: {home}");
     for key in ["outstanding", "overdue", "collectedThisMonth", "overdueCharges", "overduePayers"] {
         assert!(home["fees"][key].is_i64(), "{key}");
     }

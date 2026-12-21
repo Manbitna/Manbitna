@@ -3975,3 +3975,620 @@ notification-category-conversations = Conversations
 notification-category-suggestions = Suggestions
 notification-category-student-progress = Student progress
 notification-category-required = Required
+
+## Foundation 038–040 (2026-12-20)
+## 037 FR-015 to FR-022: categories and push wording
+notification-category-urgent-presence-requests = Urgent presence requests
+notification-category-teacher-notes = Teachers' notes
+notification-category-extra-sessions = Extra sessions
+push-urgent-request = Urgent request: please come to the school
+push-urgent-cancelled = The urgent request is cancelled, no need to come.
+push-urgent-escalation = An urgent presence request needs your follow-up.
+push-neutral = You have a new alert from the school.
+## 037 T051: optional alerts switch
+inbox-push-optional-off = Turn off optional alerts
+inbox-push-optional-off-hint = Required alerts stay on, including urgent presence requests.
+inbox-push-optional-on = Turn optional alerts back on
+## 005 FR-033: child-specific items on Home and the child's page
+child-items-title = From the school
+child-items-open = Open
+child-items-current = Current
+child-items-past = Past
+child-items-urgent = Urgent
+## 005 FR-029 and FR-030: per-pupil audience in the web composer
+inbox-pupils = Guardians of selected pupils
+inbox-search-pupils = Search for a pupil to add
+inbox-pupil-no-recipient = No recipient for this pupil.
+inbox-guardian-excluded = Excluded
+inbox-guardian-exclude = Exclude
+inbox-guardian-include = Include
+inbox-confirm-no-recipient = I confirm publishing although a pupil has no recipient
+## 005 T075
+inbox-audience-pupils-readonly = Selected pupils ({ $count })
+inbox-audience-pupils-web-hint = These recipients are changed on the school's website.
+inbox-publish-pupils-no-recipient = This notice can't be published from the phone: at least one pupil reaches no guardian. Finish on the school's website.
+## 027 FR-028 to FR-033: the office home's needs-attention list
+attention-title = Needs attention
+attention-show-all = Show all ({ $count })
+attention-kind-generic = Alert
+## 039 exceptional session (2026-12-20)
+ops-tab-extra-sessions = Extra sessions
+extra-mark = Extra session
+extra-type-makeup = Make-up session
+extra-type-revision = Extra revision
+extra-type-recitation-catchup = Memorisation and recitation catch-up
+extra-type-activity-assessment = Activity or assessment
+extra-type-other = Other
+extra-add-action = Add an extra session
+extra-form-lead = A one-off session outside the weekly timetable
+extra-form-back = Back to my timetable
+extra-form-back-list = Back to extra sessions
+extra-form-details = Session details
+extra-step-when = When and where
+extra-step-why = Type and note
+extra-step-next = Continue
+extra-field-group = Group
+extra-field-group-hint = Only your groups on this date
+extra-field-date = Date
+extra-field-date-hint = From today to the end of the term
+extra-field-start = Start time
+extra-field-end = End time
+extra-field-room = Room (optional)
+extra-room-none = No room
+extra-field-teacher = Teacher
+extra-field-type = Session type
+extra-field-reason = Reason (optional)
+extra-field-reason-hint = Seen by the direction and kept in the history, never shown to families. Do not write health details or pupils' names.
+extra-field-note = Note to pupils (optional)
+extra-field-note-hint = Shown with the session in the pupil's week and in the families' message. Do not write health details or pupils' names.
+extra-form-footer-teacher = The session is added to the group's timetable for this date only; the weekly timetable does not change. The direction and the families are told at once.
+extra-form-footer-office = The session is added for this date only; the weekly timetable does not change. The teacher and the families are told when it is published.
+extra-submit = Add the session
+extra-form-cancel = Cancel
+extra-apply-now = Confirm the change
+extra-save-draft = Save the draft
+extra-check-title = Availability check
+extra-check-ok = No conflict at this time.
+extra-check-blocked = A conflict prevents saving.
+extra-check-teacher-busy-self = You have another session at this time.
+extra-check-teacher-busy = { $teacher } has another session at this time: “{ $group }”.
+extra-check-group-busy = “{ $group }” has another session at this time.
+extra-check-room-taken-self = { $room } is taken at this time. Pick another room or “No room”.
+extra-check-room-taken = { $room } is taken at this time: “{ $group }” with { $teacher }.
+extra-check-holiday = This day is a published holiday or closure: { $label }.
+extra-check-outside-window = Pick a time that has not started yet, before the end of the term and inside the group's activity period.
+extra-check-pupils-self = Some of your pupils have another session at this time: { $names }. You can go ahead.
+extra-check-pupils = These pupils have another session at this time: { $names } (“{ $groups }”). You can go ahead.
+extra-check-outside-availability = The time is outside the teacher's declared working hours. You can go ahead.
+extra-check-rest-day = This day is the school's weekly rest day. You can go ahead.
+extra-check-programme-day-off = The group's programme does not teach on this day. You can go ahead.
+extra-check-no-room = No room chosen, so no room is checked.
+extra-free-rooms = Rooms free at this time:
+extra-teachers-free = Free
+extra-teachers-busy = Not free
+extra-teacher-why-busy = Has a session at this time
+extra-teacher-why-availability = Outside working hours
+extra-error-not-reachable = You cannot add a session for this group on this date.
+extra-error-not-editable = This session cannot be changed or cancelled once it has started or its register has a mark.
+extra-error-type-inactive = This type is no longer offered. Pick another type.
+extra-error-types-limit = Keep between 1 and 12 active types.
+extra-error-blocked = Not saved: there is a conflict. See the availability check.
+extra-error-note-length = The note is 300 characters at most.
+extra-error-reason-length = The reason is 500 characters at most.
+extra-error-label-length = A type name is 1 to 40 characters.
+extra-added-banner = Session added, and the direction was told.
+extra-added-banner-office = Session added; the teacher and the families were told.
+extra-draft-banner = Draft saved. Publish it from “Drafts to publish”.
+extra-updated-banner = Session changed.
+extra-cancelled-banner = Session cancelled.
+extra-list-title = Extra sessions
+extra-period-week = This week
+extra-period-month = This month
+extra-period-all = All time
+extra-filter-all = All
+extra-filter-unseen = Not reviewed
+extra-filter-teachers = Added by teachers
+extra-filter-office = Added by the direction
+extra-filter-cancelled = Cancelled
+extra-summary-count =
+    { $count ->
+        [one] { $count } extra session
+       *[other] { $count } extra sessions
+    }
+extra-summary-teachers = { $total } added by teachers
+extra-summary-time = Total { $time }
+extra-col-when = When
+extra-col-group = Group
+extra-col-teacher = Teacher
+extra-col-type = Type
+extra-col-state = Status
+extra-state-new = New
+extra-state-office = By the direction
+extra-state-scheduled = Scheduled
+extra-state-taught = Held
+extra-state-cancelled = Cancelled
+extra-state-needs-decision = Needs a decision
+extra-needs-decision-hint = The teacher is no longer assigned to the group on this date.
+extra-added-by = Added by { $name }
+extra-seen = Seen
+extra-seen-all = Mark all as seen
+extra-edit = Edit
+extra-cancel-session = Cancel the session
+extra-open-session = Open the session
+extra-close = Close
+extra-empty = No extra sessions in this period.
+extra-detail-type = Type
+extra-detail-reason = Reason
+extra-no-reason = The teacher gave no reason.
+extra-detail-note = Note to pupils
+extra-detail-check = Check
+extra-detail-history = History
+extra-event-added = Session added
+extra-event-edited = Session changed
+extra-event-cancelled = Session cancelled
+extra-event-seen = Seen by the direction
+extra-event-notice-sent = Families told
+extra-event-update-sent = Update sent to families
+extra-event-cancel-notice-sent = Families told of the cancellation
+extra-event-flagged = Needs a decision
+extra-channel-web = on the website
+extra-channel-android = from the Android app
+extra-channel-iphone = from the iPhone app
+extra-channel-mcp = from the assistant
+extra-channel-system = automatically
+extra-cancel-title = Cancel the extra session
+extra-cancel-lead = The session stays in the records as cancelled, and the families are told.
+extra-cancel-keep = Go back
+extra-edit-title = Change the extra session
+extra-edit-submit = Save the change
+extra-edit-families-hint = Changing the date, time or room sends the families an update.
+extra-types-title = Extra session types
+extra-types-lead = Keep between 1 and 12 active types. Hiding a type does not change the sessions that use it.
+extra-types-add = Add a type
+extra-types-label = Type name
+extra-types-rename = Rename
+extra-types-hide = Hide
+extra-types-show = Show
+extra-types-hidden = Hidden
+extra-types-save = Save
+extra-notice-title = Extra session for “{ $group }”
+extra-notice-body = An extra session ({ $kind }) for the group “{ $group }” takes place on { $date } from { $start } to { $to } in { $room }, with { $teacher }.
+extra-notice-body-no-room = An extra session ({ $kind }) for the group “{ $group }” takes place on { $date } from { $start } to { $to }, with { $teacher }.
+extra-notice-note = Note to pupils: { $note }
+extra-notice-week = The session shows in the week's timetable.
+extra-notice-update-title = The extra session for “{ $group }” has moved
+extra-notice-update-lead = The extra session has moved. The new time:
+extra-notice-cancel-title = The extra session for “{ $group }” is cancelled
+extra-notice-cancel-body = The extra session planned on { $date } from { $start } to { $to } is cancelled.
+extra-notice-follows = This message follows the notice “{ $label }”.
+extra-card-word = Extra session
+extra-card-unseen-title =
+    { $count ->
+        [one] { $count } new extra session
+       *[other] { $count } new extra sessions
+    }
+extra-card-unseen-status = Added by { $names }
+extra-card-unseen-action = See the extra sessions
+extra-card-decision-title = An extra session needs a decision: “{ $group }”, { $date }
+extra-card-decision-status = { $teacher } is no longer assigned to the group on this date.
+extra-card-decision-action = Review
+extra-picker-title = Choose the teacher
+
+
+## 038 guardian presence request
+presence-title-urgent = Urgent presence request
+presence-title-meeting = Invitation to the school
+presence-waiting-place-default = Administration office
+presence-group-message = { $reason }. Please come and collect your child. Waiting place: { $place }.
+presence-slot = { $when } · { $minutes } min
+presence-reason-teacher-absent = Teacher absent, session cancelled
+presence-reason-medical-emergency = Health emergency
+presence-reason-programme-finished = The pupil finished their programme and must leave
+presence-reason-removed = Reason removed after the retention period
+presence-answer-coming =
+    { $gender ->
+        [female] On her way · in { $minutes } min
+       *[male] On his way · in { $minutes } min
+    }
+presence-answer-coming-no-eta =
+    { $gender ->
+        [female] On her way
+       *[male] On his way
+    }
+presence-answer-someone-else = Coming: { $name } ({ $relationship }) · in { $minutes } min
+presence-answer-call-me = Call me
+presence-answer-slot = Chosen slot: { $slot }
+presence-answer-propose = Proposed time: { $when }
+presence-row-call-me = Asked to be called
+presence-row-not-reached = Not reached
+presence-row-no-answer = No answer yet
+presence-row-coming = On the way
+presence-row-someone-else = Someone else is coming
+presence-row-answered = Answered
+presence-row-handed-over = Handed over
+presence-row-cancelled = Request cancelled
+presence-row-closed = Closed
+presence-state-open = Open
+presence-state-handed-over = Handed over
+presence-state-closed = Closed
+presence-state-cancelled = Request cancelled
+presence-replies = Guardian replies { $answered }/{ $total }
+presence-history-sent = Request sent
+presence-history-answered = { $who }: { $answer }
+presence-history-answered-plain = Guardian answered
+presence-history-reminded = Reminder sent ({ $count })
+presence-history-escalated = { $name } alerted to call
+presence-history-called = Call to { $guardian }: { $outcome }
+presence-history-printed = Collection list printed
+presence-history-handed-over = Handed over to { $collector }
+presence-history-cancelled = Request cancelled: { $reason }
+presence-history-closed = Request closed
+presence-history-reason-removed = Reason removed after the retention period
+presence-actor-system = System
+presence-call-no-outcome = No outcome yet
+presence-button-coming =
+    { $gender ->
+        [female] I’m coming
+       *[male] I’m coming
+    }
+presence-button-someone-else = Someone else is coming
+presence-button-call-me = Call me
+presence-waiting-for-you =
+    { $gender ->
+        [female] Waiting for your answer
+       *[male] Waiting for your answer
+    }
+presence-card-word-urgent = Urgent presence request
+presence-card-word-escalated = Needs a call
+presence-card-word-follow-up = Presence request to follow up
+presence-card-call = Call
+presence-card-replies = Guardian replies
+presence-card-open = Open the request
+presence-card-no-answer-since = No answer for { $duration }
+presence-duration-minutes =
+    { $count ->
+        [one] { $count } minute
+       *[other] { $count } minutes
+    }
+presence-duration-hours =
+    { $count ->
+        [one] { $count } hour
+       *[other] { $count } hours
+    }
+presence-duration-days =
+    { $count ->
+        [one] { $count } day
+       *[other] { $count } days
+    }
+presence-duration-and = { $first } { $second }
+presence-card-group = Cancelled session { $group }
+presence-card-reply-by = Reply by { $date }
+presence-excluded-other-session = Has another session later today
+presence-excluded-adult-learner = Adult learner
+presence-excluded-age-18 = 18 or over
+presence-problem-not-handler = Presence requests are for the director and administrators.
+presence-problem-urgent-open = This pupil already has an open urgent request.
+presence-problem-closed = This request is closed and no longer takes answers.
+presence-problem-no-recipient = No guardian will get a notification. Confirm to record the request; the school will call.
+presence-problem-reason-required = Choose the reason for the urgent request.
+presence-problem-slots-invalid = Check the proposed slots and the reply-by date.
+presence-problem-answer-invalid = This answer is not available for this request.
+
+## 038 guardian presence request (apps)
+presence-app-title = Presence request
+presence-app-compose-title = Ask a guardian to come
+presence-app-tracking-title = Guardians’ replies
+presence-app-child-title = School requests
+presence-app-urgent = Urgent
+presence-app-non-urgent = Not urgent
+presence-app-reason = Reason
+presence-app-waiting-place = Waiting place
+presence-app-note = Note (optional)
+presence-app-note-hint = Do not write health or medical details.
+presence-app-eta = Arrival time
+presence-app-eta-15 = 15 min
+presence-app-eta-30 = 30 min
+presence-app-eta-60 = 1 hour
+presence-app-other-name = Full name
+presence-app-other-relationship = Relationship to the child
+presence-app-other-id = They will be asked for an ID at hand-over.
+presence-app-send-answer = Send the answer
+presence-app-your-answer = Your answer: { $answer }
+presence-app-call-school = Call the school
+presence-app-co-guardians = Other guardians
+presence-app-no-answer-yet = No answer yet
+presence-app-cancelled-reason = Cancelled: { $reason }
+presence-app-collected = Collected by { $collector } · { $time }
+presence-app-slots = Proposed times
+presence-app-pick-slot = Choose this time
+presence-app-propose = Propose another time
+presence-app-reply-privately = Reply privately to the office
+presence-app-reply-by = Reply by { $date }
+presence-app-date = Date
+presence-app-time = Time (hh:mm)
+presence-app-recipients = Recipients
+presence-app-flag-attendance = Receives attendance updates
+presence-app-flag-verified = Verified number
+presence-app-flag-app = App active
+presence-app-flag-no-app = No app
+presence-app-escalation-line = If nobody answers within { $minutes } minutes, the follow-up owner is alerted to call.
+presence-app-lock-preview = On the lock screen
+presence-app-no-reachable = No selected guardian can get an alert: the request will be on the call list.
+presence-app-confirm-send = I confirm sending
+presence-app-send = Send the request
+presence-app-open-urgent = This pupil already has an open urgent request.
+presence-app-open-existing = Open the request
+presence-app-subject = Subject
+presence-app-message = Message
+presence-app-add-slot = Add a time
+presence-app-remove-slot = Remove
+presence-app-policy-slots = Proposed times only
+presence-app-policy-slots-or-propose = Times, or the guardian proposes another
+presence-app-policy-guardian-proposes = The guardian proposes a time
+presence-app-reply-by-label = Reply by
+presence-app-remind = Remind those who have not answered
+presence-app-reminded = Reminder sent to { $total }
+presence-app-handover = Handed over
+presence-app-handover-title = Who collected the pupil?
+presence-app-collector-guardian = A guardian who was asked
+presence-app-collector-named = The person named in the answer
+presence-app-collector-other = Someone else
+presence-app-collector-name = Name of the person
+presence-app-collector-relationship = Relationship to the pupil
+presence-app-cancel = Cancel the request
+presence-app-cancel-reason = Reason for cancelling
+presence-app-close = Close the request
+presence-app-call = Call
+presence-app-history = History
+presence-app-outcome-title = How did the call go?
+presence-app-minutes-ago = { $minutes } min
+presence-app-escalated-to = Alerted: { $name }
+presence-app-group-ask = Ask the guardians to come and collect their children
+presence-app-group-counts = { $students } pupils · { $guardians } guardians · { $total } without the app
+presence-app-group-excluded = Left out
+presence-app-waiting-place-hint = Empty: the administration office
+presence-app-message-preview = What guardians will read
+presence-app-quick-coming = I’m coming
+presence-app-quick-call-me = Call me
+presence-app-unavailable = This request is no longer available.
+presence-app-err-eta = Choose an arrival time.
+presence-app-err-answer = Fill in the name, the relationship and the arrival time.
+presence-app-err-slots = Check the date and time of each proposed slot (at most 5).
+presence-app-err-reason = Choose a reason.
+presence-app-err-fields = Fill in the subject, the message and the reply-by date.
+presence-app-err-confirm = Confirm sending first.
+presence-app-err-note = The note is longer than 280 characters.
+presence-app-err-collector = Say who collected the pupil.
+presence-app-err-cancel = Write the reason for cancelling.
+presence-app-count-coming = On the way { $total }
+presence-app-count-someone-else = Someone else { $total }
+presence-app-count-call-me = Call me { $total }
+presence-app-count-no-answer = No answer { $total }
+presence-app-count-not-reached = Not reached { $total }
+presence-app-count-handed-over = Handed over { $total }
+
+## 038 guardian presence request (ios)
+presence-ios-change-answer = Change answer
+presence-ios-answer-sent = Your answer was sent.
+presence-ios-flag-unverified = Unverified number
+presence-ios-slot-policy = How to pick a time
+presence-ios-slot-duration = Duration (min)
+presence-ios-cancel-message = Guardians will see the request is cancelled.
+presence-ios-group-title = Group presence request
+
+## 038 guardian presence request (web)
+presence-web-answered =
+    { $gender ->
+        [female] You answered
+       *[male] You answered
+    }
+presence-web-ask = Ask to come
+presence-web-banner-urgent = Urgent presence request running
+presence-web-banner-meeting = Invitation to the school running
+presence-web-child-empty = No requests from the school for this child.
+presence-web-empty = No presence requests here.
+presence-web-list-title = Presence requests
+presence-web-opened = Opened at { $time }
+presence-web-past = Past
+presence-web-print = Print the collection list
+presence-web-print-title = Collection list
+presence-web-sent-by = Sent by { $name } · { $time }
+
+## 040 behaviour notes
+behaviour-kind-praise = Praise
+behaviour-kind-concern = Concern
+behaviour-kind-incident = Incident
+behaviour-motive-praise-helped-classmate =
+    { $gender ->
+        [female] Helped a classmate
+       *[male] Helped a classmate
+    }
+behaviour-motive-praise-participated =
+    { $gender ->
+        [female] Took an active part
+       *[male] Took an active part
+    }
+behaviour-motive-praise-memorised =
+    { $gender ->
+        [female] Memorised well
+       *[male] Memorised well
+    }
+behaviour-motive-praise-tidy =
+    { $gender ->
+        [female] Tidied their place
+       *[male] Tidied their place
+    }
+behaviour-motive-praise-other = Other
+behaviour-motive-concern-talking = Talking during the lesson
+behaviour-motive-concern-no-homework =
+    { $gender ->
+        [female] Did not bring the homework
+       *[male] Did not bring the homework
+    }
+behaviour-motive-concern-no-supplies =
+    { $gender ->
+        [female] Did not bring their things
+       *[male] Did not bring their things
+    }
+behaviour-motive-concern-distracted = Not paying attention
+behaviour-motive-concern-other = Other
+behaviour-motive-incident-minor-fight =
+    { $gender ->
+        [female] Minor fight with a classmate
+       *[male] Minor fight with a classmate
+    }
+behaviour-motive-incident-damaged-items = Damaged equipment
+behaviour-motive-incident-left-without-permission =
+    { $gender ->
+        [female] Left without permission
+       *[male] Left without permission
+    }
+behaviour-motive-incident-other = Other
+behaviour-note-button = Note
+behaviour-note-button-count = Note ({ $count })
+behaviour-note-action = Behaviour note
+behaviour-note-selected = Behaviour note for selected ({ $count })
+behaviour-compose-title = Behaviour note
+behaviour-compose-about = About: { $name }
+behaviour-compose-about-many = About { $count } pupils
+behaviour-compose-kind = Kind
+behaviour-compose-motives = Reasons
+behaviour-compose-motives-count = Reasons ({ $count })
+behaviour-compose-text = Text (optional)
+behaviour-compose-text-required = Text (required with "Other")
+behaviour-compose-counter = { $count } / 280
+behaviour-compose-hint-health = Do not write health or medical details.
+behaviour-compose-hint-others = Do not name other pupils.
+behaviour-compose-hint-wording = The text is sent as written; choose wording that needs no gender agreement.
+behaviour-compose-audience = Who is it for?
+behaviour-audience-direction = The direction only
+behaviour-audience-guardians = Guardians only
+behaviour-audience-both = The direction and guardians
+behaviour-compose-audience-required = Choose who the note goes to.
+behaviour-compose-preview = What the family will read
+behaviour-compose-recipients = { $count ->
+        [zero] No guardian
+        [one] One guardian
+       *[other] { $count } guardians
+    }
+behaviour-compose-no-recipient = This pupil reaches no guardian; the note goes to the direction only if you choose it.
+behaviour-compose-push-line = The family gets a generic alert with no name or text: "You have a new alert from the school."
+behaviour-compose-next = Next
+behaviour-compose-back = Back
+behaviour-compose-send = Send
+behaviour-compose-sent = Note sent.
+behaviour-compose-queued = Note saved; it will be sent with the register when the connection returns.
+behaviour-compose-refused = Note not sent: { $reason }
+behaviour-error-motives = Choose at least one reason.
+behaviour-error-body = Text is required with "Other", at most 280 characters.
+behaviour-error-reach = You no longer teach this pupil.
+behaviour-error-reason = Write the reason (at most 280 characters).
+behaviour-error-window = The note cannot change once it has been acknowledged.
+behaviour-error-stale = The note changed; open it again.
+behaviour-error-withdrawn = This note was withdrawn.
+behaviour-error-too-many = More than 200 notes; narrow the filter.
+behaviour-error-purpose = Write the purpose of the export.
+behaviour-family-title = Teachers' notes
+behaviour-family-read = Read the note
+behaviour-family-read-praise = Read the praise
+behaviour-family-item-body = A note from the school about your child
+behaviour-family-from =
+    { $gender ->
+        [female] From { $name }
+       *[male] From { $name }
+    }
+behaviour-family-acknowledge = I have read it
+behaviour-family-acknowledged = Read confirmed
+behaviour-family-reply = Private reply
+behaviour-family-corrected = Important correction
+behaviour-family-history = First version
+behaviour-family-withdrawn =
+    { $gender ->
+        [female] The teacher withdrew this note
+       *[male] The teacher withdrew this note
+    }
+behaviour-family-direction-word = A word from the direction
+behaviour-feed-title = Behaviour notes
+behaviour-mine-title = My notes
+behaviour-feed-empty = No notes yet.
+behaviour-feed-summary-total = All notes
+behaviour-feed-summary-unread = Unread
+behaviour-feed-summary-incidents = Incidents waiting
+behaviour-feed-summary-follow-ups = Follow-ups due
+behaviour-filter-all = All
+behaviour-filter-unread = Unread
+behaviour-filter-kind = Kind
+behaviour-filter-follow-up = Follow-up
+behaviour-filter-group = Group
+behaviour-filter-teacher = Teacher
+behaviour-col-pupil = Pupil
+behaviour-col-kind = Kind
+behaviour-col-motives = Reasons
+behaviour-col-author = Author
+behaviour-col-date = Date
+behaviour-col-state = State
+behaviour-more-motives = +{ $count }
+behaviour-state-sent = Sent
+behaviour-state-read-direction = Read by the direction
+behaviour-state-acknowledged-direction =
+    { $gender ->
+        [female] Seen by the director
+       *[male] Seen by the director
+    }
+behaviour-state-forwarded = Forwarded to the family
+behaviour-state-opened = Opened by the family
+behaviour-state-acknowledged = Family confirmed reading
+behaviour-state-replied = Family replied
+behaviour-state-corrected = Corrected
+behaviour-state-withdrawn = Withdrawn
+behaviour-state-follow-up = Follow-up: { $date }
+behaviour-unread = New
+behaviour-action-acknowledge = Seen
+behaviour-action-reply-author = Reply to the author
+behaviour-action-forward = Forward to the family
+behaviour-action-call = Call a guardian
+behaviour-action-follow-up = Follow up
+behaviour-action-follow-up-clear = Clear follow-up
+behaviour-action-correct = Correct
+behaviour-action-withdraw = Withdraw
+behaviour-action-export = Export
+behaviour-detail-title = Note about { $name }
+behaviour-detail-history = History
+behaviour-detail-staff-thread = Between the direction and the author
+behaviour-detail-staff-placeholder = Write a message
+behaviour-detail-send = Send
+behaviour-event-direction-acknowledged = Seen by the direction
+behaviour-event-forwarded = Forwarded to the family
+behaviour-event-called = Call: { $outcome }
+behaviour-event-follow-up-set = Follow-up on { $date }
+behaviour-event-follow-up-cleared = Follow-up cleared
+behaviour-event-withdrawn = Withdrawn: { $reason }
+behaviour-event-written = Written
+behaviour-event-corrected = Corrected: { $reason }
+behaviour-forward-title = Forward to the family
+behaviour-forward-recipients = Recipients
+behaviour-forward-word = A word from the direction (optional)
+behaviour-forward-ack = Ask for confirmation of reading
+behaviour-forward-unchanged = The author's text is sent unchanged.
+behaviour-forward-send = Forward
+behaviour-follow-up-title = Follow-up date
+behaviour-follow-up-hint = A reminder for the direction only; nobody is told.
+behaviour-correct-title = Correct the note
+behaviour-correct-original = Current version
+behaviour-correct-reason = Reason for the correction
+behaviour-correct-warning = The family sees "Important correction" and is asked to confirm again.
+behaviour-withdraw-title = Withdraw the note
+behaviour-withdraw-reason = Reason for withdrawing
+behaviour-withdraw-warning = No alert is sent. If the family opened it, one line stays with the reason.
+behaviour-export-title = Export notes
+behaviour-export-purpose = Purpose of the export
+behaviour-export-confidential = Confidential: behaviour notes about minors. Share only with those agreed with the school.
+behaviour-export-file = behaviour-notes.csv
+behaviour-tab = Behaviour
+behaviour-term-counts = By term
+behaviour-term-row = { $term }: praise { $praise } · concerns { $concern } · incidents { $incident }
+behaviour-card-incident = Incident for the direction
+behaviour-card-incident-status = { $author } · { $time }
+behaviour-card-follow-up = Follow-up due
+behaviour-card-follow-up-status = Follow-up: { $date }
+behaviour-card-open = Open the note

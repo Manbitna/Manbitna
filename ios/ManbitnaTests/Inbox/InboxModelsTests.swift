@@ -1,3 +1,4 @@
+import Foundation
 import Inbox005
 import Testing
 @testable import Manbitna
@@ -51,8 +52,11 @@ struct InboxModelsTests {
         func resolve(locator: String) async throws(APIError) -> InboxSchemas.LinkTarget { try result.get() }
     }
 
-    private static func target(_ membership: String) -> Result<InboxSchemas.LinkTarget, APIError> {
-        .success(InboxSchemas.LinkTarget(membershipId: membership, noticeId: "notice"))
+    private static func target(_ membership: String, childItem: Bool = false) -> Result<InboxSchemas.LinkTarget, APIError> {
+        .success(InboxSchemas.LinkTarget(
+            membershipId: membership, noticeId: "notice",
+            childItem: childItem ? InboxSchemas.ChildItemRef(studentId: "child", itemType: "test_item") : nil
+        ))
     }
 
     @Test func sameMembershipOpensWithoutSwitching() async {
@@ -90,12 +94,12 @@ struct InboxModelsTests {
     @Test func openedHandsTheNoticeToTheShellOnlyWhenTheMembershipIsOpen() async {
         var opened: [String] = []
         let same = LinkGateModel(locator: "x", resolver: Resolver(result: Self.target("a")), host: Host(open: "a", held: ["a"]))
-        same.onOpened = { membership, notice in opened.append("\(membership)/\(notice)") }
+        same.onOpened = { membership, notice, _ in opened.append("\(membership)/\(notice)") }
         await same.resolve()
         #expect(opened == ["a/notice"])
 
         let other = LinkGateModel(locator: "x", resolver: Resolver(result: Self.target("b")), host: Host(open: "a", held: ["a", "b"]))
-        other.onOpened = { membership, notice in opened.append("\(membership)/\(notice)") }
+        other.onOpened = { membership, notice, _ in opened.append("\(membership)/\(notice)") }
         await other.resolve()
         #expect(opened == ["a/notice"])
         #expect(other.blocksShell)
@@ -110,5 +114,77 @@ struct InboxModelsTests {
         #expect(pushed?.current.route == SchoolRoute(.Inbox, id: "n"))
         #expect(pushed?.hasPrevious == true)
         #expect(pending.opening(in: home, access: SchoolAccess(role: "operator", permissions: [])) == nil)
+    }
+
+    // 037 FR-021: a push for a child-specific item opens that item over Home, never inside الرسائل.
+    @Test func childItemLinkOpensOutsideMessagesAndOverHome() async {
+        var opened: [Bool] = []
+        let gate = LinkGateModel(locator: "x", resolver: Resolver(result: Self.target("a", childItem: true)), host: Host(open: "a", held: ["a"]))
+        gate.onOpened = { _, _, childItem in opened.append(childItem) }
+        await gate.resolve()
+        let ordinary = LinkGateModel(locator: "x", resolver: Resolver(result: Self.target("a")), host: Host(open: "a", held: ["a"]))
+        ordinary.onOpened = { _, _, childItem in opened.append(childItem) }
+        await ordinary.resolve()
+        #expect(opened == [true, false])
+
+        let pending = PendingNotice(membershipId: "a", noticeId: "n", childItem: true)
+        let deep = SchoolNavigation(scope: "s").push(SchoolRoute(.Inbox)).push(SchoolRoute(.Inbox, id: "other"))
+        let guardian = SchoolAccess(role: "guardian", permissions: [])
+        let pushed = pending.opening(in: deep, access: guardian)
+        #expect(pushed?.current.route == SchoolRoute(.ChildItem, id: "n"))
+        #expect(pushed?.path.count == 1)
+        #expect(pending.opening(in: deep, access: SchoolAccess(role: "teacher", permissions: [])) == nil)
+    }
+
+    // 037 T054: a staff alert link has no notice; its route goes through the registry, the foundation has none.
+    private static func staffAlert(_ route: String) -> Result<InboxSchemas.LinkTarget, APIError> {
+        .success(InboxSchemas.LinkTarget(membershipId: "a", staffAlert: InboxSchemas.StaffAlertRef(route: route, id: "item-1")))
+    }
+
+    @Test func aStaffAlertLinkGoesToTheStaffHandlerAndNeverToTheNoticeOne() async {
+        var notices: [String] = []
+        var alerts: [String] = []
+        let gate = LinkGateModel(locator: "x", resolver: Resolver(result: Self.staffAlert("presence_request")), host: Host(open: "a", held: ["a"]))
+        gate.onOpened = { _, notice, _ in notices.append(notice) }
+        gate.onStaffAlert = { membership, route, id in alerts.append("\(membership)/\(route)/\(id)") }
+        await gate.resolve()
+        #expect(alerts == ["a/presence_request/item-1"] && notices.isEmpty)
+        #expect(gate.state == .opened(noticeId: "item-1"))
+    }
+
+    @Test func anUnknownStaffAlertRouteOpensHomeAndARegisteredOneOpensItsPage() {
+        let deep = SchoolNavigation(scope: "s").push(SchoolRoute(.Inbox)).push(SchoolRoute(.Inbox, id: "other"))
+        let director = SchoolAccess(role: "director", permissions: [])
+        let unknown = PendingStaffAlert(membershipId: "a", route: "unregistered_route", id: "item-1")
+        // A route production does not register: Home, no error, nothing pushed.
+        let home = unknown.opening(in: deep, access: director)
+        #expect(home.current.route == SchoolRoute(.Home) && !home.hasPrevious)
+
+        let registry = AttentionRoutes(registered: ["test_route": { id in id.map { SchoolRoute(.StudentProgress, id: $0) } }])
+        let known = PendingStaffAlert(membershipId: "a", route: "test_route", id: "item-1")
+        #expect(known.opening(in: deep, access: director, routes: registry).current.route == SchoolRoute(.StudentProgress, id: "item-1"))
+        #expect(known.opening(in: deep, access: director, routes: registry).path.count == 1)
+        // A registered route the role may not open falls back to Home as well.
+        #expect(known.opening(in: deep, access: SchoolAccess(role: "operator", permissions: []), routes: registry).current.route == SchoolRoute(.Home))
+        #expect(PendingStaffAlert(membershipId: "a", route: "other", id: "i").opening(in: deep, access: director, routes: registry).current.route == SchoolRoute(.Home))
+    }
+
+    @Test func aNoticeLinkIsUnchangedByTheStaffAlertPath() async {
+        var alerts = 0
+        var notices: [String] = []
+        let gate = LinkGateModel(locator: "x", resolver: Resolver(result: Self.target("a")), host: Host(open: "a", held: ["a"]))
+        gate.onOpened = { _, notice, childItem in notices.append("\(notice)/\(childItem)") }
+        gate.onStaffAlert = { _, _, _ in alerts += 1 }
+        await gate.resolve()
+        #expect(notices == ["notice/false"] && alerts == 0)
+        #expect(gate.state == .opened(noticeId: "notice"))
+    }
+
+    @Test func theSchoolsStaffAlertLinkDecodesWithoutANoticeId() throws {
+        let json = #"{"membershipId":"a","staffAlert":{"route":"future_route","id":"item-1"}}"#
+        let link = try JSONDecoder().decode(InboxSchemas.LinkTarget.self, from: Data(json.utf8))
+        #expect(link.noticeId == nil && link.childItem == nil && link.staffAlert?.route == "future_route")
+        let notice = try JSONDecoder().decode(InboxSchemas.LinkTarget.self, from: Data(#"{"membershipId":"a","noticeId":"n","childItem":null}"#.utf8))
+        #expect(notice.noticeId == "n" && notice.staffAlert == nil)
     }
 }

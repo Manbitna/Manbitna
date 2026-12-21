@@ -267,6 +267,8 @@ struct FamilySession: Identifiable, Equatable, Sendable {
     var changes: [FamilySessionChange]
     /// The teacher shown is a substitute (004 cover; 019 shows the cover word).
     var cover = false
+    /// 039 R13: the type and the note of an extra session.
+    var extraSession: ExtraMark? = nil
 }
 
 enum FamilyWeekLogic {
@@ -301,9 +303,16 @@ enum FamilyWeekLogic {
             }
             notes += session.changes.map { describe($0, of: session, l10n: l10n, digits: digits) }
             let overlaps = overlapping.contains(session.id)
+            let extra = session.extra || session.extraSession != nil
+            // 039 FR-017, FR-018: the type as a sub-line, the note where the week shows notes.
+            if let mark = session.extraSession {
+                if let note = mark.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+                    notes.append(l10n.t("extra-notice-note", note))
+                }
+            }
             let word: String? =
                 if cancelled { l10n.t("schedule-chip-cancelled") }
-                else if session.extra { l10n.t("schedule-chip-extra") }
+                else if extra { l10n.t("extra-mark") }
                 else if !session.changes.isEmpty || session.status == "changed" { l10n.t("schedule-chip-changed") }
                 else if session.cover { l10n.t("cover-badge") }
                 else if overlaps { l10n.t("subject-week-overlap") }
@@ -314,7 +323,8 @@ enum FamilyWeekLogic {
             return MbLesson(
                 id: session.id, dayIndex: index, startMinute: start, endMinute: end, group: session.group,
                 timeLabel: digits.format("\(session.start)–\(session.end)"), room: session.room,
-                teacher: session.teacher, cancelled: cancelled, statusWord: word, notes: notes
+                teacher: session.teacher, cancelled: cancelled, statusWord: word, notes: notes, extra: extra,
+                extraType: session.extraSession?.type
             )
         }
     }

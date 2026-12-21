@@ -247,6 +247,53 @@ struct PushRegistrationTests {
         #expect(storedBytes(r.defaults).isEmpty)
     }
 
+    /// 037 FR-015, T051: on resume the registration is only ever dropped for an OS refusal (below) or sign-out.
+    @Test func renewalWithAlertsAllowedNeverRevokes() async throws {
+        let r = rig()
+        try await r.registrations.enable(membershipId: Self.membership)
+        for _ in 0..<3 {
+            r.clock.advance(hours: 25)
+            await r.registrations.renewEnrolled()
+        }
+        #expect(r.api.revokes.isEmpty)
+        #expect(r.registrations.isEnrolled(Self.membership))
+    }
+
+    /// The settings button switches the optional categories off and on, and leaves the registration and the
+    /// mandatory categories alone.
+    @Test func optionalAlertsButtonKeepsTheRegistrationAndTheMandatoryCategories() async throws {
+        final class Categories: NotificationCategoryService, @unchecked Sendable {
+            var all = [
+                NotificationCategory(id: "urgent_presence_requests", mandatory: true, enabled: true),
+                NotificationCategory(id: "teacher_notes", mandatory: false, enabled: true),
+                NotificationCategory(id: "extra_sessions", mandatory: false, enabled: false),
+            ]
+            var puts: [String] = []
+            func categories() async throws(APIError) -> [NotificationCategory] { all }
+            func set(category: String, enabled: Bool) async throws(APIError) {
+                puts.append("\(category)=\(enabled)")
+                if let i = all.firstIndex(where: { $0.id == category }) { all[i].enabled = enabled }
+            }
+        }
+        let r = rig()
+        try await r.registrations.enable(membershipId: Self.membership)
+        let service = Categories()
+        let model = OptionalAlertsModel(service: service)
+        try await model.load()
+        #expect(model.offered && !model.allOff)
+
+        try await model.toggle()
+        #expect(service.puts == ["teacher_notes=false"], "only the optional category that was on is written")
+        #expect(model.allOff)
+        #expect(service.all.first { $0.mandatory }?.enabled == true)
+        #expect(r.api.revokes.isEmpty && r.registrations.isEnrolled(Self.membership), "the registration stays")
+
+        try await model.toggle()
+        #expect(service.puts.suffix(2) == ["teacher_notes=true", "extra_sessions=true"])
+        #expect(!model.allOff && !service.puts.contains { $0.hasPrefix("urgent_presence_requests") })
+        #expect(r.api.revokes.isEmpty && r.registrations.isEnrolled(Self.membership))
+    }
+
     @Test func alertsTurnedOffInSettingsRevokeOnRenewal() async throws {
         let r = rig()
         try await r.registrations.enable(membershipId: Self.membership)

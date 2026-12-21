@@ -24,6 +24,8 @@ struct StudentRecordPage: View {
     @Environment(\.schoolDigits) private var digits
 
     private var format: StudentFormat { StudentFormat(app: page.app, l10n: l10n, digits: digits) }
+    /// 040 behaviour notes: the director reads every note, a teacher her own; nobody else has the tab.
+    private var behaviourRole: Bool { ["director", "teacher"].contains(page.access.role) }
 
     var body: some View {
         ScrollView {
@@ -195,7 +197,7 @@ struct StudentRecordPage: View {
                 MbTabItem(id: "guardians", label: l10n.t("students-tab-family")),
                 MbTabItem(id: "groups", label: l10n.t("students-tab-groups")),
                 MbTabItem(id: "history", label: l10n.t("students-tab-history")),
-            ],
+            ] + (behaviourRole ? [MbTabItem(id: "behaviour", label: l10n.t("behaviour-tab"))] : []), // 040 behaviour notes
             selectedId: tab
         ) { tab = $0 }
 
@@ -203,6 +205,8 @@ struct StudentRecordPage: View {
         case "overview": overview(current)
         case "guardians": guardians(current)
         case "groups": groups(current)
+        case "behaviour": // 040 behaviour notes FR-025
+            StudentBehaviourTab(context: page.page, studentId: current.studentId, director: page.access.role == "director")
         default: StudentHistoryList(page: page, studentId: current.studentId)
         }
     }
@@ -235,6 +239,14 @@ struct StudentRecordPage: View {
 
     @ViewBuilder private func guardians(_ current: StudentSchemas.StudentDetail) -> some View {
         VStack(alignment: .leading, spacing: 0) {
+            // 038 FR-022: the office asks the guardians to come («طلب حضور وليّ الأمر»).
+            if page.access.allows(.PresenceCompose) {
+                MbButton(l10n.t("presence-app-compose-title"), variant: .tinted, icon: "triangle-alert", size: .wide) {
+                    page.page.open(SchoolRoute(.PresenceCompose, id: current.studentId))
+                }
+                .padding([.horizontal, .top], Tokens.Space.s4)
+                .accessibilityIdentifier("student.presence")
+            }
             if current.permissions.canEdit {
                 MbButton(l10n.t("guardians-add-action"), variant: .secondary) { adding = StudentAddGuardianRequest() }
                     .padding(Tokens.Space.s4)
@@ -268,6 +280,13 @@ struct StudentRecordPage: View {
         )
         HStack(spacing: Tokens.Space.s1) {
             Spacer(minLength: 0)
+            // 038 FR-022: «اطلب الحضور» beside the call, with this guardian selected.
+            if page.access.allows(.PresenceCompose) {
+                MbButton(l10n.t("presence-web-ask"), variant: .quiet) {
+                    page.page.open(SchoolRoute(.PresenceCompose, id: current.studentId, relatedId: link.guardianId))
+                }
+                .accessibilityIdentifier("student.guardian.presence")
+            }
             if canDial {
                 MbIconButton(icon: "phone", label: l10n.t("call-action-aria", link.displayName)) { callTarget = link }
             }

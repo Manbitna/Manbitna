@@ -15,11 +15,37 @@
   </dl>
   <p class="t-body-strong" data-testid="inbox-preview-count">{{ p.count }}</p>
   {% if !p.classes.is_empty() %}<ul>{% for label in p.classes %}<li><bdi>{{ label }}</bdi></li>{% endfor %}</ul>{% endif %}
+  {% if !p.pupils.is_empty() %}
+  <ul class="inbox-pupils" data-testid="inbox-preview-pupils">
+    {% for pupil in p.pupils %}
+    <li class="inbox-pupil"{% if pupil.flagged %} data-flagged="true"{% endif %} data-testid="inbox-preview-pupil">
+      <p class="inbox-pupil-head"><span class="t-body-strong"><bdi>{{ pupil.label }}</bdi></span><span class="t-small">{{ pupil.count }}</span></p>
+      {% if pupil.flagged %}<p class="t-small inbox-pupil-flag" role="status">{{ tr.t("inbox-pupil-no-recipient") }}</p>{% endif %}
+      {% if !pupil.guardians.is_empty() %}
+      <ul class="inbox-pupil-guardians">
+        {% for g in pupil.guardians %}
+        <li class="inbox-guardian"{% if !g.ticked %} data-excluded="true"{% endif %}>
+          <span class="inbox-guardian-name"><bdi>{{ g.label }}</bdi> · {{ g.relationship }}{% if !g.ticked %} · <span class="t-small">{{ tr.t("inbox-guardian-excluded") }}</span>{% endif %}</span>
+          <form method="post" action="{{ action }}/guardians">
+            <input type="hidden" name="student" value="{{ pupil.id }}">
+            <input type="hidden" name="guardian" value="{{ g.id }}">
+            <input type="hidden" name="ticked" value="{% if g.ticked %}0{% else %}1{% endif %}">
+            <button class="btn" data-variant="secondary" data-size="small" type="submit">{% if g.ticked %}{{ tr.t("inbox-guardian-exclude") }}{% else %}{{ tr.t("inbox-guardian-include") }}{% endif %}<span class="visually-hidden"> · <bdi>{{ g.label }}</bdi></span></button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   <p class="of-message" dir="auto" data-testid="inbox-preview-body">{{ p.body }}</p>
   <form method="post" action="{{ action }}/publish" class="form-body of-actions" data-inbox-publish>
     <input type="hidden" name="command" value="{{ publish_key }}">
     <input type="hidden" name="revision" value="{{ p.revision }}">
     <input type="hidden" name="digest" value="{{ p.digest }}">
+    {% if p.needs_confirmation %}{% call choices::checkbox("confirm_no_recipient", tr.t("inbox-confirm-no-recipient"), false, false, false, "", "1") %}{% endcall %}{% endif %}
     <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-publish") }}</button>
     <a class="btn" data-variant="secondary" href="{{ action }}" data-testid="inbox-edit-notice">{{ tr.t("inbox-edit-notice") }}</a>
   </form>
@@ -72,6 +98,20 @@
     <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
     </div></div>
   </fieldset>
+  {% if !pupils.is_empty() %}
+  <fieldset class="stack" data-inbox-pupils>
+    <legend class="field-label">{{ tr.t("inbox-pupils") }}</legend>
+    <div data-inbox-picker>
+    <div class="field" data-picker-search hidden><label class="field-label" for="inbox-pupil-search">{{ tr.t("inbox-search-pupils") }}</label><input class="field-input" id="inbox-pupil-search" type="search" autocomplete="off" dir="auto" aria-controls="inbox-pupil-options" aria-describedby="inbox-pupil-no-results"></div>
+    <div class="inbox-picker-selected" data-picker-selected></div>
+    <div class="inbox-picker-options" id="inbox-pupil-options" data-picker-options>
+    {% for pupil in pupils %}
+    <label class="check"><input class="check-input" type="checkbox" name="pupil" value="{{ pupil.value }}"{% if pupil.checked %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg><svg class="icon icon-sm"><use href="#i-minus"/></svg></span><span class="check-label"><bdi>{{ pupil.label }}</bdi></span></label>
+    {% endfor %}
+    </div><p class="t-small" id="inbox-pupil-no-results" data-picker-empty hidden>{{ tr.t("inbox-search-empty") }}</p>
+    </div>
+  </fieldset>
+  {% endif %}
   {% if !staff.is_empty() %}
   <fieldset class="stack" data-inbox-staff>
     <legend class="field-label">{{ tr.t("inbox-selected-staff") }}</legend>

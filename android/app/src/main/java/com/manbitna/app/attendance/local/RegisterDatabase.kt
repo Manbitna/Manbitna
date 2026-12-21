@@ -180,7 +180,8 @@ interface RegisterDao {
 
 /**
  * Version 2 (015) adds the owner to every row; version 3 the school's last receipt and the
- * quarantine of version 1 work ([LegacyV1MarkEntity], [LegacyV1BatchEntity]; [MIGRATION_1_3]).
+ * quarantine of version 1 work ([LegacyV1MarkEntity], [LegacyV1BatchEntity]; [MIGRATION_1_3]); version 4
+ * the behaviour notes outbox (040).
  */
 @Database(
     entities = [
@@ -189,10 +190,15 @@ interface RegisterDao {
         OutboxBatchEntity::class,
         LegacyV1MarkEntity::class,
         LegacyV1BatchEntity::class,
+        // 040 behaviour notes: the notes outbox (version 4, [MIGRATION_3_4]).
+        com.manbitna.app.behaviour.OutboxNoteEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class RegisterDatabase : RoomDatabase() {
     abstract fun registerDao(): RegisterDao
+
+    // 040 behaviour notes
+    abstract fun behaviourNoteDao(): com.manbitna.app.behaviour.BehaviourNoteDao
 }

@@ -1,0 +1,47 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "figtree",
+        "createdAt": "2026-12-20T15:45:03.956Z",
+        "reason": "user's global CLAUDE.md mandates Figtree for presentation chrome of visual deliverables; product frames inside use DESIGN.md fonts"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "neue\",arial,sans-serif",
+        "createdAt": "2026-12-20T15:45:03.993Z",
+        "reason": "fallback stack of the Figtree presentation chrome mandated by user's global CLAUDE.md"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "design/mockups/038-guardian-presence-request/index.html"
+        ],
+        "createdAt": "2026-12-20T15:45:04.029Z",
+        "reason": "mockup chrome uses DESIGN.md Waha sand-page/sunken values (#F6F2EA, #EFE8DB), the product's documented palette"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/mockups/039-exceptional-session/index.html"
+        ],
+        "createdAt": "2026-12-20T15:47:18.399Z",
+        "reason": "DESIGN.md Warm Shadow Rule: Waha shadows are rgba(74,54,24,…) via --mb-shadow-*; the dark area is a mock lock screen"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "design/mockups/038-040-review/index.html"
+        ],
+        "createdAt": "2026-12-20T15:53:49.196Z",
+        "reason": "DESIGN.md: Waha sand-page #F6F2EA is the product's documented ground; review page matches the mockups it indexes"
+      }
+    ]
+  }
+}

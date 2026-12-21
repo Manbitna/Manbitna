@@ -20,6 +20,8 @@ pub async fn project(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<Ve
     if message.outbox_ids.is_empty() || message.outbox_ids.len() > domain::events::MESSAGE_MAX_IDS {
         return Err(JobError("invalid events message size".into()));
     }
+    // 039: the extra-session rows of the message are projected (and marked processed) first.
+    let mut work = super::extra_sessions::project(db, message, now_ms).await?;
     let mut conn = db.lease().await.map_err(|_| JobError("inbox database unavailable".into()))?;
     let job = begin_job(&mut conn, message.school_id, job_id(now_ms)).await?;
     let facts = attendance::facts(&job, &message.outbox_ids).await?;
@@ -30,10 +32,8 @@ pub async fn project(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<Ve
         .collect();
     let intents = attendance::project(&job, &message.outbox_ids, &projections, &school_label).await?;
     job.commit().await?;
-    Ok(intents
-        .into_iter()
-        .map(|intent_id| Work::InboxFanout { school_id: message.school_id, intent_id })
-        .collect())
+    work.extend(intents.into_iter().map(|intent_id| Work::InboxFanout { school_id: message.school_id, intent_id }));
+    Ok(work)
 }
 
 /// The notice text of one event, in the school's language. `None` for a kind this consumer does not

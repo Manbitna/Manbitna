@@ -60,6 +60,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{BASE}/drafts/{{id}}"), get(compose).post(save))
         .route(&format!("{BASE}/drafts/{{id}}/preview"), post(preview))
         .route(&format!("{BASE}/drafts/{{id}}/publish"), post(publish))
+        .route(&format!("{BASE}/drafts/{{id}}/guardians"), post(choose_guardian))
         .route(&format!("{BASE}/notices/{{id}}"), get(notice))
         .route(&format!("{BASE}/notices/{{id}}/opened"), post(opened))
         .route(
@@ -398,6 +399,24 @@ struct Summary {
     count: String,
     digest: String,
     revision: i32,
+    pupils: Vec<PupilSummary>,
+    needs_confirmation: bool,
+}
+
+/// FR-030: a selected pupil in the preview, with guardian rows for school administration only.
+struct PupilSummary {
+    id: Uuid,
+    label: String,
+    count: String,
+    flagged: bool,
+    guardians: Vec<GuardianRow>,
+}
+
+struct GuardianRow {
+    id: Uuid,
+    label: String,
+    relationship: String,
+    ticked: bool,
 }
 
 #[derive(Template)]
@@ -413,6 +432,7 @@ struct ComposePage {
     draft: Draft,
     groups: Vec<Choice>,
     staff: Vec<Choice>,
+    pupils: Vec<Choice>,
     modes: Vec<Choice>,
     recipient_types: Vec<Choice>,
     pin_until: String,
@@ -468,7 +488,17 @@ async fn compose_page(
             .collect(),
         _ => unreachable!("asked for group options"),
     };
-    let mut modes = vec![("groups", "inbox-groups")];
+    let mut modes = vec![("groups", "inbox-groups"), ("pupils", "inbox-pupils")];
+    let pupils = inbox::pupil_options(req)
+        .await
+        .map_err(|e| problem(auth, e))?
+        .into_iter()
+        .map(|r| Choice {
+            value: r.id.to_string(),
+            label: r.label,
+            checked: selection.student_ids().contains(&r.id),
+        })
+        .collect();
     let mut staff = Vec::new();
     if req.actor.role.is_office() {
         modes.extend([
@@ -520,6 +550,7 @@ async fn compose_page(
         back: path,
         groups,
         staff,
+        pupils,
         modes: modes_c,
         recipient_types,
         pin_until: draft
@@ -543,6 +574,32 @@ async fn compose_page(
             ),
             digest: p.audience_digest,
             revision: p.draft_revision,
+            needs_confirmation: p.pupils.iter().any(|pupil| pupil.flagged()),
+            pupils: p
+                .pupils
+                .into_iter()
+                .map(|pupil| PupilSummary {
+                    id: pupil.student_id,
+                    flagged: pupil.flagged(),
+                    count: tr.t_args(
+                        "inbox-preview-count",
+                        &Args::new().num("count", pupil.recipient_count),
+                    ),
+                    label: pupil.label,
+                    guardians: pupil
+                        .guardians
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|g| GuardianRow {
+                            id: g.guardian_id,
+                            relationship: tr.t(domain::students::Relationship::parse(&g.relationship)
+                                .map_or("relationship-other", domain::students::Relationship::message_key)),
+                            label: g.label,
+                            ticked: g.ticked,
+                        })
+                        .collect(),
+                })
+                .collect(),
         }),
         error,
         recovery_key: auth.token.inbox_draft_key(req.actor.membership_id),
@@ -623,6 +680,10 @@ fn form_content(form: &Form, auth: &Auth) -> Result<Content, Problem> {
         Some("teachers_only") => Selection::TeachersOnly,
         Some("all_guardians") => Selection::AllGuardians,
         Some("selected_staff") => Selection::SelectedStaff(ids("staff")?),
+        Some("pupils") => Selection::Pupils {
+            ids: ids("pupil")?,
+            item: None,
+        },
         Some("groups") => Selection::Groups {
             ids: ids("group")?,
             recipients: form
@@ -699,24 +760,25 @@ async fn publish(
     let form = Form::parse(&body);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let outcome = inbox::publish(
+    let outcome = inbox::publish_confirmed(
         &req,
         draft_id,
         revision(&form, &auth)?,
         &form.text("digest"),
         command(&form, &auth)?,
+        form.get("confirm_no_recipient").is_some(),
     )
     .await;
     match outcome {
         Ok(n) => {
             let path = format!("{}/notices/{}", base(&req.actor), n.id);
             let school = req.actor.school_id;
-            let intent = inbox::dispatch::intent_for_revision(&req, n.id, n.sequence)
+            let intents = inbox::dispatch::publication_intents(&req, n.id)
                 .await
                 .map_err(|e| auth.internal(e))?;
             req.commit().await.map_err(|e| auth.internal(e))?;
             drop(conn);
-            delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
+            delivery::announce_all(queue.as_ref().map(|q| &q.0), school, intents).await;
             Ok(no_store(see_other(&path)))
         }
         Err(error @ (Refusal::AudienceChanged | Refusal::Revision)) => {
@@ -731,8 +793,42 @@ async fn publish(
             *response.status_mut() = StatusCode::CONFLICT;
             Ok(response)
         }
+        Err(Refusal::PupilsUnconfirmed) => {
+            drop(req);
+            drop(conn);
+            let mut response =
+                draw_compose(&auth, &db, &cfg, draft_id, true, Some(ProblemCode::ValidationFailed)).await?;
+            *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+            Ok(response)
+        }
         Err(e) => Err(problem(&auth, e)),
     }
+}
+
+/// FR-030: the office ticks or unticks one guardian in the preview, then sees the new preview.
+async fn choose_guardian(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = path_id(&p, &auth)?;
+    let form = Form::parse(&body);
+    let invalid = || auth.problem(ProblemCode::ValidationFailed);
+    let field = |name| {
+        form.get(name)
+            .and_then(|v| Uuid::parse_str(v).ok())
+            .ok_or_else(invalid)
+    };
+    let (student, guardian) = (field("student")?, field("guardian")?);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    inbox::choose_guardian(&req, id, student, guardian, form.get("ticked") == Some("1"))
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let path = format!("{}/drafts/{id}?preview=1", base(&req.actor));
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(see_other(&path)))
 }
 
 #[derive(Template)]
@@ -803,6 +899,14 @@ async fn notice(
         .await
         .map_err(|e| problem(&auth, e))?
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    // 040 behaviour notes: a guardian's behaviour-note item opens the note's own page, which records the
+    // opening (040 FR-016, SC-005).
+    if req.actor.role == domain::Role::Guardian
+        && inbox::child_item_ref(&req, row.reference.id).await.map_err(|e| problem(&auth, e))?
+            .is_some_and(|(_, t)| t == db::behaviour::ITEM_TYPE)
+    {
+        return Ok(no_store(see_other(&crate::web::behaviour::family_href(&req.actor, row.reference.id))));
+    }
     // Displaying the current revision to one of its recipients is what an opening is. Access was just
     // read in this transaction and the record repeats the check, so what is recorded is what was
     // shown; a revisit finds the opening there and writes nothing; it never acknowledges. If the
@@ -874,6 +978,7 @@ async fn apply_receipt(
     p: HashMap<String, String>,
     body: Bytes,
     event: ReceiptEvent,
+    queue: Option<Extension<EventsQueue>>,
 ) -> Result<Response, Problem> {
     let id = path_id(&p, &auth)?;
     let form = Form::parse(&body);
@@ -888,8 +993,16 @@ async fn apply_receipt(
     )
     .await
     .map_err(|e| problem(&auth, e))?;
+    // 040 behaviour notes: an acknowledgement alerts the note's author (040 FR-035).
+    let alerts = if event == ReceiptEvent::Acknowledged {
+        crate::behaviour::family_answered(&req, Some(id), None).await.map_err(|e| auth.internal(e))?
+    } else {
+        Vec::new()
+    };
+    let school = req.actor.school_id;
     let path = format!("{}/notices/{id}", base(&req.actor));
     req.commit().await.map_err(|e| auth.internal(e))?;
+    delivery::announce_staff(queue.as_ref().map(|q| &q.0), school, alerts).await;
     Ok(no_store(see_other(&path)))
 }
 
@@ -899,16 +1012,17 @@ async fn opened(
     Path(p): Path<HashMap<String, String>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
-    apply_receipt(auth, db, p, body, ReceiptEvent::Opened).await
+    apply_receipt(auth, db, p, body, ReceiptEvent::Opened, None).await
 }
 
 async fn acknowledge(
     auth: Auth,
     Extension(db): Extension<Db>,
     Path(p): Path<HashMap<String, String>>,
+    queue: Option<Extension<EventsQueue>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
-    apply_receipt(auth, db, p, body, ReceiptEvent::Acknowledged).await
+    apply_receipt(auth, db, p, body, ReceiptEvent::Acknowledged, queue).await
 }
 
 const RESUME_COOKIE: &str = "__Host-mb_inbox_resume";
@@ -978,12 +1092,52 @@ async fn link(
     };
     let notice = inbox::dispatch::linked_notice(&req, recipient)
         .await
-        .map_err(|e| auth.internal(e))?
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let path = format!("{}/notices/{notice}", base(&req.actor));
+        .map_err(|e| auth.internal(e))?;
+    let path = match notice {
+        // 038 FR-020: a presence request opens its own page, never الرسائل.
+        Some(notice)
+            if inbox::child_item_ref(&req, notice)
+                .await
+                .map_err(|e| crate::inbox::problem(&auth, e))?
+                .is_some_and(|(_, t)| t == domain::presence::ITEM_TYPE) =>
+        {
+            school_path(&req.actor.school.slug, format_args!("/{}/presence/{notice}", req.actor.role.as_str()))
+        }
+        Some(notice) => format!("{}/notices/{notice}", base(&req.actor)),
+        // Foundation 038–040 (2026-12-20): staff alerts open the feature's page, else the home.
+        None => {
+            let (route, target) = db::staff_alerts::linked_staff_alert(&req, recipient)
+                .await
+                .map_err(|e| problem(&auth, e))?
+                .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+            staff_alert_path(&req.actor, &route, target)
+        }
+    };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(see_other_with_cookie(
         &path,
         &resume_cookie("", 0),
     )))
+}
+
+/// Foundation 038–040 (2026-12-20): staff alerts. The web page of a staff alert's route, registered
+/// by the feature that owns it (038 `presence_request`, 039 `extra_session`, 040 `behaviour_note`).
+/// An unknown route opens the role's home.
+const STAFF_ALERT_ROUTES: &[(&str, fn(&Actor, Uuid) -> String)] = &[
+    // 038 guardian presence request: the escalation opens the request's tracking page.
+    ("presence_request", |actor, id| school_path(&actor.school.slug, format_args!("/{}/presence/{id}", actor.role.as_str()))),
+    // 039 exceptional session
+    ("extra_session", crate::web::office::extra_sessions::staff_alert_path),
+    // 040 behaviour notes: the note's detail page.
+    (db::behaviour::alerts::ROUTE, |a: &Actor, id: Uuid| crate::behaviour::web_href(&a.school.slug, a.role, id)),
+];
+
+fn staff_alert_path(actor: &Actor, route: &str, target: Uuid) -> String {
+    STAFF_ALERT_ROUTES
+        .iter()
+        .find(|(key, _)| *key == route)
+        .map_or_else(
+            || crate::page::home_path(&actor.school.slug, actor.role),
+            |(_, page)| page(actor, target),
+        )
 }

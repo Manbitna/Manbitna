@@ -20,6 +20,8 @@ extension SchoolPage {
         case .Calendar: "calendar"
         case .Today: "sun"
         case .Changes: "clock"
+        case .ExtraSessions, .ExtraSessionForm: "plus"
+        case .ExtraSessionTypes: "settings"
         case .Students: "graduation-cap"
         case .Staff, .Employees, .Groups: "users"
         case .OfficeAbsences, .CoverDesk, .AbsentPupils, .ReleaseQueue: "user-plus"
@@ -38,6 +40,7 @@ extension SchoolPage {
         case .OwnStaff, .OwnStudentProfile: "user"
         case .ReportMyAbsence, .MyAbsences: "file-text"
         case .Enquiry: "message-circle"
+        case .BehaviourNotes, .MyBehaviourNotes: "pencil" // 040 behaviour notes
         default: "list"
         }
     }
@@ -191,6 +194,7 @@ private struct ShellContent: View {
         )
         .onChange(of: navigation) { _, new in onSave(new.save()) }
         .onChange(of: app.inbox?.pending, initial: true) { _, pending in showPending(pending) }
+        .onChange(of: app.inbox?.pendingStaffAlert, initial: true) { _, alert in showStaffAlert(alert) }
         .task(id: logoPath) {
             logo = nil
             guard let logoPath else { return }
@@ -239,6 +243,13 @@ private struct ShellContent: View {
         } else {
             app.inbox?.consumePending(unavailable: true)
         }
+    }
+
+    /// A staff alert opens its feature's page over Home, or Home itself when no feature registered the route.
+    private func showStaffAlert(_ alert: PendingStaffAlert?) {
+        guard let alert, alert.membershipId == app.context?.membershipId else { return }
+        navigation = alert.opening(in: navigation, access: access)
+        app.inbox?.consumePendingStaffAlert()
     }
 
     private var gateBlocksShell: Bool { app.inbox?.link?.blocksShell == true }

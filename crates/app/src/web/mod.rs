@@ -20,6 +20,8 @@ use crate::http::{Problem, ProblemCode, Surface, translator_for};
 pub mod account;
 pub mod areas;
 pub mod admin;
+// 040 behaviour notes
+pub mod behaviour;
 pub mod attendance_ui;
 pub mod auth;
 pub mod context;
@@ -42,6 +44,8 @@ pub mod suggestions;
 pub mod teacher;
 pub mod privacy;
 pub mod well_known;
+// 038 guardian presence request
+pub mod presence;
 
 /// The routes of every page of feature 001.
 pub fn routes() -> Router<Config> {
@@ -70,6 +74,10 @@ pub fn routes() -> Router<Config> {
         .merge(subject_week::routes())
         .merge(suggestions::routes())
         .merge(progress::routes())
+        // 038 guardian presence request
+        .merge(presence::routes())
+        // 040 behaviour notes
+        .merge(behaviour::routes())
 }
 
 /// A web error for a request that has no signed-in person: in the language of its

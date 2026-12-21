@@ -49,6 +49,13 @@ import com.manbitna.app.checkin.lateContext
 import java.time.ZonedDateTime
 import com.manbitna.app.checkin.CheckInScreen
 import com.manbitna.app.api.ApiProblem
+import com.manbitna.app.api.BehaviourNotesApi
+import com.manbitna.app.behaviour.BehaviourComposeCache
+import com.manbitna.app.behaviour.BehaviourComposeSheet
+import com.manbitna.app.behaviour.ComposePupil
+import com.manbitna.app.behaviour.NoteDelivery
+import com.manbitna.app.behaviour.behaviourProblemText
+import com.manbitna.app.behaviour.problem
 import com.manbitna.app.api.MyRegisterItemDto
 import com.manbitna.app.api.RegisterViewDto
 import com.manbitna.app.attendance.sync.SyncIndicatorState
@@ -216,6 +223,10 @@ fun RegisterScreen(
     onOpenStudent: ((String) -> Unit)? = null,
     /** `/me/scan-capabilities` allows scanning inside a register (028 T028). */
     scanAllowed: Boolean = true,
+    /** 039: the edit and cancel actions of an extra session that has not started (T058). */
+    extraActions: (@Composable (com.manbitna.app.api.SessionView) -> Unit)? = null,
+    // 040 behaviour notes: the «ملاحظة» button on each row; null for roles that do not write notes.
+    behaviour: BehaviourNotesApi? = null,
 ) {
     val scope = rememberCoroutineScope()
     val digits = LocalMbDigits.current
@@ -234,7 +245,7 @@ fun RegisterScreen(
     }
     if (reg == null) {
         upcoming?.takeIf { early }?.let {
-            UpcomingLessonContent(it, language, monthNames, onBack, modifier, onOpenStudent)
+            UpcomingLessonContent(it, language, monthNames, onBack, modifier, onOpenStudent, extraActions)
             return
         }
         RegisterLoading(
@@ -282,7 +293,63 @@ fun RegisterScreen(
         return
     }
 
+    // 040 behaviour notes: the compose sheet over the register; closing it keeps the register as it was (FR-002, FR-003).
+    var notePupil by rememberSaveable(sessionId) { mutableStateOf<String?>(null) }
+    val noteApi = behaviour?.takeIf { reg.can.write }
+    val androidContext = androidx.compose.ui.platform.LocalContext.current
+    // The school's count per pupil for this lesson (FR-002), read again whenever a note leaves this phone;
+    // offline, the phone's own count of what it sent and holds.
+    var schoolCounts by remember(sessionId) { mutableStateOf<Map<String, Int>?>(null) }
+    val waitingNotes = vm.queuedNotes.filter { it.state != com.manbitna.app.attendance.local.BatchState.BLOCKED }
+    val noteCount: (String) -> Int = { id -> schoolCounts?.let { (it[id] ?: 0) + waitingNotes.count { n -> n.studentId == id } } ?: vm.noteCount(id) }
+    var countsVersion by remember(sessionId) { mutableStateOf(0) }
+    if (noteApi != null) {
+        LaunchedEffect(noteApi, reg.session.id, vm.savedCopyAtMs == null) {
+            if (vm.savedCopyAtMs == null) BehaviourComposeCache.prefetch(noteApi, reg.roster.map { it.studentId })
+        }
+        LaunchedEffect(noteApi, reg.session.id, waitingNotes.size, countsVersion) {
+            schoolCounts = try {
+                noteApi.lessonCounts(reg.session.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null // no answer: the phone's own count stands in
+            }
+        }
+        notePupil?.let { id ->
+            val sentText = stringResource(R.string.behaviour_compose_sent)
+            val queuedText = stringResource(R.string.behaviour_compose_queued)
+            BehaviourComposeSheet(
+                api = noteApi,
+                pupils = listOf(ComposePupil(id, names[id].orEmpty())),
+                onDismiss = { notePupil = null },
+                send = { notes -> vm.sendBehaviourNotes(notes) { noteApi.send(it) } },
+                onDone = { result ->
+                    notePupil = null
+                    countsVersion++
+                    when (result) {
+                        NoteDelivery.Sent -> android.widget.Toast.makeText(androidContext, sentText, android.widget.Toast.LENGTH_SHORT).show()
+                        NoteDelivery.Queued -> android.widget.Toast.makeText(androidContext, queuedText, android.widget.Toast.LENGTH_LONG).show()
+                        else -> Unit // a kept refusal shows as a banner on the register
+                    }
+                },
+                groupId = reg.session.group.id,
+                sessionRef = reg.session.id,
+                timezone = timezone,
+            )
+        }
+    }
+    val noteBanners = vm.queuedNotes.filter { it.state == com.manbitna.app.attendance.local.BatchState.BLOCKED }.map { note ->
+        RegisterBanner(
+            MbBannerKind.Warning,
+            "${names[note.studentId].orEmpty()} · " + stringResource(R.string.behaviour_compose_refused, behaviourProblemText(note.problem())),
+            stringResource(R.string.offline_ended_role_discard),
+        ) { scope.launch { vm.discardBehaviourNote(note.clientNoteId) } }
+    }
+
     RegisterContent(
+        onNote = if (noteApi != null) ({ notePupil = it }) else null, // 040 behaviour notes
+        noteCount = noteCount,
         onScanCard = if (canScanCards) ({ showScanner = true }) else null,
         reg = reg,
         marks = vm.marks,
@@ -301,7 +368,7 @@ fun RegisterScreen(
         onSubmit = { scope.launch { if (vm.submit()) vm.open(sessionId) } },
         onCorrect = onCorrectPupil,
         modifier = modifier,
-        banners = registerBanners(vm, reg, names, onRetry = { scope.launch { vm.retrySend() } }, onDiscard = { scope.launch { vm.discardUnsent() } }),
+        banners = registerBanners(vm, reg, names, onRetry = { scope.launch { vm.retrySend() } }, onDiscard = { scope.launch { vm.discardUnsent() } }) + noteBanners,
         needsMark = vm.missingStudentIds.toSet(),
     )
 }
@@ -458,6 +525,9 @@ fun RegisterContent(
     banners: List<RegisterBanner> = emptyList(),
     needsMark: Set<String> = emptySet(),
     onScanCard: (() -> Unit)? = null,
+    // 040 behaviour notes: opens the compose sheet for a pupil; null hides the row button.
+    onNote: ((String) -> Unit)? = null,
+    noteCount: (String) -> Int = { 0 },
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -492,6 +562,8 @@ fun RegisterContent(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                // 039 FR-017: «حصة إضافية» with its plus, and the type, on the register of an extra session.
+                reg.session.extraSession?.let { MbBandChip(listOf(stringResource(R.string.extra_mark), it.type).filter(String::isNotBlank).joinToString(" · "), R.drawable.ic_plus) }
                 reg.session.room?.let { MbBandChip(it.name, R.drawable.ic_school) }
                 MbBandChip(isolate(digits.format("${reg.session.startTime}–${reg.session.endTime}")), R.drawable.ic_clock)
                 MbBandChip(pluralStringResource(R.plurals.register_pupil_count, reg.roster.size, reg.roster.size, isolate(digits.format(reg.roster.size))), R.drawable.ic_users)
@@ -582,6 +654,7 @@ fun RegisterContent(
                     pupil.name, id, marks[id], reg, words, onMark, onCorrect,
                     last = id == firstSection.last(), needsMark = id in needsMark,
                     scanned = pupil.source?.startsWith("check_in_") == true && marks[id] == pupil.mark,
+                    onNote = onNote?.let { { it(id) } }, noteCount = noteCount(id), // 040 behaviour notes
                 )
             }
         }
@@ -597,6 +670,7 @@ fun RegisterContent(
                     pupil.name, id, marks[id], reg, words, onMark, onCorrect,
                     last = id == secondSection.last(), needsMark = id in needsMark, corrected = pupil.corrected,
                     scanned = pupil.source?.startsWith("check_in_") == true && marks[id] == pupil.mark,
+                    onNote = onNote?.let { { it(id) } }, noteCount = noteCount(id), // 040 behaviour notes
                 )
             }
         }
@@ -655,6 +729,8 @@ private fun PupilRow(
     needsMark: Boolean = false,
     corrected: Boolean = false,
     scanned: Boolean = false,
+    onNote: (() -> Unit)? = null, // 040 behaviour notes
+    noteCount: Int = 0,
 ) {
     val space = LocalMbSpacing.current
     val colors = LocalMbColors.current
@@ -670,6 +746,8 @@ private fun PupilRow(
                 words = words,
                 showDivider = !last,
                 modifier = Modifier.padding(horizontal = space.s4),
+                onNote = onNote, // 040 behaviour notes
+                noteCount = noteCount,
             )
             if (scanned) {
                 BasicText(

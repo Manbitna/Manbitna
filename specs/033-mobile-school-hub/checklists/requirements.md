@@ -33,3 +33,4 @@
 
 - FR-012 names `cargo run -p tokens -- parity`: a project-mandated gate (AGENTS.md, 017 FR-003), kept on purpose.
 - Open for `/speckit-clarify` if wanted: the "fewer than three sections" threshold and the per-role favourites are assumptions, not decisions.
+- Amended 2026-12-20 (founder decision, Plannotator Inbox): office-home items from 038, 039 and 040 use one shared «يحتاج انتباهك» card list, defined in 027 FR-028 to FR-033 and shown on the phone by 033 FR-020. FR-020 and acceptance scenario 6.5 were rechecked against every item; all still pass. FR-014 holds: the cards come from the features, not from new hub data. plan.md and tasks.md predate this and need a `/speckit-converge` pass.

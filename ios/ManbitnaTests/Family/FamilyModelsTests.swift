@@ -132,7 +132,7 @@ struct FamilyModelsTests {
         #expect(lessons[0].notes == [l10n.t("schedule-mark-room", "قاعة 3", "قاعة 1")])
         #expect(lessons[1].cancelled && lessons[1].statusWord == l10n.t("schedule-chip-cancelled"))
         #expect(lessons[1].notes == [l10n.t("schedule-cancel-note", "عطلة")])
-        #expect(lessons[2].statusWord == l10n.t("schedule-chip-extra"))
+        #expect(lessons[2].statusWord == l10n.t("extra-mark") && lessons[2].extra)
         #expect(lessons[3].statusWord == nil && lessons[3].startMinute == 480 && lessons[3].endMinute == 540)
     }
 

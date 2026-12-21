@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -46,6 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.manbitna.api.ChildSummary
 import com.manbitna.api.KtorManbitnaApi
+import com.manbitna.api.inbox.generated.models.ChildItem
+import com.manbitna.app.inbox.ChildItemCard
+import com.manbitna.app.inbox.rememberOpenChildItems
 import com.manbitna.api.MembershipContext
 import com.manbitna.app.R
 import com.manbitna.app.api.FamilyEntryDto
@@ -147,7 +151,10 @@ fun GuardianHomeScreen(
     onOpenProfile: (() -> Unit)? = null,
     onOpenStatement: (() -> Unit)? = null,
     onOpenProgress: (() -> Unit)? = null,
+    /** 005 FR-033: opens a child-specific notice outside الرسائل. */
+    onOpenChildItem: (String) -> Unit = {},
 ) {
+    val childItems = rememberOpenChildItems(api.inbox.withSession(session).forMembership(context.membershipId), context.membershipId)
     val load = rememberFamilyData(
         api = api,
         clients = clients,
@@ -173,6 +180,9 @@ fun GuardianHomeScreen(
         onOpenStatement = onOpenStatement,
         onOpenProgress = onOpenProgress,
         onRetry = load.retry,
+        childItems = childItems,
+        onOpenChildItem = onOpenChildItem,
+        presence = clients.presence,
         modifier = modifier,
     )
 }
@@ -374,6 +384,11 @@ fun FamilyHomeContent(
     onOpenCard: (() -> Unit)? = null,
     onOpenProgress: (() -> Unit)? = null,
     logo: @Composable () -> Unit = { MbMark(kind = MbMarkKind.School, size = 36.dp) },
+    /** 005 FR-033: the guardian's open child-specific items, in the school's order; the cards sit above the child's day. */
+    childItems: List<ChildItem> = emptyList(),
+    /** 038: a presence request's Home card shows the guardian's answer (US4 AC1). */
+    presence: com.manbitna.app.presence.PresenceApi? = null,
+    onOpenChildItem: (String) -> Unit = {},
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -428,6 +443,14 @@ fun FamilyHomeContent(
                     onAction = onRetry,
                     modifier = Modifier.padding(horizontal = space.s4),
                 )
+            }
+        }
+        items(childItems, key = { "child-item-${it.noticeId}" }) { item ->
+            val childName = data.children.firstOrNull { it.studentId == item.studentId }?.name
+            if (presence != null) {
+                com.manbitna.app.presence.GuardianItemCard(item, childName, presence, { onOpenChildItem(item.noticeId) }, Modifier.padding(horizontal = space.s4))
+            } else {
+                ChildItemCard(item, childName, { onOpenChildItem(item.noticeId) }, Modifier.padding(horizontal = space.s4))
             }
         }
         item(key = "today") { FamilyTodayCard(data, onOpenAttendance, Modifier.padding(horizontal = space.s4)) }
@@ -525,6 +548,11 @@ fun FamilyHomeContent(
                                 BasicText(s.group.label, style = type.bodyStrong.copy(color = colors.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 listOfNotNull(s.room?.name, s.teacher?.name).takeIf { it.isNotEmpty() }?.let { places ->
                                     BasicText(places.joinToString(" · "), style = type.small.copy(color = colors.fg2), maxLines = 2)
+                                }
+                                // 039 FR-017/018: an extra session says so, with its type and the teacher's note to pupils.
+                                s.extraSession?.takeIf { s.extra && s.status != "cancelled" }?.let { extra ->
+                                    com.manbitna.app.extrasessions.ExtraSessionChip(Modifier.padding(top = 4.dp))
+                                    BasicText(listOfNotNull(extra.type, extra.note).joinToString(" · "), style = type.small.copy(color = colors.fg2), maxLines = 3)
                                 }
                             }
                         }

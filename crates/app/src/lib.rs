@@ -78,6 +78,12 @@ pub mod tuition;
 pub mod ui;
 pub mod ui_forms;
 pub mod web;
+// 039 exceptional session
+pub mod extra_sessions;
+// 038 guardian presence request
+pub mod presence;
+// 040 behaviour notes
+pub mod behaviour;
 
 /// The relationship facts of the application, read inside the request's transaction:
 /// `Relationships::new(&request.tx)`.
@@ -161,6 +167,8 @@ fn build_router(config: Config, school_zone: Option<(&str, bool)>) -> Router {
         .merge(api::routes())
         .merge(mcp::routes())
         .fallback(not_found)
+        // 039 exceptional session: the office home's «يحتاج انتباهك» card types (FR-045).
+        .layer(axum::middleware::from_fn(extra_sessions::attention::layer))
         .layer(axum::middleware::from_fn(http::route_template));
     // The demo school (feature 010): its routes and the closing of sign-in and invitation acceptance,
     // compiled only with the `demo` feature. Inside `secure`, so even a redirect carries the headers.

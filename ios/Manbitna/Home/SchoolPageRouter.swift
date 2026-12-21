@@ -28,6 +28,9 @@ enum SchoolPageRouter {
         SuggestionsPages.self,
         ScanPages.self,
         ConversationsPages.self,
+        ExtraSessionPages.self,
+        PresencePages.self, // 038
+        BehaviourPages.self, // 040 behaviour notes
     ]
 
     static func view(_ context: PageContext) -> AnyView? {

@@ -1,0 +1,56 @@
+{% extends "layouts/app.html" %}
+{# The family's copy of a behaviour note (feature 040 T034, T058; FR-016, FR-017, FR-028, FR-029):
+   the renderer of the 005 item type `behaviour_note`. Kind (icon and word), motives worded for the
+   child, text, author and date; «تصحيح مهم» with the first version after a correction; one quiet
+   line with the reason after a withdrawal. «أؤكّد الاطّلاع» is 005's acknowledgement (opening alone is
+   not); «ردّ خاص» is 005's private thread with the note's author, never «الرسائل». #}
+{% import "components/navigation.html" as nav %}
+{% import "behaviour/_macros.html" as bn %}
+{% block page_head %}<link rel="stylesheet" href="/css/behaviour.css">{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+<article class="card bn-card" data-testid="bn-family-note">
+  {% if let Some(reason) = withdrawn %}
+  <p class="bn-withdrawn" data-testid="bn-family-withdrawn">{{ withdrawn_line }}: <span dir="auto">{{ reason }}</span></p>
+  {% else %}
+  <div class="bn-line">{% call bn::kind(current.kind) %}{% endcall %}{% if corrected %}<span class="chip" data-kind="neutral" data-testid="bn-corrected">{{ tr.t("behaviour-family-corrected") }}</span>{% endif %}<span class="bn-meta">{{ current.when }}</span></div>
+  {% if !current.motives.is_empty() %}<ul class="bn-line" role="list">{% for m in current.motives %}<li class="chip" data-kind="neutral">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% if !current.body.is_empty() %}<p class="bn-text" dir="auto">{{ current.body }}</p>{% endif %}
+  <p class="bn-meta"><bdi>{{ from }}</bdi></p>
+  {% if let Some(w) = direction_word %}<p class="bn-quiet-box" data-testid="bn-family-direction-word"><strong>{{ direction_word_label }}</strong> <span dir="auto">{{ w }}</span></p>{% endif %}
+  {% if let Some(f) = first %}
+  <details class="bn-quiet-box" data-testid="bn-family-first">
+    <summary>{{ tr.t("behaviour-family-history") }}</summary>
+    <div class="bn-line">{% call bn::kind(f.kind) %}{% endcall %}<span class="bn-meta">{{ f.when }}</span></div>
+    {% if !f.motives.is_empty() %}<p>{% for m in f.motives %}{{ m }}{% if !loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    {% if !f.body.is_empty() %}<p class="bn-text" dir="auto">{{ f.body }}</p>{% endif %}
+  </details>
+  {% endif %}
+  {% endif %}
+</article>
+{% if acknowledged %}
+<p role="status" data-testid="bn-family-acknowledged">{{ tr.t("behaviour-family-acknowledged") }}</p>
+{% else if may_acknowledge %}
+<form method="post" action="{{ acknowledge_action }}">
+  <input type="hidden" name="command" value="{{ command }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <button class="btn" data-variant="primary" type="submit" data-testid="bn-family-acknowledge">{{ tr.t("behaviour-family-acknowledge") }}</button>
+</form>
+{% endif %}
+{% if may_reply %}
+<details class="stack" data-testid="bn-family-reply">
+  <summary class="btn" data-variant="secondary">{{ tr.t("behaviour-family-reply") }}</summary>
+  <p class="bn-hint">{{ tr.t("conversations-private-warning") }}</p>
+  <form method="post" action="{{ reply_action }}" class="stack form-body">
+    <input type="hidden" name="command" value="{{ reply_command }}">
+    <input type="hidden" name="notice" value="{{ notice_id }}">
+    <input type="hidden" name="child" value="{{ student_id }}">
+    <div class="field">
+      <label class="field-label" for="bn-reply">{{ tr.t("inbox-private-reply") }}</label>
+      <div class="field-wrap"><textarea class="field-input" name="body" id="bn-reply" dir="auto" rows="4" required></textarea></div>
+    </div>
+    <div><button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-send") }}</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

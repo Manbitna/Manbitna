@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en" data-palette="sidr" data-style="waha" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>038 · Guardian presence request · mockups</title>
+<link rel="stylesheet" href="../../../static/css/tokens.css">
+<link rel="stylesheet" href="../../../static/css/base.css">
+<link rel="stylesheet" href="../../../static/css/components.css">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
+<style>
+/* Presentation chrome only (x- prefix keeps it apart from the product classes).
+   Every screen is rendered inline in a .x-mount box at its real width, styled by the product's own CSS. */
+*{box-sizing:border-box}
+html{background:#EFE8DB}
+body{margin:0;background:#EFE8DB;color:#221E18;font:15px/1.5 'Figtree',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;min-block-size:auto}
+.x-top{position:sticky;top:0;z-index:50;background:#F6F2EA;border-bottom:1px solid #DDD3C2;padding:14px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}
+.x-top h1{font-size:19px;font-weight:700;margin:0;font-family:inherit;line-height:1.4}
+.x-top h1 small{display:block;font-weight:400;font-size:13px;color:#575044}
+.x-switch{display:flex;gap:4px;background:#EFE8DB;border-radius:999px;padding:3px}
+.x-switch button{font:600 13px 'Figtree',system-ui,sans-serif;border:0;background:none;padding:6px 14px;border-radius:999px;color:#575044;cursor:pointer;min-block-size:0}
+.x-switch button[aria-pressed=true]{background:#FFFDF9;color:#0F5A50;box-shadow:0 1px 3px rgba(74,54,24,.15)}
+.x-legend{font-size:13px;color:#575044;margin:0 0 0 auto}
+.x-legend b{color:#221E18}
+#steps{display:block;padding:8px 32px 64px;max-width:1600px}
+section.x-step{margin-top:28px;border-top:1px solid #DDD3C2;padding-top:18px}
+.x-step>header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+.x-step>header h2{font-size:20px;font-weight:700;margin:0;font-family:inherit;line-height:1.4}
+.x-tag{font:600 11px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;padding:5px 8px;border-radius:6px;background:#DFDCD5;color:#221E18}
+.x-tag.x-office{background:#0F5A50;color:#F6F2EA}.x-tag.x-guardian{background:#C4913A;color:#221E18}
+.x-tag.x-urgent{background:#AF3026;color:#fff}.x-tag.x-calm{background:#4D6280;color:#fff}
+.x-step>p{margin:0 0 14px;color:#575044;max-width:980px}
+.x-row{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.x-row>figure{margin:0;display:flex;flex-direction:column;gap:10px}
+.x-row figcaption{font-size:13.5px;line-height:1.45;color:#3d372e;max-width:var(--w)}
+.x-row figcaption b{display:block;font-size:14px;color:#221E18}
+.x-dev{position:relative;width:var(--w);height:var(--h);flex:none}
+.x-dev.x-desk{border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(74,54,24,.08),0 18px 40px -18px rgba(74,54,24,.35);border:1px solid #DDD3C2;background:#F6F2EA}
+.x-dev.x-desk::before{content:"";display:block;height:22px;background:#e4ddd0;border-bottom:1px solid #d6cdbd}
+.x-dev.x-desk>.x-mount{top:22px}
+.x-dev.x-phone{border-radius:44px;padding:10px;background:#1b1916;box-shadow:0 18px 40px -16px rgba(0,0,0,.35)}
+.x-dev.x-phone.x-android{border-radius:30px}
+.x-dev.x-phone .x-scr{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:#000}
+.x-dev.x-phone.x-android .x-scr{border-radius:22px}
+.x-os{font:600 11px/1 'JetBrains Mono',ui-monospace,monospace;color:#6E6556;text-transform:uppercase;letter-spacing:.05em}
+.x-pair{display:flex;gap:18px;flex-wrap:wrap}
+.x-pair>div{display:grid;gap:6px}
+.x-hide{display:none!important}
+.x-opt{border:1px solid #DDD3C2;border-radius:16px;padding:16px 20px 20px;margin:0 0 20px;background:#F6F2EA}
+.x-opt.x-pick{border:2px solid #0F5A50}
+.x-opt>header{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.x-opt h3{margin:0;font-size:17px;font-weight:700;font-family:inherit;line-height:1.4}
+.x-opt>p{margin:4px 0 14px;color:#575044;max-width:1100px}
+</style>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" class="sprite">
+<symbol id="i-arrow-left" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 18v-2a4 4 0 0 0-4-4H4"/><path d="m9 17-5-5 5-5"/></symbol>
+<symbol id="i-undo-2" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+<symbol id="i-external-link" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+<symbol id="i-chart-bar" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16h8"/><path d="M7 11h12"/><path d="M7 6h3"/></symbol>
+<symbol id="i-thumbs-up" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></symbol>
+<symbol id="i-message-circle" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></symbol>
+<symbol id="i-user-plus" viewBox="0 0 24 24" data-mirror="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+<symbol id="i-arrow-down" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+<symbol id="i-arrow-up-down" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></symbol>
+<symbol id="i-chevron-up" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+<symbol id="i-ellipsis" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-ellipsis-vertical" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+<symbol id="i-house" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+<symbol id="i-printer" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></symbol>
+<symbol id="i-calendar-days" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></symbol>
+<symbol id="i-school" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M18 4.933V21"/><path d="m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6"/><path d="m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11"/><path d="M6 4.933V21"/><circle cx="12" cy="9" r="2"/></symbol>
+<symbol id="i-graduation-cap" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V7"/><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-banknote" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+<symbol id="i-clipboard-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+<symbol id="i-triangle-alert" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-circle-alert" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+<symbol id="i-circle-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+<symbol id="i-circle-x" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+<symbol id="i-circle-dashed" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></symbol>
+<symbol id="i-circle-minus" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></symbol>
+<symbol id="i-wifi-off" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol>
+<symbol id="i-refresh-cw" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-shield-check" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="i-layout-grid" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="i-circle-help" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-funnel" viewBox="0 0 24 24" data-mirror="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/></symbol>
+</svg>
+<div class="x-top">
+  <h1>038 · Guardian presence request <small>Near-real mockups · Office web → guardian phone (Android + iPhone) · fictional school «مدرسة النور النموذجية», Sidr palette, Waha style</small></h1>
+  <div class="x-switch" role="group" aria-label="Role">
+    <button data-role="all" aria-pressed="true">All</button><button data-role="office">Office</button><button data-role="guardian">Guardian</button>
+  </div>
+  <div class="x-switch" role="group" aria-label="Flow">
+    <button data-flow="all" aria-pressed="true">Both flows</button><button data-flow="urgent">Urgent</button><button data-flow="calm">Non-urgent</button>
+  </div>
+  <p class="x-legend"><b>Story:</b> Sun 20 Dec 2026, 10:05. Teacher absent, «الأولى أ» cancelled; Adam has a medical emergency; Ilyes's mother is invited to a non-urgent meeting.</p>
+</div>
+<main id="steps"></main>
+
+<style id="frame-css">
+@font-face{font-family:"IBM Plex Sans Arabic";src:url(../../../static/fonts/plex-arabic-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url(../../../static/fonts/plex-arabic-600.woff2) format("woff2");font-weight:600}
+@font-face{font-family:"Noto Kufi Arabic";src:url(../../../static/fonts/noto-kufi-arabic.woff2) format("woff2");font-weight:400 700}
+.lattice::before{mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2256%22%20height%3D%2256%22%20viewBox%3D%220%200%2056%2056%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221%22%3E%3Cpath%20d%3D%22M28%2014%2042%2028%2028%2042%2014%2028Z%20M18.1%2018.1h19.8v19.8H18.1Z%22/%3E%3Cpath%20d%3D%22M28%200v14M28%2042v14M0%2028h14M42%2028h14M0%200l18.1%2018.1M56%200%2037.9%2018.1M0%2056l18.1-18.1M56%2056%2037.9%2037.9M0%208%208%200M48%200l8%208M56%2048l-8%208M8%2056l-8-8%22/%3E%3C/g%3E%3C/svg%3E") center/56px 56px,linear-gradient(to left,transparent 18%,var(--mb-fg) 78%)!important;mask-composite:intersect!important}
+.x-mount{position:absolute;top:0;left:0;transform-origin:0 0;overflow:hidden;direction:rtl;text-align:start;background:var(--mb-bg);color:var(--mb-fg);font-family:var(--mb-font);font-size:var(--mb-body-size);line-height:var(--mb-body-line);font-weight:var(--mb-body-weight);text-rendering:optimizeLegibility}
+.x-mount .app-shell{min-block-size:100%}
+.x-mount .app-shell:has(.side-nav)>.app-rail{block-size:var(--scr-h)}
+/* ── 038 additions (mockup only; all colours from --mb-* tokens) ── */
+.urg{background:color-mix(in srgb,var(--mb-absent) 8%,var(--mb-raised));border:1px solid color-mix(in srgb,var(--mb-absent) 38%,transparent);border-radius:var(--mb-radius-card)}
+.urg-h{color:color-mix(in srgb,var(--mb-absent) 85%,var(--mb-fg))}
+.calm{background:color-mix(in srgb,var(--mb-excused) 7%,var(--mb-raised));border:1px solid color-mix(in srgb,var(--mb-excused) 30%,transparent);border-radius:var(--mb-radius-card)}
+.new{outline:2px dashed color-mix(in srgb,var(--mb-second-ui) 80%,transparent);outline-offset:4px;border-radius:12px}
+.new-pin{position:relative}
+.new-pin::after{content:"038";position:absolute;inset-block-start:-12px;inset-inline-end:-6px;font:600 10px/1 ui-monospace,monospace;background:var(--mb-second-ui);color:var(--mb-on-main);padding:3px 5px;border-radius:5px;letter-spacing:.04em;z-index:3}
+.muted{color:var(--mb-fg2)}
+.tsmall{font-size:var(--mb-small-size);line-height:var(--mb-small-line)}
+.cap{font-size:var(--mb-caption-size);line-height:var(--mb-caption-line);font-weight:500;color:var(--mb-fg2)}
+.cluster{display:flex;flex-wrap:wrap;gap:var(--mb-space-2);align-items:center}
+.spread{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.vstack{display:flex;flex-direction:column;gap:var(--mb-space-3)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:var(--mb-space-6);align-items:start}
+.panel{background:var(--mb-surface);border:1px solid var(--mb-line);border-radius:var(--mb-radius-card);box-shadow:var(--mb-shadow-card);padding:var(--mb-space-5)}
+.panel h2,.panel h3{margin:0;font-family:var(--mb-font-heading);font-size:var(--mb-heading-size);line-height:var(--mb-heading-line);font-weight:600}
+.reason{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--mb-line-strong);border-radius:var(--mb-radius-control);padding:10px 12px;background:var(--mb-surface)}
+.reason[data-on]{border:2px solid var(--mb-main);padding:9px 11px;background:color-mix(in srgb,var(--mb-main-tint) 45%,var(--mb-surface))}
+.reason .dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--mb-stone);flex:none;margin-top:4px}
+.reason[data-on] .dot{border:6px solid var(--mb-main)}
+.reason b{display:block}
+.who{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--mb-line)}
+.who:first-of-type{border-top:0}
+.box{width:22px;height:22px;border-radius:6px;border:2px solid var(--mb-stone);flex:none;margin-top:3px;display:grid;place-items:center;color:var(--mb-on-main)}
+.box[data-on]{background:var(--mb-main);border-color:var(--mb-main)}
+.box svg{width:15px;height:15px}
+.flags{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--mb-fg2);font-size:var(--mb-small-size)}
+.flags span{display:inline-flex;gap:4px;align-items:center}
+.flags svg{width:15px;height:15px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.stat{background:var(--mb-surface);border:1px solid var(--mb-line);border-radius:14px;padding:10px 14px}
+.stat b{display:block;font-family:var(--mb-font-heading);font-size:26px;line-height:1.3}
+.stat[data-k=present] b{color:var(--mb-present)}.stat[data-k=late] b{color:var(--mb-late)}.stat[data-k=absent] b{color:var(--mb-absent)}.stat[data-k=excused] b{color:var(--mb-excused)}
+.stat span{font-size:var(--mb-small-size);color:var(--mb-fg2)}
+.bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--mb-sunken);margin-top:8px}
+.bar i{display:block}
+.slot{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--mb-line-strong);background:var(--mb-surface);border-radius:999px;padding:4px 12px;font-size:var(--mb-small-size);font-weight:600}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:flex;gap:10px;padding:2px 0;font-size:var(--mb-small-size)}
+.tl time{color:var(--mb-fg2);min-width:44px;font-variant-numeric:tabular-nums}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+table.t th{background:var(--mb-sunken);text-align:start;font-weight:600;padding:10px 14px;font-size:var(--mb-small-size);color:var(--mb-fg2)}
+table.t td{white-space:nowrap;block-size:52px;padding:6px 14px;border-top:1px solid var(--mb-line);vertical-align:middle}
+table.t td small{display:block;color:var(--mb-fg2);font-size:var(--mb-small-size)}
+.mini-phone{border:8px solid var(--mb-ink);border-radius:30px;background:var(--mb-bg);overflow:hidden;width:260px}
+/* ── native phone shell (iPhone + Android share it, 017 parity) ── */
+.os{height:100%;display:flex;flex-direction:column;background:var(--mb-bg)}
+.sb{flex:none;height:30px;display:flex;align-items:center;justify-content:space-between;padding-inline:18px 16px;font:600 13px/1 system-ui,sans-serif;color:var(--mb-fg);background:var(--mb-bg);position:relative;direction:rtl}
+.sb .ind{display:flex;gap:5px;align-items:center}
+.sb .ind i{display:block;background:currentColor;border-radius:2px}
+.ios .sb{height:50px;padding-inline:34px 28px;font-size:16px}
+.ios .sb::after{content:"";position:absolute;top:11px;left:50%;translate:-50% 0;width:122px;height:35px;border-radius:20px;background:#000}
+.sb[data-tone=main]{background:var(--mb-main);color:var(--mb-on-main)}
+.sb[data-tone=raised]{background:var(--mb-raised)}
+.scroll{flex:1;overflow:hidden;position:relative}
+.home-ind{flex:none;height:22px;display:grid;place-items:center;background:var(--mb-raised)}
+.home-ind i{width:120px;height:5px;border-radius:3px;background:var(--mb-fg);opacity:.85}
+.android .home-ind{height:18px}.android .home-ind i{width:100px;height:4px;opacity:.45}
+.nb{position:relative;isolation:isolate;background:var(--mb-main);color:var(--mb-on-main);padding:8px 16px 20px;overflow:hidden}
+.nb-id{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
+.nb-id .tile{width:46px;height:46px;border-radius:10px;background:var(--mb-raised);display:grid;place-items:center}
+.nb-id .tile img{width:32px;height:32px}
+.nb h1{margin:10px 0 0;font:600 24px/1.5 var(--mb-font-heading)}
+.nb p{margin:0;opacity:.82;font-size:14px}
+.kids2{display:flex;gap:4px;background:rgb(0 0 0/.28);border-radius:17px;padding:4px;margin-top:14px}
+.kids2 span{flex:1;display:flex;align-items:center;gap:8px;height:54px;border-radius:13px;padding-inline:8px;font-weight:600}
+.kids2 span i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;background:rgb(255 255 255/.18)}
+.kids2 span[data-on]{background:var(--mb-raised);color:var(--mb-fg);box-shadow:0 2px 6px rgb(0 0 0/.18)}
+.kids2 span[data-on] i{background:var(--mb-main-tint);color:var(--mb-main-text)}
+.nc{background:var(--mb-raised);border-radius:18px;box-shadow:0 1px 2px rgba(74,54,24,.06),0 10px 24px -14px rgba(74,54,24,.22);margin:12px 16px 0;padding:16px}
+.nc h2,.nc h3{margin:0;font:600 18px/1.6 var(--mb-font-heading)}
+.nbar{flex:none;display:flex;align-items:center;gap:6px;min-height:54px;padding:4px 8px;background:var(--mb-raised);border-bottom:1px solid var(--mb-line)}
+.nbar b{font:600 18px/1.4 var(--mb-font-heading)}
+.nbar .ib{width:44px;height:44px;display:grid;place-items:center;color:var(--mb-main-text)}
+.nbar small{display:block;font-size:12px;color:var(--mb-fg2);font-weight:400;line-height:1.3}
+.tabbar{flex:none;display:flex;background:var(--mb-raised);border-top:1px solid var(--mb-line);padding:6px 4px 4px}
+.tb{flex:1;display:grid;justify-items:center;gap:1px;font:600 12px/1.6 var(--mb-font-ui);color:var(--mb-fg2);position:relative}
+.tb .pill{width:64px;height:34px;border-radius:17px;display:grid;place-items:center}
+.tb[data-on]{color:var(--mb-main-text)}.tb[data-on] .pill{background:var(--mb-main-tint)}
+.tb .bdg{position:absolute;top:0;inset-inline-start:calc(50% + 8px);min-width:18px;height:18px;border-radius:9px;background:var(--mb-absent);color:var(--mb-on-status);font-size:11px;display:grid;place-items:center;padding:0 4px}
+.tb[data-scan] .pill{background:var(--mb-main);color:var(--mb-on-main);width:48px;height:48px;border-radius:50%;margin-top:-14px}
+.wide{width:100%;min-height:52px;justify-content:center}
+.eta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.eta span{border:1px solid var(--mb-line-strong);border-radius:10px;text-align:center;padding:8px 0;font-weight:600;background:var(--mb-raised)}
+.eta span[data-on]{border:2px solid var(--mb-main);background:var(--mb-main-tint);color:var(--mb-main-text);padding:7px 0}
+.lst{list-style:none;margin:0;padding:0}
+.lst li{display:flex;gap:10px;padding:12px 16px;border-bottom:1px solid var(--mb-line);background:var(--mb-raised)}
+.lst .ud{width:8px;height:8px;border-radius:50%;background:var(--mb-second-ui);margin-top:12px;flex:none}
+.lst .ud[data-off]{background:transparent}
+.lst b{display:block;font-size:17px;line-height:1.5}
+/* lock screens */
+.lock{height:100%;direction:rtl;color:#fff;font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;padding-top:62px;background:radial-gradient(120% 70% at 30% 10%,#3d5a54 0,#1d2a28 55%,#141210 100%)}
+.lock.android{padding-top:46px;align-items:stretch}
+.lock .date{font-size:18px;font-weight:600;opacity:.9}
+.lock .clock{font-size:84px;font-weight:600;line-height:1;letter-spacing:-2px;margin:2px 0 26px;font-variant-numeric:tabular-nums;direction:ltr}
+.lock.android .clock{font-size:78px;font-weight:400;text-align:center;margin-bottom:6px}
+.lock.android .date{text-align:center;margin-bottom:24px}
+.ntf{width:calc(100% - 24px);background:rgb(245 242 236/.86);color:#1b1916;border-radius:22px;padding:12px 14px;display:flex;gap:10px;backdrop-filter:blur(20px);font-family:var(--mb-font-ui)}
+.android .ntf{margin:0 12px;width:auto;border-radius:24px;flex-direction:column;gap:6px;background:#F6F2EA;padding:14px 16px}
+.ntf .ap{width:38px;height:38px;border-radius:9px;background:#fff;display:grid;place-items:center;flex:none}
+.ntf .ap img{width:28px;height:28px}
+.ntf .meta{display:flex;justify-content:space-between;font-size:13px;color:#575044;gap:8px}
+.ntf b{display:block;font-size:15px}
+.ntf p{margin:0;font-size:15px;line-height:1.45}
+.ntf .ts{font-size:12px;font-weight:600;color:var(--mb-absent);display:flex;gap:4px;align-items:center}
+.ntf .acts{display:flex;gap:8px;margin-top:6px}
+.ntf .acts span{flex:1;text-align:center;font-weight:600;font-size:14px;color:var(--mb-main-text);background:var(--mb-main-tint);border-radius:999px;padding:8px 0}
+.lock .later{margin-top:auto;margin-bottom:28px;font-size:13px;opacity:.7;text-align:center}
+.ios-menu{width:calc(100% - 60px);margin-top:10px;background:rgb(245 242 236/.9);color:#1b1916;border-radius:14px;overflow:hidden;font-family:var(--mb-font-ui)}
+.ios-menu div{padding:11px 16px;border-top:1px solid rgb(0 0 0/.08);display:flex;justify-content:space-between;align-items:center;font-size:16px}
+.ios-menu div:first-child{border-top:0}
+.g-rows .guardian-row{display:grid;grid-template-columns:minmax(0,1fr) 15rem;align-items:center;gap:var(--mb-space-4)}
+.g-acts{display:flex;gap:var(--mb-space-2);justify-content:flex-end}
+.req-line{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:var(--mb-small-size);color:var(--mb-fg2)}
+.req-line b{color:var(--mb-fg)}
+.req-line .bar{width:96px;height:6px;margin:0;flex:none}
+.msg-prev{border:var(--mb-hair) solid var(--mb-line);border-radius:var(--mb-radius-control);background:var(--mb-surface);padding:10px 14px;font-size:var(--mb-small-size);line-height:var(--mb-small-line)}
+.prev-lock{border:var(--mb-hair) solid var(--mb-line-strong);border-radius:14px;background:var(--mb-sunken);padding:8px}
+.prev-ntf{border:var(--mb-hair) solid var(--mb-line);background:var(--mb-raised);border-radius:10px;padding:10px 12px;display:flex;gap:10px}
+.prev-app{border:var(--mb-hair) solid var(--mb-line);border-radius:10px;padding:10px 12px;background:var(--mb-raised)}
+/* 038 founder note: no ink-filled segment; selected = main tint (as the native filter pills), urgent = danger tint */
+.x-mount .seg-input:checked + .seg-text{background-color:var(--mb-main-tint);color:var(--mb-main-text);box-shadow:inset 0 0 0 1px var(--mb-main)}
+.x-mount .seg-input:checked + .seg-text[data-tone=urgent]{background-color:color-mix(in srgb,var(--mb-absent) 12%,var(--mb-raised));color:color-mix(in srgb,var(--mb-absent) 85%,var(--mb-fg));box-shadow:inset 0 0 0 1px var(--mb-absent)}
+.x-mount .seg-text{display:flex;justify-content:center;align-items:center;gap:6px}
+.nc.urg,.panel.urg{background:color-mix(in srgb,var(--mb-absent) 8%,var(--mb-raised));border:1px solid color-mix(in srgb,var(--mb-absent) 38%,transparent)}
+.nc.calm{background:color-mix(in srgb,var(--mb-excused) 7%,var(--mb-raised));border:1px solid color-mix(in srgb,var(--mb-excused) 30%,transparent)}
+.of-strip.urg-strip h2{color:color-mix(in srgb,var(--mb-absent) 85%,var(--mb-fg))}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 16px 0}
+.tiles span{background:var(--mb-raised);border-radius:18px;min-height:88px;display:grid;justify-items:center;align-content:center;gap:6px;font-weight:600;font-size:14px;text-align:center;box-shadow:0 1px 2px rgba(74,54,24,.06)}
+.rq{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--mb-line)}
+.nc-h+.rq{border-top:0}
+.rq-i{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--mb-sunken);color:var(--mb-fg2)}
+.rq-i[data-tone=urg]{background:color-mix(in srgb,var(--mb-absent) 14%,var(--mb-raised));color:var(--mb-absent)}
+.rq-i[data-tone=calm]{background:color-mix(in srgb,var(--mb-excused) 14%,var(--mb-raised));color:var(--mb-excused)}
+.rq-t{flex:1;min-width:0}
+.rq-t b{display:block;font-size:16px;line-height:1.5}
+.rq-t small{display:block;color:var(--mb-fg2);font-size:13px;line-height:1.5}
+.rq>svg{margin-top:8px;color:var(--mb-fg2)}
+.nc-h{font:600 13px/1.4 var(--mb-font-ui);color:var(--mb-fg2);margin:12px 0 0}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}
+.dl dt{color:var(--mb-fg2)}.dl dd{margin:0;font-weight:600}
+.tiles span{position:relative}
+.tiles .bdg{position:absolute;top:8px;inset-inline-start:12px;min-width:20px;height:20px;border-radius:10px;background:var(--mb-absent);color:var(--mb-on-status);font-size:12px;display:grid;place-items:center;padding:0 5px}
+.day{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--mb-line)}
+.day:first-of-type{border-top:0}
+.tiles i{width:38px;height:38px;border-radius:12px;background:var(--mb-main-tint);color:var(--mb-main-text);display:grid;place-items:center}
+</style>
+
+<script>
+const $ = s => document.querySelector(s);
+
+/* ---------- small helpers that mirror the Askama macros ---------- */
+const ic = (n, s = 'md') => `<svg class="icon icon-${s}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const CHIPI = {present:'check', absent:'x', late:'clock', excused:'circle-minus', unmarked:'circle-dashed'};
+const chip = (kind, label, icon) => `<span class="chip" data-kind="${kind}"><svg class="icon chip-icon" aria-hidden="true"><use href="#i-${icon || CHIPI[kind] || 'info'}"/></svg><span>${label}</span></span>`;
+const btn = (label, v = 'primary', icon = '', size = '', extra = '') => `<a class="btn ${extra}" data-variant="${v}"${size ? ` data-size="${size}"` : ''} href="#">${icon ? ic(icon) : ''}<span class="btn-label">${label}</span></a>`;
+const box = on => `<span class="box"${on ? ' data-on' : ''}>${on ? ic('check', 'sm') : ''}</span>`;
+
+/* ---------- desktop shell (rail lifted from the running demo) ---------- */
+const NAV = [
+  ['', [['house', 'الرئيسية']]],
+  ['المتابعة اليومية', [['sun', 'حصص اليوم'], ['search', 'البحث في الحصص']]],
+  ['التخطيط', [['calendar-days', 'الجداول الأسبوعية'], ['users', 'المجموعات'], ['calendar', 'جدول المجموعة']]],
+  ['التواصل والإدارة', [['inbox', 'رسائل المدرسة'], ['message-circle', 'التواصل'], ['inbox', 'صندوق الاقتراحات'], ['calendar', 'التقويم والبنية']]],
+];
+function rail(cur, extra = '') {
+  let nav = '<nav class="side-nav" aria-label="التنقل الرئيس"><p class="side-h">المكتب</p>';
+  for (const [h, items] of NAV) {
+    if (h) nav += `<p class="side-h">${h}</p>`;
+    nav += '<ul class="side-items">' + items.map(([i, l]) => `<li><a class="side-item" href="#"${l === cur ? ' aria-current="page"' : ''}>${ic(i)}<span class="side-label">${l}</span>${l === 'حصص اليوم' && extra ? `<span class="badge new-pin">${extra}</span>` : ''}</a></li>`).join('') + '</ul>';
+  }
+  nav += `<details><summary class="side-item">${ic('ellipsis')}<span class="side-label">المزيد</span></summary></details></nav>`;
+  return `<aside class="app-rail" aria-label="مدرسة النور النموذجية">
+  <header class="school-header" data-variant="full"><span class="school-mark" aria-hidden="true">${ic('book-open', 'lg')}</span><button type="button" class="school-trigger"><span class="school-id"><span class="school-name">مدرسة النور النموذجية</span><span class="school-person">المديرة · نبيلة حداد</span></span>${ic('chevron-down')}</button></header>
+  <form class="rail-search" role="search">${ic('search', 'sm')}<input type="search" placeholder="ابحث عن طالب أو عائلة أو موظف"></form>
+  ${nav}
+  <button type="button" class="rail-person"><span class="avatar" data-size="32">ن</span><span class="rail-person-id"><span class="rail-person-name">نبيلة حداد</span><span class="rail-person-role">المديرة</span></span>${ic('chevron-down', 'sm')}</button></aside>`;
+}
+const desk = (cur, page, badge = '') => `<div class="app-shell">${rail(cur, badge)}<div class="app-main" data-nav="true"><main class="page stack app-page">${page}</main></div></div>`;
+const band = (title, sub = '', actions = '', back = true) => `<header class="page-header band lattice">${back ? `<a class="hdr-btn" href="#">${ic('arrow-left', 'lg').replace('<svg', '<svg data-mirror="true"')}</a>` : ''}<div class="page-titles band-titles"><h1 class="page-title t-title">${title}</h1>${sub ? `<p class="page-sub t-small">${sub}</p>` : ''}</div>${actions ? `<div class="page-actions band-actions">${actions}</div>` : ''}</header>`;
+const hact = (icon, label, cls = '') => `<a class="hdr-btn header-action ${cls}" href="#">${ic(icon, 'lg')}<span>${label}</span></a>`;
+const tabs = (items, cur) => `<nav class="tabs">${items.map(t => `<a class="tab" href="#"${t === cur ? ' aria-current="page" data-selected="true"' : ''}><span>${t}</span></a>`).join('')}</nav>`;
+const OPS_TABS = ['اليوم', 'الحصص', 'مكتب التعويض', 'السجلات المتأخرة', 'غياب التلاميذ', 'غياب الموظفين'];
+
+/* ---------- phone shell ---------- */
+const GUARD_TABS = [['house', 'الرئيسية'], ['clipboard-check', 'الحضور'], ['calendar-days', 'الأسبوع'], ['message-circle', 'الرسائل']];
+const OFFICE_TABS = [['house', 'الرئيسية'], ['calendar-days', 'الجدول'], ['camera', 'المسح'], ['inbox', 'الرسائل'], ['school', 'المدرسة']];
+const tabbar = (set, cur, badges = {}) => `<nav class="tabbar">${set.map(([i, l]) => `<span class="tb"${l === cur ? ' data-on' : ''}${l === 'المسح' ? ' data-scan' : ''}><span class="pill">${ic(i, 'lg')}</span>${l}${badges[l] ? `<span class="bdg">${badges[l]}</span>` : ''}</span>`).join('')}</nav>`;
+const nbar = (title, sub = '') => `<header class="nbar"><span class="ib">${ic('arrow-left', 'lg').replace('<svg', '<svg data-mirror="true"')}</span><b>${title}${sub ? `<small>${sub}</small>` : ''}</b></header>`;
+const identity = `<div class="nb-id"><span class="tile"><img src="../../../static/brand/mark-sidr.png" alt=""></span>مدرسة النور النموذجية ${ic('chevron-down', 'sm')}</div>`;
+
+/* ---------- frame factory ---------- */
+let MOUNTS = 0;
+function mount(body, cls, W, H, sc) {
+  const n = ++MOUNTS;
+  body = body.replace(/<bdi>([\d:–\-\s]+)<\/bdi>/g, '<bdi dir="ltr">$1</bdi>')
+             .replace(/ name="/g, ` name="m${n}-`); // radio groups stay per screen
+  const m = document.createElement('div');
+  m.className = `x-mount ${cls}`; m.lang = 'ar'; m.dir = 'rtl';
+  m.style.cssText = `width:${W}px;height:${H}px;--scr-h:${H}px;transform:scale(${sc})`;
+  m.innerHTML = body;
+  return m;
+}
+const SB = (tone, os, t = '10:05') => `<div class="sb" data-tone="${tone}"><span>${t}</span><span class="ind">${os === 'ios' ? '<i style="width:17px;height:11px"></i><i style="width:15px;height:11px;border-radius:50%"></i><i style="width:25px;height:12px;border-radius:4px"></i>' : '<i style="width:14px;height:12px"></i><i style="width:12px;height:12px"></i><i style="width:9px;height:14px"></i>'}</span></div>`;
+const SOLO = new URLSearchParams(location.search).get('solo');
+function frame(kind, html, opts = {}) {
+  if (SOLO !== null) opts = {...opts, s: 1};
+  const fig = document.createElement('div');
+  if (kind === 'desk') {
+    const W = 1280, H = opts.h || 860, s = opts.s || 0.58;
+    fig.className = 'x-dev x-desk';
+    fig.style.setProperty('--w', W * s + 'px'); fig.style.setProperty('--h', H * s + 22 + 'px');
+    fig.append(mount(html, '', W, H, s));
+    return fig;
+  }
+  // phones: 390×844 CSS px, iPhone 15 / mid Android
+  const W = 390, H = 844, s = opts.s || 0.66, os = kind;
+  fig.className = `x-dev x-phone x-${os}`;
+  fig.style.setProperty('--w', W * s + 20 + 'px'); fig.style.setProperty('--h', H * s + 20 + 'px');
+  const scr = document.createElement('div'); scr.className = 'x-scr';
+  const body = opts.lock ? html(os) : `<div class="os">${SB(opts.tone || 'raised', os, opts.time)}${typeof html === 'function' ? html(os) : html}<div class="home-ind"><i></i></div></div>`;
+  scr.append(mount(body, os, W, H, s)); fig.append(scr);
+  return fig;
+}
+
+/* ================================================================
+   SCREENS
+   ================================================================ */
+const S = {};
+
+/* D1 · Student page: the new header action + guardian rows */
+S.student = desk('الرئيسية', `
+${band('آدم خليفي', '', hact('bell', 'طلب حضور وليّ الأمر', 'new-pin') + hact('calendar', 'الجدول') + hact('book-open', 'متابعة الحفظ') + hact('user-plus', 'إضافة وليّ أمر'))}
+<div class="cluster" style="gap:14px"><span class="avatar" data-size="56">آ</span><div><div class="cluster"><bdi>D26-055</bdi>${chip('neutral', 'مسجَّل', 'check')}<span class="muted tsmall">الثالثة أ · منذ 15-09-2026</span></div></div></div>
+${tabs(['نظرة عامة', 'أولياء الأمور', 'المجموعات', 'السجل'], 'أولياء الأمور')}
+<div class="banner new-pin" data-kind="warning" role="status">${ic('triangle-alert')}<p class="banner-text t-small"><b>طلب حضور عاجل جارٍ</b> · حالة صحية طارئة · أُرسل 10:04 · الأم فتحت الطلب ولم تردّ بعد.</p><a class="banner-action t-small" href="#">ردود الأولياء <bdi>0/2</bdi></a></div>
+<ul class="guardian-rows g-rows">
+  <li class="guardian-row"><div class="guardian-row-main"><div class="guardian-row-name"><a class="link" href="#">زينب خليفي</a> · الأم</div>
+    <div class="guardian-row-detail"><span class="verified-chip" data-verified="true">${ic('check', 'sm')}موثّق</span></div>
+    <div class="flags"><span>${ic('check', 'sm')}تستلم إشعارات الحضور</span><span>${ic('check', 'sm')}ترى الرسوم</span><span>${ic('check', 'sm')}الدافع</span><span>${ic('bell', 'sm')}التطبيق مفعّل</span></div></div>
+    <div class="g-acts new-pin">${btn('اطلب الحضور', 'secondary', 'bell', 'small')}${btn('اتصال', 'secondary', 'phone', 'small')}</div></li>
+  <li class="guardian-row"><div class="guardian-row-main"><div class="guardian-row-name"><a class="link" href="#">مراد خليفي</a> · الأب</div>
+    <div class="guardian-row-detail"><span class="verified-chip" data-verified="false">رقم غير موثّق</span></div>
+    <div class="flags"><span>${ic('x', 'sm')}لا يستلم إشعارات الحضور</span><span>${ic('x', 'sm')}لا يرى الرسوم</span><span>${ic('wifi-off', 'sm')}بلا تطبيق</span></div></div>
+    <div class="g-acts">${btn('اطلب الحضور', 'secondary', 'bell', 'small')}${btn('اتصال', 'secondary', 'phone', 'small')}</div></li>
+</ul>`);
+
+/* D2 · Today page: running requests + the cancelled session row */
+S.today = desk('حصص اليوم', `
+${band('حصص اليوم', '20 ديسمبر 2026', hact('camera', 'مسح بطاقات الطلاب') + hact('search', 'البحث في يوم آخر'), false)}
+${tabs(OPS_TABS, 'اليوم')}
+<section class="of-strip urg-strip new-pin" style="background:color-mix(in srgb,var(--mb-absent) 9%,var(--mb-surface));border-color:color-mix(in srgb,var(--mb-absent) 35%,transparent)"><div class="of-strip-main"><span class="of-tile" style="background:color-mix(in srgb,var(--mb-absent) 16%,var(--mb-surface));color:var(--mb-absent)">${ic('bell')}</span><div><h2>طلبا حضور عاجلان جاريان</h2><p>الأولى أ: 13 من 18 ردّوا · آدم خليفي: لا ردّ منذ 10 دقائق، اتصلوا بالأم.</p></div></div>${btn('ردود الأولياء', 'primary', 'users')}</section>
+<section class="of-panel"><div class="of-panel-head"><h2 class="of-title">حصص اليوم (7)</h2><span class="chip" data-kind="neutral"><span>6 مجدولة، 1 ملغاة</span></span></div>
+<table class="t"><thead><tr><th>الوقت</th><th>المجموعة</th><th>المعلّم</th><th>القاعة</th><th>السجل</th><th>الإجراءات</th></tr></thead><tbody>
+<tr><td><bdi>08:00–09:00</bdi></td><td><b>الأولى أ</b></td><td>أمينة بوزيد</td><td>غرفة 1</td><td>${chip('present', 'مكتمل')}</td><td><a class="link" href="#">فتح الحصة</a></td></tr>
+<tr><td><bdi>09:15–10:15</bdi></td><td><b>الثالثة أ</b></td><td>سعيد قدّور</td><td>غرفة 3</td><td>${chip('late', 'جارٍ')}</td><td><a class="link" href="#">فتح الحصة</a></td></tr>
+<tr style="background:color-mix(in srgb,var(--mb-absent) 5%,transparent)"><td><bdi>10:30–12:00</bdi></td><td><b>الأولى أ</b></td><td>أمينة بوزيد</td><td>غرفة 1</td><td>${chip('neutral', 'ملغاة', 'x')}</td><td><a class="link new-pin" href="#">ردود الأولياء <bdi>13/18</bdi></a></td></tr>
+<tr><td><bdi>10:30–11:30</bdi></td><td><b>الثانية ب</b></td><td>هند راشدي</td><td>غرفة 2</td><td>${chip('unmarked', 'لم يبدأ')}</td><td><a class="link" href="#">فتح الحصة</a></td></tr>
+<tr><td><bdi>13:30–14:30</bdi></td><td><b>العربية للمبتدئين</b></td><td>أمينة بوزيد</td><td>غرفة 4</td><td>${chip('late', 'تحتاج قرار تعويض')}</td><td><a class="link" href="#">قرار التعويض</a></td></tr>
+</tbody></table></section>`, '2');
+
+/* D3 · Cancelling a session (004) offers the group pick-up request in the same confirmation */
+S.cancel = desk('حصص اليوم', `
+${band('إلغاء الحصة', 'مكتب التعويض')}
+<section class="stack" style="max-width:860px">
+  <h2 class="t-heading">الأولى أ · الأحد 20 ديسمبر · <bdi>10:30–12:00</bdi></h2>
+  <p class="t-body">ستُسجَّل الحصة ملغاة لغياب المعلّمة أمينة بوزيد. لن يُنتظر لها سجل حضور، ولن يُحسب التلاميذ غائبين.</p>
+  <div class="panel urg new-pin vstack">
+    <label class="cluster" style="align-items:flex-start;flex-wrap:nowrap;gap:12px">${box(true)}<span><b>اطلب من أولياء الأمور الحضور لاستلام أبنائهم</b><span class="muted tsmall" style="display:block">طلب عاجل · السبب: «غياب المعلّم، الحصة ملغاة». يصل إلى أولياء الأمور الذين يستلمون إشعارات الحضور، ويظهر الطلب في صندوق رسائلهم.</span></span></label>
+    <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat"><b>18</b><span>تلميذًا في المجموعة</span></div>
+      <div class="stat"><b>27</b><span>وليّ أمر سيصلهم الطلب</span></div>
+      <div class="stat" data-k="late"><b>3</b><span>بلا تطبيق: ستُعرض للاتصال</span></div>
+    </div>
+    <div class="grid2" style="grid-template-columns:1fr 1fr">
+      <div class="field"><label class="field-label">الاستلام ابتداءً من</label><span class="field-wrap select-wrap"><span class="field-input" style="display:flex;align-items:center"><bdi>10:30</bdi>&nbsp;· الآن</span><span class="select-chevron">${ic('chevron-down')}</span></span></div>
+      <div class="field"><label class="field-label">أين ينتظر التلاميذ (اختياري)</label><span class="field-wrap"><span class="field-input" style="display:flex;align-items:center;color:var(--mb-stone)">مثال: قاعة المطالعة</span></span><p class="fmsg" data-kind="help"><span>إن تُرك فارغًا: يُطلب من الأولياء التوجّه إلى مكتب الإدارة.</span></p></div>
+    </div>
+    <div class="msg-prev"><span class="cap">ما يقرؤه الأولياء داخل التطبيق</span><p style="margin:2px 0 0">نرجو حضوركم لاستلام ابنكم: أُلغيت حصة <b>الأولى أ</b> (<bdi>10:30–12:00</bdi>) لغياب المعلّم، ولا حصص أخرى له اليوم. تفضّلوا إلى مكتب الإدارة ابتداءً من <bdi>10:30</bdi>.</p></div>
+    <p class="tsmall muted" style="margin:0">${ic('info', 'sm')} 2 من التلاميذ لهم حصة أخرى بعد <bdi>12:00</bdi> (الثانية ب): لن يصل الطلب لأوليائهم. <a class="link" href="#">عرض التلاميذ (18)</a></p>
+  </div>
+  <div class="cluster">${btn('تأكيد الإلغاء وإرسال الطلب', 'danger')}${btn('الإبقاء على الحصة', 'secondary')}</div>
+</section>`);
+
+/* D4 · Compose, urgent, one student */
+const reason = (t, d, on) => `<div class="reason"${on ? ' data-on' : ''}><span class="dot"></span><span><b>${t}</b><span class="muted tsmall">${d}</span></span></div>`;
+const preview = (lock, inapp) => `<div class="panel vstack"><h3>ما يصل إلى وليّ الأمر</h3>
+<p class="cap" style="margin:0">على شاشة القفل (بلا تفاصيل)</p>
+<div class="prev-lock"><div class="prev-ntf"><img src="../../../static/brand/mark-sidr.png" width="30" height="30" alt=""><div class="tsmall"><b>مدرسة النور النموذجية</b><br>${lock}</div></div></div>
+<p class="cap" style="margin:0">داخل التطبيق</p><div class="tsmall prev-app">${inapp}</div></div>`;
+S.composeUrgent = desk('الرئيسية', `
+${band('طلب حضور وليّ الأمر', 'آدم خليفي · الثالثة أ')}
+<div class="grid2">
+<form class="stack">
+  <fieldset class="seg" role="radiogroup"><legend class="field-label">نوع الطلب</legend><span class="seg-track"><label class="seg-item"><input class="seg-input" type="radio" name="k" checked><span class="seg-text" data-tone="urgent">${ic('triangle-alert', 'sm')}عاجل · الآن</span></label><label class="seg-item"><input class="seg-input" type="radio" name="k"><span class="seg-text">غير عاجل · موعد</span></label></span></fieldset>
+  <div class="vstack"><span class="field-label">السبب</span>
+    ${reason('غياب المعلّم، الحصة ملغاة', 'لا حصص أخرى للتلميذ اليوم، يجب استلامه.', false)}
+    ${reason('حالة صحية طارئة', 'لا تُذكر أي تفاصيل صحية في الطلب. يتصل المكتب لاحقًا إن لزم.', true)}
+    ${reason('أنهى التلميذ برنامجه ويجب أن يغادر', 'مثال: انتهى الاختبار مبكرًا.', false)}
+  </div>
+  <div class="field" data-kind="textarea"><label class="field-label">ملاحظة لوليّ الأمر (اختيارية)</label><textarea class="field-input" rows="2" dir="auto">التلميذ في مكتب الإدارة، تفضّلوا مباشرة إلى المكتب.</textarea><p class="fmsg" data-kind="help"><span>لا تكتب تفاصيل صحية أو طبية.</span></p></div>
+  <fieldset class="vstack" style="border:0;padding:0;margin:0;gap:0"><legend class="field-label">يصل الطلب إلى</legend>
+    <div class="who">${box(true)}<div><b>زينب خليفي · الأم</b><div class="flags"><span>${ic('bell', 'sm')}إشعار فوري + صندوق الرسائل</span><span>${ic('check', 'sm')}تستلم إشعارات الحضور</span></div></div></div>
+    <div class="who">${box(true)}<div><b>مراد خليفي · الأب</b><div class="flags"><span>${ic('plus', 'sm')}أضافه المكتب (لا يستلم إشعارات الحضور)</span><span>${ic('wifi-off', 'sm')}بلا تطبيق: سيظهر في قائمة الاتصال</span><span>${ic('triangle-alert', 'sm')}رقم غير موثّق</span></div></div></div>
+  </fieldset>
+  <div class="banner" data-kind="info" role="status">${ic('clock')}<p class="banner-text t-small">إن لم يردّ أحد خلال <b>10 دقائق</b> يُنبَّه سمير بوشامة (المكلّف بالمتابعة العاجلة) للاتصال، والمديرة بديلًا.</p></div>
+  <div class="cluster">${btn('إرسال الطلب العاجل', 'primary', 'send')}${btn('إلغاء', 'secondary')}</div>
+</form>
+${preview('طلب عاجل: نرجو حضوركم إلى المدرسة. افتحوا التطبيق للرد.', '<b>نرجو حضوركم إلى المدرسة الآن بخصوص آدم.</b><br>السبب: حالة صحية طارئة.<br>«التلميذ في مكتب الإدارة، تفضّلوا مباشرة إلى المكتب.»<br>الأزرار: أنا قادمة · سيأتي شخص آخر · اتصلوا بي')}
+</div>`);
+
+/* D5 · Compose, non-urgent */
+S.composeCalm = desk('الرئيسية', `
+${band('طلب حضور وليّ الأمر', 'إلياس عمراني · الأولى أ')}
+<div class="grid2">
+<form class="stack">
+  <fieldset class="seg" role="radiogroup"><legend class="field-label">نوع الطلب</legend><span class="seg-track"><label class="seg-item"><input class="seg-input" type="radio" name="k2"><span class="seg-text" data-tone="urgent">${ic('triangle-alert', 'sm')}عاجل · الآن</span></label><label class="seg-item"><input class="seg-input" type="radio" name="k2" checked><span class="seg-text">غير عاجل · موعد</span></label></span></fieldset>
+  <div class="field"><label class="field-label">الموضوع</label><span class="field-wrap"><input class="field-input" value="لقاء بخصوص متابعة الحفظ"></span></div>
+  <div class="field" data-kind="textarea"><label class="field-label">الرسالة</label><textarea class="field-input" rows="3" dir="auto">نودّ لقاءكم لمدة ربع ساعة للحديث عن تقدّم إلياس في الحفظ وكيف نساعده في البيت.</textarea></div>
+  <div class="vstack"><span class="field-label">الموعد</span>
+    <div class="reason" data-on><span class="dot"></span><span style="flex:1"><b>اقترح مواعيد يختار منها وليّ الأمر</b>
+      <span class="cluster" style="margin-top:8px"><span class="slot">${ic('calendar', 'sm')}الثلاثاء 22 ديسمبر · <bdi>14:00</bdi></span><span class="slot">${ic('calendar', 'sm')}الأربعاء 23 · <bdi>10:00</bdi></span><span class="slot">${ic('calendar', 'sm')}الخميس 24 · <bdi>15:30</bdi></span><a class="link tsmall" href="#">+ موعد</a></span>
+      <label class="cluster tsmall muted" style="margin-top:8px">${box(true)}يمكن لوليّ الأمر اقتراح موعد آخر</label></span></div>
+    ${reason('دع وليّ الأمر يقترح الموعد', 'يكتب يومًا ووقتًا يناسبه، ويؤكّده المكتب.', false)}
+  </div>
+  <fieldset class="vstack" style="border:0;padding:0;margin:0;gap:0"><legend class="field-label">يصل الطلب إلى</legend>
+    <div class="who">${box(true)}<div><b>لينا عمراني · الأم</b><div class="flags"><span>${ic('inbox', 'sm')}صندوق الرسائل + إشعار عادي</span></div></div></div>
+    <div class="who">${box(false)}<div><b>زكرياء عمراني · الأب</b><div class="flags"><span>${ic('x', 'sm')}لا يستلم إشعارات الحضور</span></div></div></div>
+  </fieldset>
+  <div class="field"><label class="field-label">الرد قبل</label><span class="field-wrap"><span class="field-input" style="display:flex;align-items:center">الإثنين 21 ديسمبر</span></span><p class="fmsg" data-kind="help"><span>بعده يظهر الطلب في «تحتاج متابعة» على الرئيسية.</span></p></div>
+  <div class="cluster">${btn('إرسال الطلب', 'primary', 'send')}${btn('حفظ كمسودة', 'secondary')}</div>
+</form>
+${preview('لديك تنبيه جديد في بريد المدرسة.', '<b>لقاء بخصوص متابعة الحفظ</b><br>نودّ لقاءكم لمدة ربع ساعة…<br>اختاري موعدًا: الثلاثاء 14:00 · الأربعاء 10:00 · الخميس 15:30<br>أو اقترحي موعدًا آخر')}
+</div>`);
+
+/* D6 · Tracking a group request */
+const trow = (st, g, c, when, act) => `<tr><td><b>${st}</b></td><td>${g}</td><td>${c}</td><td class="muted"><bdi>${when}</bdi></td><td><div class="cluster">${act}</div></td></tr>`;
+const hand = btn('سُلِّم', 'secondary', 'check', 'small');
+const call = btn('اتصال', 'primary', 'phone', 'small');
+S.track = desk('حصص اليوم', `
+${band('طلب حضور · الأولى أ', 'عاجل · غياب المعلّم، الحصة ملغاة · أُرسل <bdi>10:05</bdi> بواسطة نبيلة حداد · يُستلم التلاميذ من مكتب الإدارة', hact('printer', 'طباعة قائمة الاستلام') + hact('file-text', 'السجل'))}
+<div class="stats">
+  <div class="stat" data-k="present"><b>8</b><span>في الطريق</span></div>
+  <div class="stat" data-k="excused"><b>3</b><span>سيأتي شخص آخر</span></div>
+  <div class="stat" data-k="late"><b>2</b><span>طلبوا الاتصال</span></div>
+  <div class="stat" data-k="absent"><b>5</b><span>لم يردّوا</span></div>
+  <div class="stat"><b>0 / 18</b><span>سُلِّموا</span></div>
+</div>
+<div class="banner" data-kind="warning" role="status">${ic('triangle-alert')}<p class="banner-text t-small">5 تلاميذ لم يردّ أولياؤهم منذ 10 دقائق، و2 طلبوا الاتصال. أُبلغ سمير بوشامة.</p><a class="banner-action t-small" href="#">ابدأ الاتصالات</a></div>
+<section class="of-panel">
+<table class="t"><thead><tr><th>التلميذ</th><th>الأولياء</th><th>الرد</th><th>منذ</th><th>الإجراءات</th></tr></thead><tbody>
+${trow('أنس حداد', 'نسيبة حداد · الأم', chip('absent', 'لا رد'), '10:05', call)}
+${trow('أسماء بوزيد', 'لينا بوزيد · الأم', chip('unmarked', 'لم يصلها إشعار'), '10:05', call)}
+${trow('إكرام مرزوقي', 'رنا مرزوقي · الأم', chip('late', 'اتصلوا بي', 'phone'), '10:08', call)}
+${trow('إلياس عمراني', 'لينا عمراني · الأم', chip('present', 'قادمة · خلال 30 د', 'clock'), '10:07', hand)}
+${trow('آدم بلقاسم', 'خديجة بلقاسم · الأم', chip('excused', 'سيأتي: يوسف بلقاسم (العم)', 'users'), '10:09', hand)}
+${trow('إبراهيم بن علي', 'لينا بن علي · الأم', chip('present', 'قادمة · خلال 15 د', 'clock'), '10:14', hand)}
+</tbody></table>
+<p class="of-foot muted tsmall" style="padding-block:10px 0">+ 12 تلميذًا آخر · <a class="link" href="#">عرض الكل (18)</a></p>
+<p class="of-foot">${ic('circle-check')}كل ردّ واتصال وتسليم يُحفظ في سجل الطلب مع اسم من قام به ووقته.</p></section>`);
+
+/* ---------- guardian phone screens ---------- */
+const P = {};
+P.lock = os => os === 'ios' ? `<div class="lock">
+<div class="date">الأحد 20 ديسمبر</div><div class="clock">10:05</div>
+<div class="ntf"><span class="ap"><img src="../../../static/brand/mark-sidr.png" alt=""></span><div style="flex:1"><div class="meta"><span class="ts">${ic('clock', 'sm')}مهمّ زمنيًا</span><span>الآن</span></div><b>مدرسة النور النموذجية</b><p>طلب عاجل: نرجو حضوركم إلى المدرسة. افتحوا التطبيق للرد.</p></div></div>
+<div class="ios-menu"><div>أنا قادمة ${ic('check')}</div><div>اتصلوا بي ${ic('phone')}</div><div>فتح الطلب ${ic('external-link')}</div></div>
+<p class="later">ضغطة مطوّلة تعرض الردود السريعة</p></div>`
+: `<div class="lock android">
+<div class="clock">10:05</div><div class="date">الأحد، 20 ديسمبر</div>
+<div class="ntf"><div class="meta"><span style="display:flex;gap:6px;align-items:center"><img src="../../../static/brand/mark-sidr.png" width="18" height="18" alt="">منبتنا · طلبات عاجلة · الآن</span>${ic('chevron-up', 'sm')}</div>
+<b>مدرسة النور النموذجية</b><p>طلب عاجل: نرجو حضوركم إلى المدرسة. افتحوا التطبيق للرد.</p>
+<div class="acts"><span>أنا قادمة</span><span>اتصلوا بي</span><span>فتح</span></div></div>
+<p class="later">قناة «طلبات الحضور العاجلة» · أهمية عالية</p></div>`;
+
+P.detail = `<div class="scroll">${nbar('طلب حضور', 'مدرسة النور النموذجية')}
+<div class="nc urg" style="margin-top:14px">
+  <div class="cluster">${chip('absent', 'عاجل', 'triangle-alert')}<span class="cap">الإدارة · <bdi>10:05</bdi></span></div>
+  <h2 class="urg-h" style="margin-top:6px">نرجو حضوركم لاستلام إلياس</h2>
+  <p style="margin:4px 0 0">أُلغيت حصة <b>الأولى أ</b> (<bdi>10:30–12:00</bdi>) لغياب المعلّمة. لا حصص أخرى لإلياس اليوم.</p>
+  <p class="tsmall muted" style="margin:6px 0 0">${ic('school', 'sm')} تفضّلوا إلى مكتب الإدارة لاستلامه.</p>
+</div>
+<div class="nc vstack">
+  <h3>ردّكِ</h3>
+  <span class="field-label" style="margin:0">متى تصلين تقريبًا؟</span>
+  <div class="eta"><span>15 د</span><span data-on>30 د</span><span>ساعة</span></div>
+  <a class="btn wide" data-variant="primary" href="#">${ic('check')}<span class="btn-label">أنا قادمة · خلال 30 دقيقة</span></a>
+  <div class="cluster" style="gap:8px;flex-wrap:nowrap"><span style="flex:1;border-top:1px solid var(--mb-line)"></span><span class="cap">أو</span><span style="flex:1;border-top:1px solid var(--mb-line)"></span></div>
+  <a class="btn wide" data-variant="secondary" href="#">${ic('users')}<span class="btn-label">سيأتي شخص آخر</span></a>
+  <a class="btn wide" data-variant="secondary" href="#">${ic('phone')}<span class="btn-label">اتصلوا بي</span></a>
+  <a class="link" href="#" style="text-align:center">${ic('phone', 'sm')} اتصال بالمدرسة</a>
+</div>
+<p class="tsmall muted" style="margin:10px 20px">وصل الطلب أيضًا إلى زكرياء عمراني (الأب).</p></div>
+${tabbar(GUARD_TABS, 'الرئيسية')}`;
+
+P.someoneElse = `<div class="scroll">${nbar('طلب حضور', 'مدرسة النور النموذجية')}
+<div class="nc urg" style="margin-top:14px;padding:12px 16px"><div class="cluster">${chip('absent', 'عاجل', 'triangle-alert')}<b>نرجو حضوركم لاستلام إلياس</b></div></div>
+<div class="nc vstack"><h3>من سيأتي؟</h3>
+  <div class="field"><label class="field-label">الاسم الكامل</label><span class="field-wrap"><input class="field-input" value="يوسف عمراني"></span></div>
+  <div class="field"><label class="field-label">صلته بإلياس</label><span class="field-wrap select-wrap"><span class="field-input" style="display:flex;align-items:center">العم</span><span class="select-chevron">${ic('chevron-down')}</span></span></div>
+  <div class="eta"><span>15 د</span><span>30 د</span><span data-on>ساعة</span></div>
+  <div class="banner" data-kind="info">${ic('info')}<p class="banner-text t-small">سيُطلب منه إظهار بطاقة الهوية عند الاستلام.</p></div>
+  <a class="btn wide" data-variant="primary" href="#">${ic('send')}<span class="btn-label">إرسال الرد</span></a>
+</div></div>
+${tabbar(GUARD_TABS, 'الرئيسية')}`;
+
+P.home = `<div class="scroll"><header class="nb lattice">${identity}<h1>صباح الخير، لينا</h1><p>وليّة أمر إلياس وسعاد</p>
+<div class="kids2"><span data-on><i>إ</i>إلياس عمراني</span><span><i>س</i>سعاد عمراني</span></div></header>
+<div class="nc urg new-pin" style="padding:14px 16px"><div class="spread"><div class="cluster">${chip('absent', 'طلب عاجل', 'triangle-alert')}<span class="cap"><bdi>10:05</bdi></span></div><a class="link tsmall" href="#">تغيير الرد</a></div>
+<b style="display:block;margin-top:6px">استلام إلياس · الحصة ملغاة</b>
+<div class="cluster" style="margin-top:6px">${chip('present', 'ردّكِ: قادمة خلال 30 د', 'check')}</div></div>
+<div class="nc calm" style="padding:14px 16px"><div class="cluster">${chip('excused', 'ينتظر ردّكِ', 'calendar')}</div><b style="display:block;margin-top:6px">لقاء بخصوص متابعة الحفظ</b><span class="tsmall muted">اختاري موعدًا قبل الإثنين 21 ديسمبر</span></div>
+<div class="nc"><p class="cap" style="margin:0">اليوم، الأحد 20 ديسمبر</p><div class="cluster" style="margin-top:6px">${chip('present', 'حاضر')}<span>حصة الأولى أ · <bdi>08:00</bdi></span></div></div>
+<div class="tiles"><span><i>${ic('phone')}</i>اتصال بالمدرسة</span><span><i>${ic('message-circle')}</i>مراسلة المدرسة</span><span><i>${ic('chart-bar')}</i>متابعة الحفظ</span></div>
+</div>${tabbar(GUARD_TABS, 'الرئيسية')}`;
+
+const back = ic('arrow-left', 'lg').replace('<svg', '<svg data-mirror="true"');
+const chev = ic('chevron-right').replace('<svg', '<svg data-mirror="true"');
+const rq = (tone, icon, title, sub, chips = '') => `<div class="rq"><span class="rq-i" data-tone="${tone}">${ic(icon)}</span><span class="rq-t"><b>${title}</b><small>${sub}</small>${chips ? `<span class="cluster" style="margin-top:4px">${chips}</span>` : ''}</span>${chev}</div>`;
+const kids = `<div class="kids2"><span data-on><i>إ</i>إلياس عمراني</span><span><i>س</i>سعاد عمراني</span></div>`;
+const todayDone = `<div class="nc"><p class="cap" style="margin:0">اليوم، الأحد 20 ديسمبر</p>
+<div class="day"><span>الأولى أ · <bdi>08:00</bdi></span>${chip('present', 'حاضر')}</div>
+<div class="day"><span>الأولى أ · <bdi>10:30</bdi><small class="tsmall muted" style="display:block">استلمته لينا عمراني <bdi>10:31</bdi></small></span>${chip('neutral', 'ملغاة', 'x')}</div></div>`;
+
+/* Decided (founder round 3, option A): Home card while open + «طلبات المدرسة» on the child's page */
+P.aHome = `<div class="scroll"><header class="nb lattice">${identity}<h1>صباح الخير، لينا</h1><p>وليّة أمر إلياس وسعاد</p>${kids}</header>
+<div class="nc calm new-pin" style="padding:14px 16px"><div class="cluster">${chip('excused', 'طلب من المدرسة · ينتظر ردّكِ', 'calendar')}</div><b style="display:block;margin-top:6px">لقاء بخصوص متابعة الحفظ</b><span class="tsmall muted">اختاري موعدًا قبل الإثنين 21 ديسمبر</span>
+<a class="btn wide" data-variant="primary" href="#" style="margin-top:10px"><span class="btn-label">اختيار موعد</span></a></div>
+${todayDone}
+<div class="tiles"><span><i>${ic('phone')}</i>اتصال بالمدرسة</span><span><i>${ic('message-circle')}</i>مراسلة المدرسة</span><span><i>${ic('user')}</i>ملفات الأبناء</span></div>
+</div>${tabbar(GUARD_TABS, 'الرئيسية')}`;
+P.aChild = `<div class="scroll"><header class="nb lattice" style="padding-top:6px"><span style="display:inline-grid;place-items:center;width:40px;height:40px;border-radius:10px;background:rgb(255 255 255/.14)">${back}</span><h1 style="margin-top:6px;font-size:20px">إلياس عمراني</h1></header>
+<div class="nc new-pin"><h3>طلبات المدرسة</h3>
+<p class="nc-h">الحالية</p>${rq('calm', 'calendar', 'لقاء بخصوص متابعة الحفظ', 'الإدارة · أمس · الرد قبل 21 ديسمبر', chip('excused', 'ينتظر ردّكِ', 'calendar'))}
+<p class="nc-h">السابقة</p>${rq('neutral', 'check', 'استلام إلياس · الحصة ملغاة', 'اليوم <bdi>10:05</bdi> · استلمته لينا عمراني <bdi>10:31</bdi>', chip('present', 'اكتمل'))}
+${rq('neutral', 'check', 'أنهى إلياس الاختبار مبكرًا', '12 نوفمبر · استلمه زكرياء عمراني <bdi>11:20</bdi>')}</div>
+<div class="nc"><dl class="dl" style="margin:0"><dt>الحالة</dt><dd>مسجَّل</dd><dt>الرقم المدرسي</dt><dd><bdi>D26-001</bdi></dd><dt>الصلة</dt><dd>الأم</dd></dl></div>
+<div style="margin:12px 16px 0"><a class="btn wide" data-variant="secondary" href="#">${ic('chart-bar')}<span class="btn-label">متابعة الحفظ</span></a></div>
+</div>${tabbar(GUARD_TABS, 'الرئيسية')}`;
+
+P.calm = `<div class="scroll">${nbar('طلب من المدرسة', 'مدرسة النور النموذجية')}
+<article style="padding:14px 18px 0"><p class="tsmall muted" style="margin:0">الإدارة · نبيلة حداد · أمس <bdi>16:20</bdi></p>
+<h1 style="margin:4px 0;font:600 22px/1.5 var(--mb-font-heading)">لقاء بخصوص متابعة الحفظ</h1>
+<div class="cluster">${chip('excused', 'طلب حضور', 'calendar')}${chip('neutral', 'إلياس عمراني', 'user')}</div>
+<p style="margin:10px 0">نودّ لقاءكم لمدة ربع ساعة للحديث عن تقدّم إلياس في الحفظ وكيف نساعده في البيت.</p></article>
+<div class="nc vstack" style="margin-top:4px"><h3>اختاري موعدًا</h3>
+<div class="reason"><span class="dot"></span><span><b>الثلاثاء 22 ديسمبر · <bdi>14:00</bdi></b></span></div>
+<div class="reason" data-on><span class="dot"></span><span><b>الأربعاء 23 ديسمبر · <bdi>10:00</bdi></b></span></div>
+<div class="reason"><span class="dot"></span><span><b>الخميس 24 ديسمبر · <bdi>15:30</bdi></b></span></div>
+<a class="link" href="#">${ic('plus', 'sm')} اقتراح موعد آخر</a>
+<a class="btn wide" data-variant="primary" href="#"><span class="btn-label">تأكيد الموعد</span></a>
+<a class="btn wide" data-variant="secondary" href="#"><span class="btn-label">ردّ خاص</span></a></div></div>
+${tabbar(GUARD_TABS, 'الرئيسية')}`;
+
+/* ---------- office on phone (033) ---------- */
+P.officeHome = `<div class="scroll"><header class="nb lattice" style="margin:12px 16px 0;border-radius:20px;padding:14px 18px">${identity.replace('مدرسة النور', 'مدرسة النور')}<p style="margin-top:8px">الأحد 20 ديسمبر · <bdi>10:15</bdi></p><h1 style="margin:0">صباح الخير، سمير</h1></header>
+<div class="nc urg new-pin"><div class="cluster">${chip('absent', 'عاجل', 'bell')}<b>آدم خليفي: لا رد منذ 10 د</b></div><p class="tsmall muted" style="margin:4px 0 8px">طلب حضور · حالة صحية طارئة · أنت المكلّف بالمتابعة العاجلة.</p><a class="btn wide" data-variant="primary" href="#">${ic('phone')}<span class="btn-label">اتصال بالأم</span></a></div>
+<div class="nc"><div class="spread"><b>طلب حضور · الأولى أ</b>${chip('late', '7 بانتظار', 'clock')}</div><div class="bar"><i style="width:44%;background:var(--mb-present)"></i><i style="width:17%;background:var(--mb-excused)"></i><i style="width:11%;background:var(--mb-late)"></i><i style="width:28%;background:var(--mb-absent)"></i></div><p class="tsmall muted" style="margin:6px 0 0">8 في الطريق · 3 شخص آخر · 2 اتصلوا بي · 5 بلا رد</p><a class="link" href="#" style="display:inline-block;margin-top:6px">ردود الأولياء <bdi>13/18</bdi></a></div>
+<div class="nc"><p class="cap" style="margin:0">الحصة القادمة</p><b>الثانية ب · <bdi>10:30–11:30</bdi></b><span class="tsmall muted" style="display:block">هند راشدي · غرفة 2</span></div>
+</div>${tabbar(OFFICE_TABS, 'الرئيسية')}`;
+
+P.officeTrack = `<div class="scroll">${nbar('طلب حضور عاجل', 'آدم خليفي · الثالثة أ')}
+<div class="nc urg" style="padding:12px 16px"><div class="cluster">${chip('absent', 'حالة صحية طارئة', 'triangle-alert')}<span class="cap">أُرسل <bdi>10:04</bdi> · نبيلة حداد</span></div></div>
+<div class="nc vstack"><h3>الأولياء</h3>
+<div class="spread"><div><b>الأم — زينب خليفي</b><span class="tsmall muted" style="display:block">فتحت الطلب <bdi>10:06</bdi> · لم تردّ</span></div>${chip('late', 'بلا رد', 'clock')}</div>
+<a class="btn wide" data-variant="primary" href="#">${ic('phone')}<span class="btn-label">اتصال</span></a>
+<div class="spread" style="border-top:1px solid var(--mb-line);padding-top:10px"><div><b>الأب — مراد خليفي</b><span class="tsmall muted" style="display:block">بلا تطبيق · رقم غير موثّق</span></div>${chip('unmarked', 'لم يصله')}</div>
+<a class="btn wide" data-variant="secondary" href="#">${ic('phone')}<span class="btn-label">اتصال</span></a></div>
+<div class="nc"><h3>السجل</h3><ul class="tl"><li><time>10:04</time>أرسلت نبيلة حداد الطلب</li><li><time>10:06</time>فتحت الأم الطلب</li><li><time>10:14</time>لا رد: نُبِّه سمير بوشامة</li></ul>
+<a class="btn wide" data-variant="secondary" href="#" style="margin-top:8px">${ic('check')}<span class="btn-label">سُلِّم التلميذ · إغلاق الطلب</span></a></div>
+</div>${tabbar(OFFICE_TABS, 'الرئيسية')}`;
+
+/* ================================================================
+   STEPS (sections)
+   ================================================================ */
+const STEPS = [
+ {id: 'entry', role: 'office', flow: 'both', tag: ['office', 'Web · office'], title: '1 · Where a request starts',
+  intro: 'Three entry points in pages the office already uses. Dashed gold outlines with a «038» pin mark what is new; everything else is the shipped page.',
+  screens: [
+   ['desk', S.student, {h: 620}, 'Student page → guardians tab', 'New first band action «طلب حضور وليّ الأمر», plus «اطلب الحضور» beside the existing 002 «اتصال» on each guardian. The guardian flags (receives attendance, app on, number verified) drive who gets it. A running request shows as a banner.'],
+   ['desk', S.today, {h: 720}, 'Today («حصص اليوم»)', 'Running requests get an urgent strip above the sessions and a rail badge. Every row stays one line (founder rule): the cancelled session shows «ملغاة» and one link, «ردود الأولياء 13/18», which opens the tracking page with the reason and full progress. A pupil row in the register would offer the same action from its menu (not drawn).'],
+   ['desk', S.cancel, {h: 780}, 'Teacher absent → cancel session (004)', 'The existing cancel confirmation gains one ticked-by-default option: ask the whole group\'s guardians to come. One click sends the group request; pupils with a later session are left out.'],
+  ]},
+ {id: 'compose', role: 'office', flow: 'both', tag: ['office', 'Web · office'], title: '2 · Compose: urgent vs non-urgent',
+  intro: 'One form, a segmented switch at the top. Urgent = preset reason, no date, escalation timer. Non-urgent = free text, proposed slots, reply-by date. A preview shows what reaches the guardian, including the lock-screen text.',
+  screens: [
+   ['desk', S.composeUrgent, {h: 1060, s: .58}, 'Urgent · one student · medical', 'Three preset reasons only. The medical reason carries no health detail anywhere; the lock screen stays generic. By default only guardians who receive attendance are ticked; here the office added the father, who has no app, so he lands on the call list. The 10-minute escalation names the 005 urgent follow-up owner.', 'urgent'],
+   ['desk', S.composeCalm, {h: 1150, s: .58}, 'Non-urgent · meeting', 'Subject and message are free text. The office proposes slots (or lets the guardian propose). Delivered as a normal notice under the guardian\'s 037 preferences, no urgent channel.', 'calm'],
+  ]},
+ {id: 'track', role: 'office', flow: 'urgent', tag: ['office', 'Web · office'], title: '3 · Tracking and escalation',
+  intro: 'The group request\'s live board: unanswered and «call me» float to the top with a primary «اتصال» that opens the existing 002/004 call sheet and logs the outcome. «سُلِّم» records the hand-over and closes that pupil.',
+  screens: [
+   ['desk', S.track, {h: 960}, 'Group request · «الأولى أ»', 'Counts by answer, a warning when the escalation timer fires, one row per pupil sorted by what needs action. Every answer, call and hand-over goes to the request\'s history (actor + time, never edited).'],
+  ]},
+ {id: 'g-urgent', role: 'guardian', flow: 'urgent', tag: ['guardian', 'Android + iPhone · guardian'], title: '4 · Guardian: urgent request',
+  intro: 'Same screens on both platforms (017 parity); only the OS chrome differs. The push says nothing about the reason; the reason is shown only after the app opens.',
+  phones: [
+   ['lock', P.lock, 'Lock screen push', 'iPhone: time-sensitive interruption level, quick replies on long-press. Android: own high-importance channel «طلبات الحضور العاجلة» with action buttons. Text is generic: school name + «طلب عاجل».'],
+   ['app', P.detail, 'Request detail', 'Reason, where the child waits, and three answers: «أنا قادمة» with an ETA, «سيأتي شخص آخر», «اتصلوا بي». Calling the school stays one tap away. Opens straight from the push or the Home card, never through «الرسائل».', 'raised'],
+   ['app', P.someoneElse, '«Someone else will come»', 'Name, relationship and ETA of the person coming. The office checks ID at hand-over (no authorised pick-up list exists today).', 'raised'],
+   ['app', P.home, 'Home after answering', 'The answered request stays pinned above the child\'s day until the office records the hand-over. The non-urgent request sits below it.', 'main'],
+  ]},
+ {id: 'g-calm', role: 'guardian', flow: 'both', tag: ['guardian', 'Android + iPhone · guardian'], title: '5 · Guardian: where a request lives',
+  intro: 'Decided by the founder in round 3 (option A). «الرسائل» stays for announcements and group chats (033 FR-015); a request never shows there. The push opens the request detail directly, an open request is a card on Home (urgent until the office records the hand-over, non-urgent until answered), and the child\'s page lists every request, current and past. The office still sends it through the 005 notice delivery.',
+  options: [
+   {title: 'Home card while open, «طلبات المدرسة» on the child\'s page', pick: true, label: 'Decided · round 3',
+    text: 'No new tab and no new page: Home already shows what needs attention today, and the child\'s page is reached from «ملفات الأبناء». The urgent card is drawn in section 4 (Home after answering).',
+    screens: [[P.aHome, 'Home · non-urgent waiting', 'After the hand-over the urgent card is gone; today\'s day card shows the cancelled session and who collected Ilyes. The non-urgent card has one button.', 'main', '10:40'],
+              [P.aChild, 'Child page · «طلبات المدرسة»', 'Current, then past requests for this child, each opening the read-only detail with its history.', 'main', '10:40']]},
+  ],
+  phones: [
+   ['app', P.calm, 'Non-urgent request detail', 'Opened from its push, its Home card or the child\'s request list. Slot choice instead of «أؤكّد الاطّلاع»; «اقتراح موعد آخر» and «ردّ خاص» remain.', 'raised'],
+  ]},
+ {id: 'o-phone', role: 'office', flow: 'urgent', tag: ['office', 'Android + iPhone · office (033)'], title: '6 · Office on the phone',
+  intro: 'The urgent follow-up owner is often away from the desk. The mobile office home surfaces the escalation, and the request page calls straight from the phone.',
+  phones: [
+   ['app', P.officeHome, 'Office home (033)', 'Escalated request first, with a direct «اتصال بالأم». The group request shows as one progress card.', 'raised', '10:15'],
+   ['app', P.officeTrack, 'Request tracking', 'Per guardian: opened / answered / no app, a call button per guardian (002 call sheet), the history, and «سُلِّم التلميذ» to close.', 'raised', '10:15'],
+  ]},
+];
+
+const q = h => h.replace(/«([^»]*)»/g, '“<bdi dir="rtl">$1</bdi>”');
+document.querySelector('.x-legend').innerHTML = q(document.querySelector('.x-legend').innerHTML);
+document.querySelector('.x-top h1 small').innerHTML = q(document.querySelector('.x-top h1 small').innerHTML);
+const root = $('#steps');
+for (const st of STEPS) {
+  const sec = document.createElement('section');
+  sec.className = 'x-step'; sec.dataset.role = st.role; sec.dataset.flow = st.flow; sec.id = st.id;
+  sec.innerHTML = `<header><h2>${st.title}</h2><span class="x-tag x-${st.tag[0]}">${st.tag[1]}</span>${st.flow !== 'both' ? `<span class="x-tag x-${st.flow}">${st.flow === 'urgent' ? 'Urgent' : 'Non-urgent'}</span>` : ''}</header><p>${q(st.intro)}</p>`;
+  const row = document.createElement('div'); row.className = 'x-row'; sec.append(row);
+  for (const [k, html, o, t, cap, flow] of st.screens || []) {
+    const fig = document.createElement('figure'); if (flow) fig.dataset.flow = flow;
+    const d = frame(k, html, {...o, title: t}); fig.style.setProperty('--w', d.style.getPropertyValue('--w'));
+    const fc = document.createElement('figcaption'); fc.innerHTML = q(`<b>${t}</b>${cap}`);
+    fig.append(d, fc); row.append(fig);
+  }
+  const phoneFig = (k, html, t, cap, tone, time, w = '540px') => {
+    const fig = document.createElement('figure');
+    const pair = document.createElement('div'); pair.className = 'x-pair';
+    for (const os of ['android', 'ios']) {
+      const w = document.createElement('div');
+      const lbl = document.createElement('span'); lbl.className = 'x-os'; lbl.textContent = os === 'ios' ? 'iPhone' : 'Android';
+      w.append(lbl, frame(os, html, {lock: k === 'lock', tone: tone || 'raised', time, title: `${t} · ${os}`, s: .62}));
+      pair.append(w);
+    }
+    fig.style.setProperty('--w', w);
+    const fc = document.createElement('figcaption'); fc.innerHTML = q(`<b>${t}</b>${cap}`);
+    fig.append(pair, fc);
+    return fig;
+  };
+  for (const [k, html, t, cap, tone, time] of st.phones || []) row.append(phoneFig(k, html, t, cap, tone, time));
+  for (const o of st.options || []) {
+    const box = document.createElement('div'); box.className = 'x-opt' + (o.pick ? ' x-pick' : '');
+    box.innerHTML = q(`<header><h3>${o.title}</h3>${o.pick ? `<span class="x-tag x-office">${o.label || 'Recommended'}</span>` : ''}</header><p>${o.text}</p>`);
+    const line = document.createElement('div'); line.className = 'x-row';
+    for (const [html, t, cap, tone, time] of o.screens) line.append(phoneFig('app', html, t, cap, tone, time));
+    box.append(line); sec.insertBefore(box, row);
+  }
+  root.append(sec);
+}
+
+/* role / flow switchers */
+let role = 'all', flow = 'all';
+function apply() {
+  document.querySelectorAll('section.x-step').forEach(s => {
+    const okRole = role === 'all' || s.dataset.role === role;
+    const okFlow = flow === 'all' || s.dataset.flow === 'both' || s.dataset.flow === flow;
+    s.classList.toggle('x-hide', !(okRole && okFlow));
+    s.querySelectorAll('figure[data-flow]').forEach(f => f.classList.toggle('x-hide', flow !== 'all' && f.dataset.flow !== flow));
+  });
+}
+if (SOLO !== null) { const figs=[...document.querySelectorAll('figure')]; figs.forEach((f,i)=>f.classList.toggle('x-hide', i!=SOLO)); document.querySelectorAll('section.x-step').forEach(s=>s.classList.toggle('x-hide', !s.querySelector('figure:not(.x-hide)'))); }
+document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { role = b.dataset.role; document.querySelectorAll('[data-role]').forEach(x => x.setAttribute('aria-pressed', x === b)); apply(); });
+document.querySelectorAll('[data-flow]').forEach(b => b.onclick = () => { flow = b.dataset.flow; document.querySelectorAll('[data-flow]').forEach(x => x.setAttribute('aria-pressed', x === b)); apply(); });
+</script>
+</body>
+</html>

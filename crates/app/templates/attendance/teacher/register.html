@@ -5,7 +5,8 @@
 {% import "components/content.html" as content %}
 {% import "components/attendance.html" as att %}
 {% import "components/register_correction.html" as correct %}
-{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/register.js" defer></script>{% endblock %}
+{% import "extra_sessions/_block.html" as xb %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/register.js" defer></script><link rel="stylesheet" href="/css/behaviour.css"><script src="/js/behaviour-register.js" defer></script>{% endblock %}
 {% block page %}
 <div data-mb-register
      data-session-id="{{ session_id }}"
@@ -55,6 +56,8 @@
   </div>
 
   {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+  {# 040 (FR-003): notes queued offline and refusals at replay; static/js/behaviour-register.js fills it. #}
+  <p class="banner" data-kind="warning" role="status" data-bn-queue data-session="{{ session_id }}" data-queued="{{ tr.t("behaviour-compose-queued") }}" data-refused="" hidden></p>
   {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
   <p class="banner" data-kind="warning" data-register-legacy data-testid="register-legacy-help" role="status" hidden>{{ tr.t("register-legacy-help") }}</p>
   {% if !undo_ids.is_empty() %}
@@ -91,7 +94,7 @@
         <button class="btn" data-variant="secondary" type="button" data-undo-remaining hidden>{{ tr.t("register-undo") }}</button>
       </div>
       <div class="card reg-list">
-        {% for p in roster %}{% if p.mark.is_empty() %}{{ att::register_row(p.student_id, p.name, p.mark, words) }}{% endif %}{% endfor %}
+        {% for p in roster %}{% if p.mark.is_empty() %}{{ att::register_row(p.student_id, p.name, p.mark, words, "", p.note_href, p.note_label, p.note_sent) }}{% endif %}{% endfor %}
       </div>
       {% endif %}
       {% if progress.marked_count > 0 %}
@@ -100,7 +103,7 @@
         <span class="reg-hint">{{ marked_hint }}</span>
       </div>
       <div class="card reg-list">
-        {% for p in roster %}{% if !p.mark.is_empty() %}{{ att::register_row(p.student_id, p.name, p.mark, words) }}{% endif %}{% endfor %}
+        {% for p in roster %}{% if !p.mark.is_empty() %}{{ att::register_row(p.student_id, p.name, p.mark, words, "", p.note_href, p.note_label, p.note_sent) }}{% endif %}{% endfor %}
       </div>
       {% endif %}
     </div>
@@ -139,5 +142,6 @@
     {% endfor %}
   {% endif %}
   {% endif %}
+  {% if let Some(b) = extra %}{% call xb::block(b) %}{% endcall %}{% endif %}
 </div>
 {% endblock %}

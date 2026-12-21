@@ -6,6 +6,10 @@
 
 **Status**: Draft
 
+**Amended**: 2026-12-20. Extra one-off sessions added by teachers (FR-014, FR-021), with an optional
+reason for extra sessions, as specified in 039 (`specs/039-exceptional-session/spec.md`). Input:
+`design/mockups/039-exceptional-session/` and 039's clarification session of 2026-12-20.
+
 **Input**: Converted from `docs/Manbitna-Product-Spec.md` sections "Staff and groups ·
 المعلّمون والمجموعات" and "Weekly timetable · الجدول الدراسي", plus the Arabic director brief
 ("البيانات التي يقوم عليها الجدول"). Founder request: "the list of teachers; the groups, their
@@ -265,6 +269,9 @@ correct sessions for today and this week, including a one-off room change.
   session, add an extra one-off session, add a holiday, and apply a temporary timetable for a date range: a separate timetable
   (for example for Ramadan or exams) that replaces the regular one for that period, is drafted and
   published like the regular one, and after which the regular timetable resumes unchanged.
+  *(Amended 2026-12-20, 039 FR-015.)* An extra one-off session added by a teacher, or applied at once by
+  the office, goes live without a draft; the office keeps the option to save one as a draft. For an extra
+  session the reason is optional when adding, editing or cancelling (039 FR-004, FR-026).
 - **FR-015**: Cancelled sessions MUST be excluded from expected attendance.
 - **FR-016**: Edits MUST preserve previously taught sessions and submitted registers unchanged.
 - **FR-017**: All times MUST be entered and displayed in the school's timezone.
@@ -281,6 +288,10 @@ correct sessions for today and this week, including a one-off room change.
 - **FR-021**: Access MUST follow relationships and be re-checked on every read (constitution III):
   - the director and administrator manage the calendar, staff, groups, memberships and timetables, and
     alone see drafts of timetables, one-off changes and holidays;
+  - *(amended 2026-12-20, 039 FR-001, FR-025, FR-036)* a teacher may add an extra one-off session for a
+    group she is assigned to on the session's date, with herself as its teacher, and edit or cancel an
+    extra session she added while she is still its teacher and assigned to the group, until its start time
+    and as long as its register holds no mark; she is told a room is taken without learning who holds it;
   - a teacher sees the roster (names only) of a group only while assigned to it, their own sessions, and
     their own staff record, never a colleague's record or phone number;
   - a student or guardian sees only published sessions of the student's own groups (guardians through an

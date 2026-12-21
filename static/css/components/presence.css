@@ -1,0 +1,7 @@
+/* 038 guardian presence request: an open urgent request on the guardian's Home and child page stands out
+   (FR-018; mockup "طلب عاجل"): the danger tint and a warning chip, only for «عاجل» (FR-038). */
+.home-card[data-urgent="true"][data-open="true"] {
+  --c: var(--mb-absent);
+  background-color: color-mix(in srgb, var(--c) 8%, var(--mb-surface));
+  border-inline-start: 4px solid var(--c);
+}

@@ -37,6 +37,8 @@ pub mod actions {
 pub enum CancelReason {
     Office,
     TeacherAbsence,
+    /// 039: a teacher cancels an extra session she added (FR-026).
+    Teacher,
 }
 
 impl CancelReason {
@@ -44,6 +46,7 @@ impl CancelReason {
         match self {
             CancelReason::Office => "office",
             CancelReason::TeacherAbsence => "teacher_absence",
+            CancelReason::Teacher => "teacher",
         }
     }
 }

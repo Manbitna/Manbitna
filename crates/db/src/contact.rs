@@ -277,6 +277,8 @@ pub struct StartAttemptInput<'a> {
     pub guardian_id: Uuid,
     pub attendance_mark_id: Option<Uuid>,
     pub purpose: &'a str,
+    /// 038 FR-024: the presence request a `presence_request` call is about.
+    pub presence_request_id: Option<Uuid>,
     pub outcome: Option<&'a str>,
     pub note: Option<&'a str>,
     pub on: NaiveDate,
@@ -292,7 +294,7 @@ pub struct StartedAttempt {
 }
 
 fn valid_purpose(p: &str) -> bool {
-    matches!(p, "absence_follow_up" | "other")
+    matches!(p, "absence_follow_up" | "other" | "presence_request")
 }
 
 fn valid_outcome(o: &str) -> bool {
@@ -305,8 +307,22 @@ pub async fn start_attempt(
     req: &Request<'_>,
     inp: &StartAttemptInput<'_>,
 ) -> std::result::Result<StartedAttempt, Refusal> {
-    if !valid_purpose(inp.purpose) {
+    if !valid_purpose(inp.purpose) || (inp.purpose == "presence_request") != inp.presence_request_id.is_some() {
         return Err(Refusal::ValidationFailed);
+    }
+    // 038 FR-024: the request must be this pupil's and visible to a request handler.
+    if let Some(request) = inp.presence_request_id {
+        let found = req
+            .tx
+            .query_typed(
+                "SELECT FROM presence_requests WHERE school_id = (SELECT app.current_school_id()) AND id = $1 \
+                   AND student_id = $2",
+                &[(&request, Type::UUID), (&inp.student_id, Type::UUID)],
+            )
+            .await?;
+        if found.is_empty() || !domain::presence::is_request_handler(req.actor.role) {
+            return Err(Refusal::ValidationFailed);
+        }
     }
     if let Some(o) = inp.outcome
         && !valid_outcome(o)
@@ -380,9 +396,9 @@ pub async fn start_attempt(
         .execute_typed(
             "INSERT INTO family_contact_attempts \
                 (id, school_id, student_id, guardian_id, contact_number_id, purpose, attendance_mark_id, \
-                 started_by, started_at, outcome, outcome_by, outcome_at, note) \
+                 started_by, started_at, outcome, outcome_by, outcome_at, note, presence_request_id) \
              VALUES ($1, (SELECT app.current_school_id()), $2, $3, $4, $5::text::contact_purpose, $6, \
-                     $7, $8, $9::text::contact_outcome, $10, $11, $12) \
+                     $7, $8, $9::text::contact_outcome, $10, $11, $12, $13) \
              ON CONFLICT (id) DO NOTHING",
             &[
                 (&inp.client_id, Type::UUID),
@@ -397,9 +413,23 @@ pub async fn start_attempt(
                 (&outcome_by, Type::UUID),
                 (&outcome_at, Type::TIMESTAMPTZ),
                 (&clean_note, Type::TEXT),
+                (&inp.presence_request_id, Type::UUID),
             ],
         )
         .await?;
+    if inserted == 1
+        && let Some(request) = inp.presence_request_id
+    {
+        // 038 FR-032: the call is in the request's history (its outcome is on the attempt).
+        req.tx
+            .execute_typed(
+                "INSERT INTO presence_request_events (id, school_id, request_id, kind, actor_id, data) \
+                 VALUES (app.uuid_v7(), (SELECT app.current_school_id()), $1, 'called', $2, \
+                         jsonb_build_object('attempt', $3::uuid, 'guardian', $4::uuid))",
+                &[(&request, Type::UUID), (&req.actor.membership_id, Type::UUID), (&inp.client_id, Type::UUID), (&inp.guardian_id, Type::UUID)],
+            )
+            .await?;
+    }
     if inserted == 0 {
         // A concurrent request logged the same call first: it is that attempt. An id that no
         // attempt of this school answers to is somebody else's, and is refused.

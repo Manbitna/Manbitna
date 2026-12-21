@@ -1,6 +1,9 @@
-//! Notification category policy (037 FR-001 and FR-002).
+//! Notification category policy (037 FR-001 and FR-002), and the 2026-12-20 inventory rows for
+//! 038, 039 and 040 (FR-015 to FR-022).
 //!
 //! This policy controls in-product preferences, never operating-system permissions.
+
+use crate::Role;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Category {
@@ -13,10 +16,13 @@ pub enum Category {
     Conversations,
     Suggestions,
     StudentProgress,
+    UrgentPresenceRequests,
+    TeacherNotes,
+    ExtraSessions,
 }
 
 impl Category {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 12] = [
         Self::EssentialNotices,
         Self::CoverAction,
         Self::SchoolNotices,
@@ -26,6 +32,9 @@ impl Category {
         Self::Conversations,
         Self::Suggestions,
         Self::StudentProgress,
+        Self::UrgentPresenceRequests,
+        Self::TeacherNotes,
+        Self::ExtraSessions,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -39,6 +48,9 @@ impl Category {
             Self::Conversations => "conversations",
             Self::Suggestions => "suggestions",
             Self::StudentProgress => "student_progress",
+            Self::UrgentPresenceRequests => "urgent_presence_requests",
+            Self::TeacherNotes => "teacher_notes",
+            Self::ExtraSessions => "extra_sessions",
         }
     }
 
@@ -49,7 +61,10 @@ impl Category {
     }
 
     pub const fn mandatory(self) -> bool {
-        matches!(self, Self::EssentialNotices | Self::CoverAction)
+        matches!(
+            self,
+            Self::EssentialNotices | Self::CoverAction | Self::UrgentPresenceRequests
+        )
     }
 
     /// Fluent key; text is supplied by the shared translation catalogue.
@@ -64,7 +79,39 @@ impl Category {
             Self::Conversations => "notification-category-conversations",
             Self::Suggestions => "notification-category-suggestions",
             Self::StudentProgress => "notification-category-student-progress",
+            Self::UrgentPresenceRequests => "notification-category-urgent-presence-requests",
+            Self::TeacherNotes => "notification-category-teacher-notes",
+            Self::ExtraSessions => "notification-category-extra-sessions",
         }
+    }
+
+    /// Roles the category's events can reach (FR-015, FR-019, FR-022). The older categories keep
+    /// their existing listing for every role.
+    pub const fn reaches(self, role: Role) -> bool {
+        match self {
+            // Guardians get the request; the director and administrators get its escalation.
+            Self::UrgentPresenceRequests => {
+                matches!(role, Role::Guardian | Role::Director | Role::Administrator)
+            }
+            Self::TeacherNotes => matches!(role, Role::Guardian | Role::Director | Role::Teacher),
+            Self::ExtraSessions => {
+                matches!(role, Role::Director | Role::Administrator | Role::Teacher)
+            }
+            _ => true,
+        }
+    }
+
+    /// A category appears in settings once something delivers it (FR-002). The 2026-12-20
+    /// categories get their producers with 038, 039 and 040, which flip their line here.
+    pub const fn has_producer(self) -> bool {
+        !matches!(
+            self,
+            Self::UrgentPresenceRequests | Self::TeacherNotes | Self::ExtraSessions
+        )
+    }
+
+    pub const fn in_settings(self, role: Role) -> bool {
+        self.has_producer() && self.reaches(role)
     }
 
     /// A missing preference is enabled. Mandatory categories cannot be switched off.
@@ -80,6 +127,160 @@ pub const fn notice_category(important: bool, acknowledgement_requested: bool) -
     } else {
         Category::SchoolNotices
     }
+}
+
+/// Who an inventory row reaches (037 inventory, amended 2026-12-20). The producer resolves the
+/// people; the actor is never pushed (FR-004).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Recipients {
+    /// Guardians in the item's saved audience who are still linked to its pupil.
+    SavedGuardiansStillLinked,
+    /// The urgent follow-up owner, then the backup (005 FR-021).
+    UrgentFollowUpOwner,
+    /// The direction members 040 addresses, still in role.
+    DirectionInRole,
+    /// The note's author while she still teaches or covers the pupil.
+    AuthorWhileReaching,
+    /// Guardians in the reply thread, still linked to the pupil.
+    ThreadGuardiansStillLinked,
+    /// Guardians linked to a pupil in the group on the session's date.
+    GroupGuardiansOnDate,
+    /// Guardians who got the first notice and are still eligible.
+    FirstNoticeGuardiansStillEligible,
+    /// Guardians who got the first notice and are still linked.
+    FirstNoticeGuardiansStillLinked,
+    /// The current director and administrators.
+    DirectorAndAdministrators,
+    /// The session's teacher while currently assigned.
+    SessionTeacher,
+}
+
+/// Every 2026-12-20 inventory row, for the 038, 039 and 040 producers to name when they create an
+/// alert. The code is stored with the alert; the category and wording come from here.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Event {
+    UrgentRequestSent,
+    UrgentRequestReminded,
+    UrgentRequestEscalated,
+    UrgentRequestCancelled,
+    RequestSent,
+    RequestReminded,
+    NoteToGuardians,
+    NoteToDirection,
+    NoteAnsweredToAuthor,
+    AuthorAnswerToFamily,
+    ExtraSessionLive,
+    ExtraSessionChanged,
+    ExtraSessionCancelled,
+    ExtraSessionByTeacher,
+    ExtraSessionForTeacher,
+}
+
+impl Event {
+    pub const ALL: [Self; 15] = [
+        Self::UrgentRequestSent,
+        Self::UrgentRequestReminded,
+        Self::UrgentRequestEscalated,
+        Self::UrgentRequestCancelled,
+        Self::RequestSent,
+        Self::RequestReminded,
+        Self::NoteToGuardians,
+        Self::NoteToDirection,
+        Self::NoteAnsweredToAuthor,
+        Self::AuthorAnswerToFamily,
+        Self::ExtraSessionLive,
+        Self::ExtraSessionChanged,
+        Self::ExtraSessionCancelled,
+        Self::ExtraSessionByTeacher,
+        Self::ExtraSessionForTeacher,
+    ];
+
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::UrgentRequestSent => "urgent_request_sent",
+            Self::UrgentRequestReminded => "urgent_request_reminded",
+            Self::UrgentRequestEscalated => "urgent_request_escalated",
+            Self::UrgentRequestCancelled => "urgent_request_cancelled",
+            Self::RequestSent => "request_sent",
+            Self::RequestReminded => "request_reminded",
+            Self::NoteToGuardians => "note_to_guardians",
+            Self::NoteToDirection => "note_to_direction",
+            Self::NoteAnsweredToAuthor => "note_answered_to_author",
+            Self::AuthorAnswerToFamily => "author_answer_to_family",
+            Self::ExtraSessionLive => "extra_session_live",
+            Self::ExtraSessionChanged => "extra_session_changed",
+            Self::ExtraSessionCancelled => "extra_session_cancelled",
+            Self::ExtraSessionByTeacher => "extra_session_by_teacher",
+            Self::ExtraSessionForTeacher => "extra_session_for_teacher",
+        }
+    }
+
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|event| event.code() == code)
+    }
+
+    pub const fn category(self) -> Category {
+        match self {
+            Self::UrgentRequestSent
+            | Self::UrgentRequestReminded
+            | Self::UrgentRequestEscalated
+            | Self::UrgentRequestCancelled => Category::UrgentPresenceRequests,
+            Self::RequestSent
+            | Self::RequestReminded
+            | Self::ExtraSessionLive
+            | Self::ExtraSessionChanged
+            | Self::ExtraSessionCancelled => Category::SchoolNotices,
+            Self::NoteToGuardians
+            | Self::NoteToDirection
+            | Self::NoteAnsweredToAuthor
+            | Self::AuthorAnswerToFamily => Category::TeacherNotes,
+            Self::ExtraSessionByTeacher | Self::ExtraSessionForTeacher => Category::ExtraSessions,
+        }
+    }
+
+    pub const fn recipients(self) -> Recipients {
+        match self {
+            Self::UrgentRequestSent
+            | Self::UrgentRequestReminded
+            | Self::UrgentRequestCancelled
+            | Self::RequestSent
+            | Self::RequestReminded
+            | Self::NoteToGuardians => Recipients::SavedGuardiansStillLinked,
+            Self::UrgentRequestEscalated => Recipients::UrgentFollowUpOwner,
+            Self::NoteToDirection => Recipients::DirectionInRole,
+            Self::NoteAnsweredToAuthor => Recipients::AuthorWhileReaching,
+            Self::AuthorAnswerToFamily => Recipients::ThreadGuardiansStillLinked,
+            Self::ExtraSessionLive => Recipients::GroupGuardiansOnDate,
+            Self::ExtraSessionChanged => Recipients::FirstNoticeGuardiansStillEligible,
+            Self::ExtraSessionCancelled => Recipients::FirstNoticeGuardiansStillLinked,
+            Self::ExtraSessionByTeacher => Recipients::DirectorAndAdministrators,
+            Self::ExtraSessionForTeacher => Recipients::SessionTeacher,
+        }
+    }
+
+    /// Fluent key of the lock-screen line (FR-017 to FR-020, FR-022).
+    pub const fn prompt_key(self) -> &'static str {
+        match self {
+            Self::UrgentRequestSent | Self::UrgentRequestReminded => "push-urgent-request",
+            Self::UrgentRequestCancelled => "push-urgent-cancelled",
+            Self::UrgentRequestEscalated => "push-urgent-escalation",
+            // 039's family notices are in الرسائل, so they keep the inbox line (FR-020).
+            Self::ExtraSessionLive | Self::ExtraSessionChanged | Self::ExtraSessionCancelled => {
+                NOTICE_PROMPT
+            }
+            _ => "push-neutral",
+        }
+    }
+}
+
+/// The lock-screen line of a notice in الرسائل.
+pub const NOTICE_PROMPT: &str = "inbox-alert-prompt";
+
+/// The prompt of an alert: its event's line, else the inbox line.
+pub fn prompt_key(event: Option<&str>) -> &'static str {
+    event
+        .and_then(Event::parse)
+        .map_or(NOTICE_PROMPT, Event::prompt_key)
 }
 
 #[cfg(test)]
@@ -106,5 +307,85 @@ mod tests {
                 Category::SchoolNotices
             );
         }
+    }
+
+    #[test]
+    fn new_categories_mandatory_and_default_on() {
+        assert!(Category::UrgentPresenceRequests.mandatory());
+        assert!(Category::UrgentPresenceRequests.enabled(Some(false)));
+        for optional in [Category::TeacherNotes, Category::ExtraSessions] {
+            assert!(!optional.mandatory());
+            assert!(optional.enabled(None));
+            assert!(!optional.enabled(Some(false)));
+        }
+        assert_eq!(
+            Category::parse("urgent_presence_requests"),
+            Some(Category::UrgentPresenceRequests)
+        );
+    }
+
+    #[test]
+    fn settings_list_new_categories_only_for_the_roles_they_reach() {
+        use Role::*;
+        let reach = |c: Category| -> Vec<Role> {
+            Role::ALL.into_iter().filter(|r| c.reaches(*r)).collect()
+        };
+        assert_eq!(
+            reach(Category::UrgentPresenceRequests),
+            vec![Director, Administrator, Guardian]
+        );
+        assert_eq!(reach(Category::TeacherNotes), vec![Director, Teacher, Guardian]);
+        assert_eq!(
+            reach(Category::ExtraSessions),
+            vec![Director, Administrator, Teacher]
+        );
+        assert!(!Category::ExtraSessions.reaches(Guardian));
+        // No producer yet: nobody sees them, while the older categories keep their listing.
+        for role in Role::ALL {
+            for c in [
+                Category::UrgentPresenceRequests,
+                Category::TeacherNotes,
+                Category::ExtraSessions,
+            ] {
+                assert!(!c.in_settings(role));
+            }
+            assert!(Category::SchoolNotices.in_settings(role));
+        }
+    }
+
+    #[test]
+    fn every_inventory_row_has_a_category_recipients_and_wording() {
+        for event in Event::ALL {
+            assert_eq!(Event::parse(event.code()), Some(event));
+            assert!(Category::ALL.contains(&event.category()));
+            let _ = event.recipients();
+        }
+        assert_eq!(Event::parse("unknown"), None);
+        use Event::*;
+        for (event, category, prompt) in [
+            (UrgentRequestSent, Category::UrgentPresenceRequests, "push-urgent-request"),
+            (UrgentRequestReminded, Category::UrgentPresenceRequests, "push-urgent-request"),
+            (UrgentRequestEscalated, Category::UrgentPresenceRequests, "push-urgent-escalation"),
+            (UrgentRequestCancelled, Category::UrgentPresenceRequests, "push-urgent-cancelled"),
+            (RequestSent, Category::SchoolNotices, "push-neutral"),
+            (RequestReminded, Category::SchoolNotices, "push-neutral"),
+            (NoteToGuardians, Category::TeacherNotes, "push-neutral"),
+            (NoteToDirection, Category::TeacherNotes, "push-neutral"),
+            (NoteAnsweredToAuthor, Category::TeacherNotes, "push-neutral"),
+            (AuthorAnswerToFamily, Category::TeacherNotes, "push-neutral"),
+            (ExtraSessionLive, Category::SchoolNotices, NOTICE_PROMPT),
+            (ExtraSessionChanged, Category::SchoolNotices, NOTICE_PROMPT),
+            (ExtraSessionCancelled, Category::SchoolNotices, NOTICE_PROMPT),
+            (ExtraSessionByTeacher, Category::ExtraSessions, "push-neutral"),
+            (ExtraSessionForTeacher, Category::ExtraSessions, "push-neutral"),
+        ] {
+            assert_eq!(event.category(), category, "{event:?}");
+            assert_eq!(event.prompt_key(), prompt, "{event:?}");
+        }
+        assert_eq!(UrgentRequestEscalated.recipients(), Recipients::UrgentFollowUpOwner);
+        assert_eq!(NoteToDirection.recipients(), Recipients::DirectionInRole);
+        assert_eq!(ExtraSessionForTeacher.recipients(), Recipients::SessionTeacher);
+        assert_eq!(prompt_key(None), NOTICE_PROMPT);
+        assert_eq!(prompt_key(Some("note_to_guardians")), "push-neutral");
     }
 }

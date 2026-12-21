@@ -115,6 +115,7 @@ async fn read_and_render(auth: Auth, db: Db, query: HashMap<String, String>, rol
         switch,
         switch_label: tr.t("guardians-section-children"),
         notice: String::new(),
+        banner: String::new(),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -138,6 +139,7 @@ fn holiday_marker(date: chrono::NaiveDate, kind: &str, label: &str) -> db::timet
         teacher_id: None,
         teacher_name: None,
         extra: false,
+        extra_info: None,
         has_slot: false,
         usual_start: None,
         usual_end: None,
@@ -201,6 +203,7 @@ pub async fn guardian_first(auth: Auth, db: Db, query: HashMap<String, String>) 
         switch: Vec::new(),
         switch_label: String::new(),
         notice: tr.t("schedule-family-no-child"),
+        banner: String::new(),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
