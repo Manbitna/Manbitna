@@ -26,11 +26,11 @@
 
 ## R4 · Browser activation and lifecycle
 
-**Decision** — Extend the existing 005 web preferences, `inbox-push.js`, root service worker and Web Push adapter. Add an Account entry for every eligible web role and a center Settings entry for the direction. Preserve the existing preferences route as an alias. Gate the enable UI on a configured environment and capabilities. A status check may refresh an active, previously opted-in registration with permission; only a user action starts a new subscription or asks permission.
+**Decision** — Extend the existing 005 web preferences, `inbox-push.js`, root service worker and Web Push adapter. Add an Account entry for every eligible web role and a center Settings entry for the direction. Preserve the existing preferences route as an alias. Gate the enable UI on a configured environment and capabilities. After the founder's amendment, offer setup on the first eligible signed-in shell activation, including page restore or visibility return in an existing session. Keep offer state separate from permission and registration, scoped per membership and browser versus standalone mode. A status check may refresh an active, previously opted-in registration with permission; only a user action starts a new subscription or asks permission.
 
 **Rationale** — Browsers can receive push when the site is closed. Home Screen web apps on iOS/iPadOS require a direct user gesture for the permission request. The current JS recognizes legacy `/s/` registrations; migrate them only through an authorized, explicit path or reuse them without creating a duplicate root subscription. Compare the configured service worker registration and current browser subscription with the current membership/session's Web Push record. Existing server records expire after 30 days and existing delivery predicates recheck live sessions. Reconcile browser state on preferences entry and return to it. Do not unsubscribe a shared browser subscription when removing one role's server registration. [Push API](https://developer.mozilla.org/en-US/docs/Web/API/Push_API) · [WebKit Home Screen push](https://webkit.org/blog/13878/)
 
-**Alternatives considered** — New provider or client SDK; prompt on first page visit; server-only device status; user-agent-only support detection. Reuse the adapter and enable via feature detection, with iOS guidance from platform and standalone context.
+**Alternatives considered** — New provider or client SDK; automatically invoke the browser permission dialog on page load; server-only device status; user-agent-only support detection. Reuse the adapter and enable via feature detection, with iOS guidance from platform and standalone context.
 
 ## R5 · Release and measurements
 

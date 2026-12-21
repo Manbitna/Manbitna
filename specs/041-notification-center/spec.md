@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Draft · mockups approved
+**Status**: Draft · mockups approved · web onboarding amended at the founder's request
 
 **Input**: Send notifications to people using the school web app, especially on mobile, and give the direction a notification center. The founder approved the [Arabic RTL mockups](../../design/mockups/041-notification-center/index.html) and their [navigation and settings notes](../../design/mockups/041-notification-center/NOTES.md) on 2026-12-21.
 
@@ -29,7 +29,7 @@ A director or administrator opens «الإشعارات», sees recent alerts add
 
 ### User Story 2 - Receive school alerts on the mobile web (Priority: P1)
 
-A signed-in web user turns on notifications for a supported browser or the school app installed from the browser. The user can receive an alert after leaving the site and open the authorised destination.
+A web user sees a proactive setup offer on the next signed-in visit, including when returning to an existing session. They can turn on notifications for a supported browser or the school app installed from the browser. The user can receive an alert after leaving the site and open the authorised destination.
 
 **Why this priority** — Families, teachers and staff using the web can receive timely alerts in the same role as their school activity.
 
@@ -38,9 +38,10 @@ A signed-in web user turns on notifications for a supported browser or the schoo
 **Acceptance Scenarios**:
 
 1. Given a supported Android browser, when an eligible user chooses to enable alerts and grants permission, then activation is shown for this browser and eligible pushes can arrive with the site closed.
-2. Given a supported iOS or iPadOS browser tab, when the user opens preferences, then it explains how to add the school to the Home Screen, launch it and enable push there. The system prompt follows an explicit enable action in the installed app.
+2. Given a supported iOS or iPadOS browser tab, when the next signed-in visit shows the setup offer, then it explains how to add the school to the Home Screen and launch it. The installed app offers activation on its first signed-in visit and requests system permission after an explicit enable action.
 3. Given permission is blocked, unavailable or revoked, when the user opens preferences, then they see the current state and the applicable recovery guidance. Authorised content remains available in the center or source feature.
 4. Given a web recipient signs out of a school session or loses their role, when a subsequent event is evaluated, then it cannot send to that registration. Opening a previously delivered alert re-checks current access and reveals no restricted details.
+5. Given an eligible signed-in browser or installed web app has never seen the offer, when the user signs in or reopens the existing session after rollout, including by returning to a previously open tab, then Manbitna shows the setup offer without invoking the system dialog. On «لاحقًا» or dismissal, the user can keep working and enable push later in preferences. Reloading or signing in again in the same context does not repeat the offer.
 
 ---
 
@@ -66,7 +67,7 @@ A user can get to notification preferences in their signed-in school role. They 
 - A group of suggestions opens the authorised suggestion review list. Neither the alert nor its preview exposes the author, text or suggestion count.
 - An empty feed and each empty filter show a localised empty state. A failed load or read update leaves a retry path and never presents an unconfirmed read as saved.
 - Extensions, system settings, network loss and provider failures can delay or prevent push. Presence-request phone follow-up and existing source journeys remain available.
-- Signing in to a shared web browser under a different account must not revive the previous account's delivery. A revoked permission or invalid subscription cannot count as a usable web destination once detected.
+- Signing in to a shared web browser under a different account must not revive the previous account's delivery or inherit their onboarding choice. A revoked permission or invalid subscription cannot count as a usable web destination once detected. If delivery is temporarily unavailable, defer the offer and leave it eligible for the next usable visit.
 
 ## Requirements *(mandatory)*
 
@@ -101,13 +102,14 @@ A user can get to notification preferences in their signed-in school role. They 
 
 **Web delivery**
 
-- **FR-013** — The web app MUST provide an explicit enable action on supported secure school sites, including supported Android browsers. On supported iOS and iPadOS devices, the browser tab MUST explain installing the school on the Home Screen and enabling there. Opening Home, the center or preferences MUST NOT request permission automatically.
+- **FR-013** — On the first eligible signed-in web visit after rollout, Manbitna MUST proactively offer notifications for the active school membership, including for users who open or return to an existing signed-in session. Show a dismissible in-app offer with «تفعيل الإشعارات» and «لاحقًا» when the browser can enable delivery. On supported iOS and iPadOS browser tabs, offer Home Screen installation instructions and «لاحقًا». On the installed web app's first eligible signed-in visit, offer activation there. If permission is already blocked, offer the route to recovery guidance. Give the user a deliberate enable action before invoking any browser permission dialog or creating a new registration, including where browser permission already exists.
 - **FR-014** — Web preferences MUST distinguish delivery enabled, ready to enable, permission blocked, Home Screen installation required and unsupported delivery. Offer the applicable next action, including browser or system guidance for blocked permission. Users MUST be able to stop delivery for the current browser and later opt back in.
 - **FR-015** — Web Push MUST use the 037 event inventory, recipient rules, preferences, grouping, expiry and retry semantics, including best-effort delivery while the site is closed. Use the privacy limits and wording in 005 FR-010 and 037 FR-005 and FR-017–022. Native interruption levels and notification channels follow 037 FR-016. Web delivery uses the presentation available to the browser and operating system.
 - **FR-016** — A web registration MUST be scoped to the authenticated recipient membership, the browser installation and its school origin. Refresh it only with current permission and authority. Deactivate the matching registration after sign-out, explicit opt-out, detected permission withdrawal, invalidation or membership loss. Keep other valid devices and roles isolated. Reject authorisation mismatches at registration and recheck scope, access and relevance at dispatch and opening. Keep endpoint credentials and payload contents out of logs.
 - **FR-017** — The demo MUST include fictional center events and use the isolated demo mailbox for all Web Push delivery. Production registration and external sends MUST be absent from the demo path. Demo recipients and events MUST be isolated between visits and schools.
 - **FR-018** — Use shared localised copy on all clients, Arabic first and RTL by default. Honour school digit and date preferences, support scaled text, and expose unread, required and device-permission states to assistive technology. The reviewed Home entry must fit a long school name on narrow screens without crowding the identity, the switcher or hero actions.
 - **FR-019** — Implementation MUST respect the constitution's performance, tenant isolation, privacy, audit and data-handling constraints. Validate real delivery on fictional staging accounts before claiming web coverage. Record any rollout dependencies without authorising additional retention or use of real student data.
+- **FR-020** — Show the proactive setup offer once per school membership in each browser or installed web app. Switching accounts MUST use the newly active membership's eligibility. Skip already-enabled contexts and browsers with no supported activation or installation path. Treat «لاحقًا», dismissal or deciding at the operating-system prompt as having seen the offer. Preferences MUST remain available for retry. A browser tab's choice MUST NOT suppress the distinct first offer inside the iOS or iPadOS Home Screen app.
 
 ### Key Entities
 
@@ -122,7 +124,7 @@ A user can get to notification preferences in their signed-in school role. They 
 - **SC-001** — At least four of five school users acting as the direction can open the center, find an unread alert and reach its source within 30 seconds on a phone. An Arabic-speaking school user approves the labels and push copy.
 - **SC-002** — Across the test inventory, each relevant center event appears once per eligible membership. Opening or marking read preserves every source action and newest-after-action unread state. The follow-up filter responds to every tested source resolution, reassignment and reopened state.
 - **SC-003** — Isolation tests across two schools and across director, administrator, guardian, unrelated child, separate payer, expired cover and revoked-role cases show zero unauthorised rows, counts, preference changes, destinations or dispatch attempts. Suggestion badge and preview exclusions pass.
-- **SC-004** — A supported physical Android browser and an iPhone Home Screen installation each receive an eligible test push with the site closed and open the correct source after sign-in. Test permission blocked, browser opt-out, sign-out, stale link and school switching. Test the iOS installation guidance before installation.
+- **SC-004** — A supported physical Android browser and an iPhone Home Screen installation each receive an eligible test push with the site closed and open the correct source after sign-in. Test permission blocked, browser opt-out, sign-out, stale link and school switching. Test first-visit offers after sign-in and on a resumed session, no system prompt before an enable action, suppression after «لاحقًا», and the distinct iOS browser and installed-app offers.
 - **SC-005** — In the same membership, category choices apply across web and native devices and a device opt-out affects only the matching registration. Mandatory categories and 005 email fallback rules pass the cross-client checks.
 - **SC-006** — Demo validation shows the test alerts and mailbox records in the correct fictional visit, with zero external sends. Web and both native navigation paths pass Arabic RTL layout and focus-order checks, including a 320 CSS pixel mobile web viewport with a long school name.
 

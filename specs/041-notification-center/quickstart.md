@@ -36,6 +36,12 @@ Run `ios/ManbitnaAPI/sync-contracts.sh`, `ios/scripts/lint.sh` and `ios/scripts/
 4. **Exercise source navigation.** Open cover assignment, request tracking, behaviour note, grouped suggestion review and valid extra-session cancellation using typed or server-resolved links. Check stale or inaccessible source gets the same safe response as unknown. Confirm suggestion and behaviour access independently of the direction's visible center.
 5. **Verify demo isolation.** Toggle push preference, register a fictional demo destination and send one eligible event through each existing carrier. Expect only isolated demo mailbox rows and zero provider calls. Ensure a second visitor has no access to the first visitor's feed, receipts or mailbox.
 
+## Proactive onboarding checks
+
+1. Sign in with an eligible role. Confirm the in-app offer appears and there is no system permission request until Enable. Press Later, reload, navigate between school pages and sign in again on the same origin. Confirm preferences can still enable delivery and onboarding stays dismissed.
+2. Start from an already signed-in session, including reopening or foregrounding a previously loaded signed-in tab running the 041 shell. Confirm an unseen offer appears for that membership. Repeat with an active registration, a blocked browser, an unsupported browser and a temporary sender outage.
+3. Switch accounts or roles on the same browser and repeat on a second school origin. Check that the offer state is scoped to the membership and that no prior registration is revived. On iOS/iPadOS, dismiss the browser-tab offer, install the school to Home Screen, open it and confirm the installed context can offer Enable independently.
+
 ## Staging rollout validation
 
 Use fictional accounts and the existing [environment Web Push setup](../../infra/README.md#school-inbox-delivery). Confirm complete sender settings and queue/cron recovery, root and legacy service-worker registration behavior, correct per-school manifest and HTTPS. Use separate school origins and role memberships. Run actual sends on a supported physical Android browser and an iPhone installed from the browser using Add to Home Screen. Check a current desktop browser as well.
