@@ -64,7 +64,8 @@ test.describe('004 US3: offline register island & service worker', () => {
         expect(unmarkedIds.length).toBeGreaterThan(1);
         const [pupil, missing] = unmarkedIds;
         const mark = page.locator(`input[name="mark_${pupil}"][value="absent"]`);
-        const missingName = await page.locator(`[data-student-id="${missing}"] .att-reg-name`).innerText();
+        // 040 adds a «ملاحظة» link inside .att-reg-name; the pupil's name is its <strong>.
+        const missingName = await page.locator(`[data-student-id="${missing}"] .att-reg-name strong`).innerText();
         const submit = page.getByTestId('btn-submit-register');
         const indicator = page.getByTestId('sync-indicator-top');
         const isSync = (response: { url(): string }) => new URL(response.url()).pathname === `${href}/sync`;
@@ -482,7 +483,7 @@ test.describe('004 US3: offline register island & service worker', () => {
     try {
       await withOneOffRegister(browser, page, url, '00:20', async ({ href, unmarkedIds, officeCookies }) => {
         const pupil = unmarkedIds[0];
-        const pupilName = await page.locator(`[data-student-id="${pupil}"] .att-reg-name`).innerText();
+        const pupilName = await page.locator(`[data-student-id="${pupil}"] .att-reg-name strong`).innerText();
         const studentIds = await page.locator('[data-student-row]').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.studentId!));
         const office = await browser.newContext({ ...info.project.use, baseURL: url, javaScriptEnabled: false });
         await office.addCookies(officeCookies);

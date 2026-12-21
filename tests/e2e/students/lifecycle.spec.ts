@@ -46,7 +46,7 @@ async function enrol(page: Page, name: string, dob: string): Promise<string> {
   return new URL(page.url()).pathname;
 }
 
-test('V16: withdraw in the dialog, the student leaves the directory, and the search before adding offers «إعادة تسجيل»', async ({ page }, info) => {
+test('V16: withdraw in the dialog, the student leaves the directory, and the name match in the enrolment form offers «إعادة تسجيل»', async ({ page }, info) => {
   await page.context().addCookies(desk);
   const stamp = `${info.project.name === 'phone' ? 'هاتف' : 'سطح'}${Date.now() % 100000}`;
   const name = `ريم العودة ${stamp}`;
@@ -76,12 +76,10 @@ test('V16: withdraw in the dialog, the student leaves the directory, and the sea
   await page.goto(`${BASE}?status=archived&q=${encodeURIComponent(name)}`);
   await expect(page.locator('main .row', { hasText: name })).toHaveCount(1);
 
-  // Search before adding finds her and offers the return.
+  // 002 FR-021: typing the name in the enrolment form finds her and offers the return.
   await page.goto(`${BASE}/new`);
-  await page.fill('#q', name);
-  await page.getByRole('button', { name: 'بحث' }).click();
-  // The students come first; the mother's row ("أم …") also holds the name.
-  const hit = page.locator('#search-results .row', { hasText: name }).first();
+  await page.fill('#name_ar', name);
+  const hit = page.locator('#student-name-matches .row', { hasText: name }).first();
   await expect(hit).toBeVisible();
   await hit.getByRole('link', { name: 'إعادة تسجيل الطالبة' }).click();
   await expect(page).toHaveURL(/\/status\?to=enrolled$/);

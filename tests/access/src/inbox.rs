@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::{TestDb, new_id};
 
 /// Feature 005 tenant tables. The demo template and story fixtures exercise their data separately.
-pub const INBOX_TABLES: [(&str, &str); 28] = [
+pub const INBOX_TABLES: [(&str, &str); 29] = [
     ("inbox_alert_intents", "school_id"),
     ("inbox_command_receipts", "school_id"),
     ("inbox_devices", "school_id"),
@@ -42,6 +42,8 @@ pub const INBOX_TABLES: [(&str, &str); 28] = [
     ("presence_answers", "school_id"),
     ("presence_handovers", "school_id"),
     ("presence_request_events", "school_id"),
+    // 037 feature push sources (0084)
+    ("inbox_feature_sources", "school_id"),
 ];
 
 pub async fn verify_sidr_guardians(db: &TestDb) {

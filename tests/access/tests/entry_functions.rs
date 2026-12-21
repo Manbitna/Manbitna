@@ -70,17 +70,14 @@ async fn sessions_expire_are_revoked_and_time_out_when_idle() {
     age(token.clone(), "expires_at = now() - interval '1 minute'").await;
     assert!(begin_request(&mut app, &token, ids::MEMBERSHIP_SIDR_AMINA_TEACHER, new_id()).await.unwrap().is_none());
 
-    // Idle for 13 hours: a teacher is still in (30-day idle timeout); a director, who holds tuition,
-    // is out (12 hours), and the session keeps the shorter timeout.
+    // Idle for 13 hours: everyone is still in, a director who holds tuition too (001 FR-009 as
+    // amended by 0082: one 30-day idle timeout whatever the membership holds).
     let teacher = db.session_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     age(teacher.clone(), "last_seen_at = now() - interval '13 hours'").await;
     assert!(begin_request(&mut app, &teacher, ids::MEMBERSHIP_SIDR_AMINA_TEACHER, new_id()).await.unwrap().is_some());
 
     let director = db.session_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     age(director.clone(), "last_seen_at = now() - interval '13 hours'").await;
-    assert!(begin_request(&mut app, &director, ids::MEMBERSHIP_SIDR_DIRECTOR, new_id()).await.unwrap().is_none());
-    let director = db.session_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    age(director.clone(), "last_seen_at = now() - interval '11 hours'").await;
     begin_request(&mut app, &director, ids::MEMBERSHIP_SIDR_DIRECTOR, new_id()).await.unwrap().unwrap().commit().await.unwrap();
     let idle: String = db
         .owner
@@ -88,7 +85,12 @@ async fn sessions_expire_are_revoked_and_time_out_when_idle() {
         .await
         .unwrap()
         .get(0);
-    assert_eq!(idle, "12:00:00");
+    assert_eq!(idle, "30 days");
+
+    // Idle past 30 days: out.
+    let director = db.session_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    age(director.clone(), "last_seen_at = now() - interval '31 days'").await;
+    assert!(begin_request(&mut app, &director, ids::MEMBERSHIP_SIDR_DIRECTOR, new_id()).await.unwrap().is_none());
 
     // last_seen_at is refreshed at most every 5 minutes.
     let token = db.session_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
