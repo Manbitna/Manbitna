@@ -31,7 +31,16 @@ iframe { display: block; border: 1px solid #c8c0b2; border-radius: 16px; max-wid
 .rail footer { margin-block-start: auto }
 .nav { display: grid; gap: 5px }
 .nav span, .nav button { padding: 10px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 10px }
-.nav button { color: var(--mb-main-text); background: var(--mb-main-tint); text-align: start; font: inherit; font-weight: 600 }
+.nav button { background: transparent; color: inherit; text-align: start; font: inherit; font-weight: 600 }
+.nav button[aria-current], .nav button[data-highlight] { color: var(--mb-main-text); background: var(--mb-main-tint) }
+.header-bell { display: inline-flex; gap: 7px; align-items: center; padding: 9px 12px; min-height: 44px; border: 1px solid currentColor; border-radius: 12px; background: transparent; color: inherit; font: inherit }
+.header-bell[data-highlight] { background: var(--mb-on-main); color: var(--mb-main-text); font-weight: 600 }
+.header-actions { display: grid; justify-items: end; gap: 8px }
+.settings-list { padding: 16px; display: grid; gap: 10px }
+.settings-list h2, .settings-list p { margin: 0 }
+.setting { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; border-block-start: 1px solid var(--mb-line) }
+.setting input { inline-size: 20px; block-size: 20px; accent-color: var(--mb-main) }
+.board .path { padding: 12px 16px; background: #fffdf9; border-radius: 10px; max-width: 900px }
 .count { margin-inline-start: auto; font-size: .85em; font-weight: 600 }
 .content { min-width: 0; padding: 24px; display: grid; align-content: start; gap: 18px }
 .section { border: 1px solid var(--mb-line); background: var(--mb-surface); border-radius: 14px; overflow: hidden }
@@ -91,32 +100,53 @@ const events = [
 let filter = "all";
 let selected = null;
 let enabled = false;
+let view = window.previewView || new URLSearchParams(location.search).get("view") || "center";
+const optIns = new Map([["notes", true], ["sessions", true], ["email", false]]);
+const settingsRow = (id, label) => `<label class="setting">${label}<input type="checkbox" data-choice="${id}" ${optIns.get(id) ? "checked" : ""}></label>`;
 function setup() {
-  if (screen !== "android-web" && screen !== "iphone-web") return "";
+  const native = screen === "android" || screen === "iphone";
   const ios = screen === "iphone-web";
-  const title = enabled ? "إشعارات هذا الجهاز مفعّلة" : ios ? "الإشعارات على الآيفون" : "إشعارات هذا الجهاز";
-  const help = enabled ? "يمكنك تغيير الإذن من إعدادات الجهاز." : ios
+  const title = "الإشعارات على هذا الجهاز";
+  const help = native ? "الإذن مفعّل في هذا المثال. يمكنك تغييره من إعدادات الهاتف."
+    : enabled ? "الإرسال إلى هذا المتصفح مفعّل. يمكنك إيقافه هنا أو تغيير الإذن من إعدادات المتصفح." : ios
     ? "من قائمة المشاركة، اختر «إضافة إلى الشاشة الرئيسية». افتح تطبيق المدرسة من الأيقونة، ثم فعّل الإشعارات."
     : "فعّلي الإشعارات لتصلك تنبيهات المدرسة حتى عند إغلاق الصفحة.";
+  const label = enabled ? "إيقاف الإشعارات في هذا المتصفح" : "تفعيل الإشعارات";
   return `<section class="setup"><h2 class="t-heading">${title}</h2><p>${help}</p>
-    ${!ios && !enabled ? '<button class="btn" type="button" data-variant="primary" data-enable>تفعيل الإشعارات</button>' : ""}</section>`;
+    ${!ios && !native ? `<button class="btn" type="button" data-variant="primary" data-enable>${label}</button>` : ""}</section>`;
 }
 function render() {
   const count = events.filter(event => event.unread).length.toLocaleString("ar-DZ-u-nu-arab");
   const list = events.map((event, index) => ({ event, index })).filter(({ event }) =>
     filter === "unread" ? event.unread : filter === "pending" ? event.pending : true);
-  const title = selected === null ? "الإشعارات" : events[selected].title;
+  const title = view === "home" ? "الرئيسية" : view === "settings" ? "إعدادات الإشعارات" : selected === null ? "الإشعارات" : events[selected].title;
+  const centerButton = `<button type="button" class="header-bell" data-back ${view === "home" ? "data-highlight" : ""} aria-label="الإشعارات، ${count} غير مقروءة">${icon("bell")} <bdi>${count}</bdi></button>`;
   app.innerHTML = `<div class="shell">
     <aside class="rail" aria-label="المدرسة">${identity}<nav class="nav">
-      <span>${icon("school")} الرئيسية</span><span>${icon("calendar")} اليوم</span>
-      <button data-back>${icon("bell")} الإشعارات <b class="count">${count}</b></button>
+      <button data-home ${view === "home" ? 'aria-current="page"' : ""}>${icon("school")} الرئيسية</button><span>${icon("calendar")} اليوم</span>
+      <button data-back ${view === "home" ? "data-highlight" : view === "center" ? 'aria-current="page"' : ""}>${icon("bell")} الإشعارات <b class="count">${count}</b></button>
       <span>${icon("message-circle")} الرسائل</span><span>${icon("users")} شؤون المدرسة</span>
     </nav><footer class="t-small">منبتنا</footer></aside>
     <main class="content">
       ${screen === "iphone" || screen === "android" ? '<div class="device-status" aria-hidden="true">9:41</div>' : ""}
       <header class="hero band lattice"><div>${identity}<h1 class="t-title">${title}</h1></div>
-        <span aria-label="${count} غير مقروءة">${icon("bell")} <bdi>${count}</bdi></span></header>
-      ${selected === null ? `${setup()}<section class="section" aria-label="قائمة الإشعارات">
+        <div class="header-actions">${view === "home" ? centerButton
+          : view === "settings" ? '<button type="button" class="header-bell" data-back>الإشعارات</button>'
+          : '<button type="button" class="header-bell" data-settings aria-label="إعدادات الإشعارات">' + icon("settings") + ' الإعدادات</button>'}</div></header>
+      ${view === "home" ? `<section class="section source"><h2 class="t-heading">متابعة اليوم</h2><p>حصة تحتاج إلى تغطية · سجلّان بانتظار الإرسال</p></section>`
+        : view === "settings" ? `${setup()}
+        <section class="section settings-list"><h2 class="t-heading">فئات الإشعارات</h2>
+          <p class="muted">تُطبّق هذه الخيارات على دورك في هذه المدرسة، على أجهزتك كلها.</p>
+          <div class="setting"><span>متابعة التغطية</span><small>إلزامي</small></div>
+          <div class="setting"><span>طلبات الحضور العاجلة</span><small>إلزامي</small></div>
+          ${settingsRow("notes", "ملاحظات المعلّمين")}
+          ${settingsRow("sessions", "الحصص الإضافية")}
+        </section>
+        <section class="section settings-list"><h2 class="t-heading">البريد الإلكتروني</h2>
+          <p class="muted">للإعلانات المدرسية المؤهّلة عندما لا يتوفّر جهاز مفعّل.</p>
+          ${settingsRow("email", "تنبيهات الإعلانات بالبريد الإلكتروني")}
+        </section>`
+        : selected === null ? `<section class="section" aria-label="قائمة الإشعارات">
         <div class="list-head"><div class="tabs" role="group" aria-label="تصفية الإشعارات">
           ${[["all","الكل"],["unread","غير مقروءة"],["pending","تحتاج متابعة"]].map(([key, label]) =>
             `<button data-filter="${key}" aria-pressed="${filter === key}">${label}</button>`).join("")}</div>
@@ -131,41 +161,50 @@ function render() {
           <p>${events[selected].pending ? "الحالة: تحتاج متابعة" : "آخر تحديث"}</p>
           <div class="source-actions"><button class="btn" type="button" data-variant="secondary" data-back>العودة إلى الإشعارات</button></div></section>`}
     </main></div>
-    <nav class="device-bar" aria-label="المدرسة">${[["school","الرئيسية"],["calendar","الجدول"],["message-circle","الرسائل"],["settings","المدرسة"]].map(([name,label]) => `<span>${icon(name)}${label}</span>`).join("")}</nav>`;
+    <nav class="device-bar" aria-label="المدرسة"><button type="button" class="btn" data-variant="secondary" data-home>الرئيسية</button>${[["calendar","الجدول"],["message-circle","الرسائل"],["settings","المدرسة"]].map(([name,label]) => `<span>${icon(name)}${label}</span>`).join("")}</nav>`;
 }
 if (screen) {
   render();
   app.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
-    if (button.hasAttribute("data-back")) selected = null;
+    if (button.hasAttribute("data-back") || button.hasAttribute("data-home") || button.hasAttribute("data-settings")) {
+      view = button.hasAttribute("data-home") ? "home" : button.hasAttribute("data-settings") ? "settings" : "center";
+      selected = null;
+    }
     if (button.dataset.filter) filter = button.dataset.filter;
     if (button.dataset.event !== undefined) {
       selected = Number(button.dataset.event);
       events[selected].unread = false;
     }
     if (button.hasAttribute("data-read-all")) events.forEach(item => { item.unread = false; });
-    if (button.hasAttribute("data-enable")) enabled = true;
+    if (button.hasAttribute("data-enable")) enabled = !enabled;
     render();
     const target = button.dataset.filter ? app.querySelector(`[data-filter="${filter}"]`) : app.querySelector("h1");
     target.tabIndex = target.tagName === "H1" ? -1 : 0;
     target.focus();
   });
+  app.addEventListener("change", event => {
+    const choice = event.target;
+    if (choice.dataset.choice) optIns.set(choice.dataset.choice, choice.checked);
+  });
 } else {
   const variants = [
-    ["desktop", "Desktop web · director’s notification center", 810, 640],
-    ["android-web", "Android web · enable on this device", 370, 755],
-    ["iphone-web", "iPhone web · Home Screen setup", 370, 755],
-    ["android", "Android app · same office workflow", 350, 690],
-    ["iphone", "iPhone app · same office workflow", 350, 690]
+    ["desktop", "home", "Desktop web · select Notifications in the school rail", 810, 420],
+    ["android-web", "home", "Phone web · tap the bell in the school header", 370, 420],
+    ["android", "home", "Android app · tap the bell on Home", 350, 420],
+    ["desktop", "center", "Notification center · open Settings in the header", 810, 640],
+    ["android-web", "settings", "Android web · device opt-in and school-role settings", 370, 860],
+    ["iphone-web", "settings", "iPhone web · Add to Home Screen guidance", 370, 860],
+    ["iphone", "settings", "iPhone app · the same preferences as Account", 350, 825]
   ];
   const source = "<!doctype html>" + document.documentElement.outerHTML;
   app.innerHTML = `<main class="board" lang="en"><h1>Notification center</h1>
-    <p>Director’s view and mobile web setup. Try a filter, open an alert, or mark all as read.</p>
-    <div class="board-grid">${variants.map(([id, caption, width, height]) =>
-      `<figure><figcaption><a href="?s=${id}">${caption}</a></figcaption><iframe data-screen="${id}" title="${caption}" width="${width}" height="${height}"></iframe></figure>`).join("")}</div></main>`;
+    <p class="path"><b>Desktop</b> · Home → school rail → Notifications → Settings<br><b>Phone</b> · Home → bell in the school header → Notifications → Settings</p>
+    <div class="board-grid">${variants.map(([id, start, caption, width, height]) =>
+      `<figure><figcaption><a href="?s=${id}&amp;view=${start}">${caption}</a></figcaption><iframe data-screen="${id}" data-view="${start}" title="${caption}" width="${width}" height="${height}"></iframe></figure>`).join("")}</div></main>`;
   app.querySelectorAll("iframe").forEach(frame => {
-    frame.srcdoc = source.replace('<script id="prototype">', `<script id="prototype">window.previewScreen = "${frame.dataset.screen}";`);
+    frame.srcdoc = source.replace('<script id="prototype">', `<script id="prototype">window.previewScreen = "${frame.dataset.screen}"; window.previewView = "${frame.dataset.view}";`);
   });
 }
 </script>

@@ -1,10 +1,24 @@
 # 041 · Notification center review
 
-Arabic RTL mockup using the school's Waha style and Sidr palette. All examples are fictional. The board contains desktop, Android browser, iPhone browser, Android app and iPhone app views. Open a row to see the transition to its source, or try the filters and mark-all-as-read. The source view and browser permission action are simulations.
+Arabic RTL mockup using the school's Waha style and Sidr palette. All examples are fictional. The board contains desktop, Android browser, iPhone browser, Android app and iPhone app views. Start from Home and follow the highlighted entry point. The source view, settings and browser permission actions are simulations.
+
+## Navigation and settings · founder feedback, round 1
+
+The founder asked to see how to reach the center and what happens to notification settings. The revised proposal shows both paths end to end.
+
+| Surface | Entry point | Settings |
+| --- | --- | --- |
+| Desktop web | Home → «الإشعارات» in the school rail, with unread count | «الإعدادات» in the center header |
+| Mobile web, Android and iPhone | Home → bell in the school header, with unread count | «الإعدادات» in the center header |
+
+Use one notification settings destination per school membership. Keep the existing Account and Messages links as shortcuts where they exist, so roles outside the first center release can still manage delivery. On the web, reuse 005's notification preferences and include 037's applicable category controls. Android and iPhone reuse their existing preference surfaces and add the center shortcut. Show device delivery, school-role categories and existing email fallback in separately labelled sections:
+
+- Device delivery shows browser or operating-system status. Web users can enable or stop delivery for the current browser. iPhone browser users see the Home Screen path before enabling. If permission is blocked, show how to open the browser or device settings. Avoid prompting when users merely open the center.
+- Categories apply across devices to the current school membership. Show only applicable categories. Required categories are labelled as such, with no switch. Browser and system permissions still determine delivery on each device.
+- Keep the existing separate opt-in for email fallback on eligible notices. The preference screen can be reached without enabling browser or native delivery.
 
 ## Direction
 
-- Put «الإشعارات» in the web rail with an unread count. On phones, put the bell in the school header and keep the existing bottom navigation.
 - Start with director and administrator memberships. Use the existing recipient rules for each event. Director-only suggestions stay director-only. The first examples are urgent presence escalations, cover work, teacher behaviour notes, suggestions and exceptional sessions.
 - Show a chronological feed with «الكل»، «غير مقروءة» and «تحتاج متابعة». Opening a row marks it read for this membership. Mark all as read clears the unread badge and leaves outstanding work in the follow-up filter. That filter follows the current state of the source workflow.
 - Send users to the record or work queue that owns the action. The existing Messages and Today surfaces keep their respective journeys. Keep guardian requests and teacher notes on Home and the child's page as in 038 and 040.
