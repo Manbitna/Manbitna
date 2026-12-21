@@ -101,7 +101,6 @@ const NOT_TEACHER: &[Role] = &[Role::Director, Role::Administrator, Role::Guardi
 /// Every page that has an entry, in the order of the navigation: unsectioned entries first, then
 /// each section's entries (FR-015). Pages not listed here do not exist yet.
 const DEFS: &[Def] = &[
-    Def { id: "notification-center", label: "notification-center-title", icon: "bell", path: "notifications", also: &[], action: Action::ViewSchedule, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: OFFICE, section: None },
     Def { id: "profile", label: "family-profile-title", icon: "user", path: "profile", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: None },
     // The office's rail, in the order of screens.md "Shared layout" (027 FR-001). Every destination the
@@ -113,6 +112,7 @@ const DEFS: &[Def] = &[
     Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
     // Without a selected group the entry asks which group before it opens its week (screens.md).
     Def { id: "group-week", label: "nav-group-week", icon: "calendar-days", path: "office/groups?pick=week", also: &[], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
+    Def { id: "notification-center", label: "notification-center-title", icon: "bell", path: "notifications", also: &[], action: Action::ViewSchedule, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "conversations", label: "conversations-nav", icon: "message-circle", path: "conversations", also: &[], action: Action::ViewConversations, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "suggestions", label: "suggestions-title", icon: "inbox", path: "suggestions", also: &[], action: Action::ViewSuggestionBox, hide_from: NOT_OFFICE, section: Some(Comms) },

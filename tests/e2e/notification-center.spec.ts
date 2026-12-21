@@ -9,6 +9,7 @@ test('direction reaches the center and preferences without web push', async ({ b
   if (info.project.name === 'phone') {
     const home = page.locator('.center-home-entry');
     await expect(home).toBeVisible();
+    await expect(page.locator('.bottom-bar .bar-label')).toHaveText(['الرئيسية', 'حصص اليوم', 'الحصص', 'الجداول', 'المزيد']);
     const more = page.locator('.bottom-bar [data-sheet-open]');
     await more.click();
     const sheet = page.locator('.more-sheet');
