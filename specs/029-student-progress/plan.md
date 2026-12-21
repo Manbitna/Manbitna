@@ -71,3 +71,5 @@ Each slice ends with its tests, demo data and Fluent copy, and is demonstrable a
 
 See [data-model.md](data-model.md), [contracts/web-routes.md](contracts/web-routes.md),
 [research.md](research.md) and [quickstart.md](quickstart.md).
+
+037 captures qualifying teacher-authored changes in the source transaction and resolves current guardians and exercise group enrolments from the queued window.

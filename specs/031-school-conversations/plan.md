@@ -80,3 +80,5 @@ sequenceDiagram
 | Transactional `conversation_delivery_outbox` | Close the gap between DB commit and queue/DO wake dispatch | Reuses existing `EVENTS_QUEUE` consumer and `outbox_sweep` cron schedule; zero new queues or crons. |
 
 No new hosted chat service, no third-party WebSocket provider, and no frontend framework. Staging free-tier measurements and human school Arabic/device reviews are tracked in `checklists/validation.md`.
+
+031 records live wakes separately. 037 captures post references in the shared inbox dispatcher transactionally and uses its mailbox adapter in demo builds.

@@ -58,11 +58,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 struct PendingNotice: Equatable {
     let membershipId: String
     let noticeId: String
+    var resolvedRoute: SchoolRoute? = nil
 
     /// `navigation` with the notice on top; nil when the role may not open the inbox (the school would
     /// refuse it as well; the shell then says the notice is no longer available).
     func opening(in navigation: SchoolNavigation, access: SchoolAccess) -> SchoolNavigation? {
-        access.allows(.Inbox) ? navigation.push(SchoolRoute(.Inbox, id: noticeId)) : nil
+        let route = resolvedRoute ?? SchoolRoute(.Inbox, id: noticeId)
+        return access.allows(route.page) ? navigation.push(route) : nil
     }
 }
 
@@ -205,7 +207,7 @@ final class InboxCoordinator {
         model.onOpened = { [weak self, weak model] membershipId, noticeId in
             guard let self, let model, link === model else { return }
             link = nil
-            pending = PendingNotice(membershipId: membershipId, noticeId: noticeId)
+            pending = PendingNotice(membershipId: membershipId, noticeId: noticeId, resolvedRoute: model.resolvedRoute)
         }
         link = model
         linkTask = Task { await model.resolve() }

@@ -185,3 +185,5 @@ catalogs or the demo template are integrated in order even when their other work
   checks for both editions, adapter tests, recipient-size checks and product and demo
   browser coverage. Both Android editions build and instrumentation compiles.
   Device execution, field copy review and staging measurements remain open.
+
+Remaining mobile push integration and validation are tracked in [037 T041–T043](../037-mobile-push-notifications/tasks.md).

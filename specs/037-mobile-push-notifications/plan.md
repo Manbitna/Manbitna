@@ -49,3 +49,7 @@ FCM and APNs are existing constitution-selected vendor dependencies; the Google/
 ## Post-design Constitution Check
 
 Pass in design, conditional on the explicit legal, real-device, budget, Arabic review and 005/029/030 consistency gates above. No production delivery or claims of successful delivery are implied by this plan.
+
+## Remaining optional delivery
+
+Extend the 005 intents and dispatches with push-only feature sources and membership destinations. Write source identifiers in the source transaction and recover through the existing scheduled sweep. Use one window intent per school and grouped category and deduplicate eligible deliveries by membership, device and pupil where applicable. Resolve opaque dispatch references through the existing authenticated link endpoint and route through both native shells. Preserve existing notice responses and email policy. Validate Android staging after deployment and record APNs setup separately.

@@ -53,7 +53,7 @@ Post-design re-check: no violations.
 
 - Suggestion text and explanations are never written to `audit_events` (administrators read that
   page). The event table is the history.
-- No search, export, notification, inbox preview, home count or MCP tool reads these tables
+- No search, export, inbox preview, home count or MCP tool reads these tables. Feature 037 resolves generic push relevance in the current school
   (FR-007). The MCP server (026) deliberately gets none: it would export named private text.
 - No new personal-data field.
 

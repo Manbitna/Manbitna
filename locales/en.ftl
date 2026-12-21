@@ -2336,6 +2336,7 @@ inbox-student-ages-hint = Use a hyphen for each range and commas between ranges.
 inbox-author-corrections = Let senders correct their notices
 
 inbox-alert-prompt = You have a new school inbox alert.
+notification-school-alert = You have a new school alert.
 inbox-att-absence-reported = A teacher absence was reported for { $date }. Open the cover desk to handle it.
 inbox-att-absence-confirmed = The office confirmed your absence on { $date }.
 inbox-att-absence-withdrawn = The absence recorded for { $date } was withdrawn. Check your timetable.

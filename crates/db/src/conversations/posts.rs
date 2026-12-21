@@ -463,7 +463,7 @@ pub async fn create_post(
         )
         .await?;
 
-    let _ = enqueue_in_tx(&req.tx, conversation_id, change_pos, true).await?;
+    enqueue_in_tx(&req.tx, conversation_id, change_pos).await?;
 
     let wake_memberships =
         eligible_membership_ids(&req.tx, conversation_id, false, Some(req.actor.membership_id), 50)
@@ -498,11 +498,11 @@ pub async fn update_participation(
         .tx
         .query_typed(
             "INSERT INTO conversation_participation (
-                school_id, conversation_id, membership_id, last_read_pos, muted, updated_at
+                school_id, conversation_id, membership_id, last_read_pos, muted, push_opted_in, updated_at
              )
              VALUES (
                 app.current_school_id(), $1, app.current_membership_id(),
-                coalesce($2, 0), coalesce($3, false), now()
+                coalesce($2, 0), coalesce($3, false), coalesce(NOT $3, false), now()
              )
              ON CONFLICT (school_id, conversation_id, membership_id) DO UPDATE SET
                 last_read_pos = CASE
@@ -510,12 +510,14 @@ pub async fn update_participation(
                     ELSE GREATEST(conversation_participation.last_read_pos, $2)
                 END,
                 muted = coalesce($3, conversation_participation.muted),
+                push_opted_in = coalesce(NOT $3, conversation_participation.push_opted_in),
                 updated_at = now()
-             RETURNING last_read_pos, muted",
+             RETURNING last_read_pos, muted OR ($4 AND NOT push_opted_in)",
             &[
                 (&conversation_id, Type::UUID),
                 (&clamped_read, Type::INT8),
                 (&muted, Type::BOOL),
+                (&(access.kind == ConversationKind::NoticeDiscussion), Type::BOOL),
             ],
         )
         .await?;
@@ -645,7 +647,7 @@ pub async fn vote(
                 ],
             )
             .await?;
-        let _ = enqueue_in_tx(&req.tx, conversation_id, change_pos, false).await?;
+        enqueue_in_tx(&req.tx, conversation_id, change_pos).await?;
         wake_memberships =
             eligible_membership_ids(&req.tx, conversation_id, false, Some(req.actor.membership_id), 50)
                 .await?;

@@ -52,3 +52,5 @@ slices in order; inside a slice, run tasks in order. Tests come with the code th
 - [x] T047 Android: same page and entries, `ProgressApi`, print through the system sheet; `cargo run -p tokens -- parity` (FR-031, 017 FR-003).
 - [x] T048 Check in the demo school on both apps as guardian, teacher and director; demo data shows recitations for the pupils those personas reach.
   - Checked on 2026-12-19 on an iPhone 17 Pro simulator and an Android 15 emulator against the demo devserver: guardian (all four destinations), teacher and director (report), printout on both. Not checked: VoiceOver/TalkBack, landscape, tablets.
+
+Remaining mobile push integration and validation are tracked in [037 T041–T043](../037-mobile-push-notifications/tasks.md).

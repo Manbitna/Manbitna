@@ -26,7 +26,7 @@
 **Goal**: Essential notices and cover actions reach eligible devices with safe fallback.
 **Independent test**: Trigger urgent notice and cover event with permission enabled and denied; verify recipients, generic payload and authorised destination.
 
-- [ ] T039 [US1] Add Android and iPhone first-login notification explanation, permission and current-role registration; provide account links to alert preferences, and validate acceptance, decline, denial and retry (FR-003a).
+- [ ] T044 [US1] Add Android and iPhone first-login notification explanation, permission and current-role registration; provide account links to alert preferences, and validate acceptance, decline, denial and retry (FR-003a).
 - [ ] T040 [US2] Connect iPhone notification category preferences to the 037 API with default-on optional switches and disabled-on required switches (FR-002, FR-003a, FR-009).
 
 - [ ] T013 [US1] Test urgent versus ordinary notice classification including correction/reminder version changes, cover recipients, denied permission, revocation, retries including provider acceptance followed by lost response, and safe links in `tests/access/tests/notifications.rs` and `crates/app/tests/demo_mailbox.rs` (FR-001, FR-003–008; SC-001, SC-003–004).
@@ -84,3 +84,9 @@ Setup T001–T003 precedes foundation T004–T012. US1 T013–T018 and US2 T019�
 ## Implementation strategy
 
 MVP: complete setup, foundation and US1, then validate essential notices and cover with both clients and demo before extending scope. Deliver US2 next, followed by US3 and the full validation phase. Do not release until both mobile clients, demo safety, legal, performance and Arabic review gates are met.
+
+## Remaining optional delivery slice
+
+- [x] T041 Extend the existing dispatcher with push-only feature intents, transactional event capture and 15-minute windows (T021, T026–T030).
+- [x] T042 Extend the authenticated link response and both native shells and enable the four categories on both platforms (T022–T024, T030).
+- [ ] T043 Validate migration, demo, audience, retry/idempotency and parity, then verify Android staging delivery, tap and suppression for each new path (T025–T027, T031–T032).

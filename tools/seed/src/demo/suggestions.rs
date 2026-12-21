@@ -57,5 +57,18 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             .await?;
         }
     }
+    // A completed fictional window exercises cloning the feature references without sending on copy.
+    if let Some(submission) = r.suggestions.first() {
+        tx.execute(
+            "WITH intent AS (
+                 INSERT INTO inbox_alert_intents (id, school_id, revision, kind, complete, feature_kind, feature_ready_at)
+                 VALUES (app.uuid_v7(), $1, 1, 'publication', true, 'suggestion_submission', $3::text::timestamptz)
+                 RETURNING id
+             )
+             INSERT INTO inbox_feature_sources (school_id, intent_id, source_table, source_id)
+             SELECT $1, id, 'suggestions', $2 FROM intent",
+            &[&SCHOOL, &submission.id, &ts(ANCHOR - chrono::Duration::days(submission.sent), "10:15:00")],
+        ).await?;
+    }
     Ok(())
 }

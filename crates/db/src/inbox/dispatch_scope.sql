@@ -35,7 +35,7 @@ valid_intent AS (
           SELECT FROM inbox_reminders re WHERE re.school_id = i.school_id AND re.id = i.reminder_id AND re.ack_epoch = r.ack_epoch
       ))
 ),
-eligible AS (
+notice_eligible AS (
     SELECT i.id AS intent_id, i.school_id, i.kind, i.deadline, r.id AS recipient_id, m.id AS membership_id,
            CASE WHEN route.language = ANY (i.enabled_languages) THEN route.language ELSE i.default_language END AS language,
            i.digit_system, i.name_ar, i.name_latin, route.email,

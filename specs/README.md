@@ -46,7 +46,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 035 | [Privacy policy page](035-privacy-policy-page/spec.md) | Draft · Public, versioned privacy policy at /privacy in Arabic, French and English, linked from sign-in and account on web, Android and iPhone and from the Play listing (added 2026-12-19, founder request) | 001, 008, 014, 017, 032, 034 | 0 |
 | 036 | [Store reviewer sign-in](036-store-reviewer-sign-in/spec.md) | Built · One fictional reviewer account signs in to the phone apps with a fixed code held only as a secret, so Google Play and App Store reviewers can check the app; off by default (added 2026-12-19) | 001, 010, 034 | 0 |
 
-| 037 | [Mobile push notifications](037-mobile-push-notifications/spec.md) | Draft · Notification inventory, essential and optional categories, privacy and mobile delivery | 001, 004, 005, 010, 017, 020, 029–031 | 0 |
+| 037 | [Mobile push notifications](037-mobile-push-notifications/spec.md) | In progress · Shared push dispatch and mobile preferences for the inventory. Staging device validation pending | 001, 004, 005, 010, 017, 020, 029–031 | 0 |
 
 **031 status (2026-12-16).** Built across PostgreSQL (`0081`), Rust (`domain`, `db`, `app`, `worker`, `devserver`), OpenTofu/wrangler, Web (Askama + htmx + `conversations.js`), OpenAPI 3.0.3, Android, iPhone and demo seed (`VERSION = 17`). Pending before production rollout: the open items in [031's validation](031-school-conversations/checklists/validation.md), including staging Durable Object hibernation/CPU measurements, physical device checks and Arabic school review.
 

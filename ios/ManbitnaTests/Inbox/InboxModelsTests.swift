@@ -55,6 +55,18 @@ struct InboxModelsTests {
         .success(InboxSchemas.LinkTarget(membershipId: membership, noticeId: "notice"))
     }
 
+    @Test func featureAlertRoutesMatchTheirAuthorizedDestinations() {
+        let cases: [(InboxSchemas.LinkTarget, SchoolRoute)] = [
+            (.init(membershipId: "m", destination: .conversation, destinationId: "room"), SchoolRoute(.ConversationDetail, id: "room")),
+            (.init(membershipId: "m", destination: .thread, destinationId: "thread"), SchoolRoute(.Inbox, id: "thread", relatedId: "thread")),
+            (.init(membershipId: "m", destination: .handover), SchoolRoute(.Inbox, relatedId: "handover")),
+            (.init(membershipId: "m", destination: .suggestions), SchoolRoute(.Suggestions)),
+            (.init(membershipId: "m", destination: .progress, destinationId: "pupil"), SchoolRoute(.StudentProgress, id: "pupil")),
+        ]
+        for (link, route) in cases { #expect(link.schoolRoute == route) }
+        #expect(InboxSchemas.LinkTarget(membershipId: "m", destination: .thread).schoolRoute == nil)
+    }
+
     @Test func sameMembershipOpensWithoutSwitching() async {
         let host = Host(open: "a", held: ["a"])
         let model = LinkGateModel(locator: "x", resolver: Resolver(result: Self.target("a")), host: host)

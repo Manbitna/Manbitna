@@ -842,11 +842,14 @@ components:
         registrationId: {"type":"string","format":"uuid"}
       additionalProperties: false
     LinkTarget:
+      description: An authorized notice or feature destination. Notice links return noticeId; feature links return destination and an identifier when opening a specific record or pupil.
       type: "object"
-      required: ["membershipId","noticeId"]
+      required: ["membershipId"]
       properties:
         membershipId: {"type":"string","format":"uuid"}
         noticeId: {"type":"string","format":"uuid"}
+        destination: {"type":"string","enum":["conversation","thread","handover","suggestions","progress"]}
+        destinationId: {"type":"string","format":"uuid"}
       additionalProperties: false
     AgeBand:
       type: "object"

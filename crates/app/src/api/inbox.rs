@@ -1087,16 +1087,23 @@ async fn link(
     let (auth, recipient) = delivery::link_auth(&parts, &locator)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let notice = inbox::dispatch::linked_notice(&req, recipient)
-        .await
-        .map_err(|e| auth.internal(e))?
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let membership = req.actor.membership_id;
+    let target = if let Some(notice) = inbox::dispatch::linked_notice(&req, recipient)
+        .await.map_err(|e| auth.internal(e))?
+    {
+        json!({"membershipId": membership, "noticeId": notice})
+    } else {
+        let (kind, id) = inbox::dispatch::linked_feature(&req, recipient)
+            .await.map_err(|e| auth.internal(e))?
+            .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+        let mut target = json!({"membershipId": membership, "destination": kind});
+        if let Some(id) = id {
+            target["destinationId"] = json!(id);
+        }
+        target
+    };
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(
-        StatusCode::OK,
-        &json!({"membershipId": membership, "noticeId": notice}),
-    ))
+    Ok(reply(StatusCode::OK, &target))
 }
 
 async fn preferences(
