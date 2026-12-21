@@ -4715,3 +4715,11 @@ behaviour-card-incident-status = { $author } · { $time }
 behaviour-card-follow-up = متابعة مستحقة
 behaviour-card-follow-up-status = متابعة: { $date }
 behaviour-card-open = فتح الملاحظة
+
+creation-invite-guardian = إرسال دعوة للدخول بصفة وليّ أمر
+creation-invite-teacher = إرسال دعوة للدخول بصفة أستاذ
+creation-invite-staff = إرسال دعوة للدخول إلى التطبيق
+students-invite-submitted = تم تسجيل التلميذ وقُبلت دعوات أولياء الأمور للمعالجة.
+students-invite-held = تم تسجيل التلميذ. تأجّل إرسال بعض الدعوات بسبب الحد اليومي للبريد.
+students-invite-unconfirmed = تم تسجيل التلميذ، وتعذّر تأكيد إرسال إحدى الدعوات. راجع الدعوات قبل إعادة الإرسال.
+students-invite-replayed = التلميذ مسجّل بالفعل. راجع الدعوات قبل إعادة الإرسال.

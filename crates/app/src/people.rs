@@ -445,3 +445,41 @@ mod tests {
         assert!(validate_person(&PersonInput { name_latin: Some("Hala".into()), ..PersonInput::default() }).is_ok());
     }
 }
+
+/// Scope a client retry key to the operation, school, and acting membership.
+pub(crate) fn scoped_submission_id(actor: &Actor, purpose: &[u8], submission: Uuid) -> Uuid {
+    // A client-supplied key must not address a primary key in another tenant or membership.
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    hash.update(purpose);
+    hash.update(actor.school_id.as_bytes());
+    hash.update(actor.membership_id.as_bytes());
+    hash.update(submission.as_bytes());
+    let mut bytes = [0; 16];
+    bytes.copy_from_slice(&hash.finalize()[..16]);
+    uuid::Builder::from_custom_bytes(bytes).into_uuid()
+}
+
+
+/// Dispatch committed invitations using the same quota and delivery path as standalone invitations.
+pub(crate) async fn dispatch_created(
+    db: &Db,
+    sender: &InvitationSender,
+    invitations: Vec<Sent>,
+    now_ms: u64,
+) -> Option<&'static str> {
+    let mut status = None;
+    for invitation in invitations {
+        let next = match submit_invitation(db, sender, invitation.message, now_ms).await {
+            Ok(Submitted::Held { .. }) => "held",
+            Ok(_) => "submitted",
+            Err(_) => "unconfirmed",
+        };
+        status = match (status, next) {
+            (Some("unconfirmed"), _) | (_, "unconfirmed") => Some("unconfirmed"),
+            (Some("held"), _) | (_, "held") => Some("held"),
+            _ => Some("submitted"),
+        };
+    }
+    status
+}

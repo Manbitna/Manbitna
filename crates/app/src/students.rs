@@ -158,6 +158,7 @@ pub struct GuardianInput {
     pub name_ar: String,
     pub name_latin: String,
     pub email: String,
+    pub send_invitation: bool,
     pub phone: String,
     /// `ar`, `fr` or `en`; empty means Arabic.
     pub language: String,
@@ -175,7 +176,8 @@ pub struct GuardianInput {
 impl GuardianInput {
     /// A section left empty (the form has a few spare ones).
     pub fn is_blank(&self) -> bool {
-        self.guardian_id.is_none()
+        !self.send_invitation
+            && self.guardian_id.is_none()
             && self.person_id.is_none()
             && [&self.name_ar, &self.name_latin, &self.email, &self.phone].iter().all(|v| v.trim().is_empty())
     }
@@ -365,7 +367,7 @@ pub enum EnrolOutcome {
 
 /// Enrols a student with their guardians (US1): checks the input, runs the rules and the one
 /// `db` enrolment, audited in the same transaction. The caller has checked `WriteStudents`.
-pub async fn enrol(req: &Request<'_>, input: &EnrolInput, now_ms: u64) -> db::Result<EnrolOutcome> {
+pub async fn enrol(req: &Request<'_>, input: &EnrolInput, now_ms: u64, student_id: Option<Uuid>) -> db::Result<EnrolOutcome> {
     let actor = &req.actor;
     let today = today(req).await?;
     let region = actor.school.phone_region.as_str();
@@ -457,7 +459,7 @@ pub async fn enrol(req: &Request<'_>, input: &EnrolInput, now_ms: u64) -> db::Re
         })
         .collect();
     let mut new_id = || uuid_v7(now_ms);
-    match db::students::enrol(&req.tx, actor, req.request_id, &new_student, &guardians, &input.confirmations(), &mut new_id).await {
+    match db::students::enrol_with_id(&req.tx, actor, req.request_id, &new_student, &guardians, &input.confirmations(), &mut new_id, student_id).await {
         Ok(enrolled) => {
             let mut warnings: Vec<&'static str> = enrolled.warnings.clone();
             if students::check_date_of_birth(date_of_birth, today, adult) == Ok(Some(students::DateOfBirthWarning::Implausible)) {
@@ -983,4 +985,41 @@ mod tests {
         assert_eq!(Code::SchoolNumberTaken.as_str(), "school_number_taken");
         assert_eq!(status_code(StatusError::GuardianRequired), Code::GuardianRequired);
     }
+}
+
+/// Prepare only explicitly requested guardian invitations in the enrollment transaction. The
+/// database reports the source slot for each link even when sorted by contact priority.
+pub(crate) async fn guardian_invitations(
+    req: &Request<'_>,
+    auth: &crate::auth::Auth,
+    guardians: &[GuardianInput],
+    enrolled: &db::students::Enrolled,
+    origin: &crate::school_host::WebOrigin,
+    now_ms: u64,
+) -> Result<Vec<crate::people::Sent>, crate::http::Problem> {
+    let slots: Vec<_> = guardians.iter().enumerate().filter(|(_, guardian)| !guardian.is_blank()).collect();
+    let mut sent = Vec::new();
+    for link in &enrolled.links {
+        let Some((index, guardian)) = link.input_index.and_then(|index| slots.get(index)).copied() else {
+            continue;
+        };
+        if !guardian.send_invitation {
+            continue;
+        }
+        let input = crate::people::InviteInput {
+            person_id: link.person_id, role: domain::Role::Guardian, grants: Vec::new(), starts_on: None, ends_on: None,
+        };
+        let invitation = crate::people::invite(req, &input, origin, now_ms).await.map_err(|error| {
+            if let Some((_, key)) = crate::people::invite_error_message(&error) {
+                let tr = crate::page::translator_for_actor(&req.actor);
+                let mut problem = crate::http::Problem::new(crate::http::ProblemCode::ValidationFailed, auth.surface, tr);
+                problem.errors.insert(guardian_path(index, "email"), tr.t(key));
+                problem
+            } else {
+                auth.internal(error)
+            }
+        })?;
+        sent.push(invitation);
+    }
+    Ok(sent)
 }

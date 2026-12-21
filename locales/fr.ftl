@@ -4595,3 +4595,11 @@ behaviour-card-incident-status = { $author } · { $time }
 behaviour-card-follow-up = Suivi à faire
 behaviour-card-follow-up-status = Suivi : { $date }
 behaviour-card-open = Ouvrir la note
+
+creation-invite-guardian = Envoyer une invitation comme responsable légal
+creation-invite-teacher = Envoyer une invitation comme enseignant
+creation-invite-staff = Envoyer une invitation à utiliser l’application
+students-invite-submitted = Élève inscrit. Les invitations des responsables légaux ont été acceptées pour traitement.
+students-invite-held = Élève inscrit. Certaines invitations sont en attente à cause du quota quotidien.
+students-invite-unconfirmed = Élève inscrit. L’envoi d’une invitation n’a pas pu être confirmé. Vérifiez les invitations avant de renvoyer.
+students-invite-replayed = Élève déjà inscrit. Vérifiez les invitations avant de renvoyer.

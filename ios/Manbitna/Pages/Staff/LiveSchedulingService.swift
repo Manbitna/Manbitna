@@ -47,10 +47,19 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         try Self.mapRecord(await scheduling.getMyStaff(path: .init(membershipId: membershipId)).ok.body.json)
     }
 
-    func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Bool, photo: String?) async throws -> Sched.StaffRecord {
+    func findStaffPersonCandidates(query: String) async throws -> [Sched.StaffPersonCandidate] {
+        try await scheduling.findStaffPersonCandidates(path: .init(membershipId: membershipId), query: .init(q: query))
+            .ok.body.json.items.map { .init(id: $0.personId, name: $0.name) }
+    }
+
+    func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Bool, photo: String?, options: Sched.StaffCreationOptions) async throws -> Sched.StaffRecord {
         guard let kind = SC.StaffKind(rawValue: kind) else { throw APIError.transport(.unrecognized) }
         let body = SC.StaffCreate(
-            teaching: teaching, person: .init(nameAr: nameAr), kind: kind, title: title, startsOn: startsOn, endsOn: endsOn, photo: photo
+            sendInvitation: options.sendInvitation,
+            accessRole: options.accessRole.flatMap { SC.StaffCreate.AccessRolePayload(rawValue: $0) },
+            submissionId: options.submissionId, teaching: teaching, personId: options.personId,
+            person: options.personId == nil ? .init(nameAr: nameAr, email: options.email) : nil,
+            kind: kind, title: title, startsOn: startsOn, endsOn: endsOn, photo: photo
         )
         return try Self.mapRecord(
             await scheduling.createStaff(path: .init(membershipId: membershipId), body: .json(body)).created.body.json
@@ -80,7 +89,7 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
             startsOn: detail.startsOn, endsOn: detail.endsOn,
             phone: detail.contact.map { $0.phoneDisplay ?? $0.phoneE164 },
             availability: detail.availability.map { .init(weekday: $0.weekday, startTime: $0.startTime, endTime: $0.endTime) },
-            photo: detail.photo
+            photo: detail.photo, invitationStatus: detail.invitationStatus?.rawValue
         )
     }
 

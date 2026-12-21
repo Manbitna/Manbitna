@@ -25,6 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
 import com.manbitna.app.api.AvailabilityWindow
+import com.manbitna.app.api.StaffCreationOptions
+import com.manbitna.app.api.StaffPersonCandidate
+import com.manbitna.app.ui.components.MbCheckbox
+import com.manbitna.app.ui.components.MbSelect
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import com.manbitna.app.home.rememberScreenDraft
 import com.manbitna.app.ui.components.BidiTimeText
 import com.manbitna.app.ui.components.MbAvatar
@@ -67,7 +73,6 @@ fun StaffDirectoryScreen(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    val scope = rememberCoroutineScope()
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable(vm) { mutableStateOf(vm.query) }
 
@@ -82,15 +87,22 @@ fun StaffDirectoryScreen(
         vm.search(q = searchText)
     }
 
+    val addTitle = stringResource(if (vm.directoryFilter == StaffDirectory.Teachers) R.string.teachers_directory_add else R.string.staff_add)
+    val closeAdd: () -> Unit = {
+        showAdd = false
+        vm.clearProblem()
+    }
+    androidx.activity.compose.BackHandler(enabled = showAdd, onBack = closeAdd)
+
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
-            title = title,
-            onBack = onBack,
+            title = if (showAdd) addTitle else title,
+            onBack = if (showAdd) closeAdd else onBack,
             backLabel = stringResource(R.string.action_back),
-            actions = if (!selectionOnly) ({
+            actions = if (!showAdd && !selectionOnly && vm.canCreate) ({
                 MbButton(
-                    text = stringResource(if (vm.directoryFilter == StaffDirectory.Teachers) R.string.teachers_directory_add else R.string.staff_add),
-                    onClick = { showAdd = !showAdd },
+                    text = addTitle,
+                    onClick = { showAdd = true },
                     variant = MbButtonVariant.Quiet,
                 )
             }) else null,
@@ -117,14 +129,6 @@ fun StaffDirectoryScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(space.s2),
         ) {
-            MbSearchField(
-                query = searchText,
-                onQueryChange = { searchText = it },
-                label = stringResource(R.string.staff_search_label),
-                loading = vm.loading,
-                modifier = Modifier.padding(horizontal = space.s4),
-            )
-
             if (showAdd) {
                 AddStaffForm(
                     vm = vm,
@@ -135,22 +139,32 @@ fun StaffDirectoryScreen(
                 )
             }
 
-            if (searchText != vm.query || vm.loading) {
-                // The visible results must belong to the current query.
-            } else if (vm.directory.isEmpty()) {
-                MbEmptyState(text = title)
-            } else {
-                vm.directory.forEach { member ->
-                    val kindLabel = stringResource(staffKindRes(member.kind))
-                    MbListRow(
-                        primary = member.name,
-                        secondary = listOfNotNull(kindLabel, member.title).joinToString(" · "),
-                        leading = { MbAvatar(name = member.name) },
-                        trailing = if (member.endsOn != null) {
-                            { MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.staff_leaving_chip)) }
-                        } else null,
-                        onClick = { onOpenStaff(member.id) },
-                    )
+            if (!showAdd) {
+                MbSearchField(
+                    query = searchText,
+                    onQueryChange = { searchText = it },
+                    label = stringResource(R.string.staff_search_label),
+                    loading = vm.loading,
+                    modifier = Modifier.padding(horizontal = space.s4),
+                )
+
+                if (searchText != vm.query || vm.loading) {
+                    // The visible results must belong to the current query.
+                } else if (vm.directory.isEmpty()) {
+                    MbEmptyState(text = title)
+                } else {
+                    vm.directory.forEach { member ->
+                        val kindLabel = stringResource(staffKindRes(member.kind))
+                        MbListRow(
+                            primary = member.name,
+                            secondary = listOfNotNull(kindLabel, member.title).joinToString(" · "),
+                            leading = { MbAvatar(name = member.name) },
+                            trailing = if (member.endsOn != null) {
+                                { MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.staff_leaving_chip)) }
+                            } else null,
+                            onClick = { onOpenStaff(member.id) },
+                        )
+                    }
                 }
             }
         }
@@ -167,14 +181,83 @@ private fun AddStaffForm(vm: StaffViewModel, onCreated: (String) -> Unit) {
     var title by rememberScreenDraft("staff-add-title") { mutableStateOf("") }
     var startsOn by rememberSaveable { mutableStateOf("") }
     var endsOn by rememberSaveable { mutableStateOf("") }
+    val teaching = vm.directoryFilter == StaffDirectory.Teachers
+    val submissionId = rememberSaveable { java.util.UUID.randomUUID().toString() }
+    var personId by rememberSaveable { mutableStateOf<String?>(null) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var invite by rememberSaveable { mutableStateOf(true) }
+    var role by rememberSaveable { mutableStateOf("") }
+    var matches by remember { mutableStateOf(emptyList<StaffPersonCandidate>()) }
+    var created by remember { mutableStateOf<com.manbitna.app.api.StaffDetail?>(null) }
+    val canShowInvitation = vm.canInvite && (personId != null || email.isNotBlank())
+    val inviting = canShowInvitation && invite
+
+    LaunchedEffect(nameAr, personId) {
+        matches = emptyList()
+        if (personId == null && nameAr.trim().length >= 2 && created == null) {
+            delay(300)
+            matches = try {
+                vm.findPeople(nameAr.trim())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
     val errors = vm.problem?.errors.orEmpty()
 
     Column(
         modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
         verticalArrangement = Arrangement.spacedBy(space.s2),
     ) {
-        MbSectionHeader(text = stringResource(R.string.staff_add_title))
-        MbTextField(nameAr, { nameAr = it }, label = stringResource(R.string.staff_person_new), error = errors["name_ar"])
+        created?.let { record ->
+            val notice = when (record.invitationStatus) {
+                "submitted" -> R.string.staff_invite_submitted
+                "held" -> R.string.staff_invite_held
+                "replayed" -> R.string.staff_invite_replayed
+                else -> R.string.staff_invite_unconfirmed
+            }
+            MbBanner(kind = MbBannerKind.Info, text = stringResource(notice))
+            MbButton(text = stringResource(R.string.action_continue), onClick = { onCreated(record.id) })
+            return@Column
+        }
+        MbTextField(
+            nameAr, {
+                if (personId != null) invite = true
+                nameAr = it
+                personId = null
+            },
+            label = stringResource(R.string.field_name_ar),
+            error = errors["person_id"] ?: errors["name_ar"],
+        )
+        matches.forEach { person ->
+            MbListRow(primary = person.name, onClick = {
+                personId = person.id
+                nameAr = person.name
+                invite = false
+            })
+        }
+        if (personId == null) {
+            MbTextField(email, { email = it }, label = stringResource(R.string.field_email), kind = MbFieldKind.Ltr, error = errors["email"])
+        }
+        if (canShowInvitation) {
+            MbCheckbox(
+                checked = invite, onCheckedChange = { invite = it },
+                label = stringResource(if (teaching) R.string.creation_invite_teacher else R.string.creation_invite_staff),
+            )
+        }
+        if (inviting && !teaching) {
+            MbSelect(
+                options = listOf(
+                    MbOption("administrator", stringResource(R.string.role_administrator)),
+                    MbOption("finance_officer", stringResource(R.string.role_finance_officer)),
+                    MbOption("director", stringResource(R.string.role_director)),
+                ),
+                selectedId = role, onSelect = { role = it },
+                label = stringResource(R.string.staff_access_role), error = errors["access_role"],
+            )
+        }
         MbProfilePhotoPicker(photo)
         MbSegmented(
             options = listOf(
@@ -192,12 +275,17 @@ private fun AddStaffForm(vm: StaffViewModel, onCreated: (String) -> Unit) {
             text = stringResource(R.string.action_save),
             onClick = {
                 scope.launch {
-                    val created = vm.createStaff(nameAr, kind, title.ifBlank { null }, startsOn, endsOn.ifBlank { null }, photo.jpeg)
-                    if (created != null) onCreated(created.id)
+                    val record = vm.createStaff(
+                        nameAr, kind, title.ifBlank { null }, startsOn, endsOn.ifBlank { null }, photo.jpeg,
+                        StaffCreationOptions(submissionId, personId, email.ifBlank { null }, inviting, role.ifBlank { null }),
+                    )
+                    if (record != null) {
+                        if (record.invitationStatus == null) onCreated(record.id) else created = record
+                    }
                 }
             },
             loading = vm.loading,
-            enabled = !photo.loading,
+            enabled = !photo.loading && (!inviting || teaching || role.isNotBlank()),
         )
     }
 }

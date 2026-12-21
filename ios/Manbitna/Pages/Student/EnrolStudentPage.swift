@@ -10,6 +10,7 @@ struct StudentGuardianDraft: Hashable, Sendable {
     var nameLatin = ""
     var phone = ""
     var email = ""
+    var sendInvitation = true
     var language = StudentSchemas.ContactLanguage.ar
     var relationship = StudentSchemas.Relationship.mother
     var receivesAttendance = true
@@ -43,6 +44,9 @@ final class EnrolStudentModel {
     var guardians = [StudentGuardianDraft(isPayer: true)]
 
     let canEnterPhone: Bool
+    let canInvite: Bool
+    let submissionId = UUID().uuidString
+    var nameMatches: [StudentSchemas.StudentSummary] = []
     private(set) var submitting = false
     private(set) var fieldErrors: [String: String] = [:]
     private(set) var failure: StudentFailure?
@@ -54,9 +58,10 @@ final class EnrolStudentModel {
     private let service: StudentsService
     private var searchGeneration = 0
 
-    init(service: StudentsService, canEnterPhone: Bool) {
+    init(service: StudentsService, canEnterPhone: Bool, canInvite: Bool = false) {
         self.service = service
         self.canEnterPhone = canEnterPhone
+        self.canInvite = canInvite
     }
 
     /// Anything the person can still change: when it changes, a pending advisory no longer applies.
@@ -94,6 +99,15 @@ final class EnrolStudentModel {
         searchCandidates = people
     }
 
+    func searchName(_ query: String) async {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = text.count < 2 ? [] : ((try? await service.listStudents(
+            query: text, statuses: StudentSchemas.StudentStatus.allCases, attention: nil, cursor: nil, limit: 8
+        ))?.items ?? [])
+        guard !Task.isCancelled, query == nameAr else { return }
+        nameMatches = matches
+    }
+
     func addGuardianSlot() {
         guard guardians.count < Self.maxGuardians else { return }
         guardians.append(StudentGuardianDraft())
@@ -129,6 +143,7 @@ final class EnrolStudentModel {
                 return .init(guardianId: existing, link: link, verificationDocument: g.verificationDocument)
             }
             return .init(
+                sendInvitation: canInvite && g.existingPersonId == nil && nonEmpty(g.email) != nil && g.sendInvitation,
                 newGuardian: .init(
                     nameAr: nonEmpty(g.nameAr), nameLatin: nonEmpty(g.nameLatin), personId: g.existingPersonId,
                     phone: canEnterPhone ? nonEmpty(studentAscii(g.phone)) : nil, email: nonEmpty(g.email),
@@ -138,6 +153,7 @@ final class EnrolStudentModel {
             )
         }
         return .init(
+            submissionId: submissionId,
             nameAr: nonEmpty(nameAr), nameLatin: nonEmpty(nameLatin), sex: sex, dateOfBirth: studentAscii(dateOfBirth),
             schoolNumber: nonEmpty(studentAscii(schoolNumber)), adultLearner: adultLearner, status: status,
             guardians: attaches, confirmations: confirmations(), photo: photo
@@ -190,7 +206,7 @@ struct EnrolStudentPage: View {
 
     init(page: StudentPageContext) {
         self.page = page
-        _model = State(initialValue: EnrolStudentModel(service: page.service, canEnterPhone: page.access.contacts))
+        _model = State(initialValue: EnrolStudentModel(service: page.service, canEnterPhone: page.access.contacts, canInvite: page.access.canInvite))
     }
 
     var body: some View {
@@ -199,32 +215,38 @@ struct EnrolStudentPage: View {
                 StudentPageTitle(text: l10n.t("students-new-title"))
                 if let failure = model.failure { MbBanner(kind: .error, text: failure.message(l10n)) }
 
-                VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                    StudentSectionTitle(text: l10n.t("students-search-before-add"))
-                    MbSearchField(
-                        label: l10n.t("students-search-label"), query: $model.searchQuery, clearLabel: l10n.t("action-close")
-                    )
-                    ForEach(model.searchStudents, id: \.studentId) { student in
-                        MbListRow(
-                            primary: student.displayName, secondary: studentIsolate(student.schoolNumber),
-                            onTap: { page.open(.StudentRecord, id: student.studentId) }
-                        )
-                    }
-                    ForEach(model.searchCandidates, id: \.personId) { person in
-                        MbListRow(
-                            primary: person.displayName, secondary: l10n.t("guardians-use-for-student"),
-                            onTap: { model.linkCandidate(person) }
-                        )
-                    }
-                }
+                if let created = model.created, let status = created.value2.invitationStatus?.rawValue {
+                    MbBanner(kind: .info, text: l10n.t(invitationNotice(status)))
+                    MbButton(l10n.t("action-continue")) { openCreated(created.studentId) }
+                } else {
+                    studentSection
+                    MbProfilePhotoPicker(draft: photo)
 
-                studentSection
-                MbProfilePhotoPicker(draft: photo)
-                guardianSections
-                conflictSection
+                    VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                        StudentSectionTitle(text: l10n.t("students-search-people"))
+                        MbSearchField(
+                            label: l10n.t("students-search-label"), query: $model.searchQuery, clearLabel: l10n.t("action-close")
+                        )
+                        ForEach(model.searchStudents, id: \.studentId) { student in
+                            MbListRow(
+                                primary: student.displayName, secondary: studentIsolate(student.schoolNumber),
+                                onTap: { page.open(.StudentRecord, id: student.studentId) }
+                            )
+                        }
+                        ForEach(model.searchCandidates, id: \.personId) { person in
+                            MbListRow(
+                                primary: person.displayName, secondary: l10n.t("guardians-use-for-student"),
+                                onTap: { model.linkCandidate(person) }
+                            )
+                        }
+                    }
 
-                MbButton(l10n.t("students-submit-enrol"), size: .wide, loading: model.submitting, enabled: !photo.loading) {
-                    Task { await model.submit(photo: photo.jpeg) }
+                    guardianSections
+                    conflictSection
+
+                    MbButton(l10n.t("students-submit-enrol"), size: .wide, loading: model.submitting, enabled: !photo.loading) {
+                        Task { await model.submit(photo: photo.jpeg) }
+                    }
                 }
             }
             .padding(Tokens.Space.s4)
@@ -235,12 +257,18 @@ struct EnrolStudentPage: View {
             guard !Task.isCancelled else { return }
             await model.updateSearch()
         }
+        .task(id: model.nameAr) {
+            let query = model.nameAr
+            model.nameMatches = []
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await model.searchName(query)
+        }
         .onChange(of: model.signature) { _, _ in model.formChanged() }
         .onChange(of: model.created) { _, created in
             // The record replaces the form in the back stack.
-            if let created {
-                page.back()
-                page.open(.StudentRecord, id: created.studentId)
+            if let created, created.value2.invitationStatus == nil {
+                openCreated(created.studentId)
             }
         }
         .onChange(of: model.failure) { _, failure in
@@ -248,10 +276,28 @@ struct EnrolStudentPage: View {
         }
     }
 
+    private func openCreated(_ studentId: String) {
+        page.back()
+        page.open(.StudentRecord, id: studentId)
+    }
+
+    private func invitationNotice(_ status: String) -> String {
+        switch status {
+        case "submitted": "students-invite-submitted"
+        case "held": "students-invite-held"
+        case "replayed": "students-invite-replayed"
+        default: "students-invite-unconfirmed"
+        }
+    }
+
     private var studentSection: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             StudentSectionTitle(text: l10n.t("students-section-student"))
             MbTextField(label: l10n.t("field-name-ar"), text: $model.nameAr, error: model.fieldErrors["name_ar"])
+            ForEach(model.nameMatches, id: \.studentId) { student in
+                MbListRow(primary: student.displayName, secondary: studentIsolate(student.schoolNumber),
+                          onTap: { page.open(.StudentRecord, id: student.studentId) })
+            }
             MbTextField(label: l10n.t("field-name-latin"), text: $model.nameLatin, kind: .ltr, error: model.fieldErrors["name_latin"])
             MbRadioGroup(
                 legend: l10n.t("students-field-sex"),
@@ -282,7 +328,7 @@ struct EnrolStudentPage: View {
             StudentSectionTitle(text: l10n.t("students-section-guardians"))
             ForEach(model.guardians.indices, id: \.self) { index in
                 StudentGuardianDraftSection(
-                    index: index, draft: $model.guardians[index], canEnterPhone: model.canEnterPhone,
+                    index: index, draft: $model.guardians[index], canEnterPhone: model.canEnterPhone, canInvite: model.canInvite,
                     fieldErrors: model.fieldErrors
                 )
             }
@@ -318,6 +364,7 @@ struct StudentGuardianDraftSection: View {
     let index: Int
     @Binding var draft: StudentGuardianDraft
     let canEnterPhone: Bool
+    let canInvite: Bool
     let fieldErrors: [String: String]
 
     @Environment(\.l10n) private var l10n
@@ -344,6 +391,9 @@ struct StudentGuardianDraftSection: View {
                     label: l10n.t("guardians-field-email"), text: $draft.email, kind: .ltr,
                     error: fieldErrors["guardians.\(index).email"]
                 )
+                if canInvite && !draft.email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    MbCheckbox(label: l10n.t("creation-invite-guardian"), isOn: $draft.sendInvitation)
+                }
                 MbSelect(
                     label: l10n.t("guardians-field-language"),
                     options: StudentSchemas.ContactLanguage.allCases.map { MbOption(id: $0.rawValue, label: StudentLabels.language($0, l10n)) },

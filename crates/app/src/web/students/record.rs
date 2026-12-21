@@ -400,6 +400,10 @@ fn tab_of(query: &HashMap<String, String>) -> &'static str {
 
 fn notice_key(value: &str) -> Option<&'static str> {
     match value {
+        "students-invite-submitted" => Some("students-invite-submitted"),
+        "students-invite-held" => Some("students-invite-held"),
+        "students-invite-unconfirmed" => Some("students-invite-unconfirmed"),
+        "students-invite-replayed" => Some("students-invite-replayed"),
         "students-created" => Some("students-created"),
         "saved-notice" => Some("saved-notice"),
         "guardians-added" => Some("guardians-added"),

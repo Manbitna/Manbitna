@@ -454,3 +454,11 @@ US1 → US2 → US3 → US4 (MVP) → US6 (visibility, the first moment teachers
   Preserve the session and register history, complete rollback before redisplaying a refused web
   form, and show the inactive-date error beside the preserved date. Update V7 and the existing
   API, HTML and access checks for a successful past start and invalid dates.
+
+
+## Amendment · One-step office creation
+
+- [x] T241 [US2] Update creation and search contracts and implement permission-checked, transactional invitation and replay handling (FR-022–FR-023).
+- [x] T243 [US2] Connect desktop and responsive web directory actions, inline search, and invitation controls (FR-022–FR-023).
+- [x] T245 [US2] Connect matching Android and iPhone directory actions and forms to the contract (FR-022–FR-023).
+- [x] T247 [US2] Verify tenant, privilege, retry and delivery behavior, then run native parity and web/mobile form checks (FR-022–FR-023).

@@ -33,27 +33,36 @@ struct StaffDirectoryView: View {
         PageFormatReader(monthNames: monthNames) { format in
             SchedPage(padded: false) {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                    if !selectionOnly {
-                        MbButton(l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add"), variant: .secondary, icon: "user-plus") { showAdd.toggle() }
-                    }
-                    FailureBanner(failure: model.failure ?? printing.failure, onRetry: { Task { await model.search(text) } }) { model.failure = nil }
-                    NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
-                    MbSearchField(label: l10n.t("staff-search-label"), query: $text, loading: model.loading)
-                    if let printer, !selectionOnly {
-                        MbButton(l10n.t("directory-print-action"), variant: .secondary, icon: "printer") {
-                            Task { await printing.run(printer(text), title: l10n.t(directoryTitleKey)) }
+                    if showAdd {
+                        FailureBanner(failure: model.failure) { model.failure = nil }
+                        MbButton(l10n.t("action-back"), variant: .quiet) {
+                            model.failure = nil
+                            showAdd = false
                         }
-                        .disabled(printing.busy)
-                    }
-                    if showAdd && !selectionOnly {
                         AddStaffForm(model: model, format: format) { id in
                             showAdd = false
                             onOpen(id)
                         }
+                    } else {
+                        FailureBanner(failure: model.failure ?? printing.failure, onRetry: {
+                            Task { await model.search(text) }
+                        }) { model.failure = nil }
+                        if !selectionOnly && model.canCreate {
+                            MbButton(l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add"),
+                                     variant: .secondary, icon: "user-plus") { showAdd = true }
+                        }
+                        NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
+                        MbSearchField(label: l10n.t("staff-search-label"), query: $text, loading: model.loading)
+                        if let printer, !selectionOnly {
+                            MbButton(l10n.t("directory-print-action"), variant: .secondary, icon: "printer") {
+                                Task { await printing.run(printer(text), title: l10n.t(directoryTitleKey)) }
+                            }
+                            .disabled(printing.busy)
+                        }
                     }
                 }
                 .padding(.horizontal, Tokens.Space.s4)
-                list(format)
+                if !showAdd { list(format) }
             }
             .task(id: text) {
                 // Typing waits for a pause; the first load is at once.
@@ -110,6 +119,13 @@ private struct AddStaffForm: View {
     let format: PageFormat
     let onCreated: (String) -> Void
 
+    @State private var submissionId = UUID().uuidString
+    @State private var personId: String?
+    @State private var email = ""
+    @State private var sendInvitation = true
+    @State private var accessRole = ""
+    @State private var matches: [Sched.StaffPersonCandidate] = []
+    @State private var created: Sched.StaffRecord?
     @State private var nameAr = ""
     @State private var photo = ProfilePhotoDraft()
     @State private var kind = "regular"
@@ -118,32 +134,101 @@ private struct AddStaffForm: View {
     @State private var endsOn: LocalDate?
     @Environment(\.l10n) private var l10n
 
+    private var teaching: Bool { model.directoryFilter == .teachers }
+    private var canShowInvitation: Bool { model.canInvite && (personId != nil || !email.schedTrimmed.isEmpty) }
+    private var inviting: Bool { canShowInvitation && sendInvitation }
+
+    private func invitationNotice(_ status: String?) -> String {
+        switch status {
+        case "submitted": "staff-invite-submitted"
+        case "held": "staff-invite-held"
+        case "replayed": "staff-invite-replayed"
+        default: "staff-invite-unconfirmed"
+        }
+    }
+
     var body: some View {
         let errors = model.fieldErrors
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            MbSectionHeader(text: l10n.t("staff-add-title"))
-            MbTextField(label: l10n.t("staff-person-new"), text: $nameAr, error: errors["name_ar"])
-            MbProfilePhotoPicker(draft: photo)
-            MbSegmented(
-                options: ["regular", "occasional", "external"].map { MbOption(id: $0, label: l10n.t(kindKey($0))) },
-                selectedId: kind
-            ) { kind = $0 }
-            MbTextField(label: l10n.t("staff-title-label"), text: $title)
-            SchedDateField(label: l10n.t("staff-starts-label"), value: $startsOn, format: format, error: errors["starts_on"])
-            SchedDateField(
-                label: l10n.t("staff-ends-label"), value: $endsOn, format: format, error: errors["ends_on"], optional: true
-            )
-            MbFieldMessage(text: l10n.t("staff-ends-help"))
-            MbButton(l10n.t("action-save"), loading: model.loading, enabled: startsOn != nil && !nameAr.schedTrimmed.isEmpty && !photo.loading) {
-                Task {
-                    let trimmedTitle = title.schedTrimmed
-                    let created = await model.create(
-                        nameAr: nameAr.schedTrimmed, kind: kind, title: trimmedTitle.isEmpty ? nil : trimmedTitle,
-                        startsOn: SchedDates.iso(startsOn), endsOn: endsOn.map { SchedDates.iso($0) }, photo: photo.jpeg
-                    )
-                    if let created { onCreated(created) }
+            MbSectionHeader(text: l10n.t(teaching ? "teachers-directory-add" : "staff-add-title"))
+            if let created {
+                MbBanner(kind: .info, text: l10n.t(invitationNotice(created.invitationStatus)))
+                MbButton(l10n.t("action-continue")) { onCreated(created.id) }
+            } else {
+                MbTextField(
+                    label: l10n.t("field-name-ar"),
+                    text: Binding(get: { nameAr }, set: {
+                        if personId != nil { sendInvitation = true }
+                        nameAr = $0
+                        personId = nil
+                    }),
+                    error: errors["person_id"] ?? errors["name_ar"]
+                )
+                ForEach(matches) { person in
+                    MbListRow(primary: person.name, onTap: {
+                        personId = person.id
+                        nameAr = person.name
+                        sendInvitation = false
+                        matches = []
+                    })
+                }
+                if personId == nil {
+                    MbTextField(label: l10n.t("field-email"), text: $email, kind: .ltr, error: errors["email"])
+                }
+                if canShowInvitation {
+                    MbCheckbox(label: l10n.t(teaching ? "creation-invite-teacher" : "creation-invite-staff"), isOn: $sendInvitation)
+                }
+                if inviting && !teaching {
+                    MbSelect(
+                        label: l10n.t("staff-access-role"),
+                        options: [
+                            MbOption(id: "administrator", label: l10n.t("role-administrator")),
+                            MbOption(id: "finance_officer", label: l10n.t("role-finance-officer")),
+                            MbOption(id: "director", label: l10n.t("role-director")),
+                        ],
+                        selectedId: accessRole, error: errors["access_role"]
+                    ) { accessRole = $0 }
+                }
+                MbProfilePhotoPicker(draft: photo)
+                MbSegmented(
+                    options: ["regular", "occasional", "external"].map { MbOption(id: $0, label: l10n.t(kindKey($0))) },
+                    selectedId: kind
+                ) { kind = $0 }
+                MbTextField(label: l10n.t("staff-title-label"), text: $title)
+                SchedDateField(label: l10n.t("staff-starts-label"), value: $startsOn, format: format, error: errors["starts_on"])
+                SchedDateField(
+                    label: l10n.t("staff-ends-label"), value: $endsOn, format: format, error: errors["ends_on"], optional: true
+                )
+                MbFieldMessage(text: l10n.t("staff-ends-help"))
+                MbButton(l10n.t("action-save"), loading: model.loading, enabled: startsOn != nil && !nameAr.schedTrimmed.isEmpty && !photo.loading && (!inviting || teaching || !accessRole.isEmpty)) {
+                    Task {
+                        let trimmedTitle = title.schedTrimmed
+                        let created = await model.create(
+                            nameAr: nameAr.schedTrimmed, kind: kind, title: trimmedTitle.isEmpty ? nil : trimmedTitle,
+                            startsOn: SchedDates.iso(startsOn), endsOn: endsOn.map { SchedDates.iso($0) }, photo: photo.jpeg,
+                            options: .init(submissionId: submissionId, personId: personId, email: email.schedTrimmed,
+                                           sendInvitation: inviting, accessRole: accessRole.isEmpty ? nil : accessRole)
+                        )
+                        if let created {
+                            if let record = model.detail, record.invitationStatus != nil {
+                                self.created = record
+                            } else {
+                                onCreated(created)
+                            }
+                        }
+                    }
                 }
             }
+        }
+        .task(id: nameAr) {
+            matches = []
+            let query = nameAr.schedTrimmed
+            guard personId == nil, query.count >= 2 else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            let found = await model.findPeople(query)
+            guard !Task.isCancelled, personId == nil, nameAr.schedTrimmed == query else { return }
+            matches = found
         }
     }
 }

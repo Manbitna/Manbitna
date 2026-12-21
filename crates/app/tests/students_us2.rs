@@ -1087,3 +1087,160 @@ async fn the_staff_and_people_forms_record_the_form_of_address() {
     let stored: Option<String> = site.db.owner.query_one("SELECT form_of_address FROM persons WHERE id = $1", &[&ids::PERSON_SIDR_DIRECTOR]).await.unwrap().get(0);
     assert_eq!(stored.as_deref(), Some("f"));
 }
+
+/// 002 FR-021–FR-023: enroll and invite the chosen guardian in one authorized, retryable write.
+#[tokio::test]
+async fn one_step_guardian_invitation_is_scoped_atomic_and_retryable() {
+    use serde_json::json;
+    let Some(site) = site().await else { return };
+    let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let token = site.token_for(director).await;
+    let path = format!("/api/v1/m/{director}/students");
+    let payload = json!({
+        "submission_id": new_id(),
+        "name_ar": "سلمى بنت يونس",
+        "sex": "female",
+        "date_of_birth": "2016-03-15",
+        "guardians": [
+            {
+                "new_guardian": {"name_ar": "زينب بنت سالم", "email": "one-step-mother@example.test"},
+                "link": {"relationship": "mother", "priority": 2},
+                "send_invitation": true
+            },
+            {
+                "new_guardian": {"name_ar": "يونس بن عادل", "email": "one-step-father@example.test"},
+                "link": {"relationship": "father", "priority": 1}
+            }
+        ]
+    });
+    let count = site.count("students").await;
+    let invitations = site.count("invitations").await;
+
+    let plain = plain_admin(&site).await;
+    let plain_token = site.token_for(plain).await;
+    let plain_path = format!("/api/v1/m/{plain}/students");
+    assert_eq!(site.api(Method::POST, &plain_path, &plain_token, Some(payload.clone())).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.count("students").await, count);
+
+    let mut invalid = payload.clone();
+    invalid["guardians"][0]["new_guardian"].as_object_mut().unwrap().remove("email");
+    let refused = site.api(Method::POST, &path, &token, Some(invalid)).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
+    assert_eq!(site.count("students").await, count);
+    assert_eq!(site.count("invitations").await, invitations);
+
+    let created = site.api(Method::POST, &path, &token, Some(payload.clone())).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let created = created.json();
+    assert_eq!(created["invitation_status"], "submitted");
+    let guardian_role: String = site.db.owner.query_one(
+        "SELECT m.role::text FROM invitations i JOIN memberships m ON m.id = i.membership_id WHERE i.email = $1::text::citext",
+        &[&"one-step-mother@example.test"],
+    ).await.unwrap().get(0);
+    assert_eq!(guardian_role, "guardian");
+    let replayed = site.api(Method::POST, &path, &token, Some(payload)).await.json();
+    assert_eq!(replayed["student_id"], created["student_id"]);
+    assert_eq!(replayed["invitation_status"], "replayed");
+    assert_eq!(site.count("students").await, count + 1);
+    assert_eq!(site.count("invitations").await, invitations + 1);
+
+    let other = ids::MEMBERSHIP_NOUR_DIRECTOR;
+    let other_token = site.token_for(other).await;
+    let other_path = format!("/api/v1/m/{other}/students/{}", created["student_id"].as_str().unwrap());
+    assert_eq!(site.api(Method::GET, &other_path, &other_token, None).await.status, StatusCode::NOT_FOUND);
+}
+
+/// 003 FR-022–FR-023: teacher access follows the directory action; employee access is explicit.
+#[tokio::test]
+async fn one_step_staff_search_and_invitations_respect_the_directory_role() {
+    use serde_json::json;
+    let Some(site) = site().await else { return };
+    let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let token = site.token_for(director).await;
+    let path = format!("/api/v1/m/{director}/staff");
+    let mut payload = json!({
+        "submission_id": new_id(),
+        "person": {"name_ar": "هناء بنت سليم", "email": "one-step-teacher@example.test"},
+        "kind": "regular",
+        "starts_on": "2099-01-01",
+        "teaching": true,
+        "send_invitation": true
+    });
+    let count = site.count("staff").await;
+    payload["access_role"] = json!("director");
+    let wrong = site.api(Method::POST, &path, &token, Some(payload.clone())).await;
+    assert_eq!(wrong.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", wrong.body);
+    assert_eq!(site.count("staff").await, count);
+
+    payload.as_object_mut().unwrap().remove("access_role");
+    let response = site.api(Method::POST, &path, &token, Some(payload.clone())).await;
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    let record = response.json();
+    assert_eq!(record["invitation_status"], "submitted");
+    let replayed = site.api(Method::POST, &path, &token, Some(payload)).await.json();
+    assert_eq!(replayed["id"], record["id"]);
+    assert_eq!(replayed["invitation_status"], "replayed");
+    assert_eq!(site.count("staff").await, count + 1);
+    let matches = |id| format!("/api/v1/m/{id}/staff/person-candidates?q={}", enc("هناء بنت سليم"));
+    let sidr = site.api(Method::GET, &matches(director), &token, None).await.json();
+    assert_eq!(sidr["items"][0]["person_id"], record["person_id"]);
+    assert!(sidr["items"][0].get("email").is_none());
+    let email_query = format!("{path}/person-candidates?q={}", enc("one-step-teacher@example.test"));
+    let by_email = site.api(Method::GET, &email_query, &token, None).await.json();
+    assert_eq!(by_email["items"], json!([]));
+    let other = ids::MEMBERSHIP_NOUR_DIRECTOR;
+    let other_token = site.token_for(other).await;
+    let nour = site.api(Method::GET, &matches(other), &other_token, None).await.json();
+    assert_eq!(nour["items"], json!([]));
+}
+
+/// 002/003: directory links expose the combined forms and inline searches reuse school-local results.
+#[tokio::test]
+async fn one_step_web_directory_actions_and_forms() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let students = site.get(SIDR_DIRECTOR, &director).await;
+    assert!(students.body.contains("/students/new"));
+    let form = site.get(&format!("{SIDR_DIRECTOR}/new"), &director).await;
+    assert_eq!(form.status, StatusCode::OK, "{}", form.body);
+    assert!(form.body.contains("g0_send_invitation"));
+    assert!(form.body.contains("student-name-matches"));
+    let inline = site.get_fragment(&format!("{SIDR_DIRECTOR}/new?name_ar={}", enc("أمين")), &director).await;
+    assert!(inline.body.contains("/students/"), "{}", inline.body);
+    assert!(!inline.body.contains("guardian_id="));
+    let submission = new_id().to_string();
+    let mut fields = child("رؤى بنت لؤي", "2016-03-15", "سامية بنت أنيس");
+    fields.extend([
+        ("submission_id", submission.as_str()),
+        ("g0_email", "one-step-web-guardian@example.test"),
+        ("g0_send_invitation", "1"),
+    ]);
+    let result = site.form(SIDR_DIRECTOR, &director, &fields).await;
+    assert_eq!(result.status, StatusCode::SEE_OTHER, "{}", result.body);
+    assert!(result.header("location").contains("students-invite-submitted"));
+    let replay = site.form(SIDR_DIRECTOR, &director, &fields).await;
+    assert!(replay.header("location").contains("students-invite-replayed"));
+
+    let staff_base = "/s/sidr/director/office/staff";
+    let teacher = site.get(&format!("{staff_base}/new"), &director).await;
+    assert_eq!(teacher.status, StatusCode::OK, "{}", teacher.body);
+    assert!(teacher.body.contains("name=\"send_invitation\""));
+    assert!(!teacher.body.contains("name=\"access_role\""));
+    let employees = "/s/sidr/director/admin/employees";
+    let staff = site.get(&format!("{employees}/new"), &director).await;
+    assert_eq!(staff.status, StatusCode::OK, "{}", staff.body);
+    assert!(staff.body.contains("name=\"access_role\""));
+    let staff_submission = new_id().to_string();
+    let staff_fields = [
+        ("submission_id", staff_submission.as_str()),
+        ("name_ar", "هدى بنت نافع"),
+        ("email", "one-step-web-teacher@example.test"),
+        ("kind", "regular"),
+        ("starts_on", "2099-01-01"),
+        ("invitation_ui", "1"),
+        ("send_invitation", "1"),
+    ];
+    let result = site.form(staff_base, &director, &staff_fields).await;
+    assert_eq!(result.status, StatusCode::SEE_OTHER, "{}", result.body);
+    assert!(result.header("location").contains("invite-submitted"));
+}

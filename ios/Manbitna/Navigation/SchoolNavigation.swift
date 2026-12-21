@@ -76,6 +76,7 @@ struct SchoolAccess: Sendable, Equatable {
     var suggestionBox = false
 
     var office: Bool { role == "director" || role == "administrator" }
+    var canInvite: Bool { office && permissions.contains("manage_roles") }
     var contacts: Bool { permissions.contains("contact_visibility") }
     var coverDesk: Bool { office || role == "teacher" && verifiedCoverCoordinator }
     private var family: Bool { role == "guardian" || role == "student" }

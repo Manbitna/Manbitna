@@ -72,7 +72,7 @@ internal fun StudentsNavGraph(
         }
         SchoolPage.Enrol -> {
             val vm = rememberScreenDraft("enrol") {
-                EnrolStudentViewModel(api, membershipId, canEnterPhone = access.contacts)
+                EnrolStudentViewModel(api, membershipId, canEnterPhone = access.contacts, canInvite = access.canInvite)
             }
             EnrolStudentScreen(
                 viewModel = vm,

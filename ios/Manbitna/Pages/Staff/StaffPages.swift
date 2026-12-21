@@ -26,7 +26,7 @@ enum StaffPages: PageArea {
         switch route.page {
         case .Staff, .Employees:
             let directory: Sched.StaffDirectory = route.page == .Staff ? .teachers : .employees
-            var view = StaffDirectoryView(model: StaffModel(service: service, directory: directory), monthNames: monthNames) {
+            var view = StaffDirectoryView(model: StaffModel(service: service, directory: directory, canInvite: context.app.access?.canInvite ?? false, canCreate: !teacherMode), monthNames: monthNames) {
                 open(SchoolRoute(.StaffDetail, id: $0))
             }
             if !teacherMode {

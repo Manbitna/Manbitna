@@ -29,7 +29,6 @@ use domain::calendar::{exclusive_end, inclusive_end, week_order};
 use domain::staff::{StaffKind, Window};
 use domain::{Action, Role};
 use i18n::{Args, Translator};
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::school_host::school_path;
@@ -511,6 +510,10 @@ struct NewPage {
     people: Vec<Choice>,
     more_note: String,
     access_roles: Vec<Choice>,
+    can_invite: bool,
+    teaching: bool,
+    send_invitation: bool,
+    invite_existing: bool,
 }
 
 const STAFF_ACCESS_ROLES: [Role; 4] = [Role::Director, Role::Administrator, Role::Teacher, Role::FinanceOfficer];
@@ -523,17 +526,7 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
     let (tr, layout, shell) = chrome(req, auth, &tr_title).await?;
     let base = directory_path(actor, directory);
     // The people who match the picker's search: anyone of the school may become staff.
-    let found = db::persons::list_people(
-        &req.tx,
-        &db::persons::PeopleQuery {
-            audience: db::persons::Audience::All,
-            q: Some(pq.to_string()).filter(|q| !q.trim().is_empty()),
-            limit: 31,
-            ..db::persons::PeopleQuery::default()
-        },
-    )
-    .await
-    .map_err(|e| auth.internal(e))?;
+    let found = db::persons::search_names(&req.tx, pq, 31).await.map_err(|e| auth.internal(e))?;
     let more = found.len() > 30;
     let mut people = vec![Choice::new("", tr.t("staff-person-new"))];
     people.extend(
@@ -567,8 +560,8 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
         people.insert(1, Choice::new(id.to_string(), crate::page::display_name(person.name_ar.as_deref(), person.name_latin.as_deref())));
     }
     let access_roles = if may(actor, Action::ManageInvitations) {
-        std::iter::once(Choice::new("", tr.t("staff-add-without-login")))
-            .chain(STAFF_ACCESS_ROLES.map(|role| Choice::new(role.as_str(), tr.t(role.message_key()))))
+        std::iter::once(Choice::new("", tr.t("action-choose")))
+            .chain(STAFF_ACCESS_ROLES.into_iter().filter(|role| *role != Role::Teacher).map(|role| Choice::new(role.as_str(), tr.t(role.message_key()))))
             .collect()
     } else {
         Vec::new()
@@ -590,6 +583,10 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
         people,
         more_note: if more { tr.t("person-pick-more") } else { String::new() },
         access_roles,
+        can_invite: may(actor, Action::ManageInvitations),
+        teaching: directory.teaching(),
+        send_invitation: typed.is_none_or(|value| value.form.text("email").is_empty() || value.form.get("send_invitation").is_some()),
+        invite_existing: typed.is_some_and(|value| value.form.get("invite_existing").is_some()),
     })
 }
 
@@ -597,7 +594,7 @@ async fn new_form(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageStaff)?;
-    let pq = query.get("pq").cloned().unwrap_or_default();
+    let pq = query.get("pq").or_else(|| query.get("name_ar")).cloned().unwrap_or_default();
     let page = build_new(&req, &auth, &pq, None, None).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -628,18 +625,6 @@ macro_rules! begin {
         let $req = $auth.begin(&mut $conn).await?;
         allow(&$auth, &$req.actor, $action)?;
     };
-}
-
-fn staff_submission_id(actor: &Actor, submission: Uuid) -> Uuid {
-    // A client-supplied key must not address a primary key in another tenant or membership.
-    let mut hash = Sha256::new();
-    hash.update(b"staff-submission");
-    hash.update(actor.school_id.as_bytes());
-    hash.update(actor.membership_id.as_bytes());
-    hash.update(submission.as_bytes());
-    let mut bytes = [0; 16];
-    bytes.copy_from_slice(&hash.finalize()[..16]);
-    uuid::Builder::from_custom_bytes(bytes).into_uuid()
 }
 
 /// Wall-clock phase durations in milliseconds, for the Worker's logs only.
@@ -691,21 +676,31 @@ async fn create_staff(
     let req = entered?;
     allow(auth, &req.actor, Action::ManageStaff)?;
     let requested = form.text("access_role");
-    if !requested.is_empty() {
+    let combined_form = form.get("invitation_ui").is_some();
+    let teaching = directory_of(auth).teaching();
+    let inviting = if combined_form {
+        (form.get("send_invitation").is_some() && !form.text("email").is_empty() && form.text("person_id").is_empty())
+            || (form.get("invite_existing").is_some() && !form.text("person_id").is_empty())
+    } else {
+        !requested.is_empty()
+    };
+    if inviting {
         allow(auth, &req.actor, Action::ManageInvitations)?;
     }
     let submission = Uuid::parse_str(&form.text("submission_id"))
         .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
-    let id = staff_submission_id(&req.actor, submission);
+    let id = crate::people::scoped_submission_id(&req.actor, b"staff-submission", submission);
     let known = db::staff::stints::lock_submission(&req, id).await.map_err(|e| auth.internal(e))?;
     if known {
         mark("save");
-        let notice = if requested.is_empty() { "added" } else { "invite-replayed" };
+        let notice = if !inviting { "added" } else { "invite-replayed" };
         return Ok(see_other(&back_to(auth, id, notice)));
     }
     let now_ms = (config.now_ms)();
     let attempt = async {
-        let role = if requested.is_empty() {
+        let role = if combined_form {
+            staff::creation_invitation_role(teaching, inviting, &requested)?
+        } else if requested.is_empty() {
             None
         } else {
             Some(Role::parse(&requested).filter(|role| STAFF_ACCESS_ROLES.contains(role))
@@ -722,7 +717,7 @@ async fn create_staff(
                 let field = match field {
                     "role" => "access_role",
                     "person_id" if staff_form.person_id.is_empty() => "email",
-                    "person_id" => "person_id",
+                    "person_id" => "invite_existing",
                     _ => "access_role",
                 };
                 Refused::Invalid(BTreeMap::from([(field, key)]))

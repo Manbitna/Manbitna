@@ -357,6 +357,30 @@ pub fn search_pattern(q: &str) -> Option<String> {
     Some(format!("%{out}%"))
 }
 
+/// A school person's identity for a name picker. Contact fields are neither read nor searched.
+pub struct PersonNameHit {
+    pub person_id: Uuid,
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+}
+
+pub async fn search_names(tx: &impl GenericClient, query: &str, limit: i64) -> Result<Vec<PersonNameHit>> {
+    let Some(pattern) = search_pattern(query) else {
+        return Ok(Vec::new());
+    };
+    let rows = tx.query_typed(
+        "SELECT id, name_ar, name_latin FROM persons \
+         WHERE school_id = (SELECT app.current_school_id()) AND archived_at IS NULL AND name_search ILIKE $1 \
+         ORDER BY name_search, id LIMIT $2",
+        &[(&pattern, Type::TEXT), (&limit, Type::INT8)],
+    ).await?;
+    rows.into_iter().map(|row| Ok(PersonNameHit {
+        person_id: row.try_get(0)?,
+        name_ar: row.try_get(1)?,
+        name_latin: row.try_get(2)?,
+    })).collect()
+}
+
 const PERSON_COLUMNS: &str = "p.id, p.name_ar, p.name_latin, p.email::text, \
     EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id), p.form_of_address, \
     EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id), \

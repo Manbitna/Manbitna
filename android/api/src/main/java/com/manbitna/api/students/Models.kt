@@ -177,6 +177,7 @@ data class GuardianAttach(
     val startsOn: String? = null,
     val verificationDocument: VerificationDocument? = null,
     val confirmations: Confirmations? = null,
+    val sendInvitation: Boolean = false,
 )
 
 data class StudentCreate(
@@ -191,6 +192,7 @@ data class StudentCreate(
     val guardians: List<GuardianAttach> = emptyList(),
     val confirmations: Confirmations? = null,
     val photo: String? = null,
+    val submissionId: String? = null,
 )
 
 data class StudentUpdate(
@@ -297,6 +299,7 @@ data class StudentDetail(
     val permissions: StudentPermissions = StudentPermissions(),
     val warnings: List<String> = emptyList(),
     val photo: String? = null,
+    val invitationStatus: String? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }

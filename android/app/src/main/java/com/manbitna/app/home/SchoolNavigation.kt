@@ -73,6 +73,7 @@ internal data class SchoolAccess(
     val scanSession: Boolean = false,
 ) {
     val office: Boolean get() = role == "director" || role == "administrator"
+    val canInvite: Boolean get() = office && "manage_roles" in permissions
     val contacts: Boolean get() = "contact_visibility" in permissions
     val coverDesk: Boolean get() = office || role == "teacher" && verifiedCoverCoordinator
     private val family: Boolean get() = role == "guardian" || role == "student"

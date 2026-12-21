@@ -223,6 +223,7 @@ pub struct NewGuardian<'a> {
 /// One link written by [`enrol`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EnrolledLink {
+    pub input_index: Option<usize>,
     pub link_id: Uuid,
     pub guardian_id: Uuid,
     pub person_id: Uuid,
@@ -294,6 +295,30 @@ pub async fn enrol(
     guardians: &[NewGuardian<'_>],
     confirmations: &Confirmations,
     new_id: &mut impl FnMut() -> Uuid,
+) -> std::result::Result<Enrolled, EnrolError> {
+    enrol_with_id(tx, actor, request_id, student, guardians, confirmations, new_id, None).await
+}
+
+pub async fn lock_enrolment_submission(req: &crate::context::Request<'_>, id: Uuid) -> Result<bool> {
+    let key = format!("{}/{id}", req.actor.school_id);
+    req.tx.query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1, 6183))", &[(&key, Type::TEXT)]).await?;
+    let rows = req.tx.query_typed(
+        "SELECT 1 FROM students WHERE school_id = (SELECT app.current_school_id()) AND id = $1",
+        &[(&id, Type::UUID)],
+    ).await?;
+    Ok(!rows.is_empty())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn enrol_with_id(
+    tx: &impl GenericClient,
+    actor: &Actor,
+    request_id: Uuid,
+    student: &NewStudent<'_>,
+    guardians: &[NewGuardian<'_>],
+    confirmations: &Confirmations,
+    new_id: &mut impl FnMut() -> Uuid,
+    student_id: Option<Uuid>,
 ) -> std::result::Result<Enrolled, EnrolError> {
     let school_id = actor.school_id;
     let actor_membership = actor.membership_id;
@@ -547,7 +572,7 @@ pub async fn enrol(
         return Err(EnrolError::Conflict(findings));
     }
 
-    let student_id = new_id();
+    let student_id = student_id.unwrap_or_else(&mut *new_id);
     let student_person = new_id();
 
     // Persons: the student, then the guardians that are new people.
@@ -593,7 +618,7 @@ pub async fn enrol(
         l_payer.push(true);
         l_starts.push(student.enrolled_on);
         l_doc.push(None);
-        links_out.push(EnrolledLink { link_id, guardian_id: own_guardian, person_id: student_person, new_guardian: true });
+        links_out.push(EnrolledLink { input_index: None, link_id, guardian_id: own_guardian, person_id: student_person, new_guardian: true });
     }
     for i in order {
         let slot = &guardians[i];
@@ -621,7 +646,7 @@ pub async fn enrol(
         l_payer.push(slot.link.is_payer);
         l_starts.push(slot.starts_on);
         l_doc.push(opt_doc(&slot.verification));
-        links_out.push(EnrolledLink { link_id, guardian_id: r.guardian_id, person_id: r.person_id, new_guardian: r.new_guardian });
+        links_out.push(EnrolledLink { input_index: Some(i), link_id, guardian_id: r.guardian_id, person_id: r.person_id, new_guardian: r.new_guardian });
     }
     // Guardians that already existed and are verified now: stamp their identity once, below.
     let stamp_existing: Vec<(Uuid, String)> = guardians

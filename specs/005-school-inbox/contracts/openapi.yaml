@@ -923,9 +923,12 @@ components:
         registrationId: {"type":"string","format":"uuid"}
       additionalProperties: false
     LinkTarget:
-      description: An authorized notice or feature destination. Notice links return noticeId; feature links return destination and an identifier when opening a specific record or pupil.
+      description: >-
+        An authorized notice or feature destination. Notice links return noticeId; feature links
+        return destination and an identifier when opening a specific record or pupil.
+        Amended 2026-12-20 (FR-034): childItem is sent as null unless the notice is a child-specific
+        item; then open its detail outside the inbox tab, over Home.
       type: "object"
-      description: "Amended 2026-12-20 (FR-034): childItem is sent as null unless the notice is a child-specific item; then open its detail outside the inbox tab, over Home."
       required: ["membershipId"]
       properties:
         membershipId: {"type":"string","format":"uuid"}

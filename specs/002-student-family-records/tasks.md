@@ -456,3 +456,11 @@ US3 (import) and US4 (relationships over time) next, in either order, then US5 (
 - Commit after each task with the feature and requirement, e.g.
   `feat(002): link a sibling to an existing guardian (FR-006)`. Push to `main` (AGENTS.md).
 - Migration numbers are assigned when the migration is written, after the last applied one.
+
+
+## Amendment · One-step office creation
+
+- [x] T240 [US1] Update creation and search contracts and implement permission-checked, transactional invitation and replay handling (FR-021–FR-023).
+- [x] T242 [US1] Connect desktop and responsive web directory actions, inline search, and invitation controls (FR-021–FR-023).
+- [x] T244 [US1] Connect matching Android and iPhone directory actions and forms to the contract (FR-021–FR-023).
+- [x] T246 [US1] Verify tenant, privilege, retry and delivery behavior, then run native parity and web/mobile form checks (FR-021–FR-023).

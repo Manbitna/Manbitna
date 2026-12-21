@@ -2142,6 +2142,7 @@
     <string name="inbox_student_ages_hint">أدخل كل نطاق بشرطة وافصل النطاقات بفاصلة. اترك الحقل فارغاً لإيقاف الأسئلة.</string>
     <string name="inbox_author_corrections">السماح للمرسلين بتصحيح إعلاناتهم</string>
     <string name="inbox_alert_prompt">لديك تنبيه جديد في بريد المدرسة.</string>
+    <string name="notification_school_alert">لديك تنبيه جديد من المدرسة.</string>
     <string name="inbox_att_absence_reported">أُبلغ عن غياب معلّم يوم %1$s. افتح مكتب التعويض لمعالجته.</string>
     <string name="inbox_att_absence_confirmed">أكّدت الإدارة غيابك يوم %1$s.</string>
     <string name="inbox_att_absence_withdrawn">سُحب الغياب المسجَّل يوم %1$s. راجع جدولك.</string>
@@ -4205,4 +4206,11 @@
     <string name="behaviour_card_follow_up">متابعة مستحقة</string>
     <string name="behaviour_card_follow_up_status">متابعة: %1$s</string>
     <string name="behaviour_card_open">فتح الملاحظة</string>
+    <string name="creation_invite_guardian">إرسال دعوة للدخول بصفة وليّ أمر</string>
+    <string name="creation_invite_teacher">إرسال دعوة للدخول بصفة أستاذ</string>
+    <string name="creation_invite_staff">إرسال دعوة للدخول إلى التطبيق</string>
+    <string name="students_invite_submitted">تم تسجيل التلميذ وقُبلت دعوات أولياء الأمور للمعالجة.</string>
+    <string name="students_invite_held">تم تسجيل التلميذ. تأجّل إرسال بعض الدعوات بسبب الحد اليومي للبريد.</string>
+    <string name="students_invite_unconfirmed">تم تسجيل التلميذ، وتعذّر تأكيد إرسال إحدى الدعوات. راجع الدعوات قبل إعادة الإرسال.</string>
+    <string name="students_invite_replayed">التلميذ مسجّل بالفعل. راجع الدعوات قبل إعادة الإرسال.</string>
 </resources>

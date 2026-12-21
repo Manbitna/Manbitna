@@ -1,11 +1,6 @@
 {% extends "layouts/task.html" %}
-{# Enrol a student (feature 002 T038; web-routes.md "Directory and student record"; FR-001, FR-005,
-   US1). Starts with "ابحث قبل الإضافة" (a GET search that works without JavaScript), then one form:
-   the student, up to three guardian sections, and the conflict banner (009 #33) with its boxes
-   (009 #10) when the server found an advisory finding: nothing is saved on that first submit.
-   012 FR-018, FR-033: a focused task; titled sections, two columns on desktop, sticky footer.
-   Plain forms; the search box also serves the htmx fragment `_new_results.html`.
-   Components #4 text field, #7 search, #9 date, #10 checkbox, #11 radio group, #33 banner. #}
+{# One enrolment form with inline suggestions and guardian invitations (002 FR-021–FR-023).
+   The separate lookup inside noscript preserves selection on browsers without scripts. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% import "components/choices.html" as choices %}
@@ -14,21 +9,22 @@
 {% import "components/content.html" as content %}
 {% import "components/navigation.html" as nav %}
 {% import "components/profile_photo.html" as portrait %}
-{% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/profile-photo.js" defer></script>{% endblock %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/profile-photo.js" defer></script><script src="/js/enrol-guardian.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
-<section class="stack form-body" aria-labelledby="search-h">
+<noscript><section class="stack form-body" aria-labelledby="search-h">
   <h2 class="t-heading" id="search-h">{{ tr.t("students-search-before-add") }}</h2>
   <form method="get" action="{{ search_action }}" class="filter-bar">
-    {{ inputs::search("q", tr.t("students-search-label"), "#search-results", search_action, q, tr.t("action-close")) }}
+    {{ inputs::search("q", tr.t("students-search-label"), "#guardian-search-results", search_action, q, tr.t("action-close")) }}
     {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
   </form>
-  <div id="search-results">{% include "students/_new_results.html" %}</div>
-</section>
+  <div id="guardian-search-results">{% include "students/_new_results.html" %}</div>
+</section></noscript>
 
 <form method="post" action="{{ action }}" enctype="multipart/form-data" class="stack student-form form-body" novalidate>
+  <input type="hidden" name="submission_id" value="{{ form.submission_id }}">
   {% if let Some(c) = conflict %}
   <section class="stack" role="alert" aria-label="{{ tr.t("students-conflict-hint") }}">
     {% if !c.duplicates.is_empty() %}
@@ -47,7 +43,10 @@
 
   {% call inputs::section(tr.t("students-section-student"), 2) %}
     {{ portrait::picker(tr) }}
+    <div hx-get="{{ search_action }}" hx-trigger="input changed delay:300ms from:#name_ar" hx-include="#name_ar" hx-params="name_ar" hx-target="#student-name-matches" hx-sync="this:replace">
     {% call inputs::field("name_ar", tr.t("field-name-ar"), "text", form.name_ar, "", errors.get("name_ar")) %}{% endcall %}
+      <div id="student-name-matches" aria-live="polite"></div>
+    </div>
     {% call inputs::field("name_latin", tr.t("field-name-latin"), "ltr", form.name_latin, "", errors.get("name_latin")) %}{% endcall %}
     {% call choices::radio_group("sex", tr.t("students-field-sex"), sexes, form.sex, errors.get("sex")) %}{% endcall %}
     {% call dates::date("date_of_birth", tr.t("students-field-dob"), date_cfg, form.date_of_birth, false, "", "", errors.get("date_of_birth")) %}{% endcall %}

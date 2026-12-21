@@ -65,6 +65,7 @@ struct AddPage {
     add_action: String,
     q: String,
     hits: Option<SearchHits>,
+    guardian_slot: Option<usize>,
     guardians: Vec<GuardianBlock>,
     conflict: Option<ConflictView>,
 }
@@ -74,6 +75,7 @@ struct AddPage {
 struct Results {
     tr: Translator,
     hits: Option<SearchHits>,
+    guardian_slot: Option<usize>,
 }
 
 fn student_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
@@ -103,6 +105,8 @@ async fn candidates(req: &Request<'_>, tr: Translator, student_id: Uuid, q: &str
                     secondary.push(roles);
                 }
                 HitPerson {
+                    person_id: p.person_id,
+                    guardian_id: p.guardian_id,
                     name: display_name(p.name_ar.as_deref(), p.name_latin.as_deref()),
                     secondary: secondary.join(" · "),
                     href: match p.guardian_id {
@@ -145,6 +149,7 @@ async fn build(
         q: q.to_string(),
         hits,
         guardians: vec![block],
+        guardian_slot: None,
         conflict,
     })
 }
@@ -167,7 +172,7 @@ async fn add_form(
     let q = query.get("q").cloned().unwrap_or_default();
     let hits = candidates(&req, tr, student_id, &q).await.map_err(|e| auth.internal(e))?;
     if headers.contains_key("hx-request") {
-        return Ok(no_store(render(StatusCode::OK, &Results { tr, hits }, &headers)?));
+        return Ok(no_store(render(StatusCode::OK, &Results { tr, hits, guardian_slot: None }, &headers)?));
     }
     let with_phone = crate::page::may(&req.actor, Action::ChangeContactNumber);
     let mut chosen = GuardianInput { receives_attendance: true, ..GuardianInput::default() };

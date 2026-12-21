@@ -42,6 +42,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{m}/staff"), get(list).post(create))
         .route(&format!("{m}/staff/print"), get(print))
+        .route(&format!("{m}/staff/person-candidates"), get(person_candidates))
         .route(&format!("{m}/my/staff"), get(mine))
         .route(&format!("{m}/staff/{{staffId}}"), get(one).patch(change))
         .route(&format!("{m}/staff/{{staffId}}/end"), post(end))
@@ -256,6 +257,24 @@ async fn detail_with_inline_photo(req: &Request<'_>, auth: &Auth, services: &cra
 // ---------------------------------------------------------------------------------------------
 // Writing
 
+async fn person_candidates(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ManageStaff);
+    let q = query.get("q").map_or("", |value| value.trim());
+    if q.chars().count() < 2 {
+        return Ok(reply(StatusCode::OK, &json!({ "items": [] })));
+    }
+    let people = db::persons::search_names(&req.tx, q, 8).await.map_err(|e| auth.internal(e))?;
+    let items = people.iter().map(|person| json!({
+        "person_id": person.person_id,
+        "name": crate::page::display_name(person.name_ar.as_deref(), person.name_latin.as_deref()),
+    })).collect::<Vec<_>>();
+    Ok(reply(StatusCode::OK, &json!({ "items": items })))
+}
+
 async fn create(
     auth: Auth,
     State(config): State<Config>,
@@ -292,16 +311,69 @@ async fn create(
         form_of_address: from_person("form_of_address"),
     };
     let tr = translator_for_actor(&req.actor);
+    let send_invitation = input.get("send_invitation").map(|value| {
+        value.as_bool().ok_or_else(|| crate::api::validation(
+            &headers, &[("send_invitation", tr.t("validation-choice-invalid"))],
+        ))
+    }).transpose()?.unwrap_or(false);
+    if send_invitation {
+        allow(&auth, &req, Action::ManageInvitations)?;
+    }
+    let role = staff::creation_invitation_role(teaching, send_invitation,
+        &text(&input, "access_role").unwrap_or_default()).map_err(|refused| problem_of(refused, tr, &auth))?;
     let now_ms = (config.now_ms)();
-    let id = uuid_v7(now_ms);
+    let submission = text(&input, "submission_id").map(|value| Uuid::parse_str(&value)
+        .map_err(|_| crate::api::validation(&headers, &[("submission_id", tr.t("validation-choice-invalid"))]))).transpose()?;
+    if send_invitation && submission.is_none() {
+        return Err(crate::api::validation(&headers, &[("submission_id", tr.t("validation-required"))]));
+    }
+    let id = if let Some(submission) = submission {
+        let id = crate::people::scoped_submission_id(&req.actor, b"staff-submission", submission);
+        if db::staff::stints::lock_submission(&req, id).await.map_err(|e| auth.internal(e))? {
+            let mut body = detail_after(&req, &auth, id).await?;
+            if send_invitation {
+                body["invitation_status"] = json!("replayed");
+            }
+            return Ok(reply(StatusCode::CREATED, &body));
+        }
+        id
+    } else {
+        uuid_v7(now_ms)
+    };
     match staff::create(&req, now_ms, id, &form).await {
         Ok(row) => {
+            let mut sent = Vec::new();
+            if let Some(role) = role {
+                let input = crate::people::InviteInput {
+                    person_id: row.person_id, role, grants: Vec::new(), starts_on: None, ends_on: None,
+                };
+                let invitation = crate::people::invite(&req, &input, &services.settings.app_origin, now_ms)
+                    .await.map_err(|error| {
+                        if let Some((field, key)) = crate::people::invite_error_message(&error) {
+                            let field = if field == "person_id" && !form.person_id.is_empty() {
+                                "person_id"
+                            } else if field == "person_id" {
+                                "email"
+                            } else {
+                                "access_role"
+                            };
+                            crate::api::validation(&headers, &[(field, tr.t(key))])
+                        } else {
+                            auth.internal(error)
+                        }
+                    })?;
+                sent.push(invitation);
+            }
             if let Some(photo) = photo {
                 crate::profile_photos::set(&req, &auth, &services, row.person_id, photo,
                     db::profile_photos::Change::StaffCreation, now_ms).await?;
             }
-            let body = detail_after(&req, &auth, id).await?;
+            let mut body = detail_after(&req, &auth, id).await?;
             req.commit().await.map_err(|e| auth.internal(e))?;
+            drop(conn);
+            if let Some(status) = crate::people::dispatch_created(&db, &services.invitations, sent, now_ms).await {
+                body["invitation_status"] = json!(status);
+            }
             Ok(reply(StatusCode::CREATED, &body))
         }
         Err(refused) => Err(problem_of(refused, tr, &auth)),

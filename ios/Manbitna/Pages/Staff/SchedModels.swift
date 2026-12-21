@@ -42,6 +42,20 @@ enum Sched {
         var phone: String?
         var availability: [Window]
         var photo: String? = nil
+        var invitationStatus: String? = nil
+    }
+
+    struct StaffPersonCandidate: Identifiable, Equatable, Sendable {
+        var id: String
+        var name: String
+    }
+
+    struct StaffCreationOptions: Sendable {
+        var submissionId: String?
+        var personId: String?
+        var email: String?
+        var sendInvitation = false
+        var accessRole: String?
     }
 
     struct StaffEnd: Equatable, Sendable {
@@ -250,9 +264,14 @@ protocol StaffService: Sendable {
     func listStaff(query: String?, kind: String?, directory: Sched.StaffDirectory?) async throws -> [Sched.StaffMember]
     func staff(id: String) async throws -> Sched.StaffRecord
     func myStaff() async throws -> Sched.StaffRecord
-    func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Bool, photo: String?) async throws -> Sched.StaffRecord
+    func findStaffPersonCandidates(query: String) async throws -> [Sched.StaffPersonCandidate]
+    func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Bool, photo: String?, options: Sched.StaffCreationOptions) async throws -> Sched.StaffRecord
     func endStaff(id: String, effectiveOn: String, reason: String) async throws -> Sched.StaffEnd
     func replaceAvailability(id: String, windows: [Sched.Window]) async throws -> [Sched.Window]
+}
+
+extension StaffService {
+    func findStaffPersonCandidates(query: String) async throws -> [Sched.StaffPersonCandidate] { [] }
 }
 
 /// 003 US3: groups, their teachers, rosters and enrolments, and the students an office may add.

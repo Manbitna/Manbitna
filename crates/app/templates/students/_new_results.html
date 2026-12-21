@@ -20,7 +20,11 @@
 <section class="stack" aria-label="{{ tr.t("students-search-people") }}">
   {{ content::section_header(tr.t("students-search-people")) }}
   <ul class="rows">
-    {% for p in h.people %}{{ content::row(p.name, p.secondary, p.href, "", p.name, "", "", "", true) }}{% endfor %}
+    {% for p in h.people %}
+    {% if guardian_slot.is_some() %}
+      <li><button type="button" class="btn" data-guardian-name="{{ p.name }}" {% if let Some(id) = p.guardian_id %}data-guardian-id="{{ id }}"{% else %}data-guardian-person-id="{{ p.person_id }}"{% endif %}>{{ p.name }} · {{ p.secondary }}</button></li>
+    {% else %}{{ content::row(p.name, p.secondary, p.href, "", p.name, "", "", "", true) }}{% endif %}
+    {% endfor %}
   </ul>
 </section>
 {% endif %}

@@ -28,6 +28,7 @@ data class GuardianDraft(
     val nameLatin: String = "",
     val phone: String = "",
     val email: String = "",
+    val sendInvitation: Boolean = true,
     val language: ContactLanguage = ContactLanguage.Ar,
     val relationship: Relationship = Relationship.Mother,
     val receivesAttendance: Boolean = true,
@@ -41,6 +42,7 @@ data class GuardianDraft(
 }
 
 data class EnrolStudentUiState(
+    val nameMatches: List<StudentSummary> = emptyList(),
     val searchQuery: String = "",
     val searchStudents: List<StudentSummary> = emptyList(),
     val searchCandidates: List<GuardianCandidate> = emptyList(),
@@ -71,7 +73,9 @@ class EnrolStudentViewModel(
     private val api: StudentsApi,
     private val membershipId: String,
     canEnterPhone: Boolean = true,
+    val canInvite: Boolean = false,
 ) {
+    private val submissionId = java.util.UUID.randomUUID().toString()
     var uiState by mutableStateOf(EnrolStudentUiState(canEnterPhone = canEnterPhone))
         private set
 
@@ -101,6 +105,17 @@ class EnrolStudentViewModel(
         if (query == uiState.searchQuery) uiState = uiState.copy(searchStudents = students, searchCandidates = people)
     }
 
+    fun searchName(query: String) {
+        if (query != uiState.nameAr) return
+        val items = if (query.trim().length < 2) emptyList() else {
+            when (val result = api.listStudents(membershipId, q = query.trim(), statuses = StudentStatus.entries, limit = 8)) {
+                is ApiResult.Ok -> result.value.items
+                is ApiResult.Err -> emptyList()
+            }
+        }
+        if (query == uiState.nameAr) uiState = uiState.copy(nameMatches = items)
+    }
+
     fun updateStudent(
         nameAr: String = uiState.nameAr,
         nameLatin: String = uiState.nameLatin,
@@ -113,6 +128,7 @@ class EnrolStudentViewModel(
     ) {
         uiState = uiState.copy(
             nameAr = nameAr,
+            nameMatches = if (nameAr == uiState.nameAr) uiState.nameMatches else emptyList(),
             nameLatin = nameLatin,
             sex = sex,
             dateOfBirth = dateOfBirth,
@@ -175,6 +191,7 @@ class EnrolStudentViewModel(
                     )
                 } else {
                     GuardianAttach(
+                        sendInvitation = canInvite && g.existingPersonId == null && g.email.isNotBlank() && g.sendInvitation,
                         newGuardian = GuardianCreate(
                             nameAr = g.nameAr.trim().ifEmpty { null },
                             nameLatin = g.nameLatin.trim().ifEmpty { null },
@@ -190,6 +207,7 @@ class EnrolStudentViewModel(
             }
 
         val req = StudentCreate(
+            submissionId = submissionId,
             nameAr = uiState.nameAr.trim().ifEmpty { null },
             nameLatin = uiState.nameLatin.trim().ifEmpty { null },
             sex = uiState.sex,

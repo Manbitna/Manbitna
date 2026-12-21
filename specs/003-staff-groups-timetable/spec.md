@@ -64,7 +64,7 @@ colleagues' phone numbers.
 2. **Given** a teacher available only Sunday–Tuesday mornings, **When** the office assigns them a
    Wednesday slot, **Then** the system warns that it is outside their availability.
 3. **Given** an operator who may add staff and manage invitations, **When** they open Add employee
-   (إضافة موظف), enter a new person or select an existing person, and choose one app access role,
+   (إضافة موظف), enter a new person or select an existing person, and leave the invitation checked (choosing an app access role for an employee),
    **Then** one submission adds the employee and requests the invitation. The account is created
    or linked only through the existing invitation acceptance flow (feature 001).
 4. **Given** an operator who may add staff, **When** they choose Add without login, **Then** the
@@ -222,12 +222,17 @@ correct sessions for today and this week, including a one-off room change.
 - **FR-006**: System MUST support occasional or external substitute teachers as staff records with
   limited active dates (used by feature 004).
 - **FR-007**: Staff compensation MUST NOT appear in the staff directory.
-- **FR-022**: Add employee MUST let an operator enter or select a person once and either add them
-  without login or add them and request an invitation in one submission. The app access role
-  MUST be chosen explicitly and independently of employment type and job title. The combined
-  action MUST require both staff management and invitation management permissions, use only
-  people from the current school, and preserve the existing invitation and acceptance rules.
-  The standalone invitation flow MUST remain available for people already in the directory.
+- **FR-022**: The teacher and employee directories on desktop web, mobile web,
+  Android and iPhone MUST open the appropriate one-screen creation form. In both forms
+  the operator enters a new name or selects an authorized school-local autocomplete
+  match. A supplied email reveals a checked invitation option for authorized operators.
+  When reusing an existing person, the operator may opt in to an invitation to their
+  recorded address.
+  The teacher action uses the teacher access role without a selector. The employee action
+  offers applicable non-teaching roles and requires an explicit choice when inviting.
+  Employment type and title do not confer access. An operator can opt out of the invitation.
+  The combined action requires both staff and invitation management authority and preserves
+  the existing acceptance workflow. The standalone invitation flow remains available.
 - **FR-023**: The combined action MUST save the employee and invitation together or neither.
   After saving, feedback MUST distinguish mail accepted for processing, held by the quota,
   and mail submission not confirmed. It MUST NOT claim inbox delivery. A repeat of the same
