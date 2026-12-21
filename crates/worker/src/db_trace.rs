@@ -314,7 +314,7 @@ mod tests {
         assert_eq!(key("INSERT INTO attendance_marks (a, b) VALUES ($1, $2)"), Some(("insert", "attendance_marks")));
         assert_eq!(key("UPDATE public.students SET name = $1 WHERE id = $2"), Some(("update", "students")));
         assert_eq!(key("update students s set status = $1"), Some(("update", "students")));
-        assert_eq!(key("DELETE FROM group_enrolments WHERE id = $1"), Some(("delete", "group_enrolments")));
+        assert_eq!(key("DELETE FROM guardian_links WHERE id = $1"), Some(("delete", "guardian_links")));
         assert_eq!(
             key("WITH x AS (SELECT 1) INSERT INTO notices (a) SELECT a FROM x ON CONFLICT (a) DO UPDATE SET b = 1"),
             Some(("insert", "notices"))

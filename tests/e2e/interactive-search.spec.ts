@@ -64,12 +64,14 @@ test('adding staff searches people without resetting the form', async ({ browser
   await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   const page = await context.newPage();
   await page.goto('/s/sidr/director/office/staff/new');
-  await page.locator('#name_ar').fill('اسم محفوظ');
-  await page.locator('#pq').fill('أمين');
-  await expect(page.locator('#staff-person-choices')).toContainText('أمين');
-  await expect(page.locator('#name_ar')).toHaveValue('اسم محفوظ');
-  await page.locator('#pq').fill('لايوجدمطابق');
-  await expect(page.locator('#staff-person-choices')).not.toContainText('أمين');
-  await expect(page.locator('#name_ar')).toHaveValue('اسم محفوظ');
+  // 003 FR-022: the name field itself surfaces school-local matches; the lookup is only the no-script fallback.
+  await page.locator('#title').fill('عنوان محفوظ');
+  await page.locator('#name_ar').fill('أمين');
+  await expect(page.locator('#staff-person-choices [data-person-id]').first()).toContainText('أمين');
+  await expect(page.locator('#title')).toHaveValue('عنوان محفوظ');
+  await page.locator('#name_ar').fill('لايوجدمطابق');
+  await expect(page.locator('#staff-person-choices [data-person-id]')).toHaveCount(0);
+  await expect(page.locator('#name_ar')).toHaveValue('لايوجدمطابق');
+  await expect(page.locator('#title')).toHaveValue('عنوان محفوظ');
   await context.close();
 });

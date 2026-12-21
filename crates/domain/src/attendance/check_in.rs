@@ -435,7 +435,9 @@ mod entrance_tests {
         let c = [cand(1, (14, 0), (16, 0))];
         assert_eq!(resolve(OFFICE, &c, None, 10, at(13, 50)), Resolution::Target(0));
         assert_eq!(resolve(OFFICE, &c, None, 10, at(13, 49)), Resolution::NoSession);
-        assert_eq!(resolve(OFFICE, &c, None, 10, at(16, 0)), Resolution::NoSession);
+        // 020 FR-007 (amended 2026-12-18): still taken for 24 hours after the end, then closed.
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(16, 0)), Resolution::Target(0));
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(16, 0) + LATE_SCAN_GRACE), Resolution::NoSession);
     }
 
     #[test]
@@ -444,7 +446,8 @@ mod entrance_tests {
         c[0].day_scope = true;
         c[0].due_at = at(18, 0);
         assert_eq!(resolve(OFFICE, &c, None, 10, at(17, 59)), Resolution::Target(0));
-        assert_eq!(resolve(OFFICE, &c, None, 10, at(18, 0)), Resolution::NoSession);
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(18, 0)), Resolution::Target(0));
+        assert_eq!(resolve(OFFICE, &c, None, 10, at(18, 0) + LATE_SCAN_GRACE), Resolution::NoSession);
     }
 
     #[test]
@@ -567,7 +570,9 @@ mod scoped_scan_tests {
         let off = ScopedScanInput { switch_on: false, ..input(at(14, 5, 0)) };
         let cancelled = ScopedScanInput { cancelled: true, ..input(at(14, 5, 0)) };
         let submitted = ScopedScanInput { submitted: true, ..input(at(16, 5, 0)) };
-        let not_markable = ScopedScanInput { may_mark_by_hand: false, ..input(at(16, 0, 0)) };
+        // 020 FR-007 (amended 2026-12-18): 24 hours of grace after the end, then the hand-marking rule.
+        let not_markable = ScopedScanInput { may_mark_by_hand: false, ..input(at(16, 0, 0) + LATE_SCAN_GRACE) };
+        let not_markable_in_grace = ScopedScanInput { may_mark_by_hand: false, ..input(at(16, 0, 0)) };
         let not_markable_inside = ScopedScanInput { may_mark_by_hand: false, ..input(at(15, 59, 59)) };
         let daily = |now| ScopedScanInput { day_scope: true, due_at: at(18, 0, 0), ..input(now) };
         let rows = [
@@ -579,7 +584,8 @@ mod scoped_scan_tests {
             ("30 minutes exactly", input(at(16, 30, 0)), ALERT),
             ("30 minutes and 1 second", input(at(16, 30, 1)), QUIET),
             ("a week later", input(at(16, 0, 0) + Duration::days(7)), QUIET),
-            ("not hand-markable after the end", not_markable, ScopedScan::Refused),
+            ("not hand-markable, inside the 24 hours", not_markable_in_grace, ALERT),
+            ("not hand-markable after the 24 hours", not_markable, ScopedScan::Refused),
             ("daily, before the cutoff", daily(at(17, 59, 59)), ALERT),
             ("daily, 30 minutes after the cutoff", daily(at(18, 30, 0)), ALERT),
             ("daily, later", daily(at(18, 30, 1)), QUIET),

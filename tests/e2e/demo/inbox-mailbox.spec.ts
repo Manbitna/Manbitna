@@ -25,7 +25,8 @@ test('inbox push and fallback email appear in the publishing copy and reset clea
   const text = 'هذا النص التجريبي خاص بصندوق المدرسة';
   await page.locator('#inbox-body').fill(text);
   const audience = page.locator('#inbox-audience');
-  await expect(audience.locator('option')).toHaveCount(4);
+  // Groups, pupils (005 US8), all staff, teachers only, all guardians; selected staff sits under all staff.
+  await expect(audience.locator('option')).toHaveCount(5);
   await expect(page.locator('[data-inbox-groups]')).toBeHidden();
   await expect(page.locator('[data-inbox-staff]')).toBeHidden();
   await audience.selectOption('groups');

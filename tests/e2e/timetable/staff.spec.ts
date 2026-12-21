@@ -259,6 +259,12 @@ test('a teacher reads only their own record and number; a colleague, the directo
   expect(asGuardianOffice?.status()).toBe(403);
 });
 
+/** 003 FR-022: type the name and choose the school-local match, reusing the existing person. */
+async function pickExisting(page: Page, name: string) {
+  await page.locator('#name_ar').fill(name);
+  await page.locator('#staff-person-choices [data-person-id]', { hasText: name }).click();
+}
+
 test('V5 ending a stint asks for a reason, shows how many sessions need a teacher, and a returning person gets a new stint', async ({ browser, baseURL, page }, info) => {
   const port = portOf(baseURL);
   const stamp = `${info.project.name.slice(0, 1)}${Date.now().toString(36)}`;
@@ -302,9 +308,7 @@ test('V5 ending a stint asks for a reason, shows how many sessions need a teache
 
     // She returns the day after her last day: a new stint of the same person, a second row.
     await page.goto(`${STAFF}/new`);
-    await page.locator('#pq').fill(name);
-    await Promise.all([page.waitForURL(/[?&]pq=/), page.locator('form.picker').getByRole('button', { name: 'بحث' }).click()]);
-    await page.locator('#person_id').selectOption({ label: name });
+    await pickExisting(page, name);
     await page.locator('#starts_on').fill(inDays(13));
     await page.locator('main form[action$="/office/staff"]').getByRole('button', { name: 'إضافة' }).click();
     await expect(page.locator('.banner')).toContainText('أُضيف الموظف');
@@ -313,9 +317,7 @@ test('V5 ending a stint asks for a reason, shows how many sessions need a teache
     await expect(page.locator('[data-testid=staff-row]:visible', { hasText: name })).toHaveCount(2);
     // Overlapping the first stint is refused.
     await page.goto(`${STAFF}/new`);
-    await page.locator('#pq').fill(name);
-    await Promise.all([page.waitForURL(/[?&]pq=/), page.locator('form.picker').getByRole('button', { name: 'بحث' }).click()]);
-    await page.locator('#person_id').selectOption({ label: name });
+    await pickExisting(page, name);
     await page.locator('#starts_on').fill(inDays(5));
     await page.locator('main form[action$="/office/staff"]').getByRole('button', { name: 'إضافة' }).click();
     await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('تتداخل');

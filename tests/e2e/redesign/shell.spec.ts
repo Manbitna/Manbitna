@@ -52,7 +52,18 @@ test.describe('027: the office shell', () => {
   test('031 FR-005 and 027 FR-002: short conversation viewport keeps the composer and expanded navigation reachable', async ({ browser, baseURL }) => {
     const page = await asDirector(browser, baseURL ?? 'http://localhost:8787');
     await page.setViewportSize({ width: 1280, height: 600 });
-    await page.goto('/s/sidr/director/conversations');
+    // The fixture school has group chat off and no rooms (031 FR-011), so the director switches it on and opens one
+    // (FR-012); the desktop and phone projects share the database, so the second one finds the room already there.
+    const base = '/s/sidr/director/conversations';
+    await page.goto(base);
+    if ((await page.locator('.conv-entry').count()) === 0) {
+      const headers = { origin: new URL(page.url()).origin }; // the same-origin check of unsafe requests
+      const settings = await page.request.post(`${base}/settings`, { form: { group_chat_enabled: '1', reason: 'e2e fixture' }, headers });
+      expect(settings.status()).toBeLessThan(400);
+      const room = await page.request.post(base, { form: { name: 'فريق الرحلة', purpose: 'تنسيق الرحلة', seg_all_staff: '1' }, headers });
+      expect(room.status()).toBeLessThan(400);
+      await page.goto(base);
+    }
     await page.locator('.conv-entry').first().click();
     const composer = page.locator('.conv-send-row');
     await expect(composer).toBeVisible();

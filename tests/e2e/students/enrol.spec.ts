@@ -42,16 +42,17 @@ async function noHorizontalScroll(page: Page) {
   expect(overflow, 'no horizontal scroll').toBe(false);
 }
 
-test('the form in Sidr: Arabic and RTL, the search first, digits of the school, single column on a phone', async ({ page }, info) => {
+test('the form in Sidr: Arabic and RTL, matches while typing, digits of the school, single column on a phone', async ({ page }, info) => {
   await page.context().addCookies(sidrCookies);
   await page.goto(SIDR_NEW);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByRole('heading', { name: 'ابحث قبل الإضافة' })).toBeVisible();
-  // The search comes before the form, and finds an existing guardian to link.
-  await page.fill('#q', 'فاطمة');
-  await page.getByRole('button', { name: 'بحث' }).click();
-  await expect(page.locator('#search-results')).toContainText('فاطمة بن علي');
-  await expect(page.locator('#search-results a[href*="guardian_id="]').first()).toBeVisible();
+  // 002 FR-021: one enrolment form; the separate search step is only the no-script fallback, and the name
+  // fields surface school-local matches while typing.
+  await expect(page.getByRole('heading', { name: 'ابحث قبل الإضافة' })).toHaveCount(0);
+  await expect(page.locator('#q')).toHaveCount(0);
+  await page.fill('#g0_name_ar', 'فاطمة');
+  await expect(page.locator('#guardian-matches-0')).toContainText('فاطمة بن علي');
+  await expect(page.locator('#guardian-matches-0 [data-guardian-id]').first()).toBeVisible();
   // Sidr writes digits as 1, 2, 3; the desk administrator holds contact_visibility, so the number field is there.
   await expect(page.getByText('وليّ الأمر 1')).toBeVisible();
   await expect(page.locator('#g0_phone')).toBeVisible();

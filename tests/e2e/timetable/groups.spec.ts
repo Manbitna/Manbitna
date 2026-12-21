@@ -411,7 +411,10 @@ test('a teacher reads the roster of her own groups by name only and is refused e
     // Names only: no number, no guardian, nothing to change.
     const text = await page.locator('main').innerText();
     expect(text).not.toMatch(/\+?213|0555/);
-    await expect(page.locator('[data-testid=teacher-roster] form, [data-testid=teacher-roster] input')).toHaveCount(0);
+    // The only form is 040's GET selection for a behaviour note (FR-004): ticks and hidden fields, nothing saved here.
+    const roster = page.locator('[data-testid=teacher-roster]');
+    await expect(roster.locator('form:not([method=get])')).toHaveCount(0);
+    await expect(roster.locator('input:not([type=hidden]):not([data-testid=bn-select])')).toHaveCount(0);
 
     // Another teacher's group is a 403 page with none of its data, by its exact address.
     const other = await page.goto(`/s/sidr/teacher/groups/${SECOND_B}`);

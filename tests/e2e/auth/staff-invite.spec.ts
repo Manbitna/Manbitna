@@ -74,16 +74,18 @@ test('an invitation lands the teacher on their home, and a direct link outside t
   await page.goto('/s/sidr/director/office/staff/new');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('#access_role option:checked')).toHaveText('إضافة دون تسجيل الدخول');
+  // 003 FR-022: the teacher form has no role selector; the invitation option appears with an email.
+  const invitation = page.locator('input[name="send_invitation"]');
+  await expect(page.locator('#access_role')).toHaveCount(0);
+  await expect(invitation).toBeHidden();
   await expect(page.getByText('يجب أن يكون تاريخ السريان اليوم أو بعده.')).toBeVisible();
   await page.locator('#name_ar').fill(name);
   await page.locator('#email').fill(email);
   await page.locator('#title').fill('موظفة');
   const startsOn = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(new Date(Date.now() + 86_400_000));
   await page.locator('#starts_on').fill(startsOn);
-  await page.locator('#access_role').focus();
-  await page.locator('#access_role').selectOption('teacher');
-  await expect(page.locator('#access_role')).toBeFocused();
+  await expect(invitation).toBeVisible();
+  await expect(invitation).toBeChecked();
   await page.locator('main form[action$="/office/staff"]').getByRole('button', { name: 'إضافة', exact: true }).click();
   await expect(page).toHaveURL(/\/office\/staff\/[0-9a-f-]+[?]notice=invite-submitted$/);
   await expect(page.locator('.banner')).toContainText('أُضيف الموظف وقُبلت الدعوة للمعالجة');
