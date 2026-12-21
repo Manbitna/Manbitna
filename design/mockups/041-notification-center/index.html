@@ -47,6 +47,25 @@ iframe { display: block; border: 1px solid #c8c0b2; border-radius: 16px; max-wid
 .home-notifications .count { background: var(--mb-main-tint); padding: 2px 9px; border-radius: 100px }
 .settings-list { padding: 16px; display: grid; gap: 10px }
 .settings-list h2, .settings-list p { margin: 0 }
+.native-heading { display: flex; align-items: center; gap: 12px; background: var(--mb-raised); padding: 14px; margin: -12px -12px 0 }
+.native-heading h1 { margin: 0 }
+.native-back { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--mb-line-strong); border-radius: 50%; background: var(--mb-raised); color: inherit }
+.native-settings { padding: 0; display: grid; gap: 6px }
+.native-settings > .btn { width: 100%; margin-block: 4px }
+.native-settings .setting { border: 0; padding-inline: 2px }
+.switch { appearance: none; flex: none; inline-size: 46px !important; block-size: 26px !important; padding: 2px; margin: 0; border-radius: 50px; background: var(--mb-stone); cursor: pointer }
+.switch::before { content: ""; display: block; inline-size: 22px; block-size: 22px; background: var(--mb-raised); border-radius: 50% }
+.switch:checked { background: var(--mb-main); direction: ltr }
+.switch:disabled { opacity: .53; cursor: default }
+.hub-group { border: 1px solid var(--mb-line-strong); border-radius: 14px; background: var(--mb-raised); padding: 10px 12px }
+.hub-group summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; min-height: 38px; font-weight: 600 }
+.hub-favs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px }
+.hub-favs span { background: var(--mb-main-tint); color: var(--mb-main-text); border-radius: 10px; padding: 10px 4px; display: grid; place-items: center; text-align: center; font-size: .85rem }
+.more-sheet { position: fixed; inset: auto 0 0; margin: 0; width: 100%; max-height: 86dvh; overflow: auto; border: 0; border-radius: 22px 22px 0 0; background: var(--mb-raised); color: var(--mb-fg); padding: 14px }
+.more-sheet::backdrop { background: var(--mb-scrim) }
+.more-sheet h1 { margin: 0 }
+.more-sheet .home-notifications { margin-block: 8px; border: 0; background: var(--mb-main-tint) }
+.more-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 44px }
 .setting { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; border-block-start: 1px solid var(--mb-line) }
 .setting input { inline-size: 20px; block-size: 20px; accent-color: var(--mb-main) }
 .board .path { padding: 12px 16px; background: #fffdf9; border-radius: 10px; max-width: 900px }
@@ -128,6 +147,24 @@ let enabled = false;
 let view = window.previewView || new URLSearchParams(location.search).get("view") || "center";
 const optIns = new Map([["notes", true], ["sessions", true], ["email", false]]);
 const settingsRow = (id, label) => `<label class="setting">${label}<input type="checkbox" data-choice="${id}" ${optIns.get(id) ? "checked" : ""}></label>`;
+const currentCategories = [
+  ["essentials", "الإعلانات الضرورية", true], ["cover", "الغياب والتعويض", true],
+  ["notices", "إعلانات المدرسة"], ["private", "الرسائل الخاصة"],
+  ["register", "تذكيرات سجل الحضور"], ["attendance", "الحضور"],
+  ["conversations", "المحادثات"], ["suggestions", "الاقتراحات"], ["progress", "تقدم التلميذ"]
+];
+let settingsOrigin = "center";
+function nativePreferences() {
+  return `<section class="native-settings">
+    <button class="btn" type="button" data-variant="secondary" data-email>${optIns.get("email") ? "إيقاف" : "تفعيل"} التنبيه الاحتياطي بالبريد الإلكتروني</button>
+    ${currentCategories.map(([id, label, required]) =>
+      `<label class="setting">${label}<input class="switch" type="checkbox" role="switch" data-choice="${id}"
+      ${required || optIns.get(id) !== false ? "checked" : ""} ${required ? 'disabled aria-label="' + label + '، إلزامي"' : ""}></label>`).join("")}
+    <button class="btn" type="button" data-variant="secondary" data-system>فتح إعدادات الإشعارات</button>
+    <button class="btn" type="button" data-variant="secondary" data-enable>${enabled ? "إيقاف" : "تفعيل"} الإشعارات الفورية</button>
+    <p class="muted" role="status" id="system-preview"></p>
+  </section>`;
+}
 function nativeNavigation() {
   const tab = (name, label, action = "", current = false) => {
     const tag = action ? "button" : "span";
@@ -157,8 +194,10 @@ function render() {
   const count = events.filter(event => event.unread).length.toLocaleString("ar-DZ-u-nu-arab");
   const list = events.map((event, index) => ({ event, index })).filter(({ event }) =>
     filter === "unread" ? event.unread : filter === "pending" ? event.pending : true);
-  const title = view === "home" ? "الرئيسية" : view === "more" ? (native ? "المدرسة" : "المزيد") : view === "settings" ? "إعدادات الإشعارات" : selected === null ? "الإشعارات" : events[selected].title;
+  const title = view === "home" ? "الرئيسية" : view === "more" ? "المدرسة" : view === "account" ? "حسابي" : view === "settings" ? (native ? "تفضيلات التنبيهات" : "إعدادات الإشعارات") : selected === null ? "الإشعارات" : events[selected].title;
   const centerButton = `<button type="button" class="home-notifications" data-back aria-label="الإشعارات، ${count} غير مقروءة">${icon("bell")} <span>الإشعارات</span> <bdi class="count">${count}</bdi> ${icon("chevron-left")}</button>`;
+  const lightHeader = native && ["more","settings","account"].includes(view);
+  const webMore = !native && view === "more";
   app.innerHTML = `<div class="shell">
     <aside class="rail" aria-label="المدرسة">${identity}<nav class="nav">
       <button data-home ${view === "home" ? 'aria-current="page"' : ""}>${icon("school")} الرئيسية</button><span>${icon("calendar")} اليوم</span>
@@ -167,19 +206,30 @@ function render() {
     </nav><footer class="t-small">منبتنا</footer></aside>
     <main class="content">
       ${screen === "iphone" || screen === "android" ? '<div class="device-status" aria-hidden="true">9:41</div>' : ""}
-      <header class="hero band lattice" ${view === "home" ? "data-home-hero" : ""}><div>${identity}<h1 class="t-title ${view === "home" ? "home-identity-title" : ""}">${title}</h1></div>
+      ${lightHeader ? `<header class="native-heading">${view === "more" ? "" : `<button type="button" class="native-back" data-return aria-label="رجوع">${icon("chevron-right")}</button>`}<h1 class="t-title">${title}</h1></header>`
+        : `<header class="hero band lattice" ${view === "home" ? "data-home-hero" : ""}><div>${identity}<h1 class="t-title ${view === "home" ? "home-identity-title" : ""}">${webMore ? "الرئيسية" : title}</h1></div>
         <div class="header-actions">${view === "home" ? icon("chevron-down")
           : view === "settings" ? '<button type="button" class="header-bell" data-back>الإشعارات</button>'
           : view === "center" ? '<button type="button" class="header-bell" data-settings aria-label="إعدادات الإشعارات">' + icon("settings") + ' الإعدادات</button>' : ""}</div>
         ${view === "home" ? `<div class="home-mobile-hero"><p>الاثنين ٢١ ديسمبر · <bdi>19:22</bdi></p><h1 class="t-title">مساء الخير، نبيلة</h1>
         ${native ? '<p>لا حصص متبقية اليوم.</p>' : ""}
-        <div class="source-actions"><span class="btn" data-variant="secondary">${icon("camera")} ${native ? "مسح الحضور" : "مسح بطاقات الطلاب"}</span>${native ? "" : `<span class="btn" data-variant="secondary">${icon("pencil")} كتابة إعلان</span>`}</div></div>` : ""}</header>
+        <div class="source-actions"><span class="btn" data-variant="secondary">${icon("camera")} ${native ? "مسح الحضور" : "مسح بطاقات الطلاب"}</span>${native ? "" : `<span class="btn" data-variant="secondary">${icon("pencil")} كتابة إعلان</span>`}</div></div>` : ""}</header>`}
       ${view === "home" ? `
         ${native ? `<section class="attention-preview">${icon("clock")}<div><b>سجل واحد يحتاج إلى إكمال</b><small>انتهت الحصص عند <bdi>17:00</bdi></small></div><strong>مراجعة</strong></section>` : ""}
         <div class="home-mobile-entry">${centerButton}</div>
         ${native ? '<section class="native-day"><h2 class="t-heading">حصص اليوم</h2><span>كل حصص اليوم</span></section><section class="native-day"><h2 class="t-heading">ملخص اليوم</h2><span>الغائبون اليوم</span></section>'
           : '<section class="section source"><h2 class="t-heading">حصص اليوم</h2><p>حصة تحتاج إلى تغطية · سجلّان بانتظار الإرسال</p></section>'}`
-        : view === "more" ? `<section class="section settings-list">${centerButton}</section>`
+        : webMore ? `<dialog class="more-sheet" aria-labelledby="more-title"><div class="list-head"><h1 id="more-title" class="t-heading">المزيد من الصفحات</h1><button type="button" class="native-back" data-home aria-label="إغلاق">${icon("x")}</button></div>
+          <div class="more-row">${icon("search")} البحث</div><div class="more-row">${icon("users")} المجموعات</div><div class="more-row">${icon("calendar")} جدول مجموعة</div>
+          ${centerButton}<div class="more-row">${icon("message-circle")} الرسائل</div><div class="more-row">${icon("school")} التواصل</div></dialog>`
+        : view === "more" ? `<section class="section source"><h2 class="t-heading">البحث عن شخص</h2><p class="muted">الطلاب والأسر والموظفون</p></section>
+          <div class="more-row section">${icon("search")} ابحث في الخدمات</div><h2 class="t-heading">المفضّلة</h2>
+          <div class="hub-favs"><span>${icon("users")} الطلاب</span><span>${icon("clock")} سجلات الحضور المتأخرة</span><span>${icon("wallet")} متابعة الرسوم</span></div>
+          <details class="hub-group" ${screen === "iphone" ? "open" : ""}><summary>المجتمع المدرسي ${icon("chevron-down")}</summary>${centerButton}<div class="more-row">${icon("message-circle")} الرسائل</div></details>
+          ${["التخطيط","الحضور","المالية","الإدارة"].map(label => `<div class="hub-group"><div class="list-head">${label}${icon("chevron-down")}</div></div>`).join("")}
+          <button type="button" class="home-notifications" data-account>${icon("user")} حسابي</button>`
+        : view === "account" ? `<button type="button" class="home-notifications" data-settings>${icon("settings")} تفضيلات التنبيهات</button>`
+        : view === "settings" && native ? nativePreferences()
         : view === "settings" ? `${setup()}
         <section class="section settings-list"><h2 class="t-heading">فئات الإشعارات</h2>
           <p class="muted">تُطبّق هذه الخيارات على دورك في هذه المدرسة، على أجهزتك كلها.</p>
@@ -208,16 +258,29 @@ function render() {
           <div class="source-actions"><button class="btn" type="button" data-variant="secondary" data-back>العودة إلى الإشعارات</button></div></section>`}
     </main></div>
     ${native ? nativeNavigation() : `<nav class="device-bar" aria-label="المدرسة"><button type="button" class="btn" data-variant="secondary" data-home>الرئيسية</button>${[["calendar","الجدول"],["message-circle","الرسائل"]].map(([name,label]) => `<span>${icon(name)}${label}</span>`).join("")}<button type="button" class="btn" data-variant="secondary" data-more>المزيد</button></nav>`}`;
+  if (webMore) {
+    const sheet = app.querySelector(".more-sheet");
+    sheet.showModal();
+    sheet.addEventListener("cancel", () => { view = "home"; render(); });
+  }
 }
 if (screen) {
   render();
   app.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
+    if (button.hasAttribute("data-system")) {
+      app.querySelector("#system-preview").textContent = "يفتح هذا الزر إعدادات النظام على الهاتف.";
+      return;
+    }
+    if (button.hasAttribute("data-settings")) settingsOrigin = view;
     if (button.hasAttribute("data-back") || button.hasAttribute("data-home") || button.hasAttribute("data-settings") || button.hasAttribute("data-more")) {
       view = button.hasAttribute("data-home") ? "home" : button.hasAttribute("data-more") ? "more" : button.hasAttribute("data-settings") ? "settings" : "center";
       selected = null;
     }
+    if (button.hasAttribute("data-account")) view = "account";
+    if (button.hasAttribute("data-return")) view = view === "settings" ? settingsOrigin : "more";
+    if (button.hasAttribute("data-email")) optIns.set("email", !optIns.get("email"));
     if (button.dataset.filter) filter = button.dataset.filter;
     if (button.dataset.event !== undefined) {
       selected = Number(button.dataset.event);
@@ -226,7 +289,7 @@ if (screen) {
     if (button.hasAttribute("data-read-all")) events.forEach(item => { item.unread = false; });
     if (button.hasAttribute("data-enable")) enabled = !enabled;
     render();
-    const target = button.dataset.filter ? app.querySelector(`[data-filter="${filter}"]`) : Array.from(app.querySelectorAll("h1")).find(heading => heading.getClientRects().length);
+    const target = button.dataset.filter ? app.querySelector(`[data-filter="${filter}"]`) : app.querySelector(".more-sheet h1") || Array.from(app.querySelectorAll("h1")).find(heading => heading.getClientRects().length);
     target.tabIndex = target.tagName === "H1" ? -1 : 0;
     target.focus();
   });
@@ -243,8 +306,9 @@ if (screen) {
     ["android-web", "settings", "Android web · device opt-in and school-role settings", 370, 980],
     ["iphone-web", "settings", "iPhone web · Add to Home Screen guidance", 370, 980],
     ["iphone", "home", "iPhone app · Notifications below the attention card", 440, 700],
-    ["iphone", "more", "iPhone app · Notifications in the School tab", 350, 460],
-    ["iphone", "settings", "iPhone app · the same preferences as Account", 350, 1000]
+    ["iphone", "more", "iPhone app · School → School community → Notifications", 350, 760],
+    ["iphone", "settings", "iPhone app · existing Notification Preferences screen", 350, 760],
+    ["iphone-web", "more", "Mobile web · Notifications in the existing More sheet", 370, 620]
   ];
   const source = "<!doctype html>" + document.documentElement.outerHTML;
   app.innerHTML = `<main class="board" lang="en"><h1>Notification center</h1>
