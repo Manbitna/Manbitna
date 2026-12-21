@@ -169,3 +169,11 @@ suggestion box.
 A feature that adds an Android screen adds its iPhone screen and a row here in the same change, or
 its plan records the gap (spec FR-003). Feature 006 receipts: not built yet; when 006 adds them they are a row
 here, rendered from the server's HTML (research R13, spec FR-023).
+
+### 038 guardian presence request
+
+| # | Page | Who | Android source | Acceptance check |
+|---|---|---|---|---|
+| P50 | PresenceRequest (guardian detail and answers; office tracking, calls, «سُلِّم») | G recipient; D, A | `presence/GuardianRequestScreen.kt`, `presence/OfficeTrackingScreen.kt` | 038 FR-013 to FR-017, FR-021, FR-024, FR-025 |
+| P51 | PresenceGroup (group tracking) | D, A | `presence/GroupTrackingScreen.kt` | 038 FR-021, FR-022 |
+| P52 | PresenceCompose (urgent and meeting) | D, A | `presence/OfficeComposeScreen.kt` | 038 FR-001 to FR-008 |

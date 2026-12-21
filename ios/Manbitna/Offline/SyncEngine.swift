@@ -87,6 +87,9 @@ actor SyncEngine {
     private let session: @Sendable () async -> VerifiedSession?
     private let now: @Sendable () -> Date
 
+    /// 040 behaviour notes: the sync API's note call, when it has one.
+    var noteAPI: (any BehaviourNoteSyncAPI)? { api as? any BehaviourNoteSyncAPI }
+
     private var busy: Set<String> = []
     private var waiters: [String: [CheckedContinuation<Void, Never>]] = [:]
     private var monitor: NWPathMonitor?
@@ -317,6 +320,7 @@ actor SyncEngine {
             _ = try? await store.seal(owner, sessionId)
             if !(await sendQueued(owner, sessionId, token: token, progress: &progress)) { break }
         }
+        await sendNotes(owner, sessionId, token: token) // 040 behaviour notes: after the marks (FR-003)
         var outcome = await store.outcome(owner, sessionId)
         outcome.receivedAt = progress.receivedAt ?? outcome.receivedAt
         outcome.conflicts = progress.conflicts
@@ -545,7 +549,7 @@ struct RegisterDates: DateTranscoder {
 
 /// Sends exactly the token the school verified for the work's owner. A `401` ends the app's
 /// session only while that is still the current token (a newer sign-in is left alone).
-private struct PinnedCredentials: APICredentials {
+struct PinnedCredentials: APICredentials { // 040 behaviour notes: also used by the note sender
     let token: String
     let base: any APICredentials
 

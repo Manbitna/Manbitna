@@ -479,6 +479,14 @@ pub trait EventsJobs: Send + Sync {
     fn send_inbox<'a>(&'a self, _messages: &'a [crate::inbox::delivery::Work]) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async { Err(QueueError("inbox queue unavailable".into())) })
     }
+    /// 038 R6: inbox work delivered after `delay_secs`. Without it the tick backstop escalates.
+    fn send_inbox_delayed<'a>(
+        &'a self,
+        _messages: &'a [crate::inbox::delivery::Work],
+        _delay_secs: u32,
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async { Err(QueueError("delayed inbox queue unavailable".into())) })
+    }
 }
 
 /// The handle jobs and handlers receive: the Worker's binding, the devserver's in-process stand-in, or a

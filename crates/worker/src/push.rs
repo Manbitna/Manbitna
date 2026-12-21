@@ -109,9 +109,7 @@ impl Providers {
 impl Push for Providers {
     fn send<'a>(&'a self, alert: &'a PushAlert<'_>) -> BoxFuture<'a, Result<(), MailError>> {
         Box::pin(SendFuture::new(async move {
-            let payload = serde_json::json!({
-                "id": alert.dispatch_id, "title": alert.title, "prompt": alert.prompt, "path": alert.path,
-            }).to_string();
+            let payload = app::inbox::delivery::push_payload(alert).to_string();
             let request = match alert.destination {
                 PushDestination::Fcm(token) if valid_fcm_token(token) => {
                     let fcm = self.fcm.as_ref().ok_or_else(unavailable)?;

@@ -133,8 +133,8 @@ struct NotificationPreferencesView: View {
 
     @State private var actions: InboxActions
     @State private var preferences: InboxSchemas.NotificationPreferences?
-    @State private var categories: [PushCategory] = []
     @State private var pushUnavailable = false
+    @State private var optionalAlerts: OptionalAlertsModel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.l10n) private var l10n
 
@@ -142,6 +142,7 @@ struct NotificationPreferencesView: View {
         self.env = env
         self.onBack = onBack
         _actions = State(initialValue: InboxActions(onFailure: env.onFailure))
+        _optionalAlerts = State(initialValue: OptionalAlertsModel(service: env.categories))
     }
 
     private static let isDemo: Bool = {
@@ -169,7 +170,7 @@ struct NotificationPreferencesView: View {
     private func load() async {
         await actions.perform { [env] in
             preferences = try await env.service.preferences()
-            if let api = env.api { categories = try await api.notificationCategories(membershipId: env.membershipId) }
+            try await optionalAlerts.load()
         }
     }
 
@@ -182,15 +183,14 @@ struct NotificationPreferencesView: View {
                 self.preferences = try await env.service.preferences()
             }
         }
-        ForEach(categories) { category in
-            if let key = categoryLabel(category.category) {
+        ForEach(optionalAlerts.categories ?? []) { category in
+            if let key = categoryLabel(category.id) {
                 Toggle(isOn: Binding(
                     get: { category.mandatory || category.enabled },
                     set: { enabled in
-                        guard !category.mandatory, let api = env.api else { return }
+                        guard !category.mandatory else { return }
                         actions.write { key in
-                            categories = try await api.notificationCategories(
-                                membershipId: env.membershipId, change: (category.category, enabled, key))
+                            try await optionalAlerts.set(category: category.id, enabled: enabled, key: key)
                         }
                     }
                 )) { Text(verbatim: l10n.t(key)) }
@@ -212,11 +212,16 @@ struct NotificationPreferencesView: View {
                 InboxButton(l10n.t("android-notification-settings")) { push.openSystemSettings() }
             }
             if enrolled {
-                InboxButton(l10n.t("inbox-push-disable"), enabled: !actions.busy) {
-                    actions.run { [env] in
-                        try await push.disable(membershipId: env.membershipId)
-                        self.preferences = try await env.service.preferences()
+                // Optional categories only: the registration stays, so mandatory alerts still arrive (037 FR-015).
+                if optionalAlerts.offered {
+                    InboxButton(
+                        l10n.t(optionalAlerts.allOff ? "inbox-push-optional-on" : "inbox-push-optional-off"),
+                        enabled: !actions.busy && !optionalAlerts.busy
+                    ) {
+                        actions.run { [optionalAlerts] in try await optionalAlerts.toggle() }
                     }
+                    .accessibilityIdentifier("settings.optional-alerts")
+                    if !optionalAlerts.allOff { InboxText(text: l10n.t("inbox-push-optional-off-hint")) }
                 }
             } else {
                 InboxButton(l10n.t("inbox-push-enable"), enabled: !actions.busy) {
@@ -234,7 +239,8 @@ struct NotificationPreferencesView: View {
     private func categoryLabel(_ category: String) -> String? {
         switch category {
         case "essential_notices", "cover_action", "school_notices", "register_reminders", "attendance",
-             "conversations", "private_messages", "suggestions", "student_progress":
+             "conversations", "private_messages", "suggestions", "student_progress",
+             "urgent_presence_requests", "teacher_notes", "extra_sessions":
             "notification-category-" + category.replacingOccurrences(of: "_", with: "-")
         default: nil
         }

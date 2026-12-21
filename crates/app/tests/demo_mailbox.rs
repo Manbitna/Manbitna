@@ -394,7 +394,8 @@ async fn inbox_push_and_email_write_once_to_the_sending_copys_mailbox() {
     let (_, _, ports) = app::demo::mailer::outbound(Db::new(TestSource(site.db.clone())), clock);
     let push = PushAlert {
         school_id: school, dispatch_id: new_id(), ttl_seconds: 600, destination: PushDestination::Demo { label: "Fictional guardian" },
-        title: "Demo school", prompt: "New school notice", path: "/inbox/open/fictional-push",
+        title: "Demo school", prompt: "New school notice", path: "/inbox/open/fictional-push", category: "school_notices",
+        event: None,
     };
     let email = Email { to: "guardian@example.test".into(), subject: "Demo school".into(), text: "New school notice: /inbox/open/fictional-email".into(), html: String::new(), idempotency_key: None };
     let mail = ScopedEmail { school_id: school, dispatch_id: new_id(), message: &email };
@@ -543,6 +544,400 @@ async fn demo_inbox_jobs_exclude_the_template_and_its_terminal_rows() {
     assert_eq!(delivery::sweep(&source, site.queue.as_ref(), clock()).await.unwrap(), 0);
     let seeded: i64 = site.db.owner.query_one("SELECT count(*) FROM inbox_devices WHERE school_id = $1", &[&TEMPLATE]).await.unwrap().get(0);
     assert_eq!(seeded, 1, "the demo sweep must preserve the template's terminal fixture");
+}
+
+/// 037 FR-010, FR-021 (amended 2026-12-20): each new category's push lands in the visitor's demo
+/// mailbox with its own wording and a locator that opens the child-specific item.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_new_categories_push_into_the_copys_mailbox_with_their_wording() {
+    use access_tests::new_id;
+    use app::inbox::delivery;
+    use domain::inbox::{ChildItem, Content, Flags, Selection};
+    use domain::notifications::Event;
+    use serde_json::json;
+
+    let Some(site) = site().await else { return };
+    let address = "192.0.2.51";
+    let (guardian_browser, slug) = site.enter("guardian", address).await;
+    let mut browser = guardian_browser;
+    let guardian = site.membership(&slug, "guardian").await;
+    let director = site.membership(&slug, "director").await;
+    let teacher = site.membership(&slug, "teacher").await;
+    let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
+    assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
+    let result = site.post("/demo/role", &mut browser, "persona=teacher&lang=en", address).await;
+    assert_eq!(result.status, StatusCode::SEE_OTHER, "{}", result.body);
+    let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{teacher}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
+    assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
+    let child: uuid::Uuid = site.db.owner.query_one(
+        "SELECT l.student_id FROM memberships m JOIN guardians g ON g.school_id = m.school_id AND g.person_id = m.person_id
+         JOIN guardian_links l ON l.school_id = g.school_id AND l.guardian_id = g.id AND l.verified_at IS NOT NULL AND l.ends_on IS NULL
+         JOIN students s ON s.school_id = l.school_id AND s.id = l.student_id AND s.status = 'enrolled'
+         WHERE m.id = $1 ORDER BY l.student_id LIMIT 1", &[&guardian],
+    ).await.unwrap().get(0);
+
+    let mut conn = site.db.app().await;
+    let req = site.db.act_as(&mut conn, director).await;
+    let mut intents = Vec::new();
+    for event in [Event::UrgentRequestSent, Event::NoteToGuardians] {
+        let item = ChildItem { item_type: "test_item".into(), urgent: event == Event::UrgentRequestSent, event,
+            attendance_guardians_only: false, teachers_may_send: false, reply_to: None };
+        let draft = db::inbox::create_draft(&req, new_id(), &Content {
+            body: "تفاصيل لا تظهر في التنبيه".into(),
+            selection: Selection::Pupils { ids: vec![child], item: Some(item) },
+            flags: Flags::default(),
+        }).await.unwrap();
+        let preview = db::inbox::preview(&req, draft.id).await.unwrap();
+        let notice = db::inbox::publish(&req, draft.id, draft.revision, &preview.audience_digest, new_id()).await.unwrap();
+        intents.push(db::inbox::dispatch::intent_for_revision(&req, notice.id, 1).await.unwrap().unwrap());
+    }
+    // 039's staff row: an alert that names its inventory row takes that row's category and line.
+    let draft = db::inbox::create_draft(&req, new_id(), &Content {
+        body: "حصة إضافية".into(), selection: Selection::SelectedStaff(vec![teacher]), flags: Flags::default(),
+    }).await.unwrap();
+    let preview = db::inbox::preview(&req, draft.id).await.unwrap();
+    let notice = db::inbox::publish(&req, draft.id, draft.revision, &preview.audience_digest, new_id()).await.unwrap();
+    let staff_intent = db::inbox::dispatch::intent_for_revision(&req, notice.id, 1).await.unwrap().unwrap();
+    intents.push(staff_intent);
+    req.commit().await.unwrap();
+    site.db.owner.execute(
+        "UPDATE inbox_alert_intents SET event = 'extra_session_for_teacher', category = 'extra_sessions' WHERE id = $1",
+        &[&staff_intent],
+    ).await.unwrap();
+
+    let db = Db::new(TestSource(site.db.clone()));
+    let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
+    let mut work: std::collections::VecDeque<_> = intents.iter()
+        .map(|intent_id| delivery::Work::InboxFanout { school_id: school, intent_id: *intent_id }).collect();
+    while let Some(message) = work.pop_front() {
+        work.extend(delivery::process(&db, &ports, &settings, message, clock()).await.unwrap());
+    }
+
+    let rows = site.db.owner.query(
+        "SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push' ORDER BY created_at, id", &[&school],
+    ).await.unwrap();
+    let bodies: Vec<String> = rows.iter().map(|r| r.get(0)).collect();
+    assert_eq!(bodies.len(), 3, "{bodies:?}");
+    let line = |key: &str| -> Vec<String> {
+        ["ar", "fr", "en"].iter().map(|l| i18n::Translator::new(i18n::Lang::parse(l).unwrap(), arabic::DigitSystem::Latn).t(key)).collect()
+    };
+    for key in ["push-urgent-request", "push-neutral"] {
+        assert!(bodies.iter().any(|b| line(key).iter().any(|l| b.starts_with(l.as_str()))), "{key}: {bodies:?}");
+    }
+    assert_eq!(bodies.iter().filter(|b| line("push-neutral").iter().any(|l| b.starts_with(l.as_str()))).count(), 2);
+    for body in &bodies {
+        assert!(!body.contains("تفاصيل") && !body.contains("حصة"), "{body}");
+        assert!(body.contains("/inbox/open/"));
+    }
+    // The urgent push's locator opens the child-specific item for the guardian.
+    let urgent = bodies.iter().find(|b| line("push-urgent-request").iter().any(|l| b.starts_with(l.as_str()))).unwrap();
+    let locator = urgent.rsplit("/inbox/open/").next().unwrap();
+    let result = site.post("/demo/role", &mut browser, "persona=guardian&lang=en", address).await;
+    assert_eq!(result.status, StatusCode::SEE_OTHER, "{}", result.body);
+    let opened = site.inbox_api(Method::GET, &format!("/api/v1/inbox/links/{locator}"), &browser, &json!(null), new_id()).await;
+    assert_eq!(opened.status, StatusCode::OK, "{}", opened.body);
+    let target: Value = serde_json::from_str(&opened.body).unwrap();
+    assert_eq!(target["childItem"]["studentId"], child.to_string());
+    assert_eq!(target["childItem"]["itemType"], "test_item");
+}
+
+/// 037 T055 (Foundation 038–040, 2026-12-20): staff alerts. One staff alert lands in the copy's
+/// demo mailbox with the escalation line, and its link resolves to the route for its recipient only.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_staff_alert_writes_to_the_copys_mailbox_and_links_to_its_route() {
+    use access_tests::new_id;
+    use app::inbox::delivery;
+    use domain::notifications::Event;
+    use serde_json::json;
+
+    let Some(site) = site().await else { return };
+    let address = "192.0.2.61";
+    let (mut browser, slug) = site.enter("teacher", address).await;
+    let teacher = site.membership(&slug, "teacher").await;
+    let director = site.membership(&slug, "director").await;
+    let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{teacher}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
+    assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
+
+    let mut conn = site.db.app().await;
+    let req = site.db.act_as(&mut conn, director).await;
+    let target = uuid::Uuid::from_u128(0x5eed);
+    let alerts = db::staff_alerts::enqueue_staff_alert(&req, &[teacher], Event::UrgentRequestEscalated,
+        db::staff_alerts::StaffAlertTarget { route: "presence_request", id: target }).await.unwrap();
+    req.commit().await.unwrap();
+
+    let db = Db::new(TestSource(site.db.clone()));
+    let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
+    let mut work: std::collections::VecDeque<_> = vec![delivery::Work::StaffAlerts { school_id: school, alert_ids: alerts }].into();
+    while let Some(message) = work.pop_front() {
+        let next = delivery::process(&db, &ports, &settings, message.clone(), clock()).await.unwrap();
+        assert!(delivery::process(&db, &ports, &settings, message, clock()).await.unwrap().is_empty(), "idempotent");
+        work.extend(next);
+    }
+    let rows = site.db.owner.query("SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push'", &[&school]).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    let body: String = rows[0].get(0);
+    let lines: Vec<String> = ["ar", "fr", "en"].iter()
+        .map(|l| i18n::Translator::new(i18n::Lang::parse(l).unwrap(), arabic::DigitSystem::Latn).t("push-urgent-escalation")).collect();
+    assert!(lines.iter().any(|l| body.starts_with(l.as_str())), "{body}");
+    let locator = body.rsplit("/inbox/open/").next().unwrap();
+    let opened = site.inbox_api(Method::GET, &format!("/api/v1/inbox/links/{locator}"), &browser, &json!(null), new_id()).await;
+    assert_eq!(opened.status, StatusCode::OK, "{}", opened.body);
+    let link: Value = serde_json::from_str(&opened.body).unwrap();
+    assert_eq!(link["staffAlert"]["route"], "presence_request");
+    assert_eq!(link["staffAlert"]["id"], target.to_string());
+    assert!(link.get("noticeId").is_none());
+    // The web link opens the page 038 registered for its route (access is checked there).
+    let web = site.get(&format!("/inbox/open/{locator}"), &browser, false).await;
+    assert_eq!(web.status, StatusCode::SEE_OTHER, "{}", web.body);
+    assert!(web.location().ends_with(&format!("/teacher/presence/{target}")), "{}", web.location());
+    // Another persona of the copy cannot open it.
+    let switched = site.post("/demo/role", &mut browser, "persona=director&lang=en", address).await;
+    assert_eq!(switched.status, StatusCode::SEE_OTHER);
+    let other = site.inbox_api(Method::GET, &format!("/api/v1/inbox/links/{locator}"), &browser, &json!(null), new_id()).await;
+    assert_ne!(other.status, StatusCode::OK);
+}
+
+// 039 exceptional session
+/// 039 FR-028, FR-030, FR-033, FR-043: in a copy, an extra session's notice and its cancel follow-up reach
+/// the guardian's demo mailbox through the queue (the notice in the inbox, the push in the mailbox), with
+/// neither the reason nor the note in the push.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_extra_session_notifies_the_copys_guardians_through_the_demo_mailbox() {
+    use access_tests::new_id;
+    use app::inbox::delivery;
+    use app::jobs::EventsMessage;
+    use domain::extra_sessions::Channel;
+    use serde_json::json;
+
+    let Some(site) = site().await else { return };
+    let address = "192.0.2.71";
+    let (browser, slug) = site.enter("guardian", address).await;
+    let guardian = site.membership(&slug, "guardian").await;
+    let director = site.membership(&slug, "director").await;
+    let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
+    assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
+    // A group of the guardian's child, and its teacher.
+    let row = site.db.owner.query_one(
+        "SELECT e.group_id, a.staff_id FROM memberships m JOIN guardians g ON g.school_id = m.school_id AND g.person_id = m.person_id
+         JOIN guardian_links l ON l.school_id = g.school_id AND l.guardian_id = g.id AND l.verified_at IS NOT NULL AND l.ends_on IS NULL
+         JOIN group_enrolments e ON e.school_id = l.school_id AND e.student_id = l.student_id AND e.ends_on IS NULL
+         JOIN teaching_assignments a ON a.school_id = e.school_id AND a.group_id = e.group_id AND a.ends_on IS NULL
+         WHERE m.id = $1 ORDER BY e.group_id LIMIT 1", &[&guardian],
+    ).await.unwrap();
+    let (group, teacher): (uuid::Uuid, uuid::Uuid) = (row.get(0), row.get(1));
+
+    let mut conn = site.db.app().await;
+    let req = site.db.act_as(&mut conn, director).await;
+    let today = db::timetable::today(&req).await.unwrap();
+    let type_id = db::extra_sessions::types::list(&req.tx, false).await.unwrap()[0].id;
+    let mut added = None;
+    for days in 2..40u64 {
+        let new = db::extra_sessions::add::NewExtra {
+            group_id: group,
+            date: today + chrono::Days::new(days),
+            start: chrono::NaiveTime::from_hms_opt(18, 0, 0).unwrap(),
+            end: chrono::NaiveTime::from_hms_opt(19, 0, 0).unwrap(),
+            teacher_id: Some(teacher),
+            room_id: None,
+            type_id,
+            note: Some("ملاحظة سرّية للطلاب".into()),
+            reason: Some("سبب داخلي".into()),
+            draft: false,
+        };
+        req.tx.batch_execute("SAVEPOINT try_day").await.unwrap();
+        match db::extra_sessions::add::add(&req, Channel::Web, &new).await {
+            Ok(db::extra_sessions::add::Added::Live { session_id, .. }) => {
+                added = Some(session_id);
+                break;
+            }
+            _ => req.tx.batch_execute("ROLLBACK TO SAVEPOINT try_day").await.unwrap(),
+        }
+    }
+    let session = added.expect("a free evening in the next weeks");
+    req.commit().await.unwrap();
+    let db = Db::new(TestSource(site.db.clone()));
+    let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
+    // Each announcement is consumed when it comes: the notice, then (after the cancel) the follow-up.
+    for step in 0..2 {
+        if step == 1 {
+            let mut conn = site.db.app().await;
+            let req = site.db.act_as(&mut conn, director).await;
+            db::extra_sessions::edit::cancel(&req, Channel::Web, session, Some("سبب الإلغاء")).await.unwrap();
+            req.commit().await.unwrap();
+        }
+        let ids: Vec<uuid::Uuid> = site.db.owner
+            .query("SELECT id FROM attendance_outbox WHERE kind = 'extra_session.notify' AND processed_at IS NULL AND (payload->>'session_id')::uuid = $1", &[&session])
+            .await.unwrap().iter().map(|r| r.get(0)).collect();
+        assert_eq!(ids.len(), 1);
+        let message = EventsMessage { school_id: school, outbox_ids: ids };
+        let mut work: std::collections::VecDeque<delivery::Work> = app::inbox::attendance::project(&db, &message, clock()).await.unwrap().into();
+        while let Some(message) = work.pop_front() {
+            work.extend(delivery::process(&db, &ports, &settings, message, clock()).await.unwrap());
+        }
+    }
+    let pushes: Vec<String> = site.db.owner
+        .query("SELECT m.body FROM demo_mailbox m WHERE m.school_id = $1 AND m.kind = 'inbox_push' ORDER BY m.created_at, m.id", &[&school])
+        .await.unwrap().iter().map(|r| r.get(0)).collect();
+    assert_eq!(pushes.len(), 2, "the notice and the cancel follow-up: {pushes:?}");
+    for body in &pushes {
+        assert!(!body.contains("سرّية") && !body.contains("سبب"), "{body}");
+        assert!(body.contains("/inbox/open/"));
+    }
+    let kinds: Vec<String> = site.db.owner
+        .query("SELECT kind::text FROM extra_session_notices WHERE session_id = $1 ORDER BY created_at, kind", &[&session])
+        .await.unwrap().iter().map(|r| r.get(0)).collect();
+    assert_eq!(kinds, vec!["first".to_string(), "cancel".to_string()]);
+    let bodies: Vec<String> = site.db.owner
+        .query("SELECT v.body FROM extra_session_notices n JOIN inbox_notice_revisions v ON v.notice_id = n.notice_id WHERE n.session_id = $1", &[&session])
+        .await.unwrap().iter().map(|r| r.get(0)).collect();
+    assert!(bodies.iter().all(|b| !b.contains("سبب")), "the reason never reaches families: {bodies:?}");
+}
+
+/// 038 FR-041, SC-005 (038 guardian presence request): an urgent request's push lands in the copy's demo
+/// mailbox with 037's urgent line, never the pupil's name, the reason or the note, and its locator opens
+/// the presence request for the guardian.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_urgent_presence_request_pushes_into_the_copys_mailbox_without_details() {
+    use access_tests::new_id;
+    use app::inbox::delivery;
+    use domain::presence::Reason;
+    use serde_json::json;
+
+    let Some(site) = site().await else { return };
+    let address = "192.0.2.71";
+    let (mut browser, slug) = site.enter("guardian", address).await;
+    let guardian = site.membership(&slug, "guardian").await;
+    let director = site.membership(&slug, "director").await;
+    let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
+    assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
+    let (child, link_guardian): (uuid::Uuid, uuid::Uuid) = {
+        let row = site.db.owner.query_one(
+            "SELECT l.student_id, g.id FROM memberships m JOIN guardians g ON g.school_id = m.school_id AND g.person_id = m.person_id
+             JOIN guardian_links l ON l.school_id = g.school_id AND l.guardian_id = g.id AND l.verified_at IS NOT NULL AND l.ends_on IS NULL
+             JOIN students s ON s.school_id = l.school_id AND s.id = l.student_id AND s.status = 'enrolled'
+             WHERE m.id = $1 ORDER BY l.student_id LIMIT 1", &[&guardian],
+        ).await.unwrap();
+        (row.get(0), row.get(1))
+    };
+    let pupil: String = site.db.owner.query_one(
+        "SELECT coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.id = s.person_id WHERE s.id = $1", &[&child],
+    ).await.unwrap().get(0);
+    // The template's own requests may already hold this pupil's open urgent one: close them first.
+    site.db.owner.execute(
+        "UPDATE presence_requests SET state = 'cancelled' WHERE school_id = $1 AND student_id = $2 AND state = 'open' AND urgent",
+        &[&school, &child],
+    ).await.ok();
+
+    let mut conn = site.db.app().await;
+    let req = site.db.act_as(&mut conn, director).await;
+    let input = db::presence::SendInput {
+        urgent: true, reason: Some(Reason::MedicalEmergency), note: Some("ملاحظة-سرية".into()), waiting_place: None,
+        subject: None, message: None, slot_policy: None, slots: vec![], reply_by: None,
+        guardians: vec![link_guardian], confirm_no_recipient: true,
+    };
+    let sent = match db::presence::send(&req, child, input, "طلب حضور عاجل", new_id()).await {
+        Ok(sent) => sent,
+        // A copy whose pupil keeps the template's open request: nothing more to check here.
+        Err(db::presence::Refusal::UrgentOpen(_)) => return,
+        Err(e) => panic!("{e:?}"),
+    };
+    req.commit().await.unwrap();
+
+    let db = Db::new(TestSource(site.db.clone()));
+    let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
+    let mut work: std::collections::VecDeque<_> = sent.intents.iter()
+        .map(|intent_id| delivery::Work::InboxFanout { school_id: school, intent_id: *intent_id }).collect();
+    while let Some(message) = work.pop_front() {
+        work.extend(delivery::process(&db, &ports, &settings, message, clock()).await.unwrap());
+    }
+    let bodies: Vec<String> = site.db.owner.query(
+        "SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push' ORDER BY created_at, id", &[&school],
+    ).await.unwrap().iter().map(|r| r.get(0)).collect();
+    let urgent_line: Vec<String> = ["ar", "fr", "en"].iter()
+        .map(|l| i18n::Translator::new(i18n::Lang::parse(l).unwrap(), arabic::DigitSystem::Latn).t("push-urgent-request")).collect();
+    let urgent = bodies.iter().find(|b| urgent_line.iter().any(|l| b.starts_with(l.as_str()))).expect("the urgent push");
+    let reason: Vec<String> = ["ar", "fr", "en"].iter()
+        .map(|l| i18n::Translator::new(i18n::Lang::parse(l).unwrap(), arabic::DigitSystem::Latn).t("presence-reason-medical-emergency")).collect();
+    assert!(!urgent.contains(&pupil) && !urgent.contains("ملاحظة-سرية"), "{urgent}");
+    assert!(reason.iter().all(|r| !urgent.contains(r.as_str())), "{urgent}");
+    let locator = urgent.rsplit("/inbox/open/").next().unwrap();
+    let opened = site.inbox_api(Method::GET, &format!("/api/v1/inbox/links/{locator}"), &browser, &json!(null), new_id()).await;
+    assert_eq!(opened.status, StatusCode::OK, "{}", opened.body);
+    let target: Value = serde_json::from_str(&opened.body).unwrap();
+    assert_eq!(target["childItem"]["itemType"], "presence_request");
+    assert_eq!(target["noticeId"], sent.request_id.to_string());
+    let _ = &mut browser;
+}
+
+// 040 behaviour notes
+/// 040 FR-040, SC-004: a behaviour note to the family in a demo copy reaches the guardian only as a
+/// demo-mailbox push with the neutral line, never the pupil's name, kind or text; nothing leaves.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_behaviour_note_push_lands_in_the_copys_mailbox_with_the_neutral_line() {
+    use access_tests::new_id;
+    use app::inbox::delivery;
+    use serde_json::json;
+
+    let Some(site) = site().await else { return };
+    let address = "192.0.2.71";
+    let (browser, slug) = site.enter("guardian", address).await;
+    let guardian = site.membership(&slug, "guardian").await;
+    let director = site.membership(&slug, "director").await;
+    let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
+    assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
+    let child: uuid::Uuid = site.db.owner.query_one(
+        "SELECT l.student_id FROM memberships m JOIN guardians g ON g.school_id = m.school_id AND g.person_id = m.person_id
+         JOIN guardian_links l ON l.school_id = g.school_id AND l.guardian_id = g.id AND l.verified_at IS NOT NULL AND l.ends_on IS NULL
+         JOIN students s ON s.school_id = l.school_id AND s.id = l.student_id AND s.status = 'enrolled'
+         WHERE m.id = $1 ORDER BY l.student_id LIMIT 1", &[&guardian],
+    ).await.unwrap().get(0);
+    let text = "نص خاص لا يظهر في التنبيه";
+    let mut conn = site.db.app().await;
+    let req = site.db.act_as(&mut conn, director).await;
+    let notes = db::behaviour::send::NewNotes {
+        pupils: vec![db::behaviour::send::NewPupil { client_note_id: new_id(), student_id: child }],
+        kind: db::behaviour::Kind::Concern,
+        motives: vec!["concern.talking".into()],
+        body: Some(text.into()),
+        audience: db::behaviour::Audience::Guardians,
+        group_id: None,
+        session_ref: None,
+    };
+    let keys = db::behaviour::send::Keys { draft: new_id(), publish: new_id(), batch: new_id() };
+    let sent = db::behaviour::send::send(&req, &notes, keys, &app::behaviour::item_body(&req.actor)).await.unwrap();
+    req.commit().await.unwrap();
+    assert!(!sent.alert_intents.is_empty());
+
+    let db = Db::new(TestSource(site.db.clone()));
+    let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
+    let mut work: std::collections::VecDeque<_> = sent.alert_intents.iter()
+        .map(|intent_id| delivery::Work::InboxFanout { school_id: school, intent_id: *intent_id }).collect();
+    while let Some(message) = work.pop_front() {
+        work.extend(delivery::process(&db, &ports, &settings, message, clock()).await.unwrap());
+    }
+    let bodies: Vec<String> = site.db.owner.query(
+        "SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push' ORDER BY created_at, id", &[&school],
+    ).await.unwrap().iter().map(|r| r.get(0)).collect();
+    assert_eq!(bodies.len(), 1, "{bodies:?}");
+    let neutral: Vec<String> = ["ar", "fr", "en"].iter()
+        .map(|l| i18n::Translator::new(i18n::Lang::parse(l).unwrap(), arabic::DigitSystem::Latn).t("push-neutral")).collect();
+    assert!(neutral.iter().any(|l| bodies[0].starts_with(l.as_str())), "{bodies:?}");
+    let child_name: String = site.db.owner.query_one(
+        "SELECT coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.id = s.person_id WHERE s.id = $1", &[&child],
+    ).await.unwrap().get(0);
+    for word in [text, child_name.as_str(), "الكلام"] {
+        assert!(!bodies[0].contains(word), "{word} in {}", bodies[0]);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

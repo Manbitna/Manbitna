@@ -52,6 +52,11 @@ pub async fn call_tool(
         resolved_path = resolved_path.replace(&format!("{{{param}}}"), &encoded);
     }
 
+    // 039 exceptional session: the MCP tool lists every type with its state (contracts/mcp-tools.md).
+    if tool.name == "extra_session_types_list" {
+        args.entry("all").or_insert(Value::Bool(true));
+    }
+
     // 2. Extract optional query parameters.
     let mut query_pairs: Vec<(String, String)> = Vec::new();
     for &param in tool.query_params {
@@ -85,6 +90,7 @@ pub async fn call_tool(
         let body_value = match body_value {
             Value::Object(mut fields) => {
                 crate::mcp::body_types::coerce(tool.name, &mut fields);
+                fixed_fields(tool.name, &mut fields);
                 Value::Object(fields)
             }
             other => other,
@@ -94,7 +100,7 @@ pub async fn call_tool(
         Body::empty()
     };
 
-    dispatch_raw(
+    let mut outcome = dispatch_raw(
         tool.method,
         &resolved_path,
         body,
@@ -103,7 +109,43 @@ pub async fn call_tool(
         config,
         extensions,
     )
-    .await
+    .await?;
+    if tool.name.starts_with("presence_") {
+        redact_urgent_reason(&mut outcome.payload);
+    }
+    Ok(outcome)
+}
+
+/// 038 FR-039: no MCP result carries the reason of an urgent presence request (a code per reason
+/// would still reveal the medical one); non-urgent subjects and messages stay.
+pub fn redact_urgent_reason(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            if map.get("urgency").and_then(Value::as_str) == Some("urgent") {
+                map.remove("reason");
+                map.remove("reasonLabel");
+            }
+            map.values_mut().for_each(redact_urgent_reason);
+        }
+        Value::Array(items) => items.iter_mut().for_each(redact_urgent_reason),
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod presence_tests {
+    use serde_json::json;
+
+    #[test]
+    fn urgent_reasons_are_removed_and_meeting_subjects_kept() {
+        let mut v = json!({"urgency": "urgent", "reason": "medicalEmergency", "reasonLabel": "حالة صحية طارئة",
+            "history": [{"label": "أُرسل الطلب"}],
+            "rows": [{"urgency": "nonUrgent", "subject": "حفظ إلياس", "reason": null}]});
+        super::redact_urgent_reason(&mut v);
+        assert!(v.get("reason").is_none() && v.get("reasonLabel").is_none());
+        assert_eq!(v["rows"][0]["subject"], "حفظ إلياس");
+        assert!(!v.to_string().contains("medicalEmergency"));
+    }
 }
 
 /// Dispatches a read-only MCP resource in-process to `crate::api::routes()`.
@@ -151,6 +193,8 @@ async fn dispatch_raw(
         .body(body)
         .map_err(|e| format!("failed to construct internal request: {e}"))?;
     *req.extensions_mut() = extensions;
+    // 039 exceptional session: the API records the channel `mcp` from this marker (FR-035).
+    req.extensions_mut().insert(McpCall);
 
     let router = crate::api::routes().with_state(config);
     let resp = router
@@ -178,6 +222,25 @@ async fn dispatch_raw(
         payload,
         is_error: !status.is_success(),
     })
+}
+
+// 039 exceptional session
+/// Marks a request dispatched from an MCP tool call. Set only here, in-process, so an HTTP client cannot
+/// claim it.
+#[derive(Clone, Copy, Debug)]
+pub struct McpCall;
+
+/// Body fields a tool fixes: hide and show share the type route with rename (contracts/mcp-tools.md).
+fn fixed_fields(tool: &str, body: &mut Map<String, Value>) {
+    match tool {
+        "extra_session_type_hide" => {
+            body.insert("active".into(), Value::Bool(false));
+        }
+        "extra_session_type_show" => {
+            body.insert("active".into(), Value::Bool(true));
+        }
+        _ => {}
+    }
 }
 
 fn scalar_to_string(v: &Value) -> Option<String> {

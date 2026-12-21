@@ -2,6 +2,8 @@
 
 pub mod attendance;
 pub mod delivery;
+// 039 exceptional session
+pub mod extra_sessions;
 
 use db::inbox::{Notice, Refusal};
 use i18n::Translator;
@@ -20,6 +22,7 @@ pub fn problem(auth: &Auth, refusal: Refusal) -> Problem {
         Refusal::AcknowledgementUnavailable => {
             auth.problem(ProblemCode::InboxAcknowledgementUnavailable)
         }
+        Refusal::PupilsUnconfirmed => auth.problem(ProblemCode::InboxPupilsUnconfirmed),
         Refusal::Db(error) => auth.internal(error),
     }
 }

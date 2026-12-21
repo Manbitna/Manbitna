@@ -11,6 +11,8 @@ import SwiftUI
 @MainActor
 final class InboxEnv {
     let service: any InboxService
+    /// The optional alert categories (037); the screen only ever switches optional ones.
+    let categories: any NotificationCategoryService
     let membershipId: String
     let role: String
     let permissions: Set<String>
@@ -18,23 +20,21 @@ final class InboxEnv {
     let recovery: DraftRecovery
     /// Device registration for alerts of this session; nil where the app has none (previews, tests).
     let push: PushRegistrations?
-    let api: API?
     /// A failed call is reported to the app model: a `401` ends the sign-in, a `403` re-checks the role.
     let onFailure: @MainActor (APIError) -> Void
 
     init(
-        service: any InboxService, membershipId: String, role: String, permissions: Set<String>, timezone: String,
-        recovery: DraftRecovery, push: PushRegistrations?, onFailure: @escaping @MainActor (APIError) -> Void,
-        api: API? = nil
+        service: any InboxService, categories: any NotificationCategoryService, membershipId: String, role: String, permissions: Set<String>, timezone: String,
+        recovery: DraftRecovery, push: PushRegistrations?, onFailure: @escaping @MainActor (APIError) -> Void
     ) {
         self.service = service
+        self.categories = categories
         self.membershipId = membershipId
         self.role = role
         self.permissions = permissions
         self.timezone = timezone
         self.recovery = recovery
         self.push = push
-        self.api = api
         self.onFailure = onFailure
     }
 
@@ -47,10 +47,11 @@ final class InboxEnv {
         guard let context = app.context, let session = app.session else { return nil }
         return InboxEnv(
             service: LiveInboxService(api: app.api, membershipId: context.membershipId),
+            categories: LiveNotificationCategories(api: app.api, membershipId: context.membershipId),
             membershipId: context.membershipId, role: context.role, permissions: Set(context.permissions),
             timezone: context.school.timezone,
             recovery: DraftRecovery(scope: DraftScope(session: session.token, schoolId: context.schoolId, membershipId: context.membershipId)),
-            push: push, onFailure: { [weak app] in app?.noteFailure($0) }, api: app.api
+            push: push, onFailure: { [weak app] in app?.noteFailure($0) }
         )
     }
 }
@@ -246,6 +247,9 @@ extension APIError {
     /// The school's own sentence for a refusal, else the general one.
     func inboxMessage(_ l10n: L10n) -> String {
         switch self {
+        // A pupils notice with a pupil who reaches no guardian cannot go out from the phone (005 FR-030).
+        case .problem(let problem) where problem.code == "pupils_unconfirmed":
+            return l10n.t("inbox-publish-pupils-no-recipient")
         case .problem(let problem):
             let title = problem.title.trimmingCharacters(in: .whitespacesAndNewlines)
             return title.isEmpty ? l10n.t("inbox-request-failed") : title

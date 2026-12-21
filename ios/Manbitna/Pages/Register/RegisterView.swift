@@ -121,6 +121,7 @@ private struct RegisterContent: View {
     let context: PageContext
     let onScanCard: ((ScanClassInfo) -> Void)?
 
+    @State private var notes: RegisterNotes? // 040 behaviour notes
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -159,16 +160,38 @@ private struct RegisterContent: View {
             .pullUp(Self.overlap)
             .accessibilityIdentifier("register-progress")
             EndedRoleNotice(offline: context.app.offline, monthNames: school?.monthNames)
+            if model.extra != nil {
+                ExtraSessionPanel(context: context, sessionId: sessionId)
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.top, Tokens.Space.s3)
+            }
             if let onScanCard { scanAction(onScanCard) }
             ForEach(banners) { banner in
                 MbBanner(kind: banner.kind, text: banner.text, actionLabel: banner.actionLabel, onAction: banner.onAction)
                     .padding(.horizontal, Tokens.Space.s4)
                     .padding(.top, Tokens.Space.s3)
             }
+            if let notes { RegisterNoteRefusals(notes: notes) } // 040 behaviour notes
             sections(words: words, counts: counts)
         } actionBar: {
             footer(counts: counts)
         }
+        .registerNotes(notes) // 040 behaviour notes
+        .task(id: sessionId) { await startNotes() }
+    }
+
+    /// 040 behaviour notes: notes from the rows of a register this person writes; the pupils' compose words are
+    /// prefetched while the register came from the school (not from the saved copy).
+    private func startNotes() async {
+        guard register.can.write, let membershipId = context.app.context?.membershipId else { return }
+        let notes = RegisterNotes(
+            service: BehaviourService(api: context.app.api, membershipId: membershipId), store: context.app.offline.store,
+            owner: model.owner, sessionId: sessionId, groupId: register.session.group.id,
+            deliver: { [model] in _ = await model.retrySend() }
+        )
+        self.notes = notes
+        await notes.refresh(fromSchool: model.savedCopyAt == nil)
+        if model.savedCopyAt == nil { await notes.prefetch(register.roster.map(\.studentId)) }
     }
 
     // MARK: Scan action
@@ -250,6 +273,8 @@ private struct RegisterContent: View {
     }
 
     @ViewBuilder private var chips: some View {
+        // 039 FR-017: the word and the plus, never colour alone; the type follows it.
+        if let extra = model.extra { MbBandChip(text: "\(l10n.t("extra-mark")) · \(extra.type)", icon: "plus") }
         if let room = model.room { MbBandChip(text: room, icon: "school") }
         MbBandChip(text: isolate(digits.format("\(register.session.startTime)–\(register.session.endTime)")), icon: "clock")
         let count = register.roster.count
@@ -343,7 +368,10 @@ private struct RegisterContent: View {
         if register.can.write {
             VStack(alignment: .leading, spacing: 0) {
                 // A tap on the selected mark keeps it: clearing a mark is not a register action (004).
-                MbRegisterRow(studentName: name, mark: mark?.uiMark, words: words, showDivider: !last) { tapped in
+                MbRegisterRow(
+                    studentName: name, mark: mark?.uiMark, words: words, showDivider: !last,
+                    noteCount: notes?.counts[id], onNote: notes.map { notes in { notes.open(id) } } // 040 behaviour notes
+                ) { tapped in
                     if let picked = RegisterMark(ui: tapped) { Task { await model.setMark(id, picked) } }
                 }
                 if scanned {

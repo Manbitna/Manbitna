@@ -20,6 +20,7 @@ struct OfficeHomeView: View {
     @Environment(\.schoolDigits) private var digits
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showingAbsentees = false
+    @State private var attentionExpanded = false
 
     private var number: (Int) -> String { { digits.format(String($0)) } }
 
@@ -45,6 +46,7 @@ struct OfficeHomeView: View {
     }
 
     @ViewBuilder private func blocks(_ summary: HomeWire.HomeSummary) -> some View {
+        if let cards = summary.attention?.cards, !cards.isEmpty { attentionBlock(cards) }
         if let decisions = summary.decisions { decisionsBlock(decisions) }
         if let timeline = summary.timeline { currentBlock(timeline) }
         summaryBlock(summary)
@@ -119,6 +121,52 @@ struct OfficeHomeView: View {
         if let route = action.route { open(route) } else { openWeb(action.webPath) }
     }
 
+    // MARK: - Attention
+
+    /// First on the home, above what waits for a decision (027 FR-028): one card shape and height, at most
+    /// five until «عرض الكل (n)» expands the rest in place (FR-030).
+    @ViewBuilder private func attentionBlock(_ cards: [HomeWire.AttentionCard]) -> some View {
+        MbSectionHeader(text: l10n.t("attention-title")).padding(.horizontal, -Tokens.Space.s4)
+        ForEach(AttentionBlock.shown(cards, expanded: attentionExpanded), id: \.id) { card in attentionCard(card) }
+        if let total = AttentionBlock.hiddenCount(cards, expanded: attentionExpanded) {
+            MbButton(digits.format(l10n.t("attention-show-all", total)), variant: .quiet, size: .wide) {
+                attentionExpanded = true
+            }
+            .accessibilityIdentifier("home.attention.all")
+        }
+    }
+
+    private func attentionCard(_ card: HomeWire.AttentionCard) -> some View {
+        let colors = theme.colors
+        let urgent = card.urgent || card.escalated
+        let route = AttentionBlock.route(for: card.action)
+        let word = card.word.isEmpty ? l10n.t("attention-kind-generic") : card.word
+        let shape = RoundedRectangle(cornerRadius: theme.radius.panel)
+        return VStack(alignment: .leading, spacing: Tokens.Space.s1) {
+            HStack(spacing: Tokens.Space.s2) {
+                MbIconImage(name: AttentionBlock.icon(kind: card.kind), size: 18, color: urgent ? colors.late : colors.mainText)
+                Text(verbatim: word).mbText(theme.type.small).fontWeight(.semibold)
+                    .foregroundStyle(urgent ? colors.late : colors.mainText)
+            }
+            Text(verbatim: card.title).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg).mbLineLimit(1)
+            Text(verbatim: card.status).mbText(theme.type.small).foregroundStyle(colors.fg2).mbLineLimit(1)
+            HStack {
+                Spacer(minLength: 0)
+                MbButton(card.action.label, variant: .tinted, enabled: route != nil) {
+                    if let route { open(route) }
+                }
+            }
+            .padding(.top, Tokens.Space.s2)
+        }
+        .padding(Tokens.Space.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(urgent ? colors.late.opacity(0.12) : Color.clear, in: shape)
+        .background(colors.raised, in: shape)
+        .overlay(shape.stroke(urgent ? colors.late.opacity(0.3) : colors.line))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.attention.\(card.id)")
+    }
+
     // MARK: - Decisions
 
     /// What waits, as amber rows (028 FR-025). With the register list at hand, the overdue row replaces the
@@ -136,7 +184,8 @@ struct OfficeHomeView: View {
             ) { go(decision.action) }
             .accessibilityIdentifier("home.decision.\(decision.id.rawValue)")
         }
-        if rest.isEmpty, late?.isEmpty ?? true {
+        // The calm sentence would contradict a «يحتاج انتباهك» block above it.
+        if rest.isEmpty, late?.isEmpty ?? true, (model.summary?.attention?.cards ?? []).isEmpty {
             Text(verbatim: l10n.t("home-decisions-calm")).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
                 .accessibilityIdentifier("home.calm")
         }

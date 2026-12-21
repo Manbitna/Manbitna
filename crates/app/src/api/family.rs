@@ -81,6 +81,8 @@ pub async fn home_json(req: &Request<'_>) -> db::Result<Value> {
     // office's groups today. Items are openapi `SessionView`s.
     {
         use crate::schedule::{Home, session_json};
+        let tr = crate::page::translator_for_actor(&req.actor);
+        let session_json = |v: &db::timetable::reads::SessionView| session_json(v, tr);
         let (section, items): (&str, Vec<Value>) = match crate::schedule::home_data(req).await? {
             Home::Teacher(views) => ("next_session", views.iter().map(session_json).collect()),
             Home::Student { sessions, .. } => ("todays_classes", sessions.iter().map(session_json).collect()),

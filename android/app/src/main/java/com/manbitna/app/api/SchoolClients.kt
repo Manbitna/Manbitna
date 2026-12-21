@@ -21,6 +21,9 @@ class SchoolClients(
     val conversations: ConversationsApi = HttpConversationsApi(apiBaseUrl, membershipId, token, language)
     val directories: DirectoryPrintApi = HttpDirectoryPrintApi(apiBaseUrl, membershipId, token, language)
     val progress: ProgressApi = HttpProgressApi(apiBaseUrl, membershipId, token, language)
+    val presence: com.manbitna.app.presence.PresenceApi = com.manbitna.app.presence.HttpPresenceApi(apiBaseUrl, membershipId, token, language)
+    // 040 behaviour notes
+    val behaviour: BehaviourNotesApi = HttpBehaviourNotesApi(apiBaseUrl, membershipId, token, language)
 }
 
 /** The host root the hand-written clients extend with `/api/v1/m/{membershipId}`. */

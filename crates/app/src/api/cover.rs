@@ -135,6 +135,7 @@ async fn decide(
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
+    queue: Option<Extension<crate::jobs::EventsQueue>>,
     headers: axum::http::HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
@@ -208,8 +209,29 @@ async fn decide(
     )
     .await
     .map_err(|r| map_cover_refusal(r, &auth))?;
+    // 038 FR-009 to FR-011: the group request, in the same transaction, for request handlers only.
+    let presence = input.get("presence").filter(|_| kind == DecisionKind::Cancelled);
+    let ask = presence.and_then(|p| p.get("ask_guardians")).and_then(Value::as_bool).unwrap_or(presence.is_some());
+    let mut group = None;
+    if ask && domain::presence::is_request_handler(req.actor.role) {
+        let place = presence.and_then(|p| p.get("waiting_place")).and_then(Value::as_str);
+        let tr = crate::presence::school_translator(&req.actor);
+        let body = crate::presence::notice_body(tr, true, None);
+        group = db::presence::group_send(&req, session_id, place, &body, uuid_v7((config.now_ms)()))
+            .await
+            .map_err(|r| crate::api::presence::problem(&auth, r))?;
+    }
+    let delay = db::presence::escalation_minutes(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &decision_json(&res)))
+    let mut out = decision_json(&res);
+    if let Some(g) = group {
+        out["presence_group_id"] = json!(g.group_id);
+        crate::presence::after_send(queue.as_ref().map(|q| &q.0), school, g.intents, &g.requests, delay).await;
+    } else if out.is_object() {
+        out["presence_group_id"] = Value::Null;
+    }
+    Ok(reply(StatusCode::OK, &out))
 }
 
 async fn get_history(

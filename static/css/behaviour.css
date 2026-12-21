@@ -1,0 +1,72 @@
+/* Behaviour notes (feature 040; FR-005, FR-037). Kinds always show their icon and word. Selected
+   chips use the school tint with main-colour text; the danger tint only marks «حادثة»; nothing here
+   uses the attendance marks' green or red for a kind. Logical properties only (RTL first). */
+
+/* Kind chip: praise on the school tint, concern neutral, incident on the danger tint. */
+.bn-kind { display: inline-flex; align-items: center; gap: var(--mb-space-1); min-block-size: 28px; padding-inline: var(--mb-space-2) var(--mb-space-3); border-radius: var(--mb-radius-pill); font-size: var(--mb-small-size); font-weight: 600; white-space: nowrap; background: var(--mb-sunken); color: var(--mb-fg2); box-shadow: inset 0 0 0 1px var(--mb-line-strong); }
+.bn-kind svg { inline-size: var(--mb-icon-sm); block-size: var(--mb-icon-sm); flex: none; }
+.bn-kind[data-kind="praise"] { background: var(--mb-main-tint); color: var(--mb-main-text); box-shadow: none; }
+.bn-kind[data-kind="incident"] { background: color-mix(in srgb, var(--mb-absent) 13%, var(--mb-surface)); color: color-mix(in srgb, var(--mb-absent) 82%, var(--mb-fg)); box-shadow: none; }
+
+/* Preset tags (multi-select) and the kind choice (single): a real input inside each label. */
+.bn-tags { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); border: 0; padding: 0; margin: 0; }
+.bn-tags legend { padding: 0; margin-block-end: var(--mb-space-2); font-weight: 600; }
+.bn-tag { position: relative; display: inline-flex; align-items: center; gap: var(--mb-space-1); min-block-size: var(--mb-target); padding-inline: var(--mb-space-3) var(--mb-space-4); border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-pill); background: var(--mb-surface); color: var(--mb-fg); font-weight: 600; font-size: var(--mb-small-size); cursor: pointer; }
+.bn-tag input { inline-size: 1px; block-size: 1px; opacity: 0; position: absolute; }
+.bn-tag svg { inline-size: var(--mb-icon-sm); block-size: var(--mb-icon-sm); }
+.bn-tag:has(input:checked) { background: var(--mb-main-tint); border-color: var(--mb-main); color: var(--mb-main-text); }
+.bn-tag[data-kind="incident"]:has(input:checked) { background: color-mix(in srgb, var(--mb-absent) 13%, var(--mb-surface)); border-color: color-mix(in srgb, var(--mb-absent) 70%, var(--mb-fg)); color: color-mix(in srgb, var(--mb-absent) 82%, var(--mb-fg)); }
+.bn-tag[data-other] { border-style: dashed; }
+.bn-tag[data-other]:has(input:checked) { border-style: solid; }
+.bn-tag:has(input:focus-visible) { outline: var(--mb-focus-width) solid var(--mb-focus); outline-offset: 2px; }
+
+/* Only the chosen kind's presets show; a browser without :has shows them all (the server keeps the chosen kind's). */
+.bn-compose:has(input[name="kind"]:checked) .bn-motives { display: none; }
+.bn-compose:has(input[name="kind"][value="praise"]:checked) .bn-motives[data-kind="praise"],
+.bn-compose:has(input[name="kind"][value="concern"]:checked) .bn-motives[data-kind="concern"],
+.bn-compose:has(input[name="kind"][value="incident"]:checked) .bn-motives[data-kind="incident"] { display: flex; }
+
+.bn-counter { color: var(--mb-fg2); font-size: var(--mb-small-size); text-align: end; }
+.bn-hint { color: var(--mb-fg2); font-size: var(--mb-small-size); }
+.bn-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bn-meta { color: var(--mb-fg2); font-size: var(--mb-small-size); }
+.bn-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-2); }
+.bn-quiet-box { background: var(--mb-sunken); border-radius: var(--mb-radius-control); padding: var(--mb-space-2) var(--mb-space-3); color: var(--mb-fg2); font-size: var(--mb-small-size); }
+
+/* The family's copy, as the author previews it and as the family reads it. */
+.bn-preview { border: 1.5px dashed var(--mb-line-strong); border-radius: var(--mb-radius-card); padding: var(--mb-space-3) var(--mb-space-4); background: var(--mb-bg); display: grid; gap: var(--mb-space-2); }
+.bn-preview summary { font-weight: 600; cursor: pointer; }
+.bn-card { background: var(--mb-surface); border-radius: var(--mb-radius-card); padding: var(--mb-space-3) var(--mb-space-4); display: grid; gap: var(--mb-space-2); box-shadow: var(--mb-shadow-card); }
+.bn-compose:has(input[name="audience"][value="direction"]:checked) .bn-family-only { display: none; }
+
+/* The register row's note button (FR-002): beside the name, never hiding the four marks. */
+.bn-note-btn { display: inline-flex; align-items: center; gap: var(--mb-space-1); min-block-size: var(--mb-target); padding-inline: var(--mb-space-3); border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-pill); background: var(--mb-surface); color: var(--mb-main-text); font-weight: 600; font-size: var(--mb-small-size); text-decoration: none; white-space: nowrap; flex: none; margin-inline-start: auto; align-self: center; }
+.bn-note-btn svg { inline-size: var(--mb-icon-sm); block-size: var(--mb-icon-sm); }
+.bn-note-btn[data-sent] { background: var(--mb-main-tint); border-color: transparent; }
+.bn-note-btn[data-bn-state="waiting"] { border-style: dashed; }
+.bn-note-btn[data-bn-state="refused"] { border-color: var(--mb-late); }
+
+/* The feed: one row height, at most two motive chips. */
+.bn-table td { vertical-align: middle; }
+.bn-table .bn-chips { display: flex; flex-wrap: nowrap; gap: var(--mb-space-1); overflow: hidden; }
+.bn-table .chip { white-space: nowrap; }
+.bn-table tr[data-withdrawn] { color: var(--mb-fg2); }
+.bn-filters { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); }
+.bn-filters a[aria-current="true"] { background: var(--mb-main-tint); border-color: var(--mb-main); color: var(--mb-main-text); }
+
+/* Timeline of a note (versions and events) and the staff thread. */
+.bn-timeline { list-style: none; padding: 0; margin: 0; display: grid; }
+.bn-tl { display: grid; grid-template-columns: 12px 1fr; gap: var(--mb-space-3); padding-block: var(--mb-space-2); border-block-start: var(--mb-hair) solid var(--mb-line); }
+.bn-tl:first-child { border: 0; }
+.bn-tl::before { content: ""; inline-size: 10px; block-size: 10px; margin-block-start: 0.5em; border-radius: 50%; background: var(--mb-stone); }
+.bn-thread { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--mb-space-2); }
+.bn-msg { background: var(--mb-sunken); border-radius: var(--mb-radius-card); padding: var(--mb-space-2) var(--mb-space-3); max-inline-size: 85%; }
+.bn-msg[data-mine] { background: var(--mb-main-tint); margin-inline-start: auto; }
+.bn-withdrawn { color: var(--mb-fg2); font-style: italic; }
+
+/* A sheet a page opens on load (ui.js makes it modal): centred from 600 px, bottom sheet below. */
+.bn-sheet .sheet-actions { justify-content: flex-end; flex-wrap: wrap; }
+.bn-sheet .stack { min-inline-size: 0; }
+
+/* The group page's selection bar. */
+.bn-select-bar { position: sticky; inset-block-end: 0; display: flex; justify-content: flex-end; padding-block: var(--mb-space-2); background: var(--mb-bg); }

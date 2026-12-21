@@ -1,0 +1,245 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 039 Exceptional extra session
+  version: 0.1.0
+  description: |-
+    JSON API for the Android and iPhone apps (constitution parity). Same conventions as 001 and 003: bearer
+    token, context in the path (`/m/{membershipId}/…`), RFC 9457 problems with a stable `code` and a localised
+    `title`, school-local `YYYY-MM-DD` dates and `HH:MM` times, access re-checked on every request.
+
+    - A teacher membership reaches only groups assigned to her on the session date and only the extra sessions
+      she added (spec FR-001, FR-025, FR-036). Check results for a teacher never contain the holder of a taken
+      room or names of pupils outside her groups (FR-013): the server redacts, the client shows what it gets.
+    - Director and administrator memberships ("the direction") reach every extra session of the school.
+    - Labels (types, findings, notices) come already translated in the membership's language.
+    - The «يحتاج انتباهك» cards are served by the foundation's attention endpoint (027 FR-028–FR-033,
+      033 FR-020); 039 only adds card types `extra_sessions_unseen` and `extra_session_needs_decision`.
+servers:
+- url: https://manbitna.com/api/v1
+security:
+- bearerAuth: []
+tags:
+- name: extra-sessions
+paths:
+  /m/{membershipId}/extra-sessions/check:
+    post:
+      tags: [extra-sessions]
+      operationId: checkExtraSession
+      summary: Availability check while typing (FR-011–FR-013)
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ExtraSessionInput'}}}
+      responses:
+        '200': {description: Findings and free rooms, content: {application/json: {schema: {$ref: '#/components/schemas/CheckResult'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/extra-sessions:
+    get:
+      tags: [extra-sessions]
+      operationId: listExtraSessions
+      summary: Direction list (FR-019); a teacher gets only the sessions she added
+      parameters:
+      - {$ref: '#/components/parameters/membershipId'}
+      - {name: period, in: query, schema: {type: string, enum: [week, month, all], default: week}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: filter, in: query, schema: {type: string, enum: [unseen, teachers, office, cancelled]}}
+      responses:
+        '200':
+          description: List and week summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, summary]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ExtraSession'}}
+                  summary: {type: object, properties: {count: {type: integer}, by_teachers: {type: integer}, minutes: {type: integer}}}
+    post:
+      tags: [extra-sessions]
+      operationId: addExtraSession
+      summary: Add; live at once, or a draft when `draft` is true (direction only) (FR-001, FR-002, FR-015)
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ExtraSessionInput'}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/ExtraSession'}}}}
+        '202': {description: Draft saved (direction only), content: {application/json: {schema: {type: object, properties: {change_id: {type: string, format: uuid}}}}}}
+        '409': {description: 'A hard block, with findings', content: {application/problem+json: {schema: {$ref: '#/components/schemas/CheckProblem'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/extra-sessions/{sessionId}:
+    get:
+      tags: [extra-sessions]
+      operationId: getExtraSession
+      summary: One session with history (FR-020, FR-035)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/sessionId'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/ExtraSessionDetail'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [extra-sessions]
+      operationId: editExtraSession
+      summary: Edit before start (FR-025); `teacher_id` only for the direction
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/sessionId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date: {type: string, format: date}
+                start: {type: string, pattern: '^\d{2}:\d{2}$'}
+                end: {type: string, pattern: '^\d{2}:\d{2}$'}
+                room_id: {type: [string, 'null'], format: uuid}
+                teacher_id: {type: string, format: uuid}
+                type_id: {type: string, format: uuid}
+                note: {type: [string, 'null'], maxLength: 300}
+                reason: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/ExtraSession'}}}}
+        '409': {description: A hard block or `extra_not_editable`, content: {application/problem+json: {schema: {$ref: '#/components/schemas/CheckProblem'}}}}
+  /m/{membershipId}/extra-sessions/{sessionId}/cancel:
+    post:
+      tags: [extra-sessions]
+      operationId: cancelExtraSession
+      summary: Cancel before start, optional reason (FR-026)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/sessionId'}]
+      requestBody:
+        content: {application/json: {schema: {type: object, properties: {reason: {type: [string, 'null'], maxLength: 500}}}}}
+      responses:
+        '200': {description: Cancelled, content: {application/json: {schema: {$ref: '#/components/schemas/ExtraSession'}}}}
+        '409': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/extra-sessions/{sessionId}/seen:
+    post:
+      tags: [extra-sessions]
+      operationId: markExtraSessionSeen
+      summary: Seen for this member (FR-021); direction only
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/sessionId'}]
+      responses: {'204': {description: Recorded}}
+  /m/{membershipId}/extra-sessions/seen-all:
+    post:
+      tags: [extra-sessions]
+      operationId: markAllExtraSessionsSeen
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      responses: {'204': {description: Recorded}}
+  /m/{membershipId}/extra-session-types:
+    get:
+      tags: [extra-sessions]
+      operationId: listExtraSessionTypes
+      summary: Active types for the form; all types for the direction with `all=true`
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {name: all, in: query, schema: {type: boolean}}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/SessionType'}}}}}
+    post:
+      tags: [extra-sessions]
+      operationId: addExtraSessionType
+      summary: Add a type (FR-005a); direction only
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [label], properties: {label: {type: string, minLength: 1, maxLength: 40}}}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/SessionType'}}}}
+        '409': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/extra-session-types/{typeId}:
+    patch:
+      tags: [extra-sessions]
+      operationId: changeExtraSessionType
+      summary: Rename, hide or show (FR-005a); keeps 1–12 active
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {name: typeId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {label: {type: string, minLength: 1, maxLength: 40}, active: {type: boolean}}}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/SessionType'}}}}
+        '409': {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    membershipId: {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+    sessionId: {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Problem:
+      description: RFC 9457 problem
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+  schemas:
+    Problem:
+      type: object
+      required: [code, title]
+      properties:
+        code: {type: string, description: 'extra_group_not_reachable, extra_not_editable, extra_type_inactive, extra_types_limit, or a 003 code'}
+        title: {type: string}
+    CheckProblem:
+      allOf:
+      - {$ref: '#/components/schemas/Problem'}
+      - {type: object, properties: {check: {$ref: '#/components/schemas/CheckResult'}}}
+    ExtraSessionInput:
+      type: object
+      required: [group_id, date, start, end, type_id]
+      properties:
+        group_id: {type: string, format: uuid}
+        date: {type: string, format: date}
+        start: {type: string, pattern: '^\d{2}:\d{2}$'}
+        end: {type: string, pattern: '^\d{2}:\d{2}$'}
+        teacher_id: {type: string, format: uuid, description: Direction only; a teacher is always herself}
+        room_id: {type: [string, 'null'], format: uuid}
+        type_id: {type: string, format: uuid}
+        note: {type: [string, 'null'], maxLength: 300}
+        reason: {type: [string, 'null'], maxLength: 500}
+        draft: {type: boolean, default: false, description: 'Direction only (003 draft path): returns 202 with the draft change id instead of 201'}
+        session_id: {type: string, format: uuid, description: 'Check only: the extra session being edited, left out of its own conflicts. Ignored by add.'}
+    CheckResult:
+      type: object
+      required: [findings, free_rooms]
+      properties:
+        findings:
+          type: array
+          items:
+            type: object
+            required: [kind, severity, text]
+            properties:
+              kind: {type: string, enum: [teacher_busy, group_busy, room_taken, holiday, outside_window, outside_activity, pupil_overlap, outside_availability, rest_day, programme_day_off, no_room]}
+              severity: {type: string, enum: [block, warn, info]}
+              text: {type: string, description: Localised line, already redacted for the viewer}
+              field: {type: string, enum: [date, time, room, teacher, group]}
+              pupils: {type: array, items: {type: string}, description: Names of the viewer's own pupils only}
+        free_rooms: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}}}}
+        free_teachers:
+          type: array
+          description: Direction only (FR-014), free first
+          items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, free: {type: boolean}, why_not: {type: [string, 'null']}}}
+    SessionType:
+      type: object
+      required: [id, label, active]
+      properties:
+        id: {type: string, format: uuid}
+        label: {type: string}
+        default_key: {type: [string, 'null'], enum: [makeup, revision, recitation_catchup, activity_assessment, other, null]}
+        active: {type: boolean}
+    ExtraSession:
+      type: object
+      required: [session_id, group, date, start, end, teacher, type, status, added_by_role, editable]
+      properties:
+        session_id: {type: string, format: uuid}
+        group: {type: object, properties: {id: {type: string, format: uuid}, label: {type: string}}}
+        date: {type: string, format: date}
+        start: {type: string}
+        end: {type: string}
+        room: {type: [object, 'null'], properties: {id: {type: string, format: uuid}, name: {type: string}}}
+        teacher: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}}}
+        type: {$ref: '#/components/schemas/SessionType'}
+        note: {type: [string, 'null']}
+        status: {type: string, enum: [scheduled, changed, cancelled, taught], description: Drafts are not extra sessions yet; they stay on 003's session-changes endpoints}
+        added_by_role: {type: string, enum: [teacher, office]}
+        added_by_name: {type: string}
+        seen: {type: [boolean, 'null'], description: 'Direction only, for this member'}
+        needs_decision: {type: [boolean, 'null'], description: Direction only (FR-024)}
+        editable: {type: boolean}
+    ExtraSessionDetail:
+      allOf:
+      - {$ref: '#/components/schemas/ExtraSession'}
+      - type: object
+        properties:
+          reason: {type: [string, 'null'], description: Direction and the adding teacher only}
+          check: {$ref: '#/components/schemas/CheckResult'}
+          history:
+            type: array
+            items: {type: object, properties: {kind: {type: string}, actor: {type: [string, 'null']}, channel: {type: string}, at: {type: string, format: date-time}, reason: {type: [string, 'null']}}}

@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.manbitna.app.api.AttendanceApi
 import com.manbitna.app.attendance.local.MIGRATION_1_3
 import com.manbitna.app.attendance.local.MIGRATION_2_3
+import com.manbitna.app.attendance.local.MIGRATION_3_4
 import com.manbitna.app.attendance.local.RegisterDatabase
 import com.manbitna.app.attendance.sync.RoomRegisterStore
 import com.manbitna.app.attendance.sync.SyncEngine
@@ -85,7 +86,7 @@ class RegisterStoreMigrationDeviceTest {
     @Test
     fun versionOneWorkIsQuarantinedUnchangedAndNeverReplayed() = runBlocking {
         writeVersion1()
-        val db = Room.databaseBuilder(ctx, RegisterDatabase::class.java, name).addMigrations(MIGRATION_1_3, MIGRATION_2_3).build()
+        val db = Room.databaseBuilder(ctx, RegisterDatabase::class.java, name).addMigrations(MIGRATION_1_3, MIGRATION_2_3, MIGRATION_3_4).build()
         val store = RoomRegisterStore(db)
         assertTrue(store.hasLegacyUnsent())
         val dao = db.registerDao()

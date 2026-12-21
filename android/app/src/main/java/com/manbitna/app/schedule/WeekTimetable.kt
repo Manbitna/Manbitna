@@ -66,7 +66,7 @@ internal fun SessionWeekTable(
     val coverWord = stringResource(R.string.cover_badge)
     val overlapping = if (markOverlaps) overlappingIds(sessions) else emptySet()
     val cancelled = stringResource(R.string.schedule_chip_cancelled)
-    val extra = stringResource(R.string.schedule_chip_extra)
+    val extra = stringResource(R.string.extra_mark)
     val changed = stringResource(R.string.schedule_chip_changed)
     val tableDays = days.map { day ->
         MbWeekTableDay(
@@ -86,6 +86,8 @@ internal fun SessionWeekTable(
         val notes = buildList {
             if (isCancelled && !s.cancelNote.isNullOrBlank()) add(stringResource(R.string.schedule_cancel_note, s.cancelNote))
             s.changes.forEach { add(formatMark(s, it)) }
+            // 039 FR-018: the teacher's note to pupils travels with the extra session.
+            s.extraSession?.note?.takeIf { it.isNotBlank() }?.let { add(it) }
             // The status word says overlap only when nothing else claims it; otherwise it is a note.
             val claimed = isCancelled || s.extra || s.changes.isNotEmpty() || s.status == "changed"
             if (s.cover != null && claimed) add(coverWord)
@@ -110,6 +112,8 @@ internal fun SessionWeekTable(
                 else -> null
             },
             notes = notes,
+            extra = s.extra,
+            subLine = s.extraSession?.type?.takeIf { s.extra && it.isNotBlank() },
         )
     }
     MbWeekTable(

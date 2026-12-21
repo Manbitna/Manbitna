@@ -27,6 +27,13 @@
 </section>
 {% endif %}
 
+{% if let Some(p) = presence %}{% if !p.strip.is_empty() %}
+<section class="of-strip" data-tone="warn" data-testid="presence-strip" aria-label="{{ tr.t("presence-card-word-urgent") }}">
+  <div class="of-strip-main"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-bell"/></svg></span>
+    <ul class="stack">{% for s in p.strip %}<li><b>{{ s.0 }}</b> · <a class="link" href="{{ s.2 }}">{{ s.1 }}</a></li>{% endfor %}</ul>
+  </div>
+</section>
+{% endif %}{% endif %}
 <section class="of-panel" aria-labelledby="today-groups-h" data-testid="today-groups">
   <div class="of-panel-head"><h2 class="of-title" id="today-groups-h">{{ panel_title }}</h2><span class="chip" data-kind="neutral" data-testid="today-counts"><span>{{ counts }}</span></span></div>
   {% if rows.is_empty() %}<p class="of-pad">{{ tr.t("today-empty") }}</p>{% endif %}

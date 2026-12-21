@@ -69,6 +69,9 @@ pub struct Actor {
     pub school: SchoolContext,
     /// Whether the suggestion box exists for this person (030 FR-001), filled when a request begins.
     pub suggestion_box: bool,
+    // 040 behaviour notes
+    /// Notes this director has not opened (the «ملاحظات السلوك» badge, 040 FR-019); 0 for other roles.
+    pub behaviour_unread: i64,
 }
 
 impl Actor {
@@ -102,6 +105,7 @@ impl Actor {
             appearance: row.try_get("appearance")?,
             form_of_address: row.try_get("form_of_address")?,
             suggestion_box: false,
+            behaviour_unread: 0,
             school: SchoolContext {
                 slug: row.try_get("school_slug")?,
                 status: row.try_get("school_status")?,
@@ -166,12 +170,17 @@ pub async fn begin_request<'a>(
 /// `app.begin_request` inside an open transaction: the actor, or `None` when the session or
 /// membership is not valid. Every entry point reads the context here.
 async fn read_actor(tx: &Transaction<'_>, token_hash: &[u8], membership_id: Uuid) -> Result<Option<Actor>> {
+    // Both LATERAL facts read the context begin_request sets, so each refers to `b`: an uncorrelated
+    // function in FROM may otherwise be planned before begin_request and see no context (040 T045).
     let rows = tx
         .query_typed(
             &format!(
-                "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {} \
-                   FROM app.begin_request($1, $2) b, LATERAL app.suggestion_facts() f",
-                crate::suggestions::FACTS
+                "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {} \
+                   FROM app.begin_request($1, $2) b, \
+                        LATERAL (SELECT * FROM app.suggestion_facts() WHERE b.membership_id IS NOT NULL OFFSET 0) f, \
+                        LATERAL app.behaviour_unread(b.membership_id) u",
+                crate::suggestions::FACTS,
+                crate::behaviour::read::UNREAD_FACT
             ),
             &[(&token_hash, Type::BYTEA), (&membership_id, Type::UUID)],
         )
@@ -182,6 +191,8 @@ async fn read_actor(tx: &Transaction<'_>, token_hash: &[u8], membership_id: Uuid
     let mut actor = Actor::from_row(row)?;
     // The navigation on every page needs it, so its facts come with the context (030 FR-001).
     actor.suggestion_box = domain::suggestions::access(actor.role, crate::suggestions::facts(row)?).visible;
+    // 040 behaviour notes: the director's navigation badge (FR-019), counted in the context query.
+    actor.behaviour_unread = row.try_get("behaviour_unread")?;
     Ok(Some(actor))
 }
 

@@ -130,6 +130,8 @@ struct CancelConfirmPage {
     has_current: bool,
     change_reason: String,
     note: String,
+    /// 038 FR-009 to FR-012: the group request option, for request handlers only.
+    presence: Option<crate::web::presence::CoverOption>,
 }
 
 struct HistoryRow {
@@ -354,6 +356,7 @@ async fn render_cancel_confirmation(
         has_current: opts.current_decision.is_some(),
         change_reason: change_reason.to_string(),
         note: note.to_string(),
+        presence: crate::web::presence::cover_option(req, tr, s.id).await.map_err(|e| auth.internal(e))?,
     };
     Ok(private_no_store(render(status, &page, headers)?))
 }
@@ -383,6 +386,7 @@ async fn decide(
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
+    queue: Option<Extension<crate::jobs::EventsQueue>>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
@@ -475,9 +479,30 @@ async fn decide(
         _ => Err((StatusCode::UNPROCESSABLE_ENTITY, tr.t("problem-validation-failed"))),
     };
 
+    // 038 FR-009 to FR-011: the group request, in the cancellation's own transaction; unticked, or for
+    // someone who is not a request handler, nothing is sent and 004 is unchanged.
+    let mut presence_sent = None;
+    if res.is_ok() && cancelling && form.get("ask_guardians").is_some() && domain::presence::is_request_handler(req.actor.role) {
+        let school_tr = crate::presence::school_translator(&req.actor);
+        let place = form.optional("waiting_place");
+        let body = format!(
+            "{}\n{}",
+            crate::presence::notice_body(school_tr, true, None),
+            crate::presence::group_message(school_tr, place.as_deref())
+        );
+        let sent = db::presence::group_send(&req, session_id, place.as_deref(), &body, uuid_v7((config.now_ms)()))
+            .await
+            .map_err(|e| crate::api::presence::problem(&auth, e))?;
+        let delay = db::presence::escalation_minutes(&req.tx).await.map_err(|e| auth.internal(e))?;
+        presence_sent = sent.map(|g| (g, delay));
+    }
+    let school = req.actor.school_id;
     match res {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
+            if let Some((g, delay)) = presence_sent {
+                crate::presence::after_send(queue.as_ref().map(|q| &q.0), school, g.intents, &g.requests, delay).await;
+            }
             let q = if date_q.is_empty() {
                 "?notice=cover-decided-toast".to_string()
             } else {

@@ -101,11 +101,19 @@ internal fun <T> InboxLoad(
     value?.let { content(it, reload) }
 }
 
+/** A refusal the inbox words itself, by its code and not by the title the server localised (005 FR-030). */
+internal fun inboxProblemLabel(code: String): Int? = when (code) {
+    "pupils_unconfirmed" -> R.string.inbox_publish_pupils_no_recipient
+    else -> null
+}
+
 @Composable
 internal fun InboxFeedback(actions: InboxActions, fallback: (() -> Unit)? = null) {
     if (actions.busy) CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp))
     actions.error?.let { failure ->
-        val message = (failure as? ProblemException)?.problem?.title
+        val problem = (failure as? ProblemException)?.problem
+        val message = problem?.let { inboxProblemLabel(it.code) }?.let { stringResource(it) }
+            ?: problem?.title
             ?: stringResource(R.string.inbox_request_failed)
         Text(message, color = LocalMbColors.current.absent)
         if (actions.canRetry || fallback != null) {
@@ -121,6 +129,8 @@ internal fun InboxPage(
     back: (() -> Unit)? = null,
     /** False inside a sheet, which brings its own title and scroll. */
     framed: Boolean = true,
+    // 040 behaviour notes: an item type's own title (e.g. «ملاحظة عن إلياس») in place of [title].
+    titleText: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!framed) {
@@ -129,12 +139,18 @@ internal fun InboxPage(
     }
     Column(modifier.fillMaxSize()) {
         // The page's header is the one header of the app (022 FR-001), not a full-width Back button.
-        back?.let { MbTopBar(title = stringResource(title), onBack = it) }
+        back?.let { MbTopBar(title = titleText ?: stringResource(title), onBack = it) }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (back == null) InboxHeading(title)
+            if (back == null) {
+                if (titleText != null) {
+                    Text(titleText, style = LocalMbType.current.bodyStrong, color = LocalMbColors.current.fg, modifier = Modifier.semantics { heading() })
+                } else {
+                    InboxHeading(title)
+                }
+            }
             content()
         }
     }

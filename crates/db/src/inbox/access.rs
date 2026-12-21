@@ -73,6 +73,32 @@ pub async fn options(
     ))
 }
 
+/// FR-029: pupils the sender may address by name, labelled with their current class labels.
+pub async fn pupil_options(req: &Request<'_>) -> Result<Vec<OptionRow>, Refusal> {
+    if !req.actor.role.is_office() && req.actor.role != domain::Role::Teacher {
+        return Err(Refusal::Forbidden);
+    }
+    let sql = format!(
+        "{PUBLISH_SCOPE}
+        SELECT s.id, concat_ws(' · ', coalesce(p.name_ar, p.name_latin), (
+                   SELECT string_agg(g.label, '، ' ORDER BY g.label) FROM context ctx
+                   JOIN group_enrolments e ON e.school_id = ctx.school_id AND e.student_id = s.id
+                       AND daterange(e.starts_on, e.ends_on) @> ctx.school_day
+                   JOIN groups g ON g.school_id = e.school_id AND g.id = e.group_id AND g.archived_at IS NULL))
+        FROM pupil_reach r JOIN students s ON s.school_id = app.current_school_id() AND s.id = r.id
+        JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id
+        ORDER BY 2, s.id"
+    );
+    let rows = req.tx.query_typed(&sql, &[]).await?;
+    Ok(rows
+        .iter()
+        .map(|r| OptionRow {
+            id: r.get(0),
+            label: r.get(1),
+        })
+        .collect())
+}
+
 pub async fn children(req: &Request<'_>) -> Result<Vec<OptionRow>, Refusal> {
     if req.actor.role != domain::Role::Guardian {
         return Ok(vec![]);

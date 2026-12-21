@@ -82,17 +82,34 @@ pub const TENANT_TABLES: [(&str, &str); 27] = [
 /// ([`timetable::seed_both_schools`]), and each table moves into [`TENANT_TABLES`] when its user story's
 /// seed task lands (T090 timetable). The calendar tables moved with T034, the staff tables with T049 and
 /// the group tables with T064. The structural suites (RLS on, nothing without a context) chain this list.
-pub const TIMETABLE_TABLES: [(&str, &str); 5] = [
+pub const TIMETABLE_TABLES: [(&str, &str); 10] = [
     ("timetables", "school_id"),
     ("timetable_slots", "school_id"),
     ("sessions", "school_id"),
     ("timetable_publications", "school_id"),
     ("session_changes", "school_id"),
+    // 039 exceptional session
+    ("extra_session_types", "school_id"),
+    ("extra_sessions", "school_id"),
+    ("extra_session_events", "school_id"),
+    ("extra_session_seen", "school_id"),
+    ("extra_session_notices", "school_id"),
 ];
 
 /// Feature 030's tenant tables that are private inside the school too: the author and the directors.
 /// Fixtures fill both schools; who reads what is the suggestion suite's.
-pub const PRIVATE_TABLES: [(&str, &str); 2] = [("suggestions", "school_id"), ("suggestion_events", "school_id")];
+pub const PRIVATE_TABLES: [(&str, &str); 8] = [
+    ("suggestions", "school_id"),
+    ("suggestion_events", "school_id"),
+    // 040 behaviour notes: the author and the directors only; the behaviour_notes suite writes rows into
+    // both schools.
+    ("behaviour_notes", "school_id"),
+    ("behaviour_note_versions", "school_id"),
+    ("behaviour_note_events", "school_id"),
+    ("behaviour_note_items", "school_id"),
+    ("behaviour_note_reads", "school_id"),
+    ("behaviour_note_staff_messages", "school_id"),
+];
 
 /// Feature 031's tenant tables. The conversations suite verifies isolation and live eligibility.
 pub const CONVERSATION_TABLES: [(&str, &str); 13] = [
@@ -174,7 +191,7 @@ pub const GLOBAL_TABLES: [&str; 7] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 90] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 94] = [
     "accept_invitation",
     "active_school_ids",
     "affected_sessions",
@@ -265,6 +282,12 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 90] = [
     "valid_teaching_days",
     "valid_weekend_days",
     "verify_sign_in_code",
+    // 039 exceptional session
+    "extra_session_check",
+    // 040 behaviour notes
+    "behaviour_note_for_item",
+    "behaviour_note_readable",
+    "behaviour_unread",
 ];
 
 /// The functions of schema `app` that `manbitna_app` may execute besides [`APP_CALLABLE_FUNCTIONS`] in a

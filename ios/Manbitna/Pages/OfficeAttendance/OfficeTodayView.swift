@@ -103,7 +103,7 @@ struct OfficeTodayView: View {
         return DatedLesson(
             id: session.id, groupId: session.groupId, group: session.groupLabel, date: date, start: session.startTime,
             end: session.endTime, teacher: session.teacherName, room: session.roomName,
-            cancelled: session.status == "cancelled", notes: notes
+            cancelled: session.status == "cancelled", notes: notes, extra: session.extraSession
         )
     }
 

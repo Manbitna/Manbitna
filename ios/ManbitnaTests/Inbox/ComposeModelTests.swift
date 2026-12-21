@@ -11,6 +11,10 @@ struct ComposeModelTests {
         var onCreate: (@MainActor () -> Void)?
         private(set) var created: [InboxSchemas.DraftContent] = []
         private(set) var saved: [InboxSchemas.DraftContent] = []
+        var existing: InboxSchemas.Draft?
+        var publishFailure: APIError?
+        var previewed: InboxSchemas.Preview?
+        private(set) var previews = 0
         private let id = "11111111-1111-4111-8111-111111111111"
 
         func createDraft(_ content: InboxSchemas.DraftContent, key: String) async throws(APIError) -> InboxSchemas.Draft {
@@ -34,9 +38,16 @@ struct ComposeModelTests {
         func correct(_ id: String, _ correction: InboxSchemas.Correction, key: String) async throws(APIError) -> InboxSchemas.NoticeRef { throw .unauthenticated }
         func archive(_ id: String, _ archive: InboxSchemas.Archive, key: String) async throws(APIError) -> InboxSchemas.NoticeRef { throw .unauthenticated }
         func drafts(cursor: String?) async throws(APIError) -> InboxSchemas.Drafts { throw .unauthenticated }
-        func draft(_ id: String) async throws(APIError) -> InboxSchemas.Draft { throw .unauthenticated }
-        func preview(draft id: String) async throws(APIError) -> InboxSchemas.Preview { throw .unauthenticated }
-        func publish(draft id: String, _ publish: InboxSchemas.Publish, key: String) async throws(APIError) -> InboxSchemas.NoticeRef { throw .unauthenticated }
+        func draft(_ id: String) async throws(APIError) -> InboxSchemas.Draft {
+            guard let existing else { throw .unauthenticated }
+            return existing
+        }
+        func preview(draft id: String) async throws(APIError) -> InboxSchemas.Preview {
+            previews += 1
+            guard let previewed else { throw .unauthenticated }
+            return previewed
+        }
+        func publish(draft id: String, _ publish: InboxSchemas.Publish, key: String) async throws(APIError) -> InboxSchemas.NoticeRef { throw publishFailure ?? .unauthenticated }
         func options(_ kind: InboxOptionKind, cursor: String?) async throws(APIError) -> InboxSchemas.Options { throw .unauthenticated }
         func threads(view: InboxThreadView, cursor: String?) async throws(APIError) -> InboxSchemas.ThreadPage { throw .unauthenticated }
         func thread(_ id: String, cursor: String?) async throws(APIError) -> InboxSchemas.ThreadDetail { throw .unauthenticated }
@@ -52,14 +63,14 @@ struct ComposeModelTests {
         func children() async throws(APIError) -> [InboxChild] { throw .unauthenticated }
     }
 
-    private func model(_ inbox: Inbox) -> ComposeModel {
+    private func model(_ inbox: Inbox, routeId: String? = nil) -> ComposeModel {
         let recovery = DraftRecovery(
             scope: DraftScope(session: "session", schoolId: "school", membershipId: "membership"),
             keys: InMemoryDraftKeyStore(),
             directory: FileManager.default.temporaryDirectory.appendingPathComponent("compose-\(UUID().uuidString)", isDirectory: true),
             now: { Date() }
         )
-        return ComposeModel(service: inbox, recovery: recovery, routeId: nil, actions: InboxActions())
+        return ComposeModel(service: inbox, recovery: recovery, routeId: routeId, actions: InboxActions())
     }
 
     private func content(_ body: String) -> NoticeDraftContent {
@@ -93,5 +104,84 @@ struct ComposeModelTests {
         #expect(inbox.saved.map(\.body) == ["Parents meeting"], "the later text is saved by the next round")
         #expect(model.edit?.content.body == "Parents meeting")
         #expect(model.edit?.dirty == false)
+    }
+
+    // 005 FR-029, T075: a selected-pupils draft is shown read-only and saved back with the same audience.
+    private static let pupils = ["22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"]
+    private static let pupilsJSON = """
+    {"id":"44444444-4444-4444-8444-444444444444","revision":3,"content":{"body":"Trip","flags":{"important":false,"requestAcknowledgement":false,"pinUntil":null},
+     "selection":{"mode":"pupils","studentIds":["\(pupils[0])","\(pupils[1])"]}}}
+    """
+
+    private func pupilsInbox() throws -> Inbox {
+        let inbox = Inbox()
+        inbox.existing = try JSONDecoder().decode(InboxSchemas.Draft.self, from: Data(Self.pupilsJSON.utf8))
+        inbox.previewed = InboxSchemas.Preview(
+            schoolName: "School", classLabels: [], recipientCount: 3, draftRevision: 3,
+            audienceDigest: String(repeating: "a", count: 64),
+            pupils: Self.pupils.enumerated().map {
+                InboxSchemas.PupilPreview(studentId: $1, label: "Pupil \($0 + 1)", recipientCount: 1, flagged: false)
+            }
+        )
+        return inbox
+    }
+
+    @Test func aPupilsDraftKeepsItsModeAndShowsTheNamesFromThePreview() async throws {
+        let inbox = try pupilsInbox()
+        let model = model(inbox, routeId: "44444444-4444-4444-8444-444444444444")
+        await model.start()
+        let selection = try #require(model.edit).content.selection
+        #expect(selection.mode == .pupils && selection.studentIds == Self.pupils && selection.isChosen)
+        #expect(model.pupilNames == ["Pupil 1", "Pupil 2"])
+        #expect(inbox.previews == 1)
+    }
+
+    @Test func savingTheTextOfAPupilsDraftSendsTheSameModeAndPupils() async throws {
+        let inbox = try pupilsInbox()
+        let model = model(inbox, routeId: "44444444-4444-4444-8444-444444444444")
+        await model.start()
+        var next = try #require(model.edit).content
+        next.body = "Trip on Friday"
+        model.change(next)
+        await model.persist(preview: false)
+
+        let sent = try #require(inbox.saved.last)
+        #expect(sent.body == "Trip on Friday")
+        #expect(sent.selection.mode == .pupils)
+        #expect(sent.selection.studentIds == Self.pupils)
+        #expect(model.edit?.content.selection.mode == .pupils && model.edit?.dirty == false)
+    }
+
+    @Test func aPupilsNameListThatCannotBeReadStillLeavesTheCount() async throws {
+        let inbox = try pupilsInbox()
+        inbox.previewed = nil
+        let model = model(inbox, routeId: "44444444-4444-4444-8444-444444444444")
+        await model.start()
+        #expect(model.pupilNames == nil)
+        #expect(model.edit?.content.selection.studentIds?.count == 2)
+    }
+
+    // 005 FR-030: the school's 422 `pupils_unconfirmed` is told in the app's own words, in the usual banner.
+    @Test func publishingAPupilsDraftWithAPupilWhoReachesNobodyShowsTheNoRecipientSentence() async throws {
+        let inbox = try pupilsInbox()
+        inbox.publishFailure = .problem(APIProblem(status: 422, code: "pupils_unconfirmed", title: "Server title", errors: nil))
+        let model = model(inbox, routeId: "44444444-4444-4444-8444-444444444444")
+        await model.start()
+        var next = try #require(model.edit).content
+        next.body = "Trip"
+        model.change(next)
+        await model.persist(preview: true)
+        #expect(model.edit?.preview != nil)
+
+        await model.publish()
+        #expect(model.publishedId == nil)
+        #expect(model.edit?.preview == nil, "the review closes so the refusal is read on the screen")
+        let error = try #require(model.actions.error)
+        let l10n = L10n(.en)
+        #expect(error.inboxMessage(l10n) == l10n.t("inbox-publish-pupils-no-recipient"))
+        #expect(error.inboxMessage(l10n) != "Server title")
+        // Any other refusal keeps the school's own sentence.
+        let other = APIError.problem(APIProblem(status: 422, code: "validation_failed", title: "Other title", errors: nil))
+        #expect(other.inboxMessage(l10n) == "Other title")
     }
 }

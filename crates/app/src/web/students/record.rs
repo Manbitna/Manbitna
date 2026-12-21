@@ -112,6 +112,8 @@ pub struct GuardiansView {
     pub show_flags: bool,
     pub show_verified: bool,
     pub add_href: String,
+    /// 038 FR-022: the presence band, for request handlers only.
+    pub presence: Option<crate::web::presence::RecordBand>,
 }
 
 #[derive(Template)]
@@ -137,6 +139,8 @@ struct RecordPage {
     guardians: GuardiansView,
     groups: GroupsView,
     history: HistoryTabView,
+    // 040 behaviour notes: the «السلوك» tab.
+    behaviour: Option<crate::web::behaviour::StudentTab>,
 }
 
 /// A button of the record header that opens a status dialog.
@@ -219,6 +223,14 @@ struct GroupsPanel {
 struct HistoryPanel {
     tr: Translator,
     history: HistoryTabView,
+}
+
+// 040 behaviour notes
+#[derive(Template)]
+#[template(path = "behaviour/_student_tab.html")]
+struct BehaviourPanel {
+    tr: Translator,
+    behaviour: Option<crate::web::behaviour::StudentTab>,
 }
 
 /// The htmx answer of a status change: the record header, and the guardians panel out of band.
@@ -373,7 +385,7 @@ fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &st
             }
         })
         .collect();
-    GuardiansView { rows, show_flags: perms.flags, show_verified: perms.flags && perms.write, add_href }
+    GuardiansView { rows, show_flags: perms.flags, show_verified: perms.flags && perms.write, add_href, presence: None }
 }
 
 fn tab_of(query: &HashMap<String, String>) -> &'static str {
@@ -381,6 +393,7 @@ fn tab_of(query: &HashMap<String, String>) -> &'static str {
         Some("guardians") => "guardians",
         Some("groups") => "groups",
         Some("history") => "history",
+        Some("behaviour") => "behaviour",
         _ => "overview",
     }
 }
@@ -603,14 +616,27 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     let edit_href = if loaded.perms.write { format!("{record_href}/edit") } else { String::new() };
     let add_href = if loaded.perms.write { format!("{record_href}/guardians/add") } else { String::new() };
     let overview = overview_view(tr, &loaded, edit_href);
-    let guardians = guardians_view(tr, &loaded, add_href, &actor.school.phone_region, &RowContext { actor, fmt: &fmt, scheduled: &loaded.scheduled });
+    let mut guardians = guardians_view(tr, &loaded, add_href, &actor.school.phone_region, &RowContext { actor, fmt: &fmt, scheduled: &loaded.scheduled });
+    if !loaded.record.status.is_archived() {
+        guardians.presence = crate::web::presence::record_band(&req, tr, student_id).await.map_err(|e| auth.internal(e))?;
+    }
     let can_groups = crate::page::may(actor, Action::ViewGroups);
     let can_history = matches!(actor.role, domain::Role::Director | domain::Role::Administrator | domain::Role::Teacher);
     // A tab the caller may not open falls back to the overview.
     let tab = match tab {
         "groups" if !can_groups => "overview",
         "history" if !can_history => "overview",
+        "behaviour" if !crate::web::behaviour::writer(actor) => "overview",
         t => t,
+    };
+    // 040 behaviour notes (FR-025, FR-026): the pupil's notes the caller may read.
+    let behaviour = if tab == "behaviour" {
+        Some(crate::web::behaviour::student_tab(&req, tr, student_id).await.map_err(|e| match e {
+            db::behaviour::Refusal::Db(e) => auth.internal(e),
+            _ => auth.problem(ProblemCode::Forbidden),
+        })?)
+    } else {
+        None
     };
     let groups = if tab == "groups" { groups_view(&req, tr, &loaded, &fmt).await.map_err(|e| auth.internal(e))? } else { GroupsView { rows: Vec::new(), full_href: String::new() } };
     let cursor = query.get("cursor").and_then(|c| HistoryCursor::decode(c));
@@ -631,6 +657,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
             "guardians" => render(StatusCode::OK, &GuardiansPanel { tr, guardians }, &headers)?,
             "groups" => render(StatusCode::OK, &GroupsPanel { tr, groups }, &headers)?,
             "history" => render(StatusCode::OK, &HistoryPanel { tr, history }, &headers)?,
+            "behaviour" => render(StatusCode::OK, &BehaviourPanel { tr, behaviour }, &headers)?,
             _ => render(StatusCode::OK, &OverviewPanel { tr, overview }, &headers)?,
         };
         return Ok(no_store(response));
@@ -644,6 +671,10 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     }
     if can_history {
         tabs.push(tab_link("history", "students-tab-history"));
+    }
+    // 040 behaviour notes
+    if crate::web::behaviour::writer(actor) {
+        tabs.push(tab_link("behaviour", "behaviour-tab"));
     }
     let page = RecordPage {
         photo: crate::profile_photos::photo_url_of(actor, crate::profile_photos::Subject::Student(student_id), r.photo.map(|(revision, _)| revision)),
@@ -662,6 +693,14 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
             if can_progress {
                 a.push(HeaderAction { href: crate::web::progress::href(&actor.school.slug, actor.role, student_id), icon: "book-open".into(), label: tr.t("progress-open") });
             }
+            // 040 behaviour notes (FR-004): «ملاحظة سلوك» about this pupil, back to the tab.
+            if crate::web::behaviour::writer(actor) && r.status == StudentStatus::Enrolled {
+                a.push(HeaderAction {
+                    href: crate::web::behaviour::compose_href(actor, &[student_id], None, None, &format!("{record_href}?tab=behaviour")),
+                    icon: "message-circle".into(),
+                    label: tr.t("behaviour-note-action"),
+                });
+            }
             if !guardians.add_href.is_empty() {
                 a.push(HeaderAction { href: guardians.add_href.clone(), icon: "user-plus".into(), label: tr.t("guardians-add-action") });
             }
@@ -678,6 +717,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         guardians,
         groups,
         history,
+        behaviour,
     };
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }

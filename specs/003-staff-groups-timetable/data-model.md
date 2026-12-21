@@ -49,7 +49,7 @@ PostgreSQL 17, UUIDv7 keys, tenant tables with `school_id`, `ENABLE` + `FORCE RO
 | `timetable_status` | `draft`, `published`, `superseded`, `discarded`, `withdrawn` |
 | `session_status` | `scheduled`, `changed`, `cancelled`, `taught`, `withdrawn` |
 | `session_source` | `timetable`, `one_off` |
-| `cancel_reason` | `holiday`, `closure`, `office`, `teacher_absence` |
+| `cancel_reason` | `holiday`, `closure`, `office`, `teacher_absence`, `teacher` (*amended 2026-12-20, 039 FR-025, FR-026*: a teacher cancels an extra session she added) |
 | `override_field` | `room`, `time`, `teacher` |
 | `change_kind` | `room`, `time`, `teacher`, `cancel`, `restore`, `add` |
 | `change_status` | `draft`, `published`, `discarded` |
@@ -336,7 +336,7 @@ A dated class meeting. Features 004 (registers, cover) and 007 (pay evidence) re
 | overridden | override_field[] | Fields pinned by a published one-off change; reconcile leaves them alone |
 | cancel_reason | cancel_reason? | Set with `status = 'cancelled'` |
 | cancel_exception_id | uuid? | The calendar exception behind a holiday or closure |
-| cancel_note | text? | The reason given for an office cancellation |
+| cancel_note | text? | The reason given for an office cancellation, or for a teacher's cancellation of her own extra session (*amended 2026-12-20, 039 FR-026*); optional for extra sessions |
 | locked_at | timestamptz? | Set by `app.lock_session(id, false)`, called by feature 004 when a register row is first created (R7) |
 | taught_at | timestamptz? | Set by `app.lock_session(id, true)`, called by 004 when the register is submitted; status becomes `taught` |
 | created_at, updated_at | timestamptz | |
@@ -384,8 +384,8 @@ A drafted one-off change. The session row itself only changes when the change is
 | id, school_id | uuid | |
 | kind | change_kind | |
 | session_id | uuid? | FK `(school_id, session_id)`; null for `add` |
-| after | jsonb | The new values: `{room_id}`, `{start_time, end_time}`, `{teacher_id}`, `{}` for cancel and restore, or `{group_id, session_date, start_time, end_time, teacher_id?, room_id?}` for `add` |
-| reason | text | Required, 3–500 characters |
+| after | jsonb | The new values: `{room_id}`, `{start_time, end_time}`, `{teacher_id}`, `{}` for cancel and restore, or `{group_id, session_date, start_time, end_time, teacher_id?, room_id?}` for `add`. *Amended 2026-12-20 (039 FR-025, 039 research R3)*: a `time` change of an extra session may also carry `session_date`, and an `add` may carry `extra: {type_id, note, channel}`, which marks it as an extra session and keeps 039's fields in a draft |
+| reason | text? | Required, 3–500 characters. *Amended 2026-12-20 (039 FR-004, FR-026)*: optional (at most 500 characters) when the change adds, edits or cancels an extra session |
 | status | change_status | |
 | publication_id | uuid? | Set on publish |
 | created_by | uuid | Membership |

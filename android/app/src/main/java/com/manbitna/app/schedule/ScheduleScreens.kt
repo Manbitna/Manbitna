@@ -94,6 +94,10 @@ fun TeacherHomeScreen(
     scheduleActions: (@Composable () -> Unit)? = null,
     weekendDays: List<Int>? = null,
     monthNames: String? = null,
+    /** 039 FR-006: «+» in the band opens the extra-session form. */
+    onAddExtra: (() -> Unit)? = null,
+    /** When set, a lesson of the week opens its dated page (028 FR-005) instead of its details. */
+    onOpenSession: ((SessionView) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -139,6 +143,9 @@ fun TeacherHomeScreen(
                     Column(Modifier.weight(1f)) {
                         roleTitle?.let { MbBandMeta(it) }
                         MbBandTitle(greeting ?: stringResource(R.string.schedule_teacher_title))
+                    }
+                    if (onAddExtra != null) {
+                        MbBandButton(icon = R.drawable.ic_plus, contentDescription = stringResource(R.string.extra_add_action), onClick = onAddExtra)
                     }
                     if (onOpenRosters != null) {
                         MbBandButton(icon = R.drawable.ic_users, contentDescription = stringResource(R.string.groups_teacher_title), onClick = onOpenRosters)
@@ -230,6 +237,7 @@ fun TeacherHomeScreen(
                         monthNames = monthNames,
                         digits = digits,
                         modifier = Modifier.padding(horizontal = space.s4),
+                        onOpenSession = onOpenSession,
                     )
                     weekAnswer == Answer.Received -> MbEmptyState(text = stringResource(R.string.schedule_teacher_empty))
                     weekAnswer == Answer.Unavailable -> MbEmptyState(text = stringResource(R.string.android_schedule_unavailable))

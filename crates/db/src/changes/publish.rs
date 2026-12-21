@@ -232,7 +232,6 @@ async fn apply(req: &Request<'_>, marks: &impl RegisterMarksPort, publication_id
             )
             .await?;
             let mut event = AuditEvent::new(actions::CHANGE_PUBLISHED, "session_change", change.id)
-                .reason(&change.reason)
                 .change("kind", json!(null), json!(change.kind.as_str()))
                 .change("after", json!(null), change.after.clone())
                 .change("publication_id", json!(null), json!(publication_id.to_string()));
@@ -241,6 +240,10 @@ async fn apply(req: &Request<'_>, marks: &impl RegisterMarksPort, publication_id
             }
             if let Some(b) = &before {
                 event = event.change("applied_before", json!(null), b.clone());
+            }
+            // 039: the reason of a change to an extra session is optional (empty when not given).
+            if !change.reason.trim().is_empty() {
+                event = event.reason(&change.reason);
             }
             audit(tx, req, req.request_id, &event).await?;
             changes.push(change);
@@ -374,6 +377,10 @@ async fn apply_one(req: &Request<'_>, marks: &impl RegisterMarksPort, change: &C
                         return Err(Refusal::Invalid("start_time", "validation-required"));
                     };
                     tx.execute_typed(sql, &[(&id, Type::UUID), (&s, Type::TIME), (&e, Type::TIME)]).await?;
+                    // 039 R3: a time change of an extra session may move its date too.
+                    if let Some(d) = change.after.get("session_date").and_then(Value::as_str).and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()) {
+                        tx.execute_typed("UPDATE sessions SET session_date = $2 WHERE id = $1", &[(&id, Type::UUID), (&d, Type::DATE)]).await?;
+                    }
                 }
             }
             counts.updated += 1;
@@ -399,13 +406,16 @@ async fn apply_one(req: &Request<'_>, marks: &impl RegisterMarksPort, change: &C
             };
             let teacher = change.after_uuid("teacher_id");
             let room = change.after_uuid("room_id");
-            tx.execute_typed(
-                "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, room_id, source, status) \
-                 VALUES (app.uuid_v7(), (SELECT app.current_school_id()), $1, $2, $3, $4, $5, $6, 'one_off', 'scheduled')",
-                &[(&group, Type::UUID), (&date, Type::DATE), (&s, Type::TIME), (&e, Type::TIME), (&teacher, Type::UUID), (&room, Type::UUID)],
-            )
-            .await?;
+            let inserted = tx
+                .query_typed(
+                    "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, room_id, source, status) \
+                     VALUES (app.uuid_v7(), (SELECT app.current_school_id()), $1, $2, $3, $4, $5, $6, 'one_off', 'scheduled') RETURNING id",
+                    &[(&group, Type::UUID), (&date, Type::DATE), (&s, Type::TIME), (&e, Type::TIME), (&teacher, Type::UUID), (&room, Type::UUID)],
+                )
+                .await?;
             counts.created += 1;
+            // 039: an `add` that carries `extra` is an extra session.
+            crate::extra_sessions::add::on_publish(req, inserted[0].try_get(0)?, change).await?;
             Ok(None)
         }
     }

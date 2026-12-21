@@ -397,6 +397,9 @@ struct OfflineRegister: Codable, Equatable, Sendable {
     var schoolStatus: String?
     /// The school's `received_at` for that receipt.
     var receivedAt: String?
+    /// 040 behaviour notes: notes written from this register, sent after its marks. Optional so files written
+    /// before 040 still decode.
+    var notes: [QueuedNote]?
 
     init(owner: OfflineScope, sessionId: String, date: String = "") {
         self.owner = owner
@@ -412,7 +415,7 @@ struct OfflineRegister: Codable, Equatable, Sendable {
             .sorted { ($0.markedAt, $0.studentId) < ($1.markedAt, $1.studentId) }
     }
 
-    var hasUnsent: Bool { !marks.isEmpty || !sealedBatches.isEmpty }
+    var hasUnsent: Bool { !marks.isEmpty || !sealedBatches.isEmpty || !waitingNotes.isEmpty } // 040 behaviour notes
 
     /// Recomputes `state` and `oldestUnsentAt`; called before every write.
     mutating func refreshDerived(sending: Bool) {
@@ -890,6 +893,7 @@ actor RegisterStore {
             guard var r = register else { return }
             r.marks = [:]
             r.sealedBatches = []
+            r.notes = nil // 040 behaviour notes: the owner discards the register's unsent work, notes included
             register = r.roster == nil ? nil : r
         }
     }
@@ -898,7 +902,8 @@ actor RegisterStore {
 
     /// Unsent marks of an account on this phone (all its memberships).
     func unsentMarks(_ accountKey: String) -> Int {
-        everything().filter { $0.owner.accountKey == accountKey }.reduce(0) { $0 + $1.marks.count }
+        // 040 behaviour notes: a waiting note is unsent work too.
+        everything().filter { $0.owner.accountKey == accountKey }.reduce(0) { $0 + $1.marks.count + $1.waitingNotes.count }
     }
 
     /// Registers of the account's current memberships with something to send: queued batches, or
@@ -906,7 +911,8 @@ actor RegisterStore {
     func queued(_ accountKey: String, membershipIds: Set<String>) -> [RegisterRef] {
         everything().filter { r in
             r.owner.accountKey == accountKey && membershipIds.contains(r.owner.membershipId)
-                && (r.sealedBatches.contains { $0.state == .queued } || !r.openBatch.isEmpty)
+                && (r.sealedBatches.contains { $0.state == .queued } || !r.openBatch.isEmpty
+                    || r.waitingNotes.contains { $0.state == .queued }) // 040 behaviour notes
         }.map { RegisterRef(owner: $0.owner, sessionId: $0.sessionId) }
     }
 
@@ -936,7 +942,8 @@ actor RegisterStore {
 
     private func unsent(_ accountKey: String) -> [UnsentWork] {
         everything().filter { $0.owner.accountKey == accountKey && $0.hasUnsent }
-            .map { UnsentWork(owner: $0.owner, sessionId: $0.sessionId, groupLabel: $0.groupLabel, sessionDate: $0.date, marks: $0.marks.count) }
+            // shortcut: notes counted as marks in the unsent wording (040), until a notes string exists.
+            .map { UnsentWork(owner: $0.owner, sessionId: $0.sessionId, groupLabel: $0.groupLabel, sessionDate: $0.date, marks: $0.marks.count + $0.waitingNotes.count) }
             .sorted { ($0.sessionDate, $0.groupLabel, $0.sessionId) < ($1.sessionDate, $1.groupLabel, $1.sessionId) }
     }
 

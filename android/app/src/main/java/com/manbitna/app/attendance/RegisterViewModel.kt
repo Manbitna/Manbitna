@@ -7,6 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.AttendanceApi
+import com.manbitna.app.api.BehaviourNewNotes
+import com.manbitna.app.attendance.local.BatchState
+import com.manbitna.app.behaviour.NoteDelivery
+import com.manbitna.app.behaviour.OutboxNoteEntity
+import com.manbitna.app.behaviour.problem
 import com.manbitna.app.checkin.CheckInViewModel
 import com.manbitna.app.api.CorrectionOpDto
 import com.manbitna.app.api.CorrectionRequestDto
@@ -216,6 +221,7 @@ class RegisterViewModel(
         val engine = syncEngine ?: return
         val id = sessionId ?: return
         apply(engine.state(id))
+        refreshNotes(id) // 040 behaviour notes
     }
 
     private fun apply(outcome: FlushOutcome) {
@@ -347,6 +353,7 @@ class RegisterViewModel(
         val outcome = engine.flush(sessionId)
         if (register?.session?.id != sessionId) return outcome.indicator == SyncIndicatorState.SENT
         apply(outcome)
+        refreshNotes(sessionId) // 040 behaviour notes
         conflicts = outcome.conflicts
         when {
             outcome.missing.isNotEmpty() -> {
@@ -423,6 +430,88 @@ class RegisterViewModel(
             }
         }
         return reached && recorded
+    }
+
+    // 040 behaviour notes --------------------------------------------------------------------------
+
+    /** Notes of the open register still on this phone: waiting to be sent, or refused with their reason. */
+    var queuedNotes by mutableStateOf<List<OutboxNoteEntity>>(emptyList())
+        private set
+
+    /** Notes this phone delivered for the open register, per pupil (FR-002's count on the row). */
+    private var sentNoteCounts by mutableStateOf<Map<String, Int>>(emptyMap())
+    private var notesSessionId: String? = null
+
+    /** The row's count: notes written for [studentId] in this lesson from this phone, sent or waiting. */
+    // The screen prefers the school's per-lesson count (listBehaviourLessonCounts); this is its offline stand-in.
+    fun noteCount(studentId: String): Int =
+        (sentNoteCounts[studentId] ?: 0) + queuedNotes.count { it.studentId == studentId && it.state != BatchState.BLOCKED }
+
+    /**
+     * Sends a note written from the open register (FR-003): it is stored with the register's marks and sent
+     * after them, so marks are never lost and the note reaches the school once. A refusal of what was written
+     * (422) comes back for the sheet to show and is not kept; any other refusal stays with its reason.
+     */
+    suspend fun sendBehaviourNotes(notes: BehaviourNewNotes, online: suspend (BehaviourNewNotes) -> Unit): NoteDelivery {
+        val sid = register?.session?.id ?: return NoteDelivery.Refused(ApiProblem(404, "not_found", ""))
+        val engine = syncEngine
+        if (engine == null) {
+            return try {
+                online(notes)
+                notes.notes.forEach { countSent(it.studentId) }
+                NoteDelivery.Sent
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ProblemException) {
+                NoteDelivery.Refused(e.problem)
+            }
+        }
+        engine.queueNote(sid, notes)
+        queuedNotes = engine.queuedNotes(sid)
+        deliver(sid)
+        val ids = notes.notes.mapTo(mutableSetOf()) { it.clientNoteId }
+        val left = engine.queuedNotes(sid).filter { it.clientNoteId in ids }
+        val blocked = left.firstOrNull { it.state == BatchState.BLOCKED }
+        val result = when {
+            left.isEmpty() -> NoteDelivery.Sent
+            blocked != null && blocked.problemStatus == 422 -> {
+                left.forEach { discardBehaviourNote(it.clientNoteId) } // not counted as sent
+                NoteDelivery.Refused(blocked.problem())
+            }
+            blocked != null -> NoteDelivery.Kept(blocked.problem())
+            else -> {
+                scheduler.enqueue(engine.scope, sid)
+                NoteDelivery.Queued
+            }
+        }
+        refreshNotes(sid)
+        return result
+    }
+
+    /** The teacher confirmed it: forgets a refused note kept on this phone. */
+    suspend fun discardBehaviourNote(clientNoteId: String) {
+        val engine = syncEngine ?: return
+        engine.discardNote(clientNoteId)
+        queuedNotes = queuedNotes.filterNot { it.clientNoteId == clientNoteId }
+    }
+
+    private fun countSent(studentId: String) {
+        sentNoteCounts = sentNoteCounts + (studentId to (sentNoteCounts[studentId] ?: 0) + 1)
+    }
+
+    /** Re-reads the open register's notes; the ones that left the queue were sent (by this screen or the job). */
+    private suspend fun refreshNotes(sessionId: String) {
+        val engine = syncEngine ?: return
+        if (register?.session?.id != sessionId) return
+        if (notesSessionId != sessionId) {
+            notesSessionId = sessionId
+            sentNoteCounts = emptyMap()
+            queuedNotes = engine.queuedNotes(sessionId)
+            return
+        }
+        val now = engine.queuedNotes(sessionId)
+        queuedNotes.filter { old -> now.none { it.clientNoteId == old.clientNoteId } }.forEach { countSent(it.studentId) }
+        queuedNotes = now
     }
 
     private suspend fun statesOf(items: List<MyRegisterItemDto>): Map<String, SyncIndicatorState> {

@@ -97,9 +97,13 @@ struct MbRegisterRow: View {
     var enabled = true
     var words: MbAttendanceWords?
     var showDivider = true
+    /// 040 behaviour notes FR-002: the row's «ملاحظة» action and how many notes this lesson already has; absent by default.
+    var noteCount: Int?
+    var onNote: (() -> Void)?
     let onMark: (MbAttendanceMark?) -> Void
 
     @Environment(\.mbTheme) private var theme
+    @Environment(\.schoolDigits) private var digits
     @Environment(\.l10n) private var l10n
     @Environment(\.isEnabled) private var environmentEnabled
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -113,10 +117,14 @@ struct MbRegisterRow: View {
         // At large text the four marks sit two by two, so no word is cut to a few letters (015 FR-034).
         let columns = typeSize >= .xxxLarge ? 2 : 4
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            Text(verbatim: studentName)
-                .mbText(theme.type.bodyStrong)
-                .foregroundStyle(isActive ? colors.fg : colors.stone)
-                .lineLimit(2)
+            HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.s2) {
+                Text(verbatim: studentName)
+                    .mbText(theme.type.bodyStrong)
+                    .foregroundStyle(isActive ? colors.fg : colors.stone)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let onNote { noteButton(onNote) } // 040 behaviour notes
+            }
             LazyVGrid(
                 columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns),
                 spacing: 6
@@ -136,6 +144,18 @@ struct MbRegisterRow: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(studentName)
         .accessibilityValue(words.label(of: mark))
+    }
+
+    /// 040 behaviour notes: a quiet action that never touches the marks.
+    static func noteLabel(_ count: Int?, _ l10n: L10n, digits: SchoolDigits = SchoolDigits()) -> String {
+        let count = count ?? 0
+        return count > 0 ? digits.format(l10n.t("behaviour-note-button-count", count)) : l10n.t("behaviour-note-button")
+    }
+
+    private func noteButton(_ action: @escaping () -> Void) -> some View {
+        MbButton(Self.noteLabel(noteCount, l10n, digits: digits), variant: .quiet, icon: "pencil", enabled: isActive, action: action)
+            .accessibilityLabel("\(l10n.t("behaviour-note-action")), \(studentName)")
+            .accessibilityIdentifier("register-note")
     }
 
     private func segment(_ value: MbAttendanceMark, words: MbAttendanceWords) -> some View {

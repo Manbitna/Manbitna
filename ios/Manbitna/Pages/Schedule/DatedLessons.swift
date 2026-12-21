@@ -12,6 +12,8 @@ struct DatedLesson: Identifiable, Equatable, Sendable {
     var room: String?
     var cancelled: Bool
     var notes: [String] = []
+    /// 039 FR-017: an extra session's type and note.
+    var extra: ExtraMark? = nil
 
     /// Its own screen; the group and date describe it before its register exists (028 FR-005, R3).
     var route: SchoolRoute { SchoolRoute(.Register, id: id, relatedId: groupId, date: date) }
@@ -77,12 +79,13 @@ struct LessonBlocks: View {
     }
 
     private func row(_ lesson: DatedLesson, last: Bool) -> some View {
-        let detail = [lesson.teacher ?? l10n.t("schedule-no-teacher"), lesson.room].compactMap { $0 } + lesson.notes
+        let detail = [lesson.teacher ?? l10n.t("schedule-no-teacher"), lesson.room, lesson.extra?.type].compactMap { $0 } + lesson.notes
         return MbListRow(
             primary: lesson.group, secondary: detail.joined(separator: " · "), showDivider: !last,
             onTap: { open(lesson) },
             trailing: {
                 HStack(spacing: Tokens.Space.s2) {
+                    if lesson.extra != nil && !lesson.cancelled { ExtraMarkChip() }
                     if let tag = tag(lesson) { LessonChip(tag: tag) }
                     MbChevron()
                 }
@@ -104,5 +107,24 @@ struct LessonChip: View {
         case .done: (.neutral, "session-done")
         }
         MbStatusChip(kind: kind, label: l10n.t(key), showsIcon: false)
+    }
+}
+
+/// 039 FR-017: «حصة إضافية» with a plus in the school's second colour, so colour is never the only signal.
+struct ExtraMarkChip: View {
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let colors = theme.colors
+        HStack(spacing: 4) {
+            MbIconImage(name: "plus", size: 12, color: colors.fg)
+            Text(verbatim: l10n.t("extra-mark")).mbText(theme.type.caption).fontWeight(.semibold).foregroundStyle(colors.fg).lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(colors.secondUi.opacity(0.14), in: Capsule())
+        .overlay(Capsule().strokeBorder(colors.secondUi, lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 }

@@ -1548,6 +1548,314 @@ pub const TOOLS: &[ToolDef] = &[
         ["action", "entity_type", "actor_membership_id", "from", "to", "cursor", "limit"],
         "Query the school's append-only audit trail (who, what, when, why)."
     ),
+
+    // -------------------------------------------------------------------------
+    // 039 exceptional session (contracts/mcp-tools.md)
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "extra_sessions_list",
+        "/extra-sessions",
+        [],
+        ["period", "from", "filter"],
+        "List exceptional extra sessions for `period` week (default), month or all, around `from` (YYYY-MM-DD, default today), with optional `filter` unseen, teachers, office or cancelled; includes the period summary (count, by teachers, minutes)."
+    ),
+    read_tool!(
+        "extra_session_get",
+        "/extra-sessions/{sessionId}",
+        ["sessionId"],
+        [],
+        "Get one extra session with its availability check (all names), reason and history."
+    ),
+    ToolDef {
+        name: "extra_session_check",
+        description: "Check an extra session before adding or editing it, without saving anything: pass `group_id`, `date` (YYYY-MM-DD), `start` and `end` (HH:MM), `type_id`, optional `teacher_id`, `room_id` and `session_id` (the session being edited). Returns blocks and warnings, free rooms and teachers (free first).",
+        method: Post,
+        path: "/extra-sessions/check",
+        path_params: &[],
+        query_params: &[],
+        read_only: true,
+        destructive: false,
+        idempotent: true,
+    },
+    write_tool!(
+        "extra_session_add",
+        Post,
+        "/extra-sessions",
+        [],
+        false,
+        "Add an exceptional extra session for a group: `group_id`, `date`, `start`, `end`, `type_id`, optional `teacher_id`, `room_id`, `note`, `reason`. Live at once (families are told), or a draft with `draft: true`. A hard block returns the check."
+    ),
+    write_tool!(
+        "extra_session_edit",
+        Patch,
+        "/extra-sessions/{sessionId}",
+        ["sessionId"],
+        false,
+        "Edit an extra session before it starts: any of `date`, `start`, `end`, `room_id` (null: no room), `teacher_id`, `type_id`, `note` (null clears), optional `reason`."
+    ),
+    write_tool!(
+        "extra_session_cancel",
+        Post,
+        "/extra-sessions/{sessionId}/cancel",
+        ["sessionId"],
+        true,
+        "Cancel an extra session before it starts, with an optional `reason`; the families get the cancellation follow-up."
+    ),
+    write_tool!(
+        "extra_session_mark_seen",
+        Post,
+        "/extra-sessions/{sessionId}/seen",
+        ["sessionId"],
+        false,
+        "Mark one extra session added by a teacher as seen by you."
+    ),
+    write_tool!(
+        "extra_sessions_mark_all_seen",
+        Post,
+        "/extra-sessions/seen-all",
+        [],
+        false,
+        "Mark every extra session you have not seen yet as seen by you."
+    ),
+    read_tool!(
+        "extra_session_types_list",
+        "/extra-session-types",
+        [],
+        ["all"],
+        "List every extra-session type of the school with its state, hidden ones included (`all` defaults to true; `false`: the add form's active types only)."
+    ),
+    write_tool!(
+        "extra_session_type_add",
+        Post,
+        "/extra-session-types",
+        [],
+        false,
+        "Add an extra-session type with `label` (1 to 40 characters); the school keeps 1 to 12 active types."
+    ),
+    write_tool!(
+        "extra_session_type_rename",
+        Patch,
+        "/extra-session-types/{typeId}",
+        ["typeId"],
+        false,
+        "Rename an extra-session type: `label` (1 to 40 characters)."
+    ),
+    write_tool!(
+        "extra_session_type_hide",
+        Patch,
+        "/extra-session-types/{typeId}",
+        ["typeId"],
+        false,
+        "Hide an extra-session type from the add form; sessions that use it keep it. At least one type stays active."
+    ),
+    write_tool!(
+        "extra_session_type_show",
+        Patch,
+        "/extra-session-types/{typeId}",
+        ["typeId"],
+        false,
+        "Show a hidden extra-session type again; at most 12 types are active."
+    ),
+    // -------------------------------------------------------------------------
+    // 038 guardian presence request (FR-039). Urgent requests never carry their reason here.
+    // Calls about a request use `student_contact_attempt_start` with `purpose: presence_request`
+    // and `presence_request_id`, then `contact_attempt_record_outcome` (contact permission).
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "presence_list",
+        "/presence-requests",
+        [],
+        ["state"],
+        "List presence requests (state open or closed), one row per pupil, sorted by what needs action. Urgent requests carry no reason."
+    ),
+    read_tool!(
+        "presence_get",
+        "/presence-requests/{requestId}",
+        ["requestId"],
+        [],
+        "Read one presence request with its guardians' answers and full history. An urgent request's reason is omitted; read it on the web or phone."
+    ),
+    read_tool!(
+        "presence_group_get",
+        "/presence-request-groups/{groupId}",
+        ["groupId"],
+        [],
+        "Read the group request of a cancelled session: counts by answer and one row per pupil."
+    ),
+    read_tool!(
+        "presence_recipients_preview",
+        "/students/{studentId}/presence-requests/recipients",
+        ["studentId"],
+        ["urgency"],
+        "Preview a pupil's guardians for a presence request (urgency urgent or nonUrgent): default selection and app/number flags, no phone numbers."
+    ),
+    write_tool!(
+        "presence_send",
+        Post,
+        "/students/{studentId}/presence-requests",
+        ["studentId"],
+        false,
+        "Send a presence request for one pupil: urgency, reason (urgent: teacherAbsent, medicalEmergency, programmeFinished), note, or subject, message, slotPolicy, slots and replyBy (nonUrgent); recipientGuardianIds."
+    ),
+    write_tool!(
+        "presence_remind",
+        Post,
+        "/presence-requests/{requestId}/reminders",
+        ["requestId"],
+        false,
+        "Remind the guardians of a presence request who have not answered."
+    ),
+    write_tool!(
+        "presence_handover_record",
+        Post,
+        "/presence-requests/{requestId}/handover",
+        ["requestId"],
+        false,
+        "Record who collected the pupil (collectorKind guardian with guardianId, namedPerson, or other with collectorName) and close the urgent request."
+    ),
+    write_tool!(
+        "presence_close",
+        Post,
+        "/presence-requests/{requestId}/close",
+        ["requestId"],
+        false,
+        "Close a settled non-urgent presence request (meeting held or arranged)."
+    ),
+    write_tool!(
+        "presence_cancel",
+        Post,
+        "/presence-requests/{requestId}/cancel",
+        ["requestId"],
+        true,
+        "Cancel an open presence request with a required reason; guardians of an urgent request are told it is cancelled."
+    ),
+    // -------------------------------------------------------------------------
+    // 040 behaviour notes (040 FR-038; contracts/mcp-tools.md)
+    //
+    // Excluded under 026 FR-019:
+    // - Dialling a call: a phone action on the director's device. The call's outcome is recorded
+    //   with `record_behaviour_contact_outcome`.
+    // - `exportBehaviourNotes` (the director's CSV, FR-031a): a file download; over MCP the director
+    //   reads notes through the reading tools, each read recorded in the note's history.
+    // School search (`school_search`) never matches note text or motives (FR-031).
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "list_behaviour_notes",
+        "/behaviour-notes",
+        [],
+        ["unread", "kind", "followUp", "groupId", "authorId", "cursor"],
+        "List the school's behaviour notes about pupils, newest first, 50 a page: kind (praise, concern, incident), unread, followUp, groupId, authorId; `next` is the cursor of the next page. Includes unread, open-incident and due follow-up counts."
+    ),
+    read_tool!(
+        "get_behaviour_note",
+        "/behaviour-notes/{noteId}",
+        ["noteId"],
+        [],
+        "Read one behaviour note with its versions, history and the family's states. Opening it records a staff read in the note's history, as on the web."
+    ),
+    read_tool!(
+        "list_student_behaviour_notes",
+        "/students/{studentId}/behaviour-notes",
+        ["studentId"],
+        [],
+        "A pupil's behaviour notes, newest first, with the current term's counts by kind."
+    ),
+    read_tool!(
+        "get_behaviour_compose",
+        "/students/{studentId}/behaviour-notes/compose",
+        ["studentId"],
+        [],
+        "Before writing a behaviour note about a pupil: the kinds and their preset motives (keys and labels worded for this pupil) and how many guardians would receive it."
+    ),
+    ToolDef {
+        name: "preview_behaviour_notes",
+        description: "Preview the family's copy of a behaviour note for each pupil, worded for each child, without writing anything. Same body as `send_behaviour_notes`.",
+        method: Post,
+        path: "/behaviour-notes/preview",
+        path_params: &[],
+        query_params: &[],
+        read_only: true,
+        destructive: false,
+        idempotent: true,
+    },
+    read_tool!(
+        "get_behaviour_forward_preview",
+        "/behaviour-notes/{noteId}/forward",
+        ["noteId"],
+        [],
+        "Before forwarding a note to the family: the guardians it would reach (name and relationship, all ticked) and the family's copy."
+    ),
+    write_tool!(
+        "send_behaviour_notes",
+        Post,
+        "/behaviour-notes",
+        [],
+        true,
+        "Write a behaviour note, one per pupil: `notes` [{clientNoteId (new UUID), studentId}], `kind`, `motives` (preset keys from get_behaviour_compose, at least one), optional `text` (max 280; required with the «other» motive), `audience` (direction, guardians or both). A family cannot un-receive a note sent to guardians. Repeating a clientNoteId returns the same note."
+    ),
+    write_tool!(
+        "correct_behaviour_note",
+        Post,
+        "/behaviour-notes/{noteId}/corrections",
+        ["noteId"],
+        false,
+        "Correct your own behaviour note while it may still be changed: `kind`, `motives`, optional `text`, `reason`, `expectedVersion` (the current version). The family, if it has the note, is asked to acknowledge the correction."
+    ),
+    write_tool!(
+        "withdraw_behaviour_note",
+        Post,
+        "/behaviour-notes/{noteId}/withdraw",
+        ["noteId"],
+        true,
+        "Withdraw a behaviour note for good, with a `reason`. Final; nothing is sent."
+    ),
+    write_tool!(
+        "acknowledge_behaviour_note",
+        Post,
+        "/behaviour-notes/{noteId}/acknowledge",
+        ["noteId"],
+        false,
+        "Mark a behaviour note as seen by the direction (the author sees it)."
+    ),
+    write_tool!(
+        "forward_behaviour_note",
+        Post,
+        "/behaviour-notes/{noteId}/forward",
+        ["noteId"],
+        true,
+        "Forward a note written to the direction to the pupil's family, unchanged: `guardianIds` (from get_behaviour_forward_preview), optional `directionWord`, `ackRequested`. A family cannot un-receive it."
+    ),
+    write_tool!(
+        "set_behaviour_follow_up",
+        Put,
+        "/behaviour-notes/{noteId}/follow-up",
+        ["noteId"],
+        false,
+        "Set (`on`: YYYY-MM-DD) or clear (`on`: null) a follow-up date on a note. A reminder for the direction only."
+    ),
+    write_tool!(
+        "record_behaviour_contact_outcome",
+        Post,
+        "/behaviour-notes/{noteId}/contact-outcome",
+        ["noteId"],
+        false,
+        "Record the outcome of a call to a guardian about a note: `guardianId`, `outcome` (reached, no_answer, wrong_number, left_message), optional `note`. Needs the contact permission."
+    ),
+    read_tool!(
+        "list_behaviour_staff_messages",
+        "/behaviour-notes/{noteId}/staff-messages",
+        ["noteId"],
+        [],
+        "The messages between the direction and the note's author."
+    ),
+    write_tool!(
+        "send_behaviour_staff_message",
+        Post,
+        "/behaviour-notes/{noteId}/staff-messages",
+        ["noteId"],
+        false,
+        "Reply to the note's author (or the direction): `id` (new UUID), `text` (max 1000)."
+    ),
 ];
 
 pub fn find_tool(name: &str) -> Option<&'static ToolDef> {

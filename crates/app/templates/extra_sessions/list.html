@@ -1,0 +1,62 @@
+{% extends "layouts/app.html" %}
+{# 039 «الحصص الإضافية» daily tab (T036; web-routes.md "Direction"; FR-019 to FR-021, FR-024): period and filter
+   chips with a school-tint selected state (not the shipped `.seg`), the week summary, then uniform rows (one
+   height, one line per cell). A row is a link to the session's page; with htmx it opens the session in the
+   sheet, a centred modal from 600 px and a bottom sheet below (`.sheet`, #36). Director and administrators. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/actions.html" as actions %}
+{% block page %}
+<div class="of-page" data-page="extra-sessions">
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", false, true) }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
+{% if !notice.is_empty() %}<div data-testid="extra-banner">{{ fb::banner("success", notice, "", "", tr.t("action-close")) }}</div>{% endif %}
+
+<section class="of-panel of-pad stack" aria-label="{{ tr.t("extra-list-title") }}" data-testid="extra-filters">
+  <nav class="xs-chips" aria-label="{{ tr.t("extra-col-when") }}" data-testid="extra-periods">{% for p in periods %}<a class="xs-chip" href="{{ p.href }}"{% if p.selected %} aria-current="true"{% endif %}>{{ p.label }}</a>{% endfor %}</nav>
+  <nav class="xs-chips" aria-label="{{ tr.t("extra-col-state") }}" data-testid="extra-filter-chips">{% for f in filters %}<a class="xs-chip" href="{{ f.href }}"{% if f.selected %} aria-current="true"{% endif %}>{{ f.label }}</a>{% endfor %}</nav>
+  {% if !week_label.is_empty() %}
+  <div class="wg-week-nav" data-testid="week-nav">
+    <a class="icon-btn" data-variant="secondary" href="{{ prev_href }}" aria-label="{{ tr.t("schedule-week-prev") }}">{% call actions::sym("arrow-left", "sm") %}{% endcall %}</a>
+    <bdi data-testid="week-label">{{ week_label }}</bdi>
+    <a class="icon-btn" data-variant="secondary" href="{{ next_href }}" aria-label="{{ tr.t("schedule-week-next") }}">{% call actions::sym("arrow-right", "sm") %}{% endcall %}</a>
+  </div>
+  {% endif %}
+  <p class="t-body" data-testid="extra-summary">{{ summary }}</p>
+  {% if unseen %}<form method="post" action="{{ seen_all_action }}"><input type="hidden" name="back" value="{{ here }}"><button class="btn" type="submit" data-variant="secondary" data-testid="extra-seen-all">{{ tr.t("extra-seen-all") }}</button></form>{% endif %}
+</section>
+
+<section class="of-panel" aria-labelledby="xs-list-h" data-testid="extra-list">
+  <h2 class="visually-hidden" id="xs-list-h">{{ tr.t("extra-list-title") }}</h2>
+  {% if rows.is_empty() %}
+  <div class="of-pad">{{ fb::empty(tr.t("extra-empty"), "", "", "", "calendar") }}</div>
+  {% else %}
+  <div class="of-scroll">
+  <table class="of-table xs-table">
+    <thead><tr>
+      <th scope="col">{{ tr.t("extra-col-when") }}</th>
+      <th scope="col">{{ tr.t("extra-col-group") }}</th>
+      <th scope="col">{{ tr.t("extra-col-teacher") }}</th>
+      <th scope="col">{{ tr.t("extra-col-type") }}</th>
+      <th scope="col">{{ tr.t("extra-col-state") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr data-testid="extra-row" data-session="{{ r.id }}" data-state="{{ r.state }}">
+      <td class="xs-when" data-label="{{ tr.t("extra-col-when") }}"><bdi>{{ r.day }}</bdi><span class="cell-sub"><bdi class="tt-time">{{ r.time }}</bdi></span></td>
+      <td data-label="{{ tr.t("extra-col-group") }}"><a class="of-group" href="{{ r.href }}" hx-get="{{ r.href }}" hx-target="#xs-sheet-body" hx-swap="innerHTML" data-sheet-open="xs-sheet" data-testid="extra-open"><bdi>{{ r.group }}</bdi></a></td>
+      <td data-label="{{ tr.t("extra-col-teacher") }}"><bdi>{{ r.teacher }}</bdi><span class="cell-sub">{{ r.added_by }}</span></td>
+      <td data-label="{{ tr.t("extra-col-type") }}">{{ r.type_label }}</td>
+      <td data-label="{{ tr.t("extra-col-state") }}">{% if r.state == "cancelled" %}{{ content::status("neutral", r.state_label) }}{% else if r.state == "new" || r.state == "needs_decision" %}{{ content::status("late", r.state_label) }}{% else %}{{ content::status("extra", r.state_label) }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% if !types_href.is_empty() %}<p class="of-foot"><a class="link" href="{{ types_href }}" data-testid="extra-types-link">{{ tr.t("extra-types-title") }}</a></p>{% endif %}
+{% call fb::sheet("xs-sheet", "", close_label) %}<div id="xs-sheet-body"></div>{% endcall %}
+</div>
+{% endblock %}

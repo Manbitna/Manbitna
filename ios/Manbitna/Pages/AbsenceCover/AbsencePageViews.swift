@@ -17,7 +17,7 @@ struct AbsenceKit {
     }
 
     var absences: LiveAbsenceService { .init(client: context.app.api.attendance, membershipId: membershipId) }
-    var cover: LiveCoverService { .init(client: context.app.api.attendance, membershipId: membershipId) }
+    var cover: LiveCoverService { .init(client: context.app.api.attendance, membershipId: membershipId, api: context.app.api) }
     var staff: LiveAbsenceStaffService { .init(client: context.app.api.scheduling, membershipId: membershipId) }
     var canOpenCover: Bool { context.app.access?.coverDesk == true }
     var isOffice: Bool { context.app.access?.office == true }

@@ -33,6 +33,12 @@ pub mod settings;
 pub mod students;
 pub mod suggestions;
 pub mod timetable;
+// 039 exceptional session
+pub mod extra_sessions;
+// 038 guardian presence request
+pub mod presence;
+// 040 behaviour notes
+pub mod behaviour;
 
 pub use policy::{
     Action, Actor, Decision, DenyAll, DenyReason, GrantRequest, GrantRoute, Member, Operator,

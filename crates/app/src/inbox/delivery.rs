@@ -30,6 +30,31 @@ pub struct PushAlert<'a> {
     pub title: &'a str,
     pub prompt: &'a str,
     pub path: &'a str,
+    /// 037 category code (contract D). Urgent presence requests get their own presentation (FR-016).
+    pub category: &'a str,
+    /// 038: the 037 inventory row (`domain::notifications::Event` code), when the alert names one.
+    pub event: Option<&'a str>,
+}
+
+/// FCM data and APNs custom keys besides the alert: the category always, and the Android channel
+/// for urgent presence requests only (037 FR-016; every other alert keeps the app's channel).
+pub fn push_payload(alert: &PushAlert<'_>) -> serde_json::Value {
+    let mut payload = serde_json::json!({
+        "id": alert.dispatch_id, "title": alert.title, "prompt": alert.prompt, "path": alert.path,
+        "category": alert.category,
+    });
+    if alert.category == domain::notifications::Category::UrgentPresenceRequests.code() {
+        payload["channel"] = "presence_urgent".into();
+    }
+    // 038 FR-031: the event names the alert, and only an urgent request to guardians carries the
+    // iPhone category whose lock-screen replies need the phone unlocked.
+    if let Some(event) = alert.event {
+        payload["event"] = event.into();
+        if matches!(event, "urgent_request_sent" | "urgent_request_reminded") {
+            payload["apnsCategory"] = "PRESENCE_URGENT".into();
+        }
+    }
+    payload
 }
 
 pub trait Push: Send + Sync {
@@ -88,6 +113,43 @@ pub enum Work {
         school_id: Uuid,
         dispatch_ids: Vec<Uuid>,
     },
+    /// 038 R6: a delayed check that escalates unanswered urgent presence requests (at most 25 per
+    /// message, so a group request is a few messages, not one per pupil: FR-045).
+    PresenceEscalate {
+        school_id: Uuid,
+        request_ids: Vec<Uuid>,
+        level: i16,
+    },
+    // Foundation 038–040 (2026-12-20): staff alerts, same queue and push port.
+    StaffAlerts {
+        school_id: Uuid,
+        alert_ids: Vec<Uuid>,
+    },
+    StaffAlertDispatch {
+        school_id: Uuid,
+        dispatch_ids: Vec<Uuid>,
+    },
+}
+
+/// Foundation 038–040 (2026-12-20): staff alerts. Announces the alerts `enqueue_staff_alert`
+/// returned, after the caller commits; the sweep also finds them.
+pub async fn announce_staff(queue: Option<&EventsQueue>, school_id: Uuid, alert_ids: Vec<Uuid>) {
+    if let (Some(queue), false) = (queue, alert_ids.is_empty()) {
+        let _ = queue
+            .send_inbox(&[Work::StaffAlerts {
+                school_id,
+                alert_ids,
+            }])
+            .await;
+    }
+}
+
+fn staff_batches(school_id: Uuid, ids: &[Uuid]) -> impl Iterator<Item = Work> + '_ {
+    ids.chunks(DISPATCH_BATCH)
+        .map(move |chunk| Work::StaffAlertDispatch {
+            school_id,
+            dispatch_ids: chunk.to_vec(),
+        })
 }
 
 pub async fn announce(queue: Option<&EventsQueue>, school_id: Uuid, intent_id: Option<Uuid>) {
@@ -99,6 +161,21 @@ pub async fn announce(queue: Option<&EventsQueue>, school_id: Uuid, intent_id: O
                 intent_id,
             }])
             .await;
+    }
+}
+
+/// Announces every alert of one publication (each pupil's copy of a child-specific item) in one
+/// `send_inbox` call, which the Worker sends as `sendBatch` chunks of at most 100 messages: 40 pupils
+/// cost one subrequest, not 40 (constitution: 50 subrequests per request). Each message still names its
+/// own intent, and fan-out is idempotent per intent; the sweep picks up anything a failed send leaves.
+pub async fn announce_all(queue: Option<&EventsQueue>, school_id: Uuid, intents: Vec<Uuid>) {
+    let Some(queue) = queue else { return };
+    let work: Vec<Work> = intents
+        .into_iter()
+        .map(|intent_id| Work::InboxFanout { school_id, intent_id })
+        .collect();
+    if !work.is_empty() {
+        let _ = queue.send_inbox(&work).await;
     }
 }
 
@@ -123,9 +200,11 @@ pub async fn process(
             return Err(JobError("inbox demo transport required".into()));
         }
         let school = match &work {
-            Work::InboxFanout { school_id, .. } | Work::InboxDispatch { school_id, .. } => {
-                *school_id
-            }
+            Work::InboxFanout { school_id, .. }
+            | Work::InboxDispatch { school_id, .. }
+            | Work::PresenceEscalate { school_id, .. }
+            | Work::StaffAlerts { school_id, .. }
+            | Work::StaffAlertDispatch { school_id, .. } => *school_id,
         };
         let conn = db.lease().await.map_err(|_| database_unavailable())?;
         if db::demo::inbox_copies(&*conn, Some(school))
@@ -162,11 +241,61 @@ pub async fn process(
             }
             let mut next = Vec::new();
             for id in dispatch_ids {
-                if let Some(id) = deliver(db, ports, settings, school_id, id, now_ms).await? {
+                if let Some(id) = deliver(db, ports, settings, school_id, id, now_ms, false).await? {
                     next.push(id);
                 }
             }
             Ok(dispatch_batches(school_id, &next).collect())
+        }
+        Work::PresenceEscalate {
+            school_id,
+            request_ids,
+            level,
+        } => {
+            if request_ids.is_empty() || request_ids.len() > 25 {
+                return Err(JobError("invalid presence escalation batch size".into()));
+            }
+            let mut conn = db.lease().await.map_err(|_| database_unavailable())?;
+            let job = begin_job(&mut conn, school_id, job_id(now_ms)).await?;
+            let now = chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(i64::MAX))
+                .unwrap_or_default();
+            let mut alert_ids = Vec::new();
+            for request in request_ids {
+                alert_ids.extend(db::presence::escalate_check(&job, request, level, now).await?);
+            }
+            job.commit().await?;
+            Ok((!alert_ids.is_empty()).then_some(Work::StaffAlerts { school_id, alert_ids }).into_iter().collect())
+        }
+        Work::StaffAlerts {
+            school_id,
+            alert_ids,
+        } => {
+            if alert_ids.is_empty() || alert_ids.len() > 25 {
+                return Err(JobError("invalid staff alert batch size".into()));
+            }
+            let mut conn = db.lease().await.map_err(|_| database_unavailable())?;
+            let job = begin_job(&mut conn, school_id, job_id(now_ms)).await?;
+            let mut dispatches = Vec::new();
+            for alert in alert_ids {
+                dispatches.extend(db::inbox::staff_dispatch::expand(&job, alert).await?);
+            }
+            job.commit().await?;
+            Ok(staff_batches(school_id, &dispatches).collect())
+        }
+        Work::StaffAlertDispatch {
+            school_id,
+            dispatch_ids,
+        } => {
+            if dispatch_ids.is_empty() || dispatch_ids.len() > DISPATCH_BATCH {
+                return Err(JobError("invalid staff alert job batch size".into()));
+            }
+            let mut next = Vec::new();
+            for id in dispatch_ids {
+                if let Some(id) = deliver(db, ports, settings, school_id, id, now_ms, true).await? {
+                    next.push(id);
+                }
+            }
+            Ok(staff_batches(school_id, &next).collect())
         }
     }
 }
@@ -185,6 +314,8 @@ pub async fn sweep(db: &Db, queue: &dyn EventsJobs, now_ms: u64) -> Result<usize
     for school_id in sweep_schools(&schools, now_ms) {
         let job = begin_job(&mut conn, school_id, job_id(now_ms)).await?;
         let (intents, dispatches) = dispatch::recover(&job).await?;
+        // Foundation 038–040 (2026-12-20): staff alerts.
+        let (alerts, staff) = db::inbox::staff_dispatch::recover(&job).await?;
         job.commit().await?;
         let work: Vec<_> = intents
             .into_iter()
@@ -193,6 +324,11 @@ pub async fn sweep(db: &Db, queue: &dyn EventsJobs, now_ms: u64) -> Result<usize
                 intent_id,
             })
             .chain(dispatch_batches(school_id, &dispatches))
+            .chain((!alerts.is_empty()).then(|| Work::StaffAlerts {
+                school_id,
+                alert_ids: alerts,
+            }))
+            .chain(staff_batches(school_id, &staff))
             .collect();
         if !work.is_empty() {
             queue
@@ -270,10 +406,19 @@ async fn deliver(
     school_id: Uuid,
     id: Uuid,
     now_ms: u64,
+    staff: bool,
 ) -> Result<Option<Uuid>, JobError> {
     let mut conn = db.lease().await.map_err(|_| database_unavailable())?;
     let job = begin_job(&mut conn, school_id, job_id(now_ms)).await?;
-    let claimed = dispatch::claim(&job, id, uuid_v7(now_ms)).await?;
+    // A staff alert is push only: no e-mail fallback (037 T053).
+    let claimed = if staff {
+        dispatch::Claim {
+            target: db::inbox::staff_dispatch::claim(&job, id, uuid_v7(now_ms)).await?,
+            fallback: None,
+        }
+    } else {
+        dispatch::claim(&job, id, uuid_v7(now_ms)).await?
+    };
     let Some(target) = claimed.target else {
         job.commit().await?;
         return Ok(claimed.fallback);
@@ -286,7 +431,11 @@ async fn deliver(
         "/inbox/open/{}",
         locator(target.membership_id, target.recipient_id)
     );
-    let prompt = tr.t(if target.feature { "notification-school-alert" } else { "inbox-alert-prompt" });
+    let prompt = tr.t(if target.feature {
+        "notification-school-alert"
+    } else {
+        domain::notifications::prompt_key(target.event.as_deref())
+    });
     let email = if target.kind.is_none() {
         #[cfg(not(feature = "demo"))]
         {
@@ -301,7 +450,7 @@ async fn deliver(
                 } else {
                     Completion::Skipped("quota_expired")
                 };
-                dispatch::finish(&job, &target, outcome).await?;
+                finish(&job, &target, staff, outcome).await?;
                 job.commit().await?;
                 return Ok(None);
             }
@@ -321,7 +470,7 @@ async fn deliver(
             format!("inbox/email/{request}").as_bytes(),
         );
         if !dispatch::store_fingerprint(&job, &target, &fingerprint).await? {
-            dispatch::finish(&job, &target, Completion::Skipped("request_changed")).await?;
+            finish(&job, &target, staff, Completion::Skipped("request_changed")).await?;
             job.commit().await?;
             return Ok(None);
         }
@@ -380,6 +529,8 @@ async fn deliver(
                         title: &target.school,
                         prompt: &prompt,
                         path: &path,
+                        category: &target.category,
+                        event: target.event.as_deref(),
                     })
                     .await
             }
@@ -426,9 +577,23 @@ async fn deliver(
         }
         Err(_) => (Completion::Failed("provider_refused"), None),
     };
-    dispatch::finish(&job, &target, completion).await?;
+    finish(&job, &target, staff, completion).await?;
     job.commit().await?;
     Ok(next)
+}
+
+async fn finish(
+    job: &db::context::Job<'_>,
+    target: &Target,
+    staff: bool,
+    result: Completion,
+) -> Result<(), JobError> {
+    if staff {
+        db::inbox::staff_dispatch::finish(job, target, result).await?;
+    } else {
+        dispatch::finish(job, target, result).await?;
+    }
+    Ok(())
 }
 
 pub struct MailTransport(pub Arc<dyn crate::mail::Mailer>);
@@ -516,4 +681,111 @@ pub fn link_auth(
         },
         recipient,
     ))
+}
+
+#[cfg(test)]
+mod payload_tests {
+    use super::*;
+
+    #[test]
+    fn only_urgent_presence_requests_name_the_android_channel() {
+        let alert = |category| PushAlert {
+            school_id: Uuid::nil(),
+            dispatch_id: Uuid::nil(),
+            ttl_seconds: 60,
+            destination: PushDestination::Demo { label: "x" },
+            title: "مدرسة",
+            prompt: "سطر",
+            path: "/inbox/open/x",
+            category,
+            event: None,
+        };
+        let urgent = push_payload(&alert("urgent_presence_requests"));
+        assert_eq!(urgent["channel"], "presence_urgent");
+        assert_eq!(urgent["category"], "urgent_presence_requests");
+        for category in ["school_notices", "teacher_notes", "extra_sessions"] {
+            let payload = push_payload(&alert(category));
+            assert!(payload.get("channel").is_none(), "{category}");
+            // FCM data values must all be strings.
+            assert!(payload.as_object().unwrap().values().all(|v| v.is_string()));
+        }
+    }
+
+    /// 038 FR-031: quick replies only on an urgent request (or its reminder) to guardians.
+    #[test]
+    fn only_urgent_requests_carry_the_quick_reply_category() {
+        let alert = |event| PushAlert {
+            school_id: Uuid::nil(),
+            dispatch_id: Uuid::nil(),
+            ttl_seconds: 60,
+            destination: PushDestination::Demo { label: "x" },
+            title: "مدرسة",
+            prompt: "سطر",
+            path: "/inbox/open/x",
+            category: "urgent_presence_requests",
+            event: Some(event),
+        };
+        for event in ["urgent_request_sent", "urgent_request_reminded"] {
+            let payload = push_payload(&alert(event));
+            assert_eq!(payload["apnsCategory"], "PRESENCE_URGENT");
+            assert_eq!(payload["event"], event);
+        }
+        for event in ["urgent_request_escalated", "urgent_request_cancelled"] {
+            assert!(push_payload(&alert(event)).get("apnsCategory").is_none(), "{event}");
+        }
+    }
+}
+
+// Foundation 038–040 (2026-12-20): the subrequest budget of a multi-pupil publication.
+#[cfg(test)]
+mod announce_tests {
+    use super::*;
+    use crate::jobs::{EventsJobs, EventsMessage};
+    use crate::mail::QueueError;
+    use std::sync::Mutex;
+
+    /// Counts `send_inbox` calls and the `sendBatch` chunks the Worker would make of each (100 max).
+    #[derive(Default)]
+    struct Counting(Mutex<(usize, usize, Vec<Work>)>);
+
+    impl EventsJobs for Counting {
+        fn send<'a>(&'a self, _m: &'a [EventsMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
+            Box::pin(async { Ok(()) })
+        }
+        fn send_inbox<'a>(&'a self, work: &'a [Work]) -> BoxFuture<'a, Result<(), QueueError>> {
+            Box::pin(async move {
+                let mut c = self.0.lock().unwrap();
+                c.0 += 1;
+                c.1 += work.len().div_ceil(100);
+                c.2.extend_from_slice(work);
+                Ok(())
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn forty_pupils_cost_one_queue_call_and_keep_one_message_per_intent() {
+        let counting = Arc::new(Counting::default());
+        let queue: EventsQueue = counting.clone();
+        let school = Uuid::from_u128(1);
+        let intents: Vec<Uuid> = (1..=40).map(Uuid::from_u128).collect();
+        announce_all(Some(&queue), school, intents.clone()).await;
+        let (calls, batches, work) = counting.0.lock().unwrap().clone();
+        assert_eq!((calls, batches), (1, 1), "one sendBatch for 40 intents");
+        let sent: Vec<Uuid> = work
+            .iter()
+            .map(|w| match w {
+                Work::InboxFanout { school_id, intent_id } if *school_id == school => *intent_id,
+                other => panic!("unexpected {other:?}"),
+            })
+            .collect();
+        assert_eq!(sent, intents, "one message per intent, so fan-out stays idempotent per intent");
+
+        let many: Vec<Uuid> = (1..=150).map(Uuid::from_u128).collect();
+        announce_all(Some(&queue), school, many).await;
+        let (calls, batches, _) = counting.0.lock().unwrap().clone();
+        assert_eq!((calls, batches), (2, 3), "150 more intents: one call, two batches of at most 100");
+        announce_all(Some(&queue), school, Vec::new()).await;
+        assert_eq!(counting.0.lock().unwrap().0, 2, "nothing to announce sends nothing");
+    }
 }

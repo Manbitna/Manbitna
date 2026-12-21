@@ -1,6 +1,6 @@
 {% extends "layouts/app.html" %}
 {# Director and administrator home (012 US1, FR-021, FR-025 to FR-027), as in the Waha reference:
-   the band with the greeting and the two main actions, what needs a decision, today's marks, the
+   the band with the greeting and the two main actions, the shared needs-attention list (027 FR-028), what needs a decision, today's marks, the
    rest of the day, the groups, then the latest notice. Each fact appears once (FR-046). Every block is
    built only from what the viewer may read (crate::homes::office_view, `OfficeAccess`); a finance
    officer's home shows no school counts. Variables: `v`
@@ -15,6 +15,7 @@
 <div id="home-live" class="of-page" data-refresh hx-get="{{ v.refresh_href }}" hx-trigger="mb:refresh" hx-select="#home-live" hx-swap="outerHTML" hx-disinherit="*">
 {{ home::band("", v.greeting, v.sub, "", v.actions) }}
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
+{% if let Some(b) = v.attention %}{{ home::attention(b) }}{% endif %}
 {% if let Some(a) = v.alert %}{{ home::alert(a) }}{% endif %}
 {% if v.day.is_none() && v.quick.is_empty() && tuition.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
 <div class="of-grid">

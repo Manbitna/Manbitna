@@ -103,6 +103,14 @@ struct CoverDecisionRequest: Equatable, Sendable {
     var changeReason: String?
     var inviteEmail: String?
     var allowAnnouncements: Bool?
+    /// 038 FR-009 to FR-011: a cancellation that asks the group's guardians to come; nil sends the 004 body as before.
+    var presence: CoverCancelPresence?
+}
+
+/// 038: the `presence` member of the 004 cancel body (`ask_guardians`, `waiting_place`).
+struct CoverCancelPresence: Equatable, Sendable {
+    var askGuardians: Bool
+    var waitingPlace: String?
 }
 
 protocol AbsenceService: Sendable {
@@ -221,6 +229,8 @@ struct LiveAbsenceService: AbsenceService {
 struct LiveCoverService: CoverService {
     let client: Attendance004.Client
     let membershipId: String
+    /// 038: the API for the cancel body the 004 contract does not carry yet.
+    var api: API?
 
     func desk(date: String?) async throws(APIError) -> CoverDeskSnapshot {
         let desk = try await API.run {
@@ -255,6 +265,9 @@ struct LiveCoverService: CoverService {
             substituteStaffId: request.substituteStaffId, overrideReason: request.overrideReason, note: request.note,
             changeReason: request.changeReason, inviteEmail: request.inviteEmail, allowAnnouncements: request.allowAnnouncements
         )
+        if let presence = request.presence, let api {
+            return try await decideWithPresence(api: api, sessionId: sessionId, body: body, presence: presence)
+        }
         return try await API.run {
             CoverDecisionRecord(
                 try await client.decideCover(path: .init(membershipId: membershipId, sessionId: sessionId), body: .json(body))
@@ -288,5 +301,25 @@ struct LiveAbsenceStaffService: AbsenceStaffService {
                     AbsenceStaffChoice(id: $0.id, name: $0.name, kind: $0.kind.rawValue, title: $0.title, endsOn: $0.endsOn)
                 }
         }
+    }
+}
+
+extension LiveCoverService {
+    /// 038: the 004 cancel with its `presence` member, sent as JSON because the generated 004 body has no such member.
+    // shortcut: hand-written body; use the generated client once specs/004's openapi.yaml carries `presence`.
+    fileprivate func decideWithPresence(
+        api: API, sessionId: String, body: Wire.CoverDecisionRequest, presence: CoverCancelPresence
+    ) async throws(APIError) -> CoverDecisionRecord {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(body), var json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { throw .transport(.unrecognized) }
+        json["expected_decision_id"] = body.expectedDecisionId.map { $0 as Any } ?? NSNull() // 004 tells an absent key from null
+        json["presence"] = ["ask_guardians": presence.askGuardians, "waiting_place": presence.waitingPlace.map { $0 as Any } ?? NSNull()]
+        let answer = try await api.sendJSON(.put, path: "/m/\(membershipId)/sessions/\(sessionId)/cover", json: json, operationID: "decideCover")
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { d in try LenientISO8601().decode(d.singleValueContainer().decode(String.self)) }
+        guard let decision = try? decoder.decode(Wire.CoverDecision.self, from: answer) else { throw .transport(.unrecognized) }
+        return CoverDecisionRecord(decision)
     }
 }

@@ -46,6 +46,8 @@ internal fun UpcomingLessonContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenStudent: ((String) -> Unit)? = null,
+    /** 039: «تعديل» and «إلغاء الحصة» of an extra session, drawn under its facts. */
+    extraActions: (@Composable (SessionView) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -74,7 +76,14 @@ internal fun UpcomingLessonContent(
                     style = type.small.copy(color = colors.fg2),
                 )
                 (s.cover ?: s.teacher)?.name?.let { BasicText(it, style = type.small.copy(color = colors.fg2)) }
+                // 039 FR-017: the extra mark and its type; the note to pupils travels with it.
+                if (s.extra && s.status != "cancelled") com.manbitna.app.extrasessions.ExtraSessionChip()
+                s.extraSession?.let { extra ->
+                    BasicText(extra.type, style = type.small.copy(color = colors.fg2))
+                    extra.note?.takeIf { it.isNotBlank() }?.let { BasicText(it, style = type.small.copy(color = colors.fg)) }
+                }
             }
+            if (s.extra && s.status != "cancelled") extraActions?.let { Column(Modifier.padding(horizontal = space.s4)) { it(s) } }
             if (s.status != "cancelled") {
                 MbListCard(Modifier.padding(horizontal = space.s4)) {
                     BasicText(

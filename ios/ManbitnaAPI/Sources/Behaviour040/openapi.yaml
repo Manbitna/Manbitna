@@ -1,0 +1,341 @@
+openapi: 3.0.3
+info:
+  title: Manbitna behaviour notes API (040)
+  version: "1.0"
+  description: >
+    Staff side of behaviour notes. Guardian-side reading, acknowledgement, the family private thread and the
+    Home card are served by the 005 child-specific item endpoints (foundation); this file adds only the
+    item-type payload a guardian client renders (`getFamilyBehaviourNote`). Every label is already worded by
+    the school's translator for the pupil's sex. Note text never appears in list previews for guardians.
+servers:
+- url: https://manbitna.com/api/v1
+- url: http://localhost:8787/api/v1
+security:
+- bearer: []
+paths:
+  /m/{membershipId}/students/{studentId}/behaviour-notes/compose:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" } ]
+    get:
+      operationId: getBehaviourCompose
+      description: Kinds and motives worded for this pupil, and the number of guardian recipients (005 FR-030). 404 when the caller may not write about the pupil.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Compose" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/behaviour-notes/preview:
+    parameters: [ { $ref: "#/components/parameters/membershipId" } ]
+    post:
+      operationId: previewBehaviourNotes
+      description: The family's copy per pupil, worded for each child. Writes nothing.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewNotes" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/FamilyCopy" } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/behaviour-notes:
+    parameters: [ { $ref: "#/components/parameters/membershipId" } ]
+    get:
+      operationId: listBehaviourNotes
+      description: Directors get the school feed; a teacher gets her own notes («ملاحظاتي»). Never other teachers' notes.
+      parameters:
+        - { name: unread, in: query, schema: { type: boolean } }
+        - { name: kind, in: query, schema: { $ref: "#/components/schemas/Kind" } }
+        - { name: followUp, in: query, schema: { type: boolean } }
+        - { name: groupId, in: query, schema: { type: string, format: uuid } }
+        - { name: authorId, in: query, schema: { type: string, format: uuid } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NotePage" } } } }
+    post:
+      operationId: sendBehaviourNotes
+      description: One note per pupil (FR-009). Idempotent per clientNoteId. Delivery and pushes run in the queue (FR-043).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewNotes" } } } }
+      responses:
+        "201": { description: Sent (or already sent), content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Note" } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/behaviour-notes/export:
+    parameters: [ { $ref: "#/components/parameters/membershipId" } ]
+    get:
+      operationId: exportBehaviourNotes
+      description: Directors only (FR-031a). Same filters as the feed, or studentId. At most 200 notes. Audited.
+      parameters:
+        - { name: studentId, in: query, schema: { type: string, format: uuid } }
+        - { name: kind, in: query, schema: { $ref: "#/components/schemas/Kind" } }
+        - { name: groupId, in: query, schema: { type: string, format: uuid } }
+        - { name: authorId, in: query, schema: { type: string, format: uuid } }
+        - { name: purpose, in: query, required: true, description: "The director's short purpose, recorded in the audit (FR-031a).", schema: { type: string, maxLength: 280 } }
+      responses:
+        "200": { description: CSV, content: { text/csv: { schema: { type: string } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/behaviour-notes/{noteId}:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/noteId" } ]
+    get:
+      operationId: getBehaviourNote
+      description: Full note, versions, events and the family-side states. Records a staff read.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NoteDetail" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/behaviour-notes/{noteId}/corrections:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/noteId" } ]
+    post:
+      operationId: correctBehaviourNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, motives, reason, expectedVersion]
+              properties:
+                kind: { $ref: "#/components/schemas/Kind" }
+                motives: { type: array, minItems: 1, items: { type: string } }
+                text: { type: string, maxLength: 280 }
+                reason: { type: string, maxLength: 280 }
+                expectedVersion: { type: integer }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NoteDetail" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/behaviour-notes/{noteId}/withdraw:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/noteId" } ]
+    post:
+      operationId: withdrawBehaviourNote
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, maxLength: 280 } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NoteDetail" } } } }
+        "409": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/behaviour-notes/{noteId}/acknowledge:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/noteId" } ]
+    post:
+      operationId: acknowledgeBehaviourNote
+      description: Directors only.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NoteDetail" } } } }
+  /m/{membershipId}/behaviour-notes/{noteId}/forward:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/noteId" } ]
+    get:
+      operationId: getBehaviourForwardPreview
+      description: Directors only. Recipients per 005 FR-030 (name and relationship, no contact details) and the family's copy.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ForwardPreview" } } } }
+    post:
+      operationId: forwardBehaviourNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [guardianIds, ackRequested]
+              properties:
+                guardianIds: { type: array, items: { type: string, format: uuid } }
+                directionWord: { type: string, maxLength: 280 }
+                ackRequested: { type: boolean }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NoteDetail" } } } }
+        "409": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/behaviour-notes/{noteId}/follow-up:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/noteId" } ]
+    put:
+      operationId: setBehaviourFollowUp
+      description: Directors only. A null date clears the follow-up.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { on: { type: string, format: date, nullable: true } } } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NoteDetail" } } } }
+  /m/{membershipId}/behaviour-notes/{noteId}/contact-outcome:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/noteId" } ]
+    post:
+      operationId: recordBehaviourContactOutcome
+      description: Links a 004 contact outcome to the note. Needs the contact permission (002 FR-012).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [guardianId, outcome]
+              properties:
+                id: { type: string, format: uuid, description: "The client's id for this call (a retry records it once)." }
+                guardianId: { type: string, format: uuid }
+                outcome: { type: string, enum: [reached, no_answer, wrong_number, left_message] }
+                note: { type: string, maxLength: 280 }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NoteDetail" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/behaviour-notes/{noteId}/staff-messages:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/noteId" } ]
+    get:
+      operationId: listBehaviourStaffMessages
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/StaffMessage" } } } } }
+    post:
+      operationId: sendBehaviourStaffMessage
+      description: Between the author and the direction (FR-017, FR-020).
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        "201": { description: Sent, content: { application/json: { schema: { $ref: "#/components/schemas/StaffMessage" } } } }
+  /m/{membershipId}/students/{studentId}/behaviour-notes:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/studentId" } ]
+    get:
+      operationId: listStudentBehaviourNotes
+      description: Directors see every note and the term counts; a teacher sees her own notes about the pupil only.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/StudentTimeline" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /m/{membershipId}/sessions/{sessionId}/behaviour-note-counts:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } } ]
+    get:
+      operationId: listBehaviourLessonCounts
+      description: Notes per pupil written in this lesson that the caller can read, withdrawn ones left out (FR-002's row counter). Teachers see their own, directors all.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object, required: [studentId, count], properties: { studentId: { type: string, format: uuid }, count: { type: integer } } } } } } }
+  /m/{membershipId}/family/items/{itemId}/behaviour-note:
+    parameters: [ { $ref: "#/components/parameters/membershipId" }, { name: itemId, in: path, required: true, schema: { type: string, format: uuid } } ]
+    get:
+      operationId: getFamilyBehaviourNote
+      description: Guardian copy of the note behind a 005 child-specific item. Access is 005's item check. Acknowledge and reply use 005's item endpoints.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FamilyCopy" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    membershipId: { name: membershipId, in: path, required: true, schema: { type: string, format: uuid } }
+    studentId: { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    noteId: { name: noteId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Problem: { description: Problem, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+  schemas:
+    Problem:
+      type: object
+      required: [code, message]
+      properties: { code: { type: string }, message: { type: string } }
+    Kind: { type: string, enum: [praise, concern, incident] }
+    Audience: { type: string, enum: [direction, guardians, both] }
+    Motive:
+      type: object
+      required: [key, label, other]
+      properties: { key: { type: string }, label: { type: string }, other: { type: boolean } }
+    Compose:
+      type: object
+      required: [studentName, kinds, guardianRecipients]
+      properties:
+        studentName: { type: string }
+        guardianRecipients: { type: integer }
+        kinds:
+          type: array
+          items:
+            type: object
+            required: [kind, label, motives]
+            properties: { kind: { $ref: "#/components/schemas/Kind" }, label: { type: string }, motives: { type: array, items: { $ref: "#/components/schemas/Motive" } } }
+    NewNotes:
+      type: object
+      required: [notes, kind, motives, audience]
+      properties:
+        notes:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [clientNoteId, studentId]
+            properties: { clientNoteId: { type: string, format: uuid }, studentId: { type: string, format: uuid } }
+        kind: { $ref: "#/components/schemas/Kind" }
+        motives: { type: array, minItems: 1, items: { type: string } }
+        text: { type: string, maxLength: 280 }
+        audience: { $ref: "#/components/schemas/Audience" }
+        groupId: { type: string, format: uuid }
+        sessionRef: { type: string, format: uuid }
+    Note:
+      type: object
+      required: [id, studentId, studentName, kind, motiveLabels, audience, sentAt, status]
+      properties:
+        id: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        studentName: { type: string }
+        authorName: { type: string }
+        authorGender: { type: string, enum: [male, female], nullable: true, description: "For gendered wording (العلّمة/المعلّم, المديرة/المدير); null when unset (masculine)." }
+        kind: { $ref: "#/components/schemas/Kind" }
+        motiveLabels: { type: array, maxItems: 2, items: { type: string }, description: At most two in lists (FR-019). }
+        audience: { $ref: "#/components/schemas/Audience" }
+        sentAt: { type: string, format: date-time }
+        unread: { type: boolean }
+        followUpOn: { type: string, format: date, nullable: true }
+        status: { type: string, enum: [sent, read_by_direction, acknowledged_by_direction, forwarded, opened, acknowledged, replied, corrected, withdrawn] }
+    NotePage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Note" } }
+        next: { type: string, nullable: true }
+        summary: { type: object, properties: { unread: { type: integer }, incidents: { type: integer }, followUpsDue: { type: integer } } }
+    Version:
+      type: object
+      required: [version, kind, motiveLabels, at]
+      properties:
+        version: { type: integer }
+        kind: { $ref: "#/components/schemas/Kind" }
+        motiveLabels: { type: array, items: { type: string } }
+        text: { type: string }
+        reason: { type: string }
+        at: { type: string, format: date-time }
+    Event:
+      type: object
+      required: [kind, actorName, at]
+      properties:
+        kind: { type: string, enum: [sent, direction_read, direction_acknowledged, forwarded, opened, acknowledged, replied, corrected, called, follow_up_set, follow_up_cleared, withdrawn] }
+        actorName: { type: string }
+        actorGender: { type: string, enum: [male, female], nullable: true, description: "For gendered wording (العلّمة/المعلّم, المديرة/المدير); null when unset (masculine)." }
+        at: { type: string, format: date-time }
+        detail: { type: string }
+    NoteDetail:
+      allOf:
+        - $ref: "#/components/schemas/Note"
+        - type: object
+          required: [versions, events, canCorrect, canWithdraw]
+          properties:
+            versions: { type: array, items: { $ref: "#/components/schemas/Version" } }
+            events: { type: array, items: { $ref: "#/components/schemas/Event" } }
+            canCorrect: { type: boolean }
+            canWithdraw: { type: boolean }
+            familyThreadId: { type: string, format: uuid, nullable: true }
+    ForwardPreview:
+      type: object
+      required: [recipients, copy]
+      properties:
+        recipients:
+          type: array
+          items:
+            type: object
+            required: [guardianId, name, relationship, ticked]
+            properties: { guardianId: { type: string, format: uuid }, name: { type: string }, relationship: { type: string }, ticked: { type: boolean } }
+        copy: { $ref: "#/components/schemas/FamilyCopy" }
+    FamilyCopy:
+      type: object
+      description: Only this child. Never other pupils, recipients or counts (005 FR-031).
+      required: [studentName, kind, kindLabel, motiveLabels, authorName, sentAt]
+      properties:
+        studentName: { type: string }
+        kind: { $ref: "#/components/schemas/Kind" }
+        kindLabel: { type: string }
+        motiveLabels: { type: array, items: { type: string } }
+        text: { type: string }
+        authorName: { type: string }
+        authorGender: { type: string, enum: [male, female], nullable: true, description: "For gendered wording (العلّمة/المعلّم, المديرة/المدير); null when unset (masculine)." }
+        directionWord: { type: string }
+        sentAt: { type: string, format: date-time }
+        corrected: { type: boolean }
+        versions: { type: array, items: { $ref: "#/components/schemas/Version" } }
+        withdrawnReason: { type: string, nullable: true }
+    StaffMessage:
+      type: object
+      required: [id, senderName, text, at]
+      properties: { id: { type: string, format: uuid }, senderName: { type: string }, text: { type: string }, at: { type: string, format: date-time } }
+    StudentTimeline:
+      type: object
+      required: [notes]
+      properties:
+        notes: { type: array, items: { $ref: "#/components/schemas/Note" } }
+        termCounts: { type: object, nullable: true, description: Directors only., properties: { termLabel: { type: string, description: "The current term's label (behaviour-term-row $term)." }, praise: { type: integer }, concern: { type: integer }, incident: { type: integer } } }

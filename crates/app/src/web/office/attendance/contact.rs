@@ -115,6 +115,9 @@ struct CallSheetPage {
     back_href: String,
     notice: Option<String>,
     attempt_action: String,
+    /// 038 FR-024: a call about a presence request carries its purpose and the request.
+    purpose: String,
+    presence_request_id: String,
     /// The day of the absent list this sheet was opened from, carried through the forms.
     date_input: String,
     guardians: Vec<CallGuardianRow>,
@@ -274,6 +277,9 @@ async fn call_sheet(
         .collect();
 
     let date = query.get("date").and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
+    let presence_request = (query.get("purpose").map(String::as_str) == Some("presence_request"))
+        .then(|| query.get("request").and_then(|s| Uuid::parse_str(s).ok()))
+        .flatten();
     let page = CallSheetPage {
         layout,
         tr,
@@ -286,6 +292,8 @@ async fn call_sheet(
         ),
         notice: query.get("notice").map(|k| tr.t(k)),
         attempt_action: format!("{root}/students/{student_id}/contact-attempts"),
+        purpose: if presence_request.is_some() { "presence_request".into() } else { "absence_follow_up".into() },
+        presence_request_id: presence_request.map(|id| id.to_string()).unwrap_or_default(),
         date_input: date.unwrap_or(today).to_string(),
         guardians,
         attempts,
@@ -301,7 +309,12 @@ fn sheet_path(root: &str, student_id: Uuid, form: &Form) -> String {
         .and_then(|s| NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok())
         .map(|d| format!("&date={d}"))
         .unwrap_or_default();
-    format!("{root}/students/{student_id}/contact?notice=contact-saved-toast{day}")
+    let presence = form
+        .get("presence_request_id")
+        .filter(|s| !s.trim().is_empty())
+        .map(|r| format!("&purpose=presence_request&request={}", r.trim()))
+        .unwrap_or_default();
+    format!("{root}/students/{student_id}/contact?notice=contact-saved-toast{day}{presence}")
 }
 
 async fn log_attempt(
@@ -349,6 +362,7 @@ async fn log_attempt(
             guardian_id,
             attendance_mark_id,
             purpose,
+            presence_request_id: form.get("presence_request_id").and_then(|s| Uuid::parse_str(s.trim()).ok()),
             outcome,
             note,
             on: today,

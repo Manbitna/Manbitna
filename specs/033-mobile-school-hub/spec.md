@@ -6,9 +6,17 @@
 
 **Status**: Draft
 
+**Amended**: 2026-12-20. The director's and administrator's Home shows the office home's shared "needs attention" card list ([027](../027-office-redesign/spec.md) FR-028 to FR-033), used by 038, 039 and 040 (FR-020).
+
 **Input**: User description: "Mobile navigation shell revamp (Android and iPhone), role-aware. Replace the bottom bar's fifth More slot with a School (المدرسة) hub tab: search, favourites and grouped sections that expand in place, filtered by role and grants. Home surfaces what needs action. Announcements, group chat and suggestions merge into one Messages destination. Design reference: option A of the mobile-v3 comparison (16 December 2026)."
 
 **Supersedes**: the full searchable *More* directory of [028](../028-mobile-redesign/spec.md) FR-002 and screen M01, and the separate entry points to the inbox (028 M06), conversations ([031](../031-school-conversations/spec.md)) and the suggestion box ([030](../030-suggestion-box/spec.md)) on phones. Their content, rules and access stay as specified there; only where they are reached changes. Everything else in 028 stands.
+
+## Clarifications
+
+### Session 2026-12-20
+
+- Q: How do presence requests (038), extra sessions (039) and behaviour notes (040) show up on the phone Home? → A: In the same shared "needs attention" card list as the web office home, not as each feature's own card. (Founder decision in the Plannotator Inbox, thread "Specs 038–040 · cross-check"; FR-020.)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -112,6 +120,7 @@ A director opens the app and Home shows first what needs action: incomplete regi
 2. **Given** a session is running now, **When** Home opens, **Then** a card shows its name, teacher, room, time range and a status tag, and tapping opens its register.
 3. **Given** no register is outstanding and no session is live, **When** Home opens, **Then** neither card is shown and Home shows a calm message instead of blank space.
 4. **Given** a teacher or guardian, **When** Home opens, **Then** their own 028 home is kept; only the director and office roles get the alert and now cards in this feature.
+5. *(Amended 2026-12-20)* **Given** an escalated urgent presence request and a teacher-added extra session the director has not seen, **When** the director opens Home, **Then** the «يحتاج انتباهك» block comes first with the request card on top, then the extra-session card, each with one action, and both match the web office home.
 
 ---
 
@@ -155,6 +164,8 @@ A director opens the app and Home shows first what needs action: incomplete regi
 - **FR-017**: Announcements and group chat MUST keep their separate rules unchanged: announcements keep audience, deduplicated recipient count, acknowledgement and no default replies (005, 031 FR-001–003); chat keeps membership, moderation and opt-in (031 FR-004–011). The merge MUST NOT let a chat post appear as an official notice or a reply widen an audience.
 - **FR-018**: Search and Home MUST include announcements and rooms the user may read, and MUST NOT include suggestions or counts of them (030 FR-007).
 - **FR-019**: A fixed table MUST map each role to a layout, its favourites and its sections. Hub layout (director, administrator, teacher, finance_officer): the FR-001 bar with the School tab. Simple layout (guardian, student): no School tab, the existing 028 bar of Home, Attendance, Week and Messages, and the shortcuts on Home. A user with several roles gets the layout of the role currently selected, and switching role switches layout. A role with no table entry (including operator) MUST fall back to the Simple layout.
+
+- **FR-020** *(amended 2026-12-20)*: For director and administrator, Home MUST show the office home's «يحتاج انتباهك» block (027 FR-028 to FR-033) first, then FR-009's outstanding-registers and current-session cards. Cards, order, visibility and leaving rules are 027's; a card's action opens a bottom sheet or pushes its page with رجوع (FR-010). Android and iPhone ship the block in the same change (FR-012). No feature adds its own Home card outside this block.
 
 ### Key Entities *(include if feature involves data)*
 

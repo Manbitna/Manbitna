@@ -175,7 +175,7 @@ struct OfficeHomePage {
 
 /// The office home: one statement for every block (`db::homes::office`), only for office roles; a
 /// finance officer reads none of it and sees only the areas its grants open (FR-027).
-async fn office_home(auth: &Auth, config: &Config, request: db::context::Request<'_>) -> Result<Response, Problem> {
+async fn office_home(auth: &Auth, config: &Config, attention: &crate::homes::AttentionProviders, request: db::context::Request<'_>) -> Result<Response, Problem> {
     let actor = request.actor.clone();
     let now = now_utc(config);
     let today = school_today(&actor, now);
@@ -191,13 +191,16 @@ async fn office_home(auth: &Auth, config: &Config, request: db::context::Request
     } else {
         None
     };
-    request.commit().await.map_err(|e| auth.internal(e))?;
     let tr = translator_for_actor(&actor);
+    // 027 FR-028 to FR-033: the shared needs-attention cards, asked now for this viewer.
+    let cards = attention.collect(&request, tr).await.map_err(|e| auth.internal(e))?;
+    request.commit().await.map_err(|e| auth.internal(e))?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let access = crate::homes::OfficeAccess::of(&actor);
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let mut v = crate::homes::office_view(&data, access, &person, &root, today, now, &fmt, tr);
+    v.attention = crate::homes::attention_block(cards, tr);
     // The entrance scanner leads the band for those who may use it (027 FR-014).
     if let Some(scan) = crate::web::office::scan::entrance_action(&actor, tr) {
         v.actions.insert(0, crate::homes::BandAction { label: scan.label, icon: "camera", href: scan.href, variant: "sand" });
@@ -216,6 +219,7 @@ async fn home(
     auth: Auth,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
+    attention: Option<Extension<crate::homes::AttentionProviders>>,
     axum::extract::Query(query): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -224,7 +228,7 @@ async fn home(
     match request.actor.role {
         Role::Guardian => return crate::web::family::guardian_home(&auth, request, query.get("child").map(String::as_str), now_utc(&config)).await,
         Role::Student => return crate::web::family::student_home(&auth, request, now_utc(&config)).await,
-        Role::Director | Role::Administrator | Role::FinanceOfficer => return office_home(&auth, &config, request).await,
+        Role::Director | Role::Administrator | Role::FinanceOfficer => return office_home(&auth, &config, &attention.map(|Extension(a)| a).unwrap_or_default(), request).await,
         Role::Teacher => {}
     }
     let actor = request.actor.clone();
@@ -596,7 +600,8 @@ fn fill_outstanding(
 }
 
 /// Reuse the inbox's live relationship scope, preferring received notices and falling back to sent
-/// notices in the same bounded query. The notice detail rechecks this identical scope at read time.
+/// notices in the same bounded query. Child-specific items (038 requests, 040 notes) are never listed
+/// here, for staff or families (005 FR-033); they have their own cards and lists. The notice detail rechecks this identical scope at read time.
 pub async fn recent_notices(
     request: &db::context::Request<'_>,
     tr: Translator,
@@ -606,7 +611,8 @@ pub async fn recent_notices(
     }
     let query = format!(
         "{}{} \
-         , recent AS MATERIALIZED (SELECT * FROM readable WHERE NOT archived) \
+         , recent AS MATERIALIZED (SELECT * FROM readable r WHERE NOT archived \
+             AND NOT EXISTS (SELECT FROM inbox_child_items ci WHERE ci.school_id = app.current_school_id() AND ci.notice_id = r.id)) \
          SELECT id, body, published_at, attribution_kind, attribution_label FROM recent \
          WHERE is_recipient OR (is_sender AND NOT EXISTS (SELECT FROM recent WHERE is_recipient)) \
          ORDER BY published_at DESC, id DESC LIMIT 5",

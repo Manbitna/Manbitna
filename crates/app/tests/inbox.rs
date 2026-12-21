@@ -827,10 +827,132 @@ async fn notification_categories_are_scoped_and_mandatory_categories_cannot_be_d
     let (status, body) = api(&router, "PUT", &path, &fatima, json!({"category":"school_notices", "enabled":false})).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["categories"].as_array().unwrap().iter().find(|c| c["category"] == "school_notices").unwrap()["enabled"], false);
-    for category in ["essential_notices", "cover_action", "unknown"] {
+    // 2026-12-20: the urgent category is mandatory; teacher notes are not listed until 040 delivers them.
+    for category in ["essential_notices", "cover_action", "urgent_presence_requests", "teacher_notes", "unknown"] {
         let (status, _) = api(&router, "PUT", &path, &fatima, json!({"category":category, "enabled":false})).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
     }
     let (status, _) = api(&router, "GET", &path, &karim, Value::Null).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+/// 005 FR-029, FR-030, FR-036 (amended 2026-12-20): the office addresses the guardians of named pupils
+/// from the web composer, unticks one guardian in the preview and must confirm a pupil left with none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn office_addresses_named_pupils_and_unticks_a_guardian_from_the_web_composer() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    access_tests::inbox::verify_sidr_guardians(&db).await;
+    let db = Arc::new(db);
+    let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let router =
+        app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let cookie = format!("{SESSION_COOKIE}={}", director.encode());
+    let drafts = "/s/sidr/director/inbox/drafts";
+
+    async fn form(router: &axum::Router, uri: &str, cookie: &str, fields: &[(&str, &str)]) -> (StatusCode, String) {
+        let data = fields
+            .iter()
+            .map(|(key, value)| format!("{key}={}", app::forms::url_encode(value)))
+            .collect::<Vec<_>>()
+            .join("&");
+        let reply = router.clone().oneshot(Request::builder()
+            .method("POST").uri(uri).header("cookie", cookie)
+            .header("content-type", "application/x-www-form-urlencoded")
+            .header("sec-fetch-site", "same-origin")
+            .body(Body::from(data)).unwrap()).await.unwrap();
+        let status = reply.status();
+        let location = reply.headers().get("location").map(|l| l.to_str().unwrap().to_owned()).unwrap_or_default();
+        (status, location)
+    }
+    async fn get(router: &axum::Router, uri: &str, cookie: &str) -> String {
+        let response = router.clone().oneshot(Request::builder().uri(uri).header("cookie", cookie).body(Body::empty()).unwrap()).await.unwrap();
+        String::from_utf8_lossy(&response.into_body().collect().await.unwrap().to_bytes()).into_owned()
+    }
+    let digest = |html: &str| html.split_once("name=\"digest\" value=\"").unwrap().1.split('"').next().unwrap().to_owned();
+
+    let (_, edit) = form(&router, drafts, &cookie, &[("command", &new_id().to_string())]).await;
+    let compose = get(&router, &edit, &cookie).await;
+    assert!(compose.contains("data-inbox-pupils") && compose.contains("value=\"pupils\""));
+    let (_, preview) = form(&router, &edit, &cookie, &[
+        ("command", &new_id().to_string()), ("revision", "1"), ("mode", "pupils"),
+        ("pupil", &family::STUDENT_AMINE.to_string()), ("body", "موعد مع وليّ الأمر"), ("intent", "preview"),
+    ]).await;
+    let html = get(&router, &preview, &cookie).await;
+    assert_eq!(html.matches("data-testid=\"inbox-preview-pupil\"").count(), 1);
+    assert_eq!(html.matches("name=\"guardian\"").count(), 2, "both of أمين's parents, by name");
+
+    // Untick both: the pupil is flagged and publishing needs the confirmation.
+    for guardian in [family::GUARDIAN_FATIMA, family::GUARDIAN_KARIM] {
+        let (status, back) = form(&router, &format!("{edit}/guardians"), &cookie, &[
+            ("student", &family::STUDENT_AMINE.to_string()), ("guardian", &guardian.to_string()), ("ticked", "0"),
+        ]).await;
+        assert_eq!(status, StatusCode::SEE_OTHER);
+        assert!(back.ends_with("?preview=1"));
+    }
+    let html = get(&router, &format!("{edit}?preview=1"), &cookie).await;
+    assert!(html.contains("data-flagged=\"true\"") && html.contains("name=\"confirm_no_recipient\""));
+    let fields = [("command", new_id().to_string()), ("revision", "2".into()), ("digest", digest(&html))];
+    let refs: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let (status, _) = form(&router, &format!("{edit}/publish"), &cookie, &refs).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Tick فاطمة back and publish one notice to her alone.
+    form(&router, &format!("{edit}/guardians"), &cookie, &[
+        ("student", &family::STUDENT_AMINE.to_string()), ("guardian", &family::GUARDIAN_FATIMA.to_string()), ("ticked", "1"),
+    ]).await;
+    let html = get(&router, &format!("{edit}?preview=1"), &cookie).await;
+    assert!(!html.contains("name=\"confirm_no_recipient\""));
+    let fields = [("command", new_id().to_string()), ("revision", "2".into()), ("digest", digest(&html))];
+    let refs: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let (status, notice) = form(&router, &format!("{edit}/publish"), &cookie, &refs).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let notice: uuid::Uuid = notice.rsplit('/').next().unwrap().parse().unwrap();
+    let people: i64 = db.owner.query_one("SELECT count(*) FROM inbox_recipients WHERE notice_id = $1", &[&notice]).await.unwrap().get(0);
+    assert_eq!(people, 1);
+    let choices: i64 = db.owner.query_one("SELECT count(*) FROM inbox_pupil_choices", &[]).await.unwrap().get(0);
+    assert_eq!(choices, 3, "every tick and untick is kept with the send");
+}
+
+/// 005 FR-030 over the JSON API: a pupil left without recipients refuses publishing with the stable
+/// `pupils_unconfirmed` code until `confirmNoRecipient`; the office's untick returns the new preview.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn api_publish_of_a_pupil_without_recipients_needs_the_confirmation() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    access_tests::inbox::verify_sidr_guardians(&db).await;
+    let db = Arc::new(db);
+    let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let router =
+        app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let inbox = format!("/api/v1/m/{}/inbox", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let (status, draft) = api(&router, "POST", &format!("{inbox}/drafts"), &director, json!({
+        "body": "موعد مع وليّ الأمر",
+        "selection": {"mode": "pupils", "studentIds": [family::STUDENT_LEILA]},
+        "flags": {"important": false, "requestAcknowledgement": false},
+    })).await;
+    assert_eq!(status, StatusCode::CREATED, "{draft}");
+    assert_eq!(draft["content"]["selection"]["studentIds"][0], family::STUDENT_LEILA.to_string());
+    let path = format!("{inbox}/drafts/{}", draft["id"].as_str().unwrap());
+    // Dropping studentIds cannot empty the per-pupil draft.
+    let (status, _) = api(&router, "PUT", &path, &director, json!({"expectedRevision": 1, "content": {
+        "body": "x", "selection": {"mode": "pupils"}, "flags": {"important": false, "requestAcknowledgement": false},
+    }})).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, preview) = api(&router, "PUT", &format!("{path}/guardians"), &director, json!({
+        "studentId": family::STUDENT_LEILA, "guardianId": family::GUARDIAN_FATIMA, "ticked": false,
+    })).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(preview["pupils"][0]["flagged"], true);
+    assert_eq!(preview["pupils"][0]["guardians"][0]["ticked"], false);
+    let publish = |confirm: bool| json!({"draftRevision": preview["draftRevision"],
+        "audienceDigest": preview["audienceDigest"], "confirmNoRecipient": confirm});
+    let (status, problem) = api(&router, "POST", &format!("{path}/publish"), &director, publish(false)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(problem["code"], "pupils_unconfirmed");
+    assert!(!problem["title"].as_str().unwrap_or_default().is_empty());
+    let (status, _) = api(&router, "POST", &format!("{path}/publish"), &director, publish(true)).await;
+    assert_eq!(status, StatusCode::CREATED);
 }

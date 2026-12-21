@@ -58,13 +58,44 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 struct PendingNotice: Equatable {
     let membershipId: String
     let noticeId: String
+    /// A child-specific item (005 FR-033): it opens as its own page over Home, never inside الرسائل.
+    var childItem = false
+    /// The item's type: a 038 presence request opens the guardian's detail or the office's tracking.
+    var itemType: String?
     var resolvedRoute: SchoolRoute? = nil
 
     /// `navigation` with the notice on top; nil when the role may not open the inbox (the school would
-    /// refuse it as well; the shell then says the notice is no longer available).
+    /// refuse it as well; the shell then says the notice is no longer available). A child-specific item
+    /// starts from Home, so back returns there.
     func opening(in navigation: SchoolNavigation, access: SchoolAccess) -> SchoolNavigation? {
+        if itemType == Presence.itemType {
+            let route = Presence.route(requestId: noticeId, access: access)
+            return access.allows(route.page) ? SchoolNavigation(scope: navigation.scope).push(route) : nil
+        }
+        if childItem {
+            // 040 behaviour notes: the type rides along so the note's renderer opens.
+            let route = SchoolRoute(.ChildItem, id: noticeId, relatedId: itemType == BehaviourFamily.itemType ? itemType : nil)
+            return access.allows(.ChildItem) ? SchoolNavigation(scope: navigation.scope).push(route) : nil
+        }
         let route = resolvedRoute ?? SchoolRoute(.Inbox, id: noticeId)
         return access.allows(route.page) ? navigation.push(route) : nil
+    }
+}
+
+/// A staff alert an alert opened (037 T054): its route key is resolved through the same registry as the office
+/// home's attention actions. The foundation registers none, so it opens the role's Home.
+struct PendingStaffAlert: Equatable {
+    let membershipId: String
+    let route: String
+    let id: String
+
+    /// Home with the feature's page on top when the route is registered and the role may open it; else Home alone.
+    func opening(in navigation: SchoolNavigation, access: SchoolAccess, routes: AttentionRoutes = .production) -> SchoolNavigation {
+        let home = SchoolNavigation(scope: navigation.scope)
+        // 039: an extra-session alert depends on the role (the direction's list, a teacher's dated page).
+        let target = route == ExtraSessionAlert.routeKey ? ExtraSessionAlert.route(id: id, access: access) : routes.route(key: route, id: id)
+        guard let page = target, access.allows(page.page) else { return home }
+        return home.push(page)
     }
 }
 
@@ -79,6 +110,8 @@ final class InboxCoordinator {
     private(set) var link: LinkGateModel?
     /// The notice the open school's shell pushes on its stack.
     private(set) var pending: PendingNotice?
+    /// The staff alert the open school's shell resolves on its stack.
+    private(set) var pendingStaffAlert: PendingStaffAlert?
 
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private let hub: NotificationHub
@@ -113,6 +146,7 @@ final class InboxCoordinator {
             return true
         }
         hub.router.connect { [weak self] route in self?.handle(route) }
+        PresenceNotifications.register(L10n(app.effectiveLanguage)) // 038 FR-031
     }
 
     // MARK: Session
@@ -147,6 +181,7 @@ final class InboxCoordinator {
     /// an alert that was waiting.
     func phaseChanged() {
         guard authenticated else { return }
+        PresenceNotifications.register(L10n(app.effectiveLanguage)) // 038: the quick replies in the person's language
         if renewedFor != sessionToken {
             renewedFor = sessionToken
             renew()
@@ -194,8 +229,34 @@ final class InboxCoordinator {
             } else {
                 waiting = locator
             }
+        case .presence(let requestId):
+            // 038: in the membership open now; the school answers 404 when it is not this person's request.
+            if authenticated, let membershipId = app.context?.membershipId {
+                pending = PendingNotice(membershipId: membershipId, noticeId: requestId, childItem: true, itemType: Presence.itemType)
+            }
+        case .presenceReply(let locator, let action):
+            reply(locator: locator, action: action)
         case .external:
             break
+        }
+    }
+
+    /// 038 FR-031: a lock-screen quick reply, sent without opening a page. If it cannot be sent, the request
+    /// opens instead so the person answers there.
+    private func reply(locator: String, action: String) {
+        guard authenticated, let answer = PresenceAnswers.lockScreen(action: action) else {
+            handle(.inboxOpen(locator: locator, schoolSlug: nil))
+            return
+        }
+        let api = app.api
+        Task {
+            do throws(APIError) {
+                let target = try await LiveInboxLinkResolver(api: api).resolve(locator: locator)
+                guard let requestId = target.noticeId else { throw APIError.transport(.unrecognized) }
+                _ = try await LivePresenceService(api: api, membershipId: target.membershipId).answer(requestId, answer)
+            } catch {
+                open(locator: locator)
+            }
         }
     }
 
@@ -203,11 +264,17 @@ final class InboxCoordinator {
     private func open(locator: String) {
         linkTask?.cancel()
         pending = nil
+        pendingStaffAlert = nil
         let model = LinkGateModel(locator: locator, resolver: LiveInboxLinkResolver(api: app.api), host: app)
-        model.onOpened = { [weak self, weak model] membershipId, noticeId in
+        model.onOpened = { [weak self, weak model] membershipId, noticeId, childItem in
             guard let self, let model, link === model else { return }
             link = nil
-            pending = PendingNotice(membershipId: membershipId, noticeId: noticeId, resolvedRoute: model.resolvedRoute)
+            pending = PendingNotice(membershipId: membershipId, noticeId: noticeId, childItem: childItem, itemType: model.itemType, resolvedRoute: model.resolvedRoute)
+        }
+        model.onStaffAlert = { [weak self, weak model] membershipId, route, id in
+            guard let self, let model, link === model else { return }
+            link = nil
+            pendingStaffAlert = PendingStaffAlert(membershipId: membershipId, route: route, id: id)
         }
         link = model
         linkTask = Task { await model.resolve() }
@@ -218,6 +285,9 @@ final class InboxCoordinator {
         linkTask = nil
         link = nil
     }
+
+    /// The shell took the pending staff alert.
+    func consumePendingStaffAlert() { pendingStaffAlert = nil }
 
     /// The shell took the pending notice, or could not show it.
     func consumePending(unavailable: Bool) {

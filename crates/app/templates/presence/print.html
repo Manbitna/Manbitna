@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{# 038 printable collection list (FR-025): pupil, guardians asked, answer and collector. Never the reason.
+   Opening it is recorded in each request's history. #}
+{% block page_head %}<script src="/js/directory-print.js" defer></script>{% endblock %}
+{% block page %}
+<div class="stack directory-print" data-testid="presence-print-page">
+  <div class="filter-bar no-print">
+    <button class="btn" type="button" data-directory-print>{{ tr.t("directory-print-action") }}</button>
+    <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
+  </div>
+  <h1 class="t-heading">{{ title }} · <bdi>{{ session_label }}</bdi></h1>
+  <table class="table">
+    <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("presence-app-recipients") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("presence-app-collector-name") }}</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td><bdi>{{ r.pupil }}</bdi></td><td>{{ r.guardians }}</td><td>{{ r.answer }}</td><td>{{ r.collector }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}

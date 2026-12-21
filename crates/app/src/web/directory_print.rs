@@ -178,6 +178,7 @@ mod tests {
             form_of_address: None,
             school: school(),
             suggestion_box: false,
+            behaviour_unread: 0,
         }
     }
 

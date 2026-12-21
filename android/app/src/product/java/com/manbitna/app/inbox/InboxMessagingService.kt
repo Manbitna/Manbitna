@@ -1,12 +1,11 @@
 package com.manbitna.app.inbox
 
 import android.annotation.SuppressLint
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.FirebaseApp
@@ -20,6 +19,13 @@ import com.manbitna.app.BuildConfig
 import com.manbitna.app.MainActivity
 import com.manbitna.app.R
 import com.manbitna.app.auth.AndroidSessionStore
+import com.manbitna.app.presence.ACTION_PRESENCE_REPLY
+import com.manbitna.app.presence.EXTRA_ANSWER
+import com.manbitna.app.presence.EXTRA_LOCATOR
+import com.manbitna.app.presence.EXTRA_TAG
+import com.manbitna.app.presence.PresenceQuickReplyReceiver
+import com.manbitna.app.presence.QUICK_REPLIES
+import com.manbitna.app.presence.presenceQuickReplies
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.IOException
 import java.util.UUID
@@ -56,7 +62,7 @@ internal object InboxPushProvider {
 
 class InboxMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        if (!inboxPushAllowed(this)) return
+        if (!inboxRegistrationAllowed(this)) return
         runBlocking {
             withTimeoutOrNull(12_000) {
                 val store = AndroidSessionStore(applicationContext)
@@ -85,8 +91,11 @@ class InboxMessagingService : FirebaseMessagingService() {
 
     @SuppressLint("MissingPermission")
     override fun onMessageReceived(message: RemoteMessage) {
-        if (!inboxPushAllowed(this)) return
         val data = message.data
+        // Urgent presence requests post on their own channel (037 FR-016); muting the general one must not drop them.
+        val channel = inboxChannelFor(data)
+        ensureInboxChannels(this)
+        if (!inboxPushAllowed(this, channel)) return
         val rawPath = data["path"] ?: return
         val locator = inboxLocatorFromPath(rawPath) ?: return
         val dispatch = data["id"]?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return
@@ -103,17 +112,27 @@ class InboxMessagingService : FirebaseMessagingService() {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(origin + rawPath), this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val pending = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(inboxAlertChannel, getString(R.string.inbox_title), NotificationManager.IMPORTANCE_DEFAULT),
-        )
-        val notification = NotificationCompat.Builder(this, inboxAlertChannel)
+        val builder = NotificationCompat.Builder(this, channel)
             .setSmallIcon(R.drawable.ic_inbox_notification)
             .setContentTitle(title)
             .setContentText(prompt)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(pending)
             .setAutoCancel(true)
-            .build()
+        // 038 FR-031: «أنا قادم/ة» and «اتصلوا بي» on an urgent request, only once the phone is unlocked.
+        if (presenceQuickReplies(data["event"], Build.VERSION.SDK_INT)) {
+            QUICK_REPLIES.forEachIndexed { i, (answer, label) ->
+                val reply = Intent(this, PresenceQuickReplyReceiver::class.java).setAction(ACTION_PRESENCE_REPLY)
+                    .putExtra(EXTRA_LOCATOR, locator).putExtra(EXTRA_ANSWER, answer).putExtra(EXTRA_TAG, dispatch.toString())
+                val action = PendingIntent.getBroadcast(
+                    this, dispatch.hashCode() * 2 + i, reply, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                builder.addAction(
+                    NotificationCompat.Action.Builder(0, getString(label), action).setAuthenticationRequired(true).build(),
+                )
+            }
+        }
+        val notification = builder.build()
         NotificationManagerCompat.from(this).notify(dispatch.toString(), 0, notification)
     }
 }

@@ -308,6 +308,10 @@ impl GridSlot {
     pub fn range_end(&self) -> &str {
         self.time.split_once('–').map_or("", |(_, end)| end)
     }
+    /// 039: the block is an extra session (`data-extra`).
+    pub fn is_extra(&self) -> bool {
+        self.session_marks.contains(&SessionMark::Extra)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -319,6 +323,8 @@ pub enum SessionMark {
     Substitute,
     /// The session overlaps another of the same week (a student in two groups, feature 019 US1).
     Overlap,
+    /// 039 FR-017: an extra session («حصة إضافية»), in the palette's accent.
+    Extra,
 }
 
 impl SessionMark {
@@ -330,6 +336,7 @@ impl SessionMark {
             Self::Cover => "wg-cover",
             Self::Substitute => "wg-substitute",
             Self::Overlap => "subject-week-overlap",
+            Self::Extra => "extra-mark",
         }
     }
     pub fn icon(&self) -> &'static str {
@@ -339,6 +346,7 @@ impl SessionMark {
             Self::TimeChanged => "clock",
             Self::Cover | Self::Substitute => "users",
             Self::Overlap => "clock",
+            Self::Extra => "plus",
         }
     }
 }

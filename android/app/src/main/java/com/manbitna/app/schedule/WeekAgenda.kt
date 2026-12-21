@@ -118,19 +118,25 @@ private fun SessionLine(s: SessionView, tag: SessionTag?, divider: Boolean, onCl
     val notes = buildList {
         add((s.cover ?: s.teacher)?.name ?: stringResource(R.string.schedule_no_teacher))
         s.room?.name?.let { add(it) }
+        s.extraSession?.type?.takeIf { s.extra && it.isNotBlank() }?.let { add(it) }
         s.changes.forEach { add(formatMark(s, it)) }
         if (s.status == "cancelled") s.cancelNote?.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.schedule_cancel_note, it)) }
     }
     MbListRow(
         primary = s.group.label,
         secondary = notes.joinToString(" · "),
-        trailing = tag?.let {
+        // 039 FR-017: a live extra session carries its mark; a cancelled one keeps the cancelled tag alone.
+        trailing = if (tag == null && !(s.extra && s.status != "cancelled")) null else {
             {
-                when (it) {
-                    SessionTag.Cancelled -> MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.schedule_chip_cancelled), showIcon = false)
-                    SessionTag.Late -> MbStatusChip(MbStatusKind.Late, stringResource(R.string.mark_late), showIcon = false)
-                    SessionTag.Now -> MbStatusChip(MbStatusKind.Present, stringResource(R.string.home_running_tag), showIcon = false)
-                    SessionTag.Done -> MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.session_done), showIcon = false)
+                Row(horizontalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s1), verticalAlignment = Alignment.CenterVertically) {
+                    if (s.extra && s.status != "cancelled") com.manbitna.app.extrasessions.ExtraSessionChip()
+                    when (tag) {
+                        SessionTag.Cancelled -> MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.schedule_chip_cancelled), showIcon = false)
+                        SessionTag.Late -> MbStatusChip(MbStatusKind.Late, stringResource(R.string.mark_late), showIcon = false)
+                        SessionTag.Now -> MbStatusChip(MbStatusKind.Present, stringResource(R.string.home_running_tag), showIcon = false)
+                        SessionTag.Done -> MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.session_done), showIcon = false)
+                        null -> Unit
+                    }
                 }
             }
         },
@@ -210,6 +216,7 @@ internal fun WeekAgendaScreen(
     onOpenTimetable: (String) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onAddExtra: ((LocalDate) -> Unit)? = null,
 ) {
     val language = uiLanguage()
     // The selected day lives with the page's drafts: opening a lesson and coming back keeps it.
@@ -242,6 +249,7 @@ internal fun WeekAgendaScreen(
         onOpenTimetable = onOpenTimetable,
         modifier = modifier,
         onBack = onBack,
+        onAddExtra = onAddExtra,
     )
 }
 
@@ -260,6 +268,8 @@ internal fun WeekAgendaContent(
     onOpenTimetable: (String) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    /** 039: «+» opens the extra-session form, the date shown prefilled. */
+    onAddExtra: ((LocalDate) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -269,7 +279,10 @@ internal fun WeekAgendaContent(
     var warnings by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize().background(colors.bg)) {
-        MbTopBar(title = stringResource(R.string.week_schedule_title), onBack = onBack, backLabel = stringResource(R.string.action_back))
+        MbTopBar(
+            title = stringResource(R.string.week_schedule_title), onBack = onBack, backLabel = stringResource(R.string.action_back),
+            actions = onAddExtra?.let { add -> { MbIconButton(R.drawable.ic_plus, stringResource(R.string.extra_add_action), { add(selected) }) } },
+        )
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = space.s3),
             verticalArrangement = Arrangement.spacedBy(space.s3),

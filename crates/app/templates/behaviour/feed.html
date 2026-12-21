@@ -1,0 +1,52 @@
+{% extends "layouts/app.html" %}
+{# «ملاحظات السلوك» for the direction and «ملاحظاتي» for a teacher (feature 040 T045, T064; FR-019,
+   FR-024): summary figures, filters (unread, kind, follow-up, group, teacher) as plain GET forms and
+   links, uniform rows, and the director's audited export (FR-031a). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "behaviour/_macros.html" as bn %}
+{% block page_head %}<link rel="stylesheet" href="/css/behaviour.css">{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(n) = notice %}{{ fb::banner("success", n, "", "", tr.t("action-close")) }}{% endif %}
+{{ content::stat_row(stats) }}
+<nav class="bn-filters" aria-label="{{ tr.t("behaviour-filter-kind") }}" data-testid="bn-quick-filters">
+  {% for f in quick %}<a class="btn" data-variant="secondary" data-size="small" href="{{ f.href }}"{% if f.selected %} aria-current="true"{% endif %}>{{ f.label }}</a>{% endfor %}
+</nav>
+<form method="get" action="{{ action }}" class="filter-bar form-body" data-filter-form data-testid="bn-filter-form">
+  {% if unread %}<input type="hidden" name="unread" value="1">{% endif %}
+  {% if follow_up %}<input type="hidden" name="follow_up" value="1">{% endif %}
+  <div class="field">
+    <label class="field-label" for="bn-f-kind">{{ tr.t("behaviour-filter-kind") }}</label>
+    <div class="field-wrap select-wrap"><select class="field-input" id="bn-f-kind" name="kind">
+      <option value="">{{ tr.t("behaviour-filter-all") }}</option>
+      <option value="praise"{% if kind == "praise" %} selected{% endif %}>{{ tr.t("behaviour-kind-praise") }}</option>
+      <option value="concern"{% if kind == "concern" %} selected{% endif %}>{{ tr.t("behaviour-kind-concern") }}</option>
+      <option value="incident"{% if kind == "incident" %} selected{% endif %}>{{ tr.t("behaviour-kind-incident") }}</option>
+    </select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></div>
+  </div>
+  {% if !groups.is_empty() %}
+  <div class="field">
+    <label class="field-label" for="bn-f-group">{{ tr.t("behaviour-filter-group") }}</label>
+    <div class="field-wrap select-wrap"><select class="field-input" id="bn-f-group" name="group">
+      <option value="">{{ tr.t("behaviour-filter-all") }}</option>
+      {% for g in groups %}<option value="{{ g.value }}"{% if g.selected %} selected{% endif %}>{{ g.label }}</option>{% endfor %}
+    </select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></div>
+  </div>
+  {% endif %}
+  {% if director && !authors.is_empty() %}
+  <div class="field">
+    <label class="field-label" for="bn-f-author">{{ tr.t("behaviour-filter-teacher") }}</label>
+    <div class="field-wrap select-wrap"><select class="field-input" id="bn-f-author" name="author">
+      <option value="">{{ tr.t("behaviour-filter-all") }}</option>
+      {% for x in authors %}<option value="{{ x.value }}"{% if x.selected %} selected{% endif %}>{{ x.label }}</option>{% endfor %}
+    </select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></div>
+  </div>
+  {% endif %}
+  <div><button class="btn" data-variant="secondary" type="submit">{{ tr.t("students-filter-apply") }}</button></div>
+</form>
+{% call bn::rows(tr, rows, director, true) %}{% endcall %}
+{% if let Some(href) = next %}<p><a class="btn" data-variant="secondary" href="{{ href }}" data-testid="bn-more">{{ tr.t("history-more") }}</a></p>{% endif %}
+{% if director %}{% call bn::export_form(tr, export_action, export_fields) %}{% endcall %}{% endif %}
+{% endblock %}

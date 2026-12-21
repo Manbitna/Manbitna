@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::{TestDb, new_id};
 
 /// Feature 005 tenant tables. The demo template and story fixtures exercise their data separately.
-pub const INBOX_TABLES: [(&str, &str); 17] = [
+pub const INBOX_TABLES: [(&str, &str); 28] = [
     ("inbox_alert_intents", "school_id"),
     ("inbox_command_receipts", "school_id"),
     ("inbox_devices", "school_id"),
@@ -27,6 +27,21 @@ pub const INBOX_TABLES: [(&str, &str); 17] = [
     ("inbox_settings", "school_id"),
     ("inbox_thread_events", "school_id"),
     ("inbox_threads", "school_id"),
+    // Foundation 038–040 (2026-12-20)
+    ("inbox_child_items", "school_id"),
+    ("inbox_pupil_choices", "school_id"),
+    // 037's membership-scoped preferences (0083), missing from every inventory until now.
+    ("notification_preferences", "school_id"),
+    // Foundation 038–040 (2026-12-20): staff alerts
+    ("staff_alerts", "school_id"),
+    ("staff_alert_dispatches", "school_id"),
+    // 038 guardian presence request
+    ("presence_request_groups", "school_id"),
+    ("presence_requests", "school_id"),
+    ("presence_request_slots", "school_id"),
+    ("presence_answers", "school_id"),
+    ("presence_handovers", "school_id"),
+    ("presence_request_events", "school_id"),
 ];
 
 pub async fn verify_sidr_guardians(db: &TestDb) {

@@ -1,0 +1,79 @@
+{% extends "layouts/app.html" %}
+{# 038 compose (FR-001 to FR-008, FR-038): opened from the pupil record. The form sits in a sheet that is a
+   bottom sheet on a phone and a centred dialog from 600 px (#36), open on load; closing returns to the
+   guardians tab. Urgent: one of three preset reasons, the note with its no-health-details hint, the
+   recipients with their 002 flags (attendance receivers preselected), the escalation line and both
+   previews. Non-urgent: subject, message, up to five slots, the slot policy and the reply-by date. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name) }}
+{% call fb::sheet("presence-compose", title, tr.t("action-close"), "default", true, back_href) %}
+<form method="post" action="{{ action }}" class="stack form-body" data-testid="presence-compose" novalidate>
+  {% if let Some(p) = problem %}{{ fb::banner("error", p) }}{% endif %}
+  {% if !open_href.is_empty() %}{{ fb::banner("warning", tr.t("presence-app-open-urgent"), tr.t("presence-app-open-existing"), open_href) }}{% endif %}
+  <nav class="seg" aria-label="{{ title }}"><span class="seg-track">
+    <a class="seg-item" href="{{ urgent_href }}"{% if urgent %} aria-current="page" data-kind="danger"{% endif %}><span class="seg-text">{{ tr.t("presence-app-urgent") }}</span></a>
+    <a class="seg-item" href="{{ meeting_href }}"{% if !urgent %} aria-current="page"{% endif %}><span class="seg-text">{{ tr.t("presence-app-non-urgent") }}</span></a>
+  </span></nav>
+  <input type="hidden" name="urgency" value="{% if urgent %}urgent{% else %}non_urgent{% endif %}">
+  {% if urgent %}
+  <fieldset class="field" data-testid="presence-reasons">
+    <legend class="field-label">{{ tr.t("presence-app-reason") }}</legend>
+    {% for r in reasons %}<label class="choice"><input type="radio" name="reason" value="{{ r.value }}" required> <span>{{ r.label }}</span></label>{% endfor %}
+  </fieldset>
+  <div class="field">
+    <label class="field-label" for="presence-note">{{ tr.t("presence-app-note") }}</label>
+    <div class="field-wrap"><textarea class="field-input" id="presence-note" name="note" rows="2" maxlength="280" dir="auto" aria-describedby="presence-note-hint"></textarea></div>
+    <p class="field-help t-small" id="presence-note-hint">{{ tr.t("presence-app-note-hint") }}</p>
+  </div>
+  {% else %}
+  <div class="field">
+    <label class="field-label" for="presence-subject">{{ tr.t("presence-app-subject") }}</label>
+    <div class="field-wrap"><input class="field-input" id="presence-subject" name="subject" type="text" maxlength="120" required dir="auto"></div>
+  </div>
+  <div class="field">
+    <label class="field-label" for="presence-message">{{ tr.t("presence-app-message") }}</label>
+    <div class="field-wrap"><textarea class="field-input" id="presence-message" name="message" rows="4" maxlength="2000" required dir="auto"></textarea></div>
+  </div>
+  <fieldset class="field">
+    <legend class="field-label">{{ tr.t("presence-ios-slot-policy") }}</legend>
+    {% for p in policies %}<label class="choice"><input type="radio" name="slot_policy" value="{{ p.value }}"{% if p.checked %} checked{% endif %}> <span>{{ p.label }}</span></label>{% endfor %}
+  </fieldset>
+  <fieldset class="field" data-testid="presence-slots">
+    <legend class="field-label">{{ tr.t("presence-app-slots") }}</legend>
+    {% for i in slots %}
+    <div class="cluster">
+      <label class="visually-hidden" for="slot-date-{{ i }}">{{ tr.t("presence-app-date") }}</label><input class="field-input" id="slot-date-{{ i }}" name="slot_date_{{ i }}" type="date">
+      <label class="visually-hidden" for="slot-time-{{ i }}">{{ tr.t("presence-app-time") }}</label><input class="field-input" id="slot-time-{{ i }}" name="slot_time_{{ i }}" type="time">
+      <label class="visually-hidden" for="slot-min-{{ i }}">{{ tr.t("presence-ios-slot-duration") }}</label><input class="field-input" id="slot-min-{{ i }}" name="slot_min_{{ i }}" type="number" min="5" max="180" value="30" inputmode="numeric">
+    </div>
+    {% endfor %}
+  </fieldset>
+  <div class="field">
+    <label class="field-label" for="presence-reply-by">{{ tr.t("presence-app-reply-by-label") }}</label>
+    <div class="field-wrap"><input class="field-input" id="presence-reply-by" name="reply_by" type="date" required></div>
+  </div>
+  {% endif %}
+  <fieldset class="field" data-testid="presence-recipients">
+    <legend class="field-label">{{ tr.t("presence-app-recipients") }}</legend>
+    {% for g in recipients %}
+    <label class="choice" data-guardian="{{ g.id }}"><input type="checkbox" name="guardian" value="{{ g.id }}"{% if g.checked %} checked{% endif %}> <span><bdi>{{ g.name }}</bdi> ({{ g.relationship }})<small class="t-small"> · {{ g.flags }}</small></span></label>
+    {% endfor %}
+  </fieldset>
+  {% if urgent %}<p class="t-small" data-testid="presence-escalation-line">{{ escalation_line }}</p>{% endif %}
+  <div class="card stack" data-testid="presence-previews">
+    <p class="t-caption">{{ tr.t("presence-app-lock-preview") }}</p>
+    <p class="t-body"><b>{{ push_preview }}</b></p>
+    <p class="t-caption">{{ tr.t("presence-app-message-preview") }}</p>
+    <p class="t-body">{{ in_app_preview }}</p>
+  </div>
+  {% if none_reachable %}{{ fb::banner("warning", tr.t("presence-app-no-reachable")) }}{% endif %}
+  {% if confirm %}<label class="choice"><input type="checkbox" name="confirm_no_recipient" value="1"> <span>{{ tr.t("presence-app-confirm-send") }}</span></label>{% endif %}
+  <div class="sheet-actions cluster">
+    <button class="btn" data-variant="{% if urgent %}danger{% else %}primary{% endif %}" data-fill="true" type="submit" data-testid="btn-presence-send">{{ tr.t("presence-app-send") }}</button>
+    <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-cancel") }}</a>
+  </div>
+</form>
+{% endcall %}
+{% endblock %}

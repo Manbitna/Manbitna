@@ -1,0 +1,88 @@
+{% extends "layouts/app.html" %}
+{# 038 guardian detail (FR-013 to FR-017): the reason and the waiting place, the guardian's answer and how to
+   change it (urgent: «أنا قادم/ة» with an arrival time, «سيأتي شخص آخر» with the ID warning, «اتصلوا بي»;
+   non-urgent: a slot, a proposal when allowed, or the private reply), the other guardians' answers without
+   numbers, and a one-tap call to the school. Never in الرسائل (FR-020). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name) }}
+{% if let Some(p) = problem %}{{ fb::banner("error", p) }}{% endif %}
+<section class="card stack" data-testid="presence-guardian-detail">
+  {% if !reason.is_empty() %}<p class="t-heading" data-testid="presence-reason">{{ reason }}</p>{% endif %}
+  {% if !waiting_place.is_empty() %}<p class="t-body"><b>{{ tr.t("presence-app-waiting-place") }}:</b> {{ waiting_place }}</p>{% endif %}
+  {% if !note.is_empty() %}<p class="t-body" dir="auto">{{ note }}</p>{% endif %}
+  {% if !subject.is_empty() %}<p class="t-heading" dir="auto">{{ subject }}</p>{% endif %}
+  {% if !message.is_empty() %}<p class="t-body" dir="auto">{{ message }}</p>{% endif %}
+  {% if !reply_by.is_empty() %}<p class="t-small">{{ reply_by }}</p>{% endif %}
+  {% if !state_line.is_empty() %}{{ fb::banner("info", state_line) }}{% else %}<p class="t-body" data-testid="presence-my-answer"><b>{{ my_answer }}</b></p>{% endif %}
+  {% if !school_phone.is_empty() %}<a class="btn" data-variant="secondary" href="tel:{{ school_phone }}" data-testid="presence-call-school"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ tr.t("presence-app-call-school") }}</span></a>{% endif %}
+</section>
+
+{% if can_answer %}
+{% if urgent %}
+<form method="post" action="{{ action }}" class="card stack" data-testid="presence-answer-coming">
+  <input type="hidden" name="kind" value="coming">
+  <fieldset class="field">
+    <legend class="field-label">{{ label_coming }} · {{ tr.t("presence-app-eta") }}</legend>
+    <div class="cluster">
+      <button class="btn" data-variant="primary" type="submit" name="eta_min" value="15">{{ tr.t("presence-app-eta-15") }}</button>
+      <button class="btn" data-variant="primary" type="submit" name="eta_min" value="30">{{ tr.t("presence-app-eta-30") }}</button>
+      <button class="btn" data-variant="primary" type="submit" name="eta_min" value="60">{{ tr.t("presence-app-eta-60") }}</button>
+    </div>
+  </fieldset>
+</form>
+<details class="card stack" id="someone-else"{% if someone_open %} open{% endif %}>
+  <summary class="btn" data-variant="secondary">{{ label_someone }}</summary>
+  <form method="post" action="{{ action }}" class="stack form-body" data-testid="presence-answer-someone">
+    <input type="hidden" name="kind" value="someoneElse">
+    <div class="field"><label class="field-label" for="other-name">{{ tr.t("presence-app-other-name") }}</label><div class="field-wrap"><input class="field-input" id="other-name" name="other_name" type="text" maxlength="80" required dir="auto"></div></div>
+    <div class="field"><label class="field-label" for="other-rel">{{ tr.t("presence-app-other-relationship") }}</label><div class="field-wrap"><input class="field-input" id="other-rel" name="other_relationship" type="text" maxlength="40" required dir="auto"></div></div>
+    <fieldset class="field"><legend class="field-label">{{ tr.t("presence-app-eta") }}</legend>
+      <label class="choice"><input type="radio" name="eta_min" value="15" required> <span>{{ tr.t("presence-app-eta-15") }}</span></label>
+      <label class="choice"><input type="radio" name="eta_min" value="30"> <span>{{ tr.t("presence-app-eta-30") }}</span></label>
+      <label class="choice"><input type="radio" name="eta_min" value="60"> <span>{{ tr.t("presence-app-eta-60") }}</span></label>
+    </fieldset>
+    <p class="t-small">{{ tr.t("presence-app-other-id") }}</p>
+    <button class="btn" data-variant="primary" type="submit">{{ tr.t("presence-app-send-answer") }}</button>
+  </form>
+</details>
+<form method="post" action="{{ action }}" data-testid="presence-answer-call-me">
+  <input type="hidden" name="kind" value="callMe">
+  <button class="btn" data-variant="secondary" type="submit">{{ label_call_me }}</button>
+</form>
+{% else %}
+{% if !slots.is_empty() %}
+<section class="card stack" aria-labelledby="presence-slots-h">
+  <h2 class="t-heading" id="presence-slots-h">{{ tr.t("presence-app-slots") }}</h2>
+  {% for s in slots %}
+  <form method="post" action="{{ action }}" class="cluster">
+    <input type="hidden" name="kind" value="slot"><input type="hidden" name="slot_id" value="{{ s.id }}">
+    <span class="t-body">{{ s.label }}</span>
+    <button class="btn" data-variant="{% if s.chosen %}primary{% else %}secondary{% endif %}" type="submit"{% if s.chosen %} aria-pressed="true"{% endif %}>{{ tr.t("presence-app-pick-slot") }}</button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+{% if can_propose %}
+<form method="post" action="{{ action }}" class="card stack form-body" data-testid="presence-answer-propose">
+  <input type="hidden" name="kind" value="propose">
+  <p class="t-heading">{{ tr.t("presence-app-propose") }}</p>
+  <div class="cluster">
+    <label class="visually-hidden" for="proposed-date">{{ tr.t("presence-app-date") }}</label><input class="field-input" id="proposed-date" name="proposed_date" type="date" required>
+    <label class="visually-hidden" for="proposed-time">{{ tr.t("presence-app-time") }}</label><input class="field-input" id="proposed-time" name="proposed_time" type="time" required>
+  </div>
+  <button class="btn" data-variant="primary" type="submit">{{ tr.t("presence-app-send-answer") }}</button>
+</form>
+{% endif %}
+<a class="link" href="{{ reply_href }}">{{ tr.t("presence-app-reply-privately") }}</a>
+{% endif %}
+{% endif %}
+
+{% if !co_guardians.is_empty() %}
+<section class="stack" aria-labelledby="presence-co-h">
+  <h2 class="t-heading" id="presence-co-h">{{ tr.t("presence-app-co-guardians") }}</h2>
+  <ul class="stack" data-testid="presence-co-guardians">{% for c in co_guardians %}<li class="t-body"><bdi>{{ c.name }}</bdi>: {{ c.answer }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

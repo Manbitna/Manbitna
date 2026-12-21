@@ -1,0 +1,88 @@
+/* Foundation 038–040 (2026-12-20): 027 needs-attention list */
+.attn-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attn-list > li[hidden] {
+  display: none;
+}
+.attn-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mb-space-4);
+  /* One height for every card (FR-029): the text is clipped, never the row grown. */
+  block-size: 124px;
+  padding: var(--mb-space-3) var(--mb-space-6);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+  border-inline-start: 4px solid transparent;
+}
+.attn-card[data-urgent="true"] {
+  border-inline-start-color: var(--mb-late);
+}
+.attn-card[data-escalated="true"] {
+  border-inline-start-width: 8px;
+}
+.attn-card:hover {
+  background-color: color-mix(in srgb, var(--mb-main) 6%, var(--mb-surface));
+}
+.attn-text {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+.attn-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  margin: 0;
+  color: var(--mb-main-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.attn-title {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.attn-status {
+  margin: 0;
+  overflow: hidden;
+  color: var(--mb-fg2);
+  font-size: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.attn-card .btn {
+  min-block-size: 44px;
+}
+.attn-foot {
+  display: flex;
+  margin: 0;
+  padding: var(--mb-space-3) var(--mb-space-6);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+.attn-more[aria-expanded="true"] {
+  color: var(--mb-main-text);
+  background-color: color-mix(in srgb, var(--mb-main) 12%, var(--mb-surface));
+}
+@media (max-width: 599px) {
+  .attn-card {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    block-size: 176px;
+    padding-inline: var(--mb-space-4);
+  }
+  .attn-title {
+    font-size: 17px;
+  }
+}
+/* end Foundation 038–040 (2026-12-20): 027 needs-attention list */

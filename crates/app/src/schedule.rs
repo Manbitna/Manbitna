@@ -309,10 +309,11 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
                     },
                 });
             }
+            crate::extra_sessions::push_notes(view, tr, &mut notes);
             if view.cover {
                 ("excused", tr.t("cover-badge"))
             } else if view.extra {
-                ("neutral", tr.t("schedule-chip-extra"))
+                ("extra", tr.t("extra-mark"))
             } else if !marks.is_empty() {
                 ("neutral", tr.t("schedule-chip-changed"))
             } else {
@@ -342,6 +343,8 @@ pub(crate) fn session_marks(v: &SessionView) -> Vec<SessionMark> {
     let mut marks = Vec::new();
     if v.status == "cancelled" {
         marks.push(SessionMark::Cancelled);
+    } else if v.extra {
+        marks.push(SessionMark::Extra);
     }
     for mark in v.marks() {
         marks.push(match mark {
@@ -457,7 +460,7 @@ pub fn week_start(weekend_days: &[i16]) -> i16 {
 }
 
 /// openapi `SessionView`. No phone number and no pay field is ever in it (FR-005, FR-007).
-pub fn session_json(v: &SessionView) -> serde_json::Value {
+pub fn session_json(v: &SessionView, tr: Translator) -> serde_json::Value {
     use serde_json::json;
     let hhmm = domain::timetable::format_time;
     let changes: Vec<serde_json::Value> = v
@@ -481,6 +484,7 @@ pub fn session_json(v: &SessionView) -> serde_json::Value {
         "room": v.room_id.map(|id| json!({ "id": id, "name": v.room_name })),
         "teacher": v.teacher_id.map(|id| json!({ "id": id, "name": v.teacher_name })),
         "extra": v.extra,
+        "extra_session": crate::extra_sessions::session_json(v, tr),
         "changes": changes,
         "needs_teacher": v.needs_teacher,
         // The teacher of record is the substitute when it comes from cover (004 T073); 019 shows it as cover.
@@ -637,6 +641,7 @@ mod tests {
             teacher_id: None,
             teacher_name: None,
             extra: false,
+            extra_info: None,
             has_slot: true,
             usual_start: Some(time(8, 0)),
             usual_end: Some(time(9, 0)),

@@ -106,7 +106,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     let first_notice: Option<Uuid> = tx
         .query_opt(
             "SELECT id FROM public.inbox_notices
-             WHERE school_id = $1 AND audience_kind <> 'attendance'
+             WHERE school_id = $1 AND audience_kind NOT IN ('attendance', 'pupils')
              ORDER BY published_at ASC, id ASC LIMIT 1",
             &[&SCHOOL],
         )

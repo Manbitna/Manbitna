@@ -136,10 +136,16 @@ fun GroupDetailScreen(
     searchStudents: (suspend (String) -> List<NamedRef>?)? = null,
     onOpenWeek: (() -> Unit)? = null,
     monthNames: String? = null,
+    /** 039 FR-006: «إضافة حصة إضافية» for this group, prefilled and locked in the form. */
+    onAddExtra: (() -> Unit)? = null,
+    // 040 behaviour notes: tick pupils and write one note for each (FR-004, FR-009); null hides the ticks.
+    behaviour: com.manbitna.app.api.BehaviourNotesApi? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
+    var ticked by rememberSaveable(groupId) { mutableStateOf<List<String>>(emptyList()) } // 040 behaviour notes
+    var composing by remember { mutableStateOf(false) }
     val digits = LocalMbDigits.current
     var onDate by rememberSaveable { mutableStateOf("") }
     var query by rememberScreenDraft("group-student-search") { mutableStateOf("") }
@@ -210,6 +216,12 @@ fun GroupDetailScreen(
                 )
                 onOpenWeek?.let { MbButton(stringResource(R.string.subject_timetable_action), it, variant = MbButtonVariant.Secondary) }
             }
+            onAddExtra?.takeIf { group?.archived == false }?.let {
+                MbButton(
+                    stringResource(R.string.extra_add_action), it,
+                    Modifier.fillMaxWidth().padding(horizontal = space.s4), MbButtonVariant.Secondary, icon = R.drawable.ic_plus,
+                )
+            }
             // Roster by date (names only — FR-010, Constitution III). Picking a day shows its list at once; no picked day is today's.
             MbSectionHeader(text = stringResource(R.string.groups_roster_title))
             Column(Modifier.padding(horizontal = space.s4)) {
@@ -228,13 +240,46 @@ fun GroupDetailScreen(
                 }
             }
             val entries = vm.roster?.entries.orEmpty()
+            // 040 behaviour notes: «ملاحظة سلوك للمحدَّدين (N)» once a pupil is ticked.
+            if (behaviour != null && ticked.isNotEmpty()) {
+                MbButton(
+                    text = digits.format(stringResource(R.string.behaviour_note_selected, ticked.size)),
+                    onClick = { composing = true },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4),
+                    variant = MbButtonVariant.Tinted,
+                    icon = R.drawable.ic_pencil,
+                )
+            }
             if (entries.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
                 entries.forEachIndexed { i, entry ->
                     MbListRow(
                         primary = entry.name, chevron = onOpenStudent != null, showDivider = i < entries.lastIndex,
                         onClick = onOpenStudent?.let { open -> { open(entry.studentId) } },
+                        leading = behaviour?.let { // 040 behaviour notes
+                            {
+                                com.manbitna.app.behaviour.PupilTick(entry.studentId in ticked, entry.name) {
+                                    ticked = if (entry.studentId in ticked) ticked - entry.studentId else ticked + entry.studentId
+                                }
+                            }
+                        },
                     )
                 }
+            }
+            if (behaviour != null && composing) {
+                val sentText = stringResource(R.string.behaviour_compose_sent)
+                val context = androidx.compose.ui.platform.LocalContext.current
+                com.manbitna.app.behaviour.BehaviourComposeSheet(
+                    api = behaviour,
+                    pupils = entries.filter { it.studentId in ticked }.map { com.manbitna.app.behaviour.ComposePupil(it.studentId, it.name) },
+                    onDismiss = { composing = false },
+                    send = { com.manbitna.app.behaviour.onlineSend(behaviour, it) },
+                    onDone = {
+                        composing = false
+                        ticked = emptyList()
+                        android.widget.Toast.makeText(context, sentText, android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                    groupId = groupId,
+                )
             }
 
             if (!teacherMode) {

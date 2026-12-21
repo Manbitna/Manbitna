@@ -16,6 +16,8 @@ data class AttendanceSessionRef(
     val endTime: String,
     val room: RoomRef? = null,
     val status: String = "scheduled",
+    /** 039: set on an extra session (the server adds it to the register's session ref); absent means no mark. */
+    val extraSession: ExtraSessionInfo? = null,
 )
 
 data class MarkLabelsDto(
@@ -148,6 +150,8 @@ data class CoverDecisionRequestDto(
     val changeReason: String? = null,
     val inviteEmail: String? = null,
     val allowAnnouncements: Boolean = false,
+    /** 038: the cancel's group request (`presence: {ask_guardians, waiting_place}`); null sends no member. */
+    val presence: Pair<Boolean, String?>? = null,
 )
 
 data class RosterEntryDto(

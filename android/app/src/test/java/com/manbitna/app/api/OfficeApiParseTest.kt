@@ -72,4 +72,30 @@ class OfficeApiParseTest {
         assertEquals("a", results.groups[0].items.single().target.id)
         assertTrue(results.groups[1].items.isEmpty())
     }
+
+    @Test fun theAttentionBlockKeepsTheServersOrderAndReadsEveryField() {
+        val card = { id: String, urgent: Boolean, action: String ->
+            """{"id":"$id","kind":"presence_request","word":"حضور","title":"t-$id","status":"s","urgent":$urgent,"escalated":false,
+               "since":"2026-12-15T10:00:00Z","action":$action}"""
+        }
+        val home = parseHomeSummary(
+            JSONObject(
+                """{"role":"director","date":"2026-12-15","weekday":2,"now":"09:00","refreshSeconds":300,"quickActions":[],
+                   "attention":{"cards":[
+                     ${card("a", true, """{"label":"افتح","route":"presence","id":null,"presentation":"sheet"}""")},
+                     ${card("b", false, """{"label":"راجع","route":"note","id":"n1","presentation":"page"}""")}]}}""",
+            ),
+        )
+        assertEquals(listOf("a", "b"), home.attention.map { it.id })
+        assertTrue(home.attention[0].urgent)
+        assertNull(home.attention[0].action.id)
+        assertTrue(home.attention[0].action.sheet)
+        assertEquals("n1", home.attention[1].action.id)
+        assertEquals("راجع", home.attention[1].action.label)
+    }
+
+    @Test fun anAttentionBlockThatIsNullOrAbsentIsNoCards() {
+        assertTrue(parseHomeSummary(JSONObject("""{"role":"teacher","date":"2026-12-15","quickActions":[],"attention":null}""")).attention.isEmpty())
+        assertTrue(parseHomeSummary(JSONObject("""{"role":"teacher","date":"2026-12-15","quickActions":[]}""")).attention.isEmpty())
+    }
 }

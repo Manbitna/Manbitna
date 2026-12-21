@@ -17,7 +17,10 @@ internal fun LinkTarget.schoolRoute(): SchoolRoute? = when (destination?.value) 
     "handover" -> SchoolRoute(SchoolPage.Inbox, relatedId = "handover")
     "suggestions" -> SchoolRoute(SchoolPage.Suggestions)
     "progress" -> destinationId?.let { SchoolRoute(SchoolPage.StudentProgress, it) }
-    null -> noticeId?.let { SchoolRoute(SchoolPage.Inbox, it) }
+    null -> noticeId?.let { id ->
+        childItem?.let { com.manbitna.app.presence.childItemRoute(it.itemType, id) }
+            ?: SchoolRoute(SchoolPage.Inbox, id)
+    }
     else -> null
 }
 
@@ -28,13 +31,20 @@ internal fun InboxLinkGate(
     onOpen: (membershipId: String, route: SchoolRoute) -> Unit,
     onSignOut: () -> Unit,
     onDismiss: () -> Unit,
+    /** A staff alert (037 T054): its route key and id, which the app resolves through its registry. */
+    onOpenStaffAlert: (membershipId: String, route: String, id: String?) -> Unit = { _, _, _ -> },
 ) {
     val actions = rememberInboxActions()
     InboxPage(R.string.inbox_title, Modifier.safeDrawingPadding()) {
         InboxText(stringResource(R.string.inbox_link_account))
         InboxLoad(actions, { api.resolveLink(locator) }) { target, _ ->
+            val alert = target.staffAlert
             val route = target.schoolRoute()
-            if (route == null) {
+            if (alert != null) {
+                val open = { onOpenStaffAlert(target.membershipId, alert.route, alert.id) }
+                LaunchedEffect(target) { open() }
+                InboxButton(R.string.inbox_alert_open) { open() }
+            } else if (route == null) {
                 InboxText(stringResource(R.string.inbox_no_longer_available))
             } else {
                 LaunchedEffect(target) { onOpen(target.membershipId, route) }

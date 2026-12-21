@@ -1,0 +1,35 @@
+{% extends "layouts/app.html" %}
+{# 039 session types (T062; FR-005a): rename, add, hide and show. A school keeps 1 to 12 active types
+   (`extra_types_limit`); hiding a type changes no session that uses it. Director and administrators. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+<div class="of-page" data-page="extra-session-types">
+{{ nav::page_header(title, no_actions, back_href, tr.t("extra-form-back-list"), tr.t("extra-types-lead")) }}
+{% if !problem.is_empty() %}<div data-testid="extra-problem">{{ fb::banner("error", problem) }}</div>{% endif %}
+<section class="of-panel" aria-labelledby="xs-types-h" data-testid="extra-types">
+  <h2 class="visually-hidden" id="xs-types-h">{{ title }}</h2>
+  <ul class="rows">
+    {% for t in rows %}
+    <li class="row xs-type" data-testid="extra-type"{% if !t.active %} data-hidden="true"{% endif %}>
+      <form method="post" action="{{ t.rename_action }}" class="xs-type-rename" novalidate>
+        {% call inputs::field("label", tr.t("extra-types-label"), "text", t.label, "", t.error, true, false, false, "", "", "", false, "t" ~ loop.index ~ "-") %}{% endcall %}
+        <button class="btn" type="submit" data-variant="secondary">{{ tr.t("extra-types-rename") }}</button>
+      </form>
+      {% if !t.active %}{{ content::status("neutral", tr.t("extra-types-hidden")) }}{% endif %}
+      <form method="post" action="{{ t.toggle_action }}"><button class="btn" type="submit" data-variant="quiet" data-testid="extra-type-toggle">{{ t.toggle_label }}</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+<section class="of-panel of-pad stack" aria-labelledby="xs-type-add-h">
+  <h2 class="t-heading" id="xs-type-add-h">{{ tr.t("extra-types-add") }}</h2>
+  <form method="post" action="{{ add_action }}" class="stack form-body" novalidate>
+    {% call inputs::field("label", tr.t("extra-types-label"), "text", add_value, "", add_error, true, false, false, "", "", "", false, "new-") %}{% endcall %}
+    <div><button class="btn" type="submit" data-variant="primary" data-testid="extra-type-add">{{ tr.t("extra-types-add") }}</button></div>
+  </form>
+</section>
+</div>
+{% endblock %}

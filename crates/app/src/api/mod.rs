@@ -31,6 +31,8 @@ pub mod check_in;
 pub mod changes;
 pub mod context;
 pub mod conversations;
+// 039 exceptional session
+pub mod extra_sessions;
 pub mod cover;
 pub mod family;
 pub mod groups;
@@ -44,6 +46,10 @@ pub mod staff;
 pub mod students;
 pub mod timetable;
 pub mod tuition;
+// 038 guardian presence request
+pub mod presence;
+// 040 behaviour notes
+pub mod behaviour;
 
 /// The API routes of every feature.
 pub fn routes() -> Router<Config> {
@@ -71,6 +77,12 @@ pub fn routes() -> Router<Config> {
         .merge(cover::routes())
         .merge(attendance::routes())
         .merge(tuition::routes())
+        // 039 exceptional session
+        .merge(extra_sessions::routes())
+        // 038 guardian presence request
+        .merge(presence::routes())
+        // 040 behaviour notes
+        .merge(behaviour::routes())
 }
 
 /// A JSON answer.

@@ -57,6 +57,8 @@ pub struct WeekPage {
     pub switch_label: String,
     /// Shown instead of the week when there is no week to show (a guardian with no current child).
     pub notice: String,
+    /// 039: the success banner above the week after an extra session was added, changed or cancelled.
+    pub banner: String,
 }
 
 /// The pieces of a week page that do not depend on whose week it is.
@@ -110,8 +112,19 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Teacher, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
     // 019 US3: a group the teacher teaches today opens its week; teacher (their own) and room stay plain.
     let links = crate::web::subject_week::LinkSet::load(&req, today).await.map_err(|e| auth.internal(e))?;
+    // 039 T056: an extra session she added opens its own page (history, edit, cancel) until it starts.
+    let own_extra: std::collections::HashSet<uuid::Uuid> = if views.iter().any(|v| v.extra) {
+        let q = db::extra_sessions::list::Query { from: Some(w.from), to: Some(w.to), ..Default::default() };
+        db::extra_sessions::list::list_for(&req, &q).await.map_err(|e| auth.internal(e))?.into_iter().filter(|r| r.open).map(|r| r.session_id).collect()
+    } else {
+        Default::default()
+    };
     let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| schedule::CellLinks {
-        primary: school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", v.id)),
+        primary: if own_extra.contains(&v.id) {
+            school_path(&actor.school.slug, format_args!("/teacher/extra-sessions/{}/edit", v.id))
+        } else {
+            school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", v.id))
+        },
         subjects: Some(schedule::SubjectLinks { group: links.group(v.group_id, w.from), teacher: schedule::Name::Hidden, room: schedule::Name::Plain }),
         overlap: false,
     });
@@ -122,11 +135,15 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
         title: tr.t("schedule-teacher-title"),
         subtitle: String::new(),
         // 013 FR-013: the teacher's reports of absence are one tap from the week, with a word.
-        no_actions: vec![HeaderAction {
-            icon: "calendar".into(),
-            label: tr.t("absence-my-title"),
-            href: school_path(&actor.school.slug, "/teacher/absences"),
-        }],
+        no_actions: vec![
+            HeaderAction {
+                icon: "calendar".into(),
+                label: tr.t("absence-my-title"),
+                href: school_path(&actor.school.slug, "/teacher/absences"),
+            },
+            // 039 FR-006: «إضافة حصة إضافية» from «جدولي».
+            HeaderAction { icon: "plus".into(), label: tr.t("extra-add-action"), href: school_path(&actor.school.slug, "/teacher/extra-sessions/new") },
+        ],
         back_href: String::new(),
         week_label: w.label,
         prev_href: w.prev,
@@ -136,6 +153,7 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
         switch: Vec::new(),
         switch_label: String::new(),
         notice: String::new(),
+        banner: crate::web::teacher::extra_sessions::notice_text(tr, query.get("notice")),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

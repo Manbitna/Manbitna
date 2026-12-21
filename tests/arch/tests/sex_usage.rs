@@ -12,7 +12,7 @@ use arch_tests::{repo_root, scan_except};
 /// Where `sex` may appear: the definition of the column, the rules and the queries of the student
 /// form, the pages and endpoints of the student form, the fixtures and the tests. 003's group
 /// filter adds its own file here.
-const ALLOWED: [&str; 23] = [
+const ALLOWED: [&str; 27] = [
     "migrations/",
     "crates/domain/src/students.rs",
     "crates/db/src/students.rs",
@@ -52,6 +52,12 @@ const ALLOWED: [&str; 23] = [
     // and relationship by the student's sex (002 US4 and US5, FR-002): no filter, sort or column.
     "crates/app/src/lifecycle.rs",
     "crates/app/src/links.rs",
+    // 040 behaviour notes: the preset motives are worded by the pupil's sex (040 FR-007), on screen and
+    // in the family's copy; never shown, filtered or sorted by.
+    "crates/db/src/behaviour/",
+    "crates/app/src/behaviour/",
+    "crates/app/src/api/behaviour.rs",
+    "crates/app/src/web/behaviour.rs",
 ];
 
 /// A line that names the `sex` column or a type or field called `Sex`/`sex`: the word on its own,

@@ -21,6 +21,7 @@
   const staffScope = form.querySelector('#inbox-staff-scope');
   const groupFields = form.querySelector('[data-inbox-groups]');
   const staffFields = form.querySelector('[data-inbox-staff]');
+  const pupilFields = form.querySelector('[data-inbox-pupils]');
   const scopeField = form.querySelector('[data-inbox-staff-scope]');
   const modes = Array.from(mode.options);
   for (const option of modes.filter(option => option.value !== 'selected_staff')) {
@@ -37,6 +38,7 @@
     scopeField.hidden = !isStaff;
     groupFields.hidden = mode.value !== 'groups';
     if (staffFields) staffFields.hidden = mode.value !== 'selected_staff';
+    if (pupilFields) pupilFields.hidden = mode.value !== 'pupils';
   }
   audience.addEventListener('input', () => {
     mode.value = audience.value === 'all_staff' ? staffScope.value : audience.value;

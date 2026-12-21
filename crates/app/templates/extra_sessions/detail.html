@@ -1,0 +1,10 @@
+{% extends "layouts/app.html" %}
+{# 039 one extra session as a page: what the list's sheet shows, for a browser without JavaScript (T036). #}
+{% import "components/navigation.html" as nav %}
+{% import "extra_sessions/_detail.html" as dt %}
+{% block page %}
+<div class="of-page">
+{{ nav::page_header(title, no_actions, back_href, tr.t("extra-form-back-list")) }}
+<section class="of-panel of-pad">{% call dt::detail(d) %}{% endcall %}</section>
+</div>
+{% endblock %}

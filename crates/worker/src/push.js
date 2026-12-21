@@ -161,7 +161,17 @@ export async function sendInboxApns(teamId, keyId, pem, topic, host, token, ttl,
   let body;
   try {
     const alert = JSON.parse(payload);
-    body = JSON.stringify({ aps: { alert: { title: alert.title, body: alert.prompt }, sound: "default" }, path: alert.path });
+    const aps = { alert: { title: alert.title, body: alert.prompt }, sound: "default" };
+    // 037 FR-016: only urgent presence requests break through as time-sensitive; never critical.
+    if (alert.category === "urgent_presence_requests") aps["interruption-level"] = "time-sensitive";
+    // 038 FR-031: the notification category whose quick replies need the phone unlocked.
+    if (alert.apnsCategory === "PRESENCE_URGENT") aps.category = "PRESENCE_URGENT";
+    body = JSON.stringify({
+      aps,
+      path: alert.path,
+      ...(typeof alert.category === "string" ? { category: alert.category } : {}),
+      ...(typeof alert.event === "string" ? { event: alert.event } : {}),
+    });
   } catch {
     return "refused";
   }

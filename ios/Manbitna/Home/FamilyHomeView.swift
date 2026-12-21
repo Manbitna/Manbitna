@@ -14,6 +14,10 @@ struct FamilyHomeView: View {
     var identity: OfficeIdentity?
 
     @State private var model: FamilyHomeModel
+    /// A guardian's open child-specific items, every linked child's (005 FR-033); unused for a student.
+    @State private var childItems: ChildItemsModel
+    /// 038: the state of each open presence request on Home.
+    @State private var presence: PresenceItemStates
     @State private var dialUnavailable = false
     @State private var showAttendanceCard = false
     @Environment(\.mbTheme) private var theme
@@ -27,6 +31,12 @@ struct FamilyHomeView: View {
         self.identity = identity
         self.open = open
         let context = app.context
+        _childItems = State(initialValue: ChildItemsModel(
+            reader: LiveChildItemReader(api: app.api, membershipId: context?.membershipId ?? ""), studentId: nil, openOnly: true
+        ))
+        _presence = State(initialValue: PresenceItemStates(
+            service: LivePresenceService(api: app.api, membershipId: context?.membershipId ?? "")
+        ))
         _model = State(initialValue: FamilyHomeModel(
             reader: FamilyService(api: app.api, membershipId: context?.membershipId ?? ""),
             notices: LiveFamilyNoticeReader(api: app.api, membershipId: context?.membershipId ?? ""),
@@ -79,6 +89,16 @@ struct FamilyHomeView: View {
                     )
                     .padding(.horizontal, Tokens.Space.s4)
                 }
+                if model.isGuardian {
+                    PresenceHomeCards(
+                        items: childItems.items.filter(\.isPresence), states: presence,
+                        childName: { id in model.children.first { $0.id == id }?.trimmedName }, open: open
+                    )
+                    ChildItemCards(
+                        items: childItems.items.filter { !$0.isPresence },
+                        childName: { id in model.children.first { $0.id == id }?.trimmedName }, open: open
+                    )
+                }
                 if model.subject != nil {
                     todayCard
                     actions
@@ -99,9 +119,11 @@ struct FamilyHomeView: View {
         .refreshable {
             await home.load()
             await model.reload()
+            await loadChildItems()
         }
         .task { await home.load() }
         .task { await model.reload() }
+        .task { await loadChildItems() }
         .sheet(isPresented: $showAttendanceCard) {
             if let context = app.context, context.role == "student" {
                 StudentAttendanceCardView(api: app.api, membershipId: context.membershipId)
@@ -111,6 +133,13 @@ struct FamilyHomeView: View {
         }
         .onChange(of: app.context?.membershipId) { _, _ in showAttendanceCard = false }
 
+    }
+
+    private func loadChildItems() async {
+        if model.isGuardian {
+            await childItems.load()
+            await presence.load(childItems.items)
+        }
     }
 
     // MARK: Band

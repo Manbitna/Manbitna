@@ -3,6 +3,8 @@ package com.manbitna.app.attendance.sync
 import android.content.Context
 import com.manbitna.app.BuildConfig
 import com.manbitna.app.api.AttendanceApi
+import com.manbitna.app.api.BehaviourNotesApi
+import com.manbitna.app.api.HttpBehaviourNotesApi
 import com.manbitna.app.api.HttpAttendanceApi
 import com.manbitna.app.api.MyRegisterItemDto
 import com.manbitna.app.api.ProblemException
@@ -87,10 +89,12 @@ object OfflineRegisters {
         scope: OfflineScope?,
         deliveryScope: CoroutineScope? = null,
         onSignInExpired: () -> Unit = {},
+        // 040 behaviour notes: the client that sends the register's queued notes.
+        behaviour: BehaviourNotesApi? = null,
     ): RegisterViewModel =
         RegisterViewModel(
             api = api,
-            syncEngine = scope?.let { SyncEngine(store(context), api, it) },
+            syncEngine = scope?.let { SyncEngine(store(context), api, it, notesApi = behaviour) },
             scheduler = scope?.let { scheduler(context) } ?: SyncScheduler.None,
             onSignInExpired = onSignInExpired,
             deliveryScope = deliveryScope,
@@ -100,12 +104,16 @@ object OfflineRegisters {
     internal fun attendanceApi(membershipId: String, token: String): AttendanceApi =
         HttpAttendanceApi(schoolApiRoot(BuildConfig.API_BASE_URL), membershipId, token)
 
+    // 040 behaviour notes: the 040 client of [membershipId] with [token], as the background job builds it.
+    internal fun behaviourApi(membershipId: String, token: String): BehaviourNotesApi =
+        HttpBehaviourNotesApi(BuildConfig.API_BASE_URL, membershipId, token)
+
     /** Background send of one register (the WorkManager job). */
     internal suspend fun sendFromBackground(context: Context, target: SyncTarget): SyncDecision {
         val app = context.applicationContext
         val store = store(app)
         return sendQueuedAsOwner(syncEnvironment(AndroidSessionStore(app)), target) { scope, token ->
-            SyncEngine(store, attendanceApi(scope.membershipId, token), scope)
+            SyncEngine(store, attendanceApi(scope.membershipId, token), scope, notesApi = behaviourApi(scope.membershipId, token)) // 040 behaviour notes
         }
     }
 }
@@ -132,7 +140,10 @@ internal class RoomOfflineWork(private val context: Context) : OfflineWork {
     override suspend fun trySend(accountKey: String, membershipIds: Set<String>, token: String) {
         for ((membershipId, sessionId) in housekeeping.queued(accountKey, membershipIds)) {
             val scope = scopeOf(accountKey, membershipId, sessionId) ?: continue
-            SyncEngine(store, OfflineRegisters.attendanceApi(membershipId, token), scope).flush(sessionId)
+            SyncEngine(
+                store, OfflineRegisters.attendanceApi(membershipId, token), scope,
+                notesApi = OfflineRegisters.behaviourApi(membershipId, token), // 040 behaviour notes
+            ).flush(sessionId)
         }
     }
 
@@ -166,6 +177,7 @@ internal class RoomOfflineWork(private val context: Context) : OfflineWork {
         fun matches(a: String, m: String, s: String) = a == accountKey && m == membershipId && s == sessionId
         val schoolId = store.allBatches().firstOrNull { matches(it.accountKey, it.membershipId, it.sessionId) }?.schoolId
             ?: store.allMarks().firstOrNull { matches(it.accountKey, it.membershipId, it.sessionId) }?.schoolId
+            ?: store.allNotes().firstOrNull { matches(it.accountKey, it.membershipId, it.sessionId) }?.schoolId // 040 behaviour notes
             ?: return null
         return OfflineScope(accountKey, schoolId, membershipId, role = "")
     }

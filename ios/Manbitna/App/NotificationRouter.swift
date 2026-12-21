@@ -56,12 +56,48 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping @Sendable () -> Void
     ) {
-        let route = response.actionIdentifier == UNNotificationDefaultActionIdentifier
-            ? router.route(notification: response.notification.request.content.userInfo)
-            : .external
+        let userInfo = response.notification.request.content.userInfo
+        let route: LinkRoute
+        switch response.actionIdentifier {
+        case UNNotificationDefaultActionIdentifier:
+            route = router.route(notification: userInfo)
+        case PresenceNotifications.comingAction, PresenceNotifications.callMeAction:
+            // 038 FR-031: a quick reply; the system asked for the unlock first (authentication required).
+            if case .inboxOpen(let locator, _) = router.route(notification: userInfo) {
+                route = .presenceReply(locator: locator, action: response.actionIdentifier)
+            } else {
+                route = .external
+            }
+        default:
+            route = .external
+        }
         Task { @MainActor in
             self.receive(route)
             completionHandler()
         }
+    }
+}
+
+/// 038 FR-031: the notification category of an urgent presence request (APNs `aps.category`), with its two
+/// quick replies. Both need the phone unlocked; neither asks for an arrival time.
+enum PresenceNotifications {
+    static let category = "PRESENCE_URGENT"
+    static let comingAction = "presence.coming"
+    static let callMeAction = "presence.call_me"
+
+    static func category(_ l10n: L10n) -> UNNotificationCategory {
+        UNNotificationCategory(
+            identifier: category,
+            actions: [
+                UNNotificationAction(identifier: comingAction, title: l10n.t("presence-app-quick-coming"), options: [.authenticationRequired]),
+                UNNotificationAction(identifier: callMeAction, title: l10n.t("presence-app-quick-call-me"), options: [.authenticationRequired]),
+            ],
+            intentIdentifiers: []
+        )
+    }
+
+    /// Registers the category in the app's language (called again when the language changes).
+    static func register(_ l10n: L10n, center: UNUserNotificationCenter = .current()) {
+        center.setNotificationCategories([category(l10n)])
     }
 }

@@ -21,6 +21,8 @@ import com.manbitna.api.students.ChildProfile
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
 import com.manbitna.app.home.studentRequest
+import com.manbitna.app.inbox.ChildItemsSection
+import com.manbitna.app.inbox.ChildItemsSource
 import com.manbitna.app.students.StudentLabels
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -54,6 +56,9 @@ fun ChildProfileScreen(
     modifier: Modifier = Modifier,
     /** 029: opens this pupil's progress; the id is the loaded profile's, so the pupil's own profile has it too. */
     onOpenProgress: ((String) -> Unit)? = null,
+    /** 005 FR-033: the school's child-specific items for this child (guardian only), and the way to open one. */
+    childItems: ChildItemsSource? = null,
+    onOpenChildItem: (String) -> Unit = {},
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -121,6 +126,8 @@ fun ChildProfileScreen(
                         variant = MbButtonVariant.Tinted, icon = R.drawable.ic_book_open, size = MbButtonSize.Wide,
                     )
                 }
+
+                if (childItems != null && studentId != null) ChildItemsSection(childItems, studentId, onOpenChildItem)
 
                 if (current.groups.isNotEmpty()) {
                     MbSectionHeader(text = stringResource(R.string.students_tab_groups))

@@ -64,6 +64,8 @@ struct TodayPage {
     panel_title: String,
     counts: String,
     rows: Vec<Row>,
+    /// 038 FR-022, FR-023: running urgent requests (request handlers only).
+    presence: Option<crate::web::presence::TodayPresence>,
 }
 
 /// The one query of the office's day: every session of the date.
@@ -114,6 +116,21 @@ async fn today_page(auth: Auth, State(config): State<Config>, Extension(db): Ext
         .map(|v| schedule::office_row(v, tr, &fmt, &root, &here, registers.of(v), now_local))
         .collect();
     rows.sort_by(|a, b| a.time.cmp(&b.time).then_with(|| a.group.cmp(&b.group)));
+    let presence = crate::web::presence::today(&req, tr, date).await.map_err(internal)?;
+    if let Some(p) = &presence {
+        // The cancelled row keeps one line; its group request's replies follow the reason.
+        for r in rows.iter_mut() {
+            if let Some((label, _)) = uuid::Uuid::parse_str(&r.id).ok().and_then(|id| p.by_session.get(&id)) {
+                r.notes.push(label.clone());
+            }
+        }
+    }
+    let mut ops_tabs = super::daily_ops_tabs(actor, tr, "today");
+    if presence.as_ref().is_some_and(|p| !p.strip.is_empty()) {
+        for t in ops_tabs.iter_mut().filter(|t| t.selected) {
+            t.badge = fmt.digits(&presence.as_ref().map_or(0, |p| p.strip.len()).to_string());
+        }
+    }
     let count = |n: i64| fmt.digits(&n.to_string());
     let uncovered = (!data.needs_teacher.is_empty()).then(|| {
         let n = count(data.needs_teacher.len() as i64);
@@ -131,7 +148,7 @@ async fn today_page(auth: Auth, State(config): State<Config>, Extension(db): Ext
             .collect(),
         recent_href: if super::scan::entrance_action(actor, tr).is_some() { format!("{}/recent", super::scan::entrance_href(actor)) } else { String::new() },
         back_href: String::new(),
-        ops_tabs: super::daily_ops_tabs(actor, tr, "today"),
+        ops_tabs,
         date_label: fmt.date(date),
         banner: data.closure.as_ref().map(|(kind, label)| schedule::holiday_banner(tr, kind, label)),
         summary: overdue_summary(tr, &fmt, overdue, &root, local),
@@ -139,6 +156,7 @@ async fn today_page(auth: Auth, State(config): State<Config>, Extension(db): Ext
         panel_title: tr.t_args("today-panel-title", &Args::new().str("count", count(data.scheduled + data.changed))),
         counts: tr.t_args("today-counts", &Args::new().str("scheduled", count(data.scheduled)).str("changed", count(data.changed)).str("cancelled", count(data.cancelled))),
         rows,
+        presence,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

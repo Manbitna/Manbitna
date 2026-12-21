@@ -174,3 +174,55 @@ async fn director_pat_lifecycle_isolation_and_revocation() {
     assert_eq!(nour_res.session_id, nour_id);
     assert_eq!(nour_res.school_id, ids::NOUR);
 }
+
+// 040 behaviour notes
+/// 040 FR-038 under 026 FR-004 and FR-005: a director's MCP token writes and reads behaviour notes
+/// in its own school only; an administrator is refused every note action and reads none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn behaviour_notes_over_a_director_pat_and_the_administrator_refused() {
+    use db::behaviour::{self as bn, Audience, Kind, Refusal, read, send};
+
+    let Some(db) = TestDb::start().await else { return };
+    let mut app = db.app().await;
+    let sidr_session = db.session_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let pat = new_token_hash();
+    create_token(&app, &sidr_session, ids::MEMBERSHIP_SIDR_DIRECTOR, &pat, "Notes", Utc::now() + Duration::days(30), new_id())
+        .await
+        .unwrap()
+        .expect("director creates PAT");
+    let pupil: uuid::Uuid = db
+        .owner
+        .query_one("SELECT id FROM students WHERE school_id = $1 AND status = 'enrolled' ORDER BY id LIMIT 1", &[&ids::SIDR])
+        .await
+        .unwrap()
+        .get(0);
+    let notes = send::NewNotes {
+        pupils: vec![send::NewPupil { client_note_id: new_id(), student_id: pupil }],
+        kind: Kind::Concern,
+        motives: vec!["concern.talking".into()],
+        body: Some("نص للإدارة فقط".into()),
+        audience: Audience::Direction,
+        group_id: None,
+        session_ref: None,
+    };
+    let keys = send::Keys { draft: new_id(), publish: new_id(), batch: new_id() };
+
+    let req = begin_request(&mut app, &pat, ids::MEMBERSHIP_SIDR_DIRECTOR, new_id()).await.unwrap().expect("PAT opens its membership");
+    let sent = send::send(&req, &notes, keys, "ملاحظة").await.expect("the director writes over MCP");
+    let note = sent.notes[0].id;
+    let feed = read::list(&req, &read::Filter::default()).await.unwrap();
+    assert!(feed.rows.iter().any(|r| r.id == note));
+    req.commit().await.unwrap();
+
+    // The administrator: no feed, no note, no write.
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_YUSUF).await;
+    assert!(matches!(read::list(&req, &read::Filter::default()).await, Err(Refusal::Forbidden)));
+    assert!(matches!(send::check(&req, &notes).await, Err(Refusal::Forbidden)));
+    assert!(matches!(bn::note(&req, note).await, Err(Refusal::Missing)));
+    drop(req);
+
+    // Another school's director reads nothing of it.
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert!(matches!(bn::note(&req, note).await, Err(Refusal::Missing)));
+    assert!(read::list(&req, &read::Filter::default()).await.unwrap().rows.is_empty());
+}

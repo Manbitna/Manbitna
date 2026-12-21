@@ -22,6 +22,9 @@ private val SECTIONS: List<DrawerSection> = listOf(
             e(SchoolPage.OwnStaff, R.string.android_own_staff_record, R.drawable.ic_user),
             e(SchoolPage.Inventory, R.string.inventory_title, R.drawable.ic_layout_grid),
             e(SchoolPage.Suggestions, R.string.suggestions_title, R.drawable.ic_inbox),
+            // 040 behaviour notes
+            e(SchoolPage.BehaviourNotes, R.string.behaviour_feed_title, R.drawable.ic_pencil),
+            e(SchoolPage.MyBehaviourNotes, R.string.behaviour_mine_title, R.drawable.ic_pencil),
         ),
     ),
     DrawerSection(
@@ -31,6 +34,7 @@ private val SECTIONS: List<DrawerSection> = listOf(
             e(SchoolPage.Timetables, R.string.timetable_title, R.drawable.ic_calendar_days),
             e(SchoolPage.Calendar, R.string.calendar_title, R.drawable.ic_calendar),
             e(SchoolPage.Changes, R.string.changes_title, R.drawable.ic_refresh_cw),
+            e(SchoolPage.ExtraSessions, R.string.extra_list_title, R.drawable.ic_plus),
             e(SchoolPage.CoverDesk, R.string.cover_desk_title, R.drawable.ic_users),
             e(SchoolPage.OfficeAbsences, R.string.absence_office_title, R.drawable.ic_clock),
             e(SchoolPage.MyAbsences, R.string.absence_my_title, R.drawable.ic_clock),
@@ -68,7 +72,14 @@ private val SECTIONS: List<DrawerSection> = listOf(
 
 /** The sections the person may use: refused pages and then empty sections are dropped (FR-005). */
 internal fun schoolSections(access: SchoolAccess): List<DrawerSection> =
-    SECTIONS.map { s -> s.copy(entries = s.entries.filter { access.allows(it.page) && (it.page != SchoolPage.Suggestions || suggestionsOffered(access)) }) }.filter { it.entries.isNotEmpty() }
+    SECTIONS.map { s ->
+        s.copy(
+            entries = s.entries.filter {
+                access.allows(it.page) && (it.page != SchoolPage.Suggestions || suggestionsOffered(access)) &&
+                    (it.page != SchoolPage.BehaviourNotes || access.role == "director") // 040 behaviour notes: the feed is the direction's
+            },
+        )
+    }.filter { it.entries.isNotEmpty() }
 
 /** The wide-screen side sheet: the same model, with Home and Messages first (022 FR-014). */
 internal fun sheetSections(access: SchoolAccess): List<DrawerSection> =

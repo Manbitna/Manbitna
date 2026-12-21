@@ -30,13 +30,14 @@ fun rememberRegisterViewModel(
     api: AttendanceApi,
     scope: OfflineScope?,
     onSignInExpired: () -> Unit = {},
+    behaviour: com.manbitna.app.api.BehaviourNotesApi? = null, // 040 behaviour notes
 ): RegisterViewModel {
     val app = LocalContext.current.applicationContext
     val expired by rememberUpdatedState(onSignInExpired)
     // Draft deliveries run here while the signed-in school is on screen; the scheduler covers the rest.
     val coroutines = rememberCoroutineScope()
     val vm = remember(api, scope) {
-        OfflineRegisters.registerViewModel(app, api, scope, deliveryScope = coroutines) { expired() }
+        OfflineRegisters.registerViewModel(app, api, scope, deliveryScope = coroutines, onSignInExpired = { expired() }, behaviour = behaviour)
     }
     LifecycleResumeEffect(vm) {
         coroutines.launch { vm.onResume() }

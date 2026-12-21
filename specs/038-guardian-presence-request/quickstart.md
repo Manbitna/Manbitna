@@ -1,0 +1,60 @@
+# Quickstart: validate 038
+
+Prerequisites: the foundation (005 child-specific items, 037 categories, 027/033 «يحتاج انتباهك») is
+merged; local devserver and demo school as in the repository README; fictional data only. Real push
+needs a signed Android device and an Apple-signed iPhone (gate G3).
+
+## Automated checks
+
+```bash
+cargo test -p domain presence
+```
+```bash
+cargo test -p access-tests --test access -- presence::
+```
+```bash
+cargo test -p app --test demo_mailbox
+```
+```bash
+cargo test -p app --test log_privacy
+```
+```bash
+cargo test -p app --test mcp
+```
+```bash
+cargo run -p tokens -- parity
+```
+
+Expected: all pass. The access module covers teacher cannot send, teacher and finance officer see no
+request or reason, unrelated guardian 404, ended link, other school, calling needs
+`contact_visibility`, non-office follow-up owner gets nothing, MCP omits urgent reasons (SC-005,
+SC-006). Android and iOS suites run per their READMEs.
+
+## Demo walkthrough (story of spec.md, Sunday 20 December 2026, 10:05)
+
+1. As نبيلة حداد (director), open «حصص اليوم», cancel «الأولى أ». The confirmation shows the option
+   ticked, 18 pupils, the guardians without the app, and two pupils excluded for another session.
+   Confirm with the waiting place empty. Expect: the guardian text says «مكتب الإدارة»; the row shows
+   «ملغاة» and «ردود الأولياء 0/18»; the strip and rail badge appear.
+2. As لينا عمراني (guardian, phone): the push reads «طلب عاجل: نرجو حضوركم إلى المدرسة» with no name;
+   tapping opens the detail, not «الرسائل». Answer «أنا قادمة · 30 د». Expect: Home card pinned with
+   the answer; زكرياء sees «لينا: قادمة · خلال 30 د».
+3. As the director, open آدم خليفي, send an urgent request with «حالة صحية طارئة». As زينب خليفي, open
+   without answering. Wait the 10-minute delay on the devserver (the delayed queue message fires). Expect: سمير بوشامة gets the escalation
+   push and the escalated card first in «يحتاج انتباهك»; the card shows no reason.
+4. As سمير بوشامة, call the mother from the card, record «تم الرد», then «سُلِّم» to زينب خليفي.
+   Expect: history lists every step with actor and time; the guardian card leaves; the request moves
+   to «السابقة» on the child's page.
+5. Print the group collection list. Expect: no reason on the page; `printed` in the history.
+6. As a teacher, open آدم's record and «حصص اليوم». Expect: no banner, strip, badge or reason.
+7. Send a non-urgent meeting to لينا with three slots and reply-by Monday; pick Tuesday on the phone.
+   Expect: optional-category push «لديك تنبيه جديد من المدرسة.»; the chosen slot on tracking.
+8. Open the demo mailbox. Expect: every push above is there, none sent externally.
+9. Repeat 1–3 in the second fixture school with an escalation delay of 5 minutes (SC-008).
+
+## Manual gates
+
+- G1: Arabic-speaking school user reviews every new string.
+- G2: retention period and the medical-label limit confirmed before real data.
+- G3: real-device check of channel, time-sensitive delivery and unlock-required quick replies.
+- G4: staging measurement of the group confirm (40 pupils), the escalation consumer and queue operations.

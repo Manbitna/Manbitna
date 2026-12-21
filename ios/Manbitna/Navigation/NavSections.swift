@@ -12,9 +12,12 @@ enum SchoolSections {
     }
 
     private static let all: [Section] = [
-        Section(titleKey: "nav-section-community", pages: [.Students, .Guardians, .Groups, .Staff, .OwnStaff, .Inventory, .Suggestions]),
+        Section(titleKey: "nav-section-community", pages: [
+            .Students, .Guardians, .Groups, .Staff, .OwnStaff, .Inventory, .Suggestions,
+            .BehaviourNotes, .MyBehaviourNotes, // 040 behaviour notes
+        ]),
         Section(titleKey: "nav-section-planning", pages: [
-            .Week, .Timetables, .Calendar, .Changes, .CoverDesk, .OfficeAbsences, .MyAbsences,
+            .Week, .Timetables, .Calendar, .Changes, .ExtraSessions, .CoverDesk, .OfficeAbsences, .MyAbsences,
         ]),
         Section(titleKey: "nav-section-attendance", pages: [
             .Today, .Registers, .Outstanding, .AbsentPupils, .ReleaseQueue, .Scan, .AttendanceSettings,
@@ -28,7 +31,9 @@ enum SchoolSections {
     static func sections(for access: SchoolAccess, scanEntrance: Bool) -> [Section] {
         guard RoleLayout.kind(access.role) == .hub else { return [] }
         return all.compactMap { section in
-            let pages = section.pages.filter { access.allows($0) && ($0 != .Scan || scanEntrance) }
+            let pages = section.pages.filter {
+                access.allows($0) && ($0 != .Scan || scanEntrance) && ($0 != .BehaviourNotes || access.role == "director") // 040
+            }
             return pages.isEmpty ? nil : Section(titleKey: section.titleKey, pages: pages)
         }
     }

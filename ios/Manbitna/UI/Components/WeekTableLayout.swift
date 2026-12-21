@@ -20,6 +20,10 @@ struct MbLesson: Identifiable, Equatable, Sendable {
     var statusWord: String?
     /// What changed, for example the usual room; read in the details of the lesson.
     var notes: [String] = []
+    /// 039 FR-017: an extra session, drawn in the school's second colour with a plus (its word is `statusWord`).
+    var extra = false
+    /// Its type, shown as a sub-line.
+    var extraType: String?
 }
 
 /// A lesson with the lane it occupies among the lessons that overlap it.

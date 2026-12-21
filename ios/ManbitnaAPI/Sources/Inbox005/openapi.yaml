@@ -11,7 +11,7 @@ info:
     Pages are scoped before counting or paginating. Restart pagination after a context change.
     A generated 004 item uses the usual detail response with localized title/summary and body.
     Stable codes include not_found, forbidden, audience_changed, revision_conflict,
-    idempotency_key_reused, acknowledgement_unavailable, and validation_failed.
+    idempotency_key_reused, acknowledgement_unavailable, pupils_unconfirmed (2026-12-20, FR-030) and validation_failed.
 servers:
   - url: https://manbitna.com/api/v1
   - url: http://localhost:8787/api/v1
@@ -26,6 +26,42 @@ paths:
         - {"name":"locator","in":"path","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"}}
       responses:
         '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/LinkTarget"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/notification-preferences:
+    get:
+      operationId: getNotificationCategories
+      description: "037 FR-002: categories listed for this membership's role (a category appears once something delivers it), with mandatory flag and effective state. Missing preference = enabled."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CategoryPreferences"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+    put:
+      operationId: setNotificationCategory
+      description: "Change one optional category for this membership. Unknown, unlisted or mandatory categories return 400 invalid_notification_category."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CategoryChange"}}}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CategoryPreferences"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/inbox/child-items:
+    get:
+      operationId: listInboxChildItems
+      description: "Amended 2026-12-20 (FR-033). Guardian memberships only; other roles get 403. Child-specific items addressed to this guardian whose qualifying link to the pupil is current at read time. Order: open urgent first, then open newest first, then closed newest first. Never part of listInboxNotices or its unread count. Open each item with getInboxNotice."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"studentId","in":"query","schema":{"type":"string","format":"uuid"},"description":"Only this child's items (child's page)."}
+        - {"name":"state","in":"query","schema":{"type":"string","enum":["open","all"],"default":"all"},"description":"open for Home cards, all for the child's page."}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChildItems"}}}}
         '401': {"$ref":"#/components/responses/Unauthenticated"}
         '403': {"$ref":"#/components/responses/Forbidden"}
         '404': {"$ref":"#/components/responses/NotFound"}
@@ -109,6 +145,21 @@ paths:
         - {"name":"draftId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
       responses:
         '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Preview"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/drafts/{draftId}/guardians:
+    put:
+      operationId: chooseInboxPupilGuardian
+      description: "Amended 2026-12-20 (FR-030). School administration ticks or unticks one currently linked guardian of a selected pupil; each change is kept with actor and time. Teachers get 403. Returns the new preview (its digest changes)."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"draftId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GuardianChoiceInput"}}}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Preview"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
         '401': {"$ref":"#/components/responses/Unauthenticated"}
         '403': {"$ref":"#/components/responses/Forbidden"}
         '404': {"$ref":"#/components/responses/NotFound"}
@@ -540,10 +591,11 @@ components:
       type: "object"
       required: ["mode"]
       properties:
-        mode: {"type":"string","enum":["all_staff","teachers_only","selected_staff","all_guardians","groups"]}
+        mode: {"type":"string","enum":["all_staff","teachers_only","selected_staff","all_guardians","groups","pupils"],"description":"Amended 2026-12-20 (FR-029, FR-036): pupils addresses the guardians of the named pupils in one ordinary notice; child-specific items are created by their item type's feature, not through this API."}
         staffMembershipIds: {"type":"array","items":{"type":"string","format":"uuid"},"uniqueItems":true}
         groupIds: {"type":"array","items":{"type":"string","format":"uuid"},"uniqueItems":true}
         groupRecipients: {"type":["string","null"],"enum":["guardians","students","both",null]}
+        studentIds: {"type":"array","items":{"type":"string","format":"uuid"},"uniqueItems":true,"description":"Pupils mode only; sent back only on pupils drafts."}
       additionalProperties: false
     Flags:
       type: "object"
@@ -593,6 +645,34 @@ components:
         recipientCount: {"type":"integer","minimum":0}
         draftRevision: {"type":"integer","minimum":1}
         audienceDigest: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+        pupils: {"type":"array","items":{"$ref":"#/components/schemas/PupilPreview"},"description":"Amended 2026-12-20 (FR-030): pupils mode only."}
+      additionalProperties: false
+    PupilPreview:
+      type: "object"
+      required: ["studentId","label","recipientCount","flagged"]
+      properties:
+        studentId: {"type":"string","format":"uuid"}
+        label: {"type":"string"}
+        recipientCount: {"type":"integer","minimum":0}
+        flagged: {"type":"boolean","description":"No recipient: publishing needs confirmNoRecipient."}
+        guardians: {"type":["array","null"],"items":{"$ref":"#/components/schemas/GuardianChoice"},"description":"School administration only (names and relationships, no contact details); null for a teacher, who sees counts."}
+      additionalProperties: false
+    GuardianChoice:
+      type: "object"
+      required: ["guardianId","label","relationship","ticked"]
+      properties:
+        guardianId: {"type":"string","format":"uuid"}
+        label: {"type":"string"}
+        relationship: {"type":"string"}
+        ticked: {"type":"boolean"}
+      additionalProperties: false
+    GuardianChoiceInput:
+      type: "object"
+      required: ["studentId","guardianId","ticked"]
+      properties:
+        studentId: {"type":"string","format":"uuid"}
+        guardianId: {"type":"string","format":"uuid"}
+        ticked: {"type":"boolean"}
       additionalProperties: false
     Publish:
       type: "object"
@@ -600,6 +680,7 @@ components:
       properties:
         draftRevision: {"type":"integer","minimum":1}
         audienceDigest: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+        confirmNoRecipient: {"type":"boolean","default":false,"description":"FR-030: confirms publishing although a selected pupil has no recipient; without it such a publish returns 422 with problem code pupils_unconfirmed (localized title)."}
       additionalProperties: false
     NoticeRef:
       type: "object"
@@ -844,12 +925,74 @@ components:
     LinkTarget:
       description: An authorized notice or feature destination. Notice links return noticeId; feature links return destination and an identifier when opening a specific record or pupil.
       type: "object"
+      description: "Amended 2026-12-20 (FR-034): childItem is sent as null unless the notice is a child-specific item; then open its detail outside the inbox tab, over Home."
       required: ["membershipId"]
       properties:
         membershipId: {"type":"string","format":"uuid"}
-        noticeId: {"type":"string","format":"uuid"}
+        noticeId: {"type":"string","format":"uuid","description":"Present for every notice link. Absent for a staff alert (Foundation 038–040, 2026-12-20)."}
+        childItem: {"$ref":"#/components/schemas/ChildItemRef"}
+        staffAlert: {"$ref":"#/components/schemas/StaffAlertRef"}
         destination: {"type":"string","enum":["conversation","thread","handover","suggestions","progress"]}
         destinationId: {"type":"string","format":"uuid"}
+      additionalProperties: false
+    StaffAlertRef:
+      type: "object"
+      description: "Foundation 038–040 (2026-12-20): staff alerts. A staff push with no notice (037 T054). Resolve route through the app's route registry; an unknown route opens the role's Home."
+      required: ["route","id"]
+      properties:
+        route: {"type":"string","description":"presence_request (038), extra_session (039), behaviour_note (040)."}
+        id: {"type":"string","format":"uuid"}
+      additionalProperties: false
+    CategoryPreference:
+      type: "object"
+      required: ["category","mandatory","enabled"]
+      properties:
+        category: {"type":"string"}
+        mandatory: {"type":"boolean"}
+        enabled: {"type":"boolean"}
+      additionalProperties: false
+    CategoryPreferences:
+      type: "object"
+      required: ["categories"]
+      properties:
+        categories: {"type":"array","items":{"$ref":"#/components/schemas/CategoryPreference"}}
+      additionalProperties: false
+    CategoryChange:
+      type: "object"
+      required: ["category","enabled"]
+      properties:
+        category: {"type":"string"}
+        enabled: {"type":"boolean"}
+      additionalProperties: false
+    ChildItemRef:
+      type: "object"
+      description: "The pupil and item type of a child-specific item (005 FR-032)."
+      required: ["studentId","itemType"]
+      properties:
+        studentId: {"type":"string","format":"uuid"}
+        itemType: {"type":"string","description":"Registered by the item type's feature (038 presence_request, 040 behaviour_note)."}
+      additionalProperties: false
+    ChildItem:
+      type: "object"
+      required: ["noticeId","studentId","itemType","urgent","state","title","sentAt","closedAt","acknowledgementRequested","acknowledged"]
+      properties:
+        noticeId: {"type":"string","format":"uuid"}
+        studentId: {"type":"string","format":"uuid"}
+        itemType: {"type":"string"}
+        urgent: {"type":"boolean"}
+        state: {"type":"string","enum":["open","closed"]}
+        title: {"type":"string","description":"First line of the current body, at most 80 characters."}
+        sentAt: {"type":"string","format":"date-time"}
+        closedAt: {"type":["string","null"],"format":"date-time"}
+        acknowledgementRequested: {"type":"boolean"}
+        acknowledged: {"type":"boolean"}
+        lastRemindedAt: {"type":["string","null"],"format":"date-time","description":"Most recent reminder while this guardian is still outstanding (FR-032)."}
+      additionalProperties: false
+    ChildItems:
+      type: "object"
+      required: ["items"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/ChildItem"}}
       additionalProperties: false
     AgeBand:
       type: "object"

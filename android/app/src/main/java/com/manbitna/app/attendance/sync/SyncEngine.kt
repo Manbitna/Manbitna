@@ -3,6 +3,13 @@ package com.manbitna.app.attendance.sync
 import androidx.room.withTransaction
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.AttendanceApi
+import com.manbitna.app.api.BehaviourNewNotes
+import com.manbitna.app.api.BehaviourNotesApi
+import com.manbitna.app.api.TransportFailure
+import com.manbitna.app.api.parseNewNotes
+import com.manbitna.app.api.toJson
+import com.manbitna.app.behaviour.OutboxNoteEntity
+import org.json.JSONObject
 import com.manbitna.app.api.MarkOpDto
 import com.manbitna.app.api.MyRegisterItemDto
 import com.manbitna.app.api.ProblemException
@@ -56,10 +63,17 @@ interface LocalRegisterStore {
 
     /** Whether quarantined version 1 marks exist (their content is never read). */
     suspend fun hasLegacyUnsent(): Boolean
+
+    // 040 behaviour notes: the notes outbox, scoped like the marks.
+    suspend fun notes(scope: OfflineScope, sessionId: String): List<OutboxNoteEntity>
+    suspend fun allNotes(): List<OutboxNoteEntity>
+    suspend fun putNote(note: OutboxNoteEntity)
+    suspend fun deleteNote(clientNoteId: String)
 }
 
 class RoomRegisterStore(private val db: RegisterDatabase) : LocalRegisterStore {
     private val dao = db.registerDao()
+    private val noteDao = db.behaviourNoteDao() // 040 behaviour notes
     override suspend fun <T> transaction(block: suspend () -> T): T = db.withTransaction { block() }
     override suspend fun register(scope: OfflineScope, sessionId: String) = dao.register(scope.accountKey, scope.membershipId, sessionId)
     override suspend fun registers(scope: OfflineScope) = dao.registers(scope.accountKey, scope.membershipId)
@@ -79,9 +93,16 @@ class RoomRegisterStore(private val db: RegisterDatabase) : LocalRegisterStore {
         dao.deleteAllBatches()
         dao.deleteAllMarks()
         dao.deleteAllRegisters()
+        noteDao.deleteAllNotes() // 040 behaviour notes
     }
 
     override suspend fun hasLegacyUnsent() = dao.hasLegacyUnsent()
+
+    // 040 behaviour notes
+    override suspend fun notes(scope: OfflineScope, sessionId: String) = noteDao.notes(scope.accountKey, scope.membershipId, sessionId)
+    override suspend fun allNotes() = noteDao.allNotes()
+    override suspend fun putNote(note: OutboxNoteEntity) = noteDao.putNote(note)
+    override suspend fun deleteNote(clientNoteId: String) = noteDao.deleteNote(clientNoteId)
 }
 
 data class ProposedCorrection(val studentId: String, val proposedMark: String)
@@ -138,6 +159,8 @@ class SyncEngine(
     val scope: OfflineScope,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    // 040 behaviour notes: sends the register's queued notes after its marks; null leaves them queued.
+    private val notesApi: BehaviourNotesApi? = null,
 ) {
     companion object {
         const val PURGE_TTL_MS: Long = OFFLINE_RETENTION_MS
@@ -261,8 +284,91 @@ class SyncEngine(
             seal(sessionId, submitRosterIds = null, baseRevision = null, lateReason = null)
             if (!sendQueued(sessionId, progress)) break
         }
+        sendNotes(sessionId) // 040 behaviour notes
         val outcome = outcome(sessionId, progress.receivedAt, progress.conflicts, progress.missing)
         outcome.copy(lastProblem = progress.refusal, schoolStatus = progress.schoolStatus ?: outcome.schoolStatus)
+    }
+
+    // 040 behaviour notes ------------------------------------------------------------------------
+
+    /** Stores one sealed note for the register's sync (FR-003); a note already stored keeps its row. */
+    suspend fun queueNote(sessionId: String, notes: BehaviourNewNotes) {
+        val at = nowMs()
+        store.transaction {
+            val known = store.notes(scope, sessionId).mapTo(mutableSetOf()) { it.clientNoteId }
+            // One row per pupil, each its own sealed body: a refusal concerns one pupil's note only.
+            notes.notes.filter { it.clientNoteId !in known }.forEachIndexed { i, target ->
+                store.putNote(
+                    OutboxNoteEntity(
+                        clientNoteId = target.clientNoteId,
+                        accountKey = scope.accountKey,
+                        schoolId = scope.schoolId,
+                        membershipId = scope.membershipId,
+                        sessionId = sessionId,
+                        studentId = target.studentId,
+                        bodyJson = notes.copy(notes = listOf(target)).toJson().toString(),
+                        createdAtMs = at + i,
+                        attempts = 0,
+                        state = BatchState.QUEUED,
+                    ),
+                )
+            }
+        }
+    }
+
+    /** The register's notes still on this phone (queued or refused), oldest first. */
+    suspend fun queuedNotes(sessionId: String): List<OutboxNoteEntity> = store.notes(scope, sessionId)
+
+    /** The teacher confirmed it: forgets one refused or queued note. */
+    suspend fun discardNote(clientNoteId: String) = store.deleteNote(clientNoteId)
+
+    /**
+     * Sends the register's queued notes oldest first, only once its marks have left the phone, so a note
+     * never reaches the school before the marks written before it. An answer removes the note; no answer
+     * keeps it for a retry; a refusal keeps it with its reason (spec edge case: assignment ended).
+     */
+    private suspend fun sendNotes(sessionId: String) {
+        val api = notesApi ?: return
+        val batches = store.batches(scope, sessionId)
+        if (batches.any { it.state == BatchState.QUEUED || it.state == BatchState.NEEDS_SIGN_IN }) return
+        if (store.marks(scope, sessionId).any { it.batchId == null }) return
+        for (note in store.notes(scope, sessionId)) {
+            if (note.state == BatchState.NEEDS_SIGN_IN) return
+            if (note.state != BatchState.QUEUED) continue
+            val body = runCatching { parseNewNotes(JSONObject(note.bodyJson)) }.getOrNull()
+            if (body == null) {
+                store.putNote(note.copy(state = BatchState.BLOCKED, problemCode = "unreadable_note"))
+                continue
+            }
+            val problem = try {
+                api.send(body)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ProblemException) {
+                e.problem
+            } catch (e: Exception) {
+                if (transportFailureOf(e) == null) throw e
+                TransportFailure.Offline.problem()
+            }
+            when {
+                problem == null -> store.deleteNote(note.clientNoteId)
+                problem.isRetryable -> {
+                    store.putNote(note.copy(attempts = note.attempts + 1))
+                    return
+                }
+                problem.status == 401 -> {
+                    store.putNote(note.copy(state = BatchState.NEEDS_SIGN_IN, problemCode = problem.code))
+                    return
+                }
+                else -> store.putNote(
+                    note.copy(
+                        state = BatchState.BLOCKED, problemCode = problem.code,
+                        problemTitle = problem.title.ifBlank { null }, problemStatus = problem.status,
+                    ),
+                )
+            }
+        }
     }
 
     /** Sends queued batches oldest first; true when an incomplete submission went back to the queue. */
@@ -489,7 +595,10 @@ class SyncEngine(
             missing = missing,
             problemCode = blocked?.problemCode ?: batches.firstOrNull { it.state != BatchState.QUEUED }?.problemCode,
             retryable = (queued.isNotEmpty() || waiting) && blocked == null &&
-                batches.none { it.state == BatchState.NEEDS_SIGN_IN },
+                batches.none { it.state == BatchState.NEEDS_SIGN_IN } ||
+                // 040 behaviour notes: a queued note keeps the background job alive.
+                notesApi != null && batches.none { it.state == BatchState.NEEDS_SIGN_IN } &&
+                store.notes(scope, sessionId).any { it.state == BatchState.QUEUED },
             unsentMarks = marks.size,
             schoolStatus = row?.schoolStatus,
         )

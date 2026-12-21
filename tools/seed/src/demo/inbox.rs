@@ -45,6 +45,14 @@ pub struct Data {
     consent: Uuid,
     dispatch: Uuid,
     key: Uuid,
+    /// 005 FR-036: an ordinary notice to the guardians of one named pupil, with its kept selection.
+    pupil_notice: Uuid,
+    pupil_revision: Uuid,
+    pupil_draft: Uuid,
+    pupil_recipient: Uuid,
+    pupil_path: Uuid,
+    pupil_alert: Uuid,
+    pupil_choice: Uuid,
 }
 
 /// The guardians the `all_guardians` audience reaches on the anchor day, in the order of `Rows::guardians`:
@@ -104,6 +112,14 @@ pub fn build(r: &mut Rows, ids: &mut Ids) -> Data {
         };
         data.recipients.push(Recipient { id, person, paths, opened });
     }
+    // Allocated last, so the ids above keep their values.
+    data.pupil_notice = ids.id();
+    data.pupil_revision = ids.id();
+    data.pupil_draft = ids.id();
+    data.pupil_recipient = ids.id();
+    data.pupil_path = ids.id();
+    data.pupil_alert = ids.id();
+    data.pupil_choice = ids.id();
     data
 }
 
@@ -129,6 +145,7 @@ fn base(ids: &mut Ids) -> Data {
         dispatch: ids.id(),
         key: ids.id(),
         recipients: Vec::new(),
+        ..Data::default()
     }
 }
 
@@ -288,6 +305,59 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
         "INSERT INTO inbox_dispatches (id, school_id, intent_id, recipient_id, channel, state, due_at, finished_at)
          VALUES ($1, $2, $3, $4, 'email', 'accepted', $5::text::timestamptz, $5::text::timestamptz)",
         &[&ids.dispatch, &SCHOOL, &ids.alert, &ids.recipient, &when],
+    ).await?;
+    write_pupil_notice(tx, r, *person, link.student, link.id, guardian.id).await
+}
+
+/// 005 FR-029, FR-030, FR-036: the day before, the administrator wrote to the guardians of one pupil,
+/// the persona's child. The persona was kept ticked in the preview. Sent, so its alert is complete.
+async fn write_pupil_notice(
+    tx: &Transaction<'_>,
+    r: &Rows,
+    person: Uuid,
+    student: Uuid,
+    link: Uuid,
+    guardian: Uuid,
+) -> crate::Result<()> {
+    let ids = &r.inbox;
+    let when = ts(ANCHOR - chrono::Days::new(1), "15:30:00");
+    let body = "نرجو إحضار دفتر القراءة الجديد غدًا، فقد نسيه طفلكم اليوم.";
+    tx.execute(
+        "INSERT INTO inbox_notices (id, school_id, author_id, attribution_kind, attribution_label, audience_kind, published_at)
+         VALUES ($1, $2, $3, 'office', 'مدرسة النور النموذجية', 'pupils', $4::text::timestamptz)",
+        &[&ids.pupil_notice, &SCHOOL, &r.administrator, &when],
+    ).await?;
+    tx.execute(
+        "INSERT INTO inbox_notice_revisions (id, school_id, notice_id, sequence, kind, body,
+            important, request_acknowledgement, ack_epoch, actor_id, recorded_at)
+         VALUES ($1, $2, $3, 1, 'published', $4, false, false, 1, $5, $6::text::timestamptz)",
+        &[&ids.pupil_revision, &SCHOOL, &ids.pupil_notice, &body, &r.administrator, &when],
+    ).await?;
+    tx.execute(
+        "INSERT INTO inbox_drafts (id, school_id, owner_id, body, mode, group_ids, staff_ids, student_ids,
+            important, request_acknowledgement, published_notice_id)
+         VALUES ($1, $2, $3, $4, 'pupils', '{}', '{}', ARRAY[$5::uuid], false, false, $6)",
+        &[&ids.pupil_draft, &SCHOOL, &r.administrator, &body, &student, &ids.pupil_notice],
+    ).await?;
+    tx.execute(
+        "INSERT INTO inbox_pupil_choices (id, school_id, draft_id, student_id, guardian_id, ticked, actor_id, recorded_at)
+         VALUES ($1, $2, $3, $4, $5, true, $6, $7::text::timestamptz - interval '5 minutes')",
+        &[&ids.pupil_choice, &SCHOOL, &ids.pupil_draft, &student, &guardian, &r.administrator, &when],
+    ).await?;
+    tx.execute(
+        "INSERT INTO inbox_recipients (id, school_id, notice_id, person_id, addressed_role)
+         VALUES ($1, $2, $3, $4, 'guardian')",
+        &[&ids.pupil_recipient, &SCHOOL, &ids.pupil_notice, &person],
+    ).await?;
+    tx.execute(
+        "INSERT INTO inbox_recipient_paths (id, school_id, recipient_id, student_id, guardian_link_id)
+         VALUES ($1, $2, $3, $4, $5)",
+        &[&ids.pupil_path, &SCHOOL, &ids.pupil_recipient, &student, &link],
+    ).await?;
+    tx.execute(
+        "INSERT INTO inbox_alert_intents (id, school_id, notice_id, revision, kind, complete, created_at)
+         VALUES ($1, $2, $3, 1, 'publication', true, $4::text::timestamptz)",
+        &[&ids.pupil_alert, &SCHOOL, &ids.pupil_notice, &when],
     ).await?;
     Ok(())
 }

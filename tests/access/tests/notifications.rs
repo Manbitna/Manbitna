@@ -109,6 +109,62 @@ async fn optional_notice_is_suppressed_but_urgent_notice_is_not() {
     }
 }
 
+/// 037 FR-015, FR-019, FR-022 (amended 2026-12-20): the urgent category cannot be switched off, the
+/// optional ones default on and stay per membership and school, and staff categories never show for a
+/// guardian.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn categories_038_040_urgent_is_mandatory_optional_ones_stay_per_membership() {
+    use domain::Role;
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    let mut conn = db.app().await;
+    let req = db.act_as(&mut conn, family::MEMBERSHIP_SIDR_FATIMA).await;
+    assert!(
+        notifications::set_preference(&req, Category::UrgentPresenceRequests, false)
+            .await
+            .is_err()
+    );
+    notifications::set_preference(&req, Category::TeacherNotes, false)
+        .await
+        .unwrap();
+    assert_eq!(
+        notifications::preferences(&req).await.unwrap(),
+        vec![(Category::TeacherNotes, false)]
+    );
+    req.commit().await.unwrap();
+    // Even written around the app, the mandatory category has no stored row.
+    assert!(
+        db.owner
+            .execute(
+                "INSERT INTO notification_preferences (school_id, membership_id, category, enabled)
+                 VALUES ($1, $2, 'urgent_presence_requests', false)",
+                &[&ids::SIDR, &family::MEMBERSHIP_SIDR_FATIMA],
+            )
+            .await
+            .is_err()
+    );
+
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    notifications::set_preference(&req, Category::ExtraSessions, false)
+        .await
+        .unwrap();
+    req.commit().await.unwrap();
+    for other in [family::MEMBERSHIP_SIDR_KARIM, ids::MEMBERSHIP_NOUR_DIRECTOR] {
+        let req = db.act_as(&mut conn, other).await;
+        assert!(notifications::preferences(&req).await.unwrap().is_empty());
+        for category in [Category::TeacherNotes, Category::ExtraSessions] {
+            assert!(category.enabled(None), "on by default");
+        }
+        req.commit().await.unwrap();
+    }
+    assert!(!Category::ExtraSessions.reaches(Role::Guardian));
+    assert!(Category::UrgentPresenceRequests.reaches(Role::Guardian));
+    for role in Role::ALL {
+        assert!(!Category::ExtraSessions.in_settings(role), "no producer yet");
+    }
+}
+
 /// Move a window past its closing time without sleeping. Source events and the expiry stay intact.
 async fn close_window(db: &TestDb, kind: &str) -> uuid::Uuid {
     db.owner

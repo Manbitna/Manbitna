@@ -18,6 +18,8 @@ struct UpcomingLessonView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 if let lesson { header(lesson) }
+                // 039 FR-025, FR-026: an extra session's facts, history, edit and cancel; nothing for another class.
+                ExtraSessionPanel(context: context, sessionId: sessionId)
                 if lesson?.cancelled != true {
                     MbListCard {
                         Text(verbatim: l10n.t("register-not-open-yet")).mbText(theme.type.body).foregroundStyle(theme.colors.mainText)
@@ -73,16 +75,22 @@ struct UpcomingLessonView: View {
     /// The office reads the school's sessions of the route's date; a teacher their own registers.
     private func load() async {
         defer { loaded = true }
-        guard let date = context.route.date, let next = SchedDates.addingDays(1, to: date),
-              let membershipId = context.app.context?.membershipId else { return }
-        let service = LiveSchedulingService(api: context.app.api, membershipId: membershipId)
+        guard let membershipId = context.app.context?.membershipId else { return }
         var groupId = context.route.relatedId
+        var routeDate = context.route.date
+        // A staff push (039) names only the session: an extra session's own read gives its date and group.
+        if routeDate == nil, let extra = try? await LiveExtraSessionsService(api: context.app.api, membershipId: membershipId).detail(id: sessionId) {
+            routeDate = extra.session.date
+            groupId = groupId ?? extra.session.group.id
+        }
+        guard let date = routeDate, let next = SchedDates.addingDays(1, to: date) else { return }
+        let service = LiveSchedulingService(api: context.app.api, membershipId: membershipId)
         if context.app.access?.office == true,
            let found = (try? await service.sessions(from: date, to: next))?.first(where: { $0.id == sessionId }) {
             groupId = found.groupId
             lesson = DatedLesson(
                 id: found.id, groupId: found.groupId, group: found.groupLabel, date: found.date, start: found.startTime,
-                end: found.endTime, teacher: found.teacherName, room: found.roomName, cancelled: found.cancelled
+                end: found.endTime, teacher: found.teacherName, room: found.roomName, cancelled: found.cancelled, extra: found.extra
             )
         } else if let mine = RegisterModel.make(app: context.app), await mine.loadMine(from: date, to: next),
                   let found = mine.myRegisters.first(where: { $0.session.id == sessionId })?.session {

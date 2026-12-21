@@ -316,7 +316,7 @@ async fn the_template_fills_the_blocks_of_every_home() {
     assert!(owed_before.iter().all(|(d, _)| *d < anchor && *d >= days(-7)));
 
     // The latest notice reaches every guardian the audience resolves, and about four in five opened it.
-    let notice: uuid::Uuid = db.owner.query_one("SELECT id FROM inbox_notices WHERE school_id = $1 ORDER BY published_at DESC, id LIMIT 1", &[&TEMPLATE]).await.unwrap().get(0);
+    let notice: uuid::Uuid = db.owner.query_one("SELECT id FROM inbox_notices WHERE school_id = $1 AND audience_kind = 'all_guardians' ORDER BY published_at DESC, id LIMIT 1", &[&TEMPLATE]).await.unwrap().get(0);
     let reach: (String, i64, i64, i64) = {
         let r = db
             .owner
