@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.manbitna.api.inbox.InboxApi
 import com.manbitna.api.inbox.NotificationCategories
 import com.manbitna.api.inbox.generated.models.NotificationPreferences
@@ -60,6 +61,10 @@ private fun NotificationPreferencesContent(
     var updated by remember { mutableStateOf<NotificationPreferences?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
     var categories by remember(membershipId) { mutableStateOf<NotificationCategories?>(null) }
+    LifecycleResumeEffect(context) {
+        if (inboxPushAllowed(context)) permissionDenied = false
+        onPauseOrDispose { }
+    }
     val enable: () -> Unit = {
         permissionDenied = false
         ensureInboxChannels(context)
@@ -92,21 +97,9 @@ private fun NotificationPreferencesContent(
                 val label = notificationCategoryLabel(category.category)
                 if (label != null) {
                     val categoryLabel = stringResource(label)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(categoryLabel, modifier = Modifier.weight(1f))
-                        if (category.mandatory) {
-                            Text(stringResource(R.string.notification_category_required))
-                        } else {
-                            Switch(
-                                modifier = Modifier.semantics { contentDescription = categoryLabel },
-                                checked = category.enabled,
-                                enabled = !actions.busy,
-                                onCheckedChange = { enabled ->
-                                    actions.write { key ->
-                                        categories = membership.setNotificationCategory(category.category, enabled, key)
-                                    }
-                                },
-                            )
+                    NotificationCategoryRow(categoryLabel, category.mandatory, category.enabled, !actions.busy) { enabled ->
+                        actions.write { key ->
+                            categories = membership.setNotificationCategory(category.category, enabled, key)
                         }
                     }
                 }
@@ -119,7 +112,9 @@ private fun NotificationPreferencesContent(
                 (BuildConfig.INBOX_DEMO || registrations.registered(membershipId))
             if (permissionDenied || actions.error is PushUnavailable) {
                 InboxText(stringResource(R.string.inbox_push_unavailable))
-                // Only the device's settings can turn alerts back on; the inbox itself stays fully usable.
+            }
+            // System permission is independent of category switches and can always be managed here.
+            if (!BuildConfig.INBOX_DEMO) {
                 InboxButton(R.string.android_notification_settings) { openNotificationSettings(context) }
             }
             if (!enrolled) {
@@ -132,6 +127,21 @@ private fun NotificationPreferencesContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun NotificationCategoryRow(label: String, mandatory: Boolean, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val required = stringResource(R.string.notification_category_required)
+    val description = if (mandatory) "$label, $required" else label
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(
+            modifier = Modifier.semantics { contentDescription = description },
+            checked = mandatory || checked,
+            enabled = enabled && !mandatory,
+            onCheckedChange = onChange,
+        )
     }
 }
 

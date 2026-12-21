@@ -47,7 +47,7 @@ test('FCM uses a cached OAuth token and classifies only its unregistered error a
   let exchanges = 0;
   let deliveries = 0;
   globalThis.fetch = async (url, options) => {
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     if (url === 'https://oauth2.googleapis.com/token') {
       exchanges++;
       assert.ok(options.body.get('assertion').split('.').length === 3);
@@ -79,6 +79,28 @@ test('FCM uses a cached OAuth token and classifies only its unregistered error a
 });
 
 const apnsToken = 'ab'.repeat(32);
+
+test('FCM does not follow OAuth redirects or forward credentials', async () => {
+  const { privateKey } = await crypto.subtle.generateKey({
+    name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256',
+  }, true, ['sign', 'verify']);
+  const pem = Buffer.from(await crypto.subtle.exportKey('pkcs8', privateKey)).toString('base64');
+  const original = globalThis.fetch;
+  const urls = [];
+  globalThis.fetch = async (url, options) => {
+    urls.push(url);
+    assert.equal(options.redirect, 'manual');
+    return new Response(null, { status: 302, headers: { Location: 'https://redirect.example.test/' } });
+  };
+  try {
+    assert.equal(await sendInboxFcm('fictional', 'redirect@example.test', pem, 'test-device', 600, '{}'), 'retry:0');
+    assert.deepEqual(urls, ['https://oauth2.googleapis.com/token']);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 const apnsPayload = JSON.stringify({ id: 'x', title: 'Fictional School', prompt: 'You have a new notice', path: '/inbox/open/n1' });
 
 async function apnsKey() {
@@ -92,7 +114,7 @@ async function withApns(responses, run) {
   const original = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options) => {
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     calls.push({ url, headers: options.headers, body: options.body });
     const next = responses[Math.min(calls.length, responses.length) - 1];
     return Response.json(next.body ?? {}, { status: next.status, headers: next.headers });

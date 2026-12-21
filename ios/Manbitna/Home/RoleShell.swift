@@ -103,6 +103,9 @@ private struct ShellContent: View {
     @State private var logo: SchoolLogo?
     /// What the person may scan; the scan entry shows only once the school said so (028 T028).
     @State private var scanAccess = ScanAccess()
+    @AppStorage("push_onboarding_answered") private var pushOnboardingAnswered = false
+    @State private var showPushOnboarding = false
+    @State private var pushOnboardingUnavailable = false
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -205,9 +208,33 @@ private struct ShellContent: View {
         .task(id: navigation.current.route.page) { await loadUnread() }
         .task(id: navigation.current.route.page) { await SuggestionAccessCheck.verify(app: app) }
         .task(id: navigation.current.route.page) { await loadScanAccess() }
+        #if !DEMO
+        .task(id: "\(app.context?.membershipId ?? "")/\(app.inbox?.push != nil)/\(app.isOffline)") {
+            app.inbox?.sessionChanged()
+            guard let membershipId = app.context?.membershipId, let push = app.inbox?.push,
+                  PushOnboarding.shouldOffer(answered: pushOnboardingAnswered, offline: app.isOffline,
+                                             enrolled: push.isEnrolled(membershipId)) else { return }
+            showPushOnboarding = true
+        }
+        .alert(l10n.t("inbox-push-enable"), isPresented: $showPushOnboarding) {
+            Button(l10n.t("inbox-push-enable")) {
+                pushOnboardingAnswered = true
+                guard let membershipId = app.context?.membershipId, let push = app.inbox?.push else { return }
+                Task {
+                    do { pushOnboardingUnavailable = try await push.enable(membershipId: membershipId) != .enabled }
+                    catch { pushOnboardingUnavailable = true }
+                }
+            }
+            Button(l10n.t("school-install-later"), role: .cancel) { pushOnboardingAnswered = true }
+        } message: { Text(verbatim: l10n.t("inbox-first-login-explanation")) }
+        .alert(l10n.t("inbox-push-unavailable"), isPresented: $pushOnboardingUnavailable) {
+            Button(l10n.t("action-confirm"), role: .cancel) {}
+        }
+        #endif
     }
 
     private func pageTitle(_ route: SchoolRoute) -> String {
+        if route.page == .Account && route.relatedId == "notifications" { return l10n.t("inbox-alert-preferences") }
         let key = isOffice ? route.page.serviceName(role: access.role) : route.page.titleKey(role: access.role)
         return key.map { l10n.t($0) } ?? ""
     }
@@ -395,13 +422,27 @@ private struct ShellContent: View {
         } else {
             switch page {
             case .Home: RoleHomeView(app: app, home: home, officeHome: officeHome, officeIdentity: officeIdentity, scanEntrance: scanEntrance, open: open)
-            case .Account: AccountView(model: app)
+            case .Account:
+                if entry.route.relatedId == "notifications" {
+                    InboxPageHost(app: app) { env in
+                        NotificationPreferencesView(env: env, onBack: { navigation = navigation.pop() })
+                    }
+                } else {
+                    AccountView(model: app, onNotificationPreferences: {
+                        open(SchoolRoute(.Account, relatedId: "notifications"))
+                    })
+                }
             case .School:
                 SchoolHubView(
                     access: access, scanEntrance: scanAccess.entrance, person: personLine, expanded: $schoolExpanded,
                     open: open, onSwitchSchool: { showingSwitcher = true }
                 )
             case .Conversations, .Suggestions:
+                MessagesHubView(access: access, summary: messages, current: page, onSelect: { go(to: $0) }) {
+                    routed(entry)
+                }
+                .toolbar(page == .Suggestions ? .hidden : .automatic, for: .navigationBar)
+            case .Inbox where entry.route.id == nil && entry.route.relatedId == nil:
                 MessagesHubView(access: access, summary: messages, current: page, onSelect: { go(to: $0) }) {
                     routed(entry)
                 }

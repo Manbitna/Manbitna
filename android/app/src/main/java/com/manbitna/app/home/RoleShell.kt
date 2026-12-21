@@ -247,7 +247,10 @@ internal fun RoleShell(
                         }
                     }
                 }
-                SchoolPage.Inbox -> Box(plain) { InboxScreen(api, context, session, route.id, back) }
+                SchoolPage.Inbox -> Column(plain) {
+                    if (route.id == null) MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
+                    Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back) }
+                }
                 SchoolPage.Conversations -> Column(plain) {
                     MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
                     ConversationsListScreen(

@@ -47,10 +47,11 @@ class OfficeNavigationTest {
         assertTrue(inSections(director))
         assertFalse(inSections(SchoolAccess("teacher", emptyList())))
         assertTrue(inSections(SchoolAccess("teacher", emptyList(), suggestionBox = true)))
-        // roles with a School tab have no Messages segments; the Simple layout keeps them
-        assertTrue(messageSegments(director.copy(suggestionBox = true)).isEmpty())
+        // The notice inbox remains reachable from Messages for office and teaching roles (033 FR-015).
+        assertTrue(SchoolPage.Inbox in messageSegments(director.copy(suggestionBox = true)))
+        assertTrue(SchoolPage.Inbox in messageSegments(SchoolAccess("teacher", emptyList())))
         assertEquals(
-            listOf(SchoolPage.Conversations, SchoolPage.Suggestions),
+            listOf(SchoolPage.Inbox, SchoolPage.Conversations, SchoolPage.Suggestions),
             messageSegments(SchoolAccess("guardian", emptyList(), suggestionBox = true)),
         )
     }

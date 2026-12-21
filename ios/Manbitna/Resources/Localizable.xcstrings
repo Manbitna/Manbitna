@@ -17504,19 +17504,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الإعلانات"
+            "value" : "النقاشات الرسمية"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notices"
+            "value" : "Official discussions"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Annonces"
+            "value" : "Discussions officielles"
           }
         }
       }
@@ -41562,6 +41562,29 @@
         }
       }
     },
+    "inbox-first-login-explanation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصلك تنبيهات عن أخبار المدرسة المهمة. يمكنك تغيير التنبيهات الاختيارية لاحقًا من تفضيلات حسابك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receive alerts about important school updates. You can change optional alerts later in your account preferences."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recevez des alertes sur les informations importantes de l’école. Vous pourrez modifier les alertes facultatives dans les préférences de votre compte."
+          }
+        }
+      }
+    },
     "inbox-fresh-ack" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47391,6 +47414,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du %1$@ au %2$@"
+          }
+        }
+      }
+    },
+    "messages-announcements" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإعلانات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Announcements"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annonces"
           }
         }
       }

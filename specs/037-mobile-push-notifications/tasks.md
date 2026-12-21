@@ -26,6 +26,9 @@
 **Goal**: Essential notices and cover actions reach eligible devices with safe fallback.
 **Independent test**: Trigger urgent notice and cover event with permission enabled and denied; verify recipients, generic payload and authorised destination.
 
+- [ ] T056 [US1] Add Android and iPhone first-login notification explanation, permission and current-role registration; provide account links to alert preferences, and validate acceptance, decline, denial and retry (FR-003a).
+- [ ] T057 [US2] Connect iPhone notification category preferences to the 037 API with default-on optional switches and disabled-on required switches (FR-002, FR-003a, FR-009).
+
 - [ ] T013 [US1] Test urgent versus ordinary notice classification including correction/reminder version changes, cover recipients, denied permission, revocation, retries including provider acceptance followed by lost response, and safe links in `tests/access/tests/notifications.rs` and `crates/app/tests/demo_mailbox.rs` (FR-001, FR-003–008; SC-001, SC-003–004).
 - [ ] T014 [US1] Integrate notice publishing, significant corrections and outstanding reminders with essential event mapping in `crates/db/src/inbox/notices.rs`, `crates/db/src/inbox/revisions.rs`, `crates/db/src/inbox/followup.rs` and `crates/app/src/inbox/delivery.rs`; preserve 005 source audience and email behaviour (FR-001, FR-006, FR-013).
 - [ ] T015 [US1] Emit absence and cover events with current coordinator, backup, affected teacher and substitute eligibility through `crates/db/src/absences.rs` and `crates/app/src/inbox/attendance.rs` (FR-001, FR-004).
@@ -70,6 +73,7 @@
 - [ ] T036 Define and validate a separate Firebase staging project, Android registration, messaging API and least-privilege sender identity with OpenTofu in `infra/modules/` and `infra/envs/staging/`; update `.github/workflows/infra.yml` for CI authentication without storing private key material in state (FR-014).
 - [ ] T037 Document and perform the approved CI credential bootstrap, project/app configuration and 005 queue cutover in `infra/README.md` and `specs/037-mobile-push-notifications/checklists/validation.md`; keep staging fictional and preserve free-tier and data-transfer gates (FR-014).
 - [ ] T038 Build a staging Android app with the staging project configuration and verify real FCM registration, delivery, optional suppression, mandatory delivery and authorised tap on a test device; record outcomes in `specs/037-mobile-push-notifications/checklists/validation.md` (FR-014).
+- [x] T058 Replace the Android notification envelope with the monochrome Manbitna mark and validate the Android build (FR-023).
 
 ## Dependencies and execution order
 

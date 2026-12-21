@@ -18,6 +18,7 @@ import Presence038
 import Directories018
 import Workspace001
 import Behaviour040 // 040 behaviour notes
+import Notifications037
 
 /// A request that got no usable answer from the school (015 FR-030, FR-039), as on Android
 /// (`api/Transport.kt`): offline, timed out, or not the API's JSON (a Wi-Fi sign-in page, a cut body).
@@ -265,6 +266,7 @@ struct API: Sendable {
     let scheduling: Scheduling003.Client
     let attendance: Attendance004.Client
     let inbox: Inbox005.Client
+    let notifications: Notifications037.Client
     let demo: Demo010.Client
     let tuition: Tuition006.Client
     let home: Home012.Client
@@ -303,6 +305,7 @@ struct API: Sendable {
         scheduling = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         attendance = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         inbox = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        notifications = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         demo = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         tuition = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         home = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
@@ -334,6 +337,21 @@ struct API: Sendable {
             guard (200..<300).contains(response.status.code) else { throw APIError.transport(.unrecognized) }
             guard let body else { return Data() }
             return try await Data(collecting: body, upTo: 1 << 20)
+        }
+    }
+
+    func notificationCategories(membershipId: String, change: (String, Bool, String)? = nil) async throws(APIError) -> [NotificationCategory] {
+        try await Self.run {
+            let result: Notifications037.Components.Schemas.Preferences
+            if let (category, enabled, key) = change {
+                result = try await notifications.setNotificationCategory(
+                    path: .init(membershipId: membershipId), headers: .init(idempotencyKey: key),
+                    body: .json(.init(category: category, enabled: enabled))
+                ).ok.body.json
+            } else {
+                result = try await notifications.listNotificationCategories(path: .init(membershipId: membershipId)).ok.body.json
+            }
+            return result.categories.map { NotificationCategory(id: $0.category, mandatory: $0.mandatory, enabled: $0.enabled) }
         }
     }
 

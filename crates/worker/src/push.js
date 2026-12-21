@@ -42,7 +42,10 @@ function retry(response) {
 
 async function providerFetch(url, options) {
   try {
-    return await fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(10000) });
+    // Older Workers do not support redirect: "error". Manual mode still prevents credentials
+    // from being forwarded to a redirect target; treat redirects as unavailable.
+    const response = await fetch(url, { ...options, redirect: "manual", signal: AbortSignal.timeout(10000) });
+    return [301, 302, 303, 307, 308].includes(response.status) ? null : response;
   } catch {
     return null;
   }

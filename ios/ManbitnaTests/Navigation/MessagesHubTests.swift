@@ -15,20 +15,20 @@ import Testing
 
     @Test func segmentsFollowTheRoleAndTheSchoolOptIns() {
         let guardian = SchoolAccess(role: "guardian", permissions: [], suggestionBox: true)
-        #expect(MessagesSegments.segments(guardian) == [.Conversations, .Suggestions])
+        #expect(MessagesSegments.segments(guardian) == [.Inbox, .Conversations, .Suggestions])
         // the school did not enable group chat: no chat segment
-        #expect(MessagesSegments.segments(guardian, summary: MessagesSummary(chatEnabled: false)) == [.Suggestions])
+        #expect(MessagesSegments.segments(guardian, summary: MessagesSummary(chatEnabled: false)) == [.Inbox, .Suggestions])
         // a guardian whose school offers no suggestion box has chat only, so no row
-        #expect(MessagesSegments.segments(SchoolAccess(role: "guardian", permissions: [])) == [.Conversations])
+        #expect(MessagesSegments.segments(SchoolAccess(role: "guardian", permissions: [])) == [.Inbox, .Conversations])
     }
 
     @Test func aStudentHasOnlyAnnouncementsSoNoRowIsShown() {
-        #expect(MessagesSegments.segments(SchoolAccess(role: "student", permissions: [], suggestionBox: true)).isEmpty)
+        #expect(MessagesSegments.segments(SchoolAccess(role: "student", permissions: [], suggestionBox: true)) == [.Inbox])
     }
 
-    @Test func hubRolesReachTheBoxFromTheSchoolTabSoHaveNoRow() {
+    @Test func hubRolesCanReachAnnouncementsFromMessages() {
         for role in ["director", "teacher"] {
-            #expect(MessagesSegments.segments(SchoolAccess(role: role, permissions: [], suggestionBox: true)).isEmpty)
+            #expect(MessagesSegments.segments(SchoolAccess(role: role, permissions: [], suggestionBox: true)).contains(.Inbox))
         }
     }
 

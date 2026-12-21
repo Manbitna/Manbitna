@@ -42,6 +42,7 @@ import com.manbitna.app.R
 import com.manbitna.app.admin.people.ReasonDialog
 import com.manbitna.app.context.roleLabel
 import com.manbitna.app.ui.components.MbDatePicker
+import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.monthStyleOf
 import com.manbitna.app.ui.failureText
 import com.manbitna.app.ui.theme.MbTokens
@@ -187,6 +188,7 @@ fun AccountScreen(
     onSignOut: (allDevices: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     signOutAllUnconfirmed: Boolean = false,
+    onNotificationPreferences: () -> Unit = {},
 ) {
     var language by rememberSaveable(me) { mutableStateOf(me.preferredLanguage) }
     var appearance by rememberSaveable(me) { mutableStateOf(me.appearance) }
@@ -259,6 +261,16 @@ fun AccountScreen(
                     Text(stringResource(R.string.action_save))
                 }
             }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            MbListRow(
+                primary = stringResource(R.string.inbox_alert_preferences),
+                icon = R.drawable.ic_bell,
+                chevron = true,
+                showDivider = false,
+                onClick = onNotificationPreferences,
+            )
         }
 
         OutlinedButton(onClick = { onSignOut(false) }, modifier = Modifier.fillMaxWidth()) {

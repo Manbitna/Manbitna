@@ -552,6 +552,7 @@ private fun SignedInSchool(
     onRefreshMailbox: (Boolean) -> Unit,
 ) {
     val membership = context.membershipId
+    com.manbitna.app.inbox.FirstLoginPushPrompt(api, membership, session, state.offline)
     val application = LocalContext.current.applicationContext
     val language = remember { { AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar" } }
     val clients = remember(stateKey) { SchoolClients(BuildConfig.API_BASE_URL, membership, session, language) }
@@ -696,8 +697,7 @@ private fun SignedInSchool(
                     !access.allows(route.page) -> SchoolFrame(route, backAction, detailInsets) { modifier ->
                         MbEmptyState(text = stringResource(R.string.problem_forbidden), modifier = modifier)
                     }
-                    context.role in SHELL_ROLES && route.page in shellPages &&
-                        !(route.page == SchoolPage.Suggestions && layoutKind(context.role) == LayoutKind.Hub) -> RoleShell(
+                    context.role in SHELL_ROLES && route.page in shellPages -> RoleShell(
                         api, clients, context, session, access, route, registerVm, today, zone,
                         state.effectiveLanguage, context.settings.digitSystem == "arab", selectedChildId,
                         onSelectChild = onSelectChild, open = open, back = back,
@@ -803,7 +803,10 @@ private fun SignedInSchool(
                         val inbox = remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) }
                         ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
                     }
-                    route.page == SchoolPage.Inbox -> Box(detailInsets.fillMaxSize()) { InboxScreen(api, context, session, route.id, back) }
+                    route.page == SchoolPage.Inbox -> Column(detailInsets.fillMaxSize()) {
+                        if (route.id == null) MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
+                        Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back) }
+                    }
                     route.page == SchoolPage.ConversationDetail -> ConversationDetailScreen(
                         api = clients.conversations,
                         schoolId = context.school.slug,
@@ -812,7 +815,7 @@ private fun SignedInSchool(
                         onBack = backAction,
                         modifier = detailInsets,
                     )
-                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Conversations || (route.page == SchoolPage.Suggestions && layoutKind(context.role) == LayoutKind.Simple)) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || (route.page == SchoolPage.Account && route.id == "notifications")) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(
@@ -885,7 +888,15 @@ private fun SignedInSchool(
                                 modifier,
                             )
                             SchoolPage.Account -> state.me?.let {
-                                AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier, state.signOutAllUnconfirmed)
+                                if (route.id == "notifications") {
+                                    com.manbitna.app.inbox.NotificationPreferencesScreen(
+                                        remember(api, membership, session) { api.inbox.withSession(session).forMembership(membership) },
+                                        membership, session, modifier, back,
+                                    )
+                                } else {
+                                    AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier, state.signOutAllUnconfirmed,
+                                        onNotificationPreferences = { open(SchoolRoute(SchoolPage.Account, "notifications")) })
+                                }
                             }
                             SchoolPage.DemoMailbox -> DemoMailboxScreen(
                                 demoState, { onRefreshMailbox(true) }, { onRefreshMailbox(false) },

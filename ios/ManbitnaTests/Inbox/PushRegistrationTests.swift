@@ -5,6 +5,12 @@ import Testing
 /// Device registration rules (017 research R7, data-model.md `PushRegistration`, FR-016, FR-019).
 @MainActor
 struct PushRegistrationTests {
+    @Test func firstLoginOfferWaitsForOnlineContextAndNeverRepeatsAfterChoice() {
+        #expect(PushOnboarding.shouldOffer(answered: false, offline: false, enrolled: false))
+        #expect(!PushOnboarding.shouldOffer(answered: false, offline: true, enrolled: false))
+        #expect(!PushOnboarding.shouldOffer(answered: true, offline: false, enrolled: false))
+        #expect(!PushOnboarding.shouldOffer(answered: false, offline: false, enrolled: true))
+    }
     private static let membership = "11111111-1111-4111-8111-111111111111"
     private static let other = "22222222-2222-4222-8222-222222222222"
     private static let tokenA = Data(repeating: 0xAB, count: 32)
@@ -127,28 +133,23 @@ struct PushRegistrationTests {
     #if !DEMO
     // MARK: Permission
 
-    @Test func firstInboxOpenAsksOnceThenRegistersApns() async {
+    @Test func choosingEnableAsksAndRegistersApns() async throws {
         let r = rig(state: .notDetermined)
-        await r.registrations.inboxOpened(membershipId: Self.membership)
+        #expect(try await r.registrations.enable(membershipId: Self.membership) == .enabled)
         #expect(r.system.requests == 1)
         #expect(r.api.registers.map(\.device) == [.apns(token: Self.hexA)])
         #expect(r.registrations.isEnrolled(Self.membership))
-        await r.registrations.inboxOpened(membershipId: Self.membership)
-        #expect(r.system.requests == 1, "asked only the first time")
-        #expect(r.api.registers.count == 1)
     }
 
-    @Test func inboxOpenDoesNotRegisterAfterRefusalOrWhenAlreadyAllowed() async {
+    @Test func refusalDoesNotRegisterAndCanOpenSettings() async throws {
         let refused = rig(state: .notDetermined, answer: false)
-        await refused.registrations.inboxOpened(membershipId: Self.membership)
+        #expect(try await refused.registrations.enable(membershipId: Self.membership) == .permissionDenied)
         #expect(refused.api.calls.isEmpty)
         #expect(refused.registrations.permissionState == .denied)
-        await refused.registrations.inboxOpened(membershipId: Self.membership)
+        #expect(try await refused.registrations.enable(membershipId: Self.membership) == .permissionDenied)
         #expect(refused.system.requests == 1)
-
-        let allowed = rig(state: .allowed)
-        await allowed.registrations.inboxOpened(membershipId: Self.membership)
-        #expect(allowed.api.calls.isEmpty, "alerts are opt-in per membership")
+        refused.registrations.openSystemSettings()
+        #expect(refused.system.settingsOpened == 1)
     }
 
     @Test func turningOnWhenDeniedReportsItAndNeverCallsTheSchool() async throws {
@@ -159,6 +160,10 @@ struct PushRegistrationTests {
         #expect(r.api.calls.isEmpty)
         r.registrations.openSystemSettings()
         #expect(r.system.settingsOpened == 1)
+        r.system.state = .allowed
+        await r.registrations.refreshPermissionState()
+        #expect(try await r.registrations.enable(membershipId: Self.membership) == .enabled)
+        #expect(r.registrations.isEnrolled(Self.membership))
     }
 
     @Test func noTokenInTimeIsUnavailable() async throws {
@@ -270,7 +275,7 @@ struct PushRegistrationTests {
             ]
             var puts: [String] = []
             func categories() async throws(APIError) -> [NotificationCategory] { all }
-            func set(category: String, enabled: Bool) async throws(APIError) {
+            func set(category: String, enabled: Bool, key: String) async throws(APIError) {
                 puts.append("\(category)=\(enabled)")
                 if let i = all.firstIndex(where: { $0.id == category }) { all[i].enabled = enabled }
             }
@@ -363,7 +368,6 @@ struct PushRegistrationTests {
         #expect(r.api.registers.map(\.device) == [.demo])
         #expect(r.system.requests == 0)
         #expect(r.system.tokenRequests == 0)
-        await r.registrations.inboxOpened(membershipId: Self.other)
         await r.registrations.renewEnrolled()
         #expect(r.system.requests == 0)
         #expect(r.system.tokenRequests == 0)
