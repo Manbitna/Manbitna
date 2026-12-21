@@ -24,7 +24,7 @@ brackets.
 | P02 | Accept invitation from link | `inbox/InboxLinkGate.kt`, App Links `/i/` | invitee | 001 invitation; not consumed by opening (014) |
 | P03 | Choose school and role | `context/ContextScreens.kt` | multi-role | 001 explicit switch, current school and role visible |
 | P04 | Offline and outage screens | `context/OfflineScreens.kt`, `OfflineWork.kt` | everyone | 015 FR-030 outage vs expired vs denied |
-| P05 | Appearance (light, dark, system) | `account/AppearanceSetting.kt` | everyone | 009 dark mode |
+| P05 | Appearance (light, dark, system), its own page under حسابي, saved on tap | `account/AccountScreens.kt` `AccountAppearancePage` | everyone | 009 dark mode, 028 FR-032 |
 | P06 | Demo entrance and role picker | `demo/DemoScreens.kt` | demo build | 010 US1 |
 
 ## In a school (`SchoolPage`)
@@ -32,7 +32,7 @@ brackets.
 | # | Page | Who | Android source | Acceptance check |
 |---|---|---|---|---|
 | P10 | Home | everyone | `home/RoleHomeScreen.kt`, `home/family/` | 012 role homes; 015 FR-039 |
-| P11 | Account (sessions, sign out everywhere) | everyone | `admin/memberships/MembershipsAndAccountScreens.kt` | 015 FR-016, FR-017 |
+| P11 | Account menu (028 M12): بياناتي, اللغة, المظهر, تفضيلات التنبيهات, الأجهزة المتصلة (sessions, sign out everywhere), sign out | everyone | `account/AccountScreens.kt` | 015 FR-016, FR-017, 028 FR-032 |
 | P12 | DemoMailbox | demo build | `demo/` | 010 US4 |
 | P13 | Inbox, notice, acknowledge, status, history, compose, settings, notification preferences | all school roles | `inbox/*` | 005 US1–US6; 015 FR-026, FR-040 |
 | P14 | Enquiry, FamilyThread | G, S | `inbox/EnquiryScreen.kt`, `ThreadScreen.kt` | 005 private reply and enquiry |

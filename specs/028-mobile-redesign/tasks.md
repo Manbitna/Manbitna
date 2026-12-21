@@ -133,6 +133,15 @@
 - [X] T059 [US4] Fee statement of FR-031 opened from a fee row, using the existing payer statement read, return filters kept, both apps. (Android done) (iPhone done)
 - [ ] T060 [P] [US4] One Arabic normaliser per app for More, pupil, group and fee search (FR-028), with a test. (Android partial: More and group search use it; pupil and fee search are server side) (iPhone done: More, pickers, groups, select; pupil and fee text is matched by the school)
 
+### M12 · Account (FR-032, added 2026-12-21)
+
+- [X] T061 [US4] Android حسابي menu of FR-032: one card of rows (بياناتي, اللغة, المظهر, تفضيلات التنبيهات, الأجهزة المتصلة) and تسجيل الخروج; no second heading, no Save button. Language and appearance pages save on tap. بياناتي read only from `/me`. Devices page from `GET /auth/sessions` with sign out everywhere. Robolectric tests for the rows and the save-on-tap pages.
+- [X] T062 [US4] iPhone: the same as T061, built from the existing `AccountView` pieces (preferences, sessions, sign out). Unit or UI test for the rows and navigation. (Built and unit tested; not yet checked signed in on the simulator.)
+- [X] T063 Parity: P05 and P11 rows of `specs/017-ios-app/contracts/parity.md` name the new pages; `cargo run -p tokens -- parity` passes.
+
+- [X] T064 FR-033 on Android: Messages segment row as the only header; الإعلانات and صندوق الاقتراحات get the التواصل filter row (chips, settings, create); المحادثات الخاصة as a chip; «من يمكنه إرسال اقتراح» on its own page; the 031 partner preview removed. Robolectric test for the chips and the absence of the old headings and links.
+- [X] T065 iPhone: the same as T064.
+- [X] T066 FR-034 inbox settings page on both apps, with a test for adding and refusing age groups.
 ## Dependencies
 
 ```text

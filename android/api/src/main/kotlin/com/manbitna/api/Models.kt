@@ -104,6 +104,20 @@ data class Me(
     @SerialName("account_id") val accountId: String? = null,
 )
 
+/** One live session of the signed-in account (001 `GET /auth/sessions`, FR-010a, 015 FR-016). */
+@Serializable
+data class AccountSession(
+    @SerialName("session_id") val sessionId: String,
+    val client: String,
+    @SerialName("device_label") val deviceLabel: String? = null,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("last_seen_at") val lastSeenAt: String,
+    @SerialName("is_current") val isCurrent: Boolean,
+)
+
+@Serializable
+data class SessionList(val sessions: List<AccountSession>)
+
 @Serializable
 data class PreferencesUpdate(
     @SerialName("preferred_language") val preferredLanguage: String? = null,

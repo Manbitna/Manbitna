@@ -39,6 +39,7 @@ interface ManbitnaApi {
     suspend fun acceptInvitation(token: String, deviceLabel: String): SessionResponse
     suspend fun signOut()
     suspend fun signOutAll()
+    suspend fun listMySessions(): List<AccountSession>
 
     // Context & homes
     suspend fun me(): Me
@@ -214,6 +215,9 @@ class KtorManbitnaApi(
     override suspend fun signOutAll() {
         expectNoContent(client.post("$base/auth/sign-out-all") { applyHeaders(authenticated = true) })
     }
+
+    override suspend fun listMySessions(): List<AccountSession> =
+        decode<SessionList>(client.get("$base/auth/sessions") { applyHeaders(authenticated = true) }).sessions
 
     override suspend fun me(): Me =
         decode(client.get("$base/me") { applyHeaders(authenticated = true) })

@@ -4,6 +4,8 @@ import com.manbitna.app.ui.theme.MbTokens
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.home.MessagesFilter
+import com.manbitna.app.home.MessagesFilterRow
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.MbSegmented
 import com.manbitna.app.ui.components.MbOption
@@ -105,6 +107,9 @@ const val STATUS_PREFIX = "status:"
 
 /** Marks a route id as "open the composer" (Home's announcement action). */
 const val COMPOSE_ID = "compose"
+
+/** The private threads chip of the announcements row: it opens the threads, it is not a folder. */
+private const val THREADS_FILTER = "threads"
 
 @Composable
 fun InboxScreen(
@@ -235,81 +240,34 @@ private fun InboxList(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    var options by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxSize().background(colors.bg)) {
-        MbTopBar(
-            title = stringResource(R.string.inbox_title),
-            onBack = back,
-            actions = {
-                val label = stringResource(R.string.inbox_options)
-                Row(
-                    Modifier
-                        .defaultMinSize(minWidth = space.touchTarget, minHeight = space.touchTarget)
-                        .clickable(role = Role.Button) { options = true }
-                        .semantics(mergeDescendants = true) { contentDescription = label }
-                        .padding(horizontal = space.s2),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(space.s1),
-                ) {
-                    BasicText(label, style = LocalMbType.current.bodyStrong.copy(color = colors.mainText))
-                }
-            },
+        // 028 FR-033: the Messages segments are the header; the folders, settings and compose share one row, as in التواصل.
+        val folders = NoticeView.entries.filter { canCompose || it == NoticeView.Received || it == NoticeView.Archived }
+        MessagesFilterRow(
+            filters = folders.map { MessagesFilter(it.name, stringResource(it.label)) } +
+                MessagesFilter(THREADS_FILTER, stringResource(R.string.inbox_threads)),
+            selected = view.name,
+            onSelect = { id -> if (id == THREADS_FILTER) onThreads() else onView(NoticeView.valueOf(id)) },
+            modifier = Modifier.padding(horizontal = space.s4, vertical = space.s3),
+            // Alert preferences live in حسابي; the button opens the school's inbox settings, for those who may edit them.
+            settingsLabel = stringResource(R.string.inbox_settings),
+            onSettings = onSettings,
+            createLabel = stringResource(R.string.inbox_new_notice),
+            onCreate = onCompose.takeIf { canCompose },
         )
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = space.s3),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = space.s3),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
-            // Only the entry: no count, author or excerpt of the box shows here (030, 028 FR-029).
-            if (suggestions) {
-                MbListCard(Modifier.padding(horizontal = space.s4)) {
-                    MbListRow(
-                        primary = stringResource(R.string.suggestions_title), icon = R.drawable.ic_message_circle,
-                        chevron = true, showDivider = false, onClick = onSuggestions,
-                    )
-                }
-            }
-            MbSectionHeader(
-                stringResource(R.string.inbox_announcements),
-                actionLabel = if (canCompose) stringResource(R.string.inbox_new_notice) else null,
-                onAction = onCompose.takeIf { canCompose },
-            )
             if (context.role == "guardian") {
                 Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
                     GuardianFilter(api, context.membershipId, child, onChild)
                 }
             }
-            val folders = NoticeView.entries.filter { canCompose || it == NoticeView.Received || it == NoticeView.Archived }
-            // A light segmented control, not the heavy tab strip (028 M06).
-            MbSegmented(
-                folders.map { MbOption(it.name, stringResource(it.label)) }, view.name, { id -> onView(NoticeView.valueOf(id)) },
-                Modifier.padding(horizontal = space.s4),
-            )
             Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
                 key(view, child) {
                     if (view == NoticeView.Drafts) DraftList(membership, onOpenDraft)
                     else NoticeList(membership, view, child, context.settings.timezone, { onView(NoticeView.Received) }, onOpen)
-                }
-            }
-            MbListCard(Modifier.padding(horizontal = space.s4)) {
-                MbListRow(
-                    primary = stringResource(R.string.inbox_threads), icon = R.drawable.ic_message_circle,
-                    chevron = true, showDivider = false, onClick = onThreads,
-                )
-            }
-        }
-    }
-    if (options) {
-        MbBottomSheet(onDismiss = { options = false }, title = stringResource(R.string.inbox_options)) {
-            MbListCard(Modifier.padding(space.s4)) {
-                MbListRow(
-                    primary = stringResource(R.string.inbox_alert_preferences), icon = R.drawable.ic_settings, chevron = true,
-                    showDivider = onSettings != null, onClick = { options = false; onPreferences() },
-                )
-                onSettings?.let {
-                    MbListRow(
-                        primary = stringResource(R.string.inbox_settings), icon = R.drawable.ic_settings, chevron = true,
-                        showDivider = false, onClick = { options = false; it() },
-                    )
                 }
             }
         }

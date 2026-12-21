@@ -233,23 +233,29 @@ fun RegisterScreen(
     LaunchedEffect(sessionId) { if (vm.register?.session?.id != sessionId) vm.open(sessionId) }
     val reg = vm.register?.takeIf { it.session.id == sessionId }
     var upcoming by remember(sessionId) { mutableStateOf<UpcomingLesson?>(null) }
+    var upcomingFailed by remember(sessionId) { mutableStateOf(false) }
     val early = reg == null && vm.problem?.code == "session_in_future"
     LaunchedEffect(sessionId, early) {
-        if (early) upcoming = try {
-            loadUpcoming?.invoke()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
+        if (early) {
+            upcoming = try {
+                loadUpcoming?.invoke()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            upcomingFailed = upcoming == null
         }
     }
+    // A lesson not started yet is not an error: keep the skeleton while its pupils load, and show the refusal only if they cannot.
+    val waitingForUpcoming = early && loadUpcoming != null && !upcomingFailed
     if (reg == null) {
         upcoming?.takeIf { early }?.let {
             UpcomingLessonContent(it, language, monthNames, onBack, modifier, onOpenStudent, extraActions)
             return
         }
         RegisterLoading(
-            problem = vm.problem?.let { problemText(it) },
+            problem = vm.problem?.takeUnless { waitingForUpcoming }?.let { problemText(it) },
             onRetry = { scope.launch { vm.open(sessionId) } },
             onBack = onBack,
             modifier = modifier,

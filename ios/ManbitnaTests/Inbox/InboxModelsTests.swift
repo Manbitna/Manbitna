@@ -14,6 +14,17 @@ struct InboxModelsTests {
         #expect(InboxAges.parse("12-10") == nil)
     }
 
+    /// 028 FR-034: ages are added one group at a time, in order and without overlap (mirror of Android `AgeBandTest`).
+    @Test func addsAndRefusesAgeGroups() {
+        typealias Band = InboxSchemas.AgeBand
+        let existing = [Band(minimumYears: 6, maximumYears: 10)]
+        #expect(InboxAges.add(existing, from: "٣", to: "5")?.map(\.minimumYears) == [3, 6])
+        #expect(InboxAges.add(existing, from: "11", to: "14")?.map(\.maximumYears) == [10, 14])
+        #expect(InboxAges.add(existing, from: "12", to: "11") == nil)
+        #expect(InboxAges.add(existing, from: "", to: "11") == nil)
+        #expect(InboxAges.add(existing, from: "9", to: "12") == nil)
+    }
+
     @Test func pinDate() {
         #expect(ComposeModel.isValidPin(nil))
         #expect(ComposeModel.isValidPin("2026-12-31"))

@@ -92,8 +92,12 @@ fun MbHeaderBand(
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val shape = RoundedCornerShape(if (card) space.radiusCard else 0.dp)
+    // A full-width band reaches under the status bar when nothing above has taken that inset: its icons turn light.
+    var underStatusBar by remember { mutableStateOf(false) }
+    LightStatusBarIcons(underStatusBar)
     Box(modifier = modifier.fillMaxWidth().clip(shape).background(colors.main)) {
         BandLattice(Modifier.matchParentSize())
+        if (!card) Box(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).onSizeChanged { underStatusBar = it.height > 0 })
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -147,17 +151,7 @@ private fun BandLattice(modifier: Modifier, fromBottom: Boolean = false) {
 @Composable
 fun MbStatusBarBand(modifier: Modifier = Modifier) {
     var covers by remember { mutableStateOf(false) }
-    val view = LocalView.current
-    if (covers && !view.isInEditMode) {
-        DisposableEffect(view) {
-            val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
-                .filterIsInstance<Activity>().firstOrNull()?.window
-            val bars = window?.let { WindowCompat.getInsetsController(it, view) }
-            val before = bars?.isAppearanceLightStatusBars
-            bars?.isAppearanceLightStatusBars = false
-            onDispose { if (before != null) bars.isAppearanceLightStatusBars = before }
-        }
-    }
+    LightStatusBarIcons(covers)
     Box(
         modifier
             .fillMaxWidth()
@@ -339,4 +333,20 @@ fun Modifier.mbCard(): Modifier {
         .shadow(space.elevationCard, shape, clip = false, ambientColor = colors.fg, spotColor = colors.fg)
         .clip(shape)
         .background(colors.raised)
+}
+
+/** While [active], the status bar's icons are light, for green drawn under it; the previous look returns after. */
+@Composable
+private fun LightStatusBarIcons(active: Boolean) {
+    val view = LocalView.current
+    if (active && !view.isInEditMode) {
+        DisposableEffect(view) {
+            val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
+                .filterIsInstance<Activity>().firstOrNull()?.window
+            val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+            val before = bars?.isAppearanceLightStatusBars
+            bars?.isAppearanceLightStatusBars = false
+            onDispose { if (before != null) bars.isAppearanceLightStatusBars = before }
+        }
+    }
 }

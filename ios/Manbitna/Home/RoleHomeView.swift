@@ -159,9 +159,6 @@ struct RoleHomeView: View {
             FamilyHomeView(app: app, home: home, identity: officeIdentity, open: open).id(app.context?.membershipId)
                 // The green band runs up under the status bar, with light status bar content (028 M02).
                 .overlay(alignment: .top) { if officeIdentity != nil { MbStatusBarBand() } }
-                #if !DEMO
-                .toolbarColorScheme(officeIdentity != nil ? .dark : nil, for: .navigationBar)
-                #endif
         } else {
             staffHome
         }
@@ -220,9 +217,6 @@ struct RoleHomeView: View {
         // The office app bar's green runs up under the status bar (028 M02), with light status bar content; the
         // demo build's bar sits above it, so there the strip has no height and the status bar keeps its look.
         .overlay(alignment: .top) { if officeHome != nil { MbStatusBarBand() } }
-        #if !DEMO
-        .toolbarColorScheme(officeHome != nil ? .dark : nil, for: .navigationBar)
-        #endif
         .refreshable {
             await home.load()
             await officeHome?.load()

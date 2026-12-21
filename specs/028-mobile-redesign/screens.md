@@ -117,6 +117,15 @@ Where a screen description above differs, the requirement in [spec.md](spec.md) 
 | M06 | FR-029, FR-030 |
 | M08 | E01 (exploration, not delivered) |
 | M10 | FR-031 |
+| M12 | FR-032 |
+
+## M12 · Account (حسابي)
+
+A menu, not a form. The top bar says حسابي; the page adds no second heading. Rows, one card, right to left: بياناتي (the email as secondary text), اللغة (current language), المظهر (current appearance), تفضيلات التنبيهات, الأجهزة المتصلة (how many). Below the card, تسجيل الخروج as a secondary button. Each row pushes its own page with رجوع.
+
+- **بياناتي**: the email, then one row per school with the person's name there, role and school. Read only, with «يصحّح مكتب المدرسة الاسم» under the list.
+- **اللغة** and **المظهر**: one choice list each. Tapping an option saves it, shows «تم الحفظ» or the error on the same page, and keeps the old choice if the school refuses.
+- **الأجهزة المتصلة**: this device first, then the others, each with app or device name and last use. تسجيل الخروج من كل الأجهزة sits at the bottom in red and asks for confirmation.
 
 ## M11 · Implementation handoff and evidence
 

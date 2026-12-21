@@ -1,5 +1,19 @@
 package com.manbitna.app.home
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import com.manbitna.app.ui.theme.LocalMbSpacing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -118,7 +132,11 @@ internal fun MessagesSegmentRow(
     modifier: Modifier = Modifier,
 ) {
     val segments = messageSegments(access, summary)
-    if (segments.size < 2) return
+    // One segment: no row, but the page keeps a header, since the segment row is its only one (028 FR-033).
+    if (segments.size < 2) {
+        com.manbitna.app.ui.components.MbTopBar(title = stringResource(R.string.nav_messages))
+        return
+    }
     val tabs = segments.map {
         when (it) {
             SchoolPage.Conversations -> MbTabItem(it.name, stringResource(R.string.conversations_title), summary.roomUnread.takeIf { n -> n > 0 })
@@ -150,5 +168,76 @@ internal fun MessagesSegmentRow(
                 tab.badgeCount?.takeIf { it > 0 }?.let { MbBadge(count = it, modifier = Modifier.padding(start = 4.dp)) }
             }
         }
+    }
+}
+
+/** A filter chip of [MessagesFilterRow]: [id] is handed back on tap. */
+data class MessagesFilter(val id: String, val label: String)
+
+/**
+ * The row under the Messages segments, the same on every segment (028 FR-033, after التواصل): the filter chips,
+ * then a settings button and a create button when the person may use them. Chips scroll when they do not fit.
+ */
+@Composable
+fun MessagesFilterRow(
+    filters: List<MessagesFilter>,
+    selected: String?,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    settingsLabel: String? = null,
+    onSettings: (() -> Unit)? = null,
+    createLabel: String? = null,
+    onCreate: (() -> Unit)? = null,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(space.s2),
+        ) {
+            filters.forEach { filter ->
+                val active = filter.id == selected
+                Box(
+                    Modifier
+                        .height(34.dp)
+                        .clip(CircleShape)
+                        .background(if (active) colors.mainTint else colors.surface)
+                        .border(space.hair, if (active) colors.main.copy(alpha = 0.28f) else colors.line, CircleShape)
+                        .clickable(role = Role.Button) { onSelect(filter.id) }
+                        .semantics { this.selected = active }
+                        .padding(horizontal = space.s3),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        filter.label,
+                        style = (if (active) type.bodyStrong else type.small).copy(color = if (active) colors.mainText else colors.fg2),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        if (onSettings != null && settingsLabel != null) {
+            RoundAction(R.drawable.ic_settings, settingsLabel, colors.surface, colors.fg2, onSettings)
+        }
+        if (onCreate != null && createLabel != null) {
+            RoundAction(R.drawable.ic_plus, createLabel, colors.main, colors.onMain, onCreate)
+        }
+    }
+}
+
+@Composable
+private fun RoundAction(@DrawableRes icon: Int, label: String, fill: Color, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(fill)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
     }
 }

@@ -57,6 +57,11 @@ import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.uiLanguage
+import com.manbitna.app.home.MessagesFilter
+import com.manbitna.app.home.MessagesFilterRow
+import com.manbitna.app.ui.components.MbTopBar
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -78,7 +83,9 @@ internal data class SuggestionIdentity(
 internal fun SuggestionsScreen(api: SuggestionsApi, identity: SuggestionIdentity, modifier: Modifier = Modifier) {
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var answered by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
     BackHandler(openId != null) { openId = null }
+    BackHandler(settings && openId == null) { settings = false }
     val draft = rememberScreenDraft("suggestion") { SuggestionDraft(api) }
     // Above the list, so opening an entry does not abandon a send in flight.
     val sending = rememberCoroutineScope()
@@ -89,10 +96,14 @@ internal fun SuggestionsScreen(api: SuggestionsApi, identity: SuggestionIdentity
             // A closed box reveals nothing, and is not a load failure (FR-005).
             if (!access.visible) {
                 MbEmptyState(stringResource(R.string.problem_forbidden))
+            } else if (id == null && settings && access.canReview) {
+                // 028 FR-033: who may send is a settings page of its own, reached from the row's settings button.
+                MbTopBar(title = stringResource(R.string.suggestions_who), onBack = { settings = false })
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(LocalMbSpacing.current.s4)) { Participation(api, access) }
             } else if (id == null) {
                 SuggestionBox(
                     api, identity, access, draft, { sending.launch { draft.send() } },
-                    answered, { answered = it },
+                    answered, { answered = it }, onSettings = { settings = true },
                 ) { openId = it }
             } else {
                 val detail = rememberScreenDraft("suggestion-$id") { SuggestionDetail(api, id) }
@@ -149,6 +160,7 @@ private fun SuggestionBox(
     onSend: () -> Unit,
     answered: Boolean,
     onAnswered: (Boolean) -> Unit,
+    onSettings: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
     val space = LocalMbSpacing.current
@@ -185,13 +197,15 @@ private fun SuggestionBox(
             SuggestionComposer(identity, draft, onSend)
         }
         if (access.canReview) item(key = "tabs") {
-            MbSegmented(
-                options = listOf(
-                    MbOption("open", stringResource(R.string.suggestions_open)),
-                    MbOption("answered", stringResource(R.string.suggestions_answered)),
+            MessagesFilterRow(
+                filters = listOf(
+                    MessagesFilter("open", stringResource(R.string.suggestions_open)),
+                    MessagesFilter("answered", stringResource(R.string.suggestions_answered)),
                 ),
-                selectedId = if (answered) "answered" else "open",
+                selected = if (answered) "answered" else "open",
                 onSelect = { onAnswered(it == "answered") },
+                settingsLabel = stringResource(R.string.suggestions_who),
+                onSettings = onSettings,
             )
         } else item(key = "mine") { MbSectionHeader(stringResource(R.string.suggestions_mine)) }
         items(rows, key = { it.id }) { item ->
@@ -233,7 +247,6 @@ private fun SuggestionBox(
                 Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, loading = loadingMore,
             )
         }
-        if (access.canReview) item(key = "participation") { Participation(api, access) }
     }
 }
 
@@ -279,7 +292,6 @@ private fun Participation(api: SuggestionsApi, access: SuggestionAccess) {
     var failure by remember { mutableStateOf<Throwable?>(null) }
     val error = (failure as? ProblemException)?.problem?.errors?.get("reason")
     Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
-        MbSectionHeader(stringResource(R.string.suggestions_who))
         BasicText(stringResource(R.string.suggestions_who_teachers), style = noteStyle())
         MbCheckbox(staff, { staff = it }, stringResource(R.string.suggestions_who_staff))
         MbCheckbox(guardians, { guardians = it }, stringResource(R.string.suggestions_who_guardians))

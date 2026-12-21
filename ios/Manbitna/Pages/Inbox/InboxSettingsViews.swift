@@ -26,6 +26,17 @@ enum InboxAges {
         return overlapping ? nil : bands
     }
 
+    /// `bands` with the group `from` to `to` added, sorted; nil when it is not two ages in order or overlaps one already
+    /// there (Android `addAgeBand`). Digits of any script are read.
+    static func add(_ bands: [InboxSchemas.AgeBand], from: String, to: String) -> [InboxSchemas.AgeBand]? {
+        guard let first = Int(inboxNormaliseDigits(from).trimmingCharacters(in: .whitespacesAndNewlines)),
+              let last = Int(inboxNormaliseDigits(to).trimmingCharacters(in: .whitespacesAndNewlines)),
+              first >= 0, last >= first
+        else { return nil }
+        let all = (bands + [InboxSchemas.AgeBand(minimumYears: first, maximumYears: last)]).sorted { $0.minimumYears < $1.minimumYears }
+        return zip(all, all.dropFirst()).contains { $0.maximumYears >= $1.minimumYears } ? nil : all
+    }
+
     static func text(_ bands: [InboxSchemas.AgeBand]) -> String {
         bands.map { "\($0.minimumYears)-\($0.maximumYears)" }.joined(separator: ", ")
     }
@@ -41,61 +52,111 @@ struct InboxSettingsView: View {
 
     var body: some View {
         InboxPage(title: l10n.t("inbox-settings"), onBack: onBack) {
-            InboxLoad(env: env, fetch: { try await env.service.settings() }) { settings, _ in
-                InboxSettingsForm(env: env, initial: settings)
+            InboxLoad(env: env, fetch: { (try await env.service.settings(), try await Self.officeStaff(env)) }) { loaded, _ in
+                InboxSettingsForm(env: env, initial: loaded.0, staff: loaded.1)
             }
         }
     }
+
+    /// Every director and administrator, all pages: only they may hold an inbox duty.
+    private static func officeStaff(_ env: InboxEnv) async throws -> [MbOption] {
+        var found: [MbOption] = []
+        var seen = Set<String>()
+        var cursor: String?
+        repeat {
+            let page = try await env.service.options(.staff, cursor: cursor)
+            for member in page.staff where (member.role == .director || member.role == .administrator) && seen.insert(member.membershipId).inserted {
+                found.append(MbOption(id: member.membershipId, label: member.label))
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
+        return found
+    }
 }
 
+/// The settings (005 FR-017, FR-021; 028 FR-034): who answers family enquiries and follows up urgent announcements,
+/// which student ages may ask questions, and whether senders may correct their announcements. Ported from `InboxSettingsScreen.kt`.
 private struct InboxSettingsForm: View {
     let env: InboxEnv
-    let initial: InboxSchemas.Settings
+    let staff: [MbOption]
 
     @State private var actions: InboxActions
     @State private var duties: [String?]
-    @State private var selectedDuty: Int?
-    @State private var ages: String
+    @State private var bands: [InboxSchemas.AgeBand]
+    @State private var from = ""
+    @State private var to = ""
     @State private var corrections: Bool
     @State private var saved = false
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
 
-    private static let dutyKeys = ["inbox-office-primary", "inbox-office-backup", "inbox-urgent-primary", "inbox-urgent-backup"]
+    /// The default assignment (005 FR-021: the administrator, the director as backup) in a duty picker.
+    private static let defaultDuty = "default"
 
-    init(env: InboxEnv, initial: InboxSchemas.Settings) {
+    init(env: InboxEnv, initial: InboxSchemas.Settings, staff: [MbOption]) {
         self.env = env
-        self.initial = initial
+        self.staff = staff
         _actions = State(initialValue: InboxActions(onFailure: env.onFailure))
         _duties = State(initialValue: [initial.officePrimary, initial.officeBackup, initial.urgentPrimary, initial.urgentBackup])
-        _ages = State(initialValue: InboxAges.text(initial.studentQuestionAges))
+        _bands = State(initialValue: initial.studentQuestionAges.sorted { $0.minimumYears < $1.minimumYears })
         _corrections = State(initialValue: initial.senderCorrections)
     }
 
     var body: some View {
-        let ranges = InboxAges.parse(ages)
+        let added = InboxAges.add(bands, from: from, to: to)
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             InboxFeedback(actions: actions)
-            VStack(spacing: 0) {
-                ForEach(Array(Self.dutyKeys.enumerated()), id: \.offset) { index, key in
-                    InboxChoice(label: l10n.t(key), selected: selectedDuty == index) { selectedDuty = index }
+            section("inbox-settings-enquiries", help: "inbox-settings-enquiries-help")
+            duty(0, label: "inbox-settings-in-charge", default: "inbox-settings-default-admin")
+            duty(1, label: "inbox-settings-backup", default: "inbox-settings-default-director")
+
+            section("inbox-settings-urgent", help: "inbox-settings-urgent-help")
+            duty(2, label: "inbox-settings-in-charge", default: "inbox-settings-default-admin")
+            duty(3, label: "inbox-settings-backup", default: "inbox-settings-default-director")
+
+            section("inbox-settings-questions", help: "inbox-settings-questions-help")
+            if bands.isEmpty {
+                InboxText(text: l10n.t("inbox-settings-questions-off"))
+            } else {
+                MbListCard {
+                    ForEach(Array(bands.enumerated()), id: \.offset) { index, band in
+                        MbListRow(
+                            primary: l10n.t("inbox-settings-age-band", String(band.minimumYears), String(band.maximumYears)),
+                            showDivider: index < bands.count - 1,
+                            trailing: {
+                                MbIconButton(icon: "x", label: l10n.t("inbox-settings-remove-ages"), enabled: !actions.busy) {
+                                    bands.remove(at: index)
+                                    saved = false
+                                }
+                            }
+                        )
+                    }
                 }
             }
-            if let duty = selectedDuty { dutyChoices(duty) }
-            MbTextField(
-                label: l10n.t("inbox-student-ages"), text: Binding(get: { ages }, set: { ages = $0; saved = false }),
-                kind: .ltr, help: l10n.t("inbox-student-ages-hint"), enabled: !actions.busy
-            )
-            MbCheckbox(
+            HStack(alignment: .bottom, spacing: Tokens.Space.s2) {
+                MbTextField(label: l10n.t("inbox-settings-age-from"), text: ageBinding($from), kind: .number, enabled: !actions.busy)
+                MbTextField(label: l10n.t("inbox-settings-age-to"), text: ageBinding($to), kind: .number, enabled: !actions.busy)
+            }
+            if !from.isEmpty, !to.isEmpty, added == nil { InboxText(text: l10n.t("problem-validation-failed")) }
+            MbButton(l10n.t("inbox-settings-add-ages"), variant: .secondary, size: .wide, enabled: added != nil && !actions.busy) {
+                guard let added else { return }
+                bands = added
+                from = ""
+                to = ""
+                saved = false
+            }
+
+            section("inbox-settings-corrections", help: "inbox-settings-corrections-help")
+            MbSwitch(
                 label: l10n.t("inbox-author-corrections"),
                 isOn: Binding(get: { corrections }, set: { corrections = $0; saved = false }), enabled: !actions.busy
             )
-            if ranges == nil { InboxText(text: l10n.t("problem-validation-failed")) }
+
             if saved { InboxText(text: l10n.t("inbox-settings-saved")) }
-            InboxButton(l10n.t("action-save"), enabled: ranges != nil && !actions.busy) {
-                guard let ranges else { return }
+            InboxButton(l10n.t("action-save"), enabled: !actions.busy) {
                 let input = InboxSchemas.Settings(
                     officePrimary: duties[0], officeBackup: duties[1], urgentPrimary: duties[2], urgentBackup: duties[3],
-                    studentQuestionAges: ranges, senderCorrections: corrections
+                    studentQuestionAges: bands, senderCorrections: corrections
                 )
                 actions.write { [env] key in
                     _ = try await env.service.setSettings(input, key: key)
@@ -105,20 +166,29 @@ private struct InboxSettingsForm: View {
         }
     }
 
-    @ViewBuilder private func dutyChoices(_ duty: Int) -> some View {
-        InboxHeading(text: l10n.t(Self.dutyKeys[duty]))
-        InboxChoice(label: l10n.t("inbox-default-assignment"), selected: duties[duty] == nil, enabled: !actions.busy) {
-            duties[duty] = nil
+    /// Two digits at most, as Android; the number field already turns Arabic digits into ASCII.
+    private func ageBinding(_ text: Binding<String>) -> Binding<String> {
+        Binding(get: { text.wrappedValue }, set: { text.wrappedValue = String($0.prefix(2)) })
+    }
+
+    private func duty(_ index: Int, label: String, default defaultLabel: String) -> some View {
+        MbSelect(
+            label: l10n.t(label), options: [MbOption(id: Self.defaultDuty, label: l10n.t(defaultLabel))] + staff,
+            selectedId: duties[index] ?? Self.defaultDuty, enabled: !actions.busy
+        ) { id in
+            duties[index] = id == Self.defaultDuty ? nil : id
             saved = false
         }
-        InboxOptionsView(env: env, kind: .staff) { page in
-            ForEach(page.staff.filter { $0.role == .director || $0.role == .administrator }, id: \.membershipId) { member in
-                InboxChoice(label: member.label, selected: duties[duty] == member.membershipId, enabled: !actions.busy) {
-                    duties[duty] = member.membershipId
-                    saved = false
-                }
-            }
+    }
+
+    /// A section heading with one line saying what it decides.
+    private func section(_ title: String, help: String) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s1) {
+            InboxHeading(text: l10n.t(title))
+            Text(verbatim: l10n.t(help)).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.top, Tokens.Space.s2)
     }
 }
 
