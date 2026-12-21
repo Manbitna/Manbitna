@@ -101,20 +101,11 @@ impl Category {
         }
     }
 
-    /// A category appears in settings once something delivers it (FR-002). The 2026-12-20
-    /// categories get their producers with 038, 039 and 040, which flip their line here.
-    pub const fn has_producer(self) -> bool {
-        !matches!(
-            self,
-            Self::UrgentPresenceRequests | Self::TeacherNotes | Self::ExtraSessions
-        )
-    }
-
+    /// All current categories have producers. Settings follow the active role's audience.
     pub const fn in_settings(self, role: Role) -> bool {
-        self.has_producer() && self.reaches(role)
+        self.reaches(role)
     }
 
-    /// A missing preference is enabled. Mandatory categories cannot be switched off.
     pub const fn enabled(self, saved: Option<bool>) -> bool {
         self.mandatory() || !matches!(saved, Some(false))
     }

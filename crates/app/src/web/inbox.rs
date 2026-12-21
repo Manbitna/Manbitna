@@ -1120,7 +1120,7 @@ async fn link(
                     _ => return Err(auth.problem(ProblemCode::NotFound)),
                 }
             } else {
-                let (route, target) = db::staff_alerts::linked_staff_alert(&req, recipient)
+                let (route, target) = db::staff_alerts::linked_staff_web_alert(&req, recipient)
                     .await
                     .map_err(|e| problem(&auth, e))?
                     .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
@@ -1147,7 +1147,7 @@ const STAFF_ALERT_ROUTES: &[(&str, fn(&Actor, Uuid) -> String)] = &[
     (db::behaviour::alerts::ROUTE, |a: &Actor, id: Uuid| crate::behaviour::web_href(&a.school.slug, a.role, id)),
 ];
 
-fn staff_alert_path(actor: &Actor, route: &str, target: Uuid) -> String {
+pub(crate) fn staff_alert_path(actor: &Actor, route: &str, target: Uuid) -> String {
     STAFF_ALERT_ROUTES
         .iter()
         .find(|(key, _)| *key == route)

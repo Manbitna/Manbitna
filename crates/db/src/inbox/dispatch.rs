@@ -89,6 +89,27 @@ pub async fn preferences(req: &Request<'_>) -> Result<Preferences> {
     })
 }
 
+pub async fn web_registrations(req: &Request<'_>) -> Result<Vec<Uuid>> {
+    let rows = req.tx.query_typed(
+        "SELECT id FROM inbox_devices WHERE school_id = app.current_school_id()
+           AND membership_id = app.current_membership_id() AND revoked_at IS NULL AND expires_at > now()
+           AND ((kind = 'web_push' AND session_id = $1) OR ($2 AND kind = 'demo')) ORDER BY id",
+        &[(&req.actor.session_id, Type::UUID), (&cfg!(feature = "demo"), Type::BOOL)],
+    ).await?;
+    Ok(rows.iter().map(|row| row.get(0)).collect())
+}
+
+/// Browser permission or subscription was lost in this session. Keep other devices and roles.
+pub async fn revoke_current_web_registrations(req: &Request<'_>) -> Result<()> {
+    req.tx.execute_typed(
+        "UPDATE inbox_devices SET revoked_at = now()
+          WHERE school_id = app.current_school_id() AND membership_id = app.current_membership_id()
+            AND session_id = $1 AND kind = 'web_push' AND revoked_at IS NULL",
+        &[(&req.actor.session_id, Type::UUID)],
+    ).await?;
+    Ok(())
+}
+
 pub async fn set_email(
     req: &Request<'_>,
     enabled: bool,

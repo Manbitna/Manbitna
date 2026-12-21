@@ -50,6 +50,7 @@ pub mod homes;
 pub mod http;
 pub mod imports;
 pub mod inbox;
+mod notification_center;
 pub mod jobs;
 pub mod layout;
 pub mod lifecycle;

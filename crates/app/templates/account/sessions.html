@@ -31,6 +31,17 @@
     </form>
   </section>
 
+  {% if !notification_links.is_empty() %}
+  <section class="stack" aria-labelledby="notification-prefs-h">
+    <h2 class="t-heading" id="notification-prefs-h">{{ tr.t("inbox-alert-preferences") }}</h2>
+    <ul class="stack">
+      {% for (href, label) in notification_links %}
+      <li><a class="btn" data-variant="secondary" href="{{ href }}">{{ label }}</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   <section class="stack" aria-labelledby="sessions-h">
     <h2 class="t-heading" id="sessions-h">{{ sessions_title }}</h2>
     <p class="t-body" data-testid="sessions-count">{{ sessions_count }}</p>

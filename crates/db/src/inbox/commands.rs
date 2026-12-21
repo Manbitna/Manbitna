@@ -5,7 +5,7 @@ use uuid::Uuid;
 use crate::context::Request;
 use crate::inbox::Refusal;
 
-pub(super) struct Receipt {
+pub(crate) struct Receipt {
     pub id: Uuid,
     pub revision: i32,
     pub replay: bool,
@@ -13,7 +13,7 @@ pub(super) struct Receipt {
 
 /// The inserted reservation and mutation share the request transaction. On refusal the caller
 /// rolls that transaction back. A concurrent duplicate waits on the unique index.
-pub(super) async fn reserve(
+pub(crate) async fn reserve(
     req: &Request<'_>,
     operation: &str,
     key: Uuid,

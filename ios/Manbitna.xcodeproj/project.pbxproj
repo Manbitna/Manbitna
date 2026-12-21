@@ -22,6 +22,7 @@
 		B1000000000000000000010D /* ExtraSessions039 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020D /* ExtraSessions039 */; };
 		B10000000000000000000138 /* Presence038 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000238 /* Presence038 */; };
 		B10000000000000000000140 /* Behaviour040 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000240 /* Behaviour040 */; };
+		B10000000000000000000141 /* NotificationCenter041 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000241 /* NotificationCenter041 */; };
 		B1000000000000000000010E /* Notifications037 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020E /* Notifications037 */; };
 		B10000000000000000000107 /* Home012 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000207 /* Home012 */; };
 		B10000000000000000000110 /* Sentry-Dynamic in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000210 /* Sentry-Dynamic */; };
@@ -106,6 +107,7 @@
 				B1000000000000000000010D /* ExtraSessions039 in Frameworks */,
 				B10000000000000000000138 /* Presence038 in Frameworks */,
 				B10000000000000000000140 /* Behaviour040 in Frameworks */,
+				B10000000000000000000141 /* NotificationCenter041 in Frameworks */,
 				B1000000000000000000010E /* Notifications037 in Frameworks */,
 				B10000000000000000000107 /* Home012 in Frameworks */,
 				B10000000000000000000110 /* Sentry-Dynamic in Frameworks */,
@@ -196,6 +198,7 @@
 				B1000000000000000000020D /* ExtraSessions039 */,
 				B10000000000000000000238 /* Presence038 */,
 				B10000000000000000000240 /* Behaviour040 */,
+				B10000000000000000000241 /* NotificationCenter041 */,
 				B1000000000000000000020E /* Notifications037 */,
 				B10000000000000000000207 /* Home012 */,
 				B10000000000000000000210 /* Sentry-Dynamic */,
@@ -651,6 +654,10 @@
 		B10000000000000000000240 /* Behaviour040 */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Behaviour040;
+		};
+		B10000000000000000000241 /* NotificationCenter041 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NotificationCenter041;
 		};
 		B1000000000000000000020E /* Notifications037 */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -70,6 +70,7 @@ pub struct DirectorMembershipChoice {
 #[template(path = "account/sessions.html")]
 #[allow(dead_code)]
 struct AccountPage {
+    notification_links: Vec<(String, String)>,
     install_school: Option<String>,
     layout: Layout,
     tr: Translator,
@@ -212,7 +213,20 @@ async fn build(
             revoke_action: format!("/account/mcp-tokens/{}/revoke", t.id),
         })
         .collect();
+    let notification_links = memberships.iter().filter_map(|membership| {
+        let slug = membership.school_slug.as_deref()?;
+        let role = membership.role.as_deref().and_then(domain::Role::parse)?;
+        membership.membership_id?;
+        let label = format!(
+            "{} · {}",
+            membership.school_name_ar.as_deref().unwrap_or(slug),
+            tr.t(role.message_key()),
+        );
+        let href = crate::school_host::school_path(slug, format_args!("/{}/notifications/preferences", role.as_str()));
+        Some((href, label))
+    }).collect();
     let page = AccountPage {
+        notification_links,
         // Session has already verified a current membership on this host.
         install_school: session.school_host.as_ref().and_then(|host| host.branding()).map(|s| s.name_ar.clone()),
         layout: layout_for_account(&account.appearance, tr, tr.t("account-title")),

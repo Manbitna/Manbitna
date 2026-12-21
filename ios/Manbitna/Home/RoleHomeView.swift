@@ -7,6 +7,7 @@ extension SchoolPage {
         switch self {
         case .Home: "nav-home"
         case .Account: "nav-account"
+        case .NotificationCenter: "notification-center-title"
         case .School: "nav-school"
         case .Inbox: "inbox-title"
         case .Suggestions: "suggestions-title"

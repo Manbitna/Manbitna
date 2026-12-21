@@ -4603,3 +4603,29 @@ students-invite-submitted = Élève inscrit. Les invitations des responsables l�
 students-invite-held = Élève inscrit. Certaines invitations sont en attente à cause du quota quotidien.
 students-invite-unconfirmed = Élève inscrit. L’envoi d’une invitation n’a pas pu être confirmé. Vérifiez les invitations avant de renvoyer.
 students-invite-replayed = Élève déjà inscrit. Vérifiez les invitations avant de renvoyer.
+
+# 041 · Browser notifications onboarding
+web-push-offer = Activer les notifications de l’école sur cet appareil ?
+web-push-later = Plus tard
+web-push-install = Depuis le menu de partage, ajoutez l’école à l’écran d’accueil, puis ouvrez l’application pour activer les notifications.
+web-push-blocked = Les notifications sont bloquées. Vous pouvez les autoriser dans les réglages du navigateur ou de l’appareil.
+web-push-device = Notifications sur cet appareil
+web-push-categories = Catégories de notifications
+web-push-email = E-mail de secours
+web-push-category-enable = Activer
+web-push-category-disable = Désactiver
+
+# 041 · Notification center
+notification-center-title = Notifications
+notification-center-all = Toutes
+notification-center-unread = Non lues
+notification-center-follow-up = À suivre
+notification-center-read-all = Tout marquer comme lu
+notification-center-empty = Aucune notification dans cette vue.
+notification-center-urgent = Urgent
+notification-center-more = Autres notifications
+notification-center-presence = Demande de présence urgente à suivre
+notification-center-cover = Remplacement mis à jour
+notification-center-behaviour = Note de comportement reçue
+notification-center-suggestion = Suggestion à examiner
+notification-center-extra-session = Séance exceptionnelle mise à jour

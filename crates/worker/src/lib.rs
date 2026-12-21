@@ -213,6 +213,8 @@ async fn fetch_inner(
     #[cfg(not(feature = "demo"))]
     if let Ok(key) = runtime::setting(&env, "INBOX_VAPID_PUBLIC_KEY")
         && key.len() == 87
+        && runtime::setting(&env, "INBOX_VAPID_JWK").is_ok_and(|value| !value.trim().is_empty())
+        && runtime::setting(&env, "INBOX_VAPID_SUBJECT").is_ok_and(|value| !value.trim().is_empty())
     {
         req.extensions_mut()
             .insert(app::inbox::delivery::WebPushPublicKey(key));

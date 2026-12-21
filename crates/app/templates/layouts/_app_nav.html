@@ -17,7 +17,7 @@
       {#- Phones have no rail: the global search (FR-016) opens from here. -#}
       {% if !shell.search_href.is_empty() %}<li><a class="switch-link" href="{{ shell.search_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-search"/></svg>{{ shell.search_title }}</a></li>{% endif %}
       {% for i in m.items.iter() %}
-      <li><a class="switch-link" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg>{{ i.label }}</a></li>
+      <li><a class="switch-link" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg>{{ i.label }}{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}</a></li>
       {% endfor %}
     </ul>
   </div>

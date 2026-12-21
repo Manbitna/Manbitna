@@ -61,7 +61,7 @@ pub const BASE_LAYOUT: &str = "crates/app/templates/layouts/base.html";
 pub const APP_LAYOUT: &str = "crates/app/templates/layouts/app.html";
 /// Product pages that load an island of their own, measured like the `/design` pages (base layout,
 /// app layout, the page's own scripts): feature 002's import pages carry `import.js`, 003's timetable editor `timetable-grid.js`.
-pub const PRODUCT_PAGES: [(&str, &str); 8] = [
+pub const PRODUCT_PAGES: [(&str, &str); 11] = [
     ("/students/new", "crates/app/templates/students/new.html"),
     ("/office/staff/new", "crates/app/templates/office/staff_new.html"),
     ("/students/import", "crates/app/templates/students/import_index.html"),
@@ -70,6 +70,9 @@ pub const PRODUCT_PAGES: [(&str, &str); 8] = [
     ("/teacher/sessions/{id}/register (004)", "crates/app/templates/attendance/teacher/register.html"),
     ("/students/{id}/contact (004)", "crates/app/templates/attendance/office/call_sheet.html"),
     ("/inbox/drafts/{id}", "crates/app/templates/inbox/compose.html"),
+    ("/director/", "crates/app/templates/homes/director.html"),
+    ("/notifications", "crates/app/templates/notifications/index.html"),
+    ("/notifications/preferences", "crates/app/templates/inbox/preferences.html"),
 ];
 
 /// One measured figure against its limit.
@@ -339,9 +342,23 @@ pub fn measure(root: &Path) -> Result<Report, String> {
         });
     }
     let app_html = read(root, APP_LAYOUT).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-    let (app_srcs, app_inline) = scripts_of(&app_html);
+    let task_layout = std::fs::read_to_string(root.join("crates/app/templates/layouts/task.html")).unwrap_or_default();
     for (route, rel) in PRODUCT_PAGES.into_iter().filter(|_| root.join(APP_LAYOUT).exists()) {
         let html = read(root, rel).map(|b| String::from_utf8_lossy(&b).into_owned())?;
+        let inherits_task = html.contains(r#"{% extends "layouts/task.html" %}"#);
+        let push_block = "{% block web_push_head %}";
+        let omits_offer = html.contains(push_block) || (inherits_task && task_layout.contains(push_block));
+        let inherited = if omits_offer {
+            if let Some((before, after)) = app_html.split_once(push_block) {
+                let (_, after) = after.split_once("{% endblock %}").ok_or("unclosed web_push_head block")?;
+                format!("{before}{after}")
+            } else {
+                app_html.clone()
+            }
+        } else {
+            app_html.clone()
+        };
+        let (app_srcs, app_inline) = scripts_of(&inherited);
         let (mut srcs, mut inline) = scripts_of(&html);
         srcs.splice(0..0, base_srcs.iter().chain(&app_srcs).cloned());
         inline.splice(0..0, base_inline.iter().chain(&app_inline).cloned());

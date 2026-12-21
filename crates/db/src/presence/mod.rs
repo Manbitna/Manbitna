@@ -934,15 +934,18 @@ async fn escalate(
     )
     .await?;
     let inserted = tx
-        .execute_typed(
+        .query_typed(
             "INSERT INTO presence_request_events (id, school_id, request_id, kind, level, data)
              VALUES (app.uuid_v7(), app.current_school_id(), $1, 'escalated', $2,
                      jsonb_build_object('target', $3::uuid, 'callMe', $4::boolean))
-             ON CONFLICT DO NOTHING",
+             ON CONFLICT DO NOTHING RETURNING id",
             &[(&request, Type::UUID), (&level, Type::INT2), (&target, Type::UUID), (&due.is_none(), Type::BOOL)],
         )
         .await?;
-    let Some(target) = target.filter(|_| inserted == 1) else { return Ok(None) };
+    let (Some(target), Some(event)) = (target, inserted.first()) else { return Ok(None) };
+    crate::notification_center::project(
+        tx, &[target], crate::notification_center::Kind::PresenceEscalation, event.try_get(0)?, &[request],
+    ).await?;
     // The foundation's staff alert carrier (037 T052): a push to the target only, never in الرسائل.
     let alert_target = crate::staff_alerts::StaffAlertTarget { route: rules::ITEM_TYPE, id: request };
     let ids = match by {

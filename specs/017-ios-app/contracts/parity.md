@@ -154,6 +154,7 @@ suggestion box.
 | V01 | School conversations list, filters and Arabic search (031 FR-004, FR-005, FR-007) | `031:listConversations`, `031:searchConversations`, `031:getConversationOptions` | `ConversationsListScreen` | `ConversationsListView` | built |
 | V02 | Notice discussions and group rooms: posts, quotes, official answers, polls, votes, mute (031 FR-001 to FR-005, FR-009) | `031:getConversationChanges`, `031:createConversationPost`, `031:voteOnConversationPost`, `031:updateConversationParticipation` | `ConversationDetailScreen` | `ConversationDetailView` | built |
 | V03 | Moderation, reporting, corrections and school opt-in settings (031 FR-006, FR-011) | `031:reportConversationPost`, `031:performConversationAction`, `031:updateConversationSettings` | `ConversationDetailScreen` | `ConversationDetailView` | built |
+| N01 | Direction notification center and Home entry (041 FR-003, FR-006–008) | `041:listNotificationCenter`, `041:openNotificationCenterAlert`, `012:notificationUnreadBadge` | `NotificationCenterScreen`, `OfficeHomeContent` | `NotificationCenterView`, `OfficeHomeView` | built |
 
 ## Shared building blocks
 

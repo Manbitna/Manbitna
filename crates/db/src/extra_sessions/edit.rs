@@ -227,7 +227,7 @@ pub async fn edit(req: &Request<'_>, channel: Channel, session_id: Uuid, ch: &Ch
             .await?;
     }
     let reason_given = ch.reason.as_deref().filter(|r| !r.trim().is_empty());
-    events::insert(
+    let occurrence = events::insert(
         &req.tx,
         &events::NewEvent {
             session_id,
@@ -249,7 +249,7 @@ pub async fn edit(req: &Request<'_>, channel: Channel, session_id: Uuid, ch: &Ch
         event = event.reason(r);
     }
     audit(&req.tx, req, req.request_id, &event).await?;
-    super::alerts::alert(req, session_id, &[cur.teacher_id, teacher]).await?;
+    super::alerts::alert(req, session_id, occurrence, &[cur.teacher_id, teacher]).await?;
     Ok(())
 }
 
@@ -267,7 +267,7 @@ pub async fn cancel(req: &Request<'_>, channel: Channel, session_id: Uuid, reaso
             .execute_typed("UPDATE extra_sessions SET review_reset_at = now(), updated_at = now() WHERE session_id = $1", &[(&session_id, Type::UUID)])
             .await?;
     }
-    events::insert(
+    let occurrence = events::insert(
         &req.tx,
         &events::NewEvent { session_id, kind: "cancelled", actor: Some(req.actor.membership_id), channel, reason, before: None, after: None, change_id: None },
     )
@@ -277,6 +277,6 @@ pub async fn cancel(req: &Request<'_>, channel: Channel, session_id: Uuid, reaso
         event = event.reason(r);
     }
     audit(&req.tx, req, req.request_id, &event).await?;
-    super::alerts::alert(req, session_id, &[cur.teacher_id]).await?;
+    super::alerts::alert(req, session_id, occurrence, &[cur.teacher_id]).await?;
     Ok(())
 }

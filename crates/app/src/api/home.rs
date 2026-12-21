@@ -272,9 +272,18 @@ async fn summary(auth: Auth, State(config): State<Config>, Extension(db): Extens
     };
     let tr = crate::page::translator_for_actor(&actor);
     let cards = providers.map(|Extension(p)| p).unwrap_or_default().collect(&req, tr).await.map_err(|e| auth.internal(e))?;
+    let badge = if actor.role.is_office() {
+        Some(db::notification_center::badge(&req).await.map_err(|e| auth.internal(e))?)
+    } else {
+        None
+    };
     req.commit().await.map_err(|e| auth.internal(e))?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    Ok(reply(StatusCode::OK, &summary_json(&actor, &data, access, fees.as_ref(), today, now, &fmt, &cards)))
+    let mut summary = summary_json(&actor, &data, access, fees.as_ref(), today, now, &fmt, &cards);
+    if let Some(badge) = badge {
+        summary["notificationUnreadBadge"] = json!(badge);
+    }
+    Ok(reply(StatusCode::OK, &summary))
 }
 
 /// openapi `SearchResults`.

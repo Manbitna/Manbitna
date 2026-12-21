@@ -14,6 +14,13 @@
     `mb:refresh` and htmx swaps in the same block of a fresh copy of this page. -#}
 <div id="home-live" class="of-page" data-refresh hx-get="{{ v.refresh_href }}" hx-trigger="mb:refresh" hx-select="#home-live" hx-swap="outerHTML" hx-disinherit="*">
 {{ home::band("", v.greeting, v.sub, "", v.actions) }}
+{% if let Some(href) = notification_href %}
+<a class="btn center-home-entry" data-variant="secondary" href="{{ href }}">
+  <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>
+  {{ tr.t("notification-center-title") }}{% if notification_badge > 0 %} · <bdi>{{ notification_badge_label }}</bdi>{% endif %}
+</a>
+{% endif %}
+
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
 {% if let Some(b) = v.attention %}{{ home::attention(b) }}{% endif %}
 {% if let Some(a) = v.alert %}{{ home::alert(a) }}{% endif %}

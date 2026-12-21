@@ -49,7 +49,8 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<
                    s.digit_system::text AS digit_system, s.name_ar, s.name_latin, s.slug, s.palette_id, s.logo_object_key,
                    coalesce(p.name_ar, p.name_latin) AS demo_label, dev.kind, dev.destination, dev.p256dh, dev.auth_key,
                    m.id IS NOT NULL AND (a.category IN ('essential_notices', 'cover_action', 'urgent_presence_requests')
-                       OR coalesce(pref.enabled, true)) AS allowed
+                       OR coalesce(pref.enabled, true))
+                       AND (dev.kind IS DISTINCT FROM 'web_push' OR app.staff_web_alert_allowed(a.id)) AS allowed
             FROM staff_alert_dispatches d
             JOIN staff_alerts a ON a.school_id = d.school_id AND a.id = d.alert_id
             JOIN job_school s ON s.id = d.school_id

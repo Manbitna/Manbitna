@@ -127,6 +127,7 @@ components:
       type: object
       required: [role, date, weekday, now, refreshSeconds, quickActions]
       properties:
+        notificationUnreadBadge: { type: integer, minimum: 0 }
         role: {type: string, enum: [director, administrator, finance_officer]}
         date: {type: string, format: date}
         weekday: {type: integer, minimum: 1, maximum: 7, description: 'ISO, Monday = 1'}

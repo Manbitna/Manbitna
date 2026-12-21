@@ -1,0 +1,43 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, actions, home, tr.t("action-back")) }}
+<div class="cluster">
+  {% for (label, key, selected) in filters %}
+  <a class="btn" data-variant="secondary" href="{{ base }}?filter={{ key }}"{% if *selected %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+  <a class="btn" data-variant="secondary" href="{{ preferences }}">{{ tr.t("inbox-alert-preferences") }}</a>
+</div>
+<form method="post" action="{{ base }}/read-all">
+  <input type="hidden" name="command" value="{{ command }}">
+  <input type="hidden" name="filter" value="{{ filter }}">
+  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("notification-center-read-all") }}</button>
+</form>
+{% if rows.is_empty() %}
+<p>{{ tr.t("notification-center-empty") }}</p>
+{% else %}
+<ul class="center-list">
+  {% for row in rows %}
+  <li>
+    <form method="post" action="{{ base }}/{{ row.id }}/open">
+      <input type="hidden" name="command" value="{{ row.id }}">
+      <button class="center-row" type="submit"{% if row.unread %} data-unread{% endif %}>
+        <span class="center-event">
+          <strong>{{ row.title }}</strong>
+          <span>
+            {% if row.unread %}{{ tr.t("notification-center-unread") }}{% endif %}
+            {% if row.pending %} · {{ tr.t("notification-center-follow-up") }}{% endif %}
+          </span>
+        </span>
+        <span class="center-event center-meta">
+          <bdi>{{ row.time }}</bdi>
+          {% if row.urgent %}<strong>{{ tr.t("notification-center-urgent") }}</strong>{% endif %}
+        </span>
+      </button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if let Some(href) = next %}<a class="btn" data-variant="secondary" href="{{ href }}">{{ tr.t("notification-center-more") }}</a>{% endif %}
+{% endblock %}

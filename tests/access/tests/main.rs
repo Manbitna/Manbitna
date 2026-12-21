@@ -147,3 +147,5 @@ mod presence;
 
 // 040 behaviour notes
 mod behaviour_notes;
+
+mod notification_center;

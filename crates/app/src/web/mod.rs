@@ -32,6 +32,7 @@ pub mod finance;
 pub mod home;
 pub mod search;
 pub mod inbox;
+mod notification_center;
 mod install;
 pub mod invitations;
 pub mod office;
@@ -66,6 +67,7 @@ pub fn routes() -> Router<Config> {
         .merge(home::routes())
         .merge(search::routes())
         .merge(inbox::routes())
+        .merge(notification_center::routes())
         .merge(conversations::routes())
         .merge(admin::routes())
         .merge(students::routes())

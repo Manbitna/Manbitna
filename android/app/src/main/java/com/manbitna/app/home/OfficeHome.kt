@@ -389,6 +389,18 @@ internal fun OfficeHomeContent(
                 if (summary.attention.isNotEmpty()) {
                     item(key = "attention") { MbAttentionBlock(summary.attention, attentionRoutes, onAttention) }
                 }
+                summary.notificationUnreadBadge?.let { badge ->
+                    item(key = "notifications") {
+                        val title = stringResource(R.string.notification_center_title)
+                        MbButton(
+                            text = if (badge > 0) "$title · ${digits.format(badge.toString())}" else title,
+                            onClick = { onOpen(SchoolRoute(SchoolPage.NotificationCenter)) },
+                            modifier = padded.fillMaxWidth(),
+                            variant = MbButtonVariant.Secondary,
+                            icon = R.drawable.ic_bell,
+                        )
+                    }
+                }
                 summary.decisions?.let { all ->
                     item(key = "decisions") {
                         // With the register list at hand, the overdue row below replaces the server's registers line.

@@ -197,6 +197,9 @@ pub struct Shell {
     pub role_title: String,
     /// The global search (FR-016, research R10); empty when the role may search nothing.
     pub search_href: String,
+    pub push_membership: String,
+    pub push_preferences_href: String,
+    pub push_action: String,
     pub search_label: String,
     pub search_title: String,
     /// What was searched, kept in the box on the results page.
@@ -205,6 +208,7 @@ pub struct Shell {
     pub switcher: Switcher,
     /// The notice of a failed enhanced write, for static/js/ui.js (015 FR-002).
     pub form_failure: FormFailure,
+    pub push_offer: PushOfferLabels,
     /// The small Manbitna endorsement of the footer (FR-004).
     pub endorsement: String,
     pub admin_label: String,
@@ -217,6 +221,17 @@ pub struct Shell {
     pub nav: Option<NavView>,
     entries: Vec<nav::Entry>,
     tr: Translator,
+}
+
+#[derive(Clone, Debug)]
+pub struct PushOfferLabels {
+    pub title: String,
+    pub enable: String,
+    pub later: String,
+    pub install: String,
+    pub blocked: String,
+    pub settings: String,
+    pub unavailable: String,
 }
 
 /// The path of a school's logo, empty when it has none.
@@ -279,6 +294,9 @@ impl Shell {
             } else {
                 String::new()
             },
+            push_membership: actor.membership_id.to_string(),
+            push_preferences_href: school_path(&actor.school.slug, format_args!("/{}/notifications/preferences", actor.role.as_str())),
+            push_action: school_path(&actor.school.slug, format_args!("/{}/inbox/preferences/push", actor.role.as_str())),
             search_label: tr.t("search-label"),
             search_title: tr.t("search-title"),
             search_q: String::new(),
@@ -301,6 +319,15 @@ impl Shell {
                 signout_href: "/account/sign-out".to_string(),
                 endorsement: tr.t("provider-endorsement"),
             },
+            push_offer: PushOfferLabels {
+                title: tr.t("web-push-offer"),
+                enable: tr.t("inbox-push-enable"),
+                later: tr.t("web-push-later"),
+                install: tr.t("web-push-install"),
+                blocked: tr.t("web-push-blocked"),
+                settings: tr.t("inbox-alert-preferences"),
+                unavailable: tr.t("inbox-push-unavailable"),
+            },
             endorsement: tr.t("provider-endorsement"),
             admin_label: tr.t("nav-administration"),
             admin_href,
@@ -310,6 +337,14 @@ impl Shell {
 }
 
 impl Shell {
+    pub fn with_notification_badge(mut self, count: i64) -> Self {
+        if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == "notification-center") {
+            entry.badge = u32::try_from(count).unwrap_or(u32::MAX);
+            self.nav = nav::view(&self.entries, self.tr);
+        }
+        self
+    }
+
     pub fn install_label(&self) -> String {
         self.tr.t("school-install-action")
     }

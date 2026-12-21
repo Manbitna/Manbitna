@@ -15,6 +15,7 @@ extension SchoolPage {
         case .Inbox, .Suggestions: "inbox"
         case .Conversations, .ConversationDetail: "message-circle"
         case .Account: "user"
+        case .NotificationCenter: "bell"
         case .Registers, .FamilyAttendance, .Outstanding: "clipboard-check"
         case .FamilyWeek, .Week, .Timetables: "calendar-days"
         case .Calendar: "calendar"

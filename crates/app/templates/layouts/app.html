@@ -7,7 +7,7 @@
    `layout` (base) and `shell` (crate::page::Shell). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/install.html" as install %}
-{% block head %}<script src="/js/ui.js" defer></script><script src="/js/forms.js" defer></script>{% block page_head %}{% endblock %}{% endblock %}
+{% block head %}<script src="/js/ui.js" defer></script><script src="/js/forms.js" defer></script>{% block web_push_head %}{% if !layout.noindex %}<script src="/js/inbox-push.js" defer></script><script src="/js/web-push-offer.js" defer></script>{% endif %}{% endblock %}{% block page_head %}{% endblock %}{% endblock %}
 {% block body %}
 {{ layout.banner|safe }}
 <div class="app-shell"{% block shell_attrs %}{% endblock %}>
@@ -22,6 +22,7 @@
   </aside>
   <div class="app-main"{% if shell.nav.is_some() %} data-nav="true"{% endif %}>
     {{ nav::context_switcher(shell.switcher) }}
+    {% block web_push_offer %}{% if !layout.noindex %}{% include "notifications/_web_push_offer.html" %}{% endif %}{% endblock %}
     <main id="main" class="page stack app-page" tabindex="-1">
       {% block page %}{% endblock %}
     </main>

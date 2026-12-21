@@ -1,4 +1,7 @@
 {% extends "layouts/app.html" %}
+{# Offer setup when the member leaves this focused workflow (041 FR-013). #}
+{% block web_push_head %}{% endblock %}
+{% block web_push_offer %}{% endblock %}
 {# One import batch (feature 002 T082; web-routes.md "Import"; FR-013, FR-014, FR-015; US3). By its status:
    `uploading` (the upload was interrupted: cancel and start again), `analysed` (the preview: counts,
    the filter, the rows with a decision for each flagged one, the confirm dialog with the counts),

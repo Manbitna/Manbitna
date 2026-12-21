@@ -101,6 +101,7 @@ const NOT_TEACHER: &[Role] = &[Role::Director, Role::Administrator, Role::Guardi
 /// Every page that has an entry, in the order of the navigation: unsectioned entries first, then
 /// each section's entries (FR-015). Pages not listed here do not exist yet.
 const DEFS: &[Def] = &[
+    Def { id: "notification-center", label: "notification-center-title", icon: "bell", path: "notifications", also: &[], action: Action::ViewSchedule, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: OFFICE, section: None },
     Def { id: "profile", label: "family-profile-title", icon: "user", path: "profile", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: None },
     // The office's rail, in the order of screens.md "Shared layout" (027 FR-001). Every destination the
@@ -354,12 +355,12 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
         );
         // Both office roles get Employees and the inventory. Settings and People still need their own grant.
         // 040 FR-019: the behaviour feed is the Director role's alone.
@@ -482,7 +483,7 @@ mod tests {
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 18 - (BAR_MAX - 1));
+        assert_eq!(v.more.as_ref().unwrap().items.len(), 19 - (BAR_MAX - 1));
         // Few entries: no folding.
         let guardian = items(&member(Role::Guardian, &[]), "sidr");
         let v = view(&guardian, tr).unwrap();

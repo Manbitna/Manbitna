@@ -130,6 +130,26 @@ val generateOpenApi031 by tasks.registering(GenerateTask::class) {
     globalProperties.set(mapOf("models" to "", "modelDocs" to "false", "modelTests" to "false"))
 }
 
+val openApi041Spec = rootProject.file("../specs/041-notification-center/contracts/openapi.yaml")
+val generatedOpenApi041Dir = layout.buildDirectory.dir("generated/openapi041")
+val generateOpenApi041 by tasks.registering(GenerateTask::class) {
+    inputs.file(openApi041Spec)
+    generatorName.set("kotlin")
+    library.set("jvm-ktor")
+    inputSpec.set(openApi041Spec.absolutePath)
+    outputDir.set(generatedOpenApi041Dir.get().asFile.absolutePath)
+    packageName.set("com.manbitna.api.notifications.generated")
+    typeMappings.set(mapOf("UUID" to "kotlin.String"))
+    configOptions.set(
+        mapOf(
+            "serializationLibrary" to "kotlinx_serialization",
+            "dateLibrary" to "string",
+            "enumPropertyNaming" to "UPPERCASE",
+        ),
+    )
+    globalProperties.set(mapOf("models" to "", "modelDocs" to "false", "modelTests" to "false"))
+}
+
 android {
     namespace = "com.manbitna.api"
     compileSdk = 35
@@ -150,11 +170,12 @@ android {
     sourceSets["main"].kotlin.srcDir(generatedApiDir)
     sourceSets["main"].kotlin.srcDir(generatedOpenApi005Dir.map { it.dir("src/main/kotlin") })
     sourceSets["main"].kotlin.srcDir(generatedOpenApi031Dir.map { it.dir("src/main/kotlin") })
+    sourceSets["main"].kotlin.srcDir(generatedOpenApi041Dir.map { it.dir("src/main/kotlin") })
     sourceSets["test"].resources.srcDir(rootProject.file("../specs/005-school-inbox/contracts/fixtures"))
 }
 
 tasks.named("preBuild") {
-    dependsOn(tasks.named("openApiGenerate"), generateOpenApi002, generateOpenApi005, generateOpenApi031)
+    dependsOn(tasks.named("openApiGenerate"), generateOpenApi002, generateOpenApi005, generateOpenApi031, generateOpenApi041)
 }
 
 dependencies {

@@ -161,7 +161,7 @@ async fn categories_038_040_urgent_is_mandatory_optional_ones_stay_per_membershi
     assert!(!Category::ExtraSessions.reaches(Role::Guardian));
     assert!(Category::UrgentPresenceRequests.reaches(Role::Guardian));
     for role in Role::ALL {
-        assert!(!Category::ExtraSessions.in_settings(role), "no producer yet");
+        assert_eq!(Category::ExtraSessions.in_settings(role), Category::ExtraSessions.reaches(role));
     }
 }
 

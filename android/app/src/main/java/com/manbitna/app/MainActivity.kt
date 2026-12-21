@@ -827,6 +827,12 @@ private fun SignedInSchool(
                                     },
                                 )
                             }
+                            SchoolPage.NotificationCenter -> com.manbitna.app.notifications.NotificationCenterScreen(
+                                remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) },
+                                context.settings.timezone,
+                                open,
+                                modifier,
+                            )
                             SchoolPage.Tuition -> TuitionScreen(
                                 clients.tuition, context.settings.currency, tuitionVersion,
                                 { open(SchoolRoute(SchoolPage.TuitionCharge, it)) }, modifier,

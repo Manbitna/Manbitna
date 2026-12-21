@@ -148,7 +148,7 @@ pub(crate) async fn on_publish(req: &Request<'_>, session_id: Uuid, change: &Cha
         )
         .await?;
     let reason = Some(change.reason.as_str()).filter(|r| !r.trim().is_empty());
-    events::insert(
+    let occurrence = events::insert(
         &req.tx,
         &events::NewEvent {
             session_id,
@@ -171,6 +171,6 @@ pub(crate) async fn on_publish(req: &Request<'_>, session_id: Uuid, change: &Cha
     }
     audit(&req.tx, req, req.request_id, &event).await?;
     let teacher: Option<Uuid> = req.tx.query_typed("SELECT teacher_id FROM sessions WHERE id = $1", &[(&session_id, Type::UUID)]).await?[0].try_get(0)?;
-    super::alerts::alert(req, session_id, &[teacher]).await?;
+    super::alerts::alert(req, session_id, occurrence, &[teacher]).await?;
     Ok(())
 }

@@ -1,4 +1,7 @@
 {% extends "layouts/app.html" %}
+{# Offer setup when the member leaves this focused workflow (041 FR-013). #}
+{% block web_push_head %}{% endblock %}
+{% block web_push_offer %}{% endblock %}
 {# 013 FR-001–FR-008: the same semantic seven-day table with or without the optional editing island.
    Slot forms and removal keep their guarded POST paths and revision checks. #}
 {% import "components/inputs.html" as inputs %}

@@ -765,6 +765,11 @@ pub async fn amend(req: &Request<'_>, a: &AmendAbsence<'_>) -> std::result::Resu
     )
     .await?;
 
+    let audience = report_audience(&req.tx, a.replacement_id).await?;
+    crate::notification_center::project(
+        &req.tx, &audience, crate::notification_center::Kind::CoverWork,
+        a.confirmed_outbox_id, &[a.replacement_id],
+    ).await?;
     get(&req.tx, a.replacement_id).await?.ok_or(Refusal::NotFound)
 }
 

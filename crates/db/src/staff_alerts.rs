@@ -152,3 +152,13 @@ mod tests {
         assert!(valid_route("presence_request") && !valid_route("") && !valid_route("Bad route"));
     }
 }
+
+/// Browser locators re-check live source access in addition to recipient ownership.
+pub async fn linked_staff_web_alert(req: &Request<'_>, alert: Uuid) -> Result<Option<(String, Uuid)>, Refusal> {
+    let rows = req.tx.query_typed(
+        "SELECT route, target_id FROM staff_alerts WHERE school_id = app.current_school_id()
+          AND id = $1 AND membership_id = app.current_membership_id() AND app.staff_web_alert_allowed(id)",
+        &[(&alert, Type::UUID)],
+    ).await?;
+    Ok(rows.first().map(|row| (row.get(0), row.get(1))))
+}

@@ -14,7 +14,7 @@ enum SchoolSections {
     private static let all: [Section] = [
         Section(titleKey: "nav-section-community", pages: [
             .Students, .Guardians, .Groups, .Staff, .OwnStaff, .Inventory, .Suggestions,
-            .BehaviourNotes, .MyBehaviourNotes, // 040 behaviour notes
+            .NotificationCenter, .BehaviourNotes, .MyBehaviourNotes, // 040 behaviour notes
         ]),
         Section(titleKey: "nav-section-planning", pages: [
             .Week, .Timetables, .Calendar, .Changes, .ExtraSessions, .CoverDesk, .OfficeAbsences, .MyAbsences,

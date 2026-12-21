@@ -12,18 +12,19 @@ Open the local demo, create a visit and enter the director persona. Use a second
 
 ## Automated checks
 
-The new suite selectors below are the planned test entry points. Run them after implementation lands and supply the repository's real test database configuration so DB-backed suites do not skip.
+Run the automated checks against an isolated, seeded PostgreSQL instance. Set `MANBITNA_REQUIRE_DB=1` so the database suites fail if the configuration is missing.
 
 ```sh
 cargo test -p domain notifications
 cargo test -p access-tests --test access -- notification_center::
 cargo test -p access-tests --test access -- notifications::
 cargo test -p access-tests --test access -- staff_alerts::
-cargo test -p app --test notification_center --test mcp --test demo_mailbox --test log_privacy
-node --test crates/worker/tests/inbox_push.test.mjs
+cargo test -p app --test mcp --test log_privacy
+cargo test -p app --features demo --test demo_mailbox
+node --test crates/worker/tests/inbox_push.test.mjs crates/worker/tests/web_push_onboarding.test.mjs
 cargo run -p tokens -- parity
 cargo run -p tokens -- budget
-npm run e2e -- tests/e2e/notification-center.spec.ts tests/e2e/web-push-onboarding.spec.ts tests/e2e/notification-preferences.spec.ts tests/e2e/school-install.spec.ts
+npm run e2e -- tests/e2e/notification-center.spec.ts tests/e2e/web-push-onboarding.spec.ts tests/e2e/school-install.spec.ts
 ```
 
 Run `ios/ManbitnaAPI/sync-contracts.sh`, `ios/scripts/lint.sh` and `ios/scripts/xcb.sh test`. On Android run `cd android && ./gradlew :api:test :app:testDebugUnitTest :app:verifyPaparazziDebug :app:compileDebugAndroidTestKotlin`, then the relevant device navigation/permission suites. Verify generated clients and parity register the same destination.

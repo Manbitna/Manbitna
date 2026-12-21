@@ -4603,3 +4603,29 @@ students-invite-submitted = Student enrolled. Guardian invitations were accepted
 students-invite-held = Student enrolled. Some guardian invitations are held by the daily email limit.
 students-invite-unconfirmed = Student enrolled. Sending a guardian invitation could not be confirmed. Check Invitations before resending.
 students-invite-replayed = Student already enrolled. Check Invitations before resending.
+
+# 041 · Browser notifications onboarding
+web-push-offer = Enable school notifications on this device?
+web-push-later = Later
+web-push-install = From the Share menu, add the school to your Home Screen, then open the app to enable notifications.
+web-push-blocked = Notifications are blocked. You can allow them in your browser or device settings.
+web-push-device = Notifications on this device
+web-push-categories = Notification categories
+web-push-email = Fallback email
+web-push-category-enable = Enable
+web-push-category-disable = Turn off
+
+# 041 · Notification center
+notification-center-title = Notifications
+notification-center-all = All
+notification-center-unread = Unread
+notification-center-follow-up = Needs follow-up
+notification-center-read-all = Mark all as read
+notification-center-empty = No notifications in this view.
+notification-center-urgent = Urgent
+notification-center-more = More notifications
+notification-center-presence = Urgent presence request needs follow-up
+notification-center-cover = Teacher cover update
+notification-center-behaviour = Behaviour note received
+notification-center-suggestion = Suggestion awaiting review
+notification-center-extra-session = Extra session update
