@@ -11,6 +11,8 @@ struct OpenedRegister: Sendable, Equatable {
     /// Pupils whose mark was corrected after submission.
     var corrected: Set<String> = []
     var room: String?
+    /// 039 R13: set for an extra session (live answers only, never the offline copy).
+    var extra: ExtraMark? = nil
 }
 
 /// The school's answer to one correction (004 R3 `CorrectionResult`).
@@ -75,7 +77,8 @@ struct RegisterReader: Sendable {
             arrivalAlertUntil: v.arrivalAlertUntil.map(WireTime.string)
         )
         return OpenedRegister(
-            snapshot: snapshot, corrected: Set(v.roster.filter { $0.corrected == true }.map(\.studentId)), room: v.session.room?.name
+            snapshot: snapshot, corrected: Set(v.roster.filter { $0.corrected == true }.map(\.studentId)), room: v.session.room?.name,
+            extra: v.session.extraSession.map { ExtraMark(type: $0._type, note: $0.note) }
         )
     }
 

@@ -128,7 +128,8 @@ extension FamilySession {
                     usualEnd: $0.usualEndTime, usualTeacher: $0.usualTeacher
                 )
             },
-            cover: view.cover != nil
+            cover: view.cover != nil,
+            extraSession: view.extraSession.map { ExtraMark(type: $0._type, note: $0.note) }
         )
     }
 }

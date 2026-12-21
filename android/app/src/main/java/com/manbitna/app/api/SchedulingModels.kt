@@ -15,6 +15,8 @@ data class ApiProblem(
     /** `roster_incomplete` (004 R3): the pupils still without a mark and the roster the school holds. */
     val missing: List<String> = emptyList(),
     val roster: List<RosterEntryDto> = emptyList(),
+    /** 039: a 409 on adding or editing an extra session carries the findings that blocked it. */
+    val check: CheckResult? = null,
 )
 
 class ProblemException(val problem: ApiProblem) : Exception(problem.title)
@@ -354,6 +356,8 @@ data class SessionView(
     val room: NamedRef? = null,
     val teacher: NamedRef? = null,
     val extra: Boolean = false,
+    /** 039 R13: the type (in the reader's language) and note of an extra session; null for any other session. */
+    val extraSession: ExtraSessionInfo? = null,
     val changes: List<SessionChangeMark> = emptyList(),
     val needsTeacher: String = "none",
     /** The substitute when the teacher shown comes from cover (004; shown with the cover word in 019). */
@@ -402,3 +406,85 @@ data class ProjectedSlot(
     val teacher: NamedRef?,
     val room: NamedRef?,
 )
+
+// ── 039: exceptional extra sessions ──────────────────────────────────────────
+
+data class ExtraSessionInfo(val type: String, val note: String?)
+
+/** What the add form sends (and the check reads). [teacherId] is the direction's choice; a teacher is always herself. */
+data class ExtraSessionInput(
+    val groupId: String,
+    val date: String,
+    val start: String,
+    val end: String,
+    val typeId: String,
+    val teacherId: String? = null,
+    val roomId: String? = null,
+    val note: String? = null,
+    val reason: String? = null,
+    val draft: Boolean = false,
+    /** The session being edited, so the check leaves it out (check only). */
+    val sessionId: String? = null,
+)
+
+/** One line of the availability check, already translated and redacted for the viewer (FR-013). */
+data class CheckFinding(
+    val kind: String,
+    val severity: String,
+    val text: String,
+    val field: String? = null,
+    val pupils: List<String> = emptyList(),
+)
+
+data class FreeTeacher(val id: String, val name: String, val free: Boolean, val whyNot: String?)
+
+data class CheckResult(
+    val findings: List<CheckFinding>,
+    val freeRooms: List<NamedRef>,
+    /** Direction only (FR-014), free first. */
+    val freeTeachers: List<FreeTeacher> = emptyList(),
+) {
+    val blocked: Boolean get() = findings.any { it.severity == "block" }
+}
+
+data class SessionType(val id: String, val label: String, val defaultKey: String?, val active: Boolean)
+
+data class ExtraSession(
+    val sessionId: String,
+    val group: GroupRef,
+    val date: String,
+    val start: String,
+    val end: String,
+    val room: NamedRef?,
+    val teacher: NamedRef,
+    val type: SessionType,
+    val note: String?,
+    /** scheduled, changed, cancelled or taught. */
+    val status: String,
+    /** teacher or office. */
+    val addedByRole: String,
+    val addedByName: String,
+    /** Direction only; null for a teacher. */
+    val seen: Boolean? = null,
+    val needsDecision: Boolean? = null,
+    val editable: Boolean,
+)
+
+data class ExtraSessionEvent(val kind: String, val actor: String?, val channel: String, val at: String, val reason: String?)
+
+data class ExtraSessionDetail(
+    val session: ExtraSession,
+    val reason: String?,
+    val check: CheckResult?,
+    val history: List<ExtraSessionEvent>,
+)
+
+data class ExtraSessionSummary(val count: Int, val byTeachers: Int, val minutes: Int)
+
+data class ExtraSessionList(val items: List<ExtraSession>, val summary: ExtraSessionSummary)
+
+/** An add is live at once (201), or a direction draft (202) published later from «مسودّات للنشر». */
+sealed interface ExtraSessionAdded {
+    data class Live(val session: ExtraSession) : ExtraSessionAdded
+    data class Draft(val changeId: String) : ExtraSessionAdded
+}

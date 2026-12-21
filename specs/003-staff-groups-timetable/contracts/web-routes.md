@@ -20,7 +20,8 @@ UI components are cited by their number in
     pages under `/s/{slug}/guardian/child/{studentId}/…`.
 - **Dates and times** are shown in the school timezone, with the school's digit system, month names and
   calendar (001 settings). The week starts on the school's first teaching day; weekend days are hidden
-  unless a programme teaches them. A form's date field is `ui::date` (#9, native `<input type="date">`
+  unless a programme teaches them or the week holds a session on that day. *Amended 2026-12-20 (039 FR-010,
+  FR-017)*: an extra session on a weekly rest day shows that day in every week view. A form's date field is `ui::date` (#9, native `<input type="date">`
   without JavaScript).
 - **Date ranges are half-open** (`[starts_on, ends_on)`, as in 001, 002 and 004). Range fields on forms (year, term,
   holiday, special timetable, staff end) ask for the last covered day ("حتى"); the handler stores
@@ -29,7 +30,8 @@ UI components are cited by their number in
   `kind="time"`, a native `<input type="time" step="300">`, 5-minute steps. 009 has no such variant yet; 003 asks
   for it (plan, "003 needs from 009") and renders the same field from tokens until then.
 - **Reasons**: every end, cancel, withdraw, override or transfer opens a dialog (#35) with a required
-  reason of at least 3 characters.
+  reason of at least 3 characters. *Amended 2026-12-20 (039 FR-004, FR-026)*: for an extra one-off session,
+  the reason in the add form and in the edit and cancel dialogs is optional.
 - **Drafts are office-only.** A teacher, student or guardian request for any draft URL is a 403. Family and
   teacher pages read published sessions only.
 - **No phone number or pay data** appears on any page of this feature, except the staff phone number, which

@@ -277,6 +277,17 @@ pub async fn check(tx: &impl GenericClient, marks: &impl RegisterMarksPort, kind
                 return Err(Refusal::Invalid("start_time", "validation-required"));
             };
             domain::timetable::slot_times(start, end).map_err(|(field, key)| Refusal::Invalid(field, key))?;
+            // 039 R3: only an extra session's date moves, never to the past.
+            if let Some(date) = after.get("session_date") {
+                let date = date.as_str().and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()).ok_or(Refusal::Invalid("session_date", "validation-required"))?;
+                let extra = tx.query_typed("SELECT EXISTS (SELECT 1 FROM extra_sessions WHERE session_id = $1)", &[(&id, Type::UUID)]).await?;
+                if !extra[0].try_get::<_, bool>(0)? {
+                    return Err(Refusal::Invalid("session_date", "validation-choice-invalid"));
+                }
+                if date < crate::timetable::local_today(tx).await? {
+                    return Err(Refusal::EffectiveDateInPast);
+                }
+            }
         }
         Kind::Teacher => {
             if let Some(teacher) = uuid_of("teacher_id") {

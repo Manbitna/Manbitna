@@ -21,7 +21,8 @@ class OfflineHousekeeping(
     /** Batches the verified account may send now, by membership and register. */
     data class Verified(val toSend: List<Pair<String, String>>, val endedRoles: List<UnsentWork>)
 
-    suspend fun unsentMarks(accountKey: String): Int = store.allMarks().count { it.accountKey == accountKey }
+    suspend fun unsentMarks(accountKey: String): Int = store.allMarks().count { it.accountKey == accountKey } +
+        store.allNotes().count { it.accountKey == accountKey } // 040 behaviour notes: a note is unsent work too
 
     /**
      * The school verified [accountKey] holding [membershipIds]: drops rosters of other accounts,
@@ -32,9 +33,11 @@ class OfflineHousekeeping(
         val now = nowMs()
         val marks = store.allMarks()
         val batches = store.allBatches()
+        val notes = store.allNotes() // 040 behaviour notes
         fun unsent(r: LocalRegisterEntity) =
             marks.any { it.accountKey == r.accountKey && it.membershipId == r.membershipId && it.sessionId == r.sessionId } ||
-                batches.any { it.accountKey == r.accountKey && it.membershipId == r.membershipId && it.sessionId == r.sessionId }
+                batches.any { it.accountKey == r.accountKey && it.membershipId == r.membershipId && it.sessionId == r.sessionId } ||
+                notes.any { it.accountKey == r.accountKey && it.membershipId == r.membershipId && it.sessionId == r.sessionId }
 
         val gone = mutableListOf<LocalRegisterEntity>()
         for (r in store.allRegisters()) {
@@ -53,6 +56,10 @@ class OfflineHousekeeping(
         batches
             .filter { it.accountKey == accountKey && it.membershipId in membershipIds && it.state == BatchState.NEEDS_SIGN_IN }
             .forEach { store.putBatch(it.copy(state = BatchState.QUEUED, attempts = 0)) }
+        // 040 behaviour notes: notes an expired sign-in held back wait again too.
+        store.allNotes()
+            .filter { it.accountKey == accountKey && it.membershipId in membershipIds && it.state == BatchState.NEEDS_SIGN_IN }
+            .forEach { store.putNote(it.copy(state = BatchState.QUEUED, attempts = 0)) }
 
         Verified(queued(accountKey, membershipIds), endedRoles(accountKey, membershipIds))
     }
@@ -69,7 +76,11 @@ class OfflineHousekeeping(
         val waiting = store.allMarks()
             .filter { it.accountKey == accountKey && it.membershipId in membershipIds && it.batchId == null }
             .map { it.membershipId to it.sessionId }
-        return (batches + waiting).distinct()
+        // 040 behaviour notes: a register whose marks are sent may still have notes to send.
+        val notes = store.allNotes()
+            .filter { it.accountKey == accountKey && it.membershipId in membershipIds && it.state == BatchState.QUEUED }
+            .map { it.membershipId to it.sessionId }
+        return (batches + waiting + notes).distinct()
     }
 
     /** Whether the version 1 quarantine holds anything (015 FR-031); never its content. */
@@ -79,12 +90,16 @@ class OfflineHousekeeping(
     suspend fun endedRoles(accountKey: String, membershipIds: Set<String>): List<UnsentWork> {
         val registers = store.allRegisters().filter { it.accountKey == accountKey }
             .associateBy { it.membershipId to it.sessionId }
-        return store.allMarks()
-            .filter { it.accountKey == accountKey && it.membershipId !in membershipIds }
-            .groupBy { it.membershipId to it.sessionId }
-            .map { (key, rows) ->
+        // 040 behaviour notes: notes of an ended role wait for the same decision as its marks.
+        val keys = store.allMarks().filter { it.accountKey == accountKey && it.membershipId !in membershipIds }
+            .map { it.membershipId to it.sessionId } +
+            store.allNotes().filter { it.accountKey == accountKey && it.membershipId !in membershipIds }
+                .map { it.membershipId to it.sessionId }
+        return keys
+            .groupingBy { it }.eachCount()
+            .map { (key, count) ->
                 val r = registers[key]
-                UnsentWork(key.first, key.second, r?.groupLabel.orEmpty(), r?.sessionDate.orEmpty(), rows.size)
+                UnsentWork(key.first, key.second, r?.groupLabel.orEmpty(), r?.sessionDate.orEmpty(), count)
             }
             .sortedWith(compareBy({ it.sessionDate }, { it.groupLabel }))
     }
@@ -101,6 +116,8 @@ class OfflineHousekeeping(
             store.allBatches().filter { match(it.accountKey, it.membershipId) }.forEach { store.deleteBatch(it.batchId) }
             store.deleteMarks(store.allMarks().filter { match(it.accountKey, it.membershipId) })
             store.deleteRegisters(store.allRegisters().filter { match(it.accountKey, it.membershipId) })
+            // 040 behaviour notes: note text about minors never outlives the account or role on the phone.
+            store.allNotes().filter { match(it.accountKey, it.membershipId) }.forEach { store.deleteNote(it.clientNoteId) }
         }
     }
 }

@@ -77,6 +77,22 @@ data class Fees(
     val overdueTarget: Target,
 )
 
+/** What a card of the needs-attention block opens: a key the app resolves, an optional id and how it shows (027 FR-031). */
+data class AttentionAction(val label: String, val route: String, val id: String?, val sheet: Boolean)
+
+/** One card of the `attention` block (027 FR-028 to FR-033); the school sends them ordered and filtered for the viewer. */
+data class AttentionCard(
+    val id: String,
+    val kind: String,
+    val word: String,
+    val title: String,
+    val status: String,
+    val action: AttentionAction,
+    val urgent: Boolean,
+    val escalated: Boolean,
+    val since: String,
+)
+
 /** `GET /home/summary`: each block is null when the viewer may not see it (012 FR-052). */
 data class HomeSummary(
     val role: String,
@@ -94,6 +110,8 @@ data class HomeSummary(
     val lastNotice: LastNotice?,
     val fees: Fees?,
     val uncoveredNone: Boolean,
+    /** 027 FR-028: the cards that need the viewer, first on the director's and administrator's Home; empty when none. */
+    val attention: List<AttentionCard> = emptyList(),
 )
 
 data class SearchHit(val id: String, val nameAr: String?, val nameLatin: String?, val detailKind: String, val detail: String?, val target: Target)
@@ -220,6 +238,20 @@ internal fun parseHomeSummary(o: JSONObject): HomeSummary {
             )
         },
         uncoveredNone = o.optBoolean("uncoveredNone"),
+        attention = o.obj("attention")?.list("cards")?.mapJson { c ->
+            val action = c.getJSONObject("action")
+            AttentionCard(
+                id = c.getString("id"),
+                kind = c.optString("kind"),
+                word = c.optString("word"),
+                title = c.optString("title"),
+                status = c.optString("status"),
+                action = AttentionAction(action.optString("label"), action.optString("route"), action.str("id"), action.optString("presentation") == "sheet"),
+                urgent = c.optBoolean("urgent"),
+                escalated = c.optBoolean("escalated"),
+                since = c.optString("since"),
+            )
+        }.orEmpty(),
     )
 }
 

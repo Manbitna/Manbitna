@@ -389,6 +389,8 @@ pub struct OfficeHomeView {
     pub quick_title: String,
     pub quick: Vec<QuickTask>,
     pub alert: Option<HomeAlert>,
+    /// The «يحتاج انتباهك» block, first on the page; `None` hides it (027 FR-028).
+    pub attention: Option<AttentionBlock>,
     pub day_title: String,
     pub day: Option<DayPanel>,
 }
@@ -460,6 +462,162 @@ pub fn decision_rows(home: &OfficeHome, access: OfficeAccess) -> Vec<DecisionRow
         first.primary = true;
     }
     rows
+}
+
+// ---------------------------------------------------------------------------------------------
+// Foundation 038–040 (2026-12-20): 027 FR-028 to FR-033, the shared «يحتاج انتباهك» card list
+// ---------------------------------------------------------------------------------------------
+
+/// How many cards the block shows before «عرض الكل (n)» (027 FR-030).
+pub const ATTENTION_SHOWN: usize = 5;
+
+/// How a card's action opens (openapi `AttentionAction.presentation`). On the web a `Sheet` opens as
+/// a centred modal on desktop and a bottom sheet on narrow screens, a `Page` is a plain link; never a
+/// side drawer (FR-029).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Presentation {
+    Sheet,
+    Page,
+}
+
+impl Presentation {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Presentation::Sheet => "sheet",
+            Presentation::Page => "page",
+        }
+    }
+}
+
+/// A card's one primary action (openapi `AttentionAction`); there is no secondary action (FR-029).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AttentionAction {
+    pub label: String,
+    /// The key the phone apps resolve through their registry.
+    pub route: String,
+    /// The item the route opens.
+    pub id: Option<String>,
+    pub presentation: Presentation,
+    /// Where the web goes (a page, or the page that opens the sheet); not part of the JSON.
+    pub href: String,
+}
+
+/// One card of the needs-attention list (openapi `AttentionCard`), with every word already in the
+/// viewer's language. A feature (038, 039, 040) builds its cards through an [`AttentionProvider`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AttentionCard {
+    /// Stable per item, e.g. `presence_request:<uuid>`.
+    pub id: String,
+    /// The card type code; the icon follows it ([`AttentionCard::icon`]).
+    pub kind: String,
+    /// The translated kind word shown beside the icon, never the icon alone (FR-029).
+    pub word: String,
+    pub title: String,
+    /// One line.
+    pub status: String,
+    pub action: AttentionAction,
+    pub urgent: bool,
+    pub escalated: bool,
+    /// When the item started needing attention.
+    pub since: DateTime<Utc>,
+}
+
+impl AttentionCard {
+    /// The sprite icon of the kind; a kind no icon is known for gets the generic bell, as the apps do.
+    /// 038 to 040 add their kinds here with their feature.
+    pub fn icon(&self) -> &'static str {
+        match self.kind.as_str() {
+            // 040 behaviour notes
+            crate::behaviour::CARD_INCIDENT => "triangle-alert",
+            crate::behaviour::CARD_FOLLOW_UP => "calendar",
+            _ => "bell",
+        }
+    }
+}
+
+/// Puts cards in FR-030 order: escalated urgent first, then the other urgent, then the rest; newest
+/// `since` first inside each group (the id breaks a tie, so the order never flickers).
+pub fn order_attention(cards: &mut [AttentionCard]) {
+    let rank = |c: &AttentionCard| match (c.urgent, c.escalated) {
+        (true, true) => 0,
+        (true, false) => 1,
+        _ => 2,
+    };
+    cards.sort_by(|a, b| rank(a).cmp(&rank(b)).then(b.since.cmp(&a.since)).then_with(|| a.id.cmp(&b.id)));
+}
+
+/// What a feature implements to put its cards on the office home (FR-033). Called for each viewer at
+/// every read, inside the request's own transaction, so the school context and what the viewer may
+/// open are checked now: a provider returns only the cards the viewer could open in its feature
+/// (FR-031), and a card whose item is handled is simply not returned again (FR-032).
+pub trait AttentionProvider: Send + Sync {
+    fn cards<'a, 'b>(
+        &'a self,
+        req: &'a db::context::Request<'b>,
+        tr: Translator,
+    ) -> crate::http::BoxFuture<'a, db::Result<Vec<AttentionCard>>>;
+}
+
+/// The providers a build registers. Production registers none yet, so the block is empty there until
+/// 038 to 040 land; handlers take it as an optional `Extension`, and tests add a test-only provider.
+#[derive(Clone)]
+pub struct AttentionProviders(Vec<std::sync::Arc<dyn AttentionProvider>>);
+
+/// The production providers: what a handler uses when no `Extension` overrides them.
+impl Default for AttentionProviders {
+    fn default() -> Self {
+        Self(vec![
+            // 039 exceptional session
+            std::sync::Arc::new(crate::extra_sessions::attention::Cards),
+            // 040 behaviour notes
+            std::sync::Arc::new(crate::behaviour::AttentionCards),
+        ])
+    }
+}
+
+impl AttentionProviders {
+    pub fn new(providers: Vec<std::sync::Arc<dyn AttentionProvider>>) -> Self {
+        Self(providers)
+    }
+
+    /// The viewer's cards, ordered. Only a director or administrator has the block (027 FR-028), so
+    /// for any other role no provider is even asked: a provider's own role check is the second guard.
+    pub async fn collect(&self, req: &db::context::Request<'_>, tr: Translator) -> db::Result<Vec<AttentionCard>> {
+        let mut cards = Vec::new();
+        if req.actor.role.is_office() {
+            // 038: the presence cards are built in; a build adds its other providers.
+            let builtin: [&dyn AttentionProvider; 1] = [&crate::presence::cards::PresenceCards];
+            for p in self.0.iter().map(|p| p.as_ref()).chain(builtin) {
+                cards.extend(p.cards(req, tr).await?);
+            }
+            order_attention(&mut cards);
+        }
+        Ok(cards)
+    }
+}
+
+/// The block of the web page: the first five cards, the rest behind «عرض الكل (n)».
+#[derive(Clone, Debug, Default)]
+pub struct AttentionBlock {
+    pub title: String,
+    pub show_all: String,
+    pub shown: Vec<AttentionCard>,
+    pub more: Vec<AttentionCard>,
+}
+
+/// The block for `cards` (already ordered); `None` when there is no card, so the page hides it.
+pub fn attention_block(mut cards: Vec<AttentionCard>, tr: Translator) -> Option<AttentionBlock> {
+    if cards.is_empty() {
+        return None;
+    }
+    let total = cards.len();
+    let more = cards.split_off(ATTENTION_SHOWN.min(total));
+    Some(AttentionBlock {
+        title: tr.t("attention-title"),
+        show_all: tr.t_args("attention-show-all", &Args::new().num("count", total as i64)),
+        shown: cards,
+        more,
+    })
 }
 
 /// The quiet information lines under the decisions (FR-045), by id: `notice` while some families have
@@ -776,6 +934,7 @@ pub fn office_view(
         notice_title: tr.t("home-notice-title"),
         notice,
         alert,
+        attention: None,
         day_title: tr.t("home-timeline-title"),
         day,
         quick_title: tr.t("home-quick-title"),
@@ -856,5 +1015,78 @@ mod office_tests {
         // Only applicants waiting: no row is overdue, so no action is filled.
         let waiting = view(&OfficeHome { applicants: 1, ..OfficeHome::default() });
         assert!(waiting.decisions.iter().all(|d| !d.primary));
+    }
+}
+
+#[cfg(test)]
+mod attention_tests {
+    use super::*;
+    use arabic::DigitSystem;
+    use chrono::{Duration, TimeZone};
+    use i18n::Lang;
+
+    fn card(id: &str, urgent: bool, escalated: bool, minutes_ago: i64) -> AttentionCard {
+        AttentionCard {
+            id: id.into(),
+            kind: "k".into(),
+            word: "w".into(),
+            title: "t".into(),
+            status: "s".into(),
+            action: AttentionAction { label: "l".into(), route: "r".into(), id: None, presentation: Presentation::Page, href: "/".into() },
+            urgent,
+            escalated,
+            since: Utc.with_ymd_and_hms(2026, 12, 20, 10, 0, 0).unwrap() - Duration::minutes(minutes_ago),
+        }
+    }
+
+    fn ids(cards: &[AttentionCard]) -> Vec<&str> {
+        cards.iter().map(|c| c.id.as_str()).collect()
+    }
+
+    #[test]
+    fn escalated_urgent_first_then_urgent_then_newest_first() {
+        // FR-030. An escalated card that is not urgent is not ranked as urgent.
+        let mut cards = vec![
+            card("old", false, false, 90),
+            card("urgent", true, false, 50),
+            card("new", false, false, 5),
+            card("esc", true, true, 200),
+            card("esc-not-urgent", false, true, 1),
+            card("urgent-newer", true, false, 10),
+        ];
+        order_attention(&mut cards);
+        assert_eq!(ids(&cards), ["esc", "urgent-newer", "urgent", "esc-not-urgent", "new", "old"]);
+    }
+
+    #[test]
+    fn equal_times_keep_a_stable_order() {
+        let mut cards = vec![card("b", false, false, 5), card("a", false, false, 5)];
+        order_attention(&mut cards);
+        assert_eq!(ids(&cards), ["a", "b"]);
+    }
+
+    #[test]
+    fn the_block_shows_five_and_keeps_the_rest_behind_show_all() {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        assert!(attention_block(Vec::new(), tr).is_none(), "hidden when empty");
+        let cards = |n: usize| (0..n).map(|i| card(&i.to_string(), false, false, i as i64)).collect::<Vec<_>>();
+        let five = attention_block(cards(5), tr).unwrap();
+        assert_eq!((five.shown.len(), five.more.len()), (5, 0));
+        let seven = attention_block(cards(7), tr).unwrap();
+        assert_eq!((seven.shown.len(), seven.more.len()), (5, 2));
+        assert_eq!(ids(&seven.shown), ["0", "1", "2", "3", "4"]);
+        assert!(seven.show_all.contains('7') && seven.show_all.contains("عرض الكل"), "{}", seven.show_all);
+        assert_eq!(seven.title, tr.t("attention-title"));
+    }
+
+    #[test]
+    fn the_catalog_has_the_block_words_in_every_language() {
+        for lang in [Lang::Ar, Lang::Fr, Lang::En] {
+            let tr = Translator::new(lang, DigitSystem::Latn);
+            for key in ["attention-title", "attention-kind-generic"] {
+                assert_ne!(tr.t(key), key, "{key} in {lang:?}");
+            }
+            assert!(tr.t_args("attention-show-all", &Args::new().num("count", 7)).contains('7'), "attention-show-all in {lang:?}");
+        }
     }
 }

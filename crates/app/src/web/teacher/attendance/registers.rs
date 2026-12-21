@@ -141,6 +141,10 @@ struct PupilRow {
     mark_label: String,
     corrected: bool,
     scanned: bool,
+    // 040 behaviour notes (FR-002): the row's «ملاحظة» button and this lesson's count.
+    note_href: String,
+    note_label: String,
+    note_sent: bool,
 }
 
 #[derive(Template)]
@@ -190,6 +194,8 @@ struct RegisterPage {
     /// The late context next to the scanner after the class ended (028 FR-027).
     scan_late: String,
     digits: String,
+    /// 039 T056: an extra session she added: type, note, reason, history and «تعديل».
+    extra: Option<crate::web::teacher::extra_sessions::Block>,
 }
 
 /// The progress card of a register (data-model.md `RegisterView.progress`; FR-028).
@@ -372,10 +378,22 @@ async fn render_register_page(
     let sid = view.session.id;
     let title = view.session.group_label.clone();
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    let extra = crate::web::teacher::extra_sessions::block(req, sid, tr).await.map_err(|e| auth.internal(e))?;
+    // 040 behaviour notes (FR-002): one query for the lesson's counts.
+    let notes = crate::web::behaviour::lesson_counts(req, sid).await;
+    let note = |student: Uuid| -> (String, String, bool) {
+        if !crate::web::behaviour::writer(&req.actor) {
+            return (String::new(), String::new(), false);
+        }
+        let n = notes.get(&student).copied().unwrap_or(0);
+        let label = if n > 0 { tr.t_args("behaviour-note-button-count", &i18n::Args::new().num("count", n)) } else { tr.t("behaviour-note-button") };
+        (crate::web::behaviour::compose_href(&req.actor, &[student], Some(sid), Some(view.session.group_id), &auth.path), label, n > 0)
+    };
     let roster: Vec<PupilRow> = view
         .roster
         .iter()
         .map(|e| {
+            let (note_href, note_label, note_sent) = note(e.student_id);
             let m = e.mark.clone().unwrap_or_default();
             let ml = Mark::parse(&m)
                 .map(|mk| mark_label(&tr, &view.labels, mk))
@@ -387,6 +405,9 @@ async fn render_register_page(
                 mark_label: ml,
                 corrected: e.corrected,
                 scanned: e.source.as_deref().is_some_and(|source| source.starts_with("check_in_")),
+                note_href,
+                note_label,
+                note_sent,
             }
         })
         .collect();
@@ -449,6 +470,7 @@ async fn render_register_page(
         scan_href: if view.can_scan_cards { crate::web::office::scan::session_href(&req.actor, sid) } else { String::new() },
         scan_late: if view.can_scan_cards { crate::web::office::scan::late_note(&tr, &fmt, view.arrival_alert_until, view.server_time) } else { String::new() },
         digits: req.actor.school.digit_system.clone(),
+        extra,
     };
     let response = render(status, &page, headers)?;
     Ok(if let Some(until) = view.offline_until.filter(|_| status.is_success()) {

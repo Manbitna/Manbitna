@@ -8,6 +8,10 @@ struct FamilyProfilePage: View {
     let monthNames: String?
 
     @State private var model: FamilyProfileModel
+    /// The guardian's items about this child (005 FR-033); nil for the student's own record.
+    @State private var childItems: ChildItemsModel?
+    /// 038: the state of each presence request listed for this child.
+    @State private var presence: PresenceItemStates?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -19,6 +23,15 @@ struct FamilyProfilePage: View {
         _model = State(initialValue: FamilyProfileModel(
             reader: context.familyReader, studentId: studentId, onFailure: context.familyFailure
         ))
+        if let studentId, context.app.context?.role == "guardian" {
+            _childItems = State(initialValue: ChildItemsModel(
+                reader: LiveChildItemReader(api: context.app.api, membershipId: context.familyMembershipId),
+                studentId: studentId, openOnly: false
+            ))
+            _presence = State(initialValue: PresenceItemStates(
+                service: LivePresenceService(api: context.app.api, membershipId: context.familyMembershipId)
+            ))
+        }
     }
 
     var body: some View {
@@ -42,11 +55,20 @@ struct FamilyProfilePage: View {
                 }
                 .padding(.vertical, Tokens.Space.s3)
             }
-            .refreshable { await model.load() }
+            .refreshable {
+                await model.load()
+                await loadChildItems()
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.bg)
         .task { await model.load() }
+        .task { await loadChildItems() }
+    }
+
+    private func loadChildItems() async {
+        await childItems?.load()
+        if let childItems { await presence?.load(childItems.items) }
     }
 
     private func band(_ profile: FamilyProfile) -> some View {
@@ -72,6 +94,23 @@ struct FamilyProfilePage: View {
         }
         .padding(.horizontal, Tokens.Space.s4)
         .accessibilityIdentifier("family.progress")
+        if let childItems {
+            if let presence {
+                PresenceChildSection(
+                    items: childItems.items.filter(\.isPresence), states: presence, zone: context.app.context?.school.timezone,
+                    open: context.open
+                )
+            }
+            // 040 behaviour notes: «ملاحظات المعلّمين» right under «طلبات المدرسة», then the other items of the school.
+            ChildItemsSection(
+                model: childItems, monthNames: monthNames, timeZone: context.app.context?.school.timezone, open: context.open,
+                shows: BehaviourFamily.isNote, titleKey: "behaviour-family-title"
+            )
+            ChildItemsSection(
+                model: childItems, monthNames: monthNames, timeZone: context.app.context?.school.timezone, open: context.open,
+                shows: { !$0.isPresence && !BehaviourFamily.isNote($0) }
+            )
+        }
         if !profile.groups.isEmpty {
             MbSectionHeader(text: l10n.t("students-tab-groups"))
             ForEach(Array(profile.groups.enumerated()), id: \.offset) { _, group in

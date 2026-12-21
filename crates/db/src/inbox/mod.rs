@@ -3,8 +3,11 @@
 mod access;
 pub mod attendance;
 mod audience;
+mod child_items;
 mod commands;
 pub mod dispatch;
+// Foundation 038–040 (2026-12-20): staff alerts
+pub mod staff_dispatch;
 mod followup;
 mod notices;
 mod receipts;
@@ -13,10 +16,11 @@ mod settings;
 mod threads;
 
 pub use access::{
-    AudienceOptions, FamilyOption, OptionRow, StaffOption, children, family_options, options,
+    AudienceOptions, FamilyOption, OptionRow, StaffOption, children, family_options, options, pupil_options,
     question_children,
 };
-pub use audience::{Preview, preview, publish};
+pub use audience::{GuardianChoice, Preview, PupilPreview, choose_guardian, preview, publish, publish_confirmed};
+pub use child_items::{ChildItemRow, child_item_ref, child_items, close_child_item};
 pub use notices::{
     Draft, Notice, NoticeList, NoticeRef, NoticeView, create_draft, get_draft, get_notice,
     list_drafts, list_notices, save_draft,
@@ -42,6 +46,8 @@ pub enum Refusal {
     AudienceChanged,
     KeyReused,
     AcknowledgementUnavailable,
+    /// FR-030: a selected pupil reaches no guardian and the sender did not confirm.
+    PupilsUnconfirmed,
     Db(crate::Error),
 }
 

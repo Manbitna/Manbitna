@@ -21,6 +21,25 @@ enum InboxPages: PageArea {
                     onOpen: context.open, onExit: context.back
                 )
             })
+        case .ChildItem where context.route.relatedId == BehaviourFamily.itemType:
+            // 040 behaviour notes: the note's own renderer; acknowledging and replying stay the item's (005).
+            AnyView(InboxPageHost(app: context.app) { env in
+                if let id = context.route.id {
+                    FamilyNoteView(
+                        env: env, service: BehaviourService(api: context.app.api, membershipId: env.membershipId), noticeId: id,
+                        monthNames: context.app.context?.school.monthNames,
+                        onThread: { context.open(SchoolRoute(.FamilyThread, id: $0)) }
+                    )
+                }
+            })
+        case .ChildItem:
+            // The notice detail like any notice (acknowledge, private reply), but a page of its own over Home.
+            AnyView(InboxPageHost(app: context.app) { env in
+                InboxView(
+                    env: env, route: SchoolRoute(.Inbox, id: context.route.id), suggestions: false,
+                    onOpen: context.open, onExit: context.back
+                )
+            })
         case .Enquiry:
             AnyView(InboxPageHost(app: context.app) { env in
                 EnquiryView(env: env, childId: context.route.id, onBack: context.back) { thread in

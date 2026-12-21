@@ -182,6 +182,7 @@ internal fun SchedulingDestination(
     attendance: AttendanceApi? = null,
     zone: ZoneId = ZoneId.systemDefault(),
     monthNames: String? = null,
+    behaviour: com.manbitna.app.api.BehaviourNotesApi? = null, // 040 behaviour notes
 ) {
     val outstanding: suspend (String, String) -> List<OutstandingItemDto> = { from, to ->
         requireNotNull(attendance).listOutstandingRegisters(from, to).items
@@ -208,6 +209,8 @@ internal fun SchedulingDestination(
             onOpenTimetable = { open(SchoolRoute(SchoolPage.Timetable, it)) },
             modifier = modifier,
             onBack = back,
+            onAddExtra = { day: LocalDate -> open(com.manbitna.app.extrasessions.extraSessionAddRoute(date = day.toString())) }
+                .takeIf { access.allows(SchoolPage.ExtraSessionForm) },
         )
         SchoolPage.Staff, SchoolPage.Employees -> {
             val directory = if (route.page == SchoolPage.Staff) StaffDirectory.Teachers else StaffDirectory.Employees
@@ -234,6 +237,9 @@ internal fun SchedulingDestination(
                 onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
                 onOpenWeek = { open(subjectWeek(SubjectKind.Group, route.requiredId)) },
                 monthNames = monthNames,
+                onAddExtra = { open(com.manbitna.app.extrasessions.extraSessionAddRoute(route.requiredId)) }
+                    .takeIf { access.allows(SchoolPage.ExtraSessionForm) },
+                behaviour = behaviour?.takeIf { access.role == "teacher" || access.role == "director" }, // 040 behaviour notes
                 searchStudents = if (!access.office) null else { query ->
                     val result = studentRequest { students.listStudents(membershipId, q = query, statuses = listOf(StudentStatus.Enrolled), limit = 25) }
                     when (result) {
@@ -304,15 +310,34 @@ internal fun SchedulingDestination(
 }
 
 /** The lesson and pupils behind a route that names its group and date, for a day with no register yet (028 R3). */
-internal fun upcomingLesson(api: SchedulingApi, route: SchoolRoute, role: String): (suspend () -> UpcomingLesson?)? {
-    val date = route.date ?: return null
-    val group = route.relatedId ?: return null
+internal fun upcomingLesson(
+    api: SchedulingApi,
+    route: SchoolRoute,
+    role: String,
+    today: LocalDate = LocalDate.now(),
+): (suspend () -> UpcomingLesson?)? {
+    val date = route.date
+    val group = route.relatedId
+    // 039: a staff alert names only the session; a teacher's own coming lessons are searched for it.
+    if ((date == null || group == null) && role != "teacher") return null
     return {
-        val next = LocalDate.parse(date).plusDays(1).toString()
-        val sessions = if (role == "teacher") api.getMySessions(date, next) else api.listSessions(date, next, group)
-        sessions.firstOrNull { it.id == route.id }?.let { session ->
+        val found = if (date != null) {
+            val next = LocalDate.parse(date).plusDays(1).toString()
+            val sessions = if (role == "teacher") api.getMySessions(date, next) else api.listSessions(date, next, group)
+            sessions.firstOrNull { it.id == route.id }
+        } else {
+            // `/my/sessions` answers at most 31 days at a time.
+            var hit: SessionView? = null
+            for (w in 0 until UPCOMING_SEARCH_WINDOWS) {
+                val from = today.plusDays(31L * w)
+                hit = api.getMySessions(from.toString(), from.plusDays(31).toString()).firstOrNull { it.id == route.id }
+                if (hit != null) break
+            }
+            hit
+        }
+        found?.let { session ->
             val roster = try {
-                api.getGroupRoster(group, date).entries
+                api.getGroupRoster(session.group.id, session.sessionDate).entries
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -322,6 +347,9 @@ internal fun upcomingLesson(api: SchedulingApi, route: SchoolRoute, role: String
         }
     }
 }
+
+/** shortcut: a teacher's link without a date looks this many 31-day windows ahead (about a term) for its session. */
+private const val UPCOMING_SEARCH_WINDOWS = 7
 
 /** A dated lesson opens its own screen; the date and group describe it before its register exists. */
 internal fun sessionRoute(s: SessionView) = SchoolRoute(SchoolPage.Register, s.id, s.group.id, s.sessionDate)
@@ -351,6 +379,8 @@ internal fun AttendanceWorkDestination(
     weekendDays: List<Int> = emptyList(),
     monthNames: String? = null,
     loadStudentContact: suspend (String) -> ApiResult<StudentDetail>,
+    /** 038: the group request option on the cancel confirmation, for request handlers only (FR-009, FR-005). */
+    presence: com.manbitna.app.presence.PresenceApi? = null,
 ) {
     val reviewCover: (DeskItemDto) -> Unit = {
         open(
@@ -432,7 +462,8 @@ internal fun AttendanceWorkDestination(
             } ?: throw NoSuchElementException()
         }) { item ->
             val vm = remember(api) { CoverOptionsViewModel(api) }
-            CoverOptionsSheet(vm, item, back, modifier)
+            val option = remember(presence) { presence?.takeIf { access.office }?.let { com.manbitna.app.presence.CoverPresenceOption(it) } }
+            CoverOptionsSheet(vm, item, back, modifier, option)
         }
         SchoolPage.CoverHistory -> {
             val vm = remember(api) { CoverOptionsViewModel(api) }

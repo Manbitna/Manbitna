@@ -49,5 +49,8 @@ internal fun framedPageTitle(route: SchoolRoute): Int = when (route.page) {
     SchoolPage.Scan -> R.string.scan_entrance_title
     SchoolPage.Conversations, SchoolPage.ConversationDetail -> R.string.conversations_title
     SchoolPage.StudentProgress -> R.string.progress_destinations
+    SchoolPage.PresenceRequest -> R.string.presence_app_title
+    SchoolPage.PresenceGroup -> R.string.presence_app_tracking_title
+    SchoolPage.PresenceCompose -> R.string.presence_app_compose_title
     else -> R.string.home_title
 }

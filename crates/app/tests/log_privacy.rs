@@ -29,6 +29,24 @@ const ROUTES: &[(Method, &str)] = &[
     (Method::GET, "/s/some-school/office/students"),
     (Method::POST, "/s/some-school/office/students"),
     (Method::GET, "/no/such/page"),
+    // 038 guardian presence request: the note, reason and someone-else name never reach a log line.
+    (
+        Method::POST,
+        "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/students/0190aaaa-0000-7000-8000-000000000002/presence-requests",
+    ),
+    (
+        Method::POST,
+        "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/presence-requests/0190aaaa-0000-7000-8000-000000000003/answers",
+    ),
+    (Method::POST, "/s/some-school/director/presence/0190aaaa-0000-7000-8000-000000000003/cancel"),
+    // 040 behaviour notes: note text, motives, reasons and staff messages (FR-031).
+    (Method::POST, "/s/some-school/teacher/behaviour-notes"),
+    (Method::POST, "/s/some-school/teacher/behaviour-notes/preview"),
+    (Method::POST, "/s/some-school/director/behaviour-notes/0190aaaa-0000-7000-8000-000000000002/messages"),
+    (Method::POST, "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/behaviour-notes"),
+    (Method::POST, "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/behaviour-notes/0190aaaa-0000-7000-8000-000000000002/corrections"),
+    (Method::POST, "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/behaviour-notes/0190aaaa-0000-7000-8000-000000000002/staff-messages"),
+    (Method::GET, "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/behaviour-notes/export?purpose=marker-private-value"),
 ];
 
 const BODIES: &[(&str, &str)] = &[
@@ -39,6 +57,20 @@ const BODIES: &[(&str, &str)] = &[
     (
         "application/json",
         r#"{"name":"marker-private-value","message":"marker-private-value","email":"marker-private-value@example.test"}"#,
+    ),
+    // 038: a presence request's free text and the someone-else name (SC-005).
+    (
+        "application/json",
+        r#"{"urgency":"urgent","reason":"medicalEmergency","note":"marker-private-value","otherName":"marker-private-value","subject":"marker-private-value"}"#,
+    ),
+    // 040 behaviour notes
+    (
+        "application/x-www-form-urlencoded",
+        "body=marker-private-value&reason=marker-private-value&text=marker-private-value&motives=marker-private-value",
+    ),
+    (
+        "application/json",
+        r#"{"body":"marker-private-value","reason":"marker-private-value","text":"marker-private-value","directionWord":"marker-private-value","motives":["marker-private-value"]}"#,
     ),
 ];
 

@@ -35,6 +35,7 @@ import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbIconButton
+import com.manbitna.app.ui.components.MbLink
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbProfilePortrait
 import com.manbitna.app.ui.components.MbProfilePhotoEditor
@@ -67,6 +68,15 @@ fun StudentRecordScreen(
     onOpenAttendance: (() -> Unit)? = null,
     onOpenTimetable: (() -> Unit)? = null,
     onOpenProgress: (() -> Unit)? = null,
+    /**
+     * 038 FR-022: the band action «طلب حضور وليّ الأمر» (null: the default recipients) and each guardian row's
+     * «اطلب الحضور» (that guardian only), for request handlers only.
+     */
+    onRequestPresence: ((guardianId: String?) -> Unit)? = null,
+    /** 038 FR-022: the running-request banner with «ردود الأولياء», for request handlers only. */
+    presenceBanner: (@Composable () -> Unit)? = null,
+    // 040 behaviour notes: the «السلوك» tab's content (FR-004); null hides the tab.
+    behaviourTab: (@Composable (StudentDetail) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -159,13 +169,22 @@ fun StudentRecordScreen(
                 )
             }
 
+            presenceBanner?.invoke()
+            onRequestPresence?.let { request ->
+                MbButton(
+                    stringResource(R.string.presence_app_compose_title), { request(null) }, Modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s1),
+                    variant = MbButtonVariant.Secondary,
+                )
+            }
+
             MbTabs(
                 tabs = listOf(
                     MbTabItem("overview", stringResource(R.string.students_tab_overview)),
                     MbTabItem("guardians", stringResource(R.string.students_tab_guardians)),
                     MbTabItem("groups", stringResource(R.string.students_tab_groups)),
                     MbTabItem("history", stringResource(R.string.students_tab_history)),
-                ) + if (current.permissions.canEdit) listOf(MbTabItem("manage", stringResource(R.string.students_tab_manage))) else emptyList(),
+                ) + (if (behaviourTab != null) listOf(MbTabItem("behaviour", stringResource(R.string.behaviour_tab))) else emptyList()) + // 040 behaviour notes
+                    if (current.permissions.canEdit) listOf(MbTabItem("manage", stringResource(R.string.students_tab_manage))) else emptyList(),
                 selectedId = selectedTab,
                 onSelect = { selectedTab = it },
             )
@@ -181,6 +200,7 @@ fun StudentRecordScreen(
                         detail = current,
                         onCall = { callTarget = it },
                         onOpenGuardian = onOpenGuardian,
+                        onRequestPresence = onRequestPresence,
                         onAddGuardian = { showAddGuardian = true },
                         onChangeLink = { changeTarget = it },
                         onEndLink = { endTarget = it },
@@ -192,6 +212,7 @@ fun StudentRecordScreen(
                         },
                     )
                     "groups" -> GroupsTab(detail = current, onTransfer = onTransferGroup)
+                    "behaviour" -> behaviourTab?.invoke(current) // 040 behaviour notes
                     "history" -> HistoryTab(api = api, membershipId = membershipId, studentId = current.studentId)
                     // Graduation and withdrawal confirm by name in the status sheet (002).
                     "manage" -> Column(Modifier.padding(vertical = space.s2)) {
@@ -302,6 +323,7 @@ private fun GuardiansTab(
     detail: StudentDetail,
     onCall: (GuardianLinkView) -> Unit,
     onOpenGuardian: ((String) -> Unit)?,
+    onRequestPresence: ((String?) -> Unit)?,
     onAddGuardian: () -> Unit,
     onChangeLink: (GuardianLinkView) -> Unit,
     onEndLink: (GuardianLinkView) -> Unit,
@@ -341,6 +363,8 @@ private fun GuardiansTab(
                 },
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(space.s1)) {
+                        // 038 FR-022: ask this guardian only to come.
+                        onRequestPresence?.let { request -> MbLink(stringResource(R.string.presence_web_ask), { request(g.guardianId) }) }
                         if (canDial) {
                             MbIconButton(
                                 icon = R.drawable.ic_phone,

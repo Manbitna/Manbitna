@@ -129,6 +129,9 @@ fun MbRegisterRow(
     enabled: Boolean = true,
     words: MbAttendanceWords = attendanceWords(),
     showDivider: Boolean = true,
+    // 040 behaviour notes: the row's «ملاحظة» button (FR-002), absent unless the caller passes it.
+    onNote: (() -> Unit)? = null,
+    noteCount: Int = 0,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -142,12 +145,36 @@ fun MbRegisterRow(
             .padding(top = space.s3),
         verticalArrangement = Arrangement.spacedBy(space.s2),
     ) {
-        BasicText(
-            text = studentName,
-            style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (onNote == null) {
+            BasicText(
+                text = studentName,
+                style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            // 040 behaviour notes: the button wraps under a long name instead of cutting it (spec edge case, 200 % text).
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(space.s1),
+            ) {
+                BasicText(
+                    text = studentName,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
+                    maxLines = 3, // the button takes its own line, so a long name keeps a third one at 200 % text
+                    overflow = TextOverflow.Ellipsis,
+                )
+                MbButton(
+                    text = if (noteCount > 0) com.manbitna.app.ui.LocalMbDigits.current.format(stringResource(R.string.behaviour_note_button_count, noteCount))
+                    else stringResource(R.string.behaviour_note_button),
+                    onClick = onNote,
+                    variant = MbButtonVariant.Tinted,
+                    icon = R.drawable.ic_pencil,
+                )
+            }
+        }
         // At large text the four marks sit two by two, so no word is cut to a few letters (015 FR-034).
         val largeText = LocalDensity.current.fontScale >= 1.3f
         FlowRow(

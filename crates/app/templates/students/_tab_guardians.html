@@ -8,6 +8,7 @@
    down buttons of the contact order and the change and end dialogs (`_link_change_dialog.html`,
    `_link_end_dialog.html`). Variables: `tr`, `guardians` (GuardiansView). #}
 {% import "components/feedback.html" as fb %}
+{% if let Some(p) = guardians.presence %}{% include "presence/_record_band.html" %}{% endif %}
 {% if guardians.rows.is_empty() %}
 {{ fb::empty(tr.t("guardians-empty")) }}
 {% else %}
@@ -42,6 +43,7 @@
       {% if let Some(m) = g.down %}<form method="post" action="{{ m.action }}">{% for id in m.ids %}<input type="hidden" name="guardian_id" value="{{ id }}">{% endfor %}<button class="icon-btn" type="submit" aria-label="{{ m.label }}" data-testid="move-down"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg></button></form>{% endif %}
     </div>
     {% endif %}
+    {% if let Some(p) = guardians.presence %}<a class="btn" data-variant="quiet" href="{{ p.compose_href }}&amp;guardian={{ g.id }}" data-testid="presence-ask">{{ p.row_label }}</a>{% endif %}
     {% if let Some(c) = g.call %}<a class="btn" data-variant="secondary" href="#{{ c.id }}" data-call-open="{{ c.id }}" aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>{% endif %}
   </li>
   {% endfor %}

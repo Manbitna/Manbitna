@@ -98,9 +98,16 @@ struct OnePage {
     names: Vec<RosterName>,
     roster_href: String,
     grid: crate::ui::WeekGrid,
+    // 040 behaviour notes (FR-004): tick pupils, then one note each.
+    note_action: String,
+    note_ret: String,
+    note_label: String,
+    note_label_tpl: String,
+    group_id: Uuid,
 }
 
 struct RosterName {
+    student_id: Uuid,
     name: String,
     href: String,
     progress_href: String,
@@ -141,18 +148,25 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
         tr,
         shell,
         title: g.label.clone(),
-        no_actions: Vec::new(),
+        // 039 FR-006: an extra session for this group, prefilled and locked.
+        no_actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("extra-add-action"), href: school_path(&actor.school.slug, format_args!("/teacher/extra-sessions/new?group={id}")) }],
         back_href: school_path(&actor.school.slug, format_args!("/{}/groups", actor.role.as_str())),
         facts: vec![Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false }, Fact { label: tr.t("groups-field-year"), value: g.period_label(), ltr: false }],
         count: tr.t_args("groups-roster-count", &Args::new().num("count", detail.roster.len() as i64).str("date", fmt.date(detail.on))),
         // Each pupil's week, on the shared student route (019 US3).
         names: detail.roster.iter().map(|r| RosterName {
+            student_id: r.student_id,
             name: r.name.clone(),
             href: school_path(&actor.school.slug, format_args!("/teacher/students/{}/timetable", r.student_id)),
             progress_href: crate::web::progress::href(&actor.school.slug, actor.role, r.student_id),
         }).collect(),
         roster_href: format!("{base}/progress"),
         grid,
+        note_action: format!("{}/new", crate::web::behaviour::base(actor)),
+        note_ret: auth.path.clone(),
+        note_label: tr.t_args("behaviour-note-selected", &Args::new().num("count", 0)),
+        note_label_tpl: tr.t_args("behaviour-note-selected", &Args::new().str("count", "{n}")),
+        group_id: id,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

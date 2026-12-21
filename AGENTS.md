@@ -13,6 +13,7 @@ schema change or new dependency is made without a spec and a plan. Before doing 
 
 | Situation | Step |
 |---|---|
+| New capability that adds or changes screens, design not obvious (optional) | `/speckit-mockup` first, then `/speckit-specify` from the approved mockups |
 | New capability, or a change to how the product behaves | `/speckit-specify` (or amend the existing `spec.md` first) |
 | `spec.md` still has `[NEEDS CLARIFICATION]` markers | `/speckit-clarify` |
 | No `plan.md` yet | `/speckit-plan` |

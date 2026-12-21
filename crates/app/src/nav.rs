@@ -65,6 +65,9 @@ pub struct Entry {
     pub section: Option<Section>,
     /// True for the entry of the page being shown.
     pub current: bool,
+    // 040 behaviour notes
+    /// A count shown on the entry (the «ملاحظات السلوك» unread notes); 0 for none.
+    pub badge: u32,
     /// Paths (whole addresses) whose pages belong to this entry: the entry's own page and the pages
     /// reached from it (a record from its list).
     pub owns: Vec<String>,
@@ -92,6 +95,8 @@ use Section::{Admin, Community, Comms, Daily, More, Planning, Today};
 const OFFICE: &[Role] = &[Role::Director, Role::Administrator];
 /// Every role but the office's: entries only the office's rail replaces (027 FR-001).
 const NOT_OFFICE: &[Role] = &[Role::Teacher, Role::Guardian, Role::Student, Role::FinanceOfficer];
+// 040 behaviour notes: «ملاحظاتي» is the teacher's alone.
+const NOT_TEACHER: &[Role] = &[Role::Director, Role::Administrator, Role::Guardian, Role::Student, Role::FinanceOfficer];
 
 /// Every page that has an entry, in the order of the navigation: unsectioned entries first, then
 /// each section's entries (FR-015). Pages not listed here do not exist yet.
@@ -110,6 +115,8 @@ const DEFS: &[Def] = &[
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "conversations", label: "conversations-nav", icon: "message-circle", path: "conversations", also: &[], action: Action::ViewConversations, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "suggestions", label: "suggestions-title", icon: "inbox", path: "suggestions", also: &[], action: Action::ViewSuggestionBox, hide_from: NOT_OFFICE, section: Some(Comms) },
+    // 040 behaviour notes: the direction's feed (FR-019), Director role only.
+    Def { id: "behaviour-notes", label: "behaviour-feed-title", icon: "thumbs-up", path: "behaviour-notes", also: &[], action: Action::DirectBehaviourNotes, hide_from: &[], section: Some(Comms) },
     Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &["office/rooms"], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Comms) },
     // Less important than the daily run, so it opens the fold (the user's call, 027 screens.md).
     Def { id: "late-registers", label: "outstanding-title", icon: "clipboard-check", path: "registers/outstanding", also: &["registers"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(More) },
@@ -119,6 +126,8 @@ const DEFS: &[Def] = &[
     Def { id: "children-timetable", label: "nav-children-timetable", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Guardian), hide_from: &[], section: Some(Today) },
     Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher], section: Some(Community) },
     Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &["students"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
+    // 040 behaviour notes: a teacher's own notes «ملاحظاتي» (FR-024); writing is checked per pupil.
+    Def { id: "my-behaviour-notes", label: "behaviour-mine-title", icon: "thumbs-up", path: "behaviour-notes", also: &[], action: Action::ViewOwnSchedule, hide_from: NOT_TEACHER, section: Some(Community) },
     Def { id: "staff", label: "teachers-directory-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
     Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     // Last for the other roles, so it folds into "المزيد" before the daily tabs do.
@@ -150,6 +159,7 @@ pub fn items(member: &Member, slug: &str) -> Vec<Entry> {
         href: root.clone(),
         section: OFFICE.contains(&member.role).then_some(Section::Office),
         current: false,
+        badge: 0,
         // The home owns only itself: every other page is under it.
         owns: vec![root.clone(), root.trim_end_matches('/').to_string()],
     }];
@@ -166,6 +176,7 @@ pub fn items(member: &Member, slug: &str) -> Vec<Entry> {
             href: format!("{root}{}", d.path),
             section: d.section,
             current: false,
+            badge: 0,
             owns,
         });
     }
@@ -237,8 +248,12 @@ fn view_item(e: &Entry, tr: Translator) -> NavItem {
         label: tr.t(e.label),
         href: e.href.clone(),
         icon: e.icon.to_string(),
-        badge: String::new(),
-        badge_label: String::new(),
+        badge: if e.badge > 0 { crate::ui::badge_text(e.badge) } else { String::new() },
+        badge_label: if e.badge > 0 {
+            format!("{}، {} {}", tr.t(e.label), crate::ui::badge_text(e.badge), tr.t("behaviour-feed-summary-unread"))
+        } else {
+            String::new()
+        },
         current: e.current,
     }
 }
@@ -339,16 +354,21 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "conversations", "suggestions", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "conversations", "suggestions", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
         );
         // Both office roles get Employees and the inventory. Settings and People still need their own grant.
-        assert_eq!(ids(Role::Administrator, &[]), ids(Role::Director, &[]));
-        assert_eq!(ids(Role::Administrator, &admin), ids(Role::Director, &admin));
+        // 040 FR-019: the behaviour feed is the Director role's alone.
+        let not_feed = |mut v: Vec<String>| {
+            v.retain(|id| id != "behaviour-notes");
+            v
+        };
+        assert_eq!(ids(Role::Administrator, &[]), not_feed(ids(Role::Director, &[])));
+        assert_eq!(ids(Role::Administrator, &admin), not_feed(ids(Role::Director, &admin)));
     }
 
     #[test]
@@ -379,7 +399,7 @@ mod tests {
             for office in ["students", "staff", "groups", "timetable", "calendar", "inventory", "people", "settings", "tuition", "pay"] {
                 assert!(!got.contains(&office.to_string()), "{office} for a teacher with {grants:?}");
             }
-            assert_eq!(got, ["home", "inbox", "my-week", "my-groups", "my-record", "conversations", "suggestions"]);
+            assert_eq!(got, ["home", "inbox", "my-week", "my-groups", "my-behaviour-notes", "my-record", "conversations", "suggestions"]);
         }
         let hrefs: Vec<String> = items(&member(Role::Teacher, &[]), "sidr").into_iter().map(|e| e.href).collect();
         assert!(hrefs.iter().all(|h| !h.contains("/office/") && !h.contains("/admin/")), "{hrefs:?}");
@@ -458,19 +478,19 @@ mod tests {
         let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr");
         mark(&mut list, "/s/sidr/director/admin/settings");
         let v = view(&list, tr).unwrap();
-        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 17);
+        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 18);
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 17 - (BAR_MAX - 1));
+        assert_eq!(v.more.as_ref().unwrap().items.len(), 18 - (BAR_MAX - 1));
         // Few entries: no folding.
         let guardian = items(&member(Role::Guardian, &[]), "sidr");
         let v = view(&guardian, tr).unwrap();
         assert_eq!(v.bar.len(), 5);
         assert!(v.more.is_none());
-        // A teacher with conversations and the suggestion box has seven entries: the last ones fold (030, 031).
+        // A teacher with conversations, the suggestion box and «ملاحظاتي» has eight entries: the last ones fold (030, 031, 040).
         let v = view(&items(&member(Role::Teacher, &[]), "sidr"), tr).unwrap();
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 3);
+        assert_eq!(v.more.as_ref().unwrap().items.len(), 4);
         // Finance roles also have an inbox and conversations for staff notices.
         assert_eq!(view(&items(&member(Role::FinanceOfficer, &[]), "sidr"), tr).unwrap().bar.len(), 4);
     }
@@ -488,7 +508,7 @@ mod tests {
                 (tr.t("nav-section-office"), 1),
                 (tr.t("nav-section-daily"), 2),
                 (tr.t("nav-section-planning"), 3),
-                (tr.t("nav-section-comms"), 4),
+                (tr.t("nav-section-comms"), 5),
                 (String::new(), 1),
                 (tr.t("nav-section-community"), 3),
                 (tr.t("nav-section-admin"), 4),

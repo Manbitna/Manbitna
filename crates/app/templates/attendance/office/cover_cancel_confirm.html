@@ -18,6 +18,21 @@
     <input type="hidden" name="expected_decision_id" value="{{ expected_decision_id }}">
     <input type="hidden" name="date" value="{{ date_input }}">
     <input type="hidden" name="note" value="{{ note }}">
+    {% if let Some(p) = presence %}
+    <fieldset class="card stack" data-testid="presence-cover-option">
+      <legend class="visually-hidden">{{ tr.t("presence-app-group-ask") }}</legend>
+      <label class="choice"><input type="checkbox" name="ask_guardians" value="1" checked> <span><b>{{ tr.t("presence-app-group-ask") }}</b></span></label>
+      <p class="t-small" data-testid="presence-cover-counts">{{ p.pupils }}</p>
+      {% if !p.excluded.is_empty() %}<p class="t-small">{{ tr.t("presence-app-group-excluded") }}:</p><ul class="stack">{% for e in p.excluded %}<li class="t-small">{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="field">
+        <label class="field-label" for="waiting_place">{{ tr.t("presence-app-waiting-place") }}</label>
+        <div class="field-wrap"><input class="field-input" id="waiting_place" name="waiting_place" type="text" maxlength="80" placeholder="{{ p.default_place }}" aria-describedby="waiting_place_hint" dir="auto"></div>
+        <p class="field-help t-small" id="waiting_place_hint">{{ tr.t("presence-app-waiting-place-hint") }}</p>
+      </div>
+      <p class="t-caption">{{ tr.t("presence-app-message-preview") }}</p>
+      <p class="t-body" data-testid="presence-cover-preview">{{ p.preview }}</p>
+    </fieldset>
+    {% endif %}
     {% if has_current %}
     <div class="field">
       <label class="field-label" for="change_reason">{{ tr.t("cover-options-change-reason") }}</label>

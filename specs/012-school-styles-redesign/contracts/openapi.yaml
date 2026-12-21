@@ -140,9 +140,43 @@ components:
         groups: {$ref: '#/components/schemas/GroupTiles'}
         lastNotice: {$ref: '#/components/schemas/LastNotice'}
         fees: {$ref: '#/components/schemas/Fees'}
+        # Amended 2026-12-20 (027 FR-028 to FR-033, 033 FR-020). A plain optional `$ref`, as `first` above: the
+        # server sends `null` when the viewer may see no card (teacher, guardian, finance officer) or there is none.
+        attention:
+          $ref: '#/components/schemas/Attention'
         uncoveredNone:
           type: boolean
           description: True when the viewer may use the cover desk and no session today is uncovered (the web header says so)
+    Attention:
+      type: object
+      description: >-
+        The «يحتاج انتباهك» block, first on the director's and administrator's Home. Cards arrive already
+        filtered for the viewer and ordered (escalated urgent, urgent, then newest first). Clients show the first
+        five and expand the rest in place with «عرض الكل (n)», n being the total.
+      required: [cards]
+      properties:
+        cards: {type: array, items: {$ref: '#/components/schemas/AttentionCard'}}
+    AttentionCard:
+      type: object
+      required: [id, kind, word, title, status, action, urgent, escalated, since]
+      properties:
+        id: {type: string, description: 'Stable per item, e.g. `presence_request:<uuid>`'}
+        kind: {type: string, description: 'Card type code; clients map it to an icon, an unknown one gets the generic bell icon'}
+        word: {type: string, description: 'Translated kind word shown beside the icon (never the icon alone)'}
+        title: {type: string}
+        status: {type: string, description: One line}
+        action: {$ref: '#/components/schemas/AttentionAction'}
+        urgent: {type: boolean}
+        escalated: {type: boolean}
+        since: {type: string, format: date-time}
+    AttentionAction:
+      type: object
+      required: [label, route, presentation]
+      properties:
+        label: {type: string}
+        route: {type: string, description: 'A key the clients resolve through a small registry; the foundation registers none. An unknown route renders the card with its action disabled.'}
+        id: {type: [string, 'null'], description: The item the route opens}
+        presentation: {type: string, enum: [sheet, page]}
     Decisions:
       type: object
       required: [items, calm]

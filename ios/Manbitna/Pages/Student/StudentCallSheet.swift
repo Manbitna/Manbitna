@@ -128,6 +128,7 @@ struct StudentCallSheet: View {
     init(
         page: StudentPageContext, studentId: String, guardianId: String, guardianName: String,
         relationshipLabel: String, phoneE164: String, phoneDisplay: String, phoneVerified: Bool,
+        model: StudentCallModel? = nil, // 040 behaviour notes: a note's call records its outcome on the note
         onClose: @escaping () -> Void
     ) {
         self.page = page
@@ -139,7 +140,7 @@ struct StudentCallSheet: View {
         self.phoneDisplay = phoneDisplay
         self.phoneVerified = phoneVerified
         self.onClose = onClose
-        _model = State(initialValue: StudentCallModel.live(page, studentId: studentId, guardianId: guardianId))
+        _model = State(initialValue: model ?? StudentCallModel.live(page, studentId: studentId, guardianId: guardianId))
     }
 
     var body: some View {

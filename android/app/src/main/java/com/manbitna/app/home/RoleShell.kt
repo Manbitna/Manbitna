@@ -134,6 +134,9 @@ internal fun RoleShell(
                             weekendDays = context.settings.weekendDays,
                             monthNames = context.settings.monthNames,
                             scheduleActions = { TeacherWorkShortcuts(access, open) },
+                            onAddExtra = { open(com.manbitna.app.extrasessions.extraSessionAddRoute()) }
+                                .takeIf { access.allows(SchoolPage.ExtraSessionForm) },
+                            onOpenSession = { open(sessionRoute(it)) },
                             registersDue = {
                                 val due = registers.myRegisters.filter { it.status != "submitted" }
                                 if (due.isNotEmpty()) {
@@ -171,6 +174,7 @@ internal fun RoleShell(
                         onOpenStatement = { open(SchoolRoute(SchoolPage.Statement)) },
                         onOpenProgress = child?.studentId?.takeIf { access.allows(SchoolPage.StudentProgress) }
                             ?.let { id -> { open(SchoolRoute(SchoolPage.StudentProgress, id)) } },
+                        onOpenChildItem = { open(SchoolRoute(SchoolPage.ChildItem, it)) },
                     )
                     else -> StudentHomeScreen(
                         api = api,

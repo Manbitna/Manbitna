@@ -382,9 +382,11 @@ struct MbWeekTable: View {
         let colors = theme.colors
         let lesson = placed.lesson
         let selected = selection == lesson.id
-        let flagged = lesson.statusWord != nil
+        // 039 FR-017: an extra session keeps its own accent (the second colour); a cancelled one keeps the cancelled style.
+        let extra = lesson.extra && !lesson.cancelled
+        let flagged = lesson.statusWord != nil && !extra
         let shape = RoundedRectangle(cornerRadius: theme.radius.control)
-        let words = [lesson.group, lesson.timeLabel, lesson.room, lesson.teacher, lesson.statusWord].compactMap { $0 }
+        let words = [lesson.group, lesson.timeLabel, lesson.room, lesson.teacher, lesson.statusWord, lesson.extraType].compactMap { $0 }
         return Button { toggle(lesson.id) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: lesson.group)
@@ -400,18 +402,23 @@ struct MbWeekTable: View {
                     Text(verbatim: room).mbText(theme.type.caption).foregroundStyle(colors.fg2).lineLimit(1)
                 }
                 if let word = lesson.statusWord {
-                    Text(verbatim: word).mbText(theme.type.caption).fontWeight(.semibold)
-                        .foregroundStyle(colors.fg).lineLimit(1)
+                    // An extra session's type rides on its word's line, so a one-hour block still shows it (039 FR-017).
+                    HStack(spacing: 2) {
+                        if extra { MbIconImage(name: "plus", size: 12, color: colors.fg).accessibilityHidden(true) }
+                        Text(verbatim: [word, extra ? lesson.extraType : nil].compactMap { $0 }.joined(separator: " · "))
+                            .mbText(theme.type.caption).fontWeight(.semibold)
+                            .foregroundStyle(colors.fg).lineLimit(1)
+                    }
                 }
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(lesson.cancelled ? colors.surface : colors.mainTint, in: shape)
+            .background(lesson.cancelled ? colors.surface : extra ? colors.secondUi.opacity(0.14) : colors.mainTint, in: shape)
             .overlay(
                 shape.strokeBorder(
-                    selected ? colors.main : flagged ? colors.late : colors.line,
-                    lineWidth: selected ? 2 : flagged ? 1.5 : Tokens.Size.hair
+                    selected ? colors.main : extra ? colors.secondUi : flagged ? colors.late : colors.line,
+                    lineWidth: selected ? 2 : (flagged || extra) ? 1.5 : Tokens.Size.hair
                 )
             )
             .clipShape(shape)
@@ -455,6 +462,7 @@ struct MbWeekTable: View {
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: lesson.group).mbText(theme.type.heading).foregroundStyle(colors.fg)
             if let word = lesson.statusWord { MbStatusChip(kind: .neutral, label: word) }
+            if let type = lesson.extraType { detailLine(l10n.t("extra-detail-type"), type) }
             Text(verbatim: isolate(lesson.timeLabel)).mbText(theme.type.body).monospacedDigit().foregroundStyle(colors.fg)
             if let room = lesson.room { detailLine(l10n.t("timetable-field-room"), room) }
             if let teacher = lesson.teacher { detailLine(l10n.t("timetable-field-teacher"), teacher) }

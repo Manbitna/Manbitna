@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manbitna · 038–040 mockup review</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#F6F2EA; --surface:#FFFDF9; --ink:#221E18; --muted:#575044; --line:#ECE4D6; --accent:#0F5A50; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 'Figtree', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif; }
+  .wrap { max-width:1120px; margin:0 auto; padding:56px 24px 96px; }
+  h1 { font-size:2rem; font-weight:700; margin:0 0 8px; }
+  h2 { font-size:1.35rem; font-weight:650; margin:56px 0 16px; }
+  h3 { font-size:1.05rem; font-weight:650; margin:0 0 4px; }
+  p.lead { color:var(--muted); max-width:70ch; margin:0; }
+  code, .tag { font-family:'JetBrains Mono', ui-monospace, monospace; font-size:.82rem; }
+  .tag { color:var(--muted); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }
+  .card img { width:100%; height:240px; object-fit:cover; object-position:top; border-bottom:1px solid var(--line); background:#EFE8DB; }
+  .card .body { padding:16px 18px 18px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .card p { margin:0; color:var(--muted); font-size:.95rem; }
+  .card .links { margin-top:auto; display:flex; gap:16px; font-size:.95rem; }
+  a { color:var(--accent); text-underline-offset:3px; }
+  table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:.95rem; }
+  th, td { text-align:left; vertical-align:top; padding:12px 14px; border-bottom:1px solid var(--line); }
+  th { font-weight:650; color:var(--muted); font-size:.85rem; }
+  tr:last-child td { border-bottom:0; }
+  td:first-child { font-weight:600; width:24%; }
+  .feat { white-space:nowrap; }
+  ol { padding-left:1.3em; margin:0; }
+  ol li { margin:0 0 12px; }
+  ol li em { color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="tag">design/mockups/038-040-review · 2026-12-20 · fictional data · all three approved</p>
+  <h1>Three new features: mockup review</h1>
+  <p class="lead">Mockups built on the product's own CSS, shell and components, web next to Android and iPhone. Feature numbers are provisional until each gets its spec. Every open question has a recommended answer in that feature's NOTES.md. Below: the three sets, what they share, what was decided in review, and the design rules that came out of it.</p>
+
+  <h2>The three mockup sets</h2>
+  <div class="cards">
+    <article class="card">
+      <img src="../038-guardian-presence-request/overview.png" alt="Overview of the 038 guardian presence request mockups">
+      <div class="body">
+        <h3>038 · Guardian presence request</h3>
+        <p>Office asks a guardian to come in; guardians see open requests on Home and the child's page. Urgent (teacher absent, medical emergency, work finished): reason-free lock-screen push, «أنا قادم/ة» with ETA, live tracking board, call escalation after 10 minutes, «سُلِّم» hand-over. Non-urgent: free text and proposed slots. Also a group request from the 004 cancel flow.</p>
+        <p class="tag">6 web frames · 8 Android + iPhone pairs · 14 questions</p>
+        <div class="links"><a href="../038-guardian-presence-request/index.html">Open mockups</a><a href="../038-guardian-presence-request/NOTES.md">NOTES.md</a></div>
+      </div>
+    </article>
+    <article class="card">
+      <img src="../039-exceptional-session/overview.png" alt="Overview of the 039 exceptional extra session mockups">
+      <div class="body">
+        <h3>039 · Exceptional extra session</h3>
+        <p>Teacher adds a one-off «حصة إضافية» with a live conflict check (room, teacher, group are blocks; pupils elsewhere is a warning). Gold mark in the week table, register available. Direction is informed (no approval) through a review list. Families get an inbox notice and a push, and see it in the child's week.</p>
+        <p class="tag">web + Android + iPhone · 12 questions</p>
+        <div class="links"><a href="../039-exceptional-session/index.html">Open mockups</a><a href="../039-exceptional-session/NOTES.md">NOTES.md</a></div>
+      </div>
+    </article>
+    <article class="card">
+      <img src="../040-behaviour-notes/overview.png" alt="Overview of the 040 behaviour notes mockups">
+      <div class="body">
+        <h3>040 · Behaviour notes</h3>
+        <p>Teacher writes praise, concern or incident from the register or the student page, to direction, guardians or both, with a preview of the family's copy. Direction feed with acknowledge, reply, forward, call. Guardian sees it on Home and the child's page, acknowledges and replies privately. Corrections and withdrawals keep full history.</p>
+        <p class="tag">24 screens · 21 questions</p>
+        <div class="links"><a href="../040-behaviour-notes/index.html">Open mockups</a><a href="../040-behaviour-notes/NOTES.md">NOTES.md</a></div>
+      </div>
+    </article>
+  </div>
+
+  <h2>What the three share (build once)</h2>
+  <table>
+    <thead><tr><th>Shared piece</th><th>Used by</th><th>What it means for the specs</th></tr></thead>
+    <tbody>
+      <tr><td>Per-child guardian audience in the 005 inbox</td><td class="feat">038, 039, 040</td><td>All three deliver to families through 005. Today 005 cannot target "the guardians of these pupils". 038 recommends a notice with a structured answer; 040 a note with private reply; 039 an automatic notice to the group's families. One amendment to 005 (audience + "which guardians" rule: linked, receives notices) serves all three.</td></tr>
+      <tr><td>Push categories (037 amendment)</td><td class="feat">038, 039, 040</td><td>038 urgent: a mandatory high-importance Android channel and iOS <code>time-sensitive</code>, reason-free body. 039: existing optional school-notices category. 040: new optional «ملاحظات المعلّمين» category. Settle the category list once in 037.</td></tr>
+      <tr><td>Menu on register rows</td><td class="feat">038, 040</td><td>No row menu exists today on web or phone. 040 adds ⋮ / long-press for "write a note"; 038 wants "flag to office" from the same place. One register change, offline-safe.</td></tr>
+      <tr><td>Office "needs attention" on home</td><td class="feat">038, 039, 040</td><td>Unanswered requests, extra sessions not yet seen, new incidents. All land as action cards on the office home (033) and the web office home. Agree on one card pattern.</td></tr>
+      <tr><td>No health details, ever</td><td class="feat">038, 040</td><td>038's «حالة صحية طارئة» reason is health data about a named child (GDPR Art. 9); 040 notes reuse the 029 "no health details" hint. Settled in the 038 spec: the request stores «حالة صحية طارئة» with a written justification, a retention limit and restricted visibility; never in a push, lock screen or log. 040 keeps its no-health-details hint on free text.</td></tr>
+      <tr><td>Append-only history, demo mailbox, parity</td><td class="feat">038, 039, 040</td><td>Every send, answer, correction and cancel is a new record. Each feature adds demo seed data, a demo-mailbox port for anything sent out, Android + iPhone together, and director MCP parity (026).</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Decided in review (2026-12-20)</h2>
+  <p class="lead" style="margin-bottom:16px">All three mockups approved after Plannotator rounds. Open questions left in each NOTES.md go to <code>/speckit-clarify</code>.</p>
+  <ol>
+    <li><strong>Guardian side, 038 and 040:</strong> child-specific items never go to الرسائل (chats and announcements only). An open request or unacknowledged note is a Home card; the child's page lists «طلبات المدرسة» and «ملاحظات المعلّمين». The push opens the item directly.</li>
+    <li><strong>038:</strong> action renamed «ردود الأولياء 13/18»; waiting place optional (default «مكتب الإدارة»); guardian-row actions aligned at the row end. <em>Still open for the spec: stored medical reason, urgent vs notification settings, co-guardians seeing each other's answer, pupils going home alone.</em></li>
+    <li><strong>039:</strong> inform only, no approval (deferred); every teacher (own groups) and the direction can add, no school setting; families get an inbox notice and a push; reason and room optional; teacher pay out of scope.</li>
+    <li><strong>040:</strong> one-tap «ملاحظة» button on each register row; multi-select motives with «أخرى» (text then required).</li>
+  </ol>
+
+  <h2>Founder design rules (apply to every new screen)</h2>
+  <ol>
+    <li>No side drawers on the web: centred modal on desktop, bottom sheet on narrow web and phones.</li>
+    <li>Tables keep one uniform row height; details live on the page the row opens.</li>
+    <li>No solid black selected tabs, segments or filters: use the school tint (danger tint only for danger). The shipped <code>.seg</code> component still uses ink and needs a design-system fix.</li>
+    <li>Use the product's own border weights; the mockups' hand-drawn borders are sometimes too thick.</li>
+  </ol>
+
+  <h2>Suggested order after review</h2>
+  <ol>
+    <li>Amend 005 (per-child audience) and 037 (categories). Small, unblocks 038 and 040.</li>
+    <li>Specs for 038, 039, 040 in parallel (<code>/speckit-specify</code> then <code>/speckit-clarify</code>), each citing the shared amendments.</li>
+    <li>Plans and tasks per feature; 039 can be built first since it only needs 003/004 plus an optional family notice.</li>
+  </ol>
+</div>
+</body>
+</html>

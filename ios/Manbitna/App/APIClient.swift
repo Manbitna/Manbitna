@@ -13,17 +13,12 @@ import Inventory021
 import Suggestions030
 import Conversations031
 import Progress029
+import ExtraSessions039
+import Presence038
 import Directories018
 import Workspace001
+import Behaviour040 // 040 behaviour notes
 import Notifications037
-
-struct PushCategory: Codable, Sendable, Identifiable {
-    let category: String
-    let mandatory: Bool
-    let enabled: Bool
-    var id: String { category }
-}
-
 
 /// A request that got no usable answer from the school (015 FR-030, FR-039), as on Android
 /// (`api/Transport.kt`): offline, timed out, or not the API's JSON (a Wi-Fi sign-in page, a cut body).
@@ -70,6 +65,8 @@ struct APIProblem: Error, Sendable, Equatable, Decodable {
     var clashes: [ProblemClash]?
     /// `capacity_exceeded`: the same call may be repeated with a reason.
     var canOverride: Bool?
+    /// 039 `CheckProblem`: the availability check a refused add or edit carries.
+    var check: Extra.Check?
 
     /// Worth sending again unchanged (004 R3).
     var isRetryable: Bool { status == 408 || status == 429 || status >= 500 }
@@ -84,6 +81,7 @@ extension APIProblem {
         case currentDecision = "current_decision"
         case needs, matches, clashes
         case canOverride = "can_override"
+        case check
     }
 
     /// The RFC 9457 fields are required as before; an extra that does not decode is left out
@@ -106,6 +104,7 @@ extension APIProblem {
         matches = try? c.decodeIfPresent([Students002.Components.Schemas.ConflictMatch].self, forKey: .matches)
         clashes = try? c.decodeIfPresent([ProblemClash].self, forKey: .clashes)
         canOverride = try? c.decodeIfPresent(Bool.self, forKey: .canOverride)
+        check = try? c.decodeIfPresent(Extra.Check.self, forKey: .check)
     }
 }
 
@@ -276,6 +275,9 @@ struct API: Sendable {
     let suggestions: Suggestions030.Client
     let conversations: Conversations031.Client
     let progress: Progress029.Client
+    let extraSessions: ExtraSessions039.Client
+    let presence: Presence038.Client
+    let behaviour: Behaviour040.Client // 040 behaviour notes
     private let baseURL: URL
     private let transport: URLSessionTransport
     private let middleware: ManbitnaMiddleware
@@ -312,13 +314,33 @@ struct API: Sendable {
         suggestions = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         conversations = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         progress = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        extraSessions = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        presence = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        behaviour = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares) // 040 behaviour notes
     }
 
     enum PortraitSubject: String, Sendable {
         case student, staff
     }
 
-    func notificationCategories(membershipId: String, change: (String, Bool, String)? = nil) async throws(APIError) -> [PushCategory] {
+    /// A JSON request the generated client cannot express: a patch whose `null` clears a field (the generator omits
+    /// nil). Same middleware (bearer, language, problems) and transport as every other call; returns the body.
+    func sendJSON(_ method: HTTPRequest.Method, path: String, json: Data, operation: String) async throws(APIError) -> Data {
+        try await Self.run {
+            var request = HTTPRequest(method: method, scheme: nil, authority: nil, path: path)
+            request.headerFields[.contentType] = "application/json"
+            request.headerFields[.accept] = "application/json"
+            let (response, body) = try await middleware.intercept(request, body: HTTPBody(json), baseURL: baseURL, operationID: operation) {
+                request, body, url in
+                try await transport.send(request, body: body, baseURL: url, operationID: operation)
+            }
+            guard (200..<300).contains(response.status.code) else { throw APIError.transport(.unrecognized) }
+            guard let body else { return Data() }
+            return try await Data(collecting: body, upTo: 1 << 20)
+        }
+    }
+
+    func notificationCategories(membershipId: String, change: (String, Bool, String)? = nil) async throws(APIError) -> [NotificationCategory] {
         try await Self.run {
             let result: Notifications037.Components.Schemas.Preferences
             if let (category, enabled, key) = change {
@@ -329,7 +351,7 @@ struct API: Sendable {
             } else {
                 result = try await notifications.listNotificationCategories(path: .init(membershipId: membershipId)).ok.body.json
             }
-            return result.categories.map { PushCategory(category: $0.category, mandatory: $0.mandatory, enabled: $0.enabled) }
+            return result.categories.map { NotificationCategory(id: $0.category, mandatory: $0.mandatory, enabled: $0.enabled) }
         }
     }
 
@@ -352,6 +374,24 @@ struct API: Sendable {
                 try await transport.send(request, body: body, baseURL: url, operationID: operation)
             }
             guard response.status.code == 204 else { throw APIError.transport(.unrecognized) }
+        }
+    }
+
+    /// 038: a JSON call whose body carries a member another feature added to an older contract (the 004 cancel
+    /// body's `presence`, the 004 contact attempt's `presence_request` purpose). Returns the 2xx body.
+    // shortcut: hand-written body; drop it once specs/004's openapi.yaml carries the 038 members.
+    func sendJSON(_ method: HTTPRequest.Method, path: String, json: [String: Any], operationID: String) async throws(APIError) -> Data {
+        try await Self.run {
+            let data = try JSONSerialization.data(withJSONObject: json)
+            var request = HTTPRequest(method: method, scheme: nil, authority: nil, path: path)
+            request.headerFields[.contentType] = "application/json"
+            let (response, body) = try await middleware.intercept(request, body: HTTPBody(data), baseURL: baseURL, operationID: operationID) {
+                request, body, url in
+                try await transport.send(request, body: body, baseURL: url, operationID: operationID)
+            }
+            guard (200..<300).contains(response.status.code) else { throw APIError.transport(.unrecognized) }
+            guard let body else { return Data() }
+            return try await Data(collecting: body, upTo: 1 << 20)
         }
     }
 

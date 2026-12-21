@@ -14,7 +14,8 @@ extension NoticeDraftContent {
                 mode: NoticeDraftSelection.Mode(rawValue: selection.mode.rawValue) ?? .groups,
                 staffMembershipIds: selection.staffMembershipIds,
                 groupIds: selection.groupIds,
-                groupRecipients: selection.groupRecipients.flatMap { NoticeDraftSelection.GroupRecipients(rawValue: $0.rawValue) }
+                groupRecipients: selection.groupRecipients.flatMap { NoticeDraftSelection.GroupRecipients(rawValue: $0.rawValue) },
+                studentIds: selection.studentIds
             ),
             flags: NoticeDraftFlags(
                 important: content.flags.important, requestAcknowledgement: content.flags.requestAcknowledgement,
@@ -31,7 +32,8 @@ extension NoticeDraftContent {
                 mode: .init(rawValue: selection.mode.rawValue) ?? .groups,
                 staffMembershipIds: selection.staffMembershipIds,
                 groupIds: selection.groupIds,
-                groupRecipients: selection.groupRecipients.flatMap { .init(rawValue: $0.rawValue) }
+                groupRecipients: selection.groupRecipients.flatMap { .init(rawValue: $0.rawValue) },
+                studentIds: selection.studentIds
             ),
             flags: InboxSchemas.Flags(
                 important: flags.important, requestAcknowledgement: flags.requestAcknowledgement, pinUntil: flags.pinUntil
@@ -68,6 +70,8 @@ final class ComposeModel {
 
     private(set) var edit: Edit?
     private(set) var saved = false
+    /// The pupils' names of a selected-pupils draft, from the preview (`pupils[].label`); nil until read.
+    private(set) var pupilNames: [String]?
     /// The id of the notice, once published.
     private(set) var publishedId: String?
     let actions: InboxActions
@@ -96,6 +100,7 @@ final class ComposeModel {
         guard edit == nil else { return }
         if let draft = recovery.load(routeId: routeId) {
             edit = Edit(content: draft.content, id: draft.noticeId, revision: draft.revision, dirty: draft.dirty)
+            await loadPupilNames()
         } else if routeId == nil {
             edit = Edit(content: .blank)
         } else {
@@ -109,6 +114,14 @@ final class ComposeModel {
             let draft = try await service.draft(routeId)
             update(Edit(content: NoticeDraftContent(draft.content), id: draft.id, revision: draft.revision))
         }
+        await loadPupilNames()
+    }
+
+    /// A selected-pupils draft shows its pupils read-only; the names come from the saved draft's preview, the same
+    /// read for a teacher and the office. Without them the count alone is shown.
+    func loadPupilNames() async {
+        guard let current = edit, current.content.selection.mode == .pupils, let id = current.id, pupilNames == nil else { return }
+        if let preview = try? await service.preview(draft: id) { pupilNames = preview.pupils?.map(\.label) }
     }
 
     /// The person changed the content: it is dirty, the preview no longer matches, and the copy on this
@@ -260,6 +273,7 @@ extension NoticeDraftSelection {
         case .allStaff, .teachersOnly, .allGuardians: true
         case .selectedStaff: !(staffMembershipIds ?? []).isEmpty
         case .groups: groupRecipients != nil && !(groupIds ?? []).isEmpty
+        case .pupils: !(studentIds ?? []).isEmpty
         }
     }
 }
@@ -416,16 +430,23 @@ struct ComposeNoticeView: View {
         let content = edit.content
         let canEdit = model.canEdit
         InboxHeading(text: l10n.t("inbox-audience"))
-        MbListCard {
-            MbListRow(
-                primary: content.selection.isChosen ? summary(content.selection) : l10n.t("inbox-choose-recipients"),
-                secondary: content.selection.isChosen ? l10n.t("inbox-change-recipients") : nil,
-                showDivider: false, onTap: { picking = true },
-                leading: { MbIconTile(icon: "users") }, trailing: { MbChevron() }
+        if content.selection.mode == .pupils {
+            // Chosen on the web: shown as it is and never offered for change (005 FR-029, 028 FR-016).
+            PupilsAudienceReadOnly(
+                count: content.selection.studentIds?.count ?? 0, names: edit.preview?.pupils?.map(\.label) ?? model.pupilNames
             )
-            .accessibilityIdentifier("compose.recipients")
+        } else {
+            MbListCard {
+                MbListRow(
+                    primary: content.selection.isChosen ? summary(content.selection) : l10n.t("inbox-choose-recipients"),
+                    secondary: content.selection.isChosen ? l10n.t("inbox-change-recipients") : nil,
+                    showDivider: false, onTap: { picking = true },
+                    leading: { MbIconTile(icon: "users") }, trailing: { MbChevron() }
+                )
+                .accessibilityIdentifier("compose.recipients")
+            }
+            .disabled(!canEdit)
         }
-        .disabled(!canEdit)
         MbTextArea(
             label: l10n.t("inbox-body"),
             text: Binding(get: { content.body }, set: { var next = content; next.body = $0; model.change(next) }),
@@ -577,6 +598,8 @@ struct ComposeNoticeView: View {
         case .teachersOnly: l10n.t("inbox-teachers-only")
         case .selectedStaff: l10n.t("inbox-selected-staff")
         case .allGuardians: l10n.t("inbox-all-guardians")
+        // Shown read-only by `PupilsAudienceReadOnly`, never chosen from a list.
+        case .pupils: ""
         }
     }
 }
@@ -649,5 +672,37 @@ private struct RecipientPicker: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(theme.colors.raised)
         .presentationCornerRadius(theme.radius.panel)
+    }
+}
+
+/// A selected-pupils audience on a phone (T075): «تلاميذ محدّدون (n)», the pupils' names when the school gave
+/// them, and where to change it. No picker.
+struct PupilsAudienceReadOnly: View {
+    let count: Int
+    let names: [String]?
+
+    @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.schoolDigits) private var digits
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            MbListCard {
+                VStack(alignment: .leading, spacing: Tokens.Space.s1) {
+                    Text(verbatim: digits.format(l10n.t("inbox-audience-pupils-readonly", count)))
+                        .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                    if let names, !names.isEmpty {
+                        Text(verbatim: names.joined(separator: l10n.language == .ar ? "، " : ", "))
+                            .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(Tokens.Space.s4)
+            }
+            Text(verbatim: l10n.t("inbox-audience-pupils-web-hint"))
+                .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("compose.pupils")
     }
 }

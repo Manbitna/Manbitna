@@ -136,3 +136,30 @@
   {% endif %}
 </section>
 {% endmacro %}
+
+{# The «يحتاج انتباهك» block (027 FR-028 to FR-033, first block of the office home): one card per item, all
+   the same height, each a kind icon beside its word, a title, one status line and one action. The first
+   five show; the rest are `hidden` rows that «عرض الكل (n)» (static/js/ui.js, [data-attention-toggle])
+   shows in place, without leaving the page. No drawer: a `sheet` action is a link the feature's page
+   answers with a modal or bottom sheet. `b`: homes::AttentionBlock. #}
+{% macro attention(b) %}
+<section class="of-panel attn" data-block="attention" data-testid="attention" aria-labelledby="home-attention">
+  <div class="of-panel-head"><h2 class="of-title" id="home-attention">{{ b.title }}</h2></div>
+  <ul class="attn-list" id="home-attention-list">
+    {% for c in b.shown %}{{ attention_card(c, "s", loop.index, false) }}{% endfor %}
+    {% for c in b.more %}{{ attention_card(c, "m", loop.index, true) }}{% endfor %}
+  </ul>
+  {% if !b.more.is_empty() %}<p class="attn-foot"><button type="button" class="btn attn-more" data-variant="secondary" data-testid="attention-show-all" data-attention-toggle aria-expanded="false" aria-controls="home-attention-list">{{ b.show_all }}</button></p>{% endif %}
+</section>
+{% endmacro %}
+
+{% macro attention_card(c, group, n, extra) %}
+<li class="attn-card" data-testid="attention-card" data-card-id="{{ c.id }}" data-kind="{{ c.kind }}"{% if c.urgent %} data-urgent="true"{% endif %}{% if c.escalated %} data-escalated="true"{% endif %}{% if extra %} data-attention-extra hidden{% endif %}>
+  <div class="attn-text">
+    <p class="attn-kind"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{{ c.icon() }}"/></svg><span>{{ c.word }}</span></p>
+    <h3 class="attn-title" id="attn-{{ group }}t{{ n }}">{{ c.title }}</h3>
+    <p class="attn-status">{{ c.status }}</p>
+  </div>
+  <a class="btn" id="attn-{{ group }}a{{ n }}" aria-labelledby="attn-{{ group }}a{{ n }} attn-{{ group }}t{{ n }}" data-variant="{% if c.urgent %}primary{% else %}secondary{% endif %}" data-size="small" data-presentation="{{ c.action.presentation.as_str() }}" href="{{ c.action.href }}">{{ c.action.label }}</a>
+</li>
+{% endmacro %}

@@ -58,6 +58,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.manbitna.api.MembershipContext
 import com.manbitna.app.R
 import com.manbitna.app.api.AbsentPupilItemDto
+import com.manbitna.app.api.AttentionCard
 import com.manbitna.app.api.AttendanceApi
 import com.manbitna.app.api.Decision
 import com.manbitna.app.api.GroupTiles
@@ -154,6 +155,7 @@ internal fun OfficeHomeScreen(
     var attempt by remember(context.membershipId) { mutableIntStateOf(0) }
     var account by rememberSaveable { mutableStateOf(false) }
     var absentees by rememberSaveable { mutableStateOf(false) }
+    var attentionSheet by remember { mutableStateOf<Pair<AttentionDestination.Sheet, AttentionCard>?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     LaunchedEffect(context.membershipId, attempt, lifecycle) {
@@ -209,8 +211,14 @@ internal fun OfficeHomeScreen(
         onAbsentees = { absentees = true },
         onOpen = onOpen,
         onTarget = open,
+        onAttention = { card -> openAttention(card, attentionRoutes, allows, onOpen) { attentionSheet = it to card } },
         modifier = modifier,
     )
+    attentionSheet?.let { (destination, card) ->
+        MbBottomSheet(onDismiss = { attentionSheet = null }, title = card.title) {
+            destination.content(card.action.id) { attentionSheet = null }
+        }
+    }
 
     if (account) {
         MbBottomSheet(onDismiss = { account = false }, title = context.personName) {
@@ -319,6 +327,8 @@ internal fun OfficeHomeContent(
     onTarget: (Target) -> Unit,
     modifier: Modifier = Modifier,
     late: LateRegisters? = null,
+    onAttention: (AttentionCard) -> Unit = {},
+    attentionRoutes: Map<String, AttentionDestination> = com.manbitna.app.home.attentionRoutes,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -375,11 +385,15 @@ internal fun OfficeHomeContent(
                 item(key = "loading") { MbSkeleton(rows = 4, modifier = padded) }
             }
             if (summary != null) {
+                // 027 FR-028, 033 FR-020: first, above the late registers and the classes running now.
+                if (summary.attention.isNotEmpty()) {
+                    item(key = "attention") { MbAttentionBlock(summary.attention, attentionRoutes, onAttention) }
+                }
                 summary.decisions?.let { all ->
                     item(key = "decisions") {
                         // With the register list at hand, the overdue row below replaces the server's registers line.
                         val rest = all.filter { it.count > 0 && (late == null || it.id != "registers") }
-                        MbDecisionList(rest, onTarget, padded, late) { onOpen(SchoolRoute(SchoolPage.Outstanding)) }
+                        MbDecisionList(rest, onTarget, padded, late, calm = summary.attention.isEmpty()) { onOpen(SchoolRoute(SchoolPage.Outstanding)) }
                     }
                 }
                 day?.let { item(key = "now") { MbTimeline(it, onOpen) } }
@@ -555,6 +569,8 @@ internal fun MbDecisionList(
     onTarget: (Target) -> Unit,
     modifier: Modifier = Modifier,
     late: LateRegisters? = null,
+    /** False while the attention block lists cards: «nothing needs you» would contradict it. */
+    calm: Boolean = true,
     onLate: () -> Unit = {},
 ) {
     val digits = LocalMbDigits.current
@@ -562,7 +578,7 @@ internal fun MbDecisionList(
     val language = uiLanguage()
     val overdue = late?.takeIf { it.count > 0 }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(space.s2)) {
-        if (overdue == null && decisions.isEmpty()) {
+        if (calm && overdue == null && decisions.isEmpty()) {
             BasicText(stringResource(R.string.home_decisions_calm), style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg2))
         }
         overdue?.let {

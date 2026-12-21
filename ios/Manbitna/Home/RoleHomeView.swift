@@ -12,6 +12,9 @@ extension SchoolPage {
         case .Suggestions: "suggestions-title"
         case .Conversations, .ConversationDetail: "conversations-title"
         case .StudentProgress: "progress-open"
+        case .ChildItem: "child-items-title"
+        case .BehaviourNotes: "behaviour-feed-title" // 040 behaviour notes
+        case .MyBehaviourNotes: "behaviour-mine-title" // 040 behaviour notes
         case .Registers: "nav-registers"
         case .FamilyAttendance: "nav-attendance"
         case .FamilyWeek: "nav-week"
@@ -52,6 +55,12 @@ extension SchoolPage {
         case .Statement: "tuition-statement-title"
         case .Inventory: "inventory-title"
         case .Search: "search-title"
+        case .ExtraSessionForm: "extra-add-action"
+        case .ExtraSessions: "extra-list-title"
+        case .ExtraSessionTypes: "extra-types-title"
+        case .PresenceRequest: "presence-app-title" // 038
+        case .PresenceCompose: "presence-app-compose-title"
+        case .PresenceGroup: "presence-app-tracking-title"
         default: nil
         }
     }

@@ -348,7 +348,12 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, query
                     teacher_href: link_of(cell.subjects.as_ref().map(|l| &l.teacher)),
                     href: cell.primary,
                     cancelled: v.status == "cancelled",
-                    marks: crate::schedule::session_marks(v).iter().map(|m| tr.t(m.key())).collect(),
+                    marks: {
+                        let mut marks: Vec<String> = crate::schedule::session_marks(v).iter().map(|m| tr.t(m.key())).collect();
+                        // 039 FR-018: an extra session's type and note under its mark.
+                        crate::extra_sessions::push_notes(v, tr, &mut marks);
+                        marks
+                    },
                 }
             }).collect()).collect(),
         }).collect();
@@ -393,6 +398,7 @@ async fn draft_week(req: &Request<'_>, auth: &Auth, rows: &[db::timetable::versi
             teacher_id: s.teacher_id,
             teacher_name: s.teacher_name,
             extra: false,
+            extra_info: None,
             has_slot: false,
             usual_start: None,
             usual_end: None,

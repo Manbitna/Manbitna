@@ -11,6 +11,8 @@ import com.manbitna.app.followup.OutstandingContent
 import com.manbitna.app.attendance.UpcomingLessonContent
 import com.manbitna.app.attendance.UpcomingLesson
 import com.manbitna.app.api.RosterEntry
+import com.manbitna.app.api.AttentionAction
+import com.manbitna.app.api.AttentionCard
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,9 +80,9 @@ class OfficeHomeScreensTest {
     private val scanAccess = SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility"), suggestionBox = true, scanEntrance = true, scanSession = true)
 
     @Composable
-    private fun Home(scan: Boolean = false) = OfficeHomeContent(
+    private fun Home(scan: Boolean = false, attention: List<AttentionCard> = emptyList()) = OfficeHomeContent(
         context = OfficeFixtures.context,
-        summary = OfficeFixtures.summary,
+        summary = OfficeFixtures.summary.copy(attention = attention),
         sessions = if (scan) OfficeFixtures.sessions.map { it.copy(marked = 7, total = 12) } else OfficeFixtures.sessions,
         registers = RegisterCount(0, 6),
         late = lateRegisters(OfficeFixtures.outstanding, "2026-12-15"),
@@ -101,6 +103,13 @@ class OfficeHomeScreensTest {
     /** The entrance action in the band, the scan tab in the bar, and progress tags on the running classes. */
     @Test fun homeWithScan() = snap("office_home_scan_390_light", SchoolPage.Home, MbAppearance.Light, barAccess = scanAccess) { Home(scan = true) }
     @Test fun homeFull() = snap("office_home_390_full", SchoolPage.Home, MbAppearance.Light, height = 3200) { Home() }
+    /** 033 FR-020: «يحتاج انتباهك» first with an urgent card on top, then the registers row and the classes running now. */
+    @Test fun homeWithAttention() = snap("office_home_attention_390_light", SchoolPage.Home, MbAppearance.Light, height = 3200) {
+        val card = { id: String, title: String, urgent: Boolean ->
+            AttentionCard(id, "future_kind", "تنبيه", title, "بانتظار ردّ الأسرة", AttentionAction("افتح", "none", null, false), urgent, false, "2026-12-15T17:00:00Z")
+        }
+        Home(attention = listOf(card("a", "طلب حضور عاجل", true), card("b", "حصة إضافية جديدة", false)))
+    }
     @Test fun homeDark() = snap("office_home_390_dark", SchoolPage.Home, MbAppearance.Dark) { Home() }
     @Test fun homeAt200Percent() = snap("office_home_390_light_200", SchoolPage.Home, MbAppearance.Light, 2f) { Home() }
     @Test fun schoolLight() = snap("office_school_390_light", SchoolPage.School, MbAppearance.Light, height = 3600) { School() }

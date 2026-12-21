@@ -1,0 +1,26 @@
+/* Foundation 038–040 (2026-12-20): 005 per-pupil audience */
+.inbox-pupils, .inbox-pupil-guardians {
+  display: grid;
+  gap: var(--mb-space-2);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.inbox-pupil {
+  display: grid;
+  gap: var(--mb-space-2);
+  padding: var(--mb-space-3);
+  border: 1px solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
+}
+.inbox-pupil[data-flagged="true"] { border-color: var(--mb-late); }
+.inbox-pupil-flag { color: var(--mb-late); }
+.inbox-pupil-head, .inbox-guardian {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2);
+  margin: 0;
+}
+.inbox-guardian[data-excluded="true"] .inbox-guardian-name { color: var(--mb-fg2); }

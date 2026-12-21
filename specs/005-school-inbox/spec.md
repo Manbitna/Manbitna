@@ -6,6 +6,11 @@
 
 **Status**: Draft
 
+**Amended**: 2026-12-20. Per-pupil guardian audience and child-specific items (User Story 8,
+FR-029–FR-036), so that 038 (presence requests), 039 (extra-session notice) and 040 (behaviour notes)
+can build on 005. Input: `design/mockups/038-040-review/index.html` and the NOTES.md of the 038 and
+040 mockups.
+
 **Input**: Converted from `docs/Manbitna-Product-Spec.md` section "The school inbox · صندوق رسائل
 المدرسة" (including "What happens when a teacher presses send" and "First release and later
 discussion") and step 3 of "The day the pilot should handle", plus the Arabic director brief
@@ -17,6 +22,10 @@ discussion") and step 3 of "The day the pilot should handle", plus the Arabic di
 
 - Q: May the director or administrators read private threads between a teacher and a family? → A: Only when needed, with the reason recorded and visible to the participants. (Founder decision 2026-11-30, question page.)
 - Q: Who answers the office inbox day to day, and who phones families about urgent unacknowledged notices? → A: The administrator, with the director as backup. (Founder decision 2026-11-30, question page.)
+
+### Session 2026-12-20
+
+- Q: When a guardian has no active push destination and has opted in to email, do child-specific items also send FR-026's generic email? → A: Never. Child-specific items reach families only through the app (push, Home card, child's page) and office calls. (Founder decision 2026-12-20; FR-034.)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -192,6 +201,43 @@ group B; verify only the first sees it.
 
 ---
 
+### User Story 8 - The school writes to the guardians of named pupils (Priority: P1)
+
+*Amended 2026-12-20.* The office picks one or more pupils and addresses "the guardians of these
+pupils". The preview lists each pupil with the guardians who will receive it, and the office can
+untick one. Each family gets its own copy about its own child. When the copy is a child-specific
+item (a presence request in 038, a behaviour note in 040), the guardian finds it on Home while it is
+open and in a list on that child's page, never in الرسائل. The push opens it directly.
+
+**Why this priority**: 038, 039 and 040 all reach families this way. Until now 005 could only
+address whole groups.
+
+**Independent Test**: As an administrator, address one child-specific item to two pupils, one with
+two linked guardians, and untick one guardian. Check the preview, the saved audience, that a sibling's
+guardian gets one copy per child, and that the item opens from the push, the Home card and the child's
+page but not from الرسائل.
+
+**Acceptance Scenarios**:
+
+1. **Given** pupil X has two currently linked guardians and pupil Y has one, **When** the
+   administrator addresses the guardians of X and Y, **Then** the preview lists X with two guardians
+   and Y with one, 3 recipients in all. Unticking one of X's guardians leaves 2, and the send keeps
+   who unticked whom and when.
+2. **Given** an item type that teachers may send, **When** a teacher picks pupils, **Then** only
+   pupils in their currently assigned groups are offered, the preview shows how many guardians each
+   pupil has, and the teacher cannot add or untick a guardian.
+3. **Given** a guardian linked to selected siblings A and B, **When** the item is sent, **Then** they
+   get one copy for A and one for B, each naming only its own child. A guardian of A alone never sees
+   B's name, class label or copy.
+4. **Given** a child-specific item that waits for the guardian's answer, **When** the guardian taps
+   the push, **Then** the item opens directly after sign-in. It stays a Home card until its item type
+   closes it and stays listed on the child's page after that. It never appears in الرسائل, with or
+   without push.
+5. **Given** the guardian's link to the child ends after the send, **When** they try to open the
+   item from the push, Home or the child's page, **Then** it is unavailable.
+
+---
+
 ### Edge Cases
 
 - A guardianship ends after a notice was sent: the former guardian can no longer open it, even
@@ -206,6 +252,11 @@ group B; verify only the first sees it.
 - A recipient has the app in a different language: the notice is shown as written (Arabic); the
   interface around it follows the recipient's language.
 - A sender closes the app mid-draft: the draft is kept.
+- A selected pupil has no currently linked guardian, or the sender unticks all of them: the preview
+  flags that pupil, and publishing needs the sender to confirm that this family will not receive it.
+  The office can still call.
+- A guardian of a selected pupil has no app or account: they stay in the saved audience, show as not
+  reached in tracking, and the office can call them (FR-020).
 
 ## Requirements *(mandatory)*
 
@@ -225,7 +276,8 @@ group B; verify only the first sees it.
 - **FR-004**: Before publishing, the sender MUST see the school, the selected class labels and the
   unique recipient count.
 - **FR-005**: System MUST deduplicate recipients so a guardian linked through several selected
-  groups receives one notice showing all relevant class labels.
+  groups receives one notice showing all relevant class labels. *Amended 2026-12-20:* child-specific
+  items are never merged across pupils (FR-031).
 - **FR-006**: The audience MUST be saved at send time; access MUST be re-checked at read time after
   guardianship or staff changes.
 - **FR-007**: A notice MAY be marked important, pinned until a date, and set to request
@@ -241,13 +293,16 @@ group B; verify only the first sees it.
 **Receiving**
 
 - **FR-008**: Each notice MUST show whether it comes from the school office or a named class teacher.
-- **FR-009**: Families MUST be able to filter their inbox by child.
+- **FR-009**: Families MUST be able to filter their inbox by child. *Amended 2026-12-20:*
+  child-specific items are not in the inbox; the child's page lists them (FR-033).
 - **FR-010**: For eligible recipients with an active push destination and permission, the product MUST attempt
   discreet push (school name and a generic prompt, no personal details) that opens the notice after
   sign-in, subject to mandatory and optional category policy in [037](../037-mobile-push-notifications/spec.md).
   Push delivery is best effort; a disabled optional category suppresses its push while mandatory
   categories have no in-product off switch.
 - **FR-011**: The inbox MUST keep every notice regardless of push status, with an unread count.
+  *Amended 2026-12-20:* for child-specific items the child's page list gives the same guarantee
+  (FR-033).
 - **FR-012**: Only an explicit action by the recipient MUST count as acknowledgement; opening is
   recorded separately.
 
@@ -297,7 +352,8 @@ group B; verify only the first sees it.
 - **FR-026**: The product MUST offer optional email for newly published notices, reminders and
   significant corrections when the recipient has no active push destination in that school role.
   Turning off an optional push category alone does not make an active destination inactive and MUST
-  NOT trigger email fallback. Email is off by default. It requires the recipient's opt-in and verified sign-in address.
+  NOT trigger email fallback. *Amended 2026-12-20:* never used for child-specific items (FR-034).
+  Email is off by default. It requires the recipient's opt-in and verified sign-in address.
   Each email contains the school name, a generic prompt and a link requiring sign-in, with no
   notice text or personal details. Consent and access are checked again at dispatch.
 - **FR-027**: Every push or email the demo would send MUST appear in that visitor's own demo
@@ -308,6 +364,55 @@ group B; verify only the first sees it.
   permission rules in [037](../037-mobile-push-notifications/spec.md). The audience MUST be
   re-resolved from current relationships and attendance preferences at delivery. Optional email
   in FR-026 is for school notices and their follow-ups.
+
+**Per-pupil guardian audience and child-specific items** *(amended 2026-12-20, for 038, 039 and 040)*
+
+- **FR-029**: A sender MUST be able to address "the guardians of these pupils" by selecting one or
+  more pupils within their reach. For each pupil the default recipients are every guardian with a
+  current verified 002 link to that pupil, the same qualifying link FR-006 and the Access Boundaries
+  use. The payer, charges and attendance-update flags do not restrict it. The feature that defines
+  an item type MAY narrow that default (038, for example, preselects guardians who receive attendance
+  updates) and says who may send it. School administration MAY use this audience for any pupil
+  enrolled in the school. A teacher MAY use it only for pupils currently in one of their assigned
+  groups, or in a group they currently cover under a 004 cover assignment, for as long as that cover
+  lasts *(cover amended 2026-12-20 after the spec cross-check)*, and only for item types that allow
+  teachers to send.
+- **FR-030**: Before publishing, school administration MUST see each selected pupil with the
+  guardians who will receive it (name and relationship, no contact details), MAY untick any of them
+  and MAY tick any other currently linked guardian of that pupil. Each change is kept with the send,
+  with actor and time. A teacher sees only the number of recipients per pupil and MUST NOT add or
+  untick guardians. A pupil left with no recipient is flagged, and publishing needs the sender's
+  confirmation. FR-004's preview and FR-006's send-time snapshot apply.
+- **FR-031**: A child-specific item MUST be addressed per pupil. A guardian of several selected pupils
+  receives one copy per pupil, not one merged copy. A copy names only its own child and never shows
+  another pupil, the recipient list, recipient counts or another family's answer. Whether co-guardians
+  of the same child see each other's answer is left to the item type.
+- **FR-032**: A child-specific item is a 005 delivery whose type a later feature defines (038 presence
+  requests, 040 behaviour notes). It reuses 005's send-time snapshot and read-time re-check (FR-006),
+  opened and acknowledged tracking (FR-012, FR-018), reminders to outstanding recipients only
+  (FR-019; for these items the reminder shows on the Home card and the child's page entry), the private reply to the sender, or to the participant the item type names (040: the note's author), and its review rules (FR-013, FR-014, FR-016), corrections
+  (FR-022, FR-023), calling from tracking (FR-020) and the audit trail. The item type adds its own
+  answer, states and closing rule. An answer counts only when the guardian gives it explicitly, as
+  with acknowledgement. Each item type defines the office view where it is tracked; that view shows
+  FR-018's per-recipient states within the viewer's current reach.
+- **FR-033**: A child-specific item MUST NOT appear in الرسائل, its unread count or its child filter.
+  An item that waits for the guardian's answer or acknowledgement MUST appear as an action card on the
+  guardian's Home while it is open; the item type says when it closes. Open items sit above the child's
+  day: open urgent presence requests first, then the other open items, newest first *(order amended 2026-12-20
+  after the spec cross-check)*. Every child-specific item the
+  guardian can still open MUST be listed on that child's page, open items first, then past items,
+  newest first. This list keeps every item whatever the push or email outcome, so it plays the role
+  FR-011 and constitution VII give the inbox. The private reply thread opens from the item.
+- **FR-034**: The push for a child-specific item MUST open that item directly after sign-in and
+  re-authorisation, never الرسائل. Its category and wording follow 037 (FR-015 to FR-021). FR-026's
+  email fallback MUST NOT apply to child-specific items: they reach families only through the app
+  (push, Home card, child's page) and office calls. FR-027's demo mailbox applies to their pushes.
+- **FR-035**: Child-specific items reach guardians only. A student account does not receive them
+  unless a later item type says so. A guardian who is also staff receives them in the guardian
+  context only.
+- **FR-036**: The per-pupil audience MAY also address an ordinary notice, which stays in الرسائل.
+  FR-031's rule applies to its text and labels: it shows no other pupil's name, and a guardian of two
+  selected pupils sees only their own children's class labels.
 
 ### Access Boundaries
 
@@ -325,14 +430,21 @@ group B; verify only the first sees it.
 - Senders and authorised office staff can see recipient status within their current reach.
   Selecting an audience exposes counts and class labels only. Support access never substitutes
   for participation or the recorded school-office review.
+- *Amended 2026-12-20:* the per-pupil preview shows guardian names and relationships only to school
+  administration, which already sees them under 002; a teacher sees counts per pupil. A copy of a
+  child-specific item needs a current qualifying link to its own pupil at each read. Holding a
+  sibling's copy, or a copy of another item, grants nothing.
 
 ### Key Entities
 
 - **Notice**: a message from the school office or a teacher, with body, sender, flags (important,
   pinned until, acknowledgement requested), version history and status (draft, published,
   archived).
-- **Audience selection**: the sender's selection (staff sets, groups, recipient types) and the
-  resolved recipient snapshot at send time.
+- **Audience selection**: the sender's selection (staff sets, groups, recipient types, or pupils with
+  their ticked and unticked guardians) and the resolved recipient snapshot at send time.
+- **Child-specific item** *(amended 2026-12-20)*: a delivery about one pupil to that pupil's
+  guardians, with an item type defined by a later feature, an open or closed state, and the item
+  type's own answer. Shown on Home while open and on the child's page, never in الرسائل.
 - **Delivery**: one recipient's copy of a notice with state (delivered, opened, acknowledged),
   timestamps, linked children/class labels, push outcome.
 - **Thread**: a private conversation tied to a notice or an enquiry, with participants, assignee and
@@ -360,6 +472,9 @@ group B; verify only the first sees it.
 - **SC-006**: Reminders reach only outstanding recipients in 100% of checks.
 - **SC-007**: Both demo channels produce the expected in-copy mailbox entry per logical dispatch
   across a replay, with zero external sends and zero entries visible in another visitor's copy.
+- **SC-008** *(amended 2026-12-20)*: In the agreed checks, zero copies of a child-specific item or
+  per-pupil notice show another family's child, and with push disabled 100% of child-specific items
+  stay listed on the child's page for their current guardians.
 
 Automated acceptance covers two schools, unrelated children, a sibling under another payer,
 expired substitutes, dual-role context, immutable corrections and their audit records, RTL

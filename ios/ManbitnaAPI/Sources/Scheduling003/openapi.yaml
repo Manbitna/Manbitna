@@ -3913,6 +3913,7 @@ components:
           - closure
           - office
           - teacher_absence
+          - teacher
         cancel_note:
           type: [string, 'null']
         room:
@@ -3931,7 +3932,17 @@ components:
           description: The teacher of record (`app.session_teacher_of_record`); null when none.
         extra:
           type: boolean
-          description: True for a one-off session added by the office (no slot behind it).
+          description: True for an extra session (039; a one-off session with an `extra_sessions` row).
+        extra_session:
+          type: [object, 'null']
+          required: [type]
+          properties:
+            type:
+              type: string
+              description: The session type, in the reader's language.
+            note:
+              type: [string, 'null']
+          description: 039 R13. Null unless the session is an extra session.
         changes:
           type: array
           items:

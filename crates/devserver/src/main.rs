@@ -358,6 +358,28 @@ impl EventsJobs for InProcessEvents {
             Ok(())
         })
     }
+    /// 038 R6: the local queue honours the delay with a timer, then runs the work like `send_inbox`.
+    fn send_inbox_delayed<'a>(&'a self, messages: &'a [app::inbox::delivery::Work], delay_secs: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            let Some(ports) = self.1.inbox.clone() else {
+                return Err(QueueError("inbox transports unavailable".into()));
+            };
+            let db = self.0.clone();
+            let settings = self.1.settings.clone();
+            let mut work: std::collections::VecDeque<_> = messages.iter().cloned().collect();
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(u64::from(delay_secs))).await;
+                while let Some(message) = work.pop_front() {
+                    let now_ms = Config::default().now_ms;
+                    match app::inbox::delivery::process(&db, &ports, &settings, message, now_ms()).await {
+                        Ok(next) => work.extend(next),
+                        Err(_) => eprintln!("devserver: inbox job failed"),
+                    }
+                }
+            });
+            Ok(())
+        })
+    }
 
 }
 

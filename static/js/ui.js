@@ -9,6 +9,7 @@
      and [data-sheet-close] closes it; without JavaScript the link is followed and the :target rule
      of students.css shows the sheet; [data-sheet-open] does the same for the bottom bar's "more"
      (feature 001 FR-012), kept apart so that no page mistakes it for a call action;
+   - the needs-attention list (027 FR-030): [data-attention-toggle] shows the cards past the fifth in place;
    - a filter form (form[data-filter-form], feature 002) submits when a select or radio changes, but
      only when htmx is not on the page: with htmx the form's own hx-trigger reloads the rows;
    - the selected tab is scrolled into view;
@@ -95,6 +96,16 @@
     if (shut) {
       e.preventDefault();
       shut.closest("dialog")?.close();
+    }
+    const more = t.closest?.("[data-attention-toggle]");
+    if (more) {
+      // 027 FR-030: «عرض الكل (n)» shows or hides the rows past the fifth in place; opening moves focus
+      // to the first new row so the keyboard continues where the list continues.
+      const open = more.getAttribute("aria-expanded") !== "true";
+      more.setAttribute("aria-expanded", String(open));
+      const rows = more.closest("[data-block]").querySelectorAll("[data-attention-extra]");
+      rows.forEach((r) => { r.hidden = !open; });
+      if (open) rows[0]?.querySelector("a")?.focus();
     }
     const gone = t.closest?.("[data-dismiss]");
     if (gone) gone.closest(gone.dataset.dismiss)?.remove();

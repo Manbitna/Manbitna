@@ -86,3 +86,22 @@ val MIGRATION_1_3: Migration = object : Migration(1, 3) {
 
 private fun tableExists(db: SupportSQLiteDatabase, name: String): Boolean =
     db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(name)).use { it.moveToFirst() }
+
+// 040 behaviour notes: the notes outbox (version 4). Same text as Room's `createAllTables` for version 4.
+internal const val CREATE_OUTBOX_BEHAVIOUR_NOTE =
+    "CREATE TABLE IF NOT EXISTS `outbox_behaviour_note` (`clientNoteId` TEXT NOT NULL, `accountKey` TEXT NOT NULL, " +
+        "`schoolId` TEXT NOT NULL, `membershipId` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `studentId` TEXT NOT NULL, " +
+        "`bodyJson` TEXT NOT NULL, `createdAtMs` INTEGER NOT NULL, `attempts` INTEGER NOT NULL, `state` TEXT NOT NULL, " +
+        "`problemCode` TEXT, `problemTitle` TEXT, `problemStatus` INTEGER, PRIMARY KEY(`clientNoteId`))"
+
+internal const val CREATE_OUTBOX_BEHAVIOUR_NOTE_INDEX =
+    "CREATE INDEX IF NOT EXISTS `index_outbox_behaviour_note_accountKey_membershipId_sessionId` " +
+        "ON `outbox_behaviour_note` (`accountKey`, `membershipId`, `sessionId`)"
+
+/** Version 3 → 4 (040): adds the empty behaviour notes outbox; every mark and batch stays as it is. */
+val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(CREATE_OUTBOX_BEHAVIOUR_NOTE)
+        db.execSQL(CREATE_OUTBOX_BEHAVIOUR_NOTE_INDEX)
+    }
+}

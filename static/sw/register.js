@@ -8,7 +8,7 @@ const CONTEXT = new URL('/_register-cache-context', self.location.origin).href;
 const registerPage = /^\/(?:s\/[^/]+\/)?teacher\/(registers|sessions\/[^/]+\/register)$/;
 const sessionChange = /^\/(?:account\/sign-out(?:-all)?|sign-in\/code|i\/[^/]+|demo\/(?:enter|role|start-over))$/;
 let sessionChanges = Promise.resolve();
-
+importScripts('/sw/behaviour.js'); // 040: offline behaviour notes
 self.addEventListener('install', (e) => {
   e.waitUntil(self.skipWaiting());
 });

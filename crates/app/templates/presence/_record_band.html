@@ -1,0 +1,6 @@
+{# 038 on the pupil record, guardians tab (FR-022): the band action «طلب حضور وليّ الأمر» and the banner of each
+   running request with «ردود الأولياء». Request handlers only (the caller passes `p` only to them). #}
+<div class="stack" data-testid="presence-record-band">
+  {% for b in p.banners %}<div class="banner" data-kind="warning" role="status" data-testid="presence-banner"><p class="banner-text t-small">{{ b.0 }} · {{ b.1 }}</p><a class="banner-action t-small" href="{{ b.2 }}">{{ tr.t("presence-card-replies") }}</a></div>{% endfor %}
+  <a class="btn" data-variant="primary" href="{{ p.compose_href }}" data-testid="presence-compose-open">{{ p.compose_label }}</a>
+</div>

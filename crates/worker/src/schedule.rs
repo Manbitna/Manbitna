@@ -53,7 +53,7 @@ pub struct Job {
 /// imports) and 003 the daily timetable catch-up (no cron trigger of its own: it runs in the 02:00 UTC
 /// tick) and 004 the every-tick `outbox_sweep` (no cron trigger of its own either). A demo build (feature 010) adds
 /// `demo.erase_expired` on every tick: no cron trigger is added, the one `*/10 * * * *` trigger runs it.
-pub const JOB_COUNT: usize = 7 + cfg!(feature = "demo") as usize;
+pub const JOB_COUNT: usize = 9 + cfg!(feature = "demo") as usize;
 
 pub static JOBS: [Job; JOB_COUNT] = [
     Job {
@@ -90,6 +90,17 @@ pub static JOBS: [Job; JOB_COUNT] = [
         name: "outbox_sweep",
         cadence: Cadence::EveryTick,
         run: outbox_sweep,
+    },
+    // 038 guardian presence request: the escalation backstop (R6) and the medical-label retention (R4).
+    Job {
+        name: "presence.escalate_backstop",
+        cadence: Cadence::EveryTick,
+        run: presence_escalate_backstop,
+    },
+    Job {
+        name: "presence.retention",
+        cadence: Cadence::Daily,
+        run: presence_retention,
     },
     #[cfg(feature = "demo")]
     Job {
@@ -209,6 +220,24 @@ fn outbox_sweep(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     })
 }
 
+// 038 guardian presence request
+
+/// Every tick: escalates urgent presence requests whose delayed queue check was lost (R6). Counts only.
+fn presence_escalate_backstop(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let n = app::presence::escalate_backstop(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await?;
+        Ok(format!("escalated {n} overdue presence requests"))
+    })
+}
+
+/// Daily: removes the medical label of presence requests closed long ago (R4, gate G2). Counts only.
+fn presence_retention(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let n = app::presence::retention(&ctx.db, ctx.now_ms).await?;
+        Ok(format!("removed {n} presence request labels"))
+    })
+}
+
 // Feature 010
 
 /// Every tick, demo builds only: erases up to 5 copies idle for 7 days and prunes the address counts
@@ -277,6 +306,8 @@ mod tests {
             ("timetable.catch_up", Cadence::Daily),
             ("register_syncs_purge", Cadence::Daily),
             ("outbox_sweep", Cadence::EveryTick),
+            ("presence.escalate_backstop", Cadence::EveryTick),
+            ("presence.retention", Cadence::Daily),
         ];
         // Feature 010: the demo build adds its cleanup, and only it (no cron trigger of its own).
         if cfg!(feature = "demo") {

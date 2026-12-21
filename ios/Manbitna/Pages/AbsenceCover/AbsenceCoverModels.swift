@@ -381,7 +381,9 @@ final class CoverOptionsModel {
 
     /// `kind` is `uncovered` or `cancelled`; both need the note.
     @discardableResult
-    func close(sessionId: String, absenceId: String, kind: String, note: String, changeReason: String) async -> Bool {
+    func close(
+        sessionId: String, absenceId: String, kind: String, note: String, changeReason: String, presence: CoverCancelPresence? = nil
+    ) async -> Bool {
         guard absenceReasonIsValid(note) else {
             problem = validation("reason_required")
             return false
@@ -393,7 +395,7 @@ final class CoverOptionsModel {
         return await decide(sessionId: sessionId, CoverDecisionRequest(
             absenceId: absenceId, expectedDecisionId: expectedDecisionId, kind: kind, substituteStaffId: nil,
             overrideReason: nil, note: trimmedOrNil(note), changeReason: trimmedOrNil(changeReason),
-            inviteEmail: nil, allowAnnouncements: nil
+            inviteEmail: nil, allowAnnouncements: nil, presence: kind == "cancelled" ? presence : nil
         ))
     }
 

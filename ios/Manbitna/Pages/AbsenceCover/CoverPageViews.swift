@@ -110,6 +110,8 @@ struct CoverOptionsView: View {
     @State private var allowAnnouncements = false
     @State private var cancelling = false
     @State private var cancelNote = ""
+    /// 038 FR-009: the group request offered with the cancellation, to request handlers only.
+    @State private var presence: PresenceCoverOption?
 
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -121,6 +123,11 @@ struct CoverOptionsView: View {
         let model = CoverOptionsModel(service: kit.cover)
         model.begin(with: item)
         _model = State(initialValue: model)
+        if kit.isOffice {
+            _presence = State(initialValue: PresenceCoverOption(
+                service: LivePresenceService(api: kit.context.app.api, membershipId: kit.membershipId), sessionId: item.sessionId
+            ))
+        }
     }
 
     private var sessionText: String {
@@ -245,6 +252,7 @@ struct CoverOptionsView: View {
     @ViewBuilder private var cancelSection: some View {
         MbSectionHeader(text: l10n.t("cover-section-cancel"))
         AbsenceLine(text: l10n.t("cover-section-cancel-hint"), muted: true)
+        if let presence { PresenceCoverBlock(option: presence).padding(.horizontal, Tokens.Space.s4) }
         MbButton(l10n.t("cover-action-cancel"), variant: .danger, loading: model.loading) {
             cancelNote = ""
             cancelling = true
@@ -268,7 +276,7 @@ struct CoverOptionsView: View {
     private func decideClosed(kind: String, note: String) async {
         let done = await model.close(
             sessionId: item.sessionId, absenceId: item.absenceId, kind: kind, note: note,
-            changeReason: absenceReasonIsValid(changeReason) ? changeReason : note
+            changeReason: absenceReasonIsValid(changeReason) ? changeReason : note, presence: presence?.request
         )
         if done { kit.context.back() }
     }

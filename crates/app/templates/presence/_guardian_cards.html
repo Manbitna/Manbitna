@@ -1,0 +1,11 @@
+{# 038 guardian Home cards and the child page's «طلبات المدرسة» rows (FR-018, FR-019): open urgent first, each
+   opening the request page, never الرسائل. Variables: `tr`, `presence` (Vec<GuardianCard>). #}
+<ul class="stack" data-testid="presence-guardian-cards">
+  {% for c in presence %}
+  <li class="card home-card" data-urgent="{{ c.urgent }}" data-open="{{ c.open }}">
+    {% if c.urgent && c.open %}<span class="chip" data-kind="absent" data-testid="presence-urgent"><svg class="icon chip-icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span>{{ tr.t("presence-app-urgent") }}</span></span>{% endif %}
+    <a class="home-quote" href="{{ c.href }}"><b>{{ c.title }}</b>{% if !c.child.is_empty() %} · <bdi>{{ c.child }}</bdi>{% endif %}</a>
+    <p class="home-muted">{{ c.state }}</p>
+  </li>
+  {% endfor %}
+</ul>

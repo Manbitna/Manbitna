@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "schedule/_session_row.html" as sr %}
+{% import "extra_sessions/_block.html" as xb %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), date) }}
 <ul class="rows">{% call sr::row(row, tr.t("changes-change-session")) %}{% endcall %}</ul>
@@ -9,4 +10,5 @@
   {% if !teacher_href.is_empty() %}<a class="link" href="{{ teacher_href }}">{{ tr.t("timetable-field-teacher") }}: <bdi>{{ row.teacher }}</bdi></a>{% endif %}
   {% if !room_href.is_empty() %}<a class="link" href="{{ room_href }}">{{ tr.t("timetable-field-room") }}: <bdi>{{ row.room }}</bdi></a>{% endif %}
 </nav>
+{% if let Some(b) = extra %}{% call xb::block(b) %}{% endcall %}{% endif %}
 {% endblock %}

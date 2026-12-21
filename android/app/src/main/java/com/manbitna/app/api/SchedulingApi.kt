@@ -115,6 +115,21 @@ interface SchedulingApi {
     suspend fun listSubjectSessions(subject: WeekSubject, from: String, to: String): List<SessionView>
     suspend fun getCalendarWeek(subject: WeekSubject, from: String, to: String): List<CalendarDay>
     suspend fun getTimetableProjection(timetableId: String, subject: WeekSubject, from: String, to: String): List<ProjectedSlot>
+
+    // 039: exceptional extra sessions. Defaults keep the test stubs compiling; only the HTTP client answers.
+    suspend fun checkExtraSession(input: ExtraSessionInput): CheckResult = error("Unavailable")
+    /** [period] week, month or all; [filter] unseen, teachers, office, cancelled or null for every session. */
+    suspend fun listExtraSessions(period: String = "week", from: String? = null, filter: String? = null): ExtraSessionList = error("Unavailable")
+    suspend fun addExtraSession(input: ExtraSessionInput): ExtraSessionAdded = error("Unavailable")
+    suspend fun getExtraSession(id: String): ExtraSessionDetail = error("Unavailable")
+    /** Sends every field of [input] but the group (the session keeps its group); `teacher_id` only when set. */
+    suspend fun editExtraSession(id: String, input: ExtraSessionInput): ExtraSession = error("Unavailable")
+    suspend fun cancelExtraSession(id: String, reason: String?): ExtraSession = error("Unavailable")
+    suspend fun markExtraSessionSeen(id: String) { error("Unavailable") }
+    suspend fun markAllExtraSessionsSeen() { error("Unavailable") }
+    suspend fun listExtraSessionTypes(all: Boolean = false): List<SessionType> = error("Unavailable")
+    suspend fun addExtraSessionType(label: String): SessionType = error("Unavailable")
+    suspend fun changeExtraSessionType(id: String, label: String? = null, active: Boolean? = null): SessionType = error("Unavailable")
 }
 
 /**
@@ -697,8 +712,82 @@ class HttpSchedulingApi(
         )
     }
 
+    // ── 039 ──
+    override suspend fun checkExtraSession(input: ExtraSessionInput): CheckResult =
+        parseCheckResult(JSONObject(request("POST", "/extra-sessions/check", extraSessionBody(input))))
+
+    override suspend fun listExtraSessions(period: String, from: String?, filter: String?): ExtraSessionList {
+        val qs = buildString {
+            append("?period=").append(enc(period))
+            if (!from.isNullOrBlank()) append("&from=").append(enc(from))
+            if (!filter.isNullOrBlank()) append("&filter=").append(enc(filter))
+        }
+        return parseExtraSessionList(JSONObject(request("GET", "/extra-sessions$qs")))
+    }
+
+    override suspend fun addExtraSession(input: ExtraSessionInput): ExtraSessionAdded =
+        parseExtraSessionAdded(JSONObject(request("POST", "/extra-sessions", extraSessionBody(input))))
+
+    override suspend fun getExtraSession(id: String): ExtraSessionDetail =
+        parseExtraSessionDetail(JSONObject(request("GET", "/extra-sessions/$id")))
+
+    override suspend fun editExtraSession(id: String, input: ExtraSessionInput): ExtraSession =
+        parseExtraSession(JSONObject(request("PATCH", "/extra-sessions/$id", extraSessionEditBody(input))))
+
+    override suspend fun cancelExtraSession(id: String, reason: String?): ExtraSession =
+        parseExtraSession(
+            JSONObject(request("POST", "/extra-sessions/$id/cancel", JSONObject().put("reason", reason?.trim()?.ifEmpty { null } ?: JSONObject.NULL))),
+        )
+
+    override suspend fun markExtraSessionSeen(id: String) {
+        request("POST", "/extra-sessions/$id/seen", JSONObject())
+    }
+
+    override suspend fun markAllExtraSessionsSeen() {
+        request("POST", "/extra-sessions/seen-all", JSONObject())
+    }
+
+    override suspend fun listExtraSessionTypes(all: Boolean): List<SessionType> =
+        JSONArray(request("GET", "/extra-session-types" + if (all) "?all=true" else "")).mapObjects(::parseSessionType)
+
+    override suspend fun addExtraSessionType(label: String): SessionType =
+        parseSessionType(JSONObject(request("POST", "/extra-session-types", JSONObject().put("label", label))))
+
+    override suspend fun changeExtraSessionType(id: String, label: String?, active: Boolean?): SessionType =
+        parseSessionType(
+            JSONObject(
+                request(
+                    "PATCH",
+                    "/extra-session-types/$id",
+                    JSONObject().apply {
+                        if (label != null) put("label", label)
+                        if (active != null) put("active", active)
+                    },
+                ),
+            ),
+        )
+
     private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
 }
+
+/** The 039 input as the contract names it; an empty note or reason is sent as null ("no reason", R13). */
+internal fun extraSessionBody(input: ExtraSessionInput): JSONObject = extraSessionEditBody(input)
+    .put("group_id", input.groupId)
+    .apply {
+        if (input.draft) put("draft", true)
+        if (input.sessionId != null) put("session_id", input.sessionId)
+    }
+
+/** The PATCH body: every field the form shows, a cleared room as null, the group never (it does not change). */
+internal fun extraSessionEditBody(input: ExtraSessionInput): JSONObject = JSONObject()
+    .put("date", input.date)
+    .put("start", input.start)
+    .put("end", input.end)
+    .put("type_id", input.typeId)
+    .put("room_id", input.roomId ?: JSONObject.NULL)
+    .put("note", input.note?.trim()?.ifEmpty { null } ?: JSONObject.NULL)
+    .put("reason", input.reason?.trim()?.ifEmpty { null } ?: JSONObject.NULL)
+    .apply { if (input.teacherId != null) put("teacher_id", input.teacherId) }
 
 // ── JSON parsers ─────────────────────────────────────────────────────────────
 
@@ -724,6 +813,7 @@ internal fun parseProblem(status: Int, body: String): ApiProblem = try {
         errors = errors,
         clashes = clashes,
         canOverride = o.optBoolean("can_override", false),
+        check = o.optJSONObject("check")?.let(::parseCheckResult),
     )
 } catch (_: Throwable) {
     ApiProblem(status = status, code = "http_$status", title = "")
@@ -991,7 +1081,7 @@ private fun parseChangesPreview(o: JSONObject) = ChangesPreview(
     affectedTo = o.optString("affected_to"),
 )
 
-private fun parseSessionView(o: JSONObject) = SessionView(
+internal fun parseSessionView(o: JSONObject) = SessionView(
     id = o.getString("id"),
     group = parseGroupRef(o.getJSONObject("group")),
     sessionDate = o.getString("session_date"),
@@ -1003,6 +1093,7 @@ private fun parseSessionView(o: JSONObject) = SessionView(
     room = o.optJSONObject("room")?.let(::parseNamedRef),
     teacher = o.optJSONObject("teacher")?.let(::parseNamedRef),
     extra = o.optBoolean("extra", false),
+    extraSession = o.optJSONObject("extra_session")?.let(::parseExtraSessionInfo),
     changes = o.optJSONArray("changes")?.mapObjects { c ->
         SessionChangeMark(
             field = c.getString("field"),
@@ -1017,3 +1108,72 @@ private fun parseSessionView(o: JSONObject) = SessionView(
     marked = if (o.has("marked") && !o.isNull("marked")) o.getInt("marked") else null,
     total = if (o.has("total") && !o.isNull("total")) o.getInt("total") else null,
 )
+
+// ── 039 parsers ──
+
+internal fun parseExtraSessionInfo(o: JSONObject) = ExtraSessionInfo(o.optString("type"), o.optNullableString("note"))
+
+internal fun parseCheckResult(o: JSONObject) = CheckResult(
+    findings = o.optJSONArray("findings")?.mapObjects { f ->
+        CheckFinding(
+            kind = f.getString("kind"),
+            severity = f.getString("severity"),
+            text = f.optString("text"),
+            field = f.optNullableString("field"),
+            pupils = f.optJSONArray("pupils")?.toStringList().orEmpty(),
+        )
+    }.orEmpty(),
+    freeRooms = o.optJSONArray("free_rooms")?.mapObjects(::parseNamedRef).orEmpty(),
+    freeTeachers = o.optJSONArray("free_teachers")?.mapObjects { t ->
+        FreeTeacher(t.getString("id"), t.optString("name"), t.optBoolean("free", false), t.optNullableString("why_not"))
+    }.orEmpty(),
+)
+
+internal fun parseSessionType(o: JSONObject) = SessionType(
+    id = o.getString("id"),
+    label = o.optString("label"),
+    defaultKey = o.optNullableString("default_key"),
+    active = o.optBoolean("active", true),
+)
+
+private fun JSONObject.optNullableBoolean(key: String): Boolean? = if (has(key) && !isNull(key)) getBoolean(key) else null
+
+internal fun parseExtraSession(o: JSONObject) = ExtraSession(
+    sessionId = o.getString("session_id"),
+    group = parseGroupRef(o.getJSONObject("group")),
+    date = o.getString("date"),
+    start = o.getString("start"),
+    end = o.getString("end"),
+    room = o.optJSONObject("room")?.let(::parseNamedRef),
+    teacher = parseNamedRef(o.getJSONObject("teacher")),
+    type = parseSessionType(o.getJSONObject("type")),
+    note = o.optNullableString("note"),
+    status = o.getString("status"),
+    addedByRole = o.getString("added_by_role"),
+    addedByName = o.optString("added_by_name"),
+    seen = o.optNullableBoolean("seen"),
+    needsDecision = o.optNullableBoolean("needs_decision"),
+    editable = o.optBoolean("editable", false),
+)
+
+internal fun parseExtraSessionDetail(o: JSONObject) = ExtraSessionDetail(
+    session = parseExtraSession(o),
+    reason = o.optNullableString("reason"),
+    check = o.optJSONObject("check")?.let(::parseCheckResult),
+    history = o.optJSONArray("history")?.mapObjects { h ->
+        ExtraSessionEvent(h.optString("kind"), h.optNullableString("actor"), h.optString("channel"), h.optString("at"), h.optNullableString("reason"))
+    }.orEmpty(),
+)
+
+internal fun parseExtraSessionList(o: JSONObject): ExtraSessionList {
+    val summary = o.optJSONObject("summary")
+    return ExtraSessionList(
+        items = o.getJSONArray("items").mapObjects(::parseExtraSession),
+        summary = ExtraSessionSummary(summary?.optInt("count") ?: 0, summary?.optInt("by_teachers") ?: 0, summary?.optInt("minutes") ?: 0),
+    )
+}
+
+/** 201 is the session, 202 a direction draft that only names its change. */
+internal fun parseExtraSessionAdded(o: JSONObject): ExtraSessionAdded =
+    if (o.has("change_id") && !o.has("session_id")) ExtraSessionAdded.Draft(o.getString("change_id"))
+    else ExtraSessionAdded.Live(parseExtraSession(o))

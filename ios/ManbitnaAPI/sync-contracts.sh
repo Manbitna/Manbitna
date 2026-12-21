@@ -11,7 +11,9 @@ for pair in Workspace001:001-school-workspace-access Students002:002-student-fam
     Tuition006:006-family-tuition Home012:012-school-styles-redesign \
     Inventory021:021-school-inventory Directories018:018-school-directories \
     Suggestions030:030-suggestion-box Conversations031:031-school-conversations \
-    Progress029:029-student-progress Notifications037:037-mobile-push-notifications; do
+    Progress029:029-student-progress ExtraSessions039:039-exceptional-session \
+    Presence038:038-guardian-presence-request Behaviour040:040-behaviour-notes \
+    Notifications037:037-mobile-push-notifications; do
   module=${pair%%:*}; spec=${pair#*:}
   src="$root/specs/$spec/contracts/openapi.yaml"; dst="Sources/$module/openapi.yaml"
   if [ "${1:-}" = "--check" ]; then

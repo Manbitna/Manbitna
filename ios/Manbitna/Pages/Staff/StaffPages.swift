@@ -58,7 +58,11 @@ enum StaffPages: PageArea {
             return AnyView(GroupDetailView(
                 model: GroupsModel(service: service), groupId: id, teacherMode: teacherMode, monthNames: monthNames,
                 zone: TimeZone(identifier: school.school.timezone) ?? .current,
-                onOpenWeek: { open(SubjectWeekRoute.route(.group, id: id)) }, onOpenLesson: { open($0) }
+                onOpenWeek: { open(SubjectWeekRoute.route(.group, id: id)) }, onOpenLesson: { open($0) },
+                onAddExtra: context.app.access?.allows(.ExtraSessionForm) == true ? { open(SchoolRoute(.ExtraSessionForm, relatedId: id)) } : nil,
+                // 040 behaviour notes: a teacher or the director notes several pupils of the group at once.
+                noteService: ["teacher", "director"].contains(context.app.access?.role ?? "")
+                    ? BehaviourService(api: context.app.api, membershipId: school.membershipId) : nil
             ) { open(SchoolRoute(.StudentRecord, id: $0)) })
         case .Week:
             let attendance = LiveOfficeService(
@@ -91,7 +95,9 @@ enum StaffPages: PageArea {
                     today: SchedDates.today(zone: school.school.timezone),
                     week: route.date.flatMap { LocalDate(iso: $0) }, weekendDays: weekendDays ?? []
                 ),
-                monthNames: monthNames
+                monthNames: monthNames,
+                // 039: a teacher's own week (her Home's «جدولي») carries «+»; the office adds from «الجدول».
+                onAddExtra: teacherMode && kind == .teacher ? { open(SchoolRoute(.ExtraSessionForm, date: $0)) } : nil
             ) { open(SubjectWeekRoute.route($0.kind, id: $0.id)) })
         default:
             return nil

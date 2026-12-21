@@ -301,7 +301,7 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
                     id: $0.id, groupId: $0.group.id, groupLabel: $0.group.label, date: $0.sessionDate,
                     startTime: $0.startTime, endTime: $0.endTime, roomId: $0.room?.id, roomName: $0.room?.name,
                     teacherId: $0.teacher?.id, teacherName: $0.cover?.name ?? $0.teacher?.name,
-                    cancelled: $0.status == .cancelled
+                    cancelled: $0.status == .cancelled, extra: $0.extraSession.map { ExtraMark(type: $0._type, note: $0.note) }
                 )
             }
     }

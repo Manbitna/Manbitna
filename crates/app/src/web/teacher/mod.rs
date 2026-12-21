@@ -12,8 +12,16 @@ pub mod attendance;
 pub mod groups;
 pub mod me;
 pub mod schedule;
+// 039 exceptional session
+pub mod extra_sessions;
 
 /// The routes of the teacher pages, mounted by [`super::routes`]. `attendance` is feature 004's.
 pub fn routes() -> Router<Config> {
-    Router::new().merge(me::routes()).merge(groups::routes()).merge(schedule::routes()).merge(attendance::routes())
+    Router::new()
+        .merge(me::routes())
+        .merge(groups::routes())
+        .merge(schedule::routes())
+        .merge(attendance::routes())
+        // 039 exceptional session
+        .merge(extra_sessions::routes())
 }

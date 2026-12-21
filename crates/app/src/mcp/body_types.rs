@@ -46,6 +46,7 @@ use Kind::{Array, Boolean, Integer, Object};
 
 /// Every tool with a non-text body field, from the request schemas of the feature contracts.
 const TABLE: &[(&str, &[(&str, Kind)])] = &[
+    ("presence_send", &[("slots", Array), ("recipientGuardianIds", Array), ("confirmNoRecipient", Boolean)]),
     ("admin_grant_create", &[("scope", Object)]),
     ("admin_invitation_create", &[("grants", Array)]),
     ("admin_settings_update", &[("weekend_days", Array), ("enabled_languages", Array)]),
@@ -53,6 +54,8 @@ const TABLE: &[(&str, &[(&str, Kind)])] = &[
     ("changes_publish", &[("session_change_ids", Array), ("calendar_exception_ids", Array)]),
     ("changes_publish_preview", &[("session_change_ids", Array), ("calendar_exception_ids", Array)]),
     ("cover_decide", &[("allow_announcements", Boolean)]),
+    // 039 exceptional session
+    ("extra_session_add", &[("draft", Boolean)]),
     ("groups_create", &[("capacity", Integer)]),
     ("guardians_set_number", &[("confirmations", Object)]),
     ("guardians_update", &[("confirmations", Object)]),
@@ -94,6 +97,11 @@ const TABLE: &[(&str, &[(&str, Kind)])] = &[
     ("tuition_payment_record", &[("amount", Integer), ("allocations", Array)]),
     ("tuition_refund_record", &[("amount", Integer)]),
     ("tuition_settings_update", &[("approvalLimit", Integer)]),
+    // 040 behaviour notes
+    ("correct_behaviour_note", &[("motives", Array), ("expectedVersion", Integer)]),
+    ("forward_behaviour_note", &[("guardianIds", Array), ("ackRequested", Boolean)]),
+    ("preview_behaviour_notes", &[("notes", Array), ("motives", Array)]),
+    ("send_behaviour_notes", &[("notes", Array), ("motives", Array)]),
 ];
 
 /// The non-text body fields of a tool, by tool name.

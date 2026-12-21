@@ -55,6 +55,19 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="staging.manbitna.com" android:pathPrefix="/inbox/open/" />
             </intent-filter>
+            <!-- 038: a presence request link opens the request in the current school. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="manbitna.com" android:pathPrefix="/presence/" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="staging.manbitna.com" android:pathPrefix="/presence/" />
+            </intent-filter>
         </activity>
 
         <!-- Per-app language persistence on Android 8–12 (API 26–32). -->

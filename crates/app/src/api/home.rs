@@ -21,7 +21,7 @@ use uuid::Uuid;
 use crate::Config;
 use crate::api::reply;
 use crate::auth::Auth;
-use crate::homes::{OfficeAccess, decision_rows, info_ids, quote};
+use crate::homes::{AttentionCard, AttentionProviders, OfficeAccess, decision_rows, info_ids, quote};
 use crate::http::{Db, Problem, ProblemCode};
 use crate::page::may;
 use crate::render::SchoolFormat;
@@ -46,6 +46,25 @@ pub struct Fees {
     pub recent: Vec<reads::Recent>,
 }
 
+/// openapi `Attention`: the cards as they are ordered, or `null` when there is none (a teacher, a
+/// finance officer, or nothing needs attention). The web block shows the same cards in the same order.
+fn attention_json(cards: &[AttentionCard]) -> Value {
+    if cards.is_empty() {
+        return Value::Null;
+    }
+    let cards: Vec<Value> = cards
+        .iter()
+        .map(|c| {
+            json!({
+                "id": c.id, "kind": c.kind, "word": c.word, "title": c.title, "status": c.status,
+                "action": { "label": c.action.label, "route": c.action.route, "id": c.action.id, "presentation": c.action.presentation.as_str() },
+                "urgent": c.urgent, "escalated": c.escalated, "since": c.since.to_rfc3339(),
+            })
+        })
+        .collect();
+    json!({ "cards": cards })
+}
+
 /// A destination: the screen both apps offer, its ids and filters, and the same page on the web.
 fn target(screen: &str, id: Option<Uuid>, query: &[(&str, String)], web_path: String) -> Value {
     json!({
@@ -56,7 +75,9 @@ fn target(screen: &str, id: Option<Uuid>, query: &[(&str, String)], web_path: St
     })
 }
 
-/// openapi `HomeSummary`. Pure: the caller read `data` and `fees` and holds the viewer's `access`.
+/// openapi `HomeSummary`. Pure: the caller read `data`, `fees` and the viewer's `attention` cards and holds the
+/// viewer's `access`.
+#[allow(clippy::too_many_arguments)]
 pub fn summary_json(
     actor: &Actor,
     data: &OfficeHome,
@@ -65,6 +86,7 @@ pub fn summary_json(
     today: NaiveDate,
     now: DateTime<Utc>,
     fmt: &SchoolFormat,
+    attention: &[AttentionCard],
 ) -> Value {
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let hhmm = |t: DateTime<Utc>| fmt.local(t).format("%H:%M").to_string();
@@ -85,6 +107,8 @@ pub fn summary_json(
         quick.push(json!({ "id": "new_notice", "variant": "primary", "target": target("inbox_drafts", None, &[], format!("{root}/inbox/drafts")) }));
     }
     o.insert("quickActions".into(), json!(quick));
+    // The viewer's cards came from `AttentionProviders::collect`; the key is always there, `null` when empty.
+    o.insert("attention".into(), attention_json(attention));
 
     if access.decisions_shown() {
         let items: Vec<Value> = decision_rows(data, access)
@@ -222,7 +246,7 @@ pub fn summary_json(
     out
 }
 
-async fn summary(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn summary(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, providers: Option<Extension<AttentionProviders>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = req.actor.clone();
@@ -246,9 +270,11 @@ async fn summary(auth: Auth, State(config): State<Config>, Extension(db): Extens
     } else {
         None
     };
+    let tr = crate::page::translator_for_actor(&actor);
+    let cards = providers.map(|Extension(p)| p).unwrap_or_default().collect(&req, tr).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    let fmt = SchoolFormat::new(&actor.school, crate::page::translator_for_actor(&actor));
-    Ok(reply(StatusCode::OK, &summary_json(&actor, &data, access, fees.as_ref(), today, now, &fmt)))
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    Ok(reply(StatusCode::OK, &summary_json(&actor, &data, access, fees.as_ref(), today, now, &fmt, &cards)))
 }
 
 /// openapi `SearchResults`.
@@ -359,6 +385,7 @@ mod tests {
             form_of_address: None,
             school: school(),
             suggestion_box: false,
+            behaviour_unread: 0,
         }
     }
 
@@ -392,7 +419,7 @@ mod tests {
         let today = a.school.today;
         let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
         let view = office_view(home, access, "x", "/s/x/director", today, now, &fmt, tr);
-        (view, summary_json(&a, home, access, None, today, now, &fmt))
+        (view, summary_json(&a, home, access, None, today, now, &fmt, &[]))
     }
 
     fn ids(v: &Value, key: &str) -> Vec<String> {
@@ -432,11 +459,12 @@ mod tests {
             summary: reads::Summary { outstanding: 5, overdue: 3, overdue_charges: 2, overdue_payers: 1, collected_month: 9 },
             recent: Vec::new(),
         };
-        let json = summary_json(&a, &OfficeHome::default(), OfficeAccess::default(), Some(&fees), today, now, &fmt);
+        let json = summary_json(&a, &OfficeHome::default(), OfficeAccess::default(), Some(&fees), today, now, &fmt, &[]);
         let keys: std::collections::BTreeSet<_> = json.as_object().unwrap().keys().map(String::as_str).collect();
-        let expected = ["role", "date", "weekday", "now", "refreshSeconds", "quickActions", "fees"].into_iter().collect();
+        let expected = ["role", "date", "weekday", "now", "refreshSeconds", "quickActions", "attention", "fees"].into_iter().collect();
         assert_eq!(keys, expected, "no decision, info, attendance, timeline, group or notice key: {json}");
         assert_eq!(json["fees"]["overdueCharges"], 2);
         assert_eq!(json["quickActions"], json!([]));
+        assert!(json["attention"].is_null());
     }
 }

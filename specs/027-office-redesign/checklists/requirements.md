@@ -32,3 +32,5 @@
 The original 020 selected-register and native-camera limits differ from the requested behaviour. FR-014–020 specify both entry points, the additional staff grant and real web cameras. The fictional 18:05 example uses two active lessons. Configured school windows apply in production.
 
 This records specification review only. Camera, staff usability, cross-device, accessibility and access tests remain delivery work.
+
+- Amended 2026-12-20 (founder decision, Plannotator Inbox): office-home items from 038, 039 and 040 use one shared «يحتاج انتباهك» card list, defined in 027 FR-028 to FR-033 and shown on the phone by 033 FR-020. The list (FR-028 to FR-033, SC-006) was rechecked against every item; all still pass. plan.md and tasks.md predate it and need a `/speckit-converge` pass.

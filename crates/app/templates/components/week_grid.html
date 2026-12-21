@@ -4,7 +4,7 @@
 {% macro slot(g, s, copy=false) %}
 {#- A cell with subject names (019) is never a link itself, since links cannot nest: its time leads to the primary link. -#}
 {% let whole = !s.href.is_empty() && s.subjects.is_empty() %}
-{% if whole %}<a{% else %}<div{% endif %} class="wg-slot {{ s.classes }}"{% if whole %} href="{{ s.href }}"{% endif %} draggable="false"{% if !copy %} data-slot="{{ s.id }}" data-testid="session-row" data-revision="{{ s.revision }}" data-weekday="{{ s.weekday }}" data-start="{{ s.start }}" data-end="{{ s.end }}"{% endif %}{% if s.flagged %} data-flagged{% endif %}{% if s.cancelled %} data-cancelled{% endif %}{% if s.selected %} data-selected aria-current="true"{% endif %}>
+{% if whole %}<a{% else %}<div{% endif %} class="wg-slot {{ s.classes }}"{% if whole %} href="{{ s.href }}"{% endif %} draggable="false"{% if !copy %} data-slot="{{ s.id }}" data-testid="session-row" data-revision="{{ s.revision }}" data-weekday="{{ s.weekday }}" data-start="{{ s.start }}" data-end="{{ s.end }}"{% endif %}{% if s.flagged %} data-flagged{% endif %}{% if s.cancelled %} data-cancelled{% endif %}{% if s.is_extra() %} data-extra{% endif %}{% if s.selected %} data-selected aria-current="true"{% endif %}>
   {% if !s.title.is_empty() %}<span class="wg-title">{{ s.title }}</span>{% endif %}
   {% if !whole && !s.href.is_empty() %}<a class="wg-time wg-range wg-primary" href="{{ s.href }}"><bdi><span>{{ s.range_start() }}</span>{% if !s.range_end().is_empty() %}<span>–</span><span>{{ s.range_end() }}</span>{% endif %}</bdi></a>
   {% else %}<bdi class="wg-time wg-range"><span>{{ s.range_start() }}</span>{% if !s.range_end().is_empty() %}<span>–</span><span>{{ s.range_end() }}</span>{% endif %}</bdi>{% endif %}

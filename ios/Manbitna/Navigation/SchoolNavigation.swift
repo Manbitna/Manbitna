@@ -26,6 +26,15 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case Conversations, ConversationDetail
     // 029 FR-031: one pupil's progress, read only.
     case StudentProgress
+    // 005 FR-033: a child-specific item (route id = its notice), pushed over Home, never inside الرسائل.
+    case ChildItem
+    // 039 R13: the extra-session form (add; id = session when editing, relatedId = group to lock, date), the
+    // direction's list (id = session whose sheet opens) and the session types.
+    case ExtraSessionForm, ExtraSessions, ExtraSessionTypes
+    // 038: a presence request (id = its child item's notice): the guardian's detail or the office's tracking.
+    case PresenceRequest, PresenceGroup, PresenceCompose
+    // 040 behaviour notes: the director's feed and a teacher's own notes; with an id, that note's detail.
+    case BehaviourNotes, MyBehaviourNotes
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -52,7 +61,8 @@ struct SchoolRoute: Hashable, Codable, Sendable {
         case .TuitionCharge, .TuitionPayer, .RecordPayment: id != nil
         case .FamilyThread, .StudentRecord, .EditStudent, .GuardianRecord, .ChildProfile, .StaffDetail,
              .GroupDetail, .Timetable, .MyAbsence, .OfficeAbsence, .ReportTeacherAbsence, .CoverHistory,
-             .PupilAttendance, .CallGuardian, .Register, .ConversationDetail, .StudentProgress: id != nil
+             .PupilAttendance, .CallGuardian, .Register, .ConversationDetail, .StudentProgress, .ChildItem: id != nil
+        case .PresenceRequest, .PresenceGroup, .PresenceCompose: id != nil
         default: true
         }
     }
@@ -103,7 +113,11 @@ struct SchoolAccess: Sendable, Equatable {
         case .Registers, .ReportMyAbsence, .MyAbsences, .MyAbsence: role == "teacher"
         case .OfficeAbsences, .OfficeAbsence, .CoverDesk, .CoverOptions, .CoverHistory: coverDesk
         case .CallGuardian: office && contacts
-        case .FamilyProfiles, .ChildProfile: role == "guardian"
+        case .FamilyProfiles, .ChildProfile, .ChildItem: role == "guardian"
+        // 040 behaviour notes FR-019, FR-026: the feed is the Director role's (never an administrator's); a teacher
+        // opens it only with a note id (her own note, from a card or an alert), and the entry stays hidden from her.
+        case .BehaviourNotes: role == "director" || role == "teacher"
+        case .MyBehaviourNotes: role == "teacher"
         case .OwnStudentProfile: role == "student"
         case .FamilyAttendance, .FamilyWeek, .Enquiry, .FamilyThread: family
         case .Tuition, .TuitionCharge, .TuitionPayer, .RecordPayment, .ReversePayment: tuition
@@ -111,8 +125,14 @@ struct SchoolAccess: Sendable, Equatable {
         case .Statement: role == "guardian"
         // 021 FR-008: the director and administrators only.
         case .Inventory: office
+        // 039 FR-001, FR-019, FR-005a: every teacher adds for her own groups; the list and the types are the direction's.
+        case .ExtraSessionForm: office || role == "teacher"
+        case .ExtraSessions, .ExtraSessionTypes: office
         // 012 R10: the office and a finance officer who may read students search the directory.
         case .Search: office || (role == "finance_officer" && permissions.contains("tuition"))
+        // 038 FR-005: only the director and administrators handle requests (tracking); a guardian answers.
+        case .PresenceRequest: office || role == "guardian"
+        case .PresenceGroup, .PresenceCompose: office
         }
     }
 

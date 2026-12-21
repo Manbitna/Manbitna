@@ -114,3 +114,16 @@ T038–T042 (Android and iPhone scanner, capability gating, parity run, native t
 ## Strategy
 
 MVP = Phase 2 + US1 (office navigation and counts, no schema change). Then US3 server and apps, since scanning is the largest, riskiest part and independent. US2 and US4 restyle in parallel. Polish last.
+
+## Phase 8: Foundation for 038–040 (2026-12-20)
+
+Convergence pass for the 2026-12-20 amendment (FR-028 to FR-033, SC-006). Starting point: `crates/app/src/homes.rs` builds `DecisionRow`s (uncovered, registers, enrolment) for the phone's `decisions` block in `/home/summary`, while the web director home (`crates/app/templates/homes/director.html`) shows the band, the hidden late-registers alert (`SHOW_OVERDUE_STRIP`), the day panel, quick tasks and fees. No «يحتاج انتباهك» block exists. Card types come from 038, 039 and 040. Whether the three decision rows become cards of the list is waiting on the founder (Plannotator Inbox); T063 follows that answer.
+
+- [X] T056 Add the card model and ordering in `crates/app/src/homes.rs` beside `DecisionRow`: kind (icon and word key), title, one status line, one action target (modal, sheet or page), urgency, escalated flag and the time the item started needing attention; open urgent presence requests first (escalated before the rest), then newest first; at most five shown with the rest behind «عرض الكل (n)»; unit tests per FR-029, FR-030 (missing)
+- [X] T057 Add a card-provider interface that each feature implements (038, 039, 040), called per viewer at read time with the current role, grants and relationships, so no card, count, name or total escapes what the viewer may open, and a card leaves when its provider stops returning it per FR-031, FR-032, FR-033 (missing)
+- [X] T058 Render the «يحتاج انتباهك» block first on the web office home in `crates/app/templates/homes/director.html` with a macro in `crates/app/templates/components/home.html` and card styles in `static/css/components.css` (one height, icon with its word, no drawer, «عرض الكل (n)» expanding in place, hidden when empty), inside the `#home-live` refresh per FR-028, FR-029, FR-030 (missing)
+- [X] T059 Add an `attention` block to `GET /home/summary` in `crates/app/src/api/home.rs`, `specs/012-school-styles-redesign/contracts/openapi.yaml` and `ios/ManbitnaAPI/Sources/Home012/openapi.yaml`, carrying the same cards in the same order as the web, for 033 FR-020 per FR-033 (missing)
+- [X] T060 Add the block title, «عرض الكل (n)» and the card kind words to `locales/ar.ftl`, `locales/fr.ftl` and `locales/en.ftl` per FR-001, FR-029 (missing)
+- [X] T061 Add `crates/app/tests/office_home_attention.rs` with a test-only provider: order, cap and expand, per-role visibility for director, administrator, teacher and finance officer, a card leaving once handled, and web and JSON agreeing per SC-006, FR-031, FR-032 (missing)
+- [ ] T062 Check the block with a screen reader, keyboard, RTL and 200% zoom at 1440 px and 375 px, and record it in `specs/027-office-redesign/validation.md` per FR-001, FR-029 (missing)
+- [ ] T063 Apply the founder's answer on the existing decision rows: either turn uncovered, registers and enrolment into card types of the list (keeping `SHOW_OVERDUE_STRIP` for the web), or keep them as their own block under the list, and amend FR-028 to match per FR-028 (partial)

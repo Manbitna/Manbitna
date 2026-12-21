@@ -95,17 +95,28 @@ struct GroupDetailView: View {
     var zone: TimeZone = .current
     var onOpenWeek: (() -> Void)?
     var onOpenLesson: ((SchoolRoute) -> Void)?
+    /// 039 FR-006: «إضافة حصة إضافية» with this group prefilled and locked.
+    var onAddExtra: (() -> Void)?
+    /// 040 behaviour notes: present when this person may note the group's pupils (US4).
+    var noteService: BehaviourService?
 
     @State private var onDate: LocalDate?
+    @State private var selected: Set<String> = [] // 040 behaviour notes
+    @State private var composing: BehaviourComposeModel? // 040 behaviour notes
+    @State private var toasts = MbToastState() // 040 behaviour notes
     @State private var overrideReason = ""
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
 
     init(
         model: GroupsModel, groupId: String, teacherMode: Bool, monthNames: String?, zone: TimeZone = .current,
-        onOpenWeek: (() -> Void)? = nil, onOpenLesson: ((SchoolRoute) -> Void)? = nil, onOpenStudent: @escaping (String) -> Void
+        onOpenWeek: (() -> Void)? = nil, onOpenLesson: ((SchoolRoute) -> Void)? = nil, onAddExtra: (() -> Void)? = nil,
+        noteService: BehaviourService? = nil, // 040 behaviour notes
+        onOpenStudent: @escaping (String) -> Void
     ) {
+        self.noteService = noteService
         self.zone = zone
+        self.onAddExtra = onAddExtra
         self.onOpenLesson = onOpenLesson
         _model = State(initialValue: model)
         self.groupId = groupId
@@ -132,6 +143,10 @@ struct GroupDetailView: View {
                         }
                     }
                     .schedTitle(teacherMode ? group.label : nil)
+                    if let onAddExtra, !group.archived {
+                        MbButton(l10n.t("extra-add-action"), variant: .secondary, icon: "plus", size: .wide, action: onAddExtra)
+                            .accessibilityIdentifier("group.extra.add")
+                    }
                 } else if model.failure == nil {
                     MbSkeleton(rows: 3)
                 }
@@ -147,6 +162,21 @@ struct GroupDetailView: View {
             }
             .task { await load() }
         }
+        // 040 behaviour notes: the selection's compose sheet and its toast.
+        .mbBottomSheet(
+            isPresented: Binding(get: { composing != nil }, set: { if !$0 { composing = nil } }), title: l10n.t("behaviour-compose-title")
+        ) {
+            if let composing {
+                ComposeSheet(model: composing) { outcome in
+                    self.composing = nil
+                    if outcome == .sent {
+                        selected = []
+                        toasts.show(l10n.t("behaviour-compose-sent"))
+                    }
+                }
+            }
+        }
+        .overlay(alignment: .bottom) { MbToastHost(state: toasts).padding(.bottom, Tokens.Space.s6) }
     }
 
     /// Programme, year and capacity on one line: "الأقسام الكاملة · 2026/2027 · الفصل الأول · السعة 20".
@@ -183,11 +213,41 @@ struct GroupDetailView: View {
         if let roster = model.roster {
             VStack(spacing: 0) {
                 ForEach(roster.entries) { entry in
-                    MbListRow(primary: entry.name, onTap: { onOpenStudent(entry.id) })
+                    if noteService != nil {
+                        // 040 behaviour notes FR-004: a tick per pupil for one note to several.
+                        MbListRow(
+                            primary: entry.name, trailingIsAction: true, onTap: { onOpenStudent(entry.id) },
+                            trailing: { selectToggle(entry.id, name: entry.name) }
+                        )
+                    } else {
+                        MbListRow(primary: entry.name, onTap: { onOpenStudent(entry.id) })
+                    }
                 }
             }
             .padding(.horizontal, -Tokens.Space.s4)
+            if let noteService, !selected.isEmpty {
+                MbButton(l10n.t("behaviour-note-selected", selected.count), icon: "pencil", size: .wide) {
+                    let ids = roster.entries.map(\.id).filter(selected.contains)
+                    composing = BehaviourComposeModel.live(noteService, studentIds: ids, groupId: groupId)
+                }
+                .accessibilityIdentifier("groups.note-selected")
+            }
         }
+    }
+
+    /// 040 behaviour notes: the pupil's tick, apart from opening the record.
+    private func selectToggle(_ id: String, name: String) -> some View {
+        let on = selected.contains(id)
+        return Button {
+            if on { selected.remove(id) } else { selected.insert(id) }
+        } label: {
+            MbIconImage(name: on ? "circle-check" : "circle-dashed", size: 22, color: on ? theme.colors.main : theme.colors.fg2)
+                .frame(minWidth: Tokens.Size.touchTarget, minHeight: Tokens.Size.touchTarget)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("groups.select")
     }
 
     // MARK: Office

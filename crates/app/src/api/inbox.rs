@@ -28,6 +28,14 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route("/api/v1/inbox/links/{locator}", get(link))
         .route(
+            "/api/v1/m/{membershipId}/inbox/child-items",
+            get(child_items),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/drafts/{draftId}/guardians",
+            axum::routing::put(choose_guardian),
+        )
+        .route(
             "/api/v1/m/{membershipId}/notification-preferences",
             get(notification_categories).put(set_notification_category),
         )
@@ -136,6 +144,8 @@ struct SelectionInput {
     #[serde(default)]
     staff_membership_ids: Vec<Uuid>,
     group_recipients: Option<String>,
+    #[serde(default)]
+    student_ids: Vec<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -168,6 +178,9 @@ struct Edit {
 struct Publish {
     draft_revision: i32,
     audience_digest: String,
+    /// FR-030: the sender confirms publishing although a selected pupil has no recipient.
+    #[serde(default)]
+    confirm_no_recipient: bool,
 }
 
 impl ContentInput {
@@ -176,7 +189,14 @@ impl ContentInput {
         let s = self.selection;
         let wrong_groups = !s.group_ids.is_empty() || s.group_recipients.is_some();
         let wrong_staff = !s.staff_membership_ids.is_empty();
+        let has_pupils = !s.student_ids.is_empty();
         let selection = match s.mode.as_str() {
+            // A client that drops `studentIds` must not silently empty a per-pupil draft.
+            "pupils" if !wrong_groups && !wrong_staff && has_pupils => Selection::Pupils {
+                ids: s.student_ids,
+                item: None,
+            },
+            _ if has_pupils => return Err(invalid()),
             "all_staff" if !wrong_groups && !wrong_staff => Selection::AllStaff,
             "teachers_only" if !wrong_groups && !wrong_staff => Selection::TeachersOnly,
             "all_guardians" if !wrong_groups && !wrong_staff => Selection::AllGuardians,
@@ -218,11 +238,30 @@ fn flags_json(flags: &Flags) -> Value {
 
 fn draft_json(d: &Draft) -> Value {
     let c = &d.content;
+    let mut selection = json!({ "mode": c.selection.mode(), "groupIds": c.selection.group_ids(),
+        "staffMembershipIds": c.selection.staff_ids(), "groupRecipients": c.selection.group_recipients().map(GroupRecipients::as_str) });
+    // Only per-pupil drafts carry the key, so clients generated before FR-029 keep decoding the others.
+    if matches!(c.selection, Selection::Pupils { .. }) {
+        selection["studentIds"] = json!(c.selection.student_ids());
+    }
     json!({ "id": d.id, "revision": d.revision, "content": {
-        "body": c.body, "selection": { "mode": c.selection.mode(), "groupIds": c.selection.group_ids(),
-            "staffMembershipIds": c.selection.staff_ids(), "groupRecipients": c.selection.group_recipients().map(GroupRecipients::as_str) },
-        "flags": flags_json(&c.flags)
+        "body": c.body, "selection": selection, "flags": flags_json(&c.flags)
     } })
+}
+
+fn preview_json(name: &str, p: &inbox::Preview) -> Value {
+    let mut out = json!({"schoolName": name, "classLabels": p.class_labels, "recipientCount": p.recipient_count,
+        "draftRevision": p.draft_revision, "audienceDigest": p.audience_digest });
+    if !p.pupils.is_empty() {
+        out["pupils"] = p.pupils.iter().map(|pupil| {
+            json!({ "studentId": pupil.student_id, "label": pupil.label, "recipientCount": pupil.recipient_count,
+                "flagged": pupil.flagged(),
+                "guardians": pupil.guardians.as_ref().map(|rows| rows.iter().map(|g| json!({
+                    "guardianId": g.guardian_id, "label": g.label, "relationship": g.relationship, "ticked": g.ticked,
+                })).collect::<Vec<_>>()) })
+        }).collect();
+    }
+    out
 }
 
 fn notice_json(n: &Notice, tr: i18n::Translator) -> Value {
@@ -434,11 +473,69 @@ async fn preview(
         .map_err(|e| problem(&auth, e))?;
     let name = req.actor.school.name_ar.clone();
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(
-        StatusCode::OK,
-        &json!({"schoolName": name, "classLabels": p.class_labels, "recipientCount": p.recipient_count,
-        "draftRevision": p.draft_revision, "audienceDigest": p.audience_digest }),
-    ))
+    Ok(reply(StatusCode::OK, &preview_json(&name, &p)))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GuardianChoiceInput {
+    student_id: Uuid,
+    guardian_id: Uuid,
+    ticked: bool,
+}
+
+/// FR-030: the office ticks or unticks one guardian of a selected pupil; returns the new preview.
+async fn choose_guardian(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: GuardianChoiceInput = read_json(&headers, &body)?;
+    let draft = id(&p, "draftId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    inbox::choose_guardian(&req, draft, input.student_id, input.guardian_id, input.ticked)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let preview = inbox::preview(&req, draft)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let name = req.actor.school.name_ar.clone();
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &preview_json(&name, &preview)))
+}
+
+/// FR-033: the guardian's child-specific items, for Home (`state=open`) and the child's page.
+async fn child_items(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let student = query_uuid(&q, "studentId", &auth)?;
+    let open_only = match q.get("state").map(String::as_str) {
+        None | Some("all") => false,
+        Some("open") => true,
+        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+    };
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let rows = inbox::child_items(&req, student, open_only)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    let items: Vec<Value> = rows
+        .iter()
+        .map(|i| {
+            json!({ "noticeId": i.notice_id, "studentId": i.student_id, "itemType": i.item_type,
+                "urgent": i.urgent, "state": if i.open { "open" } else { "closed" }, "title": i.title,
+                "sentAt": i.sent_at.to_rfc3339(), "closedAt": i.closed_at.map(|t| t.to_rfc3339()),
+                "acknowledgementRequested": i.acknowledgement_requested, "acknowledged": i.acknowledged,
+                "lastRemindedAt": i.last_reminded_at.map(|t| t.to_rfc3339()) })
+        })
+        .collect();
+    Ok(reply(StatusCode::OK, &json!({ "items": items })))
 }
 
 async fn publish(
@@ -453,21 +550,22 @@ async fn publish(
     let key = command(&headers, &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let n = inbox::publish(
+    let n = inbox::publish_confirmed(
         &req,
         id(&p, "draftId", &auth)?,
         input.draft_revision,
         &input.audience_digest,
         key,
+        input.confirm_no_recipient,
     )
     .await
     .map_err(|e| problem(&auth, e))?;
-    let intent = inbox::dispatch::intent_for_revision(&req, n.id, n.sequence)
+    let intents = inbox::dispatch::publication_intents(&req, n.id)
         .await
         .map_err(|e| auth.internal(e))?;
     let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
+    delivery::announce_all(queue.as_ref().map(|q| &q.0), school, intents).await;
     Ok(reply(
         StatusCode::CREATED,
         &json!({"id": n.id, "sequence": n.sequence}),
@@ -563,15 +661,25 @@ async fn receipt(
     headers: HeaderMap,
     body: Bytes,
     event: ReceiptEvent,
+    queue: Option<Extension<EventsQueue>>,
 ) -> Result<Response, Problem> {
     let input: ReceiptInput = read_json(&headers, &body)?;
     let key = command(&headers, &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let state = inbox::record_receipt(&req, id(&p, "noticeId", &auth)?, input.sequence, key, event)
+    let notice = id(&p, "noticeId", &auth)?;
+    let state = inbox::record_receipt(&req, notice, input.sequence, key, event)
         .await
         .map_err(|e| problem(&auth, e))?;
+    // 040 behaviour notes: an acknowledgement alerts the note's author (040 FR-035).
+    let alerts = if event == ReceiptEvent::Acknowledged {
+        crate::behaviour::family_answered(&req, Some(notice), None).await.map_err(|e| auth.internal(e))?
+    } else {
+        Vec::new()
+    };
+    let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    delivery::announce_staff(queue.as_ref().map(|q| &q.0), school, alerts).await;
     Ok(reply(
         StatusCode::OK,
         &json!({"sequence": input.sequence, "state": state.as_str()}),
@@ -585,7 +693,7 @@ async fn opened(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
-    receipt(auth, db, p, headers, body, ReceiptEvent::Opened).await
+    receipt(auth, db, p, headers, body, ReceiptEvent::Opened, None).await
 }
 
 async fn acknowledge(
@@ -593,9 +701,10 @@ async fn acknowledge(
     Extension(db): Extension<Db>,
     Path(p): Path<HashMap<String, String>>,
     headers: HeaderMap,
+    queue: Option<Extension<EventsQueue>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
-    receipt(auth, db, p, headers, body, ReceiptEvent::Acknowledged).await
+    receipt(auth, db, p, headers, body, ReceiptEvent::Acknowledged, queue).await
 }
 
 #[derive(Deserialize)]
@@ -692,6 +801,7 @@ async fn start_thread(
     auth: Auth,
     Extension(db): Extension<Db>,
     headers: HeaderMap,
+    queue: Option<Extension<EventsQueue>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let input: ThreadInput = read_json(&headers, &body)?;
@@ -712,10 +822,21 @@ async fn start_thread(
     };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
+    let notice = match &target {
+        inbox::NewThread::NoticeReply { notice, .. } => Some(*notice),
+        _ => None,
+    };
     let id = inbox::start_thread(&req, target, &input.body, command(&headers, &auth)?)
         .await
         .map_err(|e| problem(&auth, e))?;
+    // 040 behaviour notes: a family's private reply alerts the note's author (040 FR-035).
+    let alerts = match notice {
+        Some(n) => crate::behaviour::family_answered(&req, Some(n), None).await.map_err(|e| auth.internal(e))?,
+        None => Vec::new(),
+    };
+    let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    delivery::announce_staff(queue.as_ref().map(|q| &q.0), school, alerts).await;
     Ok(reply(StatusCode::CREATED, &json!({ "id": id })))
 }
 
@@ -724,6 +845,7 @@ async fn send_thread(
     Extension(db): Extension<Db>,
     Path(p): Path<HashMap<String, String>>,
     headers: HeaderMap,
+    queue: Option<Extension<EventsQueue>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let input: MessageInput = read_json(&headers, &body)?;
@@ -733,7 +855,11 @@ async fn send_thread(
     inbox::send_thread_message(&req, id, &input.body, command(&headers, &auth)?)
         .await
         .map_err(|e| problem(&auth, e))?;
+    // 040 behaviour notes: a family's reply in a note's thread alerts the note's author (040 FR-035).
+    let alerts = crate::behaviour::family_answered(&req, None, Some(id)).await.map_err(|e| auth.internal(e))?;
+    let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    delivery::announce_staff(queue.as_ref().map(|q| &q.0), school, alerts).await;
     Ok(reply(StatusCode::CREATED, &json!({ "id": id })))
 }
 
@@ -1091,16 +1217,25 @@ async fn link(
     let target = if let Some(notice) = inbox::dispatch::linked_notice(&req, recipient)
         .await.map_err(|e| auth.internal(e))?
     {
-        json!({"membershipId": membership, "noticeId": notice})
-    } else {
-        let (kind, id) = inbox::dispatch::linked_feature(&req, recipient)
-            .await.map_err(|e| auth.internal(e))?
-            .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+        let item = inbox::child_item_ref(&req, notice)
+            .await
+            .map_err(|e| problem(&auth, e))?;
+        json!({"membershipId": membership, "noticeId": notice,
+            "childItem": item.map(|(student, kind)| json!({"studentId": student, "itemType": kind}))})
+    } else if let Some((kind, id)) = inbox::dispatch::linked_feature(&req, recipient)
+        .await.map_err(|e| auth.internal(e))?
+    {
         let mut target = json!({"membershipId": membership, "destination": kind});
         if let Some(id) = id {
             target["destinationId"] = json!(id);
         }
         target
+    } else {
+        let (route, target) = db::staff_alerts::linked_staff_alert(&req, recipient)
+            .await
+            .map_err(|e| problem(&auth, e))?
+            .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+        json!({"membershipId": membership, "staffAlert": {"route": route, "id": target}})
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &target))
@@ -1126,6 +1261,22 @@ async fn preferences(
     ))
 }
 
+/// The categories the role's settings list (a category appears once its delivery exists, 037
+/// FR-002), with the effective value. Mandatory ones are always on.
+fn category_list(
+    role: domain::Role,
+    saved: &[(domain::notifications::Category, bool)],
+) -> Vec<Value> {
+    domain::notifications::Category::ALL
+        .into_iter()
+        .filter(|category| category.in_settings(role))
+        .map(|category| {
+            let value = saved.iter().find(|(key, _)| *key == category).map(|(_, enabled)| *enabled);
+            json!({"category": category.code(), "mandatory": category.mandatory(), "enabled": category.enabled(value)})
+        })
+        .collect()
+}
+
 async fn notification_categories(
     auth: Auth,
     Extension(db): Extension<Db>,
@@ -1135,10 +1286,7 @@ async fn notification_categories(
     let saved = db::notifications::preferences(&req)
         .await
         .map_err(|e| problem(&auth, e))?;
-    let categories: Vec<Value> = domain::notifications::Category::ALL.into_iter().map(|category| {
-        let value = saved.iter().find(|(key, _)| *key == category).map(|(_, enabled)| *enabled);
-        json!({"category": category.code(), "mandatory": category.mandatory(), "enabled": category.enabled(value)})
-    }).collect();
+    let categories = category_list(req.actor.role, &saved);
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &json!({"categories": categories})))
 }
@@ -1167,16 +1315,20 @@ async fn set_notification_category(
     };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
+    // A category the settings do not list for this role cannot be changed either (037 FR-002).
+    if !category.in_settings(req.actor.role) {
+        return Ok(reply(
+            StatusCode::BAD_REQUEST,
+            &json!({"code": "invalid_notification_category"}),
+        ));
+    }
     db::notifications::set_preference(&req, category, input.enabled)
         .await
         .map_err(|e| problem(&auth, e))?;
     let saved = db::notifications::preferences(&req)
         .await
         .map_err(|e| problem(&auth, e))?;
-    let categories: Vec<Value> = domain::notifications::Category::ALL.into_iter().map(|category| {
-        let value = saved.iter().find(|(key, _)| *key == category).map(|(_, enabled)| *enabled);
-        json!({"category": category.code(), "mandatory": category.mandatory(), "enabled": category.enabled(value)})
-    }).collect();
+    let categories = category_list(req.actor.role, &saved);
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &json!({"categories": categories})))
 }

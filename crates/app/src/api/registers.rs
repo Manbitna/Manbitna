@@ -68,7 +68,36 @@ pub fn session_ref_json(s: &SessionRefRow) -> Value {
         "end_time": s.end_time.format("%H:%M").to_string(),
         "room": room,
         "status": s.status,
+        // 039 R13: filled by `fill_extra_sessions` for the session refs a handler returns.
+        "extra_session": null,
     })
+}
+
+// 039 exceptional session
+/// Fills `extra_session` (`{type, note}` or null) of every session ref in `body`, in one query.
+pub async fn fill_extra_sessions(tx: &impl db::tokio_postgres::GenericClient, tr: Translator, body: &mut Value) -> db::Result<()> {
+    fn visit(v: &mut Value, f: &mut dyn FnMut(&mut serde_json::Map<String, Value>)) {
+        match v {
+            Value::Object(m) => {
+                if m.contains_key("extra_session") {
+                    f(m);
+                }
+                m.values_mut().for_each(|c| visit(c, f));
+            }
+            Value::Array(a) => a.iter_mut().for_each(|c| visit(c, f)),
+            _ => {}
+        }
+    }
+    let mut ids = Vec::new();
+    visit(body, &mut |m| ids.extend(m.get("id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok())));
+    let infos = db::extra_sessions::list::infos(tx, &ids).await?;
+    visit(body, &mut |m| {
+        let info = m.get("id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).and_then(|id| infos.get(&id));
+        if let Some(x) = info {
+            m.insert("extra_session".into(), json!({ "type": crate::extra_sessions::type_label(tr, x.type_key.as_deref(), x.type_label.as_deref()), "note": x.note }));
+        }
+    });
+    Ok(())
 }
 
 pub fn roster_entry_json(e: &RosterEntry) -> Value {
@@ -375,7 +404,9 @@ async fn list_mine(
         .await
         .map_err(|e| auth.internal(e))?;
     let json_items: Vec<Value> = items.iter().map(my_item_json).collect();
-    Ok(reply(StatusCode::OK, &json!({ "from": from.to_string(), "to": to.to_string(), "items": json_items })))
+    let mut body = json!({ "from": from.to_string(), "to": to.to_string(), "items": json_items });
+    fill_extra_sessions(&req.tx, translator_for_actor(&req.actor), &mut body).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
 }
 
 async fn get_one(
@@ -396,6 +427,7 @@ async fn get_one(
     let mut body = register_view_json(&view, &tr);
     body["can_scan_cards"] = json!(view.can_scan_cards
         && services.as_ref().is_some_and(|s| !s.settings.check_in_secret.is_empty()));
+    fill_extra_sessions(&req.tx, tr, &mut body).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }
 
@@ -538,17 +570,16 @@ async fn list_outstanding(
         .await
         .map_err(|e| auth.internal(e))?;
     let next = page.has_more.then(|| (offset + limit.clamp(1, 200)).to_string());
-    Ok(reply(
-        StatusCode::OK,
-        &json!({
-            "items": page.items.iter().map(outstanding_item_json).collect::<Vec<_>>(),
-            "totals": {
-                "expected": page.expected_total,
-                "submitted_on_time": page.submitted_on_time_total,
-            },
-            "next_cursor": next,
-        }),
-    ))
+    let mut body = json!({
+        "items": page.items.iter().map(outstanding_item_json).collect::<Vec<_>>(),
+        "totals": {
+            "expected": page.expected_total,
+            "submitted_on_time": page.submitted_on_time_total,
+        },
+        "next_cursor": next,
+    });
+    fill_extra_sessions(&req.tx, translator_for_actor(&req.actor), &mut body).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
 }
 
 async fn list_awaiting_release(
@@ -572,5 +603,7 @@ async fn list_awaiting_release(
     let items = registers::awaiting_release(&req.tx, from, to)
         .await
         .map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &Value::Array(items.iter().map(awaiting_item_json).collect())))
+    let mut body = Value::Array(items.iter().map(awaiting_item_json).collect());
+    fill_extra_sessions(&req.tx, translator_for_actor(&req.actor), &mut body).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
 }

@@ -283,6 +283,13 @@ pub enum Action {
     SetProgressGoals,
     /// The school's deduction per unexcused day (resource: School): the director and the administrator.
     ManageProgressSettings,
+
+    // 040 behaviour notes
+    /// Write a behaviour note about a pupil (040 FR-001; resource: Student): a teacher who teaches or
+    /// covers the pupil, and the director. Never the administrator, finance, guardians or students.
+    WriteBehaviourNote,
+    /// The direction's feed, actions and export (040 FR-019; resource: School): the Director role only.
+    DirectBehaviourNotes,
 }
 
 impl Action {
@@ -810,6 +817,14 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             Role::Teacher => teaches(m, *student_id),
             Role::Guardian | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
+
+        // 040 behaviour notes
+        (WriteBehaviourNote, Resource::Student { student_id, .. }) => match role {
+            Role::Director => Allow,
+            Role::Teacher => teacher_reach(m, *student_id),
+            _ => Deny(DenyReason::RoleNotAllowed),
+        },
+        (DirectBehaviourNotes, Resource::School(_)) => role_only(role == Role::Director),
 
         // Console actions and mismatched resource kinds.
         _ => wrong,
@@ -1774,4 +1789,27 @@ mod timetable_matrix {
         assert_eq!(can(&director, Action::ViewStaffRecord, &school()), Decision::Deny(DenyReason::WrongResource));
         assert_eq!(can(&director, Action::ViewChildSchedule, &school()), Decision::Deny(DenyReason::WrongResource));
     }
+
+    // 040 behaviour notes
+    #[test]
+    fn behaviour_notes_write_and_direct() {
+        struct Reach(bool);
+        impl RelationshipProvider for Reach {
+            async fn teacher_reaches_student(&self, _: Uuid, _: Uuid, _: NaiveDate) -> bool {
+                self.0
+            }
+        }
+        let child = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        let school = Resource::School(SCHOOL_A);
+        for role in Role::ALL {
+            let a = member(role, &Permission::ALL);
+            let write = |reach| block_on(can_with(&a, Action::WriteBehaviourNote, &child, &Reach(reach), today())).is_allowed();
+            assert_eq!(write(true), matches!(role, Role::Director | Role::Teacher), "{role:?}");
+            assert_eq!(write(false), role == Role::Director, "{role:?}");
+            assert_eq!(block_on(can_with(&a, Action::DirectBehaviourNotes, &school, &Reach(true), today())).is_allowed(), role == Role::Director, "{role:?}");
+        }
+        let elsewhere = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };
+        assert!(!block_on(can_with(&member(Role::Director, &Permission::ALL), Action::WriteBehaviourNote, &elsewhere, &Reach(true), today())).is_allowed());
+    }
+
 }

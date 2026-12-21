@@ -184,6 +184,8 @@ enum Sched {
         var teacherId: String?
         var teacherName: String?
         var cancelled = false
+        /// 039 R13: set for an extra session.
+        var extra: ExtraMark? = nil
     }
 
     struct Change: Identifiable, Equatable, Sendable {

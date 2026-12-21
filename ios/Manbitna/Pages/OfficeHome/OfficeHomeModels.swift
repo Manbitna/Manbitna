@@ -37,6 +37,55 @@ struct HomeAction: Equatable, Sendable {
     }
 }
 
+/// The «يحتاج انتباهك» block (027 FR-028 to FR-033, 033 FR-020). The school sends the cards filtered for the
+/// viewer and ordered; the app shows the first five and expands the rest in place, and adds nothing of its own.
+enum AttentionBlock {
+    static let collapsedCount = 5
+
+    static func shown(_ cards: [HomeWire.AttentionCard], expanded: Bool) -> [HomeWire.AttentionCard] {
+        expanded ? cards : Array(cards.prefix(collapsedCount))
+    }
+
+    /// «عرض الكل (n)» is offered only while cards are hidden; n is the total.
+    static func hiddenCount(_ cards: [HomeWire.AttentionCard], expanded: Bool) -> Int? {
+        !expanded && cards.count > collapsedCount ? cards.count : nil
+    }
+
+    /// An icon for a card type; an unknown type (or none registered yet) gets the generic bell.
+    static func icon(kind: String) -> String { icons[kind] ?? "bell" }
+    // 038 to 040 add their card types here.
+    private static let icons: [String: String] = [
+        "extra_sessions_unseen": "plus", "extra_session_needs_decision": "plus",
+    ]
+        .merging(PresenceCards.icons) { first, _ in first } // 038
+        .merging(BehaviourCards.icons) { first, _ in first } // 040 behaviour notes
+
+    /// Where a card's action goes: a key the features register (038 to 040). The foundation registers none, so
+    /// every action is disabled until a feature adds its route.
+    static func route(for action: HomeWire.AttentionAction, in routes: AttentionRoutes = .production) -> SchoolRoute? {
+        routes.route(key: action.route, id: action.id)
+    }
+}
+
+/// The small registry that turns a route key (from an attention card or a staff alert link) into a page of the
+/// app. 038 to 040 add their keys to `production`; nothing is registered by the foundation.
+// shortcut: page routes only; a `sheet` route needs a registered sheet when the first feature adds one.
+struct AttentionRoutes: Sendable {
+    var registered: [String: @Sendable (String?) -> SchoolRoute?]
+
+    private static let extraSessionRoutes: [String: @Sendable (String?) -> SchoolRoute?] = [
+        // 039 R13: both card kinds open the list; the decision card's id opens that session's sheet.
+        "extra_sessions": { SchoolRoute(.ExtraSessions, id: $0) },
+    ]
+
+    static let production = AttentionRoutes(registered: extraSessionRoutes
+        .merging(PresenceCards.routes) { first, _ in first } // 038
+        .merging(BehaviourCards.routes) { first, _ in first } // 040 behaviour notes
+    )
+
+    func route(key: String, id: String?) -> SchoolRoute? { registered[key]?(id) }
+}
+
 /// Today's registers: how many are expected and how many are in (004 `getAttendanceToday`).
 struct RegisterProgress: Equatable, Sendable {
     var submitted: Int

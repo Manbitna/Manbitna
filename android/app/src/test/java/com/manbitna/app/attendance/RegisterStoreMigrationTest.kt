@@ -10,6 +10,7 @@ import com.manbitna.app.api.MarkOpDto
 import com.manbitna.app.api.SyncRequestDto
 import com.manbitna.app.attendance.local.MIGRATION_1_3
 import com.manbitna.app.attendance.local.MIGRATION_2_3
+import com.manbitna.app.attendance.local.MIGRATION_3_4
 import com.manbitna.app.attendance.local.RegisterDatabase
 import com.manbitna.app.attendance.local.encodeSyncRequest
 import com.manbitna.app.attendance.sync.RoomRegisterStore
@@ -96,7 +97,7 @@ class RegisterStoreMigrationTest {
     }
 
     private fun open() = Room.databaseBuilder(context, RegisterDatabase::class.java, name)
-        .addMigrations(MIGRATION_1_3, MIGRATION_2_3)
+        .addMigrations(MIGRATION_1_3, MIGRATION_2_3, MIGRATION_3_4)
         .build()
 
     @Test
@@ -173,6 +174,7 @@ class RegisterStoreMigrationTest {
         val db = open()
         val store = RoomRegisterStore(db)
         assertFalse(store.hasLegacyUnsent())
+        assertTrue("040: the notes outbox exists after 2 → 3 → 4, empty", store.allNotes().isEmpty())
         val school = FakeSchool(listOf("p-1", "p-2"))
         val engine = SyncEngine(store, school, TEACHER_A)
         assertEquals(mapOf("p-1" to "absent", "p-2" to "late"), engine.pendingMarks("s-1"))

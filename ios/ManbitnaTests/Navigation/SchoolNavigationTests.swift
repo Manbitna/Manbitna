@@ -95,7 +95,11 @@ struct SchoolNavigationTests {
         // 58 + Search, Tuition, TuitionPayer, RecordPayment, Statement, Inventory, TuitionCharge, ReversePayment, Suggestions, Conversations, ConversationDetail (agreed with Android)
         // + School (033, was More in 028 M01), Week (028 M03), Scan (028 M05).
         // + StudentProgress (029 FR-031).
-        #expect(SchoolPage.allCases.count == 73)
+        // + ChildItem (005 FR-033).
+        // + ExtraSessionForm, ExtraSessions, ExtraSessionTypes (039 R13).
+        // + PresenceRequest, PresenceGroup, PresenceCompose (038).
+        // + BehaviourNotes, MyBehaviourNotes (040 behaviour notes).
+        #expect(SchoolPage.allCases.count == 82)
     }
 
     /// 028 T015: back from a dated register returns to the screen it came from, after a process restart too.

@@ -78,6 +78,8 @@ pub mod relationships;
 pub mod search;
 pub mod sessions;
 pub mod staff;
+// Foundation 038–040 (2026-12-20): staff alerts
+pub mod staff_alerts;
 pub mod settings;
 pub mod status;
 pub mod support;
@@ -87,6 +89,12 @@ pub mod summaries;
 pub mod timetable;
 pub mod tuition;
 pub mod usage;
+// 039 exceptional session
+pub mod extra_sessions;
+// 038 guardian presence request
+pub mod presence;
+// 040 behaviour notes
+pub mod behaviour;
 
 pub use tokio_postgres;
 

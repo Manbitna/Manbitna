@@ -10,6 +10,10 @@ enum LinkRoute: Equatable, Sendable {
     /// `/inbox/open/{locator}`: an inbox alert. `schoolSlug` is set when the link came from a school
     /// address (014); the locator names the membership either way (`InboxLocator.membershipId`).
     case inboxOpen(locator: String, schoolSlug: String?)
+    /// `/presence/{requestId}` (038): a presence request, opened in the membership open now.
+    case presence(requestId: String)
+    /// A lock-screen quick reply to an urgent presence request (038 FR-031): the alert's locator and the action id.
+    case presenceReply(locator: String, action: String)
     /// Not for the app: hand a link to Safari, ignore a notification.
     case external
 }
@@ -88,6 +92,9 @@ struct LinkRouter: Sendable {
         if let token = Self.invitationToken(inPath: path) {
             return .invitation(token: token, host: host)
         }
+        if plainInbox, let id = Self.presenceRequest(inPath: path) {
+            return .presence(requestId: id)
+        }
         return .external
     }
 
@@ -108,6 +115,14 @@ struct LinkRouter: Sendable {
         guard path.hasPrefix(inboxPrefix) else { return nil }
         let locator = String(path.dropFirst(inboxPrefix.count))
         return InboxLocator.isValid(locator) ? locator : nil
+    }
+
+    static let presencePrefix = "/presence/"
+
+    /// 038: `/presence/{uuid}`, the request id lowercase; nil for anything else.
+    static func presenceRequest(inPath path: String) -> String? {
+        guard path.hasPrefix(presencePrefix), let id = UUID(uuidString: String(path.dropFirst(presencePrefix.count))) else { return nil }
+        return id.uuidString.lowercased()
     }
 
     /// Android `extractInvitationToken`: one segment after `/i/`, a trailing slash allowed.

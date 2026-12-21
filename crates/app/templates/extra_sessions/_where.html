@@ -1,0 +1,41 @@
+{# 039 check block (FR-011 to FR-014; web-routes.md): the direction's teacher picker (free first, the others with
+   why), the optional room, then the availability check right under it and the free-room chips. The htmx check
+   swaps this whole block, so a chip sets the room and re-runs the check in one request (no script of its own).
+   A teacher's lines are redacted by the server (no room holder, only her own pupils). `w` is
+   `web::teacher::extra_sessions::Where`. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% macro where_block(w) %}
+<div id="extra-where" class="stack xs-where" data-testid="extra-where">
+  {% if w.office %}
+  <div class="field" data-kind="select"{% if !w.teacher_error.is_empty() %} data-invalid="true"{% endif %}>
+    <label class="field-label" for="teacher_id">{{ tr.t("extra-field-teacher") }}</label>
+    <span class="field-wrap select-wrap">
+      <select class="field-input" id="teacher_id" name="teacher_id" data-testid="extra-teacher-picker"{% if !w.teacher_error.is_empty() %} aria-invalid="true" aria-describedby="teacher_id-error"{% endif %}>
+        <option value=""{% if w.teacher_value.is_empty() %} selected{% endif %}>{{ w.no_teacher }}</option>
+        {%- if w.grouped %}<optgroup label="{{ tr.t("extra-teachers-free") }}">{% endif %}
+        {%- for o in w.teachers_free %}<option value="{{ o.value }}"{% if o.value == w.teacher_value %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        {%- if w.grouped %}</optgroup>{% if !w.teachers_busy.is_empty() %}<optgroup label="{{ tr.t("extra-teachers-busy") }}">{% for o in w.teachers_busy %}<option value="{{ o.value }}"{% if o.value == w.teacher_value %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</optgroup>{% endif %}{% endif %}
+      </select>
+      <span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span>
+    </span>
+    {%- if !w.teacher_error.is_empty() %}{% call inputs::field_message("teacher_id-error", "error", w.teacher_error) %}{% endcall %}{% endif %}
+  </div>
+  {% endif %}
+  {% call inputs::select("room_id", tr.t("extra-field-room"), w.rooms, w.room_value, "", w.room_error) %}{% endcall %}
+  <section class="xs-check" aria-labelledby="xs-check-h" aria-live="polite" data-testid="extra-check"{% if w.ran %} data-blocked="{{ w.blocked }}"{% endif %}>
+    <h3 class="t-caption" id="xs-check-h">{{ tr.t("extra-check-title") }}</h3>
+    {% if w.ran %}
+    <ul class="xs-check-lines">
+      {%- if w.lines.is_empty() %}<li class="xs-check-line" data-severity="ok">{% call actions::sym("check", "sm") %}{% endcall %}<span>{{ tr.t("extra-check-ok") }}</span></li>{% endif %}
+      {%- for l in w.lines %}<li class="xs-check-line" data-severity="{{ l.severity }}" data-kind="{{ l.kind }}" data-field="{{ l.field }}" data-testid="extra-check-line">{% if l.severity == "block" %}{% call actions::sym("x", "sm") %}{% endcall %}{% else if l.severity == "warn" %}{% call actions::sym("triangle-alert", "sm") %}{% endcall %}{% else %}{% call actions::sym("circle-minus", "sm") %}{% endcall %}{% endif %}<span>{{ l.text }}</span></li>{% endfor %}
+    </ul>
+    {% if w.blocked %}<p class="t-small" data-testid="extra-check-blocked">{{ tr.t("extra-check-blocked") }}</p>{% endif %}
+    {% if !w.free_rooms.is_empty() %}
+    <p class="t-small">{{ tr.t("extra-free-rooms") }}</p>
+    <div class="xs-chips">{% for r in w.free_rooms %}<button type="button" class="xs-chip" hx-post="{{ w.action }}" hx-include="closest form" hx-vals='{"room_id": "{{ r.0 }}"}' hx-target="#extra-where" hx-swap="outerHTML" data-testid="extra-free-room"{% if r.0 == w.room_value %} aria-pressed="true"{% endif %}><bdi>{{ r.1 }}</bdi></button>{% endfor %}</div>
+    {% endif %}
+    {% endif %}
+  </section>
+</div>
+{% endmacro %}

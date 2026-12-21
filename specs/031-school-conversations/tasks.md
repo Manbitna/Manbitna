@@ -115,4 +115,4 @@
 - **Phase 7 (T025–T026)** Android & iPhone screens can be built in parallel after `T008` + `T009` + API routes stabilize.
 - **Phase 8 (T027–T031)** validates demo coverage, full negative access matrix, E2E, budgets, and parity.
 
-Remaining mobile push integration and validation are tracked in [037 T041–T043](../037-mobile-push-notifications/tasks.md).
+Remaining mobile push integration and validation are tracked in [037 T059–T061](../037-mobile-push-notifications/tasks.md).

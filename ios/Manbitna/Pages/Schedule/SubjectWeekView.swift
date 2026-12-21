@@ -8,14 +8,20 @@ struct SubjectWeekView: View {
     @State private var model: SubjectWeekModel
     let monthNames: String?
     let onOpenSubject: (WeekSubject) -> Void
+    /// 039 FR-006: «+» on a teacher's own week; the day in focus, if any, is prefilled.
+    var onAddExtra: ((String?) -> Void)?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
-    init(model: SubjectWeekModel, monthNames: String?, onOpenSubject: @escaping (WeekSubject) -> Void) {
+    init(
+        model: SubjectWeekModel, monthNames: String?, onAddExtra: ((String?) -> Void)? = nil,
+        onOpenSubject: @escaping (WeekSubject) -> Void
+    ) {
         _model = State(initialValue: model)
         self.monthNames = monthNames
+        self.onAddExtra = onAddExtra
         self.onOpenSubject = onOpenSubject
     }
 
@@ -51,6 +57,14 @@ struct SubjectWeekView: View {
             }
         }
         .schedTitle(model.office ? nil : title)
+        .toolbar {
+            if let onAddExtra {
+                ToolbarItem(placement: .topBarTrailing) {
+                    MbIconButton(icon: "plus", label: l10n.t("extra-add-action")) { onAddExtra(model.focus.map(FamilyWeekLogic.iso)) }
+                        .accessibilityIdentifier("subject.week.extra.add")
+                }
+            }
+        }
         .task { await model.loadContext() }
         .task(id: "\(model.offset)|\(model.draftId ?? "")") { await model.load() }
         .refreshable { await model.load() }

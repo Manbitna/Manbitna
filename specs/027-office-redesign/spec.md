@@ -1,12 +1,18 @@
 # Feature Specification — Office redesign and student card attendance
 
-**Feature branch** `codex/026-office-redesign` (renumbered 027 on merge, 026 was taken by the MCP server) · **Created** 2026-12-15 · **Status** Draft for review
+**Feature branch** `codex/026-office-redesign` (renumbered 027 on merge, 026 was taken by the MCP server) · **Created** 2026-12-15 · **Status** Draft for review · **Amended** 2026-12-20: one shared "needs attention" card list on the office home (FR-028 to FR-033, SC-006), used by 038, 039 and 040
 
 **Input** Staff, including retired teachers with limited computer experience, need to run the school day without learning separate paths for each task. Open a dated session wherever it appears. Let authorised staff scan a pupil's card at the entrance without choosing a session, or inside a specific register. Support real cameras on the web wherever available. Android and iPhone are built in a later spec on the server contract defined here.
 
 [Screen contract and walkthrough](screens.md) · [Frozen interactive prototype](../../design/mockups/027-office-redesign/index.html) · [11 screen references (PDF)](../../design/mockups/027-office-redesign/screens.pdf)
 
 Open the downloaded HTML locally to try the interactions. The PDF follows the order in the screen contract. The prototype is the visual reference for the fictional school. This specification governs production behaviour where the prototype simulates time, people, permissions, scanning, storage or delivery.
+
+## Clarifications
+
+### Session 2026-12-20
+
+- Q: How do presence requests (038), extra sessions (039) and behaviour notes (040) show up on the office home? → A: In one shared "needs attention" card list on the office home, on web and phone, instead of each feature's own strip, banner or row. (Founder decision in the Plannotator Inbox, thread "Specs 038–040 · cross-check"; FR-028 to FR-033.)
 
 ## User Scenarios & Testing
 
@@ -121,6 +127,15 @@ Office staff find a pupil, check membership on a date, review the group week, co
 - **FR-026** Separate year and terms, closures, programmes and rooms. Present current dates, state, edit and contextual add actions. Reject invalid dates and conflicts with a specific field-level explanation. Keep earlier years and published history accessible.
 - **FR-027** Demonstrate both scanner modes with fictional cards, overlap, no match, duplicate, offline, cancellation, submission, role changes and an isolated second school. Simulated camera, clock, roles, connection and start controls belong only in the prototype or demo. Demo messages stay in the demo mailbox.
 
+#### Needs-attention list *(amended 2026-12-20)*
+
+- **FR-028** The office home has one block, «يحتاج انتباهك», listing cards for items that need an office member's action. It is the first block on the office home, above the late-registers warning (FR-003, FR-004), which stays a separate element with its own rules, as does Today. The block is hidden when it has no card for the viewer. The same block appears on the director's and administrator's phone Home (033 FR-020).
+- **FR-029** Every card has the same shape and height: a kind icon with its word (never the icon alone, FR-001), a title, one status line and one primary action. There is no secondary action and no side drawer: the action opens a centred modal on desktop or a bottom sheet on narrow screens and phones, or opens a page.
+- **FR-030** Open urgent presence requests come first, escalated ones before the rest; every other card follows, newest first by the time its item started needing attention. The block shows at most five cards, and «عرض الكل (n)» expands it in place.
+- **FR-031** Each card type follows its own feature's visibility rules, computed for the viewer at every read from current role, grants and relationships. The block never shows a card, count, name or total that the viewer could not open in the feature itself.
+- **FR-032** A card leaves when its item no longer needs attention, as its feature defines (answered, handed over, seen, acknowledged, cancelled), or when the viewer loses access. There is no separate dismiss.
+- **FR-033** Features add card types to this list and MUST NOT add their own strip, banner, row or widget to the office home. Each card type is specified by its feature: what makes it appear, its title and status line, its action, who sees it and when it leaves. Card types today: 038 FR-046, 039 FR-045, 040 FR-044. The web, Android and iPhone show the same card types, order and labels, delivered in the same change (017 FR-003).
+
 ### Key Entities
 
 | Concept | Meaning |
@@ -141,6 +156,7 @@ Office staff find a pupil, check membership on a date, review the group week, co
 - **SC-003** On the web, an authorised receptionist can start entrance scanning in one action after sign-in and camera permission. In a connected trial with 20 single matches, at least 19 show a result within two seconds of recognition and all resolve correctly.
 - **SC-004** Every decision-table case passes in both attendance modes where applicable. Zero unauthorised disclosures, wrong-register marks, duplicate arrivals or overwritten marks across the two-school, concurrency, revocation and offline cases.
 - **SC-005** All eleven reference views pass an Arabic review at desktop and narrow phone widths with long names, keyboard navigation and 200% zoom. No clipped action or inaccessible student. At least four of five trial participants distinguish the entrance scanner from the class scanner without prompting.
+- **SC-006** *(amended 2026-12-20)* In the demo school, each card type of FR-033 appears for the roles its feature allows and for no other role, in the same order on web, Android and iPhone, and leaves once its item is handled.
 
 ## Assumptions
 

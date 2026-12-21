@@ -23,6 +23,8 @@ pub mod sessions;
 pub mod staff;
 pub mod timetable;
 pub mod today;
+// 039 exceptional session
+pub mod extra_sessions;
 
 /// Daily operations destinations, using each GET route's school-action or office-role guard. Every
 /// page that shows these tabs (the six attendance pages, today, sessions and changes) takes them
@@ -41,6 +43,8 @@ pub fn daily_ops_tabs(actor: &db::context::Actor, tr: i18n::Translator, active: 
     [
         ("today", "office/today", "ops-tab-today", may(actor, Action::ViewSchedule)),
         ("sessions", "office/sessions", "ops-tab-sessions", may(actor, Action::ViewSchedule)),
+        // 039 exceptional session: «الحصص الإضافية».
+        ("extra-sessions", "office/extra-sessions", "ops-tab-extra-sessions", may(actor, Action::ViewSchedule)),
         ("cover", "cover", "ops-tab-cover", cover_desk),
         ("outstanding", "registers/outstanding", "ops-tab-outstanding", office),
         ("absent", "attendance/absent", "ops-tab-absent", office),
@@ -73,4 +77,6 @@ pub fn routes() -> Router<Config> {
         .merge(changes::routes())
         .merge(today::routes())
         .merge(scan::routes())
+        // 039 exceptional session
+        .merge(extra_sessions::routes())
 }

@@ -28,6 +28,8 @@ import com.manbitna.app.R
 import com.manbitna.app.api.CoverDecisionRequestDto
 import com.manbitna.app.api.DeskItemDto
 import com.manbitna.app.home.rememberScreenDraft
+import com.manbitna.app.presence.CoverPresenceBlock
+import com.manbitna.app.presence.CoverPresenceOption
 import com.manbitna.app.ui.components.MbDialog
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
@@ -89,9 +91,12 @@ fun CoverOptionsSheet(
     item: DeskItemDto,
     onDecided: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 038 FR-009 to FR-011: ask the group's guardians to come; null for whoever may not send requests. */
+    presence: CoverPresenceOption? = null,
 ) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(item.session.id) { vm.loadOptions(item.session.id) }
+    LaunchedEffect(item.session.id, presence) { presence?.load(item.session.id) }
     val originalDecisionId by rememberSaveable { mutableStateOf(item.decision?.id) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var overrideReason by rememberScreenDraft("cover-override") { mutableStateOf("") }
@@ -189,6 +194,7 @@ fun CoverOptionsSheet(
                     if (ok) onDecided()
                 }
             }) { Text(stringResource(R.string.cover_action_uncovered)) }
+            presence?.let { CoverPresenceBlock(it) }
             Button(enabled = !vm.loading && note.trim().length >= 3, onClick = { confirmCancel = true }) {
                 Text(stringResource(R.string.cover_action_cancel))
             }
@@ -213,6 +219,7 @@ fun CoverOptionsSheet(
                             kind = "cancelled",
                             note = note.trim(),
                             changeReason = changeReason.trim().takeIf { it.isNotBlank() },
+                            presence = presence?.member(),
                         ),
                     )
                     if (ok) onDecided()

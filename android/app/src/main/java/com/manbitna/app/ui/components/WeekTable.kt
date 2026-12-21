@@ -31,6 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -405,16 +408,18 @@ private fun LessonBlock(placed: PlacedLesson, selected: Boolean, onClick: () -> 
     val space = LocalMbSpacing.current
     val lesson = placed.lesson
     val shape = RoundedCornerShape(space.radiusControl)
-    val spoken = listOfNotNull(lesson.group, lesson.timeLabel, lesson.room, lesson.teacher, lesson.statusWord).joinToString("، ")
+    val spoken = listOfNotNull(lesson.group, lesson.timeLabel, lesson.room, lesson.teacher, lesson.statusWord, lesson.subLine).joinToString("، ")
+    val extra = lesson.extra && !lesson.cancelled
     val flagged = lesson.statusWord != null
     Column(
         modifier = modifier
             .padding(1.dp)
             .clip(shape)
-            .background(if (lesson.cancelled) colors.surface else colors.mainTint)
+            // 039: an extra session takes the school's second colour, so the late edge keeps meaning "flagged".
+            .background(if (lesson.cancelled) colors.surface else if (extra) colors.second.copy(alpha = 0.16f).compositeOver(colors.raised) else colors.mainTint)
             .border(
                 if (selected) 2.dp else if (flagged) 1.5.dp else space.hair,
-                if (selected) colors.main else if (flagged) colors.late else colors.line,
+                if (selected) colors.main else if (extra) colors.secondUi else if (flagged) colors.late else colors.line,
                 shape,
             )
             .clickable(role = Role.Button, onClick = onClick)
@@ -439,8 +444,16 @@ private fun LessonBlock(placed: PlacedLesson, selected: Boolean, onClick: () -> 
             style = type.caption.copy(color = colors.fg2, fontFeatureSettings = "tnum"),
             maxLines = 1,
         )
+        // 039: the extra mark comes before the room, so an hour-long block still shows it.
+        if (extra) lesson.statusWord?.let { word ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = colors.fg, modifier = Modifier.size(12.dp))
+                BasicText(word, style = type.caption.copy(color = colors.fg, fontWeight = FontWeight(600)), maxLines = 1)
+            }
+        }
         lesson.room?.let { BasicText(it, style = type.caption.copy(color = colors.fg2), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        lesson.statusWord?.let { BasicText(it, style = type.caption.copy(color = colors.fg, fontWeight = FontWeight(600)), maxLines = 1) }
+        if (!extra) lesson.statusWord?.let { BasicText(it, style = type.caption.copy(color = colors.fg, fontWeight = FontWeight(600)), maxLines = 1) }
+        lesson.subLine?.let { BasicText(it, style = type.caption.copy(color = colors.fg2), maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -487,6 +500,7 @@ private fun LessonDetails(lesson: MbLesson, onOpen: (() -> Unit)? = null) {
         )
         BasicText(lesson.group, style = type.heading.copy(color = colors.fg))
         lesson.statusWord?.let { MbStatusChip(MbStatusKind.Neutral, it) }
+        lesson.subLine?.let { BasicText(it, style = type.small.copy(color = colors.fg2)) }
         BasicText(isolate(lesson.timeLabel), style = type.body.copy(color = colors.fg, fontFeatureSettings = "tnum"))
         lesson.room?.let { DetailLine(stringResource(R.string.timetable_field_room), it) }
         lesson.teacher?.let { DetailLine(stringResource(R.string.timetable_field_teacher), it) }

@@ -1,0 +1,72 @@
+{% extends "layouts/app.html" %}
+{# 039 add and edit form (T026, T054, T061; web-routes.md; FR-001 to FR-007, FR-011 to FR-015, FR-025, FR-026), for a
+   teacher and for the direction (003's `sessions/new`, extended). One date and time range only: no repeat
+   option, no switch to skip the families' notice. The group is locked when the teacher came from a group page
+   and in an edit. The check block sits under the room field; htmx re-runs it on any change (300 ms), and the
+   save re-runs it in the database, so a block comes back on its field with what was typed kept. The reason and
+   the note are optional, with the hint not to write health details or pupils' names (FR-004). Works without
+   JavaScript. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "extra_sessions/_where.html" as wh %}
+{% import "extra_sessions/_block.html" as xb %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+<div class="of-page" data-page="extra-form">
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), lead) }}
+{% if let Some(text) = problem %}<div data-testid="extra-problem">{{ fb::banner("error", text) }}</div>{% endif %}
+<section class="of-panel of-pad stack" aria-labelledby="xs-form-h" data-testid="extra-form">
+  <h2 class="t-heading" id="xs-form-h">{{ tr.t("extra-form-details") }}</h2>
+  <form method="post" action="{{ action }}" class="stack form-body xs-form" novalidate hx-post="{{ w.action }}" hx-trigger="change delay:300ms" hx-target="#extra-where" hx-swap="outerHTML" hx-sync="this:replace">
+    {% if !session_id.is_empty() %}<input type="hidden" name="session_id" value="{{ session_id }}">{% endif %}
+    {% if group_locked %}
+    <input type="hidden" name="group_id" value="{{ values.v("group_id") }}"><input type="hidden" name="locked" value="1">
+    <div class="field" data-testid="extra-group-locked">
+      <span class="field-label">{{ tr.t("extra-field-group") }}</span>
+      <p class="t-body xs-locked"><bdi>{{ group_label }}</bdi></p>
+    </div>
+    {% else %}
+    {% call inputs::select("group_id", tr.t("extra-field-group"), groups, values.v("group_id"), group_hint, values.e("group_id"), true) %}{% endcall %}
+    {% endif %}
+    {% call dates::date("date", tr.t("extra-field-date"), date_cfg, values.v("date"), false, "", tr.t("extra-field-date-hint"), values.e("date"), true) %}{% endcall %}
+    {% call inputs::field("start", tr.t("extra-field-start"), "time", values.v("start"), "", values.e("start"), true) %}{% endcall %}
+    {% call inputs::field("end", tr.t("extra-field-end"), "time", values.v("end"), "", values.e("end"), true) %}{% endcall %}
+    {% call wh::where_block(w) %}{% endcall %}
+    {% call inputs::select("type_id", tr.t("extra-field-type"), types, values.v("type_id"), "", values.e("type_id"), true) %}{% endcall %}
+    {% call inputs::textarea("note", tr.t("extra-field-note"), 300, values.v("note"), tr.t("extra-field-note-hint"), values.e("note")) %}{% endcall %}
+    {% call inputs::textarea("reason", tr.t("extra-field-reason"), 500, values.v("reason"), tr.t("extra-field-reason-hint"), values.e("reason")) %}{% endcall %}
+    <p class="t-small" data-testid="extra-footer">{{ footer }}</p>
+    {% if !session_id.is_empty() %}<p class="t-small">{{ tr.t("extra-edit-families-hint") }}</p>{% endif %}
+    <div class="xs-actions">
+      {% if office_new %}
+      {% if can_apply %}<button class="btn" type="submit" data-variant="primary" data-testid="extra-apply">{{ tr.t("extra-apply-now") }}</button>{% endif %}
+      <button class="btn" type="submit" data-variant="{% if can_apply %}secondary{% else %}primary{% endif %}" name="draft" value="1" data-testid="extra-save-draft">{{ tr.t("extra-save-draft") }}</button>
+      {% else %}
+      <button class="btn" type="submit" data-variant="primary" data-testid="extra-submit">{{ submit_label }}</button>
+      {% endif %}
+      <a class="btn" data-variant="quiet" href="{{ back_href }}">{{ tr.t("extra-form-cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% if !history.is_empty() %}<section class="of-panel of-pad">{% call xb::history(history) %}{% endcall %}</section>{% endif %}
+{% if !cancel_action.is_empty() %}
+<section class="of-panel of-pad stack" aria-labelledby="xs-cancel-h" data-testid="extra-cancel">
+  <details class="xs-disclosure">
+    <summary><h2 class="t-heading" id="xs-cancel-h">{{ tr.t("extra-cancel-title") }}</h2></summary>
+    <form method="post" action="{{ cancel_action }}" class="stack form-body">
+      <p class="t-body">{{ tr.t("extra-cancel-lead") }}</p>
+      <div class="field" data-kind="textarea">
+        <label class="field-label" for="cancel-reason">{{ tr.t("extra-field-reason") }}</label>
+        <textarea class="field-input" id="cancel-reason" name="reason" rows="3" dir="auto" maxlength="500" aria-describedby="cancel-reason-help"></textarea>
+        {% call inputs::field_message("cancel-reason-help", "help", tr.t("extra-field-reason-hint")) %}{% endcall %}
+      </div>
+      <div class="xs-actions"><button class="btn" type="submit" data-variant="danger" data-fill="true" data-testid="extra-cancel-submit">{{ tr.t("extra-cancel-session") }}</button></div>
+    </form>
+  </details>
+</section>
+{% endif %}
+</div>
+{% endblock %}

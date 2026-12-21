@@ -24,6 +24,24 @@
 <section class="home-section" data-section="child-schedule" aria-label="{{ schedule_title }}">
   {{ content::section_header(schedule_title, "", schedule_open, schedule_href) }}
 </section>
+<section class="home-section" data-section="child-presence" aria-label="{{ tr.t("presence-app-child-title") }}">
+  {{ content::section_header(tr.t("presence-app-child-title"), "", "", "") }}
+  {% if presence.is_empty() %}{{ fb::empty(tr.t("presence-web-child-empty"), "", "", "", "bell") }}{% else %}{% include "presence/_guardian_cards.html" %}{% endif %}
+</section>
+{% if !behaviour.is_empty() %}
+{# 040 behaviour notes: «ملاحظات المعلّمين» right under «طلبات المدرسة» (FR-015); open notes first. #}
+<section class="home-section" data-section="child-behaviour" aria-label="{{ tr.t("behaviour-family-title") }}">
+  {{ content::section_header(tr.t("behaviour-family-title"), "", "", "") }}
+  <ul class="stack" data-testid="behaviour-family-list">
+    {% for n in behaviour %}
+    <li class="card home-card" data-open="{{ n.open }}">
+      <a class="home-quote" href="{{ n.href }}"><span class="chip" data-kind="neutral"><svg class="icon chip-icon" aria-hidden="true"><use href="#i-{{ n.kind.icon }}"/></svg><span>{{ n.kind.word }}</span></span>{% if n.withdrawn %} · {{ tr.t("behaviour-state-withdrawn") }}{% else %}{% if !n.motives.is_empty() %} · {{ n.motives }}{% endif %}{% endif %}</a>
+      <p class="home-muted">{{ n.when }}{% if n.corrected && !n.withdrawn %} · {{ tr.t("behaviour-family-corrected") }}{% endif %}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 <section class="home-section" data-section="child-notices" aria-label="{{ notices_title }}">
   {{ content::section_header(notices_title, "", "", "") }}
   {{ fb::empty(notices_empty, "", "", "", "bell") }}

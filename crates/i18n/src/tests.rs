@@ -247,6 +247,31 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         // Attendance notices in the inbox (feature 005 FR-028).
         .str("child", "سارة")
         .str("mark", "غائب")
+        // 038 guardian presence request.
+        .str("reason", "3")
+        .str("place", "3")
+        .str("when", "3")
+        .num("minutes", 30)
+        .num("answered", 3)
+        .str("who", "3")
+        .str("answer", "3")
+        .str("guardian", "3")
+        .str("outcome", "3")
+        .str("collector", "3")
+        .str("slot", "3")
+        .str("relationship", "3")
+        .str("group", "3")
+        .str("date", "3")
+        .str("duration", "3")
+        .str("first", "3")
+        .str("second", "3")
+        // 040 behaviour notes
+        .str("term", "3")
+        .str("praise", "3")
+        .str("concern", "3")
+        .str("incident", "3")
+        .str("author", "3")
+        .str("time", "3")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

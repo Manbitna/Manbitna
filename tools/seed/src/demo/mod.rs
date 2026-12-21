@@ -49,9 +49,15 @@ pub mod tuition;
 pub mod inventory;
 pub mod progress;
 pub mod suggestions;
+// 039 exceptional session
+pub mod extra_sessions;
+// 038 guardian presence request
+pub mod presence;
+// 040 behaviour notes
+pub mod behaviour;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 19;
+pub const VERSION: i32 = 20;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -304,6 +310,8 @@ pub struct Rows {
     pub suggestions: Vec<suggestions::Suggestion>,
     /// Feature 031: school conversations (`conversations`).
     pub conversations: conversations::Data,
+    // 040 behaviour notes
+    pub behaviour: behaviour::Data,
     /// Feature 029: recitations and practice (`progress`).
     pub progress: Vec<progress::Lesson>,
     pub progress_settings: Vec<progress::Setting>,
@@ -373,6 +381,8 @@ pub fn build() -> Rows {
     rows.suggestions = suggestions::build(&mut ids);
     // Feature 031: last, so prior deterministic ids stay unchanged.
     rows.conversations = conversations::build(&mut ids);
+    // 040 behaviour notes: last, so prior deterministic ids stay unchanged.
+    rows.behaviour = behaviour::build(&rows, &mut ids);
     rows
 }
 
@@ -551,6 +561,12 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     suggestions::write(tx, r).await?;
     conversations::write(tx, r).await?;
     progress::write(tx, r).await?;
+    // 039 exceptional session
+    extra_sessions::write(tx, r).await?;
+    // 038 guardian presence request: last, on top of the inbox, families and the cancelled session.
+    presence::write(tx, r).await?;
+    // 040 behaviour notes
+    behaviour::write(tx, r).await?;
     write_audit(tx, r).await?;
     Ok(())
 }

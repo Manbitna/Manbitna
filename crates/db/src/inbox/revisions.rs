@@ -87,9 +87,10 @@ pub async fn change_notice(
             WHERE (ctx.actor_role IN ('director', 'administrator') AND ($3 = 'archived' OR n.author_id IS NOT NULL))
                OR ($3 <> 'archived' AND ctx.actor_role = 'teacher' AND n.author_id = ctx.membership_id
                    AND coalesce((SELECT s.sender_corrections FROM inbox_settings s WHERE s.school_id = n.school_id), true)
-                   AND EXISTS (SELECT FROM inbox_drafts d WHERE d.school_id = n.school_id AND d.published_notice_id = n.id
-                               AND cardinality(d.group_ids) =
-                                   (SELECT count(*) FROM publishable_groups g WHERE g.id = ANY (d.group_ids))))
+                   AND (EXISTS (SELECT FROM inbox_drafts d WHERE d.school_id = n.school_id AND d.published_notice_id = n.id
+                               AND d.mode <> 'pupils' AND cardinality(d.group_ids) =
+                                   (SELECT count(*) FROM publishable_groups g WHERE g.id = ANY (d.group_ids)))
+                        OR EXISTS (SELECT FROM teacher_pupil_notices t WHERE t.notice_id = n.id AND t.all_in_reach)))
         ), written AS (
             INSERT INTO inbox_notice_revisions (id, school_id, notice_id, sequence, kind, body, important,
                 request_acknowledgement, pin_until, ack_epoch, actor_id, reason)

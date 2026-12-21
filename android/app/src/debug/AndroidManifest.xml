@@ -9,6 +9,8 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <!-- 038 FR-031: lock-screen answers to an urgent presence request. -->
+        <receiver android:name=".presence.PresenceQuickReplyReceiver" android:exported="false" />
         <activity
             android:name=".showcase.ShowcaseActivity"
             android:exported="true"

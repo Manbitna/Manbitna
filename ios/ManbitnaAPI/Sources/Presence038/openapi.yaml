@@ -1,0 +1,414 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 038 Guardian presence request
+  version: 0.2.0
+  description: |-
+    Nullable objects are written as a plain optional `$ref` (null or absent decodes as none), as in 005: the
+    Swift generator drops `oneOf` with `null`.
+
+    JSON API for the Android and iPhone apps and the director MCP server (026). Same conventions as 001 and
+    005: bearer token, context in the path (`/m/{membershipId}/…`), RFC 9457 problems with a stable `code`
+    and a localised `title`, camelCase members, school-local dates and times, access re-checked on every
+    request.
+
+    - A presence request is a 005 child-specific item of type `presence_request`. Its id (`requestId`) is
+      the item's `noticeId`, so the foundation's Home cards, child-page list (`GET …/inbox/child-items`) and
+      push link (`GET /api/v1/inbox/links/{locator}` → `childItem.itemType = "presence_request"`) open
+      `GET …/presence-requests/{noticeId}` directly, never الرسائل.
+    - Office endpoints answer only request handlers: director and administrator memberships (spec FR-005).
+      Any other role gets 403 `presence_not_handler`, never an empty list that reveals nothing exists.
+    - Guardian endpoints answer only for children the guardian is currently linked to (FR-033); another
+      family's request id gives 404.
+    - `reason` is returned only to request handlers and the pupil's recipient guardians. For MCP callers
+      (token kind `mcp`) `reason` and `reasonLabel` are omitted for every urgent request (FR-039).
+    - Calls use the existing 004 call sheet: `POST /m/{m}/students/{studentId}/contact-attempts` with
+      `purpose: "presence_request"` and `presence_request_id` (snake_case, as 004), then the existing outcome
+      endpoint. The attempt is linked to the request and shows in its history (FR-024). `canCall` on the
+      detail says whether the caller holds `contact_visibility`.
+    - Office cards come from the foundation's `attention` block of `GET /m/{m}/home/summary`. 038's card
+      kinds: `presence_urgent`, `presence_escalated`, `presence_follow_up`. Action routes the apps resolve:
+      `presence_tracking` (id = requestId, page), `presence_group` (id = groupId, page), `presence_call`
+      (id = requestId, sheet: open tracking with the call list).
+    - Push: data key `category` (`urgent_presence_requests` or `school_notices`) and, added by 038,
+      `event` (`urgent_request_sent`, `urgent_request_reminded`, `urgent_request_escalated`,
+      `urgent_request_cancelled`, `request_sent`, `request_reminded`). APNs `aps.category` is
+      `PRESENCE_URGENT` for `urgent_request_sent`/`urgent_request_reminded` only: the iPhone registers
+      that category with authentication-required actions `presence.coming` and `presence.call_me`
+      (FR-031); Android shows the same two actions only for those events (API 31+, unlock required).
+      A quick reply resolves the locator through the link endpoint, then posts an answer with
+      `source: lockScreen` (`coming` without `etaMin`, or `callMe`).
+    - Labels come translated in the membership's language; answer labels gendered by the guardian.
+servers:
+- url: https://manbitna.com/api/v1
+security:
+- bearerAuth: []
+tags:
+- name: presence-office
+- name: presence-guardian
+paths:
+  /m/{membershipId}/students/{studentId}/presence-requests:
+    post:
+      tags: [presence-office]
+      operationId: sendPresenceRequest
+      summary: Send an urgent or non-urgent request for one pupil (FR-001–FR-008)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/studentId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PresenceRequestInput'}}}
+      responses:
+        '201': {description: Sent, content: {application/json: {schema: {$ref: '#/components/schemas/PresenceRequestDetail'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/students/{studentId}/presence-requests/recipients:
+    get:
+      tags: [presence-office]
+      operationId: presenceRecipientPreview
+      summary: Default recipients with 002 flags, no contact details (FR-006, FR-007; 005 FR-030)
+      parameters:
+      - {$ref: '#/components/parameters/membershipId'}
+      - {$ref: '#/components/parameters/studentId'}
+      - {name: urgency, in: query, required: true, schema: {$ref: '#/components/schemas/Urgency'}}
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/RecipientPreviewPage'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/sessions/{sessionId}/presence-group-preview:
+    get:
+      tags: [presence-office]
+      operationId: presenceGroupPreview
+      summary: Counts and exclusions shown on the 004 cancel confirmation (FR-009, FR-012)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/sessionId'}]
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/GroupPreview'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/presence-requests:
+    get:
+      tags: [presence-office]
+      operationId: listPresenceRequests
+      summary: Open (default) or past requests, one row per pupil, sorted by what needs action (FR-021)
+      parameters:
+      - {$ref: '#/components/parameters/membershipId'}
+      - {name: state, in: query, schema: {type: string, enum: [open, closed], default: open}}
+      responses:
+        '200': {description: Rows, content: {application/json: {schema: {$ref: '#/components/schemas/TrackingPage'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/presence-request-groups/{groupId}:
+    get:
+      tags: [presence-office]
+      operationId: getPresenceGroup
+      summary: Group tracking with counts by answer (FR-021, FR-022)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/groupId'}]
+      responses:
+        '200': {description: Group, content: {application/json: {schema: {$ref: '#/components/schemas/GroupTracking'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/presence-requests/{requestId}:
+    get:
+      tags: [presence-office, presence-guardian]
+      operationId: getPresenceRequest
+      summary: Detail. Office projection with history for handlers; guardian projection for a linked recipient guardian (FR-016)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/requestId'}]
+      responses:
+        '200': {description: Detail, content: {application/json: {schema: {$ref: '#/components/schemas/PresenceRequestDetail'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/presence-requests/{requestId}/answers:
+    post:
+      tags: [presence-guardian]
+      operationId: answerPresenceRequest
+      summary: Guardian answer; a change adds a new answer (FR-013–FR-015, FR-031)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/requestId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AnswerInput'}}}
+      responses:
+        '201': {description: Recorded, content: {application/json: {schema: {$ref: '#/components/schemas/PresenceRequestDetail'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/presence-requests/{requestId}/reminders:
+    post:
+      tags: [presence-office]
+      operationId: remindPresenceRequest
+      summary: Remind the recipients who have not answered (005 FR-019, FR-032)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/requestId'}]
+      responses:
+        '202': {description: Queued, content: {application/json: {schema: {type: object, required: [reminded], properties: {reminded: {type: integer}}}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/presence-requests/{requestId}/handover:
+    post:
+      tags: [presence-office]
+      operationId: handOverPresenceRequest
+      summary: Record «سُلِّم» and close the pupil's request (FR-025)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/requestId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/HandoverInput'}}}
+      responses:
+        '201': {description: Closed, content: {application/json: {schema: {$ref: '#/components/schemas/PresenceRequestDetail'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/presence-requests/{requestId}/cancel:
+    post:
+      tags: [presence-office]
+      operationId: cancelPresenceRequest
+      summary: Cancel with a reason (FR-026). MCP marks this tool destructive (FR-039)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/requestId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 1, maxLength: 280}}}}}
+      responses:
+        '201': {description: Cancelled, content: {application/json: {schema: {$ref: '#/components/schemas/PresenceRequestDetail'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/presence-requests/{requestId}/close:
+    post:
+      tags: [presence-office]
+      operationId: closePresenceRequest
+      summary: Close a non-urgent request once settled (data-model state `closed`)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/requestId'}]
+      responses:
+        '201': {description: Closed, content: {application/json: {schema: {$ref: '#/components/schemas/PresenceRequestDetail'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    membershipId: {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+    studentId: {name: studentId, in: path, required: true, schema: {type: string, format: uuid}}
+    sessionId: {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}
+    groupId: {name: groupId, in: path, required: true, schema: {type: string, format: uuid}}
+    requestId: {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Problem:
+      description: RFC 9457 problem
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+  schemas:
+    Problem:
+      type: object
+      required: [code, title]
+      properties:
+        type: {type: string}
+        status: {type: integer}
+        code:
+          type: string
+          description: >-
+            presence_not_handler, presence_urgent_open (FR-008), presence_closed (FR-015), presence_reason_required,
+            presence_slots_invalid, presence_answer_kind_invalid, presence_no_recipient (005 FR-030: confirm),
+            presence_not_found, or a 001/005 code
+        title: {type: string}
+    Urgency: {type: string, enum: [urgent, nonUrgent]}
+    Reason:
+      type: string
+      enum: [teacherAbsent, medicalEmergency, programmeFinished, urgentReasonRemoved]
+      description: Omitted for MCP callers on urgent requests and for anyone who is not a handler or recipient guardian
+    SlotPolicy: {type: string, enum: [slots, slotsOrPropose, guardianProposes]}
+    RequestState: {type: string, enum: [open, handedOver, closed, cancelled]}
+    PresenceRequestInput:
+      type: object
+      required: [urgency, recipientGuardianIds]
+      additionalProperties: false
+      properties:
+        urgency: {$ref: '#/components/schemas/Urgency'}
+        reason: {$ref: '#/components/schemas/Reason'}
+        note: {type: [string, 'null'], maxLength: 280, description: urgent only}
+        subject: {type: [string, 'null'], maxLength: 120, description: non-urgent only}
+        message: {type: [string, 'null'], maxLength: 2000, description: non-urgent only}
+        slotPolicy: {$ref: '#/components/schemas/SlotPolicy'}
+        slots:
+          type: array
+          maxItems: 5
+          items: {type: object, required: [startsAt, durationMin], properties: {startsAt: {type: string, format: date-time}, durationMin: {type: integer, minimum: 5, maximum: 180}}}
+        replyBy: {type: [string, 'null'], format: date}
+        recipientGuardianIds: {type: array, items: {type: string, format: uuid}}
+        confirmNoRecipient: {type: boolean, default: false, description: 005 FR-030; also confirms when no guardian can get a push}
+    RecipientPreview:
+      type: object
+      required: [guardianId, name, relationship, selected, receivesAttendance, numberVerified, appActive]
+      properties:
+        guardianId: {type: string, format: uuid}
+        name: {type: string}
+        relationship: {type: string}
+        selected: {type: boolean}
+        receivesAttendance: {type: boolean}
+        numberVerified: {type: boolean}
+        appActive: {type: boolean}
+    RecipientPreviewPage:
+      type: object
+      required: [studentName, guardians, escalationMinutes]
+      properties:
+        studentName: {type: string}
+        guardians: {type: array, items: {$ref: '#/components/schemas/RecipientPreview'}}
+        escalationMinutes: {type: integer, description: The school's delay (FR-027), shown on the compose line}
+        openUrgentRequestId: {type: [string, 'null'], format: uuid, description: FR-008, shown instead of a second request}
+        pushPreview: {type: string, description: Lock-screen text (037 FR-017/FR-018)}
+    GroupPreview:
+      type: object
+      required: [pupilCount, recipientCount, withoutAppCount, excluded, messagePreview]
+      properties:
+        pupilCount: {type: integer}
+        recipientCount: {type: integer}
+        withoutAppCount: {type: integer}
+        excluded:
+          type: array
+          items: {type: object, required: [studentId, name, cause, causeLabel], properties: {studentId: {type: string, format: uuid}, name: {type: string}, cause: {type: string, enum: [otherSession, adultLearner, age18]}, causeLabel: {type: string}}}
+        messagePreview: {type: string, description: The guardian's in-app text with the default waiting place (FR-010)}
+    CoverCancelPresence:
+      type: object
+      description: >-
+        Optional member `presence` of the 004 cancel body (`PUT /m/{m}/sessions/{sessionId}/cover` with kind cancelled),
+        snake_case like 004: `{"ask_guardians": true, "waiting_place": null}` (FR-009–FR-011). Absent or ask_guardians
+        false: the cancellation is unchanged and nothing is sent. Ignored for callers who are not request handlers.
+        The response gains `presence_group_id` (uuid or null).
+      properties:
+        ask_guardians: {type: boolean, default: true}
+        waiting_place: {type: [string, 'null'], maxLength: 80}
+    AnswerKind: {type: string, enum: [coming, someoneElse, callMe, slot, propose]}
+    AnswerInput:
+      type: object
+      required: [kind]
+      additionalProperties: false
+      properties:
+        kind: {$ref: '#/components/schemas/AnswerKind'}
+        etaMin: {type: [integer, 'null'], description: '15, 30 or 60; required for coming/someoneElse except from the lock screen (no enum: the Swift generator refuses null in an integer enum)'}
+        otherName: {type: [string, 'null'], maxLength: 80}
+        otherRelationship: {type: [string, 'null'], maxLength: 40}
+        slotId: {type: [string, 'null'], format: uuid}
+        proposedAt: {type: [string, 'null'], format: date-time}
+        source: {type: string, enum: [app, lockScreen, web], default: app}
+    Answer:
+      type: object
+      required: [kind, label, at]
+      properties:
+        kind: {$ref: '#/components/schemas/AnswerKind'}
+        label: {type: string, description: Translated and gendered, e.g. «قادمة · خلال 30 د», «سيأتي: يوسف بلقاسم (العم)»}
+        etaMin: {type: [integer, 'null']}
+        otherName: {type: [string, 'null']}
+        otherRelationship: {type: [string, 'null']}
+        slotId: {type: [string, 'null'], format: uuid}
+        proposedAt: {type: [string, 'null'], format: date-time}
+        at: {type: string, format: date-time}
+    RowState:
+      type: string
+      description: What needs action first, in this order (FR-021)
+      enum: [callMe, notReached, noAnswer, coming, someoneElse, answered, handedOver, cancelled, closed]
+    HandoverInput:
+      type: object
+      required: [collectorKind]
+      additionalProperties: false
+      properties:
+        collectorKind: {type: string, enum: [guardian, namedPerson, other]}
+        guardianId: {type: [string, 'null'], format: uuid, description: required for guardian}
+        collectorName: {type: [string, 'null'], maxLength: 80, description: required for other; defaults to the someone-else name for namedPerson}
+        collectorRelationship: {type: [string, 'null'], maxLength: 40}
+    TrackingRow:
+      type: object
+      required: [requestId, studentId, studentName, urgent, state, stateLabel, minutesSince, answered, escalated]
+      properties:
+        requestId: {type: string, format: uuid}
+        groupId: {type: [string, 'null'], format: uuid}
+        studentId: {type: string, format: uuid}
+        studentName: {type: string}
+        urgent: {type: boolean}
+        firstGuardian: {type: [string, 'null'], description: name and relationship}
+        state: {$ref: '#/components/schemas/RowState'}
+        stateLabel: {type: string}
+        answerLabel: {type: [string, 'null']}
+        minutesSince: {type: integer}
+        sinceLabel: {type: string, description: 'The waiting time in words, minutes, hours and minutes, or days (e.g. «ساعتين و14 دقيقة»)'}
+        answered: {type: boolean}
+        escalated: {type: boolean}
+    TrackingPage:
+      type: object
+      required: [rows]
+      properties:
+        rows: {type: array, items: {$ref: '#/components/schemas/TrackingRow'}}
+    Counts:
+      type: object
+      required: [coming, someoneElse, callMe, noAnswer, notReached, handedOver, answered, total]
+      properties: {coming: {type: integer}, someoneElse: {type: integer}, callMe: {type: integer}, noAnswer: {type: integer}, notReached: {type: integer}, handedOver: {type: integer}, answered: {type: integer}, total: {type: integer}}
+    GroupTracking:
+      type: object
+      required: [groupId, sessionLabel, waitingPlace, counts, rows, repliesLabel]
+      properties:
+        groupId: {type: string, format: uuid}
+        sessionLabel: {type: string}
+        waitingPlace: {type: string}
+        counts: {$ref: '#/components/schemas/Counts'}
+        repliesLabel: {type: string, description: «ردود الأولياء 13/18» (FR-022)}
+        escalatedTo: {type: [string, 'null'], description: name of the person alerted}
+        rows: {type: array, items: {$ref: '#/components/schemas/TrackingRow'}}
+    GuardianRow:
+      type: object
+      description: One recipient guardian on the office detail (FR-021); no number, calls go through the 004 call sheet
+      required: [guardianId, name, relationship, state, stateLabel, appActive]
+      properties:
+        guardianId: {type: string, format: uuid}
+        name: {type: string}
+        relationship: {type: string}
+        state: {$ref: '#/components/schemas/RowState'}
+        stateLabel: {type: string, description: e.g. «قادمة · خلال 30 د», «لم يصله إشعار», «لم يردّ»}
+        answer: {$ref: '#/components/schemas/Answer'}
+        appActive: {type: boolean}
+        openedAt: {type: [string, 'null'], format: date-time}
+    CoGuardian:
+      type: object
+      required: [name, relationship]
+      properties:
+        name: {type: string}
+        relationship: {type: string}
+        answer: {$ref: '#/components/schemas/Answer'}
+    HistoryEvent:
+      type: object
+      required: [kind, at, actor, label]
+      properties:
+        kind: {type: string, description: sent, answered, reminded, escalated, called, printed, handedOver, cancelled, closed, reasonRemoved}
+        at: {type: string, format: date-time}
+        actor: {type: string, description: Display name or «النظام»}
+        label: {type: string, description: Translated line, never the reason for MCP callers}
+    GuardianLabels:
+      type: object
+      description: The guardian's answer buttons, translated and gendered by the guardian (FR-013)
+      required: [coming, someoneElse, callMe, waiting]
+      properties:
+        coming: {type: string}
+        someoneElse: {type: string}
+        callMe: {type: string}
+        waiting: {type: string, description: «ينتظر ردّكِ»}
+    PresenceRequestDetail:
+      type: object
+      required: [id, studentId, studentName, urgency, state, stateLabel, title, sentAt, sentBy, slots, viewer]
+      properties:
+        id: {type: string, format: uuid}
+        viewer: {type: string, enum: [office, guardian]}
+        studentId: {type: string, format: uuid}
+        studentName: {type: string}
+        title: {type: string, description: «طلب حضور عاجل» or the subject}
+        urgency: {$ref: '#/components/schemas/Urgency'}
+        reason: {$ref: '#/components/schemas/Reason'}
+        reasonLabel: {type: [string, 'null']}
+        note: {type: [string, 'null']}
+        waitingPlace: {type: [string, 'null'], description: «مكتب الإدارة» when none was typed}
+        subject: {type: [string, 'null']}
+        message: {type: [string, 'null']}
+        slots: {type: array, items: {type: object, required: [id, startsAt, durationMin, label], properties: {id: {type: string, format: uuid}, startsAt: {type: string, format: date-time}, durationMin: {type: integer}, label: {type: string}}}}
+        slotPolicy: {$ref: '#/components/schemas/SlotPolicy'}
+        replyBy: {type: [string, 'null'], format: date}
+        state: {$ref: '#/components/schemas/RequestState'}
+        stateLabel: {type: string}
+        sentAt: {type: string, format: date-time}
+        sentBy: {type: string}
+        groupId: {type: [string, 'null'], format: uuid}
+        escalated: {type: boolean}
+        myAnswer: {$ref: '#/components/schemas/Answer', description: Guardian projection}
+        labels: {$ref: '#/components/schemas/GuardianLabels', description: Guardian projection}
+        coGuardians: {type: array, items: {$ref: '#/components/schemas/CoGuardian'}, description: Guardian projection (FR-016)}
+        schoolPhone: {type: [string, 'null'], description: Guardian projection (FR-017), E.164}
+        canAnswer: {type: boolean, description: Guardian projection, false once closed}
+        recipients: {type: array, items: {$ref: '#/components/schemas/GuardianRow'}, description: Office projection}
+        counts: {$ref: '#/components/schemas/Counts', description: Office projection}
+        canCall: {type: boolean, description: Office projection, the viewer holds contact_visibility (FR-024)}
+        handover: {type: [object, 'null'], properties: {collector: {type: string}, at: {type: string, format: date-time}, recordedBy: {type: string}}}
+        cancelReason: {type: [string, 'null']}
+        history: {type: array, items: {$ref: '#/components/schemas/HistoryEvent'}, description: Office projection (FR-032)}
