@@ -1,4 +1,4 @@
--- 0087: guardian presence requests (038). A request is a 005 child-specific item of type
+-- 0088: guardian presence requests (038). A request is a 005 child-specific item of type
 -- `presence_request` (005 FR-032): its id is the item's notice id, and recipients, snapshot, re-check,
 -- pushes and reminders come from 005. 038 adds the request detail, the group of a cancelled session,
 -- proposed slots, answers, the hand-over and the request history (data-model.md).

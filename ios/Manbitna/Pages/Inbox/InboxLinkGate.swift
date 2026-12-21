@@ -8,6 +8,20 @@ import SwiftUI
 // notice to the shell, which pushes it on its navigation stack (`PendingNotice`). It says the notice is no
 // longer available when the school refuses.
 
+extension InboxSchemas.LinkTarget {
+    var schoolRoute: SchoolRoute? {
+        switch destination?.rawValue {
+        case "conversation": destinationId.map { SchoolRoute(.ConversationDetail, id: $0) }
+        case "thread": destinationId.map { SchoolRoute(.Inbox, id: $0, relatedId: "thread") }
+        case "handover": SchoolRoute(.Inbox, relatedId: "handover")
+        case "suggestions": SchoolRoute(.Suggestions)
+        case "progress": destinationId.map { SchoolRoute(.StudentProgress, id: $0) }
+        case nil: noticeId.map { SchoolRoute(.Inbox, id: $0) }
+        default: nil
+        }
+    }
+}
+
 /// What the link gate needs from the app, so it can be tested without one.
 @MainActor
 protocol LinkGateHost: AnyObject {
@@ -53,6 +67,7 @@ final class LinkGateModel {
     }
 
     let id = UUID()
+    private(set) var resolvedRoute: SchoolRoute?
     private(set) var state = State.resolving
     /// Called once the alert's membership is open, with the membership and the notice; `childItem` when the
     /// notice is a child-specific item, which opens outside الرسائل (005 FR-033, 037 FR-021).
@@ -103,10 +118,13 @@ final class LinkGateModel {
             destination = .notice(id: noticeId, childItem: resolved.childItem != nil)
         } else if let alert = resolved.staffAlert {
             destination = .staffAlert(route: alert.route, id: alert.id)
+        } else if let route = resolved.schoolRoute {
+            destination = .notice(id: route.id ?? "", childItem: false)
         } else {
             state = .unavailable(denied: false)
             return
         }
+        resolvedRoute = resolved.schoolRoute
         target = (resolved.membershipId, destination)
         itemType = resolved.childItem?.itemType
         guard host.holds(resolved.membershipId) else {

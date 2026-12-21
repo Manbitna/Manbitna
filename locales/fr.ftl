@@ -2334,6 +2334,7 @@ inbox-student-ages-hint = Saisissez les bornes avec un tiret et séparez les tra
 inbox-author-corrections = Autoriser la correction des annonces par leur auteur
 
 inbox-alert-prompt = Vous avez une nouvelle alerte dans votre messagerie scolaire.
+notification-school-alert = Vous avez une nouvelle alerte de l’école.
 inbox-att-absence-reported = Une absence d’enseignant a été signalée pour le { $date }. Ouvrez le bureau des remplacements pour la traiter.
 inbox-att-absence-confirmed = L’administration a confirmé votre absence du { $date }.
 inbox-att-absence-withdrawn = L’absence enregistrée pour le { $date } a été retirée. Vérifiez votre emploi du temps.

@@ -518,7 +518,7 @@ pub async fn perform_action(
     };
     audit(&req.tx, req, req.request_id, &event).await?;
 
-    let _ = enqueue_in_tx(&req.tx, conversation_id, change_pos, is_correction).await?;
+    enqueue_in_tx(&req.tx, conversation_id, change_pos).await?;
     let wake_memberships =
         eligible_membership_ids(&req.tx, conversation_id, false, Some(req.actor.membership_id), 50)
             .await?;

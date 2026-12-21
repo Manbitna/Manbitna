@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::audit::{AuditEvent, audit};
 use crate::context::Request;
-use crate::conversations::access::{LIVE_ELIGIBLE_CTE, eligible_membership_ids};
+use crate::conversations::access::{LIVE_ELIGIBLE_CTE, LIVE_ELIGIBLE_RELATIONSHIPS, eligible_membership_ids};
 use crate::conversations::{Refusal, actions, reserve_receipt, settings};
 
 #[derive(Clone, Debug)]
@@ -497,11 +497,11 @@ async fn list_inner(
     let kind_str = kind.map(ConversationKind::as_str);
 
     let sql = format!(
-        "{LIVE_ELIGIBLE_CTE}
+        "{LIVE_ELIGIBLE_CTE}{LIVE_ELIGIBLE_RELATIONSHIPS}
          SELECT c.id, c.kind, c.notice_id, c.name, c.purpose, c.state,
                 coalesce(mp.name_ar, mp.name_latin, '') AS moderator_label,
                 e.is_publisher, e.can_moderate,
-                coalesce(cp.muted, false) AS muted,
+                (coalesce(cp.muted, false) OR (c.kind = 'notice_discussion' AND NOT coalesce(cp.push_opted_in, false))) AS muted,
                 coalesce(cp.last_read_pos, 0) AS last_read_pos,
                 coalesce(CASE WHEN c.kind = 'notice_discussion' THEN 0 ELSE w.history_from_pos END, c.last_post_pos) AS floor_pos,
                 c.pinned_post_id, c.pinned_text,

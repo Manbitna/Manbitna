@@ -116,6 +116,7 @@ fun InboxScreen(
     modifier: Modifier = Modifier,
     suggestions: Boolean = false,
     onSuggestions: () -> Unit = {},
+    initialDestination: String? = null,
 ) {
     val membership = remember(api, context.membershipId, token) {
         api.inbox.withSession(token).forMembership(context.membershipId)
@@ -124,9 +125,11 @@ fun InboxScreen(
     val recovery = remember(token, context.membershipId) {
         DraftRecovery(androidContext, token, context.membershipId)
     }
-    var route by rememberSaveable(initialNotice, stateSaver = InboxRouteSaver) {
+    var route by rememberSaveable(initialNotice, initialDestination, stateSaver = InboxRouteSaver) {
         mutableStateOf<InboxRoute>(
             when {
+                initialDestination == "handover" -> InboxRoute.Threads
+                initialDestination == "thread" && initialNotice != null -> InboxRoute.Thread(initialNotice, false)
                 initialNotice == null -> InboxRoute.List
                 initialNotice == COMPOSE_ID -> InboxRoute.Compose(null)
                 // Home opens "who has not read it" straight on the notice's status (022 FR-010).
@@ -137,7 +140,9 @@ fun InboxScreen(
     }
     var view by rememberSaveable { mutableStateOf(NoticeView.Received) }
     var child by rememberSaveable { mutableStateOf<String?>(null) }
-    var threadView by rememberSaveable { mutableStateOf(ThreadView.Mine) }
+    var threadView by rememberSaveable(initialDestination) {
+        mutableStateOf(if (initialDestination == "handover") ThreadView.Handover else ThreadView.Mine)
+    }
     val office = context.role == "director" || context.role == "administrator"
     val canCompose = office || context.role == "teacher"
     val back: () -> Unit = {
@@ -148,7 +153,8 @@ fun InboxScreen(
             is InboxRoute.Notice -> if (current.id == initialNotice) { onExit(); current } else InboxRoute.List
             is InboxRoute.History -> InboxRoute.Notice(current.id)
             is InboxRoute.Status -> if (initialNotice == STATUS_PREFIX + current.id) { onExit(); current } else InboxRoute.Notice(current.id)
-            is InboxRoute.Thread -> InboxRoute.Threads
+            is InboxRoute.Thread -> if (initialDestination == "thread") { onExit(); current } else InboxRoute.Threads
+            InboxRoute.Threads -> if (initialDestination == "handover") { onExit(); current } else InboxRoute.List
             InboxRoute.List -> { onExit(); InboxRoute.List }
             else -> InboxRoute.List
         }

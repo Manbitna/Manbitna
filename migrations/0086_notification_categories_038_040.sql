@@ -1,4 +1,4 @@
--- 0085: notification categories for 038, 039 and 040 (037 FR-015 to FR-022, amended 2026-12-20).
+-- 0086: notification categories for 038, 039 and 040 (037 FR-015 to FR-022, amended 2026-12-20).
 -- The mandatory urgent category never gets a preference row (FR-002); the two optional ones may.
 ALTER TABLE notification_preferences DROP CONSTRAINT notification_preferences_category_check;
 ALTER TABLE notification_preferences ADD CONSTRAINT notification_preferences_category_check CHECK (category IN (

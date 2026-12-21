@@ -1213,32 +1213,32 @@ async fn link(
     let (auth, recipient) = delivery::link_auth(&parts, &locator)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let Some(notice) = inbox::dispatch::linked_notice(&req, recipient)
-        .await
-        .map_err(|e| auth.internal(e))?
-    else {
-        // Foundation 038–040 (2026-12-20): staff alerts. No notice: the feature's route and target.
+    let membership = req.actor.membership_id;
+    let target = if let Some(notice) = inbox::dispatch::linked_notice(&req, recipient)
+        .await.map_err(|e| auth.internal(e))?
+    {
+        let item = inbox::child_item_ref(&req, notice)
+            .await
+            .map_err(|e| problem(&auth, e))?;
+        json!({"membershipId": membership, "noticeId": notice,
+            "childItem": item.map(|(student, kind)| json!({"studentId": student, "itemType": kind}))})
+    } else if let Some((kind, id)) = inbox::dispatch::linked_feature(&req, recipient)
+        .await.map_err(|e| auth.internal(e))?
+    {
+        let mut target = json!({"membershipId": membership, "destination": kind});
+        if let Some(id) = id {
+            target["destinationId"] = json!(id);
+        }
+        target
+    } else {
         let (route, target) = db::staff_alerts::linked_staff_alert(&req, recipient)
             .await
             .map_err(|e| problem(&auth, e))?
             .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-        let membership = req.actor.membership_id;
-        req.commit().await.map_err(|e| auth.internal(e))?;
-        return Ok(reply(
-            StatusCode::OK,
-            &json!({"membershipId": membership, "staffAlert": {"route": route, "id": target}}),
-        ));
+        json!({"membershipId": membership, "staffAlert": {"route": route, "id": target}})
     };
-    let item = inbox::child_item_ref(&req, notice)
-        .await
-        .map_err(|e| problem(&auth, e))?;
-    let membership = req.actor.membership_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(
-        StatusCode::OK,
-        &json!({"membershipId": membership, "noticeId": notice,
-            "childItem": item.map(|(student, kind)| json!({"studentId": student, "itemType": kind}))}),
-    ))
+    Ok(reply(StatusCode::OK, &target))
 }
 
 async fn preferences(

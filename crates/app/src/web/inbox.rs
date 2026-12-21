@@ -1104,13 +1104,28 @@ async fn link(
             school_path(&req.actor.school.slug, format_args!("/{}/presence/{notice}", req.actor.role.as_str()))
         }
         Some(notice) => format!("{}/notices/{notice}", base(&req.actor)),
-        // Foundation 038–040 (2026-12-20): staff alerts open the feature's page, else the home.
         None => {
-            let (route, target) = db::staff_alerts::linked_staff_alert(&req, recipient)
+            if let Some((kind, id)) = inbox::dispatch::linked_feature(&req, recipient)
                 .await
-                .map_err(|e| problem(&auth, e))?
-                .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-            staff_alert_path(&req.actor, &route, target)
+                .map_err(|e| auth.internal(e))?
+            {
+                let inbox = base(&req.actor);
+                let school = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
+                match (kind.as_str(), id) {
+                    ("thread", Some(id)) => format!("{inbox}/threads/{id}"),
+                    ("handover", None) => format!("{inbox}/threads?view=handover"),
+                    ("conversation", Some(id)) => format!("{school}/conversations/{id}"),
+                    ("suggestions", None) => format!("{school}/suggestions"),
+                    ("progress", Some(id)) => format!("{school}/family/progress/{id}"),
+                    _ => return Err(auth.problem(ProblemCode::NotFound)),
+                }
+            } else {
+                let (route, target) = db::staff_alerts::linked_staff_alert(&req, recipient)
+                    .await
+                    .map_err(|e| problem(&auth, e))?
+                    .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+                staff_alert_path(&req.actor, &route, target)
+            }
         }
     };
     req.commit().await.map_err(|e| auth.internal(e))?;

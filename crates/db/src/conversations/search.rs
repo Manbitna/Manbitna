@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::context::Request;
 use crate::conversations::Refusal;
-use crate::conversations::access::LIVE_ELIGIBLE_CTE;
+use crate::conversations::access::{LIVE_ELIGIBLE_CTE, LIVE_ELIGIBLE_RELATIONSHIPS};
 
 #[derive(Clone, Debug)]
 pub struct SearchHit {
@@ -40,7 +40,7 @@ pub async fn search(
 
     // Apply live eligibility and history floor BEFORE matching, counting, or paginating.
     let sql = format!(
-        "{LIVE_ELIGIBLE_CTE}
+        "{LIVE_ELIGIBLE_CTE}{LIVE_ELIGIBLE_RELATIONSHIPS}
          SELECT c.id, c.name, c.kind, p.id, p.post_pos,
                 p.author_role::text, p.author_name_snapshot, left(p.body, 220), p.created_at
          FROM live_eligible_conversations e

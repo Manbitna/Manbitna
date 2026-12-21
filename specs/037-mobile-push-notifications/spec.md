@@ -153,3 +153,7 @@ All data belongs to one school. A role sees only its own preferences and eligibl
 ## Assumptions
 
 For notices, urgent means both important and acknowledgement requested, matching 005 FR-020; a presence request is urgent when 038 marks it so. Defaults are product decisions pending school review. Push is best effort, not a safety-critical delivery guarantee. Existing email settings remain independent and off by default. School-specific arrival and guardian attendance eligibility are not replaced by category preferences. Progress alerts cover the explicitly listed saved changes, not views, and exclude finance. No new retention period or real data transfer is authorised here.
+
+### Remaining delivery details
+
+FR-001 and FR-012 use 15-minute UTC windows, dispatched after the window closes. A new enquiry awaiting assignment alerts the current office handover audience and opens the handover list. Once assigned, replies alert current thread participants and assignment alerts only the current assignee. Opening an alert rechecks source access through the selected membership.

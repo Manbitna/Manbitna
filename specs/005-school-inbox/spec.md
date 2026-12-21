@@ -493,3 +493,5 @@ error and inbox copy before release.
 - Default policy: students cannot start questions; schools can enable it per age group.
 - Feature 004 supplies attendance and cover events and contact attempts. Feature 010 supplies
   the isolated demo copies and their mailbox.
+
+Private thread alerts follow [037 FR-001 and FR-004](../037-mobile-push-notifications/spec.md), including routing an unassigned enquiry to the authorized office handover list.

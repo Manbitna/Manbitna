@@ -239,6 +239,7 @@ struct NotificationPreferencesView: View {
     private func categoryLabel(_ category: String) -> String? {
         switch category {
         case "essential_notices", "cover_action", "school_notices", "register_reminders", "attendance",
+             "conversations", "private_messages", "suggestions", "student_progress",
              "urgent_presence_requests", "teacher_notes", "extra_sessions":
             "notification-category-" + category.replacingOccurrences(of: "_", with: "-")
         default: nil

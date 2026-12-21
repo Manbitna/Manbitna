@@ -276,9 +276,8 @@ private fun ManbitnaAppRoot(
     val screenStates = rememberSaveableStateHolder()
     var savedNavigation by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     var pendingMembership by remember { mutableStateOf<String?>(null) }
-    var pendingNotice by remember { mutableStateOf<String?>(null) }
+    var pendingAlert by remember { mutableStateOf<SchoolRoute?>(null) }
     var pendingLink by remember { mutableStateOf<String?>(null) }
-    var pendingItemType by remember { mutableStateOf<String?>(null) }
     var pendingStaffAlert by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var selectionScope by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedChild by rememberSaveable { mutableStateOf<String?>(null) }
@@ -325,9 +324,8 @@ private fun ManbitnaAppRoot(
         if (ended != null) {
             clearNavigation()
             pendingMembership = null
-            pendingNotice = null
+            pendingAlert = null
             pendingLink = null
-            pendingItemType = null
             pendingStaffAlert = null
             if (token == null) {
                 signInGeneration++
@@ -366,14 +364,16 @@ private fun ManbitnaAppRoot(
 
     val navigation = scopeId?.let { SchoolNavigation.restore(it, savedNavigation.orEmpty()) }
     val expectedLink = pendingLink != null && pendingLink == locator
-    LaunchedEffect(expectedLink, pendingNotice, context?.membershipId, state.loading, scopeId) {
-        val notice = pendingNotice ?: return@LaunchedEffect
+    LaunchedEffect(expectedLink, pendingAlert, context?.membershipId, state.loading, scopeId) {
+        val alert = pendingAlert ?: return@LaunchedEffect
         if (expectedLink && !state.loading && context?.membershipId == pendingMembership && navigation != null) {
-            // A child-specific item opens over Home, outside الرسائل (037 FR-021); Back returns to Home.
-            savedNavigation = navigation.push(com.manbitna.app.presence.childItemRoute(pendingItemType, notice)).save()
-            pendingItemType = null
+            val stack = when (alert.page) {
+                SchoolPage.PresenceRequest, SchoolPage.ChildItem -> navigation.jump(SchoolRoute(SchoolPage.Home))
+                else -> navigation
+            }
+            savedNavigation = stack.push(alert).save()
             pendingMembership = null
-            pendingNotice = null
+            pendingAlert = null
             pendingLink = null
             onConsumeInboxLink()
         }
@@ -459,10 +459,9 @@ private fun ManbitnaAppRoot(
                                     InboxLinkGate(
                                         api = remember(liveSession) { api.inbox.withSession(liveSession) },
                                         locator = link,
-                                        onOpen = { membership, notice, itemType ->
+                                        onOpen = { membership, route ->
                                             pendingMembership = membership
-                                            pendingNotice = notice
-                                            pendingItemType = itemType
+                                            pendingAlert = route
                                             pendingLink = link
                                             choosing = false
                                             if (context?.membershipId != membership) switchContext(membership)
@@ -804,8 +803,8 @@ private fun SignedInSchool(
                         ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
                     }
                     route.page == SchoolPage.Inbox -> Column(detailInsets.fillMaxSize()) {
-                        if (route.id == null) MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
-                        Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back) }
+                        if (route.id == null && route.relatedId == null) MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
+                        Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back, initialDestination = route.relatedId) }
                     }
                     route.page == SchoolPage.ConversationDetail -> ConversationDetailScreen(
                         api = clients.conversations,

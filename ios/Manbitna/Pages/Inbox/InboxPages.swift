@@ -105,7 +105,7 @@ struct InboxView: View {
 
     @State private var view = InboxNoticeView.received
     @State private var child: String?
-    @State private var threadView = InboxThreadView.mine
+    @State private var threadView: InboxThreadView
 
     init(
         env: InboxEnv, route: SchoolRoute, suggestions: Bool = false,
@@ -113,6 +113,7 @@ struct InboxView: View {
     ) {
         self.env = env
         self.route = InboxRoute(route)
+        _threadView = State(initialValue: route.relatedId == "handover" ? .handover : .mine)
         self.suggestions = suggestions
         self.onOpen = onOpen
         self.onExit = onExit
@@ -177,7 +178,7 @@ extension InboxRoute {
         case ("history", let id?): self = .history(id)
         case ("drafts", _): self = .drafts
         case ("compose", let id): self = .compose(id)
-        case ("threads", _): self = .threads
+        case ("threads", _), ("handover", _): self = .threads
         case ("preferences", _): self = .preferences
         case ("settings", _): self = .settings
         case (let kind?, let id?) where kind.hasPrefix("thread"):

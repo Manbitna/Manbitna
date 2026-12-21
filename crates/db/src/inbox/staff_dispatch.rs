@@ -97,6 +97,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<
         membership_id: r.get(1),
         // The push locator names the alert (staff-alert-carrier.md "Deep link").
         recipient_id: r.get(2),
+        feature: false,
         attempts: r.get(3),
         ttl_seconds: u32::try_from(r.get::<_, i32>(13)).unwrap_or(0),
         language: r.get(4),

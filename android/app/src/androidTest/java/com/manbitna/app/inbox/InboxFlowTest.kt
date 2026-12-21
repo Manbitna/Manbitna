@@ -226,7 +226,7 @@ class InboxFlowTest {
         val api = KtorManbitnaApi("https://manbitna.com/api/v1", engine, { "guardian-session" }).inbox
         compose.setContent {
             MbTheme(layoutDirection = LayoutDirection.Rtl) {
-                InboxLinkGate(api, locator, { member, notice, _ -> target.set(member to notice) }, {}, {})
+                InboxLinkGate(api, locator, { member, route -> target.set(member to requireNotNull(route.id)) }, {}, {})
             }
         }
         compose.waitUntil(5_000) { target.get() != null }

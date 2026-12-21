@@ -923,6 +923,7 @@ components:
         registrationId: {"type":"string","format":"uuid"}
       additionalProperties: false
     LinkTarget:
+      description: An authorized notice or feature destination. Notice links return noticeId; feature links return destination and an identifier when opening a specific record or pupil.
       type: "object"
       description: "Amended 2026-12-20 (FR-034): childItem is sent as null unless the notice is a child-specific item; then open its detail outside the inbox tab, over Home."
       required: ["membershipId"]
@@ -931,6 +932,8 @@ components:
         noticeId: {"type":"string","format":"uuid","description":"Present for every notice link. Absent for a staff alert (Foundation 038–040, 2026-12-20)."}
         childItem: {"$ref":"#/components/schemas/ChildItemRef"}
         staffAlert: {"$ref":"#/components/schemas/StaffAlertRef"}
+        destination: {"type":"string","enum":["conversation","thread","handover","suggestions","progress"]}
+        destinationId: {"type":"string","format":"uuid"}
       additionalProperties: false
     StaffAlertRef:
       type: "object"

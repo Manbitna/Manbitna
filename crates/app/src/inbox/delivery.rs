@@ -431,8 +431,11 @@ async fn deliver(
         "/inbox/open/{}",
         locator(target.membership_id, target.recipient_id)
     );
-    // 037 FR-017 to FR-022: the alert's inventory row picks the line; notices keep the inbox line.
-    let prompt = tr.t(domain::notifications::prompt_key(target.event.as_deref()));
+    let prompt = tr.t(if target.feature {
+        "notification-school-alert"
+    } else {
+        domain::notifications::prompt_key(target.event.as_deref())
+    });
     let email = if target.kind.is_none() {
         #[cfg(not(feature = "demo"))]
         {

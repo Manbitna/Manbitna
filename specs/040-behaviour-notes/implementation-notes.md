@@ -4,7 +4,7 @@ Decisions taken while building, and the server surface the web, API, MCP and app
 
 ## Decisions
 
-- **Migration** is `migrations/0090_behaviour_notes.sql` (fixed by the orchestrator, not "next free").
+- **Migration** is `migrations/0091_behaviour_notes.sql` (fixed by the orchestrator, not "next free").
 - **Who reads a note** (FR-019, FR-026): one SQL predicate, `app.behaviour_note_readable(author)`: a
   current Director, or the note's author. The author keeps reading her own notes (and their threads)
   after her assignment ends, as FR-026's text says; writing, correcting and withdrawing re-check her

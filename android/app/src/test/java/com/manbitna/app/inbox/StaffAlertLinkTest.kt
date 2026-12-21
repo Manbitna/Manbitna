@@ -35,7 +35,7 @@ class StaffAlertLinkTest {
         rule.setContent {
             MbTheme(layoutDirection = LayoutDirection.Rtl) {
                 InboxLinkGate(
-                    api, "locator", { m, n, child -> opened += "notice:$m:$n:$child" }, {}, {},
+                    api, "locator", { m, route -> opened += "notice:$m:${route.id}:${route.page}" }, {}, {},
                     onOpenStaffAlert = { m, route, id -> opened += "alert:$m:$route:$id" },
                 )
             }
@@ -52,13 +52,13 @@ class StaffAlertLinkTest {
     @Test
     fun aNoticeLinkIsUnchanged() {
         gate("""{"membershipId":"m1","noticeId":"n1","childItem":null}""")
-        // 038: the gate hands on the item type (null for a notice in الرسائل).
-        assertEquals(listOf("notice:m1:n1:null"), opened.toList())
+        // A normal notice opens in the inbox.
+        assertEquals(listOf("notice:m1:n1:Inbox"), opened.toList())
     }
 
     @Test
     fun aChildItemLinkStillOpensOutsideTheInbox() {
         gate("""{"membershipId":"m1","noticeId":"n1","childItem":{"studentId":"s1","itemType":"test_item"}}""")
-        assertEquals(listOf("notice:m1:n1:test_item"), opened.toList())
+        assertEquals(listOf("notice:m1:n1:ChildItem"), opened.toList())
     }
 }

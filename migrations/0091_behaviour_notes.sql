@@ -1,4 +1,4 @@
--- 0090: student behaviour notes (feature 040). One row per pupil; versions and events are
+-- 0091: student behaviour notes (feature 040). One row per pupil; versions and events are
 -- append-only (constitution IV), so every table grants SELECT and INSERT only. Families read a note
 -- only through its 005 child-specific item (app.behaviour_note_for_item); staff read through RLS:
 -- a current director, or the note's author (040 FR-019, FR-026).

@@ -1,4 +1,4 @@
--- 0089: 039 exceptional extra session (data-model.md; research R1 to R8).
+-- 0090: 039 exceptional extra session (data-model.md; research R1 to R8).
 --
 -- An extra session stays a 003 `sessions` row (source `one_off`, created by a published `add` change);
 -- this migration adds what 003 has no column for, in five tenant tables:

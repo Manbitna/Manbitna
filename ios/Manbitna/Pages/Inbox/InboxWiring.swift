@@ -62,6 +62,7 @@ struct PendingNotice: Equatable {
     var childItem = false
     /// The item's type: a 038 presence request opens the guardian's detail or the office's tracking.
     var itemType: String?
+    var resolvedRoute: SchoolRoute? = nil
 
     /// `navigation` with the notice on top; nil when the role may not open the inbox (the school would
     /// refuse it as well; the shell then says the notice is no longer available). A child-specific item
@@ -76,7 +77,8 @@ struct PendingNotice: Equatable {
             let route = SchoolRoute(.ChildItem, id: noticeId, relatedId: itemType == BehaviourFamily.itemType ? itemType : nil)
             return access.allows(.ChildItem) ? SchoolNavigation(scope: navigation.scope).push(route) : nil
         }
-        return access.allows(.Inbox) ? navigation.push(SchoolRoute(.Inbox, id: noticeId)) : nil
+        let route = resolvedRoute ?? SchoolRoute(.Inbox, id: noticeId)
+        return access.allows(route.page) ? navigation.push(route) : nil
     }
 }
 
@@ -267,12 +269,7 @@ final class InboxCoordinator {
         model.onOpened = { [weak self, weak model] membershipId, noticeId, childItem in
             guard let self, let model, link === model else { return }
             link = nil
-            pending = PendingNotice(membershipId: membershipId, noticeId: noticeId, childItem: childItem, itemType: model.itemType)
-        }
-        model.onStaffAlert = { [weak self, weak model] membershipId, route, id in
-            guard let self, let model, link === model else { return }
-            link = nil
-            pendingStaffAlert = PendingStaffAlert(membershipId: membershipId, route: route, id: id)
+            pending = PendingNotice(membershipId: membershipId, noticeId: noticeId, childItem: childItem, itemType: model.itemType, resolvedRoute: model.resolvedRoute)
         }
         model.onStaffAlert = { [weak self, weak model] membershipId, route, id in
             guard let self, let model, link === model else { return }

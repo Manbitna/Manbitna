@@ -939,3 +939,56 @@ async fn a_behaviour_note_push_lands_in_the_copys_mailbox_with_the_neutral_line(
         assert!(!bodies[0].contains(word), "{word} in {}", bodies[0]);
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn suggestion_push_uses_the_demo_mailbox_and_resolves_only_in_its_copy() {
+    use access_tests::new_id;
+    use app::inbox::delivery;
+    use serde_json::json;
+
+    let Some(site) = site().await else { return };
+    let address = "192.0.2.54";
+    let (mut browser, slug) = site.enter("director", address).await;
+    let (other, _) = site.enter("director", "192.0.2.55").await;
+    let director = site.membership(&slug, "director").await;
+    let teacher = site.membership(&slug, "teacher").await;
+    let registration = site.inbox_api(Method::POST, &format!("/api/v1/m/{director}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
+    assert_eq!(registration.status, StatusCode::CREATED);
+    assert_eq!(site.post("/demo/role", &mut browser, "persona=teacher&lang=en", address).await.status, StatusCode::SEE_OTHER);
+    let id = new_id();
+    for _ in 0..2 {
+        let reply = site.inbox_api(Method::POST, &format!("/api/v1/m/{teacher}/suggestions"), &browser,
+            &json!({"id": id, "text": "Private fictional suggestion text"}), new_id()).await;
+        assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
+    }
+    let row = site.db.owner.query_one(
+        "UPDATE inbox_alert_intents i SET feature_ready_at = now() - interval '1 second'
+         FROM schools s WHERE s.slug = $1 AND s.id = i.school_id AND NOT i.complete
+           AND i.feature_kind = 'suggestion_submission' RETURNING i.school_id, i.id",
+        &[&slug],
+    ).await.unwrap();
+    let db = Db::new(TestSource(site.db.clone()));
+    let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
+    let mut work = std::collections::VecDeque::from([delivery::Work::InboxFanout {
+        school_id: row.get(0), intent_id: row.get(1),
+    }]);
+    while let Some(message) = work.pop_front() {
+        let next = delivery::process(&db, &ports, &settings, message.clone(), clock()).await.unwrap();
+        assert!(delivery::process(&db, &ports, &settings, message, clock()).await.unwrap().is_empty());
+        work.extend(next);
+    }
+    let rows = site.db.owner.query("SELECT kind, body FROM demo_mailbox", &[]).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get::<_, &str>(0), "inbox_push");
+    let body: &str = rows[0].get(1);
+    assert!(!body.contains("Private fictional") && !body.contains(&id.to_string()));
+    let locator = body.rsplit_once("/inbox/open/").unwrap().1;
+    let url = format!("/api/v1/inbox/links/{locator}");
+    assert_eq!(site.inbox_api(Method::GET, &url, &other, &json!(null), new_id()).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.post("/demo/role", &mut browser, "persona=director&lang=en", address).await.status, StatusCode::SEE_OTHER);
+    let link = site.inbox_api(Method::GET, &url, &browser, &json!(null), new_id()).await;
+    assert_eq!(link.status, StatusCode::OK, "{}", link.body);
+    let resolved: Value = serde_json::from_str(&link.body).unwrap();
+    assert_eq!(resolved, json!({"membershipId": director, "destination": "suggestions"}));
+}

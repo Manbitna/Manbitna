@@ -9,6 +9,38 @@ use crate::context::{Job, Request};
 use crate::inbox::{Refusal, commands::reserve};
 
 const SCOPE: &str = include_str!("dispatch_scope.sql");
+const FEATURE_SCOPE: &str = include_str!("feature_scope.sql");
+
+fn feature_scope(intent: &str, member_filter: &str, dispatch: bool) -> String {
+    use crate::conversations::access::LIVE_ELIGIBLE_RELATIONSHIPS;
+    use super::threads::{THREAD_SCOPE, OFFICE_DUTIES, HANDOVER_SCOPE};
+    FEATURE_SCOPE
+        .replace("FEATURE_INTENT_ID", intent)
+        .replace("FEATURE_MEMBER_FILTER", member_filter)
+        .replace("FEATURE_DISPATCH", if dispatch { "true" } else { "false" })
+        .replace("CONVERSATION_SCOPE", LIVE_ELIGIBLE_RELATIONSHIPS)
+        .replace("THREAD_SCOPE", &format!("{THREAD_SCOPE}{OFFICE_DUTIES}{HANDOVER_SCOPE}"))
+}
+
+fn scope(intent: &str, member_filter: &str) -> String {
+    let feature = feature_scope(intent, member_filter, true);
+    format!("{SCOPE}{feature},
+        eligible AS (
+            SELECT n.*, NULL::uuid AS feature_membership_id, NULL::uuid AS feature_pupil_id
+            FROM notice_eligible n WHERE n.intent_id = {intent}
+            UNION ALL
+            SELECT i.id, i.school_id, i.feature_kind, i.deadline, coalesce(a.pupil_id, m.id), m.id,
+                   CASE WHEN route.language = ANY (i.enabled_languages) THEN route.language ELSE i.default_language END,
+                   i.digit_system, i.name_ar, i.name_latin, route.email,
+                   coalesce(person.name_ar, person.name_latin), false, m.push_enabled,
+                   i.category, NULL::text, m.id, a.pupil_id
+            FROM feature_intent i JOIN feature_members m ON m.school_id = i.school_id
+            JOIN (SELECT DISTINCT membership_id, pupil_id FROM feature_audience) a ON a.membership_id = m.id
+            JOIN persons person ON person.school_id = m.school_id AND person.id = m.person_id
+            CROSS JOIN LATERAL app.inbox_delivery_account(m.id) AS route
+        )")
+}
+
 const PAGE: i64 = 25;
 
 pub enum Device<'a> {
@@ -216,8 +248,8 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
     let targets = job
         .tx
         .query_typed(
-            "SELECT cursor_recipient_id, cursor_registration_id FROM inbox_alert_intents
-         WHERE school_id = app.current_school_id() AND id = $1 AND NOT complete FOR UPDATE",
+            "SELECT cursor_recipient_id, cursor_registration_id, feature_kind FROM inbox_alert_intents
+         WHERE school_id = app.current_school_id() AND id = $1 AND NOT complete AND (feature_ready_at IS NULL OR feature_ready_at <= now()) FOR UPDATE",
             &[(&intent, Type::UUID)],
         )
         .await?;
@@ -227,23 +259,32 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
             more: false,
         });
     };
+    let feature: Option<String> = target.get(2);
+    if let Some(kind @ ("suggestion_submission" | "progress")) = feature.as_deref() {
+        job.tx.query_typed(
+            "SELECT pg_advisory_xact_lock(hashtextextended(app.current_school_id()::text || $1, 37084))",
+            &[(&kind, Type::TEXT)],
+        ).await?;
+    }
     let recipient: Option<Uuid> = target.get(0);
     let registration: Option<Uuid> = target.get(1);
-    let sql = format!("{SCOPE},
+    let scope = scope("$1", "true");
+    let sql = format!("{scope},
         next_rows AS MATERIALIZED (
-            SELECT e.recipient_id, d.id AS registration_id,
+            SELECT e.recipient_id, e.feature_membership_id, e.feature_pupil_id, d.id AS registration_id,
                    coalesce(d.id, '00000000-0000-0000-0000-000000000000') AS target_cursor
             FROM eligible e LEFT JOIN live_devices d ON d.school_id = e.school_id AND d.membership_id = e.membership_id
             WHERE e.intent_id = $1 AND (d.id IS NOT NULL OR e.email_enabled)
+              AND (e.feature_membership_id IS NULL OR e.push_enabled)
               AND ($2::uuid IS NULL OR (e.recipient_id, coalesce(d.id, '00000000-0000-0000-0000-000000000000'))
                    > ($2, coalesce($3::uuid, '00000000-0000-0000-0000-000000000000')))
             ORDER BY e.recipient_id, target_cursor LIMIT ($4 + 1)
         ), page AS MATERIALIZED (
             SELECT * FROM next_rows ORDER BY recipient_id, target_cursor LIMIT $4
         ), inserted AS (
-            INSERT INTO inbox_dispatches (id, school_id, intent_id, recipient_id, channel, target_id, registration_id)
-            SELECT app.uuid_v7(), app.current_school_id(), $1, recipient_id,
-                   CASE WHEN registration_id IS NULL THEN 'email' ELSE 'push' END, registration_id, registration_id FROM page
+            INSERT INTO inbox_dispatches (id, school_id, intent_id, recipient_id, channel, target_id, registration_id, feature_membership_id, feature_pupil_id)
+            SELECT app.uuid_v7(), app.current_school_id(), $1, CASE WHEN feature_membership_id IS NULL THEN recipient_id END,
+                   CASE WHEN registration_id IS NULL THEN 'email' ELSE 'push' END, registration_id, registration_id, feature_membership_id, feature_pupil_id FROM page
             ON CONFLICT DO NOTHING RETURNING id
         )
         SELECT (SELECT count(*) > $4 FROM next_rows), ARRAY(SELECT id FROM inserted),
@@ -280,6 +321,7 @@ pub struct Target {
     pub registration_id: Option<Uuid>,
     pub membership_id: Uuid,
     pub recipient_id: Uuid,
+    pub feature: bool,
     pub attempts: i32,
     pub ttl_seconds: u32,
     pub language: String,
@@ -308,7 +350,10 @@ pub struct Claim {
 }
 
 pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> {
-    let sql = format!("{SCOPE},
+    let intent = "(SELECT intent_id FROM inbox_dispatches WHERE school_id = app.current_school_id() AND id = $1)";
+    let member_filter = "m.id = (SELECT feature_membership_id FROM inbox_dispatches WHERE school_id = app.current_school_id() AND id = $1)";
+    let scope = scope(intent, member_filter);
+    let sql = format!("{scope},
         pending AS MATERIALIZED (
             SELECT d.*, lower(e.language) AS language, e.digit_system::text AS digit_system, e.name_ar, e.name_latin,
                    e.email, e.demo_label, e.membership_id, e.email_enabled, e.push_enabled, e.deadline,
@@ -316,7 +361,8 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
                    dev.kind, dev.destination, dev.p256dh, dev.auth_key,
                    EXISTS (SELECT FROM live_devices other WHERE other.school_id = e.school_id AND other.membership_id = e.membership_id) AS has_push
             FROM inbox_dispatches d
-            LEFT JOIN eligible e ON e.school_id = d.school_id AND e.intent_id = d.intent_id AND e.recipient_id = d.recipient_id
+            LEFT JOIN eligible e ON e.school_id = d.school_id AND e.intent_id = d.intent_id AND e.recipient_id = coalesce(d.recipient_id, d.feature_pupil_id, d.feature_membership_id)
+              AND e.feature_membership_id IS NOT DISTINCT FROM d.feature_membership_id
             LEFT JOIN live_devices dev ON dev.school_id = d.school_id AND dev.id = d.registration_id AND dev.membership_id = e.membership_id
             WHERE d.school_id = app.current_school_id() AND d.id = $1 AND d.due_at <= now()
               AND (d.state = 'pending' OR (d.state = 'leased' AND d.leased_until <= now()))
@@ -342,7 +388,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
             WHERE p.channel = 'push' AND p.kind IS NULL AND p.email_enabled AND NOT p.has_push
             ON CONFLICT DO NOTHING RETURNING id
         )
-        SELECT p.can_send, p.membership_id, p.recipient_id, u.attempts, p.language, p.digit_system,
+        SELECT p.can_send, p.membership_id, coalesce(p.recipient_id, p.id), u.attempts, p.language, p.digit_system,
                CASE WHEN p.language = 'ar' THEN p.name_ar ELSE coalesce(p.name_latin, p.name_ar) END AS school_name,
                p.email, p.demo_label, p.kind, p.destination, p.p256dh, p.auth_key, p.registration_id,
                (SELECT id FROM fallback), floor(extract(epoch FROM (p.deadline - now())))::integer,
@@ -351,7 +397,8 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
                (SELECT name_latin FROM job_school) AS school_name_latin,
                (SELECT palette_id FROM job_school) AS palette_id,
                (SELECT logo_object_key FROM job_school) AS logo_object_key,
-               p.push_category, p.push_event
+               p.push_category, p.push_event,
+               p.feature_membership_id IS NOT NULL AS feature
         FROM assessed p JOIN updated u ON u.id = p.id");
     let rows = job
         .tx
@@ -368,6 +415,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         lease_id: lease,
         membership_id: r.get(1),
         recipient_id: r.get(2),
+        feature: r.get("feature"),
         attempts: r.get(3),
         ttl_seconds: u32::try_from(r.get::<_, i32>(15)).unwrap_or(0),
         language: r.get(4),
@@ -457,6 +505,7 @@ pub async fn recover(job: &Job<'_>) -> Result<(Vec<Uuid>, Vec<Uuid>)> {
         ORDER BY id LIMIT 25)", &[]).await?;
     let rows = job.tx.query_typed("SELECT
         ARRAY(SELECT id FROM inbox_alert_intents WHERE school_id = app.current_school_id() AND NOT complete
+            AND (feature_ready_at IS NULL OR feature_ready_at <= now())
             ORDER BY created_at, id LIMIT 25),
         ARRAY(SELECT id FROM inbox_dispatches WHERE school_id = app.current_school_id() AND due_at <= now()
             AND (state = 'pending' OR (state = 'leased' AND leased_until <= now())) ORDER BY due_at, id LIMIT 50)", &[]).await?;
@@ -477,4 +526,23 @@ pub async fn linked_notice(req: &Request<'_>, recipient: Uuid) -> Result<Option<
         .await?
         .first()
         .map(|r| r.get(0)))
+}
+
+
+/// Resolves an opaque dispatch ID for the current membership using the current source audience.
+pub async fn linked_feature(req: &Request<'_>, dispatch: Uuid) -> Result<Option<(String, Option<Uuid>)>> {
+    let feature = feature_scope("(SELECT intent_id FROM link)", "m.id = app.current_membership_id()", false);
+    let sql = format!("WITH job_school AS (
+        SELECT s.*, (now() AT TIME ZONE s.timezone)::date AS school_day
+        FROM schools s WHERE s.id = app.current_school_id() AND s.status = 'active'
+    ), link AS (
+        SELECT intent_id, feature_pupil_id FROM inbox_dispatches
+        WHERE school_id = app.current_school_id() AND id = $1
+          AND feature_membership_id = app.current_membership_id()
+    ){feature}
+    SELECT a.destination_kind, a.destination_id FROM feature_audience a JOIN link l
+      ON a.pupil_id IS NOT DISTINCT FROM l.feature_pupil_id
+    ORDER BY a.destination_kind DESC LIMIT 1");
+    Ok(req.tx.query_typed(&sql, &[(&dispatch, Type::UUID)]).await?
+        .first().map(|r| (r.get(0), r.get(1))))
 }

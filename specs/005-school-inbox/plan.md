@@ -110,7 +110,7 @@ The amendment (FR-029 to FR-036) adds a `pupils` audience and child-specific ite
 
 These files are touched by more than one foundation task, in 005, 037, 027 and 033, and later by 038, 039 and 040. One writer at a time; merge in the order given.
 
-- **Migrations**: the last migration is `0083_notification_preferences.sql`. The foundation takes `0084_inbox_child_items.sql` (005 T063) and `0085_notification_categories_038_040.sql` (037 T040). 027 and 033 add none. 038, 039 and 040 take the next free numbers when they merge, never reusing one.
+- **Migrations**: the last migration is `0083_notification_preferences.sql`. The foundation takes `0085_inbox_child_items.sql` (005 T063) and `0086_notification_categories_038_040.sql` (037 T040). 027 and 033 add none. 038, 039 and 040 take the next free numbers when they merge, never reusing one.
 - **Strings**: `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl` (005 T071, 037 T042, 027 T060).
 - **Demo seed**: `tools/seed/src/demo/` and `VERSION` in `tools/seed/src/demo/mod.rs` (now 18): bump once per merged change that adds seed rows (005 T074), and keep `tests/access/tests/demo_template.rs` passing.
 - **Access tests**: `tests/access/tests/main.rs` gets one `mod` line per new suite (005 T073 adds `inbox_child_items`; `notifications` exists).
@@ -123,3 +123,5 @@ These files are touched by more than one foundation task, in 005, 037, 027 and 0
 - **Push delivery**: `crates/app/src/inbox/delivery.rs`, `crates/db/src/inbox/dispatch.rs`, `crates/worker/src/push.rs`, `crates/worker/src/push.js`, `crates/app/src/demo/inbox_delivery.rs` (005 T069, 037 T042 to T048).
 
 Files with recent edits from another session, read before writing: `migrations/0083_notification_preferences.sql`, `android/api/src/main/kotlin/com/manbitna/api/inbox/InboxApi.kt`, `android/app/src/main/java/com/manbitna/app/inbox/NotificationPreferencesScreen.kt` and `.specify/memory/constitution.md`.
+
+037 extends the existing push dispatcher with private-thread events and an authenticated destination for an enquiry in the office handover list.

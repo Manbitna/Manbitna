@@ -156,6 +156,10 @@ internal fun notificationCategoryLabel(code: String): Int? = when (code) {
     "school_notices" -> R.string.notification_category_school_notices
     "register_reminders" -> R.string.notification_category_register_reminders
     "attendance" -> R.string.notification_category_attendance
+    "conversations" -> R.string.notification_category_conversations
+    "private_messages" -> R.string.notification_category_private_messages
+    "suggestions" -> R.string.notification_category_suggestions
+    "student_progress" -> R.string.notification_category_student_progress
     "urgent_presence_requests" -> R.string.notification_category_urgent_presence_requests
     "teacher_notes" -> R.string.notification_category_teacher_notes
     "extra_sessions" -> R.string.notification_category_extra_sessions

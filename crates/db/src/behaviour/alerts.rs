@@ -1,6 +1,6 @@
 //! Staff pushes of a note (FR-035): the direction when a note is addressed to it, and the note's
 //! author when the direction acknowledges or writes in the staff thread; the author's answer goes to
-//! the directors. Never the actor. The carrier is the foundation's staff alerts (migration 0091,
+//! the directors. Never the actor. The carrier is the foundation's staff alerts (migration 0092,
 //! `crate::staff_alerts`); the periodic sweep delivers enqueued alerts, so callers need not announce.
 
 use tokio_postgres::types::Type;

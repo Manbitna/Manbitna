@@ -42,8 +42,8 @@
    attempt; the attempt is the link (no separate `/calls` endpoint). A logged call stops escalation.
 7. **Push payload** gains `event`; APNs `aps.category = PRESENCE_URGENT` for urgent sent and reminder
    pushes only, so quick replies never show on escalation or cancellation pushes.
-8. **Migrations** `0086_contact_purpose_presence.sql` (enum value only) and
-   `0087_presence_requests.sql` (orchestrator numbering; plan said 0084/0085).
+8. **Migrations** `0087_contact_purpose_presence.sql` (enum value only) and
+   `0088_presence_requests.sql` (orchestrator numbering; plan said 0084/0085).
 9. **Group confirm cost**: a fixed number of statements whatever the group size (draft, preview,
    publish, request rows, cancel), not literally one round trip; every per-pupil row is set-based.
 

@@ -1,5 +1,4 @@
-//! Outbox recovery and discreet background alert dispatch for 031 conversations
-//! (FR-007, FR-009–010). Never puts message content or names in queue or alert payloads.
+//! Durable Object wake recovery for 031 conversations (FR-007). Push uses the inbox dispatcher.
 
 use db::context::{active_school_ids, begin_job};
 use db::conversations::outbox;
@@ -13,7 +12,7 @@ const MAX_ATTEMPTS: i16 = 6;
 const SWEEP_PER_SCHOOL: i64 = 20;
 
 /// Sweeps pending `conversation_delivery_outbox` rows across active schools.
-/// Live rows trigger bounded DO wakes; push rows dispatch discreet alerts (demo mailbox in demo builds).
+/// Live rows trigger bounded DO wakes.
 pub async fn sweep_outbox(
     db: &Db,
     live: &LiveHandle,
@@ -36,7 +35,6 @@ pub async fn sweep_outbox(
             let batch = outbox::next_dispatch_batch(
                 &job.tx,
                 row.conversation_id,
-                &row.channel,
                 row.cursor_membership_id,
                 MAX_WAKE_TAGS as i64,
             )
@@ -46,26 +44,8 @@ pub async fn sweep_outbox(
             let next_cursor = batch.last().copied();
             let complete = batch.len() < MAX_WAKE_TAGS;
 
-            if row.channel == "live" && !batch.is_empty() {
+            if !batch.is_empty() {
                 wakes.push(batch);
-            } else if row.channel == "push" && !batch.is_empty() {
-                #[cfg(feature = "demo")]
-                {
-                    let tr = i18n::Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
-                    let title = tr.t("conversations-alert-title");
-                    let body = tr.t("conversations-alert-body");
-                    for member_id in &batch {
-                        let _ = db::demo::store_inbox_message(
-                            &job.tx,
-                            uuid_v7(now_ms),
-                            "conversation_push",
-                            &format!("member:{member_id}"),
-                            &title,
-                            &body,
-                        )
-                        .await;
-                    }
-                }
             }
 
             outbox::mark_attempt(&job.tx, row.id, next_cursor, complete)

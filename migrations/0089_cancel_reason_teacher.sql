@@ -1,4 +1,4 @@
--- 0088: 039 exceptional extra session, enum values (research R5, R8).
+-- 0089: 039 exceptional extra session, enum values (research R5, R8).
 --
 -- `ALTER TYPE ... ADD VALUE` cannot be used in the transaction that adds it, so the values 0089 and the
 -- application need come in their own migration:

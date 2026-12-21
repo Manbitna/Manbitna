@@ -93,8 +93,8 @@ changes; "modify" means existing code changes.
 
 | File | Change | What |
 |---|---|---|
-| `migrations/0088_cancel_reason_teacher.sql` (new) | append | `ALTER TYPE cancel_reason ADD VALUE 'teacher'` and `outbox_kind` `extra_session.notify`. Numbers fixed 2026-12-20: foundation 0084–0085, 038 and 040 take 0086–0087, 039 takes 0088–0089 (T001). |
-| `migrations/0089_extra_sessions.sql` (new) | append | Enums, 5 tables, check function, guard trigger, RLS, grants, type backfill, `session_changes.reason` check rewrite |
+| `migrations/0089_cancel_reason_teacher.sql` (new) | append | `ALTER TYPE cancel_reason ADD VALUE 'teacher'` and `outbox_kind` `extra_session.notify`. Numbers fixed 2026-12-20: foundation 0084–0085, 038 and 040 take 0086–0087, 039 takes 0088–0089 (T001). |
+| `migrations/0090_extra_sessions.sql` (new) | append | Enums, 5 tables, check function, guard trigger, RLS, grants, type backfill, `session_changes.reason` check rewrite |
 | `migrations/demo/DNNN_*.sql` | none planned | Demo data goes through the seed, not a demo migration |
 | `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl` | append | `extra-*` keys (form, check, list, modal, types, notices, push, errors) |
 | `locales/ar.ftl` `ops-tab-*` block | modify | One new tab key next to the existing daily tabs |

@@ -1,4 +1,4 @@
--- 0084: the guardians of named pupils and child-specific items (005 FR-029–FR-036, amended 2026-12-20).
+-- 0085: the guardians of named pupils and child-specific items (005 FR-029–FR-036, amended 2026-12-20).
 -- A child-specific item is one ordinary notice per pupil, so inbox_recipients' uniqueness gives each
 -- guardian one copy per pupil and FR-005's merge never joins two pupils. No new app.* SQL functions.
 
