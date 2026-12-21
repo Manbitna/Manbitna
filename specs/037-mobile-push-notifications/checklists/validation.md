@@ -23,13 +23,18 @@
 - iPhone simulator build and all nine InboxModelsTests passed.
 - Native page and component parity passed. The two copies of the 005 OpenAPI contract match.
 - All eleven Worker provider adapter tests passed with simulated responses.
-- All seven notification access checks and all eight demo-template checks passed against local PostgreSQL 15.
+- Seven notification access checks, five conversation regressions, the database function grant check,
+  eight demo-template checks and seven demo mailbox tests passed against local PostgreSQL 15.
+  The suggestion mailbox test verified the payload, replay protection, copy isolation and
+  authenticated navigation.
 
 ## Staging device matrix
 
 Deploy the change with the deploy workflow targeting staging and install the matching Android
-build with staging Firebase configuration. Use fictional staging memberships with registered Android
-destinations. Ordinary events are picked up by the existing ten-minute sweep. For grouped events,
+build with staging Firebase configuration. For a debug build, set manbitnaApiUrl to the staging
+API and pass manbitnaFirebaseAppId, manbitnaFirebaseApiKey, manbitnaFirebaseProjectId and
+manbitnaFirebaseSenderId using the staging environment values from the Firebase runbook. Use
+fictional staging memberships with registered Android destinations. Ordinary events are picked up by the existing ten-minute sweep. For grouped events,
 allow the 15-minute window to close and then allow the next sweep.
 
 | Trigger | Recipient and tap destination |
