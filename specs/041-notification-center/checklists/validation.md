@@ -12,6 +12,7 @@
 | Desktop and phone browsers | All 10 Chromium checks passed. They covered email sign-in, a simulated permission dialog after Enable, tab resume, Later, teacher preference access, the desktop rail, and More at 320 CSS pixels with the original bottom tabs. |
 | PostgreSQL access | Nine targeted checks passed, covering school and membership isolation, append-only reads, command replay, suggestion badge exclusions, preference isolation, demo-template coverage and urgent-link expiry on handoff to the backup. |
 | Director MCP | The center's list and both read tools passed against local PostgreSQL. Replaying a read wrote one audit record, and suggestion body text never appeared in the feed. |
+| Demo and privacy | All 12 demo mailbox checks and the request log privacy test passed. The stale staff alert returned a safe 404 in the browser. |
 
 ## Staging prerequisites (T002)
 
