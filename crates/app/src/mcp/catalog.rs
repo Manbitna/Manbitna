@@ -91,6 +91,31 @@ pub const TOOLS: &[ToolDef] = &[
         "Arabic-tolerant global search across students, guardians, staff, groups, rooms, and inventory items in the active school. Matches with or without diacritics and letter variants."
     ),
 
+    read_tool!("notification_center_list", "/notifications", [], ["filter", "cursor"],
+        "List authorized notification center alerts for the active director membership."),
+    ToolDef {
+        name: "notification_center_mark_read",
+        description: "Mark one visible alert as read. Requires a commandKey UUID.",
+        method: Post,
+        path: "/notifications/{alertId}/read",
+        path_params: &["alertId"],
+        query_params: &[],
+        read_only: false,
+        destructive: false,
+        idempotent: true,
+    },
+    ToolDef {
+        name: "notification_center_mark_all_read",
+        description: "Mark all currently visible alerts as read. Requires a commandKey UUID.",
+        method: Post,
+        path: "/notifications/read-all",
+        path_params: &[],
+        query_params: &[],
+        read_only: false,
+        destructive: false,
+        idempotent: true,
+    },
+
     // -------------------------------------------------------------------------
     // Domain 2: Students, Guardians, Family Links, Duplicates, Imports & QR (FR-007)
     // -------------------------------------------------------------------------

@@ -112,6 +112,7 @@ data class HomeSummary(
     val uncoveredNone: Boolean,
     /** 027 FR-028: the cards that need the viewer, first on the director's and administrator's Home; empty when none. */
     val attention: List<AttentionCard> = emptyList(),
+    val notificationUnreadBadge: Int? = null,
 )
 
 data class SearchHit(val id: String, val nameAr: String?, val nameLatin: String?, val detailKind: String, val detail: String?, val target: Target)
@@ -238,6 +239,7 @@ internal fun parseHomeSummary(o: JSONObject): HomeSummary {
             )
         },
         uncoveredNone = o.optBoolean("uncoveredNone"),
+        notificationUnreadBadge = o.optInt("notificationUnreadBadge", -1).takeIf { it >= 0 },
         attention = o.obj("attention")?.list("cards")?.mapJson { c ->
             val action = c.getJSONObject("action")
             AttentionCard(

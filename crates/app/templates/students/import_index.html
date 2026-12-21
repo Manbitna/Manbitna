@@ -1,4 +1,7 @@
 {% extends "layouts/app.html" %}
+{# Offer setup when the member leaves this focused workflow (041 FR-013). #}
+{% block web_push_head %}{% endblock %}
+{% block web_push_offer %}{% endblock %}
 {# The import start page (feature 002 T082; web-routes.md "Import"; FR-013, FR-015; US3). The history
    of the batches and the file picker (#41). The island `static/js/import.js` reads the chosen file on
    the device (CSV in UTF-8 or Windows-1256, XLSX first sheet), suggests which column is which field

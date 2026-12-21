@@ -2,8 +2,57 @@
 {% import "components/navigation.html" as nav %}
 {% block page %}
 {{ nav::page_header(tr.t("inbox-alert-preferences"), no_actions, back, tr.t("action-back")) }}
-{{ nav::tabs(tr.t("inbox-title"), tabs) }}
-<section class="stack form-body">
+<section class="stack" aria-labelledby="push-device-title">
+  <h2 id="push-device-title" class="t-heading">{{ tr.t("web-push-device") }}</h2>
+  {% if demo %}
+    {% if registrations.is_empty() %}
+    <form method="post" action="{{ back }}/preferences/push" class="form-body">
+      <input type="hidden" name="command" value="{{ command }}">
+      <input type="hidden" name="kind" value="demo">
+      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-push-enable") }}</button>
+    </form>
+    {% endif %}
+  {% else if let Some(key) = public_key %}
+    <form method="post" action="{{ back }}/preferences/push" class="form-body" data-inbox-push="{{ key }}"{% if !registrations.is_empty() %} data-push-enrolled{% endif %}>
+      <input type="hidden" name="command" value="{{ command }}">
+      <input type="hidden" name="membership" value="{{ shell.push_membership }}">
+      <button class="btn" data-variant="secondary" type="submit" disabled>{{ tr.t("inbox-push-enable") }}</button>
+      <p data-push-install-help hidden>{{ tr.t("web-push-install") }}</p>
+      <p data-push-blocked-help hidden>{{ tr.t("web-push-blocked") }}</p>
+      <p role="status" hidden>{{ tr.t("inbox-push-unavailable") }}</p>
+    </form>
+  {% else %}
+    <p>{{ tr.t("inbox-push-unavailable") }}</p>
+  {% endif %}
+  {% for registration in registrations %}
+    <form method="post" action="{{ back }}/preferences/push/{{ registration }}" class="form-body" data-push-stop>
+      <input type="hidden" name="command" value="{{ command }}">
+      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-push-disable") }}</button>
+    </form>
+  {% endfor %}
+</section>
+{% if !categories.is_empty() %}
+<section class="stack" aria-labelledby="push-categories-title">
+  <h2 id="push-categories-title" class="t-heading">{{ tr.t("web-push-categories") }}</h2>
+  {% for category in categories %}
+    <div class="cluster">
+      <span>{{ category.label }}</span>
+      {% if category.mandatory %}
+        <span>{{ tr.t("notification-category-required") }}</span>
+      {% else %}
+        <form method="post" action="{{ back }}/preferences/category">
+          <input type="hidden" name="category" value="{{ category.code }}">
+          <button class="btn" data-variant="secondary" type="submit" name="enabled" value="{% if category.enabled %}false{% else %}true{% endif %}" aria-label="{% if category.enabled %}{{ tr.t("web-push-category-disable") }}{% else %}{{ tr.t("web-push-category-enable") }}{% endif %} · {{ category.label }}">
+          {% if category.enabled %}{{ tr.t("web-push-category-disable") }}{% else %}{{ tr.t("web-push-category-enable") }}{% endif %}
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
+<section class="stack" aria-labelledby="push-email-title">
+  <h2 id="push-email-title" class="t-heading">{{ tr.t("web-push-email") }}</h2>
   <form method="post" action="{{ back }}/preferences/email" class="cluster form-body">
     <input type="hidden" name="command" value="{{ command }}">
     {% if email_enabled %}
@@ -12,28 +61,5 @@
     <button class="btn" data-variant="secondary" type="submit" name="enabled" value="true">{{ tr.t("inbox-email-enable") }}</button>
     {% endif %}
   </form>
-  {% if registrations.is_empty() %}
-    {% if demo %}
-    <form method="post" action="{{ back }}/preferences/push" class="form-body">
-      <input type="hidden" name="command" value="{{ command }}">
-      <input type="hidden" name="kind" value="demo">
-      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-push-enable") }}</button>
-    </form>
-    {% else if let Some(key) = public_key %}
-    <form method="post" action="{{ back }}/preferences/push" class="form-body" data-inbox-push="{{ key }}">
-      <input type="hidden" name="command" value="{{ command }}">
-      <button class="btn" data-variant="secondary" type="submit" disabled>{{ tr.t("inbox-push-enable") }}</button>
-      <p role="status" hidden>{{ tr.t("inbox-push-unavailable") }}</p>
-    </form>
-    <script defer src="/js/inbox-push.js"></script>
-    {% endif %}
-  {% else %}
-    {% for registration in registrations %}
-    <form method="post" action="{{ back }}/preferences/push/{{ registration }}" class="form-body">
-      <input type="hidden" name="command" value="{{ command }}">
-      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-push-disable") }}</button>
-    </form>
-    {% endfor %}
-  {% endif %}
 </section>
 {% endblock %}

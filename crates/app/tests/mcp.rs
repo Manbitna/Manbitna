@@ -522,6 +522,44 @@ impl Site {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn notification_center_tools_hide_suggestion_text_and_audit_first_read_only() {
+    let Some(s) = site().await else { return };
+    let pat = s.director_pat().await;
+    let source = access_tests::new_id();
+    let teacher = ids::MEMBERSHIP_SIDR_AMINA_TEACHER;
+    let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let text = "Fictional private suggestion to omit";
+    s.db.owner.execute(
+        "INSERT INTO suggestions (id, school_id, author_person_id, author_role, body)
+         SELECT $1, school_id, person_id, role, $3 FROM memberships WHERE id = $2",
+        &[&source, &teacher, &text],
+    ).await.unwrap();
+    let mut conn = s.db.app().await;
+    let req = s.db.act_as(&mut conn, teacher).await;
+    db::notification_center::project(&req.tx, &[director], db::notification_center::Kind::Suggestion, source, &[source])
+        .await.unwrap();
+    req.commit().await.unwrap();
+
+    let listed = s.tool(&pat, "notification_center_list", json!({"filter":"unread"})).await;
+    assert_eq!(listed["isError"], false, "{listed}");
+    assert!(!listed.to_string().contains(text));
+    let page = &listed["structuredContent"];
+    assert_eq!(page["unreadBadge"], 0);
+    assert_eq!(page["items"][0]["kind"], "suggestion_submitted");
+    let alert = page["items"][0]["id"].as_str().unwrap();
+    let command = access_tests::new_id();
+    for _ in 0..2 {
+        let marked = s.tool(&pat, "notification_center_mark_read", json!({"alertId":alert, "commandKey":command})).await;
+        assert_eq!(marked["isError"], false, "{marked}");
+    }
+    let audit: i64 = s.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'notification_center.read'", &[])
+        .await.unwrap().get(0);
+    assert_eq!(audit, 1);
+    let all = s.tool(&pat, "notification_center_mark_all_read", json!({"commandKey":access_tests::new_id()})).await;
+    assert_eq!(all["isError"], false, "{all}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn extra_session_tools_run_the_api_with_the_mcp_channel_and_refuse_a_non_director() {
     use access_tests::seed::scheduling::groups::ids as gid;
     use access_tests::seed::scheduling::staff::ids as staff;

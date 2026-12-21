@@ -166,6 +166,9 @@ home_page!(TeacherHome, "homes/teacher.html");
 #[derive(Template)]
 #[template(path = "homes/director.html")]
 struct OfficeHomePage {
+    notification_badge: i64,
+    notification_badge_label: String,
+    notification_href: Option<String>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -194,6 +197,11 @@ async fn office_home(auth: &Auth, config: &Config, attention: &crate::homes::Att
     let tr = translator_for_actor(&actor);
     // 027 FR-028 to FR-033: the shared needs-attention cards, asked now for this viewer.
     let cards = attention.collect(&request, tr).await.map_err(|e| auth.internal(e))?;
+    let badge = if actor.role.is_office() {
+        db::notification_center::badge(&request).await.map_err(|e| auth.internal(e))?
+    } else {
+        0
+    };
     request.commit().await.map_err(|e| auth.internal(e))?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let access = crate::homes::OfficeAccess::of(&actor);
@@ -206,8 +214,11 @@ async fn office_home(auth: &Auth, config: &Config, attention: &crate::homes::Att
         v.actions.insert(0, crate::homes::BandAction { label: scan.label, icon: "camera", href: scan.href, variant: "sand" });
     }
     let page = OfficeHomePage {
+        notification_badge: badge,
+        notification_badge_label: fmt.digits(&badge.to_string()),
+        notification_href: actor.role.is_office().then(|| crate::notification_center::base(&actor)),
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
-        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).with_notification_badge(badge).at(&auth.path),
         tuition,
         tr,
         v,

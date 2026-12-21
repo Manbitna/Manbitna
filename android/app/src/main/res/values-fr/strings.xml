@@ -4131,4 +4131,26 @@
     <string name="students_invite_held">Élève inscrit. Certaines invitations sont en attente à cause du quota quotidien.</string>
     <string name="students_invite_unconfirmed">Élève inscrit. L’envoi d’une invitation n’a pas pu être confirmé. Vérifiez les invitations avant de renvoyer.</string>
     <string name="students_invite_replayed">Élève déjà inscrit. Vérifiez les invitations avant de renvoyer.</string>
+    <string name="web_push_offer">Activer les notifications de l’école sur cet appareil ?</string>
+    <string name="web_push_later">Plus tard</string>
+    <string name="web_push_install">Depuis le menu de partage, ajoutez l’école à l’écran d’accueil, puis ouvrez l’application pour activer les notifications.</string>
+    <string name="web_push_blocked">Les notifications sont bloquées. Vous pouvez les autoriser dans les réglages du navigateur ou de l’appareil.</string>
+    <string name="web_push_device">Notifications sur cet appareil</string>
+    <string name="web_push_categories">Catégories de notifications</string>
+    <string name="web_push_email">E-mail de secours</string>
+    <string name="web_push_category_enable">Activer</string>
+    <string name="web_push_category_disable">Désactiver</string>
+    <string name="notification_center_title">Notifications</string>
+    <string name="notification_center_all">Toutes</string>
+    <string name="notification_center_unread">Non lues</string>
+    <string name="notification_center_follow_up">À suivre</string>
+    <string name="notification_center_read_all">Tout marquer comme lu</string>
+    <string name="notification_center_empty">Aucune notification dans cette vue.</string>
+    <string name="notification_center_urgent">Urgent</string>
+    <string name="notification_center_more">Autres notifications</string>
+    <string name="notification_center_presence">Demande de présence urgente à suivre</string>
+    <string name="notification_center_cover">Remplacement mis à jour</string>
+    <string name="notification_center_behaviour">Note de comportement reçue</string>
+    <string name="notification_center_suggestion">Suggestion à examiner</string>
+    <string name="notification_center_extra_session">Séance exceptionnelle mise à jour</string>
 </resources>

@@ -157,6 +157,10 @@ pub async fn send(req: &Request<'_>, notes: &NewNotes, keys: Keys, item_body: &s
     let first = fresh[0].id;
     if notes.audience.includes_direction() {
         let directors = super::alerts::directors(req).await?;
+        let audience: Vec<_> = directors.iter().copied().filter(|id| *id != req.actor.membership_id).collect();
+        crate::notification_center::project(
+            &req.tx, &audience, crate::notification_center::Kind::BehaviourNote, first, &ids,
+        ).await?;
         if !directors.is_empty() {
             sent.staff_alerts =
                 super::alerts::enqueue(req, &directors, domain::notifications::Event::NoteToDirection, first).await?;

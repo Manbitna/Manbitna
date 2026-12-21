@@ -176,7 +176,7 @@ pub async fn send(req: &Request<'_>, id: Uuid, body: &str) -> std::result::Resul
         return Err(Refusal::NotAllowed);
     }
     let a = &req.actor;
-    req.tx
+    let inserted = req.tx
         .execute_typed(
             "INSERT INTO suggestions (id, school_id, author_person_id, author_role, body) \
              VALUES ($1, $2, $3, $4::role, $5) ON CONFLICT (id) DO NOTHING",
@@ -189,6 +189,16 @@ pub async fn send(req: &Request<'_>, id: Uuid, body: &str) -> std::result::Resul
             ],
         )
         .await?;
+    if inserted == 1 {
+        let directors = req.tx.query_typed(
+            "SELECT id FROM memberships WHERE school_id = app.current_school_id() AND role = 'director'",
+            &[],
+        ).await?;
+        let members: Vec<Uuid> = directors.iter().map(|row| row.get(0)).collect();
+        crate::notification_center::project(
+            &req.tx, &members, crate::notification_center::Kind::Suggestion, id, &[id],
+        ).await?;
+    }
     get(req, id).await?.ok_or(Refusal::Stale)
 }
 

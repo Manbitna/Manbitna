@@ -1,0 +1,160 @@
+openapi: 3.0.3
+info:
+  title: Manbitna Notification Center
+  version: 1.0.0
+  description: Feature 041 mobile center. Existing 005 and 037 contracts govern registration and preferences.
+servers:
+  - url: https://manbitna.com/api/v1
+  - url: http://localhost:8787/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /m/{membershipId}/notifications:
+    get:
+      operationId: listNotificationCenter
+      parameters:
+        - $ref: '#/components/parameters/Membership'
+        - name: filter
+          in: query
+          schema:
+            type: string
+            enum: [all, unread, needs_follow_up]
+            default: all
+        - name: cursor
+          in: query
+          schema: {type: string, maxLength: 512}
+      responses:
+        '200':
+          description: Up to 25 visible alerts, newest first. Responses are private and non-cacheable.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Page'}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/notifications/{alertId}/open:
+    post:
+      operationId: openNotificationCenterAlert
+      parameters:
+        - $ref: '#/components/parameters/Membership'
+        - $ref: '#/components/parameters/Alert'
+        - $ref: '#/components/parameters/Command'
+      responses:
+        '200':
+          description: Source access was resolved and the alert is now read. Source pages re-authorize on open.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OpenResult'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/notifications/{alertId}/read:
+    post:
+      operationId: markNotificationCenterAlertRead
+      parameters:
+        - $ref: '#/components/parameters/Membership'
+        - $ref: '#/components/parameters/Alert'
+        - $ref: '#/components/parameters/Command'
+      responses:
+        '200': {$ref: '#/components/responses/ReadState'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/notifications/read-all:
+    post:
+      operationId: markAllNotificationCenterAlertsRead
+      parameters:
+        - $ref: '#/components/parameters/Membership'
+        - $ref: '#/components/parameters/Command'
+      responses:
+        '200': {$ref: '#/components/responses/ReadState'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    Membership:
+      name: membershipId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Alert:
+      name: alertId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Command:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A UUID scoped to this membership and operation. A replay of mark all does not include subsequent alerts.
+      schema: {type: string, format: uuid}
+  responses:
+    ReadState:
+      description: The read action was committed. Current badge count excludes suggestion alerts.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Badge'}
+    Problem:
+      description: Localized existing Manbitna problem. Missing and unauthorized source alerts have the same safe 404.
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [type, status, code, title]
+            properties:
+              type: {type: string, format: uri-reference}
+              status: {type: integer, minimum: 400, maximum: 599}
+              code: {type: string}
+              title: {type: string}
+  schemas:
+    Badge:
+      type: object
+      required: [unreadBadge]
+      properties:
+        unreadBadge: {type: integer, minimum: 0}
+    Page:
+      type: object
+      required: [items, unreadBadge]
+      properties:
+        items:
+          type: array
+          maxItems: 25
+          items: {$ref: '#/components/schemas/Alert'}
+        unreadBadge: {type: integer, minimum: 0}
+        nextCursor: {type: string, maxLength: 512}
+    Alert:
+      type: object
+      required: [id, kind, title, occurredAt, unread, needsFollowUp, urgent]
+      properties:
+        id: {type: string, format: uuid}
+        kind:
+          type: string
+          enum: [presence_escalation, cover_work, behaviour_note, suggestion_submitted, extra_session]
+        title: {type: string}
+        detail:
+          type: string
+          description: Optional authorized summary. Omit for suggestions.
+        occurredAt: {type: string, format: date-time}
+        unread: {type: boolean}
+        needsFollowUp: {type: boolean}
+        urgent: {type: boolean}
+    OpenResult:
+      type: object
+      required: [target, unreadBadge]
+      properties:
+        target: {$ref: '#/components/schemas/Target'}
+        unreadBadge: {type: integer, minimum: 0}
+    Target:
+      type: object
+      required: [screen]
+      description: Internal feature route. A record ID is required for presence, cover assignment, behaviour and extra session. List destinations omit record IDs.
+      properties:
+        screen:
+          type: string
+          enum: [presence_request, cover_desk, cover_assignment, behaviour_note, suggestion_review, extra_session]
+        recordId: {type: string, format: uuid}

@@ -27,12 +27,12 @@ pub struct NewEvent<'a> {
 }
 
 /// Writes one history row in the caller's transaction.
-pub async fn insert(tx: &impl GenericClient, e: &NewEvent<'_>) -> Result<()> {
+pub async fn insert(tx: &impl GenericClient, e: &NewEvent<'_>) -> Result<Uuid> {
     let channel = e.channel.as_str();
-    tx.execute_typed(
+    let rows = tx.query_typed(
         "INSERT INTO extra_session_events (id, school_id, session_id, kind, actor, channel, reason, before, after, change_id) \
          VALUES (app.uuid_v7(), (SELECT app.current_school_id()), $1, $2::text::extra_session_event_kind, $3, \
-                 $4::text::extra_session_channel, $5, $6, $7, $8)",
+                 $4::text::extra_session_channel, $5, $6, $7, $8) RETURNING id",
         &[
             (&e.session_id, Type::UUID),
             (&e.kind, Type::TEXT),
@@ -45,7 +45,7 @@ pub async fn insert(tx: &impl GenericClient, e: &NewEvent<'_>) -> Result<()> {
         ],
     )
     .await?;
-    Ok(())
+    Ok(rows[0].try_get(0)?)
 }
 
 /// A history row as the pages show it.

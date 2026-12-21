@@ -90,7 +90,8 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Data {
     let batch = ids.id();
     let specs: [(Uuid, Uuid, &str, &[&str], Option<&str>, &str, State, Option<Uuid>, i64); 8] = [
         (other(0), class_author, "incident", &["incident.minor_fight"], Some("دفع زميله أثناء الاستراحة ثم اعتذر."), "direction", State::ToDirection, None, 0),
-        (other(1), class_author, "concern", &["concern.no_homework", "concern.no_supplies"], None, "direction", State::FollowUpDue, None, 6),
+        // 041 keeps this due follow-up visible beyond the center's 30-day window.
+        (other(1), class_author, "concern", &["concern.no_homework", "concern.no_supplies"], None, "direction", State::FollowUpDue, None, 35),
         (child, family_author, "concern", &["concern.talking"], Some("كثرة الكلام في آخر الحصة."), "direction", State::Forwarded, None, 4),
         (child, family_author, "praise", &["praise.helped_classmate", "praise.participated"], Some("شرح التمرين لزميله بصبر."), "guardians", State::Acknowledged, None, 3),
         (child, family_author, "concern", &["concern.distracted"], Some("يحتاج إلى التركيز في القراءة."), "both", State::Corrected, None, 2),

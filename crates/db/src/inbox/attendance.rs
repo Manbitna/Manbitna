@@ -99,7 +99,7 @@ WITH cur AS ( \
     SELECT s.id AS school_id, (now() AT TIME ZONE s.timezone)::date AS school_day \
       FROM schools s WHERE s.id = (SELECT app.current_school_id())), \
 proj AS ( \
-    SELECT o.id AS event_id, o.kind::text AS kind, o.payload, t.notice_id, t.body, cur.school_day \
+    SELECT o.id AS event_id, o.kind::text AS kind, o.payload, t.notice_id, t.body, cur.school_day, o.created_at, o.center_eligible \
       FROM unnest($2::uuid[], $3::uuid[], $4::text[]) AS t (event_id, notice_id, body) \
       JOIN cur ON true \
       JOIN attendance_outbox o ON o.school_id = cur.school_id AND o.id = t.event_id AND o.processed_at IS NULL), \
@@ -116,6 +116,11 @@ staff_targets AS ( \
     SELECT p.event_id, ca.substitute_staff_id FROM proj p \
       JOIN cover_decisions d ON d.school_id = (SELECT school_id FROM cur) AND d.id = (p.payload->>'decision_id')::uuid \
       JOIN cover_assignments ca ON ca.school_id = d.school_id AND ca.decision_id IN (d.id, d.supersedes_id) \
+     WHERE p.kind = 'cover.decided' \
+    UNION \
+    SELECT p.event_id, a.staff_id FROM proj p \
+      JOIN cover_decisions d ON d.school_id = (SELECT school_id FROM cur) AND d.id = (p.payload->>'decision_id')::uuid \
+      JOIN teacher_absences a ON a.school_id = d.school_id AND a.id = d.absence_id \
      WHERE p.kind = 'cover.decided' \
     UNION \
     SELECT p.event_id, tr.staff_id FROM proj p \
@@ -188,6 +193,15 @@ paths AS ( \
       FROM recipients r \
       JOIN notices n ON n.id = r.notice_id \
       JOIN audience a ON a.event_id = n.attendance_event_id AND a.person_id = r.person_id AND a.role = r.addressed_role), \
+center_entries AS ( \
+    INSERT INTO notification_center_entries \
+      (school_id, recipient_membership_id, event_kind, occurrence_id, target_id, occurred_at) \
+    SELECT (SELECT school_id FROM cur), a.staff_membership_id, 'cover_work', p.event_id, \
+           CASE WHEN p.kind = 'absence.reported' THEN (p.payload->>'absence_id')::uuid \
+                ELSE (p.payload->>'decision_id')::uuid END, p.created_at \
+      FROM proj p JOIN audience a ON a.event_id = p.event_id \
+     WHERE p.center_eligible AND p.kind IN ('absence.reported', 'cover.decided') AND a.role IN ('director', 'administrator') \
+    ON CONFLICT DO NOTHING), \
 intents AS ( \
     INSERT INTO inbox_alert_intents (id, school_id, notice_id, revision, kind) \
     SELECT app.uuid_v7(), (SELECT school_id FROM cur), notice_id, 1, 'attendance' FROM revisions \

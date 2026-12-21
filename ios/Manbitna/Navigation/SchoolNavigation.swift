@@ -35,6 +35,7 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case PresenceRequest, PresenceGroup, PresenceCompose
     // 040 behaviour notes: the director's feed and a teacher's own notes; with an id, that note's detail.
     case BehaviourNotes, MyBehaviourNotes
+    case NotificationCenter
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -116,6 +117,7 @@ struct SchoolAccess: Sendable, Equatable {
         case .FamilyProfiles, .ChildProfile, .ChildItem: role == "guardian"
         // 040 behaviour notes FR-019, FR-026: the feed is the Director role's (never an administrator's); a teacher
         // opens it only with a note id (her own note, from a card or an alert), and the entry stays hidden from her.
+        case .NotificationCenter: office
         case .BehaviourNotes: role == "director" || role == "teacher"
         case .MyBehaviourNotes: role == "teacher"
         case .OwnStudentProfile: role == "student"

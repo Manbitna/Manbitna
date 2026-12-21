@@ -248,18 +248,28 @@ async fn escalation_reaches_the_owner_then_the_backup() {
     let mut job_conn = db.app().await;
     assert_eq!(as_job(&db, &mut job_conn, now, id, 1).await, None);
     let intent = as_job(&db, &mut job_conn, due, id, 1).await.expect("level 1");
+    let owner_alert = intent;
     let (event, category, targets) = staff_alerted(&db, intent).await;
     assert_eq!((event.as_str(), category.as_str()), ("urgent_request_escalated", "urgent_presence_requests"));
     assert_eq!(targets, vec![access_tests::seed::students::ids::MEMBERSHIP_SIDR_DESK]);
     assert_eq!(as_job(&db, &mut job_conn, due, id, 1).await, None, "a replay adds nothing");
     // The staff recipient never sees it in الرسائل (005 FR-033).
     let req = db.act_as(&mut conn, access_tests::seed::students::ids::MEMBERSHIP_SIDR_DESK).await;
+    assert_eq!(db::staff_alerts::linked_staff_web_alert(&req, owner_alert).await.unwrap(),
+        Some(("presence_request".into(), id)));
     assert!(inbox::list_notices(&req, NoticeView::Received, None, None, 50).await.unwrap().items.iter().all(|n| n.reference.id != id));
     drop(req);
     // The backup after another delay.
     let next: chrono::DateTime<Utc> = db.owner.query_one("SELECT next_escalation_at FROM presence_requests WHERE id = $1", &[&id]).await.unwrap().get(0);
     let intent = as_job(&db, &mut job_conn, next, id, 2).await.expect("level 2");
     assert_eq!(staff_alerted(&db, intent).await.2, vec![ids::MEMBERSHIP_SIDR_DIRECTOR]);
+    let req = db.act_as(&mut conn, access_tests::seed::students::ids::MEMBERSHIP_SIDR_DESK).await;
+    assert_eq!(db::staff_alerts::linked_staff_web_alert(&req, owner_alert).await.unwrap(), None);
+    drop(req);
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    assert_eq!(db::staff_alerts::linked_staff_web_alert(&req, intent).await.unwrap(),
+        Some(("presence_request".into(), id)));
+    drop(req);
     let levels: Vec<i16> = db.owner.query("SELECT level FROM presence_request_events WHERE request_id = $1 AND kind = 'escalated' ORDER BY level", &[&id])
         .await.unwrap().iter().map(|r| r.get(0)).collect();
     assert_eq!(levels, [1, 2]);

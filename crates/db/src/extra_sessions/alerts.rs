@@ -24,7 +24,7 @@ pub const ROUTE: &str = "extra_session";
 
 /// Enqueues the staff alerts of a change to `session_id` by the request's actor. `teachers` are the staff
 /// ids the session is or was taught by (an office change of teacher tells both).
-pub async fn alert(req: &Request<'_>, session_id: Uuid, teachers: &[Option<Uuid>]) -> crate::Result<Vec<Uuid>> {
+pub async fn alert(req: &Request<'_>, session_id: Uuid, occurrence: Uuid, teachers: &[Option<Uuid>]) -> crate::Result<Vec<Uuid>> {
     let (event, rows) = if is_office(req) {
         let staff: Vec<Uuid> = teachers.iter().flatten().copied().collect();
         let rows = req
@@ -57,6 +57,12 @@ pub async fn alert(req: &Request<'_>, session_id: Uuid, teachers: &[Option<Uuid>
     let recipients: Vec<Uuid> = rows.iter().map(|r| r.get(0)).collect();
     if recipients.is_empty() {
         return Ok(Vec::new());
+    }
+    if event == Event::ExtraSessionByTeacher {
+        let audience: Vec<_> = recipients.iter().copied().filter(|id| *id != req.actor.membership_id).collect();
+        crate::notification_center::project(
+            &req.tx, &audience, crate::notification_center::Kind::ExtraSession, occurrence, &[session_id],
+        ).await?;
     }
     let ids = enqueue_staff_alert(req, &recipients, event, StaffAlertTarget { route: ROUTE, id: session_id })
         .await

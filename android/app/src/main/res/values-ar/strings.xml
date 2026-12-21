@@ -4235,4 +4235,26 @@
     <string name="students_invite_held">تم تسجيل التلميذ. تأجّل إرسال بعض الدعوات بسبب الحد اليومي للبريد.</string>
     <string name="students_invite_unconfirmed">تم تسجيل التلميذ، وتعذّر تأكيد إرسال إحدى الدعوات. راجع الدعوات قبل إعادة الإرسال.</string>
     <string name="students_invite_replayed">التلميذ مسجّل بالفعل. راجع الدعوات قبل إعادة الإرسال.</string>
+    <string name="web_push_offer">هل تريد تفعيل إشعارات المدرسة على هذا الجهاز؟</string>
+    <string name="web_push_later">لاحقًا</string>
+    <string name="web_push_install">أضف المدرسة إلى الشاشة الرئيسية من قائمة المشاركة، ثم افتح التطبيق لتفعيل الإشعارات.</string>
+    <string name="web_push_blocked">الإشعارات محظورة. يمكنك السماح بها من إعدادات المتصفح أو الجهاز.</string>
+    <string name="web_push_device">الإشعارات على هذا الجهاز</string>
+    <string name="web_push_categories">فئات الإشعارات</string>
+    <string name="web_push_email">البريد الإلكتروني الاحتياطي</string>
+    <string name="web_push_category_enable">تفعيل</string>
+    <string name="web_push_category_disable">إيقاف</string>
+    <string name="notification_center_title">الإشعارات</string>
+    <string name="notification_center_all">الكل</string>
+    <string name="notification_center_unread">غير مقروءة</string>
+    <string name="notification_center_follow_up">تحتاج متابعة</string>
+    <string name="notification_center_read_all">تعليم الكل كمقروء</string>
+    <string name="notification_center_empty">لا توجد إشعارات في هذا العرض.</string>
+    <string name="notification_center_urgent">عاجل</string>
+    <string name="notification_center_more">المزيد من الإشعارات</string>
+    <string name="notification_center_presence">طلب حضور عاجل يحتاج متابعة</string>
+    <string name="notification_center_cover">تحديث التغطية</string>
+    <string name="notification_center_behaviour">ملاحظة سلوك واردة</string>
+    <string name="notification_center_suggestion">اقتراح بانتظار المراجعة</string>
+    <string name="notification_center_extra_session">تحديث حصة إضافية</string>
 </resources>

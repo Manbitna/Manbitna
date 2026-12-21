@@ -19,6 +19,7 @@ import Directories018
 import Workspace001
 import Behaviour040 // 040 behaviour notes
 import Notifications037
+import NotificationCenter041
 
 /// A request that got no usable answer from the school (015 FR-030, FR-039), as on Android
 /// (`api/Transport.kt`): offline, timed out, or not the API's JSON (a Wi-Fi sign-in page, a cut body).
@@ -267,6 +268,7 @@ struct API: Sendable {
     let attendance: Attendance004.Client
     let inbox: Inbox005.Client
     let notifications: Notifications037.Client
+    let notificationCenter: NotificationCenter041.Client
     let demo: Demo010.Client
     let tuition: Tuition006.Client
     let home: Home012.Client
@@ -305,6 +307,7 @@ struct API: Sendable {
         scheduling = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         attendance = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         inbox = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        notificationCenter = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         notifications = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         demo = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         tuition = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)

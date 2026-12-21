@@ -112,6 +112,7 @@ const DEFS: &[Def] = &[
     Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
     // Without a selected group the entry asks which group before it opens its week (screens.md).
     Def { id: "group-week", label: "nav-group-week", icon: "calendar-days", path: "office/groups?pick=week", also: &[], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
+    Def { id: "notification-center", label: "notification-center-title", icon: "bell", path: "notifications", also: &[], action: Action::ViewSchedule, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "conversations", label: "conversations-nav", icon: "message-circle", path: "conversations", also: &[], action: Action::ViewConversations, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "suggestions", label: "suggestions-title", icon: "inbox", path: "suggestions", also: &[], action: Action::ViewSuggestionBox, hide_from: NOT_OFFICE, section: Some(Comms) },
@@ -354,12 +355,12 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
+            ["home", "today", "sessions", "timetable", "groups", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
         );
         // Both office roles get Employees and the inventory. Settings and People still need their own grant.
         // 040 FR-019: the behaviour feed is the Director role's alone.
@@ -482,7 +483,7 @@ mod tests {
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 18 - (BAR_MAX - 1));
+        assert_eq!(v.more.as_ref().unwrap().items.len(), 19 - (BAR_MAX - 1));
         // Few entries: no folding.
         let guardian = items(&member(Role::Guardian, &[]), "sidr");
         let v = view(&guardian, tr).unwrap();

@@ -57,7 +57,7 @@ pub mod presence;
 pub mod behaviour;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 20;
+pub const VERSION: i32 = 21;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -567,6 +567,31 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     presence::write(tx, r).await?;
     // 040 behaviour notes
     behaviour::write(tx, r).await?;
+    tx.execute(
+        "INSERT INTO notification_center_entries
+          (school_id, recipient_membership_id, event_kind, occurrence_id, target_id, occurred_at)
+         SELECT school_id, $2::uuid, 'suggestion_submitted', id, id, sent_at
+         FROM suggestions WHERE school_id = $1
+         UNION ALL
+         SELECT school_id, $2, 'behaviour_note', id, id, sent_at
+         FROM behaviour_notes WHERE school_id = $1 AND audience <> 'guardians'
+         UNION ALL
+         SELECT school_id, $2, 'cover_work', id, id, reported_at
+         FROM teacher_absences WHERE school_id = $1 AND status <> 'withdrawn'
+         UNION ALL
+         SELECT school_id, $2, 'presence_escalation', id, request_id, at
+         FROM presence_request_events WHERE school_id = $1 AND kind = 'escalated'
+         UNION ALL
+         SELECT school_id, $2, 'extra_session', id, session_id, at
+         FROM extra_session_events WHERE school_id = $1 AND kind IN ('added', 'edited', 'cancelled')",
+        &[&SCHOOL, &r.director],
+    ).await?;
+    tx.execute(
+        "INSERT INTO notification_center_reads (school_id, recipient_membership_id, alert_id)
+         SELECT school_id, recipient_membership_id, id FROM notification_center_entries
+          WHERE school_id = $1 ORDER BY occurred_at, id LIMIT 1",
+        &[&SCHOOL],
+    ).await?;
     write_audit(tx, r).await?;
     Ok(())
 }

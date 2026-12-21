@@ -1,0 +1,15 @@
+<form class="banner form-body" hidden data-push-offer="{{ shell.push_membership }}" method="post" action="{{ shell.push_action }}" aria-labelledby="web-push-offer-title">
+  <input type="hidden" name="membership" value="{{ shell.push_membership }}">
+  <input type="hidden" name="command" data-push-command>
+  <div class="stack">
+    <strong id="web-push-offer-title">{{ shell.push_offer.title }}</strong>
+    <p data-push-recovery hidden>{{ shell.push_offer.blocked }}</p>
+    <p role="status" data-push-failure hidden>{{ shell.push_offer.unavailable }}</p>
+    <div class="cluster">
+      <button class="btn" type="submit" data-push-enable hidden>{{ shell.push_offer.enable }}</button>
+      <a class="btn" data-variant="secondary" data-push-help hidden href="{{ shell.push_preferences_href }}">{{ shell.push_offer.install }}</a>
+      <a class="btn" data-variant="secondary" data-push-settings hidden href="{{ shell.push_preferences_href }}">{{ shell.push_offer.settings }}</a>
+      <button class="btn" data-variant="secondary" type="button" data-push-later>{{ shell.push_offer.later }}</button>
+    </div>
+  </div>
+</form>

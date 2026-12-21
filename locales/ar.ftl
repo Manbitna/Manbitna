@@ -4745,3 +4745,29 @@ students-invite-submitted = تم تسجيل التلميذ وقُبلت دعوا
 students-invite-held = تم تسجيل التلميذ. تأجّل إرسال بعض الدعوات بسبب الحد اليومي للبريد.
 students-invite-unconfirmed = تم تسجيل التلميذ، وتعذّر تأكيد إرسال إحدى الدعوات. راجع الدعوات قبل إعادة الإرسال.
 students-invite-replayed = التلميذ مسجّل بالفعل. راجع الدعوات قبل إعادة الإرسال.
+
+# 041 · Browser notifications onboarding
+web-push-offer = هل تريد تفعيل إشعارات المدرسة على هذا الجهاز؟
+web-push-later = لاحقًا
+web-push-install = أضف المدرسة إلى الشاشة الرئيسية من قائمة المشاركة، ثم افتح التطبيق لتفعيل الإشعارات.
+web-push-blocked = الإشعارات محظورة. يمكنك السماح بها من إعدادات المتصفح أو الجهاز.
+web-push-device = الإشعارات على هذا الجهاز
+web-push-categories = فئات الإشعارات
+web-push-email = البريد الإلكتروني الاحتياطي
+web-push-category-enable = تفعيل
+web-push-category-disable = إيقاف
+
+# 041 · Notification center
+notification-center-title = الإشعارات
+notification-center-all = الكل
+notification-center-unread = غير مقروءة
+notification-center-follow-up = تحتاج متابعة
+notification-center-read-all = تعليم الكل كمقروء
+notification-center-empty = لا توجد إشعارات في هذا العرض.
+notification-center-urgent = عاجل
+notification-center-more = المزيد من الإشعارات
+notification-center-presence = طلب حضور عاجل يحتاج متابعة
+notification-center-cover = تحديث التغطية
+notification-center-behaviour = ملاحظة سلوك واردة
+notification-center-suggestion = اقتراح بانتظار المراجعة
+notification-center-extra-session = تحديث حصة إضافية

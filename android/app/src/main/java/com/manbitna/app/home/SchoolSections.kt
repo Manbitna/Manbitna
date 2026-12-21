@@ -22,6 +22,7 @@ private val SECTIONS: List<DrawerSection> = listOf(
             e(SchoolPage.OwnStaff, R.string.android_own_staff_record, R.drawable.ic_user),
             e(SchoolPage.Inventory, R.string.inventory_title, R.drawable.ic_layout_grid),
             e(SchoolPage.Suggestions, R.string.suggestions_title, R.drawable.ic_inbox),
+            e(SchoolPage.NotificationCenter, R.string.notification_center_title, R.drawable.ic_bell),
             // 040 behaviour notes
             e(SchoolPage.BehaviourNotes, R.string.behaviour_feed_title, R.drawable.ic_pencil),
             e(SchoolPage.MyBehaviourNotes, R.string.behaviour_mine_title, R.drawable.ic_pencil),

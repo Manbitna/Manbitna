@@ -99,6 +99,14 @@ class InboxApi internal constructor(
         suspend fun resolve(id: String, key: String): ThreadRef =
             request(HttpMethod.Post, "$path/threads/$id/resolve", key = key)
 
+        private val centerPath get() = "${path.removeSuffix("/inbox")}/notifications"
+        suspend fun center(filter: String, cursor: String? = null): com.manbitna.api.notifications.generated.models.Page =
+            read(centerPath, "filter" to filter, "cursor" to cursor)
+        suspend fun openCenterAlert(id: String, key: String): com.manbitna.api.notifications.generated.models.OpenResult =
+            request(HttpMethod.Post, "$centerPath/$id/open", key = key)
+        suspend fun readAllCenterAlerts(key: String): com.manbitna.api.notifications.generated.models.Badge =
+            request(HttpMethod.Post, "$centerPath/read-all", key = key)
+
         suspend fun notificationCategories(): NotificationCategories =
             read("${path.removeSuffix("/inbox")}/notification-preferences")
         suspend fun setNotificationCategory(category: String, enabled: Boolean, key: String): NotificationCategories =

@@ -76,6 +76,13 @@ pub async fn call_tool(
         resolved_path.push_str(&ser.finish());
     }
 
+    let command_key = if matches!(tool.name, "notification_center_mark_read" | "notification_center_mark_all_read") {
+        Some(args.remove("commandKey").and_then(|value| value.as_str().and_then(|text| Uuid::parse_str(text).ok()))
+            .ok_or_else(|| "commandKey must be a UUID".to_string())?)
+    } else {
+        None
+    };
+
     // 3. Build JSON body for write methods. Accepts either a nested `body` object or flat fields.
     let body = if tool.method.has_body() {
         let body_value = if args.len() == 1 && args.contains_key("body") {
@@ -106,6 +113,7 @@ pub async fn call_tool(
         body,
         token,
         accept_language,
+        command_key,
         config,
         extensions,
     )
@@ -164,6 +172,7 @@ pub async fn read_resource(
         Body::empty(),
         token,
         accept_language,
+        None,
         config,
         extensions,
     )
@@ -176,6 +185,7 @@ async fn dispatch_raw(
     body: Body,
     token: &Token,
     accept_language: Option<&str>,
+    command_key: Option<Uuid>,
     config: Config,
     extensions: Extensions,
 ) -> Result<DispatchOutcome, String> {
@@ -183,6 +193,9 @@ async fn dispatch_raw(
         .method(method.into_method())
         .uri(uri)
         .header(header::AUTHORIZATION, format!("Bearer {}", token.encode()));
+    if let Some(key) = command_key {
+        builder = builder.header("idempotency-key", key.to_string());
+    }
     if method.has_body() {
         builder = builder.header(header::CONTENT_TYPE, "application/json");
     }

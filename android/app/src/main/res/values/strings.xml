@@ -4131,4 +4131,26 @@
     <string name="students_invite_held">Student enrolled. Some guardian invitations are held by the daily email limit.</string>
     <string name="students_invite_unconfirmed">Student enrolled. Sending a guardian invitation could not be confirmed. Check Invitations before resending.</string>
     <string name="students_invite_replayed">Student already enrolled. Check Invitations before resending.</string>
+    <string name="web_push_offer">Enable school notifications on this device?</string>
+    <string name="web_push_later">Later</string>
+    <string name="web_push_install">From the Share menu, add the school to your Home Screen, then open the app to enable notifications.</string>
+    <string name="web_push_blocked">Notifications are blocked. You can allow them in your browser or device settings.</string>
+    <string name="web_push_device">Notifications on this device</string>
+    <string name="web_push_categories">Notification categories</string>
+    <string name="web_push_email">Fallback email</string>
+    <string name="web_push_category_enable">Enable</string>
+    <string name="web_push_category_disable">Turn off</string>
+    <string name="notification_center_title">Notifications</string>
+    <string name="notification_center_all">All</string>
+    <string name="notification_center_unread">Unread</string>
+    <string name="notification_center_follow_up">Needs follow-up</string>
+    <string name="notification_center_read_all">Mark all as read</string>
+    <string name="notification_center_empty">No notifications in this view.</string>
+    <string name="notification_center_urgent">Urgent</string>
+    <string name="notification_center_more">More notifications</string>
+    <string name="notification_center_presence">Urgent presence request needs follow-up</string>
+    <string name="notification_center_cover">Teacher cover update</string>
+    <string name="notification_center_behaviour">Behaviour note received</string>
+    <string name="notification_center_suggestion">Suggestion awaiting review</string>
+    <string name="notification_center_extra_session">Extra session update</string>
 </resources>

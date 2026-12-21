@@ -47,6 +47,12 @@ struct OfficeHomeView: View {
 
     @ViewBuilder private func blocks(_ summary: HomeWire.HomeSummary) -> some View {
         if let cards = summary.attention?.cards, !cards.isEmpty { attentionBlock(cards) }
+        if let count = summary.notificationUnreadBadge {
+            let title = l10n.t("notification-center-title")
+            MbButton(count > 0 ? "\(title) · \(number(count))" : title, variant: .secondary, icon: "bell") {
+                open(SchoolRoute(.NotificationCenter))
+            }
+        }
         if let decisions = summary.decisions { decisionsBlock(decisions) }
         if let timeline = summary.timeline { currentBlock(timeline) }
         summaryBlock(summary)

@@ -11,6 +11,7 @@ import com.manbitna.app.R
 @StringRes
 internal fun framedPageTitle(route: SchoolRoute): Int = when (route.page) {
     SchoolPage.Home -> R.string.home_title
+    SchoolPage.NotificationCenter -> R.string.notification_center_title
     SchoolPage.School -> R.string.nav_school
     SchoolPage.Account -> com.manbitna.app.account.accountPageTitle(route.id)
     SchoolPage.DemoMailbox -> R.string.demo_mailbox_title

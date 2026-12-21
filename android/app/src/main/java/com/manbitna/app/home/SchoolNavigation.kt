@@ -3,7 +3,7 @@ package com.manbitna.app.home
 import java.security.MessageDigest
 
 internal enum class SchoolPage {
-    Home, Account, DemoMailbox, Inbox, Enquiry, FamilyThread,
+    Home, Account, DemoMailbox, Inbox, NotificationCenter, Enquiry, FamilyThread,
     PeopleAdmin, Settings, Campuses, Grants, Audit, Support, MembershipManage,
     Students, Enrol, StudentRecord, EditStudent, Guardians, GuardianRecord, Duplicates,
     Import, ImportHistory, FamilyProfiles, ChildProfile, OwnStudentProfile,
@@ -84,6 +84,7 @@ internal data class SchoolAccess(
     fun allows(page: SchoolPage): Boolean = when (page) {
         SchoolPage.Home, SchoolPage.Account, SchoolPage.DemoMailbox -> true
         SchoolPage.Inbox -> role != "operator"
+        SchoolPage.NotificationCenter -> office
         SchoolPage.School -> role in HUB_ROLES
         SchoolPage.PeopleAdmin, SchoolPage.Settings, SchoolPage.Campuses, SchoolPage.Grants,
         SchoolPage.Audit, SchoolPage.Support, SchoolPage.MembershipManage -> office && "manage_roles" in permissions

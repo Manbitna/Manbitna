@@ -115,6 +115,10 @@ impl ToolDef {
         if self.method.has_body() {
             props.extend(crate::mcp::body_types::schema_properties(self.name));
         }
+        if matches!(self.name, "notification_center_mark_read" | "notification_center_mark_all_read") {
+            props.insert("commandKey".into(), json!({"type": "string", "format": "uuid"}));
+            required.push(Value::String("commandKey".into()));
+        }
         let mut schema = Map::new();
         schema.insert("type".to_string(), Value::String("object".to_string()));
         schema.insert("properties".to_string(), Value::Object(props));
