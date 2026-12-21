@@ -89,6 +89,7 @@ struct MbHeaderBand<Content: View>: View {
                 .ignoresSafeArea(edges: card ? [] : .top)
             }
             .clipShape(RoundedRectangle(cornerRadius: card ? theme.radius.panel : 0))
+            .mbLightStatusBar(!card)
     }
 }
 
@@ -110,6 +111,7 @@ struct MbStatusBarBand: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+        .mbLightStatusBar()
     }
 }
 

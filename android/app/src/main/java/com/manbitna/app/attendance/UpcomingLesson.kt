@@ -1,5 +1,8 @@
 package com.manbitna.app.attendance
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,7 +57,8 @@ internal fun UpcomingLessonContent(
     val type = LocalMbType.current
     val digits = LocalMbDigits.current
     val s = lesson.session
-    Column(modifier.fillMaxSize().background(colors.bg)) {
+    // The register's other states draw a band under the status bar; this one has a plain bar, so it keeps clear of it.
+    Column(modifier.fillMaxSize().background(colors.bg).windowInsetsPadding(WindowInsets.statusBars)) {
         MbTopBar(title = stringResource(R.string.register_title), onBack = onBack, backLabel = stringResource(R.string.action_back))
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = space.s3),

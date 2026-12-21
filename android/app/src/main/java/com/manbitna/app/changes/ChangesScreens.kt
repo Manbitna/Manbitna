@@ -116,7 +116,7 @@ fun ChangesScreen(
             }
 
             // Drafts ready to publish (one-off changes + calendar exceptions).
-            MbSectionHeader(text = stringResource(R.string.changes_drafts_waiting))
+            MbSectionHeader(text = stringResource(R.string.changes_drafts_waiting, vm.draftChanges.size))
             vm.draftChanges.forEach { ch ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4),

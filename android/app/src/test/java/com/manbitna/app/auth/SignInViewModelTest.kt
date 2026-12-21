@@ -141,6 +141,7 @@ internal open class StubManbitnaApi : ManbitnaApi {
     override suspend fun acceptInvitation(token: String, deviceLabel: String): SessionResponse = error("unused")
     override suspend fun signOut() {}
     override suspend fun signOutAll() {}
+    override suspend fun listMySessions(): List<com.manbitna.api.AccountSession> = emptyList()
     override suspend fun me(): Me = error("unused")
     override suspend fun updatePreferences(update: PreferencesUpdate): Me = error("unused")
     override suspend fun context(membershipId: String): MembershipContext = error("unused")

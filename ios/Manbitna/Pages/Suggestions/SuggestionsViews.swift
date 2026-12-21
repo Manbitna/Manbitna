@@ -10,30 +10,39 @@ struct SuggestionsView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
+    @State private var settingsOpen = false
+
     var body: some View {
+        VStack(spacing: 0) {
+            // The Messages segment names the box, so a reviewer's list starts with the folder chips and the settings (028 FR-033).
+            if let access = model.access, access.canReview {
+                MessagesFilterBar(
+                    chips: [MbOption(id: "open", label: l10n.t("suggestions-open")), MbOption(id: "answered", label: l10n.t("suggestions-answered"))],
+                    selectedId: model.answered ? "answered" : "open",
+                    onSelect: { id in Task { await model.show(answered: id == "answered") } }
+                ) {
+                    Button { settingsOpen = true } label: { MessagesSettingsIcon() }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(l10n.t("suggestions-who"))
+                        .accessibilityIdentifier("suggestions.settings")
+                }
+                MbHairline()
+            }
+            list
+        }
+        .mbBottomSheet(isPresented: $settingsOpen, title: l10n.t("suggestions-who"), detents: [.medium]) {
+            if let access = model.access { participation(access) }
+        }
+    }
+
+    private var list: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let access = model.access {
                     if access.canSend {
                         compose
                     }
-                    if access.canReview {
-                        HStack {
-                            Text(verbatim: l10n.t("suggestions-board-title")).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
-                                .accessibilityAddTraits(.isHeader)
-                            Spacer()
-                            MbStatusChip(kind: .neutral, label: l10n.t("suggestions-directors-only"), showsIcon: false)
-                        }
-                        .padding(.horizontal, Tokens.Space.s4).padding(.top, Tokens.Space.s4)
-                        MbSegmented(
-                            options: [MbOption(id: "open", label: l10n.t("suggestions-open")), MbOption(id: "answered", label: l10n.t("suggestions-answered"))],
-                            selectedId: model.answered ? "answered" : "open"
-                        ) { id in Task { await model.show(answered: id == "answered") } }
-                        .padding(Tokens.Space.s4)
-                        Text(verbatim: l10n.t(model.answered ? "suggestions-newest-first" : "suggestions-oldest-first"))
-                            .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-                            .padding(.horizontal, Tokens.Space.s4).padding(.bottom, Tokens.Space.s2)
-                    } else {
+                    if !access.canReview {
                         MbSectionHeader(text: l10n.t("suggestions-mine"))
                     }
                 }
@@ -47,7 +56,7 @@ struct SuggestionsView: View {
                 if model.items.isEmpty, model.loading {
                     MbSkeleton(rows: 3).padding(Tokens.Space.s4)
                 } else if model.items.isEmpty, model.failure == nil, model.access != nil {
-                    MbEmptyState(text: l10n.t("suggestions-empty"), icon: "inbox").frame(maxWidth: .infinity, minHeight: 200)
+                    MbEmptyState(text: l10n.t("suggestions-empty")).frame(maxWidth: .infinity, minHeight: 200)
                 }
                 if !model.items.isEmpty {
                     MbListCard {
@@ -60,7 +69,6 @@ struct SuggestionsView: View {
                     MbButton(l10n.t("suggestions-more"), variant: .secondary, size: .wide, enabled: !model.loading) { Task { await model.more() } }
                         .padding(Tokens.Space.s4)
                 }
-                if let access = model.access, access.canReview { participation(access) }
             }
         }
         .background(theme.colors.bg)
@@ -129,7 +137,6 @@ struct SuggestionsView: View {
         let guardians = Binding(get: { shown.1 }, set: { model.choice = (shown.0, $0) })
         let reasonError = model.choiceFailure?.fieldMessage("reason")
         return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            MbSectionHeader(text: l10n.t("suggestions-who"))
             Text(verbatim: l10n.t("suggestions-who-teachers")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
             MbSwitch(label: l10n.t("suggestions-who-staff"), isOn: staff)
             MbSwitch(label: l10n.t("suggestions-who-guardians"), isOn: guardians)

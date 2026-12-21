@@ -87,6 +87,7 @@ private struct RegisterLoading: View {
         VStack(spacing: 0) {
             MbHeaderBand {
                 HStack(spacing: Tokens.Space.s3) {
+                    MbBandButton(icon: "arrow-left", label: l10n.t("action-back"), action: context.back)
                     MbBandTitle(text: l10n.t("register-scope-session"))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -112,6 +113,8 @@ private struct RegisterLoading: View {
             Spacer(minLength: 0)
         }
         .background(theme.colors.bg)
+        // As Android and Home (028 M02, M04): the green band is the header, from the top of the screen, with its own back.
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
@@ -147,8 +150,10 @@ private struct RegisterContent: View {
         )
         MbTaskScaffold(
             title: register.session.group.label,
+            backLabel: l10n.t("action-back"),
             overline: l10n.t("register-overline", dayLabel),
-            bandBottomPadding: Self.overlap + Tokens.Space.s3
+            bandBottomPadding: Self.overlap + Tokens.Space.s3,
+            onBack: context.back
         ) {
             MbChipFlowLayout(spacing: 6, lineSpacing: 6) { chips }
                 .padding(.top, Tokens.Space.s3)
@@ -176,6 +181,9 @@ private struct RegisterContent: View {
         } actionBar: {
             footer(counts: counts)
         }
+        // As Android and Home (028 M02, M04): the green band is the header, from the top of the screen, with its own back.
+        .overlay(alignment: .top) { MbStatusBarBand() }
+        .toolbar(.hidden, for: .navigationBar)
         .registerNotes(notes) // 040 behaviour notes
         .task(id: sessionId) { await startNotes() }
     }

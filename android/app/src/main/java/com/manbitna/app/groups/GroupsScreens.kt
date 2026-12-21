@@ -1,5 +1,7 @@
 package com.manbitna.app.groups
 
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.components.MbListCard
@@ -286,13 +288,9 @@ fun GroupDetailScreen(
                 // Teachers section.
                 MbSectionHeader(text = stringResource(R.string.groups_teachers_section))
                 if (vm.assignments.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
+                    val res = LocalContext.current.resources
                     vm.assignments.forEachIndexed { i, a ->
-                        val range = if (a.endsOn == null) {
-                            stringResource(R.string.groups_assignment_open, a.startsOn)
-                        } else {
-                            stringResource(R.string.groups_assignment_range, a.startsOn, a.endsOn)
-                        }
-                        MbListRow(primary = a.staffName, secondary = range, showDivider = i < vm.assignments.lastIndex)
+                        MbListRow(primary = namedPeriod(res, a.staffName, a.startsOn, a.endsOn, R.string.groups_assignment_open, R.string.groups_assignment_range), showDivider = i < vm.assignments.lastIndex)
                     }
                 }
 
@@ -395,15 +393,15 @@ fun GroupDetailScreen(
 
                 // Enrolment history.
                 MbSectionHeader(text = stringResource(R.string.groups_history_title))
+                val res = LocalContext.current.resources
                 vm.enrolments.forEach { e ->
-                    val range = if (e.endsOn == null) {
-                        stringResource(R.string.groups_membership_open, e.startsOn)
-                    } else {
-                        stringResource(R.string.groups_membership_range, e.startsOn, e.endsOn)
-                    }
-                    MbListRow(primary = e.studentName, secondary = range)
+                    MbListRow(primary = namedPeriod(res, e.studentName, e.startsOn, e.endsOn, R.string.groups_membership_open, R.string.groups_membership_range))
                 }
             }
         }
     }
 }
+
+/** «name: since date» or «name: from date to date», one line as on iPhone and the web; the strings take the name as %1$s. */
+internal fun namedPeriod(res: Resources, name: String, from: String, to: String?, openRes: Int, rangeRes: Int): String =
+    if (to == null) res.getString(openRes, name, from) else res.getString(rangeRes, name, from, to)

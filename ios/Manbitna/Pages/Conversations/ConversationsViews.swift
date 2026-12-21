@@ -39,7 +39,6 @@ enum ConversationsPages: PageArea {
 private struct ConversationsListView: View {
     @State private var model: ConversationsModel
     @State private var query = ""
-    @State private var showPartnerConcept = false
     @State private var showCreateRoom = false
     @State private var showSettings = false
     @State private var showNewMenu = false
@@ -48,7 +47,6 @@ private struct ConversationsListView: View {
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var direction
 
     init(
@@ -99,7 +97,6 @@ private struct ConversationsListView: View {
                         }
                     }
 
-                    partnerPreviewSection
                 }
             }
             .refreshable {
@@ -290,64 +287,6 @@ private struct ConversationsListView: View {
                 }
                 .buttonStyle(.plain)
             }
-        }
-    }
-
-    private var partnerPreviewSection: some View {
-        let colors = theme.colors
-        return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            Button {
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showPartnerConcept.toggle() }
-            } label: {
-                HStack(spacing: Tokens.Space.s2) {
-                    MbIconImage(name: "info", size: 16, color: colors.fg2)
-                    Text(verbatim: l10n.t("conversations-partner-preview"))
-                        .mbText(theme.type.caption)
-                        .foregroundStyle(colors.fg2)
-                    Spacer()
-                    MbIconImage(name: showPartnerConcept ? "chevron-up" : "chevron-down", size: 14, color: colors.fg2)
-                }
-                .padding(.horizontal, Tokens.Space.s3)
-                .padding(.vertical, Tokens.Space.s2)
-                .background(colors.surface, in: RoundedRectangle(cornerRadius: theme.radius.control))
-                .overlay(
-                    RoundedRectangle(cornerRadius: theme.radius.control)
-                        .strokeBorder(colors.line, lineWidth: Tokens.Size.hair)
-                )
-            }
-            .buttonStyle(.plain)
-
-            if showPartnerConcept {
-                VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                    partnerStep(title: l10n.t("conversations-partner-step1-title"), body: l10n.t("conversations-partner-step1-body"))
-                    partnerStep(title: l10n.t("conversations-partner-step2-title"), body: l10n.t("conversations-partner-step2-body"))
-                    partnerStep(title: l10n.t("conversations-partner-step3-title"), body: l10n.t("conversations-partner-step3-body"))
-                    Text(verbatim: l10n.t("conversations-partner-unavailable"))
-                        .mbText(theme.type.caption)
-                        .foregroundStyle(colors.fg2)
-                }
-                .padding(Tokens.Space.s3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.card))
-                .overlay(
-                    RoundedRectangle(cornerRadius: theme.radius.card)
-                        .strokeBorder(colors.line, lineWidth: Tokens.Size.hair)
-                )
-            }
-        }
-        .padding(.horizontal, Tokens.Space.s4)
-        .padding(.vertical, Tokens.Space.s4)
-    }
-
-    private func partnerStep(title: String, body: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: title)
-                .mbText(theme.type.small)
-                .fontWeight(.semibold)
-                .foregroundStyle(theme.colors.fg)
-            Text(verbatim: body)
-                .mbText(theme.type.caption)
-                .foregroundStyle(theme.colors.fg2)
         }
     }
 }

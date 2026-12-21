@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,7 +56,12 @@ import com.manbitna.api.MembershipContext
 import com.manbitna.api.students.HttpStudentsApi
 import com.manbitna.app.admin.audit.AuditTrailScreen
 import com.manbitna.app.admin.grants.GrantsScreen
-import com.manbitna.app.admin.memberships.AccountScreen
+import com.manbitna.app.account.AccountAppearancePage
+import com.manbitna.app.account.AccountDetailsPage
+import com.manbitna.app.account.AccountDevicesPage
+import com.manbitna.app.account.AccountLanguagePage
+import com.manbitna.app.account.AccountPage
+import com.manbitna.app.account.AccountScreen
 import com.manbitna.app.admin.memberships.ManageMembershipScreen
 import com.manbitna.app.admin.people.PeopleAdminScreen
 import com.manbitna.app.admin.people.PeopleViewModel
@@ -814,7 +820,7 @@ private fun SignedInSchool(
                         onBack = backAction,
                         modifier = detailInsets,
                     )
-                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || (route.page == SchoolPage.Account && route.id == "notifications")) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(
@@ -886,15 +892,29 @@ private fun SignedInSchool(
                                 { target -> routeFor(target)?.takeIf { access.allows(it.page) }?.let(open) },
                                 modifier,
                             )
+                            // 028 FR-032 (M12): حسابي is a menu; each row is its own page, named by the route id.
                             SchoolPage.Account -> state.me?.let {
-                                if (route.id == "notifications") {
-                                    com.manbitna.app.inbox.NotificationPreferencesScreen(
+                                when (route.id) {
+                                    AccountPage.NOTIFICATIONS -> com.manbitna.app.inbox.NotificationPreferencesScreen(
                                         remember(api, membership, session) { api.inbox.withSession(session).forMembership(membership) },
                                         membership, session, modifier, back,
                                     )
-                                } else {
-                                    AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier, state.signOutAllUnconfirmed,
-                                        onNotificationPreferences = { open(SchoolRoute(SchoolPage.Account, "notifications")) })
+                                    AccountPage.DETAILS -> AccountDetailsPage(it, modifier)
+                                    AccountPage.LANGUAGE -> AccountLanguagePage(it, state.errorTitle, updatePreferences, modifier)
+                                    AccountPage.APPEARANCE -> AccountAppearancePage(it, state.errorTitle, updatePreferences, modifier)
+                                    AccountPage.DEVICES -> AccountDevicesPage(
+                                        load = { api.listMySessions() },
+                                        language = state.effectiveLanguage, monthNames = context.settings.monthNames,
+                                        timezone = context.settings.timezone,
+                                        onSignOutAll = { onSignOut(true) }, modifier = modifier,
+                                        signOutAllUnconfirmed = state.signOutAllUnconfirmed,
+                                    )
+                                    else -> {
+                                        val sessionCount by produceState<Int?>(null, api) {
+                                            value = runCatching { api.listMySessions().size }.getOrNull()
+                                        }
+                                        AccountScreen(it, { page -> open(SchoolRoute(SchoolPage.Account, page)) }, { onSignOut(false) }, modifier, sessionCount)
+                                    }
                                 }
                             }
                             SchoolPage.DemoMailbox -> DemoMailboxScreen(

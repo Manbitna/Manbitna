@@ -1,5 +1,7 @@
 package com.manbitna.app.conversations
 
+import com.manbitna.app.home.MessagesFilterRow
+import com.manbitna.app.home.MessagesFilter
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -162,7 +164,6 @@ internal fun ConversationsListScreen(
     val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
     var searchText by remember { mutableStateOf("") }
-    var showPartnerConcept by remember { mutableStateOf(false) }
     var showCreateRoom by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -261,95 +262,33 @@ internal fun ConversationsListScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(sp.s2),
-            ) {
-                listOf(
-                    "all" to R.string.conversations_filter_all,
-                    "notice_discussion" to R.string.conversations_filter_notices,
-                    "group_room" to R.string.conversations_filter_groups,
-                ).forEach { (kind, resId) ->
-                    val active = vm.filterKind == kind
-                    Box(
-                        modifier = Modifier
-                            .height(34.dp)
-                            .clip(CircleShape)
-                            .background(if (active) colors.mainTint else colors.surface)
-                            .border(
-                                sp.hair,
-                                if (active) colors.main.copy(alpha = 0.28f) else colors.line,
-                                CircleShape,
-                            )
-                            .clickable(role = Role.Button) {
-                                scope.launch { vm.loadList(kind); tick++ }
-                            }
-                            .padding(horizontal = sp.s3),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = stringResource(resId),
-                            style = (if (active) type.bodyStrong else type.small).copy(
-                                color = if (active) colors.mainText else colors.fg2,
-                            ),
-                        )
+            // 031 FR-012: a group needs the right to create rooms and group chat switched on (FR-011).
+            val canCreateGroup = vm.options?.canCreateRoom == true && vm.settings?.groupChatEnabled != false
+            MessagesFilterRow(
+                filters = listOf(
+                    MessagesFilter("all", stringResource(R.string.conversations_filter_all)),
+                    MessagesFilter("notice_discussion", stringResource(R.string.conversations_filter_notices)),
+                    MessagesFilter("group_room", stringResource(R.string.conversations_filter_groups)),
+                ),
+                selected = vm.filterKind,
+                onSelect = { kind -> scope.launch { vm.loadList(kind); tick++ } },
+                settingsLabel = stringResource(R.string.conversations_settings_title),
+                onSettings = { showSettings = true }.takeIf { vm.settings?.canManage == true },
+                createLabel = stringResource(
+                    when {
+                        canCreateGroup && onNewNotice != null -> R.string.conversations_new_title
+                        canCreateGroup -> R.string.conversations_new_group
+                        else -> R.string.conversations_new_notice
+                    },
+                ),
+                onCreate = fun() {
+                    when {
+                        canCreateGroup && onNewNotice != null -> showNewMenu = true
+                        canCreateGroup -> showCreateRoom = true
+                        else -> onNewNotice?.invoke()
                     }
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                if (vm.settings?.canManage == true) {
-                    val settingsLabel = stringResource(R.string.conversations_settings_title)
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.surface)
-                            .clickable(role = Role.Button) { showSettings = true }
-                            .semantics { contentDescription = settingsLabel },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_settings),
-                            contentDescription = null,
-                            tint = colors.fg2,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                // 031 FR-012: a group needs the right to create rooms and group chat switched on (FR-011).
-                val canCreateGroup = vm.options?.canCreateRoom == true && vm.settings?.groupChatEnabled != false
-                if (canCreateGroup || onNewNotice != null) {
-                    val createLabel = stringResource(
-                        when {
-                            canCreateGroup && onNewNotice != null -> R.string.conversations_new_title
-                            canCreateGroup -> R.string.conversations_new_group
-                            else -> R.string.conversations_new_notice
-                        },
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.main)
-                            .clickable(role = Role.Button) {
-                                when {
-                                    canCreateGroup && onNewNotice != null -> showNewMenu = true
-                                    canCreateGroup -> showCreateRoom = true
-                                    else -> onNewNotice?.invoke()
-                                }
-                            }
-                            .semantics { contentDescription = createLabel },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_plus),
-                            contentDescription = null,
-                            tint = colors.onMain,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
+                }.takeIf { canCreateGroup || onNewNotice != null },
+            )
         }
 
         Hairline()
@@ -482,76 +421,6 @@ internal fun ConversationsListScreen(
                     }
                 }
 
-                // Tucked-away partner preview disclosure
-                item(key = "partner-preview") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = sp.s4, vertical = sp.s4),
-                        verticalArrangement = Arrangement.spacedBy(sp.s2),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(sp.radiusControl))
-                                .background(colors.surface)
-                                .border(sp.hair, colors.line, RoundedCornerShape(sp.radiusControl))
-                                .clickable { showPartnerConcept = !showPartnerConcept }
-                                .padding(horizontal = sp.s3, vertical = sp.s2),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(sp.s2),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_info),
-                                contentDescription = null,
-                                tint = colors.fg2,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            BasicText(
-                                text = stringResource(R.string.conversations_partner_preview),
-                                style = type.caption.copy(color = colors.fg2),
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                painter = painterResource(
-                                    if (showPartnerConcept) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down,
-                                ),
-                                contentDescription = null,
-                                tint = colors.fg2,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-
-                        if (showPartnerConcept) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(sp.radiusCard))
-                                    .background(colors.raised)
-                                    .border(sp.hair, colors.line, RoundedCornerShape(sp.radiusCard))
-                                    .padding(sp.s3),
-                                verticalArrangement = Arrangement.spacedBy(sp.s2),
-                            ) {
-                                PartnerStep(
-                                    stringResource(R.string.conversations_partner_step1_title),
-                                    stringResource(R.string.conversations_partner_step1_body),
-                                )
-                                PartnerStep(
-                                    stringResource(R.string.conversations_partner_step2_title),
-                                    stringResource(R.string.conversations_partner_step2_body),
-                                )
-                                PartnerStep(
-                                    stringResource(R.string.conversations_partner_step3_title),
-                                    stringResource(R.string.conversations_partner_step3_body),
-                                )
-                                BasicText(
-                                    text = stringResource(R.string.conversations_partner_unavailable),
-                                    style = type.caption.copy(color = colors.fg2),
-                                )
-                            }
-                        }
-                    }
-                }
             }
         }
 
@@ -582,16 +451,6 @@ internal fun ConversationsListScreen(
                 tick++
             },
         )
-    }
-}
-
-@Composable
-private fun PartnerStep(title: String, body: String) {
-    val colors = LocalMbColors.current
-    val type = LocalMbType.current
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        BasicText(title, style = type.small.copy(color = colors.fg, fontWeight = FontWeight.SemiBold))
-        BasicText(body, style = type.caption.copy(color = colors.fg2))
     }
 }
 

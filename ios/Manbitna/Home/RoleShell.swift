@@ -234,7 +234,7 @@ private struct ShellContent: View {
     }
 
     private func pageTitle(_ route: SchoolRoute) -> String {
-        if route.page == .Account && route.relatedId == "notifications" { return l10n.t("inbox-alert-preferences") }
+        if route.page == .Account, let page = route.relatedId.flatMap(AccountPage.init(rawValue:)) { return l10n.t(page.titleKey) }
         let key = isOffice ? route.page.serviceName(role: access.role) : route.page.titleKey(role: access.role)
         return key.map { l10n.t($0) } ?? ""
     }
@@ -423,14 +423,18 @@ private struct ShellContent: View {
             switch page {
             case .Home: RoleHomeView(app: app, home: home, officeHome: officeHome, officeIdentity: officeIdentity, scanEntrance: scanEntrance, open: open)
             case .Account:
-                if entry.route.relatedId == "notifications" {
+                // 028 FR-032 (M12): حسابي is a menu; each row is its own page, named by the route's relatedId.
+                switch entry.route.relatedId.flatMap(AccountPage.init(rawValue:)) {
+                case .notifications:
                     InboxPageHost(app: app) { env in
                         NotificationPreferencesView(env: env, onBack: { navigation = navigation.pop() })
                     }
-                } else {
-                    AccountView(model: app, onNotificationPreferences: {
-                        open(SchoolRoute(.Account, relatedId: "notifications"))
-                    })
+                case .details: AccountDetailsView(model: app)
+                case .language: AccountPreferenceView(model: app, page: .language)
+                case .appearance: AccountPreferenceView(model: app, page: .appearance)
+                case .devices: AccountDevicesView(model: app)
+                case nil:
+                    AccountView(model: app, open: { open(SchoolRoute(.Account, relatedId: $0.rawValue)) })
                 }
             case .School:
                 SchoolHubView(
@@ -438,14 +442,16 @@ private struct ShellContent: View {
                     open: open, onSwitchSchool: { showingSwitcher = true }
                 )
             case .Conversations, .Suggestions:
+                // The segment row is the page's header, as on Android: no bar above it (028 M06).
                 MessagesHubView(access: access, summary: messages, current: page, onSelect: { go(to: $0) }) {
                     routed(entry)
                 }
-                .toolbar(page == .Suggestions ? .hidden : .automatic, for: .navigationBar)
+                .toolbar(.hidden, for: .navigationBar)
             case .Inbox where entry.route.id == nil && entry.route.relatedId == nil:
                 MessagesHubView(access: access, summary: messages, current: page, onSelect: { go(to: $0) }) {
                     routed(entry)
                 }
+                .toolbar(.hidden, for: .navigationBar)
             default:
                 routed(entry)
             }
