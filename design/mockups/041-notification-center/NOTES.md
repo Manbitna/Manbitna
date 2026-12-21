@@ -33,10 +33,10 @@ Use one notification settings destination per school membership. On native apps 
 - Reuse membership category preferences and generic lock-screen wording. Keep the center available if browser push is off. Leave the established urgent phone follow-up in place.
 - Demo registrations use the isolated demo mailbox. Production registration and delivery stay off in demo builds.
 
-## Decisions for review
+## Approved design and specification
 
 1. **Initial audience**. Start with the direction (director and administrator, subject to source access). Give web push onboarding to every eligible role. Add other roles to the center once their entry points are agreed.
 2. **Follow-up semantics**. Use source workflow state. Exclude routine updates and messages without a work item. Keep unread personal to the current school membership across clients.
-3. **History**. Consider a 30-day default display window for ordinary alerts. Keep outstanding work visible until the source resolves it or access ends. Decide storage retention and older history during specification.
+3. **History**. The spec uses a rolling 30-day display window for ordinary alerts. Keep outstanding work visible until the source resolves it or access ends. Source retention remains governed by the existing policy.
 
-After approval, use /speckit-specify for 041 and amend the affected requirements in 005/037 as needed. Plan the event-to-source matrix, per-membership read state, access and replay tests, fictional demo seed and mailbox checks, Android/iPhone navigation parity and whether read-state operations are useful for the director's MCP workflow.
+The founder approved the mockups on 2026-12-21. [Feature 041](../../../specs/041-notification-center/spec.md) specifies the approved design, including the scoped director MCP feed and read-state actions.

@@ -299,7 +299,8 @@ page but not from الرسائل.
   discreet push (school name and a generic prompt, no personal details) that opens the notice after
   sign-in, subject to mandatory and optional category policy in [037](../037-mobile-push-notifications/spec.md).
   Push delivery is best effort; a disabled optional category suppresses its push while mandatory
-  categories have no in-product off switch.
+  categories have no in-product off switch. [041](../041-notification-center/spec.md) specifies browser
+  opt-in and delivery for eligible roles and preserves the existing source destinations and email rules.
 - **FR-011**: The inbox MUST keep every notice regardless of push status, with an unread count.
   *Amended 2026-12-20:* for child-specific items the child's page list gives the same guarantee
   (FR-033).
