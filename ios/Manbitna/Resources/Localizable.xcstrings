@@ -16552,6 +16552,75 @@
         }
       }
     },
+    "creation-invite-guardian" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إرسال دعوة للدخول بصفة وليّ أمر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email an invitation as a guardian"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer une invitation comme responsable légal"
+          }
+        }
+      }
+    },
+    "creation-invite-staff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إرسال دعوة للدخول إلى التطبيق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email an app invitation"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer une invitation à utiliser l’application"
+          }
+        }
+      }
+    },
+    "creation-invite-teacher" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إرسال دعوة للدخول بصفة أستاذ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email an invitation as a teacher"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer une invitation comme enseignant"
+          }
+        }
+      }
+    },
     "currency-DZD" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41081,6 +41150,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suggestions"
+          }
+        }
+      }
+    },
+    "notification-school-alert" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لديك تنبيه جديد من المدرسة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have a new school alert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez une nouvelle alerte de l’école."
           }
         }
       }
@@ -68561,6 +68653,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historique complet des groupes"
+          }
+        }
+      }
+    },
+    "students-invite-held" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل التلميذ. تأجّل إرسال بعض الدعوات بسبب الحد اليومي للبريد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Student enrolled. Some guardian invitations are held by the daily email limit."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élève inscrit. Certaines invitations sont en attente à cause du quota quotidien."
+          }
+        }
+      }
+    },
+    "students-invite-replayed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التلميذ مسجّل بالفعل. راجع الدعوات قبل إعادة الإرسال."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Student already enrolled. Check Invitations before resending."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élève déjà inscrit. Vérifiez les invitations avant de renvoyer."
+          }
+        }
+      }
+    },
+    "students-invite-submitted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل التلميذ وقُبلت دعوات أولياء الأمور للمعالجة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Student enrolled. Guardian invitations were accepted for processing."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élève inscrit. Les invitations des responsables légaux ont été acceptées pour traitement."
+          }
+        }
+      }
+    },
+    "students-invite-unconfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل التلميذ، وتعذّر تأكيد إرسال إحدى الدعوات. راجع الدعوات قبل إعادة الإرسال."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Student enrolled. Sending a guardian invitation could not be confirmed. Check Invitations before resending."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élève inscrit. L’envoi d’une invitation n’a pas pu être confirmé. Vérifiez les invitations avant de renvoyer."
           }
         }
       }

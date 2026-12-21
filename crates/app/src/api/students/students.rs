@@ -70,6 +70,7 @@ pub struct ApiNewGuardian {
 /// web form has (the kind of document seen), so both surfaces can stamp at enrolment.
 #[derive(Debug, Default, Deserialize)]
 pub struct ApiAttach {
+    pub send_invitation: Option<bool>,
     pub guardian_id: Option<Uuid>,
     pub new_guardian: Option<ApiNewGuardian>,
     pub link: Option<ApiLink>,
@@ -85,6 +86,7 @@ pub struct ApiConfirmations {
 
 #[derive(Debug, Default, Deserialize)]
 pub struct ApiStudentCreate {
+    pub submission_id: Option<Uuid>,
     pub name_ar: Option<String>,
     pub name_latin: Option<String>,
     pub sex: Option<String>,
@@ -108,6 +110,7 @@ pub fn attach_input(a: &ApiAttach) -> GuardianInput {
         name_ar: new.and_then(|n| n.name_ar.clone()).unwrap_or_default(),
         name_latin: new.and_then(|n| n.name_latin.clone()).unwrap_or_default(),
         email: new.and_then(|n| n.email.clone()).unwrap_or_default(),
+        send_invitation: a.send_invitation.unwrap_or(false),
         phone: new.and_then(|n| n.phone.clone()).unwrap_or_default(),
         language: new.and_then(|n| n.contact_language.clone()).unwrap_or_default(),
         relationship: link.and_then(|l| l.relationship.clone()).unwrap_or_default(),
@@ -510,16 +513,40 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
         all_distinct: false,
         shared_phone: confirmations.shared_phone.unwrap_or(false),
     };
+    let inviting = input.guardians.iter().any(|g| g.send_invitation);
+    if inviting && !may(&req.actor, Action::ManageInvitations) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    if inviting && b.submission_id.is_none() {
+        return Err(validation(&headers, &[("submission_id", tr.t("validation-required"))]));
+    }
+    let id = b.submission_id.map(|key| crate::people::scoped_submission_id(&req.actor, b"student-enrolment", key));
+    if let Some(id) = id
+        && db::students::lock_enrolment_submission(&req, id).await.map_err(|e| auth.internal(e))?
+    {
+        let loaded = crate::students::load(&req, id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+        let mut body = detail_json(&req, &loaded, &[]).await.map_err(|e| auth.internal(e))?;
+        if inviting {
+            body["invitation_status"] = json!("replayed");
+        }
+        return Ok(reply(StatusCode::CREATED, &body));
+    }
     let now_ms = (config.now_ms)();
-    match crate::students::enrol(&req, &input, now_ms).await.map_err(|e| auth.internal(e))? {
+    match crate::students::enrol(&req, &input, now_ms, id).await.map_err(|e| auth.internal(e))? {
         EnrolOutcome::Created { enrolled, warnings } => {
+            let sent = crate::students::guardian_invitations(&req, &auth, &input.guardians, &enrolled,
+                &services.settings.app_origin, now_ms).await?;
             if let Some(photo) = photo {
                 crate::profile_photos::set(&req, &auth, &services, enrolled.person_id, photo,
                     db::profile_photos::Change::Enrolment, now_ms).await?;
             }
             let loaded = crate::students::load(&req, enrolled.student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
-            let body = detail_json_with_groups(&req, &loaded, &warnings, json!([]));
+            let mut body = detail_json_with_groups(&req, &loaded, &warnings, json!([]));
             req.commit().await.map_err(|e| auth.internal(e))?;
+            drop(conn);
+            if let Some(status) = crate::people::dispatch_created(&db, &services.invitations, sent, now_ms).await {
+                body["invitation_status"] = json!(status);
+            }
             Ok(reply(StatusCode::CREATED, &body))
         }
         EnrolOutcome::Forbidden => Err(auth.problem(ProblemCode::Forbidden)),

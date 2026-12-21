@@ -184,6 +184,20 @@ archived one; verify rosters, history and the single person record.
 
 **Guardian record and links**
 
+- **FR-021**: The student directory MUST open a single enrollment form on desktop web,
+  mobile web, Android and iPhone. The name field surfaces accessible school-local student
+  matches while typing. A match opens the existing record for review. New learners can be
+  enrolled directly with their guardians in one save, preserving duplicate confirmation.
+- **FR-022**: Each guardian entered during enrollment MUST support an optional email. For
+  operators who can manage invitations, supplying an email reveals a checked invitation
+  option. Saving with it checked MUST record the guardian invitation with the enrollment
+  and dispatch the email after commit. Guardian access uses the existing invitation
+  acceptance and relationship checks. Unchecking saves the email without inviting.
+- **FR-023**: An invalid requested invitation or unauthorized request MUST leave no
+  partial enrollment. Retrying the same submission MUST NOT create another record or
+  invitation. After saving, the office sees whether mail was submitted, held or unconfirmed.
+  No push is sent by this operation.
+
 - **FR-005**: System MUST store for each guardian: name, registered phone number, contact language
   preference and optional email; and, per linked child: relationship, contact priority, whether
   they receive attendance updates, whether they can see charges, and whether they are an
@@ -267,6 +281,8 @@ archived one; verify rosters, history and the single person record.
   guardian in no more than two taps.
 - **SC-005**: Zero cases in the agreed checks where a guardian sees an unlinked child or another
   family's contact details.
+
+- **SC-006**: In each supported client, an authorized office user can add a new minor and request a guardian invitation with one valid save from the student directory.
 
 ## Assumptions
 

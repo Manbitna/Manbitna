@@ -211,7 +211,7 @@ internal fun SchedulingDestination(
         )
         SchoolPage.Staff, SchoolPage.Employees -> {
             val directory = if (route.page == SchoolPage.Staff) StaffDirectory.Teachers else StaffDirectory.Employees
-            val vm = rememberScreenDraft("staff-$directory") { StaffViewModel(api, directory) }
+            val vm = rememberScreenDraft("staff-$directory") { StaffViewModel(api, directory, canInvite = access.canInvite, canCreate = access.office) }
             StaffDirectoryScreen(vm, { open(SchoolRoute(SchoolPage.StaffDetail, it)) }, back, modifier)
         }
         SchoolPage.StaffDetail, SchoolPage.OwnStaff -> {

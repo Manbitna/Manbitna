@@ -2084,6 +2084,7 @@
     <string name="inbox_student_ages_hint">Saisissez les bornes avec un tiret et séparez les tranches par des virgules. Laissez vide pour désactiver les questions.</string>
     <string name="inbox_author_corrections">Autoriser la correction des annonces par leur auteur</string>
     <string name="inbox_alert_prompt">Vous avez une nouvelle alerte dans votre messagerie scolaire.</string>
+    <string name="notification_school_alert">Vous avez une nouvelle alerte de l’école.</string>
     <string name="inbox_att_absence_reported">Une absence d’enseignant a été signalée pour le %1$s. Ouvrez le bureau des remplacements pour la traiter.</string>
     <string name="inbox_att_absence_confirmed">L’administration a confirmé votre absence du %1$s.</string>
     <string name="inbox_att_absence_withdrawn">L’absence enregistrée pour le %1$s a été retirée. Vérifiez votre emploi du temps.</string>
@@ -3557,4 +3558,11 @@
     <string name="notification_category_suggestions">Suggestions</string>
     <string name="notification_category_student_progress">Progression de l’élève</string>
     <string name="notification_category_required">Obligatoire</string>
+    <string name="creation_invite_guardian">Envoyer une invitation comme responsable légal</string>
+    <string name="creation_invite_teacher">Envoyer une invitation comme enseignant</string>
+    <string name="creation_invite_staff">Envoyer une invitation à utiliser l’application</string>
+    <string name="students_invite_submitted">Élève inscrit. Les invitations des responsables légaux ont été acceptées pour traitement.</string>
+    <string name="students_invite_held">Élève inscrit. Certaines invitations sont en attente à cause du quota quotidien.</string>
+    <string name="students_invite_unconfirmed">Élève inscrit. L’envoi d’une invitation n’a pas pu être confirmé. Vérifiez les invitations avant de renvoyer.</string>
+    <string name="students_invite_replayed">Élève déjà inscrit. Vérifiez les invitations avant de renvoyer.</string>
 </resources>

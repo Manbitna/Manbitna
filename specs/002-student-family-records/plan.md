@@ -323,3 +323,13 @@ import island and the Kotlin readers only produce canonical rows; they enforce n
 - **Hyperdrive and exclusion constraints**: the exclusion constraints run inside normal
   transactions; the first implementation task (the 001 spike, T009) should include one write to
   `guardian_links` to confirm behaviour under pooling.
+
+
+## Amendment · One-step office creation
+
+Use the existing directory routes, typed creation forms, tenant-scoped Arabic search and
+invitation transaction. Extend the OpenAPI contract before the native clients consume it.
+Reuse the existing invitation email port and demo mailbox. There is no new dependency,
+schema change or push notification. Display validation and mail outcomes in the existing
+localized feedback components. Check unauthorized invitation requests, other-school
+search and IDs, shared guardian links, and replay using the same submission identifier.

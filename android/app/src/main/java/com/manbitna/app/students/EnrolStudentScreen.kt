@@ -63,13 +63,19 @@ fun EnrolStudentScreen(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(state.created) {
-        state.created?.let(onEnrolled)
+        state.created?.takeIf { it.invitationStatus == null }?.let(onEnrolled)
     }
 
     LaunchedEffect(state.searchQuery) {
         val query = state.searchQuery
         if (query.isNotBlank()) kotlinx.coroutines.delay(300)
         studentRequest { viewModel.search(query) }
+    }
+
+    LaunchedEffect(state.nameAr) {
+        val query = state.nameAr
+        if (query.isNotBlank()) kotlinx.coroutines.delay(300)
+        studentRequest { viewModel.searchName(query) }
     }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
@@ -86,31 +92,19 @@ fun EnrolStudentScreen(
                 .padding(space.s4),
             verticalArrangement = Arrangement.spacedBy(space.s4),
         ) {
+            state.created?.takeIf { it.invitationStatus != null }?.let { record ->
+                val message = when (record.invitationStatus) {
+                    "submitted" -> R.string.students_invite_submitted
+                    "held" -> R.string.students_invite_held
+                    "replayed" -> R.string.students_invite_replayed
+                    else -> R.string.students_invite_unconfirmed
+                }
+                MbBanner(kind = MbBannerKind.Info, text = stringResource(message))
+                MbButton(text = stringResource(R.string.action_continue), onClick = { onEnrolled(record) })
+                return@Column
+            }
             if (state.errorBanner != null) {
                 MbBanner(kind = MbBannerKind.Error, text = state.errorBanner)
-            }
-
-            // 1. Search before adding (US5-3, FR-018)
-            MbSectionHeader(text = stringResource(R.string.students_search_before_add))
-            MbSearchField(
-                query = state.searchQuery,
-                onQueryChange = viewModel::setSearchQuery,
-                label = stringResource(R.string.students_search_label),
-                clearLabel = stringResource(R.string.action_close),
-            )
-            state.searchStudents.forEach { s ->
-                MbListRow(
-                    primary = s.displayName,
-                    secondary = "\u2066${s.schoolNumber}\u2069",
-                    onClick = { onOpenExistingStudent(s.studentId) },
-                )
-            }
-            state.searchCandidates.forEach { c ->
-                MbListRow(
-                    primary = c.displayName,
-                    secondary = stringResource(R.string.guardians_use_for_student),
-                    onClick = { viewModel.linkCandidate(c) },
-                )
             }
 
             // 2. Student details
@@ -122,6 +116,13 @@ fun EnrolStudentScreen(
                 label = stringResource(R.string.field_name_ar),
                 error = state.fieldErrors["name_ar"],
             )
+            state.nameMatches.forEach { student ->
+                MbListRow(
+                    primary = student.displayName,
+                    secondary = "\u2066${student.schoolNumber}\u2069",
+                    onClick = { onOpenExistingStudent(student.studentId) },
+                )
+            }
             MbTextField(
                 value = state.nameLatin,
                 onValueChange = { viewModel.updateStudent(nameLatin = it) },
@@ -168,11 +169,35 @@ fun EnrolStudentScreen(
 
             // 3. Guardian sections
             MbSectionHeader(text = stringResource(R.string.students_section_guardians))
+            // 1. Search before adding (US5-3, FR-018)
+            MbSectionHeader(text = stringResource(R.string.students_search_people))
+            MbSearchField(
+                query = state.searchQuery,
+                onQueryChange = viewModel::setSearchQuery,
+                label = stringResource(R.string.students_search_label),
+                clearLabel = stringResource(R.string.action_close),
+            )
+            state.searchStudents.forEach { s ->
+                MbListRow(
+                    primary = s.displayName,
+                    secondary = "\u2066${s.schoolNumber}\u2069",
+                    onClick = { onOpenExistingStudent(s.studentId) },
+                )
+            }
+            state.searchCandidates.forEach { c ->
+                MbListRow(
+                    primary = c.displayName,
+                    secondary = stringResource(R.string.guardians_use_for_student),
+                    onClick = { viewModel.linkCandidate(c) },
+                )
+            }
+
             state.guardians.forEachIndexed { idx, g ->
                 GuardianDraftSection(
                     index = idx,
                     draft = g,
                     canEnterPhone = state.canEnterPhone,
+                    canInvite = viewModel.canInvite,
                     fieldErrors = state.fieldErrors,
                     onChange = { transform -> viewModel.updateGuardian(idx, transform) },
                 )
@@ -211,7 +236,7 @@ fun EnrolStudentScreen(
                 }
             }
 
-            MbButton(
+            if (state.created == null) MbButton(
                 text = stringResource(R.string.students_submit_enrol),
                 size = MbButtonSize.Wide,
                 loading = state.submitting,
@@ -227,6 +252,7 @@ private fun GuardianDraftSection(
     index: Int,
     draft: GuardianDraft,
     canEnterPhone: Boolean,
+    canInvite: Boolean,
     fieldErrors: Map<String, String>,
     onChange: ((GuardianDraft) -> GuardianDraft) -> Unit,
 ) {
@@ -274,6 +300,13 @@ private fun GuardianDraftSection(
                 kind = MbFieldKind.Ltr,
                 error = fieldErrors["guardians.$index.email"],
             )
+            if (canInvite && draft.email.isNotBlank()) {
+                MbCheckbox(
+                    checked = draft.sendInvitation,
+                    onCheckedChange = { value -> onChange { it.copy(sendInvitation = value) } },
+                    label = stringResource(R.string.creation_invite_guardian),
+                )
+            }
             MbSelect(
                 options = ContactLanguage.entries.map { MbOption(it.wire, stringResource(StudentLabels.language(it))) },
                 selectedId = draft.language.wire,

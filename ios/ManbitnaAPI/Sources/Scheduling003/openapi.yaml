@@ -671,6 +671,40 @@ paths:
           $ref: '#/components/responses/Problem'
         '404':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/staff/person-candidates:
+    parameters:
+    - $ref: '#/components/parameters/MembershipId'
+    get:
+      operationId: findStaffPersonCandidates
+      summary: Search school people for selection during staff creation
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A bounded list of matching school people, without contact details
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [person_id, name]
+                      properties:
+                        person_id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+        '403':
+          description: Staff management permission is required
   /m/{membershipId}/staff/{staffId}:
     get:
       operationId: getStaff
@@ -2711,6 +2745,17 @@ components:
       - kind
       - starts_on
       properties:
+        send_invitation:
+          type: boolean
+          description: Request an app invitation in the same submission.
+        access_role:
+          type: string
+          enum: [director, administrator, finance_officer]
+          description: Required for an employee invitation. A teaching invitation uses the teacher role.
+        submission_id:
+          type: string
+          format: uuid
+          description: A stable identifier for retries of this creation.
         teaching:
           type: boolean
           description: Designate a teaching stint before a role or class assignment exists (018 FR-002).
@@ -2885,6 +2930,10 @@ components:
       - availability
       additionalProperties: false
       properties:
+        invitation_status:
+          type: string
+          enum: [submitted, held, unconfirmed, replayed]
+          description: Mail outcome of the combined create operation, when applicable.
         id:
           type: string
           format: uuid

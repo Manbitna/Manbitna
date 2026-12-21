@@ -1,11 +1,8 @@
 //! Enrol a student with their guardians, web (feature 002 T038; FR-001, FR-005, FR-006; US1).
 //!
-//! `GET …/students/new` shows "ابحث قبل الإضافة" first (a plain GET search, also served as the htmx
-//! fragment when `HX-Request` is present) and then the form; `POST …/students` enrols in one
-//! transaction. Advisory findings (a possible duplicate, a number already registered to another
-//! guardian) re-render the form with the conflict banner and write nothing; resending with the
-//! boxes ticked confirms them. The same rules run for the Android app through
-//! `crate::api::students`; both call `crate::students`.
+//! The directory opens one form with inline student and guardian suggestions. The POST preserves
+//! the existing duplicate and shared-contact confirmations. Guardian invitations are recorded
+//! with the enrolment and submitted to the school's email port after commit.
 //!
 //! Director and administrator only (`Action::WriteStudents`). The phone field exists only for a
 //! caller who holds `contact_visibility`.
@@ -26,7 +23,7 @@ use i18n::Translator;
 use uuid::Uuid;
 
 use super::common::{
-    ConflictView, FormErrors, GuardianBlock, allow, base_path, block_of, chosen_note, chrome, code_text, conflict_view, date_cfg, empty_block, home_path,
+    ConflictView, FormErrors, GuardianBlock, allow, base_path, block_of, chosen_note, chrome, code_text, conflict_view, date_cfg, empty_block,
     read_guardians, record_path, warn_param,
 };
 use crate::Config;
@@ -61,6 +58,8 @@ pub struct HitStudent {
 
 /// A person who could be a guardian: an existing guardian, or someone else of the school.
 pub struct HitPerson {
+    pub person_id: Uuid,
+    pub guardian_id: Option<Uuid>,
     pub name: String,
     pub secondary: String,
     pub href: String,
@@ -74,6 +73,7 @@ pub struct SearchHits {
 /// The student fields as the person left them.
 #[derive(Default, Clone)]
 pub struct StudentForm {
+    pub submission_id: String,
     pub name_ar: String,
     pub name_latin: String,
     pub sex: String,
@@ -96,6 +96,7 @@ struct NewPage {
     problem: Option<String>,
     action: String,
     search_action: String,
+    guardian_slot: Option<usize>,
     q: String,
     hits: Option<SearchHits>,
     form: StudentForm,
@@ -113,6 +114,7 @@ struct NewPage {
 struct NewResults {
     tr: Translator,
     hits: Option<SearchHits>,
+    guardian_slot: Option<usize>,
 }
 
 fn sex_choices(tr: Translator) -> Vec<Choice> {
@@ -146,14 +148,17 @@ fn guardian_has_values(g: &GuardianBlock) -> bool {
 
 /// The results of "search before you add": students first (archived ones included), then the
 /// people who could be a guardian (names and roles only).
-async fn search(req: &Request<'_>, tr: Translator, q: &str) -> db::Result<Option<SearchHits>> {
+async fn search(req: &Request<'_>, tr: Translator, q: &str, students_only: bool, guardians_only: bool) -> db::Result<Option<SearchHits>> {
     if q.trim().is_empty() {
         return Ok(None);
     }
     let actor = &req.actor;
-    let today = crate::students::today(req).await?;
-    let students = db::students::search_brief(&req.tx, q, 10).await?;
-    let people = db::guardians::candidates(&req.tx, q, today, 10).await?;
+    let students = if guardians_only { Vec::new() } else { db::students::search_brief(&req.tx, q, 10).await? };
+    let people = if students_only {
+        Vec::new()
+    } else {
+        db::guardians::candidates(&req.tx, q, crate::students::today(req).await?, 10).await?
+    };
     let base = base_path(actor);
     Ok(Some(SearchHits {
         students: students
@@ -189,7 +194,7 @@ async fn search(req: &Request<'_>, tr: Translator, q: &str) -> db::Result<Option
                     Some(g) => format!("{base}/new?guardian_id={g}"),
                     None => format!("{base}/new?person_id={}", p.person_id),
                 };
-                HitPerson { name, secondary: secondary.join(" · "), href }
+                HitPerson { person_id: p.person_id, guardian_id: p.guardian_id, name, secondary: secondary.join(" · "), href }
             })
             .collect(),
     }))
@@ -208,10 +213,18 @@ async fn new_form(
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::WriteStudents)?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let q = query.get("q").cloned().unwrap_or_default();
-    let hits = search(&req, tr, &q).await.map_err(|e| auth.internal(e))?;
+    let by_name = query.contains_key("name_ar");
+    let guardian_slot = (0..GUARDIAN_SLOTS).find(|i| query.contains_key(&format!("g{i}_name_ar")));
+    let q = query.get("q").or_else(|| query.get("name_ar"))
+        .or_else(|| guardian_slot.and_then(|i| query.get(&format!("g{i}_name_ar"))))
+        .cloned().unwrap_or_default();
+    let hits = if (by_name || guardian_slot.is_some()) && q.trim().chars().count() < 2 {
+        None
+    } else {
+        search(&req, tr, &q, by_name, guardian_slot.is_some()).await.map_err(|e| auth.internal(e))?
+    };
     if headers.contains_key("hx-request") {
-        let html = NewResults { tr, hits };
+        let html = NewResults { tr, hits, guardian_slot };
         return Ok(no_store(render(StatusCode::OK, &html, &headers)?));
     }
 
@@ -239,7 +252,7 @@ async fn new_form(
             None => guardians.push(empty_block(i, tr, with_phone, false)),
         }
     }
-    let form = StudentForm { sex: String::new(), status: "enrolled".into(), ..StudentForm::default() };
+    let form = StudentForm { submission_id: auth.request_id.to_string(), sex: String::new(), status: "enrolled".into(), ..StudentForm::default() };
     let page = build(&req, &auth, tr, &q, hits, form, FormErrors::default(), guardians, None, None).await?;
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
@@ -259,7 +272,10 @@ async fn build(
 ) -> Result<NewPage, Problem> {
     let actor = &req.actor;
     let (tr, layout, shell) = chrome(req, auth, &tr.t("students-new-title")).await?;
+    let can_invite = crate::page::may(actor, Action::ManageInvitations);
     for g in &mut guardians {
+        g.offer_invitation = can_invite;
+        g.search_action = format!("{}/new", base_path(actor));
         for field in ["name_ar", "name_latin", "email", "phone", "language", "relationship", "verification", "starts_on"] {
             let path = crate::students::guardian_path(g.index, field);
             let message = errors.get(&path);
@@ -275,10 +291,11 @@ async fn build(
         shell,
         title: tr.t("students-new-title"),
         no_actions: Vec::new(),
-        back_href: home_path(actor),
+        back_href: base_path(actor),
         problem,
         action: base_path(actor),
         search_action: format!("{}/new", base_path(actor)),
+        guardian_slot: None,
         q: q.to_string(),
         hits,
         form,
@@ -323,6 +340,18 @@ async fn create(
     let tr = crate::page::translator_for_actor(&req.actor);
     let (form, photo) = crate::profile_photos::form(&headers, &body, &auth)?;
     let input = read_student(&form);
+    let inviting = input.guardians.iter().any(|g| g.send_invitation);
+    if inviting {
+        allow(&auth, &req.actor, Action::ManageInvitations)?;
+    }
+    let submission = Uuid::parse_str(&form.text("submission_id")).ok();
+    let id = submission.map(|key| crate::people::scoped_submission_id(&req.actor, b"student-enrolment", key));
+    if let Some(id) = id
+        && db::students::lock_enrolment_submission(&req, id).await.map_err(|e| auth.internal(e))?
+    {
+        let notice = if inviting { "students-invite-replayed" } else { "students-created" };
+        return Ok(see_other(&format!("{}?notice={notice}", record_path(&req.actor, id))));
+    }
     let with_phone = crate::page::may(&req.actor, Action::ChangeContactNumber);
 
     // What a refused form needs to show again is read before anything is written: the names of the
@@ -333,8 +362,9 @@ async fn create(
     }
 
     let now_ms = (config.now_ms)();
-    let outcome = crate::students::enrol(&req, &input, now_ms).await.map_err(|e| auth.internal(e))?;
+    let outcome = crate::students::enrol(&req, &input, now_ms, id).await.map_err(|e| auth.internal(e))?;
     let student_form = StudentForm {
+        submission_id: submission.unwrap_or(auth.request_id).to_string(),
         name_ar: input.name_ar.clone(),
         name_latin: input.name_latin.clone(),
         sex: input.sex.clone(),
@@ -348,13 +378,36 @@ async fn create(
     };
     match outcome {
         EnrolOutcome::Created { enrolled, warnings } => {
+            let sent = match crate::students::guardian_invitations(&req, &auth, &input.guardians, &enrolled,
+                &services.settings.app_origin, now_ms).await
+            {
+                Ok(sent) => sent,
+                Err(problem) if !problem.errors.is_empty() => {
+                    req.rollback().await.map_err(|e| auth.internal(e))?;
+                    let req = auth.begin(&mut conn).await?;
+                    let mut errors = FormErrors::default();
+                    for (field, message) in problem.errors {
+                        errors.put(&field, message);
+                    }
+                    let page = build(&req, &auth, tr, "", None, student_form, errors, blocks(), None, None).await?;
+                    return Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &HeaderMap::new())?));
+                }
+                Err(problem) => return Err(problem),
+            };
             if let Some(photo) = photo {
                 crate::profile_photos::set(&req, &auth, &services, enrolled.person_id, photo,
                     db::profile_photos::Change::Enrolment, now_ms).await?;
             }
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            let mut to = format!("{}?notice=students-created", record_path(&actor, enrolled.student_id));
+            drop(conn);
+            let notice = match crate::people::dispatch_created(&db, &services.invitations, sent, now_ms).await {
+                Some("submitted") => "students-invite-submitted",
+                Some("held") => "students-invite-held",
+                Some(_) => "students-invite-unconfirmed",
+                None => "students-created",
+            };
+            let mut to = format!("{}?notice={notice}", record_path(&actor, enrolled.student_id));
             if !warnings.is_empty() {
                 to.push_str(&format!("&warn={}", warn_param(&warnings)));
             }

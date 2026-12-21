@@ -11,9 +11,23 @@
   {% if !g.guardian_id.is_empty() %}<input type="hidden" name="{{ g.f("guardian_id") }}" value="{{ g.guardian_id }}">{% endif %}
   {% if !g.person_id.is_empty() %}<input type="hidden" name="{{ g.f("person_id") }}" value="{{ g.person_id }}">{% endif %}
   {% if g.note.is_empty() %}
+  {% if !g.search_action.is_empty() %}
+  <input type="hidden" name="{{ g.f("guardian_id") }}" data-select-guardian>
+  <input type="hidden" name="{{ g.f("person_id") }}" data-select-guardian-person>
+  <div data-guardian-autocomplete hx-get="{{ g.search_action }}" hx-trigger="input changed delay:300ms from:#{{ g.f("name_ar") }}" hx-include="#{{ g.f("name_ar") }}" hx-params="{{ g.f("name_ar") }}" hx-target="#guardian-matches-{{ g.index }}" hx-sync="this:replace">
+  {% endif %}
   {% call inputs::field(g.f("name_ar"), tr.t("field-name-ar"), "text", g.name_ar, "", g.err("name_ar")) %}{% endcall %}
+  {% if !g.search_action.is_empty() %}
+    <div id="guardian-matches-{{ g.index }}" data-guardian-matches aria-live="polite"></div>
+  </div>
+  {% endif %}
   {% call inputs::field(g.f("name_latin"), tr.t("field-name-latin"), "ltr", g.name_latin, "", g.err("name_latin")) %}{% endcall %}
   {% call inputs::field(g.f("email"), tr.t("field-email"), "ltr", g.email, "", g.err("email"), false, false, false, "", "email", "off") %}{% endcall %}
+  {% if g.offer_invitation %}
+  <div data-invite-email="{{ g.f("email") }}">
+    {% call choices::checkbox(g.f("send_invitation"), tr.t("creation-invite-guardian"), !g.no_invitation, false, false, "", "1", "") %}{% endcall %}
+  </div>
+  {% endif %}
   {% else %}
   <p class="t-body guardian-note">{{ g.note }}</p>
   {% endif %}

@@ -2086,6 +2086,7 @@
     <string name="inbox_student_ages_hint">Use a hyphen for each range and commas between ranges. Leave blank to disable student questions.</string>
     <string name="inbox_author_corrections">Let senders correct their notices</string>
     <string name="inbox_alert_prompt">You have a new school inbox alert.</string>
+    <string name="notification_school_alert">You have a new school alert.</string>
     <string name="inbox_att_absence_reported">A teacher absence was reported for %1$s. Open the cover desk to handle it.</string>
     <string name="inbox_att_absence_confirmed">The office confirmed your absence on %1$s.</string>
     <string name="inbox_att_absence_withdrawn">The absence recorded for %1$s was withdrawn. Check your timetable.</string>
@@ -3557,4 +3558,11 @@
     <string name="notification_category_suggestions">Suggestions</string>
     <string name="notification_category_student_progress">Student progress</string>
     <string name="notification_category_required">Required</string>
+    <string name="creation_invite_guardian">Email an invitation as a guardian</string>
+    <string name="creation_invite_teacher">Email an invitation as a teacher</string>
+    <string name="creation_invite_staff">Email an app invitation</string>
+    <string name="students_invite_submitted">Student enrolled. Guardian invitations were accepted for processing.</string>
+    <string name="students_invite_held">Student enrolled. Some guardian invitations are held by the daily email limit.</string>
+    <string name="students_invite_unconfirmed">Student enrolled. Sending a guardian invitation could not be confirmed. Check Invitations before resending.</string>
+    <string name="students_invite_replayed">Student already enrolled. Check Invitations before resending.</string>
 </resources>

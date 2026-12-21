@@ -1256,6 +1256,9 @@ components:
       required:
       - link
       properties:
+        send_invitation:
+          type: boolean
+          description: When enrolling, request guardian app access using the person's recorded email.
         guardian_id:
           type: string
           format: uuid
@@ -1282,6 +1285,10 @@ components:
       - date_of_birth
       - status
       properties:
+        submission_id:
+          type: string
+          format: uuid
+          description: A stable identifier for retries of this creation.
         name_ar:
           type: string
           description: Stored exactly as typed, diacritics included.
@@ -1563,6 +1570,10 @@ components:
         - guardians
         - permissions
         properties:
+          invitation_status:
+            type: string
+            enum: [submitted, held, unconfirmed, replayed]
+            description: Mail outcome of the combined create operation, when applicable.
           sex:
             $ref: '#/components/schemas/Sex'
           status_since:

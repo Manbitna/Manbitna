@@ -3978,3 +3978,11 @@ notification-category-conversations = Conversations
 notification-category-suggestions = Suggestions
 notification-category-student-progress = Student progress
 notification-category-required = Required
+
+creation-invite-guardian = Email an invitation as a guardian
+creation-invite-teacher = Email an invitation as a teacher
+creation-invite-staff = Email an app invitation
+students-invite-submitted = Student enrolled. Guardian invitations were accepted for processing.
+students-invite-held = Student enrolled. Some guardian invitations are held by the daily email limit.
+students-invite-unconfirmed = Student enrolled. Sending a guardian invitation could not be confirmed. Check Invitations before resending.
+students-invite-replayed = Student already enrolled. Check Invitations before resending.

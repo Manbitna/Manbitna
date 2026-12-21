@@ -313,3 +313,13 @@ end. Validate dates under the same tenant scope as creation and preserve them wh
 are edited. Timetable checks, publication, previews, reconciliation, one-off scheduling and the
 office home use the group dates. Use the existing Arabic-first templates, date inputs, calendar
 read APIs and phone group screens. No new dependency or public SQL function is required.
+
+
+## Amendment · One-step office creation
+
+Use the existing directory routes, typed creation forms, tenant-scoped Arabic search and
+invitation transaction. Extend the OpenAPI contract before the native clients consume it.
+Reuse the existing invitation email port and demo mailbox. There is no new dependency,
+schema change or push notification. Display validation and mail outcomes in the existing
+localized feedback components. Check unauthorized invitation requests, other-school
+search and IDs, shared guardian links, and replay using the same submission identifier.

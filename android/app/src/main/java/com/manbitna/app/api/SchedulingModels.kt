@@ -125,6 +125,17 @@ data class StaffDetail(
     /** Present ONLY when the API returned `contact` (holder of `contact_visibility` or self). */
     val contact: StaffContact? = null,
     val photo: String? = null,
+    val invitationStatus: String? = null,
+)
+
+data class StaffPersonCandidate(val id: String, val name: String)
+
+data class StaffCreationOptions(
+    val submissionId: String? = null,
+    val personId: String? = null,
+    val email: String? = null,
+    val sendInvitation: Boolean = false,
+    val accessRole: String? = null,
 )
 
 data class StaffEndResult(

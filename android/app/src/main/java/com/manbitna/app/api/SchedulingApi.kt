@@ -32,7 +32,8 @@ interface SchedulingApi {
     suspend fun getStaff(id: String): StaffDetail
     suspend fun getMyStaff(): StaffDetail
     suspend fun updateStaffPhoto(id: String, photo: String?) { error("Unavailable") }
-    suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean = false, photo: String? = null): StaffDetail
+    suspend fun findStaffPersonCandidates(query: String): List<StaffPersonCandidate> = emptyList()
+    suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean = false, photo: String? = null, options: StaffCreationOptions = StaffCreationOptions()): StaffDetail
     suspend fun endStaff(id: String, effectiveOn: String, reason: String): StaffEndResult
     suspend fun replaceAvailability(id: String, windows: List<AvailabilityWindow>): List<AvailabilityWindow>
     suspend fun setStaffContact(id: String, phone: String, reason: String): StaffContact
@@ -290,18 +291,34 @@ class HttpSchedulingApi(
         if (photo == null) request("DELETE", path) else request("PUT", path, JSONObject().put("photo", photo))
     }
 
-    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean, photo: String?): StaffDetail =
+    override suspend fun findStaffPersonCandidates(query: String): List<StaffPersonCandidate> {
+        val path = "/staff/person-candidates?q=${android.net.Uri.encode(query)}"
+        return JSONObject(request("GET", path)).getJSONArray("items").mapObjects {
+            StaffPersonCandidate(it.getString("person_id"), it.getString("name"))
+        }
+    }
+
+    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean, photo: String?, options: StaffCreationOptions): StaffDetail =
         parseStaffDetail(
             JSONObject(
                 request(
                     "POST",
                     "/staff",
                     JSONObject()
-                        .put("person", JSONObject().put("name_ar", nameAr))
                         .put("teaching", teaching)
                         .put("kind", kind)
                         .put("starts_on", startsOn)
                         .apply {
+                            if (options.personId != null) {
+                                put("person_id", options.personId)
+                            } else {
+                                put("person", JSONObject().put("name_ar", nameAr).put("email", options.email))
+                            }
+                            options.submissionId?.let { put("submission_id", it) }
+                            if (options.sendInvitation) {
+                                put("send_invitation", true)
+                                options.accessRole?.let { put("access_role", it) }
+                            }
                             if (!title.isNullOrBlank()) put("title", title)
                             if (!endsOn.isNullOrBlank()) put("ends_on", endsOn)
                             if (photo != null) put("photo", photo)
@@ -816,6 +833,7 @@ private fun parseStaffDetail(o: JSONObject) = StaffDetail(
     assignments = o.optJSONArray("assignments")?.mapObjects(::parseAssignment).orEmpty(),
     availability = o.optJSONArray("availability")?.mapObjects(::parseWindow).orEmpty(),
     contact = if (o.has("contact") && !o.isNull("contact")) parseContact(o.getJSONObject("contact")) else null,
+    invitationStatus = o.optNullableString("invitation_status"),
     photo = o.optNullableString("photo"),
 )
 

@@ -16,7 +16,14 @@ import com.manbitna.app.api.StaffSummary
  * Thin state holder for US2 staff directory, detail, availability editor and teacher's own record.
  * The phone block is shown ONLY when [detail]?.contact is non-null (returned by the API).
  */
-class StaffViewModel(private val api: SchedulingApi, val directoryFilter: StaffDirectory? = null) {
+class StaffViewModel(
+    private val api: SchedulingApi,
+    val directoryFilter: StaffDirectory? = null,
+    val canInvite: Boolean = false,
+    val canCreate: Boolean = true,
+) {
+    suspend fun findPeople(query: String) = api.findStaffPersonCandidates(query)
+
     var loading by mutableStateOf(false)
         private set
     var query by mutableStateOf("")
@@ -70,10 +77,11 @@ class StaffViewModel(private val api: SchedulingApi, val directoryFilter: StaffD
         startsOn: String,
         endsOn: String?,
         photo: String? = null,
+        options: com.manbitna.app.api.StaffCreationOptions = com.manbitna.app.api.StaffCreationOptions(),
     ): StaffDetail? {
         var created: StaffDetail? = null
         runCatchingProblem {
-            created = api.createStaff(nameAr, kind, title, startsOn, endsOn, teaching = directoryFilter == StaffDirectory.Teachers, photo = photo)
+            created = api.createStaff(nameAr, kind, title, startsOn, endsOn, teaching = directoryFilter == StaffDirectory.Teachers, photo = photo, options = options)
             detail = created
             draftAvailability = created!!.availability
             directory = api.listStaff(q = query.ifBlank { null }, kind = kindFilter, directory = directoryFilter)

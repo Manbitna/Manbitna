@@ -104,6 +104,7 @@ class HttpStudentsApi(
 
     override fun enrolStudent(membershipId: String, request: StudentCreate): ApiResult<StudentDetail> {
         val json = JSONObject().apply {
+            request.submissionId?.let { put("submission_id", it) }
             request.nameAr?.let { put("name_ar", it) }
             request.nameLatin?.let { put("name_latin", it) }
             put("sex", request.sex.wire)
@@ -404,6 +405,7 @@ class HttpStudentsApi(
 
     private fun encodeAttach(a: GuardianAttach): JSONObject = JSONObject().apply {
         a.guardianId?.let { put("guardian_id", it) }
+        if (a.sendInvitation) put("send_invitation", true)
         a.newGuardian?.let { g ->
             put(
                 "new_guardian",
@@ -607,6 +609,7 @@ class HttpStudentsApi(
             )
         } ?: StudentPermissions(),
         warnings = o.optJSONArray("warnings").toStringList(),
+        invitationStatus = o.optNullableString("invitation_status"),
         photo = o.optNullableString("photo"),
     )
 

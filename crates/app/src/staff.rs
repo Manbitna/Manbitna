@@ -349,3 +349,22 @@ mod tests {
         assert!(!WindowInput { weekday: "1".into(), ..WindowInput::default() }.is_blank());
     }
 }
+
+/// Resolve invitation access from the directory and the explicit employee role.
+pub(crate) fn creation_invitation_role(
+    teaching: bool,
+    requested: bool,
+    access_role: &str,
+) -> Result<Option<domain::Role>> {
+    use domain::Role;
+    if !requested {
+        return Ok(None);
+    }
+    if teaching && access_role.is_empty() {
+        return Ok(Some(Role::Teacher));
+    }
+    match (teaching, Role::parse(access_role)) {
+        (false, Some(role @ (Role::Director | Role::Administrator | Role::FinanceOfficer))) => Ok(Some(role)),
+        _ => Err(Refused::Invalid(std::collections::BTreeMap::from([("access_role", "validation-choice-invalid")]))),
+    }
+}

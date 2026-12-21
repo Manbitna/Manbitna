@@ -4068,3 +4068,11 @@ notification-category-conversations = المحادثات
 notification-category-suggestions = الاقتراحات
 notification-category-student-progress = تقدم التلميذ
 notification-category-required = ضروري
+
+creation-invite-guardian = إرسال دعوة للدخول بصفة وليّ أمر
+creation-invite-teacher = إرسال دعوة للدخول بصفة أستاذ
+creation-invite-staff = إرسال دعوة للدخول إلى التطبيق
+students-invite-submitted = تم تسجيل التلميذ وقُبلت دعوات أولياء الأمور للمعالجة.
+students-invite-held = تم تسجيل التلميذ. تأجّل إرسال بعض الدعوات بسبب الحد اليومي للبريد.
+students-invite-unconfirmed = تم تسجيل التلميذ، وتعذّر تأكيد إرسال إحدى الدعوات. راجع الدعوات قبل إعادة الإرسال.
+students-invite-replayed = التلميذ مسجّل بالفعل. راجع الدعوات قبل إعادة الإرسال.

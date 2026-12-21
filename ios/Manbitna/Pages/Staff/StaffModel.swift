@@ -24,11 +24,15 @@ final class StaffModel: Failing {
     private(set) var query = ""
 
     let directoryFilter: Sched.StaffDirectory?
+    let canInvite: Bool
+    let canCreate: Bool
     @ObservationIgnored private let service: any StaffService
 
-    init(service: any StaffService, directory: Sched.StaffDirectory? = nil) {
+    init(service: any StaffService, directory: Sched.StaffDirectory? = nil, canInvite: Bool = false, canCreate: Bool = true) {
         self.service = service
         self.directoryFilter = directory
+        self.canInvite = canInvite
+        self.canCreate = canCreate
     }
 
     var showPhoneBlock: Bool { detail?.phone != nil }
@@ -65,10 +69,14 @@ final class StaffModel: Failing {
     }
 
     /// The id of the staff member created, nil when the school refused (the failure says why).
-    func create(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, photo: String? = nil) async -> String? {
+    func findPeople(_ query: String) async -> [Sched.StaffPersonCandidate] {
+        (try? await service.findStaffPersonCandidates(query: query)) ?? []
+    }
+
+    func create(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, photo: String? = nil, options: Sched.StaffCreationOptions = .init()) async -> String? {
         var created: Sched.StaffRecord?
         let ok = await attempt {
-            let record = try await service.createStaff(nameAr: nameAr, kind: kind, title: title, startsOn: startsOn, endsOn: endsOn, teaching: directoryFilter == .teachers, photo: photo)
+            let record = try await service.createStaff(nameAr: nameAr, kind: kind, title: title, startsOn: startsOn, endsOn: endsOn, teaching: directoryFilter == .teachers, photo: photo, options: options)
             created = record
             detail = record
             draftAvailability = record.availability

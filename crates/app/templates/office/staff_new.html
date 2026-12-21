@@ -1,9 +1,6 @@
 {% extends "layouts/task.html" %}
-{# Add a staff member (feature 003 US2 T044; web-routes.md "Staff"; FR-004, FR-006). The person is an
-   existing one of the school, found with a plain GET search (009 #17, no JavaScript needed), or a new
-   one typed here. Kind (#8), title (#4), first day and last day (#9: the page asks for the last covered
-   day and the handler stores the exclusive end). Occasional and external staff need a last day. A form
-   that was refused shows its message next to the field (#40). #}
+{# One form for teachers and other employees (003 FR-022–FR-023). The name field surfaces
+   school-local people and preserves a plain lookup as the no-script fallback. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/date.html" as dates %}
 {% import "components/actions.html" as actions %}
@@ -11,30 +8,42 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/choices.html" as choices %}
 {% import "components/profile_photo.html" as portrait %}
-{% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/profile-photo.js" defer></script>{% endblock %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/profile-photo.js" defer></script><script src="/js/record-creation.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
-<section class="stack" aria-labelledby="person-h">
+<noscript><section class="stack" aria-labelledby="person-h">
   <h2 class="t-heading" id="person-h">{{ tr.t("staff-person-search-label") }}</h2>
   <form method="get" action="{{ picker_action }}" class="filter-bar form-body picker" role="search" hx-get="{{ picker_action }}" hx-trigger="input changed delay:250ms, search" hx-target="#staff-person-choices" hx-select="#staff-person-choices" hx-swap="outerHTML" hx-sync="this:replace">
     {{ inputs::search("pq", tr.t("staff-person-search-label"), "", "", pq, "") }}
     {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
   </form>
 </section>
+</noscript>
 <form method="post" action="{{ form.action }}" enctype="multipart/form-data" class="stack form-body" novalidate>
   <input type="hidden" name="submission_id" value="{{ form.v("submission_id") }}">
   <input type="hidden" name="pq" value="{{ pq }}">
   {% call inputs::section(tr.t("staff-person-section")) %}
     {{ portrait::picker(tr) }}
-    <p class="t-small">{{ tr.t("staff-person-new-help") }}</p>
-    <div id="staff-person-choices" aria-live="polite">
-    {% call inputs::select(form.name("person_id"), tr.t("staff-person-existing"), people, form.v("person_id"), "", form.e("person_id")) %}{% endcall %}
-    {% if !more_note.is_empty() %}<p class="t-small person-hint">{{ more_note }}</p>{% endif %}
+    <div data-person-autocomplete hx-get="{{ picker_action }}" hx-trigger="input changed delay:300ms from:#name_ar" hx-include="#name_ar" hx-params="name_ar" hx-target="#staff-person-choices" hx-select="#staff-person-choices" hx-swap="outerHTML" hx-sync="this:replace">
+      {% call inputs::field(form.name("name_ar"), tr.t("field-name-ar"), "text", form.v("name_ar"), "", form.e("name_ar")) %}{% endcall %}
+      <div id="staff-person-choices" aria-live="polite">
+        <div data-person-fallback>
+        {% call inputs::select(form.name("person_id"), tr.t("staff-person-existing"), people, form.v("person_id"), "", form.e("person_id")) %}{% endcall %}
+        </div>
+        {% if !pq.is_empty() %}<ul class="rows" data-person-matches hidden>
+          {% for person in people %}{% if !person.value.is_empty() %}
+          <li><button type="button" class="btn" data-person-id="{{ person.value }}">{{ person.label }}</button></li>
+          {% endif %}{% endfor %}
+        </ul>{% endif %}
+      </div>
+      <p class="t-small" data-person-selected-note hidden>{{ tr.t("staff-person-existing") }}</p>
+      <input type="hidden" name="person_id" value="{{ form.v("person_id") }}" disabled data-person-selected>
     </div>
-    {% call inputs::field(form.name("name_ar"), tr.t("field-name-ar"), "text", form.v("name_ar"), "", form.e("name_ar")) %}{% endcall %}
     {% call inputs::field(form.name("name_latin"), tr.t("field-name-latin"), "text", form.v("name_latin"), "", form.e("name_latin")) %}{% endcall %}
+    <div data-new-staff-email>
     {% call inputs::field(form.name("email"), tr.t("field-email"), "ltr", form.v("email"), "", form.e("email"), false, false, false, "", "email", "off") %}{% endcall %}
+    </div>
     {% call choices::radio_group(form.name("form_of_address"), tr.t("field-form-of-address"), forms_of_address, form.v("form_of_address"), form.e("form_of_address")) %}{% endcall %}
   {% endcall %}
   {% call inputs::section(title, 2) %}
@@ -43,12 +52,29 @@
     {% call dates::date(form.name("starts_on"), tr.t("staff-starts-label"), date_cfg, form.v("starts_on"), false, "", tr.t("problem-effective-date-in-past"), form.e("starts_on"), true) %}{% endcall %}
     {% call dates::date(form.name("ends_on"), tr.t("staff-ends-label"), date_cfg, form.v("ends_on"), false, "", tr.t("staff-ends-help"), form.e("ends_on")) %}{% endcall %}
   {% endcall %}
-  {% if !access_roles.is_empty() %}
-  {% call inputs::section(tr.t("staff-access-role"), 3) %}
+  {% if can_invite %}
+  <input type="hidden" name="invitation_ui" value="1">
+  <div data-staff-invitation>
+    <div data-invite-email="email">
+      {% if teaching %}
+      {% call choices::checkbox("send_invitation", tr.t("creation-invite-teacher"), send_invitation, false, false, "", "1", "") %}{% endcall %}
+      {% else %}
+      {% call choices::checkbox("send_invitation", tr.t("creation-invite-staff"), send_invitation, false, false, "", "1", "") %}{% endcall %}
+      {% endif %}
+    </div>
+    <div data-existing-staff-invite>
+      {% if teaching %}
+      {% call choices::checkbox("invite_existing", tr.t("creation-invite-teacher"), invite_existing, false, false, form.e("invite_existing"), "1", "") %}{% endcall %}
+      {% else %}
+      {% call choices::checkbox("invite_existing", tr.t("creation-invite-staff"), invite_existing, false, false, form.e("invite_existing"), "1", "") %}{% endcall %}
+      {% endif %}
+    </div>
+    {% if !teaching %}
+    <div data-invite-role>
     {% call inputs::select(form.name("access_role"), tr.t("staff-access-role"), access_roles, form.v("access_role"), tr.t("staff-access-help"), form.e("access_role")) %}{% endcall %}
-  {% endcall %}
-  {% else %}
-  <p class="t-small">{{ tr.t("staff-add-without-login") }}</p>
+    </div>
+    {% endif %}
+  </div>
   {% endif %}
   <div class="task-foot">{% call actions::button(tr.t("action-add"), "primary", "submit") %}{% endcall %}</div>
 </form>
