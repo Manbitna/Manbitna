@@ -23,7 +23,7 @@ cargo test -p app --test notification_center --test mcp --test demo_mailbox --te
 node --test crates/worker/tests/inbox_push.test.mjs
 cargo run -p tokens -- parity
 cargo run -p tokens -- budget
-npm run e2e -- tests/e2e/notification-center.spec.ts tests/e2e/school-install.spec.ts
+npm run e2e -- tests/e2e/notification-center.spec.ts tests/e2e/web-push-onboarding.spec.ts tests/e2e/notification-preferences.spec.ts tests/e2e/school-install.spec.ts
 ```
 
 Run `ios/ManbitnaAPI/sync-contracts.sh`, `ios/scripts/lint.sh` and `ios/scripts/xcb.sh test`. On Android run `cd android && ./gradlew :api:test :app:testDebugUnitTest :app:verifyPaparazziDebug :app:compileDebugAndroidTestKotlin`, then the relevant device navigation/permission suites. Verify generated clients and parity register the same destination.
