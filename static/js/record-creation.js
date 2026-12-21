@@ -1,4 +1,4 @@
-/* Inline name matches and invitation options in the student and staff creation forms. */
+/* Inline name matches and invitation options in the staff creation form. */
 (() => {
   'use strict';
 
@@ -34,79 +34,42 @@
     }
   };
 
+  const picker = document.querySelector('[data-person-autocomplete]');
+  const form = picker.closest('form');
+  const selected = picker.querySelector('[data-person-selected]');
+  const note = picker.querySelector('[data-person-selected-note]');
+  const name = picker.querySelector('#name_ar');
+
   const enableCreation = () => {
-    document.querySelectorAll('[data-invite-email]').forEach(updateInvite);
-    document.querySelectorAll('[data-person-autocomplete]').forEach((picker) => {
-      const selected = picker.querySelector('[data-person-selected]');
-      selected.disabled = false;
-      picker.querySelector('[data-person-selected-note]').hidden = !selected.value;
-      const fallback = picker.querySelector('[data-person-fallback]');
-      if (fallback) {
-        fallback.hidden = true;
-        fallback.querySelector('select').disabled = true;
-      }
-      const matches = picker.querySelector('[data-person-matches]');
-      if (matches) matches.hidden = false;
-      updateStaffInvitation(picker.closest('form'));
-    });
+    selected.disabled = false;
+    note.hidden = !selected.value;
+    const fallback = picker.querySelector('[data-person-fallback]');
+    fallback.hidden = true;
+    fallback.querySelector('select').disabled = true;
+    picker.querySelector('[data-person-matches]')?.removeAttribute('hidden');
+    updateStaffInvitation(form);
   };
   enableCreation();
   document.addEventListener('htmx:afterSwap', enableCreation);
-  document.addEventListener('input', (e) => {
-    const form = e.target.closest('form');
-    if (!form) return;
-    if (e.target.closest('[data-guardian-autocomplete]')) {
-      const block = e.target.closest('[data-guardian]');
-      block.querySelector('[data-select-guardian]').value = '';
-      block.querySelector('[data-select-guardian-person]').value = '';
-      block.querySelector('[data-guardian-matches]').replaceChildren();
-      block.querySelector('input[name$="_email"]').disabled = false;
-    }
-    const picker = e.target.id === 'name_ar' && e.target.closest('[data-person-autocomplete]');
-    if (picker) {
-      picker.querySelector('[data-person-selected]').value = '';
-      picker.querySelector('[data-person-selected-note]').hidden = true;
+  form.addEventListener('input', (event) => {
+    if (event.target === name) {
+      selected.value = '';
+      note.hidden = true;
       picker.querySelector('[data-person-matches]')?.setAttribute('hidden', '');
     }
-    form.querySelectorAll('[data-invite-email]').forEach(updateInvite);
     updateStaffInvitation(form);
   });
-  document.addEventListener('click', (e) => {
-    const guardian = e.target.closest('[data-guardian-name]');
-    if (guardian) {
-      const block = guardian.closest('[data-guardian]');
-      const picker = guardian.closest('[data-guardian-autocomplete]');
-      window.htmx?.trigger(picker, 'htmx:abort');
-      block.querySelector('[data-select-guardian]').value = guardian.dataset.guardianId || '';
-      block.querySelector('[data-select-guardian-person]').value = guardian.dataset.guardianPersonId || '';
-      const phone = block.querySelector('input[name$="_phone"]');
-      if (phone && guardian.dataset.guardianId) phone.value = '';
-      const name = picker.querySelector('input');
-      name.value = guardian.dataset.guardianName;
-      const email = block.querySelector('input[name$="_email"]');
-      if (email) {
-        email.value = '';
-        email.disabled = true;
-      }
-      block.querySelectorAll('[data-invite-email]').forEach(updateInvite);
-      block.querySelector('[data-guardian-matches]').replaceChildren();
-      name.focus();
-      return;
-    }
-    const option = e.target.closest('[data-person-id]');
-    const picker = option?.closest('[data-person-autocomplete]');
-    if (!picker) return;
+  picker.addEventListener('click', (event) => {
+    const option = event.target.closest('[data-person-id]');
+    if (!option) return;
     window.htmx?.trigger(picker, 'htmx:abort');
-    const name = picker.querySelector('#name_ar');
     name.value = option.textContent.trim();
-    picker.querySelector('[data-person-selected]').value = option.dataset.personId;
-    picker.querySelector('[data-person-selected-note]').hidden = false;
-    const form = picker.closest('form');
+    selected.value = option.dataset.personId;
+    note.hidden = false;
     const existingInvite = form.querySelector('[data-existing-staff-invite] input');
     if (existingInvite) existingInvite.checked = false;
     updateStaffInvitation(form);
     picker.querySelector('[data-person-matches]').hidden = true;
     name.focus();
   });
-
 })();
