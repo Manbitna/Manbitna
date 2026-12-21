@@ -67,3 +67,5 @@ T020 after US3; T021 after T017; Phase 7 after T020. T022 and T023 run in parall
 ## Strategy
 
 MVP is Phase 2 plus US1 and US2. Commit after each phase as `feat(030): … (FR-00x)`.
+
+Remaining mobile push integration and validation are tracked in [037 T041–T043](../037-mobile-push-notifications/tasks.md).

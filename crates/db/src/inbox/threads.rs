@@ -7,9 +7,9 @@ use uuid::Uuid;
 use crate::context::Request;
 use crate::inbox::{Refusal, access::PUBLISH_SCOPE, commands::reserve, notices::NOTICE_SCOPE};
 
-const THREAD_SCOPE: &str = include_str!("thread_scope.sql");
-const OFFICE_DUTIES: &str = include_str!("office_duties.sql");
-const HANDOVER_SCOPE: &str = "
+pub(super) const THREAD_SCOPE: &str = include_str!("thread_scope.sql");
+pub(super) const OFFICE_DUTIES: &str = include_str!("office_duties.sql");
+pub(super) const HANDOVER_SCOPE: &str = "
     , handover_scope AS (
         SELECT t.id, t.school_id, t.created_at, t.state, t.assignee_id,
                CASE WHEN duties.primary_id IS NULL AND t.assignee_id IS NOT NULL

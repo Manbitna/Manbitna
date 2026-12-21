@@ -2400,6 +2400,7 @@ inbox-student-ages-hint = أدخل كل نطاق بشرطة وافصل النط�
 inbox-author-corrections = السماح للمرسلين بتصحيح إعلاناتهم
 
 inbox-alert-prompt = لديك تنبيه جديد في بريد المدرسة.
+notification-school-alert = لديك تنبيه جديد من المدرسة.
 inbox-att-absence-reported = أُبلغ عن غياب معلّم يوم { $date }. افتح مكتب التعويض لمعالجته.
 inbox-att-absence-confirmed = أكّدت الإدارة غيابك يوم { $date }.
 inbox-att-absence-withdrawn = سُحب الغياب المسجَّل يوم { $date }. راجع جدولك.

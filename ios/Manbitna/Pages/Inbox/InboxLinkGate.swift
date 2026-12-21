@@ -8,6 +8,20 @@ import SwiftUI
 // notice to the shell, which pushes it on its navigation stack (`PendingNotice`). It says the notice is no
 // longer available when the school refuses.
 
+extension InboxSchemas.LinkTarget {
+    var schoolRoute: SchoolRoute? {
+        switch destination?.rawValue {
+        case "conversation": destinationId.map { SchoolRoute(.ConversationDetail, id: $0) }
+        case "thread": destinationId.map { SchoolRoute(.Inbox, id: $0, relatedId: "thread") }
+        case "handover": SchoolRoute(.Inbox, relatedId: "handover")
+        case "suggestions": SchoolRoute(.Suggestions)
+        case "progress": destinationId.map { SchoolRoute(.StudentProgress, id: $0) }
+        case nil: noticeId.map { SchoolRoute(.Inbox, id: $0) }
+        default: nil
+        }
+    }
+}
+
 /// What the link gate needs from the app, so it can be tested without one.
 @MainActor
 protocol LinkGateHost: AnyObject {
@@ -40,6 +54,7 @@ final class LinkGateModel {
     }
 
     let id = UUID()
+    private(set) var resolvedRoute: SchoolRoute?
     private(set) var state = State.resolving
     /// Called once the alert's membership is open, with the membership and the notice.
     @ObservationIgnored var onOpened: (@MainActor (_ membershipId: String, _ noticeId: String) -> Void)?
@@ -80,15 +95,21 @@ final class LinkGateModel {
             return
         }
         guard !Task.isCancelled else { return }
-        target = (resolved.membershipId, resolved.noticeId)
+        guard let route = resolved.schoolRoute else {
+            state = .unavailable(denied: false)
+            return
+        }
+        resolvedRoute = route
+        let destinationID = route.id ?? ""
+        target = (resolved.membershipId, destinationID)
         guard host.holds(resolved.membershipId) else {
             state = .unavailable(denied: true)
             return
         }
         if host.openMembershipId == resolved.membershipId {
-            opened(resolved.membershipId, resolved.noticeId)
+            opened(resolved.membershipId, destinationID)
         } else if host.openMembershipId != nil {
-            state = .confirming(membershipId: resolved.membershipId, noticeId: resolved.noticeId)
+            state = .confirming(membershipId: resolved.membershipId, noticeId: destinationID)
         } else {
             await switchAndOpen()
         }

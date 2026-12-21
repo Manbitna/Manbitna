@@ -98,3 +98,5 @@ A room has segment rules and dated grants. A notice retains its audience snapsho
 ## Assumptions
 
 This request supplies demand for exploring moderated discussion under Principle VIII. School opt-in, adult participation and text-first chat are proposed defaults. No change to live 005 until approved. Calls and file sharing are outside this review.
+
+Optional push for new posts follows [037](../037-mobile-push-notifications/spec.md). Notice discussions require explicit participation and group-room mutes suppress push.

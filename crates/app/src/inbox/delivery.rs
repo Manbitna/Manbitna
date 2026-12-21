@@ -286,7 +286,7 @@ async fn deliver(
         "/inbox/open/{}",
         locator(target.membership_id, target.recipient_id)
     );
-    let prompt = tr.t("inbox-alert-prompt");
+    let prompt = tr.t(if target.feature { "notification-school-alert" } else { "inbox-alert-prompt" });
     let email = if target.kind.is_none() {
         #[cfg(not(feature = "demo"))]
         {

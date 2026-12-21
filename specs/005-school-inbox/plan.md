@@ -101,3 +101,5 @@ specs/005-school-inbox/
 
 The design needs no constitution exception. Provider credential availability, legal approval and
 measured performance are implementation and release gates documented in the quickstart.
+
+037 extends the existing push dispatcher with private-thread events and an authenticated destination for an enquiry in the office handover list.

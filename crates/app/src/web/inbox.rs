@@ -976,11 +976,25 @@ async fn link(
         }
         Err(p) => return Err(p),
     };
-    let notice = inbox::dispatch::linked_notice(&req, recipient)
-        .await
-        .map_err(|e| auth.internal(e))?
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let path = format!("{}/notices/{notice}", base(&req.actor));
+    let inbox = base(&req.actor);
+    let path = if let Some(notice) = inbox::dispatch::linked_notice(&req, recipient)
+        .await.map_err(|e| auth.internal(e))?
+    {
+        format!("{inbox}/notices/{notice}")
+    } else {
+        let (kind, id) = inbox::dispatch::linked_feature(&req, recipient)
+            .await.map_err(|e| auth.internal(e))?
+            .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+        let school = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
+        match (kind.as_str(), id) {
+            ("thread", Some(id)) => format!("{inbox}/threads/{id}"),
+            ("handover", None) => format!("{inbox}/threads?view=handover"),
+            ("conversation", Some(id)) => format!("{school}/conversations/{id}"),
+            ("suggestions", None) => format!("{school}/suggestions"),
+            ("progress", Some(id)) => format!("{school}/family/progress/{id}"),
+            _ => return Err(auth.problem(ProblemCode::NotFound)),
+        }
+    };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(see_other_with_cookie(
         &path,

@@ -10,3 +10,13 @@ All rows belong to one school and are accessed under verified 001 context. Forei
 - **Aggregation**: school, recipient membership, category, pupil where needed, window start/end and pending source references; 15-minute windows, unique grouping key. On completion open the authorised list. Do not retain source content.
 
 Apply approved retention/exit policy to registration, outbox and delivery state; implementation must record an operational retention decision before real use. Demo records belong to the isolated demo copy and are cleared with it.
+
+## Persistence for the remaining optional categories
+
+Feature intents extend inbox_alert_intents. The inbox_feature_sources table stores the source table,
+immutable record ID and version within one school. Conversation and thread events have individual
+intents. Suggestion submissions and progress share one intent per school, category and UTC
+15-minute window. Dispatch uniqueness includes membership and installation and includes the pupil
+for progress. A pending group is eligible at window close and picked up by the next sweep. The
+opaque locator points to the recipient-owned dispatch, and current source access determines the
+destination on tap.

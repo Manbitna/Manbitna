@@ -1,0 +1,148 @@
+, feature_intent AS (
+    SELECT i.school_id, i.id, i.feature_kind, i.created_at + interval '23 hours' AS deadline,
+           school.school_day, school.name_ar, school.name_latin, school.default_language,
+           school.enabled_languages, school.digit_system,
+           CASE i.feature_kind
+               WHEN 'conversation' THEN 'conversations'
+               WHEN 'message' THEN 'private_messages'
+               WHEN 'assignment' THEN 'private_messages'
+               WHEN 'progress' THEN 'student_progress'
+               ELSE 'suggestions'
+           END AS category
+    FROM inbox_alert_intents i JOIN job_school school ON school.id = i.school_id
+    WHERE i.id = FEATURE_INTENT_ID AND i.feature_kind IS NOT NULL
+      AND (NOT FEATURE_DISPATCH OR (i.feature_ready_at <= now() AND i.created_at > now() - interval '23 hours'))
+), feature_sources AS MATERIALIZED (
+    SELECT f.*, i.feature_kind, i.school_day
+    FROM feature_intent i JOIN inbox_feature_sources f ON f.school_id = i.school_id AND f.intent_id = i.id
+), feature_members AS (
+    SELECT m.id, m.school_id, m.role, m.person_id, i.school_day,
+           coalesce(pref.enabled, true) AS push_enabled
+    FROM feature_intent i JOIN memberships m ON m.school_id = i.school_id
+    JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id AND p.archived_at IS NULL
+    LEFT JOIN notification_preferences pref ON pref.school_id = m.school_id AND pref.membership_id = m.id
+      AND pref.category = i.category
+    WHERE m.status = 'active' AND m.account_id IS NOT NULL AND daterange(m.starts_on, m.ends_on) @> i.school_day
+      AND FEATURE_MEMBER_FILTER
+), feature_threads AS (
+    SELECT f.school_id, f.feature_kind, msg.thread_id, msg.actor_id, NULL::uuid AS assignee_id
+    FROM feature_sources f JOIN inbox_messages msg ON msg.school_id = f.school_id AND msg.id = f.source_id
+    WHERE f.feature_kind = 'message'
+    UNION ALL
+    SELECT f.school_id, f.feature_kind, ev.thread_id, ev.actor_id, ev.assignee_id
+    FROM feature_sources f JOIN inbox_thread_events ev ON ev.school_id = f.school_id AND ev.id = f.source_id
+    WHERE f.feature_kind = 'assignment' AND ev.kind = 'assigned'
+      AND NOT EXISTS (SELECT FROM inbox_thread_events newer WHERE newer.school_id = ev.school_id
+          AND newer.thread_id = ev.thread_id AND newer.kind = 'assigned' AND newer.sequence > ev.sequence)
+), progress_targets AS (
+    SELECT l.school_id, l.student_id, l.actor_membership_id
+    FROM feature_sources f JOIN progress_lessons l ON l.school_id = f.school_id AND l.id = f.source_id
+    WHERE f.source_table = 'progress_lessons'
+      AND (NOT FEATURE_DISPATCH OR l.voided OR NOT (
+          SELECT latest.voided FROM progress_lessons latest WHERE latest.school_id = l.school_id
+            AND latest.root_id = l.root_id ORDER BY latest.position DESC LIMIT 1
+      ))
+    UNION ALL
+    SELECT p.school_id, l.student_id, p.actor_membership_id
+    FROM feature_sources f JOIN progress_practice p ON p.school_id = f.school_id AND p.id = f.source_id
+    JOIN progress_lessons l ON l.school_id = p.school_id AND l.id = p.lesson_root_id
+    WHERE f.source_table = 'progress_practice'
+      AND (NOT FEATURE_DISPATCH OR NOT (
+          SELECT latest.voided FROM progress_lessons latest WHERE latest.school_id = l.school_id
+            AND latest.root_id = l.root_id ORDER BY latest.position DESC LIMIT 1
+      ))
+    UNION ALL
+    SELECT h.school_id, h.student_id, h.actor_membership_id
+    FROM feature_sources f JOIN progress_handins h ON h.school_id = f.school_id AND h.id = f.source_id
+    WHERE f.source_table = 'progress_handins'
+      AND (NOT FEATURE_DISPATCH OR NOT (
+          SELECT latest.withdrawn FROM progress_exercises latest WHERE latest.school_id = h.school_id
+            AND latest.root_id = h.exercise_root_id ORDER BY latest.position DESC LIMIT 1
+      ))
+    UNION ALL
+    SELECT n.school_id, n.student_id, n.actor_membership_id
+    FROM feature_sources f JOIN progress_notes n ON n.school_id = f.school_id AND n.id = f.source_id
+    WHERE f.source_table = 'progress_notes'
+    UNION ALL
+    SELECT e.school_id, enrol.student_id, e.actor_membership_id
+    FROM feature_sources f JOIN progress_exercises e ON e.school_id = f.school_id AND e.id = f.source_id
+    JOIN group_enrolments enrol ON enrol.school_id = e.school_id AND enrol.group_id = e.group_id
+      AND daterange(enrol.starts_on, enrol.ends_on) @> f.school_day
+    JOIN students s ON s.school_id = enrol.school_id AND s.id = enrol.student_id AND s.status = 'enrolled'
+    WHERE f.source_table = 'progress_exercises'
+      AND daterange(enrol.starts_on, enrol.ends_on) @> e.due_on
+      AND (NOT FEATURE_DISPATCH OR e.withdrawn OR NOT EXISTS (SELECT FROM progress_exercises newer
+          WHERE newer.school_id = e.school_id AND newer.root_id = e.root_id AND newer.position > e.position AND newer.withdrawn))
+), feature_audience AS (
+    SELECT m.id AS membership_id, 'conversation'::text AS destination_kind, c.id AS destination_id, NULL::uuid AS pupil_id
+    FROM feature_sources f JOIN conversation_posts post ON post.school_id = f.school_id AND post.id = f.source_id
+    JOIN conversations c ON c.school_id = post.school_id AND c.id = post.conversation_id
+    JOIN memberships author ON author.school_id = c.school_id AND author.id = post.author_membership_id
+    JOIN feature_members m ON m.school_id = c.school_id AND m.person_id <> author.person_id
+    LEFT JOIN conversation_participation cp ON cp.school_id = c.school_id AND cp.conversation_id = c.id AND cp.membership_id = m.id
+    WHERE f.feature_kind = 'conversation' AND post.hidden_at IS NULL AND c.state <> 'archived'
+      AND (NOT FEATURE_DISPATCH OR (NOT coalesce(cp.muted, false)
+          AND (c.kind <> 'notice_discussion' OR cp.push_opted_in)))
+      AND NOT EXISTS (SELECT FROM conversation_member_windows w WHERE w.school_id = c.school_id
+          AND w.conversation_id = c.id AND w.membership_id = m.id AND
+          (w.ended_at IS NOT NULL OR w.history_from_pos > post.post_pos))
+      AND EXISTS (
+          WITH conv_ctx AS (
+              SELECT m.school_id, m.school_day, m.role::text AS actor_role, m.person_id, m.id AS membership_id
+          )
+          CONVERSATION_SCOPE
+          SELECT FROM live_eligible_conversations eligible WHERE eligible.conversation_id = c.id
+      )
+    UNION
+    SELECT m.id, target.kind, target.destination_id, NULL::uuid
+    FROM feature_threads f JOIN memberships actor ON actor.school_id = f.school_id AND actor.id = f.actor_id
+    JOIN feature_members m ON m.school_id = f.school_id AND m.person_id <> actor.person_id
+    CROSS JOIN LATERAL (
+        WITH context AS (
+            SELECT m.school_id, m.school_day, m.role::text AS actor_role, m.person_id, m.id AS membership_id
+        )
+        THREAD_SCOPE
+        SELECT 'thread'::text AS kind, t.id AS destination_id
+        FROM thread_membership t WHERE t.id = f.thread_id AND t.family_current AND t.participant
+          AND (f.feature_kind <> 'assignment' OR m.id = f.assignee_id)
+        UNION ALL
+        SELECT 'handover', NULL::uuid FROM handover_scope t WHERE t.id = f.thread_id AND f.feature_kind = 'message'
+    ) target
+    UNION
+    SELECT m.id, 'suggestions', NULL::uuid, NULL::uuid
+    FROM feature_members m JOIN feature_sources f ON f.school_id = m.school_id
+    JOIN suggestions s ON s.school_id = f.school_id AND s.id = f.source_id
+    WHERE f.feature_kind = 'suggestion_submission' AND m.role = 'director' AND (NOT FEATURE_DISPATCH OR s.decided_version IS NULL)
+    UNION
+    SELECT m.id, 'suggestions', NULL::uuid, NULL::uuid
+    FROM feature_members m JOIN feature_sources f ON f.school_id = m.school_id
+    JOIN suggestions s ON s.school_id = f.school_id AND s.id = f.source_id
+        AND s.author_person_id = m.person_id AND s.author_role = m.role
+    WHERE f.feature_kind = 'suggestion_decision' AND (NOT FEATURE_DISPATCH OR (s.decided_version = f.source_version AND s.seen_version < f.source_version))
+      AND CASE m.role
+          WHEN 'guardian' THEN EXISTS (
+              SELECT FROM guardians g JOIN guardian_links l ON l.school_id = g.school_id AND l.guardian_id = g.id
+              WHERE g.school_id = m.school_id AND g.person_id = m.person_id AND l.verified_at IS NOT NULL
+                AND daterange(l.starts_on, l.ends_on) @> m.school_day
+          )
+          WHEN 'teacher' THEN EXISTS (
+              SELECT FROM staff st WHERE st.school_id = m.school_id AND st.person_id = m.person_id
+                AND daterange(st.starts_on, st.ends_on) @> m.school_day
+                AND (EXISTS (SELECT FROM teaching_assignments t WHERE t.school_id = st.school_id AND t.staff_id = st.id
+                          AND daterange(t.starts_on, t.ends_on) @> m.school_day)
+                     OR EXISTS (SELECT FROM cover_assignments ca JOIN sessions cs ON cs.school_id = ca.school_id AND cs.id = ca.session_id
+                          WHERE ca.school_id = st.school_id AND ca.substitute_staff_id = st.id
+                            AND ca.ended_at IS NULL AND cs.session_date = m.school_day))
+          )
+          ELSE m.role IN ('administrator', 'finance_officer')
+      END
+    UNION
+    SELECT m.id, 'progress', p.student_id, p.student_id
+    FROM progress_targets p JOIN memberships actor ON actor.school_id = p.school_id AND actor.id = p.actor_membership_id
+    JOIN feature_members m ON m.school_id = p.school_id AND m.role = 'guardian' AND m.person_id <> actor.person_id
+    WHERE EXISTS (
+        SELECT FROM guardians g JOIN guardian_links l ON l.school_id = g.school_id AND l.guardian_id = g.id
+        WHERE g.school_id = m.school_id AND g.person_id = m.person_id AND l.student_id = p.student_id
+          AND l.verified_at IS NOT NULL AND daterange(l.starts_on, l.ends_on) @> m.school_day
+    )
+)
