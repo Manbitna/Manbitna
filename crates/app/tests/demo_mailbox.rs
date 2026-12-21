@@ -643,8 +643,8 @@ async fn the_new_categories_push_into_the_copys_mailbox_with_their_wording() {
     assert_eq!(target["childItem"]["itemType"], "test_item");
 }
 
-/// 037 T055 (Foundation 038–040, 2026-12-20): staff alerts. One staff alert lands in the copy's
-/// demo mailbox with the escalation line, and its link resolves to the route for its recipient only.
+/// A staff alert stays in the copy's demo mailbox. The native locator belongs to the recipient,
+/// and 041 FR-016 rejects a web click when the target has no live source record.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_staff_alert_writes_to_the_copys_mailbox_and_links_to_its_route() {
     use access_tests::new_id;
@@ -690,10 +690,9 @@ async fn a_staff_alert_writes_to_the_copys_mailbox_and_links_to_its_route() {
     assert_eq!(link["staffAlert"]["route"], "presence_request");
     assert_eq!(link["staffAlert"]["id"], target.to_string());
     assert!(link.get("noticeId").is_none());
-    // The web link opens the page 038 registered for its route (access is checked there).
+    // This carrier fixture uses a placeholder target with no live request to open.
     let web = site.get(&format!("/inbox/open/{locator}"), &browser, false).await;
-    assert_eq!(web.status, StatusCode::SEE_OTHER, "{}", web.body);
-    assert!(web.location().ends_with(&format!("/teacher/presence/{target}")), "{}", web.location());
+    assert_eq!(web.status, StatusCode::NOT_FOUND);
     // Another persona of the copy cannot open it.
     let switched = site.post("/demo/role", &mut browser, "persona=director&lang=en", address).await;
     assert_eq!(switched.status, StatusCode::SEE_OTHER);

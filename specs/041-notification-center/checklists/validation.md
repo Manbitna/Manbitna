@@ -9,7 +9,8 @@
 | Native parity | `tokens parity` passed, including the direction center and Home row (N01). |
 | Web assets | `tokens budget` passed. The director Home was 27.8 KB gzip, the center and preferences were 26.5 KB each, and every measured product page fit its 30 KB cap. The onboarding offer waits for the next eligible page when the user enters through a focused editing workflow. |
 | Browser and provider adapters | 19 Node tests passed across onboarding, Web Push and the existing native adapters. These tests use fixtures. |
-| Local browser smoke | Initial desktop and phone Chromium runs passed navigation, teacher preferences access, a simulated permission dialog after Enable, and offer behavior on tab resume and reload. |
+| Desktop and phone browsers | All 10 Chromium checks passed. They covered email sign-in, a simulated permission dialog after Enable, tab resume, Later, teacher preference access, the desktop rail, and More at 320 CSS pixels with the original bottom tabs. |
+| PostgreSQL access | Nine targeted checks passed, covering school and membership isolation, append-only reads, command replay, suggestion badge exclusions, preference isolation, demo-template coverage and urgent-link expiry on handoff to the backup. |
 | Director MCP | The center's list and both read tools passed against local PostgreSQL. Replaying a read wrote one audit record, and suggestion body text never appeared in the feed. |
 
 ## Staging prerequisites (T002)
