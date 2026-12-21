@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light" data-style="waha" data-palette="sidr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الإشعارات · منبتنا</title>
+<link rel="stylesheet" href="../../../static/css/tokens.css">
+<link rel="stylesheet" href="../../../static/css/base.css">
+<link rel="stylesheet" href="../../../static/css/components.css">
+<style>
+@font-face { font-family: "Noto Kufi Arabic"; src: url("../../../static/fonts/noto-kufi-arabic.woff2"); font-weight: 400 700 }
+@font-face { font-family: "IBM Plex Sans Arabic"; src: url("../../../static/fonts/plex-arabic-400.woff2"); font-weight: 400 }
+@font-face { font-family: "IBM Plex Sans Arabic"; src: url("../../../static/fonts/plex-arabic-600.woff2"); font-weight: 600 }
+body { margin: 0 }
+.board { direction: ltr; background: #eae5da; color: #221e18; padding: 32px; min-height: 100vh; font: 16px/1.5 system-ui }
+.board h1 { margin: 0 0 8px; font-size: 32px }
+.board p { margin: 0 0 22px }
+.board-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px }
+figure { margin: 0; max-width: 100% }
+figcaption { font-size: 14px; margin-block-end: 8px }
+figcaption a { color: #0f5a50 }
+iframe { display: block; border: 1px solid #c8c0b2; border-radius: 16px; max-width: 100%; background: #f6f2ea }
+.hero, .identity, .tabs, .list-head, .source-actions { display: flex; align-items: center; gap: 12px }
+.hero, .list-head { justify-content: space-between }
+.hero { background: var(--mb-main); color: var(--mb-on-main); padding: 20px; border-radius: 14px }
+.hero h1 { color: inherit; margin: 0 }
+.identity img { inline-size: 38px; block-size: 38px; border-radius: 10px; background: var(--mb-raised) }
+.identity small { display: block }
+.shell { min-height: 100vh; display: grid; grid-template-columns: 215px minmax(0, 1fr) }
+.rail { background: var(--mb-rail); display: flex; flex-direction: column; padding: 20px 14px; gap: 20px; border-inline-end: 1px solid var(--mb-line) }
+.rail footer { margin-block-start: auto }
+.nav { display: grid; gap: 5px }
+.nav span, .nav button { padding: 10px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 10px }
+.nav button { color: var(--mb-main-text); background: var(--mb-main-tint); text-align: start; font: inherit; font-weight: 600 }
+.count { margin-inline-start: auto; font-size: .85em; font-weight: 600 }
+.content { min-width: 0; padding: 24px; display: grid; align-content: start; gap: 18px }
+.section { border: 1px solid var(--mb-line); background: var(--mb-surface); border-radius: 14px; overflow: hidden }
+.list-head { padding: 10px 14px; border-block-end: 1px solid var(--mb-line); flex-wrap: wrap }
+.tabs { gap: 4px; flex-wrap: wrap }
+.tabs button { background: transparent; color: var(--mb-fg2); border: 1px solid transparent; border-radius: 100px; padding: 6px 12px; min-height: 44px; font: inherit }
+.tabs button[aria-pressed=true] { background: var(--mb-main-tint); color: var(--mb-main-text); border-color: var(--mb-main); font-weight: 600 }
+.events { list-style: none; padding: 0; margin: 0 }
+.events li + li { border-block-start: 1px solid var(--mb-line) }
+.event { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 77px; padding: 10px 14px; border: 0; background: transparent; color: inherit; text-align: start; font: inherit }
+.event:hover { background: var(--mb-bg) }
+.event[data-unread] { background: color-mix(in srgb, var(--mb-main-tint) 48%, var(--mb-surface)) }
+.lead { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--mb-sunken); color: var(--mb-main-text) }
+.event-text { min-width: 0 }
+.event-text strong, .event-text small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.event-text small, .event-meta, .muted { color: var(--mb-fg2); font-size: .88rem; line-height: 1.35 }
+.event-meta { display: grid; justify-items: end; gap: 2px; white-space: nowrap }
+.urgent { color: var(--mb-absent); font-weight: 600 }
+.dot { color: var(--mb-main-text); font-size: .75rem }
+.empty, .source { padding: 20px }
+.source h2, .setup h2 { margin: 0 }
+.setup { padding: 16px; background: var(--mb-main-tint); color: var(--mb-main-text); border: 1px solid var(--mb-line); border-radius: 12px }
+.setup p { margin: 6px 0 12px }
+.setup .btn, .source .btn { white-space: normal }
+.device-bar { display: none }
+button { cursor: pointer }
+@media (max-width: 620px) {
+  .shell { display: block; min-height: 0 }
+  .rail { display: none }
+  .content { padding: 12px; gap: 12px }
+  .hero { border-radius: 12px; padding: 14px }
+  .hero h1 { font-size: 1.15rem }
+  .list-head { padding: 6px 8px; gap: 4px }
+  .tabs button { padding-inline: 8px }
+  .event { padding-inline: 8px; min-height: 70px }
+  .device-bar { display: flex; justify-content: space-around; padding: 10px 4px; background: var(--mb-surface); border-block-start: 1px solid var(--mb-line) }
+  .device-bar span { display: grid; justify-items: center; font-size: .78rem }
+  .device-status { background: var(--mb-main); color: var(--mb-on-main); padding: 5px 16px; text-align: left; direction: ltr; font: 600 13px system-ui }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script id="prototype">
+const screen = window.previewScreen || new URLSearchParams(location.search).get("s");
+const app = document.querySelector("#app");
+const icon = name => `<svg class="icon icon-md" aria-hidden="true"><use href="../../../static/icons.svg#i-${name}"></use></svg>`;
+const school = "مدرسة النور النموذجية";
+const identity = `<div class="identity"><img src="../../../static/brand/mark-sidr.png" alt=""><div><b>${school}</b><small>نبيلة حداد · المديرة</small></div></div>`;
+const events = [
+  { title: "طلب حضور عاجل يحتاج متابعة", detail: "انقضت مهلة الردّ · طلبات الحضور", icon: "triangle-alert", time: "١٠:٤٢", unread: true, pending: true, urgent: true },
+  { title: "طلب تغطية حصة", detail: "العربية · الثانية أ", icon: "calendar", time: "١٠:١٨", unread: true, pending: true },
+  { title: "ملاحظة سلوك واردة", detail: "أمينة بوزيد · الثانية أ", icon: "message-circle", time: "٠٩:٥٦", unread: true, pending: false },
+  { title: "اقتراح بانتظار المراجعة", detail: "صندوق الاقتراحات", icon: "message-circle", time: "٠٩:٣٢", unread: false, pending: true },
+  { title: "أضيفت حصة استثنائية", detail: "القرآن · الثالثة أ", icon: "calendar-days", time: "٠٩:٠٥", unread: false, pending: false }
+];
+let filter = "all";
+let selected = null;
+let enabled = false;
+function setup() {
+  if (screen !== "android-web" && screen !== "iphone-web") return "";
+  const ios = screen === "iphone-web";
+  const title = enabled ? "إشعارات هذا الجهاز مفعّلة" : ios ? "الإشعارات على الآيفون" : "إشعارات هذا الجهاز";
+  const help = enabled ? "يمكنك تغيير الإذن من إعدادات الجهاز." : ios
+    ? "من قائمة المشاركة، اختر «إضافة إلى الشاشة الرئيسية». افتح تطبيق المدرسة من الأيقونة، ثم فعّل الإشعارات."
+    : "فعّلي الإشعارات لتصلك تنبيهات المدرسة حتى عند إغلاق الصفحة.";
+  return `<section class="setup"><h2 class="t-heading">${title}</h2><p>${help}</p>
+    ${!ios && !enabled ? '<button class="btn" type="button" data-variant="primary" data-enable>تفعيل الإشعارات</button>' : ""}</section>`;
+}
+function render() {
+  const count = events.filter(event => event.unread).length.toLocaleString("ar-DZ-u-nu-arab");
+  const list = events.map((event, index) => ({ event, index })).filter(({ event }) =>
+    filter === "unread" ? event.unread : filter === "pending" ? event.pending : true);
+  const title = selected === null ? "الإشعارات" : events[selected].title;
+  app.innerHTML = `<div class="shell">
+    <aside class="rail" aria-label="المدرسة">${identity}<nav class="nav">
+      <span>${icon("school")} الرئيسية</span><span>${icon("calendar")} اليوم</span>
+      <button data-back>${icon("bell")} الإشعارات <b class="count">${count}</b></button>
+      <span>${icon("message-circle")} الرسائل</span><span>${icon("users")} شؤون المدرسة</span>
+    </nav><footer class="t-small">منبتنا</footer></aside>
+    <main class="content">
+      ${screen === "iphone" || screen === "android" ? '<div class="device-status" aria-hidden="true">9:41</div>' : ""}
+      <header class="hero band lattice"><div>${identity}<h1 class="t-title">${title}</h1></div>
+        <span aria-label="${count} غير مقروءة">${icon("bell")} <bdi>${count}</bdi></span></header>
+      ${selected === null ? `${setup()}<section class="section" aria-label="قائمة الإشعارات">
+        <div class="list-head"><div class="tabs" role="group" aria-label="تصفية الإشعارات">
+          ${[["all","الكل"],["unread","غير مقروءة"],["pending","تحتاج متابعة"]].map(([key, label]) =>
+            `<button data-filter="${key}" aria-pressed="${filter === key}">${label}</button>`).join("")}</div>
+            <button type="button" class="btn" data-variant="secondary" data-size="small" data-read-all ${count === "٠" ? "disabled" : ""}>تعليم الكل كمقروء</button></div>
+        ${list.length ? `<ul class="events">${list.map(({event, index}) => `<li><button class="event" data-event="${index}" ${event.unread ? "data-unread" : ""}>
+          <span class="lead ${event.urgent ? "urgent" : ""}">${icon(event.icon)}</span>
+          <span class="event-text"><strong>${event.title}</strong><small>${event.detail}</small></span>
+          <span class="event-meta"><bdi>${event.time}</bdi>${event.unread ? '<span class="dot">● غير مقروء</span>' : ""}
+            ${event.urgent ? '<span class="urgent">عاجل</span>' : ""}</span></button></li>`).join("")}</ul>`
+          : '<p class="empty" role="status">لا توجد إشعارات في هذا العرض.</p>'}</section>`
+        : `<section class="section source"><p class="muted">${events[selected].detail}</p>
+          <p>${events[selected].pending ? "الحالة: تحتاج متابعة" : "آخر تحديث"}</p>
+          <div class="source-actions"><button class="btn" type="button" data-variant="secondary" data-back>العودة إلى الإشعارات</button></div></section>`}
+    </main></div>
+    <nav class="device-bar" aria-label="المدرسة">${[["school","الرئيسية"],["calendar","الجدول"],["message-circle","الرسائل"],["settings","المدرسة"]].map(([name,label]) => `<span>${icon(name)}${label}</span>`).join("")}</nav>`;
+}
+if (screen) {
+  render();
+  app.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.hasAttribute("data-back")) selected = null;
+    if (button.dataset.filter) filter = button.dataset.filter;
+    if (button.dataset.event !== undefined) {
+      selected = Number(button.dataset.event);
+      events[selected].unread = false;
+    }
+    if (button.hasAttribute("data-read-all")) events.forEach(item => { item.unread = false; });
+    if (button.hasAttribute("data-enable")) enabled = true;
+    render();
+    const target = button.dataset.filter ? app.querySelector(`[data-filter="${filter}"]`) : app.querySelector("h1");
+    target.tabIndex = target.tagName === "H1" ? -1 : 0;
+    target.focus();
+  });
+} else {
+  const variants = [
+    ["desktop", "Desktop web · director’s notification center", 810, 640],
+    ["android-web", "Android web · enable on this device", 370, 755],
+    ["iphone-web", "iPhone web · Home Screen setup", 370, 755],
+    ["android", "Android app · same office workflow", 350, 690],
+    ["iphone", "iPhone app · same office workflow", 350, 690]
+  ];
+  const source = "<!doctype html>" + document.documentElement.outerHTML;
+  app.innerHTML = `<main class="board" lang="en"><h1>Notification center</h1>
+    <p>Director’s view and mobile web setup. Try a filter, open an alert, or mark all as read.</p>
+    <div class="board-grid">${variants.map(([id, caption, width, height]) =>
+      `<figure><figcaption><a href="?s=${id}">${caption}</a></figcaption><iframe data-screen="${id}" title="${caption}" width="${width}" height="${height}"></iframe></figure>`).join("")}</div></main>`;
+  app.querySelectorAll("iframe").forEach(frame => {
+    frame.srcdoc = source.replace('<script id="prototype">', `<script id="prototype">window.previewScreen = "${frame.dataset.screen}";`);
+  });
+}
+</script>
+</body>
+</html>
