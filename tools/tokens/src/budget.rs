@@ -3,7 +3,7 @@
 //!
 //! | Budget | Limit | What is measured |
 //! |---|---|---|
-//! | Product CSS | 26 KB gzip | `tokens.css` + `base.css` + `components.css` + `print.css`, each gzipped on its own and added up (the bytes a product page downloads) |
+//! | Product CSS | 27 KB gzip | `tokens.css` + `base.css` + `components.css` + `print.css`, each gzipped on its own and added up (the bytes a product page downloads) |
 //! | Each font | 100 KB | the `.woff2` file in `static/fonts/` (already compressed, so raw size) |
 //! | Icon sprite | 15 KB gzip | `static/icons.svg` |
 //! | Page JS | 30 KB gzip | per `/design` page, the scripts that page references |
@@ -31,7 +31,8 @@ use flate2::write::GzEncoder;
 
 pub const KB: u64 = 1024;
 // Raised 25 → 26 KB on 2026-12-20: the 038–040 foundation (needs-attention list, per-pupil audience) and 039's extra-session styles add ~1.9 KB gzip of new components with no duplicate left to trim.
-pub const CSS_GZIP_MAX: u64 = 26 * KB;
+// Raised 26 → 27 KB on 2026-12-22: 26 KB had 9 bytes of room left, and 033 phone web adds the School page, the Messages segments and the scanner destination, with no unused style to remove.
+pub const CSS_GZIP_MAX: u64 = 27 * KB;
 pub const FONT_MAX: u64 = 100 * KB;
 pub const SPRITE_GZIP_MAX: u64 = 15 * KB;
 pub const PAGE_JS_GZIP_MAX: u64 = 30 * KB;
