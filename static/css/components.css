@@ -3670,12 +3670,15 @@ border-radius: var(--mb-radius-control);
 color: var(--mb-fg2);
 text-decoration: none;
 }
+.rail-search span {
+margin-inline-end: auto;
+}
 .rail-search kbd {
-margin-inline-start: auto;
 padding-inline: var(--mb-space-2);
 border: var(--mb-hair) solid var(--mb-line-strong);
-border-radius: var(--mb-radius-control);
+border-radius: calc(var(--mb-radius-control) / 2);
 font-family: system-ui, sans-serif;
+line-height: 1.5;
 font-size: var(--mb-caption-size);
 white-space: nowrap;
 }
