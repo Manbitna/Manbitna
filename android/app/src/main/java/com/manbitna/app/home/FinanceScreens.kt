@@ -145,16 +145,16 @@ internal fun TuitionScreen(api: TuitionApi, currency: String, version: Int, onOp
     val space = LocalMbSpacing.current
     var status by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
-    var summary by remember { mutableStateOf<TuitionSummary?>(null) }
-    val rows = remember { mutableStateListOf<TuitionCharge>() }
-    var next by remember { mutableStateOf<String?>(null) }
-    var failure by remember { mutableStateOf<Throwable?>(null) }
-    var loaded by remember { mutableStateOf(false) }
+    var summary by rememberKept("tuition-summary") { mutableStateOf<TuitionSummary?>(null) }
+    val rows = rememberKept("tuition-rows") { mutableStateListOf<TuitionCharge>() }
+    var next by rememberKept("tuition-next") { mutableStateOf<String?>(null) }
+    var failure by rememberKept("tuition-failure") { mutableStateOf<Throwable?>(null) }
+    var loaded by rememberKept("tuition-loaded") { mutableStateOf(false) }
     var more by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(version) { summary = runCatching { api.summary() }.getOrNull() }
-    LaunchedEffect(status, query, version) {
+    LoadEffect("tuition-summary", version, failed = { summary == null }) { runCatching { api.summary() }.getOrNull()?.let { summary = it } }
+    LoadEffect("tuition-rows", status, query, version, failed = { failure != null }) {
         loaded = false
         failure = null
         kotlinx.coroutines.delay(if (query.isEmpty()) 0 else 300)

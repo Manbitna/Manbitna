@@ -1,5 +1,6 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.ui.components.MbListCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +60,7 @@ fun StudentDirectoryScreen(
     val requests = remember { Mutex() }
     fun runQuery(block: () -> Unit) { scope.launch { requests.withLock { studentRequest(block) } } }
 
-    LaunchedEffect(state.query) {
+    LoadEffect("students", viewModel, state.query, failed = { viewModel.uiState.error != null }) {
         if (state.query.isNotEmpty()) kotlinx.coroutines.delay(300)
         requests.withLock { studentRequest { viewModel.refresh() } }
     }

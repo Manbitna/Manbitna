@@ -116,14 +116,10 @@ struct FamilyHomeView: View {
             }
         }
         .background(theme.colors.bg)
-        .refreshable {
-            await home.load()
-            await model.reload()
-            await loadChildItems()
-        }
-        .task { await home.load() }
-        .task { await model.reload() }
-        .task { await loadChildItems() }
+        // Back from a page does not load the home again (028 FR-036); a pull loads all three.
+        .mbLoad(owner: home) { await home.load(); return home.failure == nil }
+        .mbLoad(owner: model) { await model.reload(); return model.failure == nil }
+        .mbLoad(owner: childItems) { await loadChildItems() }
         .sheet(isPresented: $showAttendanceCard) {
             if let context = app.context, context.role == "student" {
                 StudentAttendanceCardView(api: app.api, membershipId: context.membershipId)
@@ -146,7 +142,7 @@ struct FamilyHomeView: View {
 
     private var band: some View {
         let children = model.children.isEmpty ? seedChildren : model.children
-        return MbHeaderBand {
+        return MbHeaderBand(stretches: true) {
             if let identity {
                 MbBandIdentity(
                     schoolName: identity.schoolName, roleAndPerson: identity.roleAndPerson,

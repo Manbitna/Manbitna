@@ -1,5 +1,7 @@
 package com.manbitna.app.context
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.webkit.WebView
@@ -7,7 +9,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
@@ -24,14 +28,15 @@ import kotlinx.coroutines.withContext
 internal fun SchoolLogo(api: KtorManbitnaApi, school: SchoolIdentity) {
     // No logo (or not loaded yet): the school mark, as the iPhone app and the school header fall back to.
     val path = school.logoUrl?.takeIf { it.startsWith("/logos/${school.schoolId}-") } ?: return MbMark(kind = MbMarkKind.School, size = 36.dp)
-    val bytes by produceState<Pair<String, ByteArray>?>(null, path) {
-        value = null
-        value = try {
-            api.schoolLogo(path)?.takeIf { it.size <= 512 * 1024 }?.let { path to it }
+    // Kept with the page (028 FR-036): the band does not fall back to the mark each time the home shows again.
+    var bytes by rememberKept("logo", path) { mutableStateOf<Pair<String, ByteArray>?>(null) }
+    LoadEffect("logo", path) {
+        try {
+            bytes = api.schoolLogo(path)?.takeIf { it.size <= 512 * 1024 }?.let { path to it }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            null
+            markFailed()
         }
     }
     val content = bytes?.takeIf { it.first == path }?.second ?: return MbMark(kind = MbMarkKind.School, size = 36.dp)
@@ -62,8 +67,9 @@ internal fun SchoolLogo(api: KtorManbitnaApi, school: SchoolIdentity) {
             onRelease = WebView::destroy,
         )
     } else {
-        val bitmap by produceState<android.graphics.Bitmap?>(null, content) {
-            value = withContext(Dispatchers.Default) {
+        var bitmap by rememberKept("logo-bitmap", content) { mutableStateOf<android.graphics.Bitmap?>(null) }
+        if (bitmap == null) LaunchedEffect(content) {
+            bitmap = withContext(Dispatchers.Default) {
                 val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(content, 0, content.size, options)
                 val size = maxOf(options.outWidth, options.outHeight)

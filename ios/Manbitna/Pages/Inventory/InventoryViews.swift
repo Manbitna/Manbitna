@@ -37,10 +37,12 @@ struct InventoryListView: View {
         }
         .background(theme.colors.bg)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("inventory-add")) { adding = true } } }
-        .task { await model.reload() }
-        .task(id: model.numberQuery) {
-            try? await Task.sleep(for: .milliseconds(300))
-            if !Task.isCancelled { await model.reload() }
+        .mbLoad(id: model.numberQuery, owner: model) {
+            // The first load is at once; typing a number waits for a pause.
+            if !model.numberQuery.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+            guard !Task.isCancelled else { return false }
+            await model.reload()
+            return model.failure == nil
         }
         .sheet(isPresented: $adding) {
             InventoryFormView(service: model.service, item: nil) { adding = false; Task { await model.reload() } }
@@ -100,7 +102,8 @@ struct InventoryFormView: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
-        .task {
+        // A form: filled once, never again on a return or a pull (028 FR-036, FR-037).
+        .mbLoad(refreshable: false) { () async -> Void in
             if let options = try? await service.options() { rooms = options.rooms; next = options.next }
             if let item {
                 number = String(item.number); type = item._type; roomId = item.roomId ?? ""
@@ -178,7 +181,7 @@ struct InventoryItemView: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
-        .task { await load() }
+        .mbLoad { await load() }
         .sheet(isPresented: $editing) {
             if let item = loaded?.item {
                 InventoryFormView(service: service, item: item) { editing = false; Task { await load() } }

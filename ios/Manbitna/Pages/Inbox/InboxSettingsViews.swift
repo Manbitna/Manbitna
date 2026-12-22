@@ -51,7 +51,7 @@ struct InboxSettingsView: View {
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        InboxPage(title: l10n.t("inbox-settings"), onBack: onBack) {
+        InboxPage(title: l10n.t("inbox-settings"), onBack: onBack, pull: false) {
             InboxLoad(env: env, fetch: { (try await env.service.settings(), try await Self.officeStaff(env)) }) { loaded, _ in
                 InboxSettingsForm(env: env, initial: loaded.0, staff: loaded.1)
             }
@@ -228,9 +228,10 @@ struct NotificationPreferencesView: View {
             InboxFeedback(actions: actions, fallback: preferences == nil ? { Task { await load() } } : nil)
             if let preferences { content(preferences) }
         }
-        .task {
+        .mbLoad(owner: actions) {
             await env.push?.refreshPermissionState()
             await load()
+            return actions.error == nil
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await env.push?.refreshPermissionState() } }

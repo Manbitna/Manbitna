@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.rememberKept
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -29,9 +30,9 @@ internal fun NoticeHistoryScreen(
     InboxPage(R.string.inbox_history, modifier, back) {
         key(generation) {
             val actions = rememberInboxActions()
-            var next by remember { mutableStateOf<String?>(null) }
-            var extra by remember { mutableStateOf<List<Version>>(emptyList()) }
-            InboxLoad(actions, {
+            var next by rememberKept("history-next/$id") { mutableStateOf<String?>(null) }
+            var extra by rememberKept("history-extra/$id") { mutableStateOf<List<Version>>(emptyList()) }
+            InboxLoad("history/$id", actions, {
                 val detail = membership.notice(id)
                 detail to membership.history(id).also { next = it.nextCursor }
             }) { (detail, history), _ ->

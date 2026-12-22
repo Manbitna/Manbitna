@@ -22,6 +22,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -189,7 +190,7 @@ internal fun SchedulingDestination(
     }
     when (route.page) {
         SchoolPage.Today -> {
-            val vm = remember(api) { ScheduleViewModel(api) }
+            val vm = rememberKept("today", api) { ScheduleViewModel(api) }
             OfficeTodayScreen(
                 vm, today.toString(), arabicIndic,
                 now = { LocalDateTime.now(zone) },
@@ -218,7 +219,7 @@ internal fun SchedulingDestination(
             StaffDirectoryScreen(vm, { open(SchoolRoute(SchoolPage.StaffDetail, it)) }, back, modifier)
         }
         SchoolPage.StaffDetail, SchoolPage.OwnStaff -> {
-            val vm = remember(api) { StaffViewModel(api) }
+            val vm = rememberKept("staff-detail", api) { StaffViewModel(api) }
             StaffDetailScreen(
                 vm, route.id, route.page == SchoolPage.OwnStaff, back, modifier, today = today,
                 onOpenWeek = route.id?.takeIf { route.page == SchoolPage.StaffDetail }?.let { id ->
@@ -231,7 +232,7 @@ internal fun SchedulingDestination(
             GroupsListScreen(vm, !access.office, { open(SchoolRoute(SchoolPage.GroupDetail, it)) }, back, modifier)
         }
         SchoolPage.GroupDetail -> {
-            val vm = remember(api) { GroupsViewModel(api) }
+            val vm = rememberKept("group-detail", api) { GroupsViewModel(api) }
             GroupDetailScreen(
                 vm, route.requiredId, !access.office, back, modifier,
                 onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
@@ -250,13 +251,13 @@ internal fun SchedulingDestination(
             )
         }
         SchoolPage.Calendar -> {
-            val vm = remember(api) { CalendarViewModel(api) }
+            val vm = rememberKept("calendar", api) { CalendarViewModel(api) }
             CalendarScreen(vm, back, modifier, onOpenRoomWeek = { open(subjectWeek(SubjectKind.Room, it)) })
         }
         SchoolPage.SubjectWeek -> {
             val kind = requireNotNull(SubjectKindRoute.of(route.relatedId))
             val subject = WeekSubject(kind, route.requiredId)
-            val vm = remember(api, subject) { SubjectWeekViewModel(api) }
+            val vm = rememberKept("subject-week", api, subject) { SubjectWeekViewModel(api) }
             SubjectWeekScreen(
                 vm = vm,
                 subject = subject,
@@ -281,7 +282,7 @@ internal fun SchedulingDestination(
             )
         }
         SchoolPage.Timetables -> {
-            val vm = remember(api) { TimetableEditorViewModel(api) }
+            val vm = rememberKept("timetables", api) { TimetableEditorViewModel(api) }
             TimetableVersionsScreen(vm, { open(SchoolRoute(SchoolPage.Timetable, it)) }, back, modifier)
         }
         SchoolPage.Timetable, SchoolPage.Changes -> LoadForRoute(
@@ -291,12 +292,12 @@ internal fun SchedulingDestination(
             title = if (route.page == SchoolPage.Timetable) R.string.timetable_title else R.string.changes_title,
         ) { choices ->
             if (route.page == SchoolPage.Timetable) {
-                val vm = remember(api) { TimetableEditorViewModel(api) }
+                val vm = rememberKept("timetable", api) { TimetableEditorViewModel(api) }
                 TimetableEditorScreen(
                     vm, route.requiredId, choices.groups, choices.teachers, choices.rooms, arabicIndic, back, modifier,
                 )
             } else {
-                val vm = remember(api) { ChangesViewModel(api) }
+                val vm = rememberKept("changes", api) { ChangesViewModel(api) }
                 val from = route.date?.let(LocalDate::parse) ?: today
                 ChangesScreen(
                     vm, from.toString(), from.plusDays(7).toString(),
@@ -409,7 +410,7 @@ internal fun AttendanceWorkDestination(
             }
         }
         SchoolPage.MyAbsences -> LoadForRoute(scheduling, { scheduling.getMyStaff() }) { ownStaff ->
-            val vm = remember(api) { AbsencesViewModel(api) }
+            val vm = rememberKept("my-absences", api) { AbsencesViewModel(api) }
             MyAbsencesScreen(
                 vm,
                 onOpenAbsence = { open(SchoolRoute(SchoolPage.MyAbsence, it)) },
@@ -421,7 +422,7 @@ internal fun AttendanceWorkDestination(
             )
         }
         SchoolPage.OfficeAbsences -> {
-            val vm = remember(api) { AbsencesViewModel(api) }
+            val vm = rememberKept("office-absences", api) { AbsencesViewModel(api) }
             AbsencesScreen(
                 vm, { open(SchoolRoute(SchoolPage.OfficeAbsence, it)) },
                 onEnterOnBehalf = if (access.office) ({ open(SchoolRoute(SchoolPage.PickAbsentTeacher)) }) else null,
@@ -431,13 +432,13 @@ internal fun AttendanceWorkDestination(
             )
         }
         SchoolPage.PickAbsentTeacher -> {
-            val vm = remember(scheduling) { StaffViewModel(scheduling) }
+            val vm = rememberKept("pick-teacher", scheduling) { StaffViewModel(scheduling) }
             StaffDirectoryScreen(
                 vm, { open(SchoolRoute(SchoolPage.ReportTeacherAbsence, it)) }, back, modifier, selectionOnly = true,
             )
         }
         SchoolPage.MyAbsence, SchoolPage.OfficeAbsence -> {
-            val vm = remember(api) { AbsencesViewModel(api) }
+            val vm = rememberKept("absence", api) { AbsencesViewModel(api) }
             AbsenceDetailScreen(
                 vm, route.requiredId, canConfirm = route.page == SchoolPage.OfficeAbsence,
                 onOpenCoverDesk = null,
@@ -448,7 +449,7 @@ internal fun AttendanceWorkDestination(
             )
         }
         SchoolPage.CoverDesk -> {
-            val vm = remember(api) { CoverDeskViewModel(api) }
+            val vm = rememberKept("cover-desk", api) { CoverDeskViewModel(api) }
             CoverDeskScreen(
                 vm, route.date,
                 onOpenOptions = reviewCover,
@@ -461,12 +462,12 @@ internal fun AttendanceWorkDestination(
                 it.session.id == route.id && it.absenceId == route.relatedId && it.absenceStatus == "confirmed"
             } ?: throw NoSuchElementException()
         }) { item ->
-            val vm = remember(api) { CoverOptionsViewModel(api) }
-            val option = remember(presence) { presence?.takeIf { access.office }?.let { com.manbitna.app.presence.CoverPresenceOption(it) } }
+            val vm = rememberKept("cover-options", api) { CoverOptionsViewModel(api) }
+            val option = rememberKept("cover-presence", presence) { presence?.takeIf { access.office }?.let { com.manbitna.app.presence.CoverPresenceOption(it) } }
             CoverOptionsSheet(vm, item, back, modifier, option)
         }
         SchoolPage.CoverHistory -> {
-            val vm = remember(api) { CoverOptionsViewModel(api) }
+            val vm = rememberKept("cover-history", api) { CoverOptionsViewModel(api) }
             CoverHistoryScreen(vm, route.requiredId, modifier)
         }
         SchoolPage.Outstanding -> {
@@ -477,11 +478,11 @@ internal fun AttendanceWorkDestination(
             )
         }
         SchoolPage.ReleaseQueue -> {
-            val vm = remember(api) { ReleaseQueueViewModel(api) }
+            val vm = rememberKept("release-queue", api) { ReleaseQueueViewModel(api) }
             ReleaseQueueScreen(vm, modifier, onOpenRegister = { open(SchoolRoute(SchoolPage.Register, it)) })
         }
         SchoolPage.AbsentPupils -> {
-            val vm = remember(api) { AbsentPupilsViewModel(api) }
+            val vm = rememberKept("absent-pupils", api) { AbsentPupilsViewModel(api) }
             AbsentPupilsScreen(vm, { student, mark ->
                 open(if (access.allows(SchoolPage.CallGuardian)) SchoolRoute(SchoolPage.CallGuardian, student, mark)
                 else SchoolRoute(SchoolPage.PupilAttendance, student))
@@ -510,7 +511,7 @@ internal fun AttendanceWorkDestination(
             }
         }
         SchoolPage.PupilAttendance -> {
-            val vm = remember(api) { PupilAttendanceViewModel(api, loadContactAttempts = access.office && access.contacts) }
+            val vm = rememberKept("pupil-attendance", api) { PupilAttendanceViewModel(api, loadContactAttempts = access.office && access.contacts) }
             PupilAttendanceScreen(vm, route.requiredId, modifier, showContactAttempts = access.office && access.contacts)
         }
         SchoolPage.AttendanceSettings -> {
@@ -530,16 +531,21 @@ internal fun <T> LoadForRoute(
     @StringRes title: Int = R.string.home_title,
     content: @Composable (T) -> Unit,
 ) {
-    var retry by remember(key) { mutableIntStateOf(0) }
-    val result by produceState<Result<T>?>(null, key, retry) {
-        value = null
-        value = try {
+    var retry by rememberKept("route-retry", key) { mutableIntStateOf(0) }
+    var result by rememberKept("route", key) { mutableStateOf<Result<T>?>(null) }
+    var lastFailed by rememberKept("route-failed", key) { mutableStateOf(false) }
+    LoadEffect("route", key, retry, failed = { lastFailed }) {
+        // A reload keeps what is on screen; only a first load that fails shows the failure.
+        if (result?.isFailure == true) result = null
+        val next = try {
             Result.success(load())
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             Result.failure(error)
         }
+        lastFailed = next.isFailure
+        if (next.isSuccess || result == null) result = next
     }
     val loaded = result
     // A placeholder keeps the page's header, so Back is the same control while it loads or fails.

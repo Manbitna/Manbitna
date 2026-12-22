@@ -40,8 +40,10 @@ struct StudentRecordPage: View {
                 }
             }
         }
+        // The history tab inside loads too: one pull runs both (028 FR-037).
+        .mbRefreshScope()
         .background(theme.colors.bg)
-        .task(id: studentId) { await load() }
+        .mbLoad(id: studentId) { await load(); return failure == nil }
         .toolbar {
             if let current = detail, current.permissions.canEdit {
                 ToolbarItem(placement: .topBarTrailing) { manage(current) }
@@ -374,7 +376,7 @@ struct StudentHistoryList: View {
                 .padding(Tokens.Space.s4)
             }
         }
-        .task(id: studentId) { await load(cursor: nil) }
+        .mbLoad(id: studentId) { await load(cursor: nil); return failure == nil }
     }
 
     private func meta(_ event: StudentSchemas.HistoryEvent, _ format: StudentFormat) -> String {

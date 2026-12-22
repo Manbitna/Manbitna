@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.rememberKept
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +38,7 @@ internal fun NoticeScreen(
 ) {
     val actions = rememberInboxActions()
     val scope = rememberCoroutineScope()
-    var reload by remember { mutableStateOf(0) }
+    var reload by rememberKept("notice-reload/$id") { mutableStateOf(0) }
     // The version whose opening the school has confirmed (015 FR-026). It is saved, so a rotation,
     // a revisit or a reload of a confirmed opening never records it again.
     var openedSequence by rememberSaveable(id) { mutableStateOf<Int?>(null) }
@@ -48,7 +49,7 @@ internal fun NoticeScreen(
     InboxPage(R.string.inbox_notice, modifier, back, framed = !sheet, titleText = title) {
         androidx.compose.runtime.key(reload) {
             val load = rememberInboxActions()
-            InboxLoad(load, { membership.notice(id) }) { notice, _ ->
+            InboxLoad("notice/$id/$reload", load, { membership.notice(id) }) { notice, _ ->
                 val item = notice.item
                 // Opening is what the person actually saw: it is recorded when this notice is on screen,
                 // independently of acknowledging. A list, a prefetch or a preview never reaches here.

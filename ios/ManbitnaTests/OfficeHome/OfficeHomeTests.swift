@@ -108,6 +108,19 @@ import Testing
         #expect(model.refreshSeconds == 300)
     }
 
+    // 028 FR-036 with 012 FR-047: back on Home within the refresh time, after no write of the app, waits for the rest.
+    @Test func aRecentAnswerIsNotAskedAgainUntilItsTimeOrAWrite() async throws {
+        let model = OfficeHomeModel(service: Script([.success(try decode(Self.director))]))
+        #expect(model.freshFor() == nil, "nothing loaded yet")
+        await model.load()
+        // The revision the load started from (other suites may write meanwhile).
+        let revision = try #require(model.fresh?.revision)
+        let left = try #require(model.freshFor(revision: revision))
+        #expect(left > .seconds(290) && left <= .seconds(300))
+        #expect(model.freshFor(now: .now + .seconds(301), revision: revision) == nil, "the five minutes are over")
+        #expect(model.freshFor(revision: revision + 1) == nil, "a write of the app's own")
+    }
+
     @Test func onlySessionsUnderWayRunAndALateArrivalIsNotAbsent() async throws {
         // A summary with a day: the sessions are read only when it has a timeline.
         let day = Self.director.replacingOccurrences(of: #""uncoveredNone":true"#, with: #""timeline":{"now":"13:00","done":0,"doneGroups":[],"upcoming":[],"upcomingTotal":0,"target":{"screen":"office_today","webPath":"/t"}}"#)

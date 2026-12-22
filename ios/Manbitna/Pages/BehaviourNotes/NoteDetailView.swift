@@ -114,8 +114,7 @@ struct NoteDetailView: View {
         }
         .background(theme.colors.bg)
         .navigationTitle(model.note.map { l10n.t("behaviour-detail-title", $0.studentName) } ?? "")
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .sheet(item: $sheet) { which in
             NavigationStack {
                 ScrollView { sheetContent(which) }

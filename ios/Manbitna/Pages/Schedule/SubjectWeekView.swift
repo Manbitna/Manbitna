@@ -65,9 +65,8 @@ struct SubjectWeekView: View {
                 }
             }
         }
-        .task { await model.loadContext() }
-        .task(id: "\(model.offset)|\(model.draftId ?? "")") { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model, name: "context", refreshable: false) { await model.loadContext() }
+        .mbLoad(id: "\(model.offset)|\(model.draftId ?? "")", owner: model) { await model.load(); return model.failure == nil }
     }
 
     /// The timetable in force, then each open draft (FR-013).

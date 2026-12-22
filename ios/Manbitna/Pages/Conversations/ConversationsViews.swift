@@ -37,8 +37,9 @@ enum ConversationsPages: PageArea {
 // MARK: - List screen
 
 private struct ConversationsListView: View {
-    @State private var model: ConversationsModel
-    @State private var query = ""
+    // Kept with the Messages tab (028 FR-036).
+    @MbKept private var model: ConversationsModel
+    @MbKept("conversations.query") private var query = ""
     @State private var showCreateRoom = false
     @State private var showSettings = false
     @State private var showNewMenu = false
@@ -53,7 +54,7 @@ private struct ConversationsListView: View {
         service: any ConversationsService, schoolId: String, role: String,
         onOpen: @escaping (String) -> Void, onNewNotice: (() -> Void)?
     ) {
-        _model = State(initialValue: ConversationsModel(service: service, schoolId: schoolId, role: role))
+        _model = MbKept(wrappedValue: ConversationsModel(service: service, schoolId: schoolId, role: role), "conversations")
         self.onOpen = onOpen
         self.onNewNotice = onNewNotice
     }
@@ -99,15 +100,12 @@ private struct ConversationsListView: View {
 
                 }
             }
-            .refreshable {
-                await model.loadList(silent: true)
-                await model.loadOptions()
-            }
         }
         .background(colors.bg)
-        .task {
-            await model.loadList()
+        .mbLoad(owner: model, name: "list") {
+            await model.loadList(silent: !model.items.isEmpty)
             await model.loadOptions()
+            return model.lastError == nil
         }
         .task {
             await model.runLiveLoop(conversationId: nil)
@@ -548,12 +546,17 @@ private struct ConversationDetailView: View {
                 }
             }
         }
-        .task(id: conversationId) {
+        // The room loads once; coming back to it fetches only what changed meanwhile (028 FR-036).
+        .mbLoad(id: conversationId, owner: model, name: "room", refreshable: false) {
             hasScrolledInitially = false
             draft = model.draft(for: conversationId, visibility: "public")
             await model.sync(conversationId: conversationId, fullReload: true)
+            return model.lastError == nil
         }
         .task(id: conversationId) {
+            if model.activeSummary?.id == conversationId {
+                await model.sync(conversationId: conversationId, silent: true)
+            }
             await model.runLiveLoop(conversationId: conversationId)
         }
         .sheet(isPresented: $showCreatePoll) {

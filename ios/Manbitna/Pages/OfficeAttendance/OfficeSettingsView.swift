@@ -23,8 +23,7 @@ struct OfficeSettingsView: View {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
         }
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.problem == nil }
     }
 }
 

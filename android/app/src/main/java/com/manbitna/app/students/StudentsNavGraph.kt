@@ -1,5 +1,6 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.home.rememberKept
 import com.manbitna.app.api.SubjectKind
 import com.manbitna.app.home.subjectWeek
 import androidx.compose.material3.CircularProgressIndicator
@@ -145,7 +146,7 @@ internal fun StudentsNavGraph(
             modifier = modifier,
         )
         SchoolPage.Duplicates -> {
-            val vm = remember(api, membershipId) { DuplicatesViewModel(api, membershipId) }
+            val vm = rememberKept("duplicates", api, membershipId) { DuplicatesViewModel(api, membershipId) }
             DuplicatesScreen(vm, { open(SchoolRoute(SchoolPage.StudentRecord, it)) }, back, modifier)
         }
         SchoolPage.Import -> {

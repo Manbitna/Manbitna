@@ -1,5 +1,7 @@
 package com.manbitna.app.suggestions
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbBottomSheet
 import androidx.compose.foundation.layout.padding
@@ -165,10 +167,10 @@ private fun SuggestionBox(
 ) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var rows by remember { mutableStateOf<List<Suggestion>>(emptyList()) }
-    var next by remember { mutableStateOf<String?>(null) }
-    var failure by remember { mutableStateOf<Throwable?>(null) }
-    var loaded by remember { mutableStateOf(false) }
+    var rows by rememberKept("suggestions", answered) { mutableStateOf<List<Suggestion>>(emptyList()) }
+    var next by rememberKept("suggestions-next", answered) { mutableStateOf<String?>(null) }
+    var failure by rememberKept("suggestions-failure", answered) { mutableStateOf<Throwable?>(null) }
+    var loaded by rememberKept("suggestions-loaded", answered) { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
 
     suspend fun fetch(cursor: String?) {
@@ -185,10 +187,7 @@ private fun SuggestionBox(
         }
     }
     // The send id changes exactly when a suggestion was delivered: that reloads the list.
-    LaunchedEffect(answered, draft.id) {
-        loaded = false
-        rows = emptyList()
-        next = null
+    LoadEffect("suggestions", answered, draft.id, failed = { failure != null }) {
         fetch(null)
     }
 
@@ -325,7 +324,7 @@ private fun Participation(api: SuggestionsApi, access: SuggestionAccess) {
 private fun SuggestionDetailView(state: SuggestionDetail, identity: SuggestionIdentity, canReview: Boolean) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    LaunchedEffect(state) { state.load() }
+    LoadEffect("suggestion", state, failed = { state.failure != null }) { state.load() }
     val item = state.item
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
         if (state.stale) item(key = "stale") { MbBanner(MbBannerKind.Warning, stringResource(R.string.suggestions_stale)) }

@@ -1,5 +1,7 @@
 package com.manbitna.app.family
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,9 +79,9 @@ fun ChildAttendanceScreen(
     monthNames: String? = null,
     header: @Composable () -> Unit = {},
 ) {
-    var failure by remember(vm, studentId) { mutableStateOf<Throwable?>(null) }
-    var attempt by remember(vm, studentId) { mutableStateOf(0) }
-    LaunchedEffect(studentId, attempt) {
+    var failure by rememberKept("child-attendance-failure", vm, studentId) { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("child-attendance-attempt", vm, studentId) { mutableStateOf(0) }
+    LoadEffect("child-attendance", vm, studentId, attempt, failed = { failure != null || vm.problem != null }) {
         failure = null
         try {
             vm.loadChild(studentId)
@@ -100,9 +102,9 @@ fun MyAttendanceScreen(
     monthNames: String? = null,
     header: @Composable () -> Unit = {},
 ) {
-    var failure by remember(vm) { mutableStateOf<Throwable?>(null) }
-    var attempt by remember(vm) { mutableStateOf(0) }
-    LaunchedEffect(attempt) {
+    var failure by rememberKept("my-attendance-failure", vm) { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("my-attendance-attempt", vm) { mutableStateOf(0) }
+    LoadEffect("my-attendance", vm, attempt, failed = { failure != null || vm.problem != null }) {
         failure = null
         try {
             vm.loadMine()

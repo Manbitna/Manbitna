@@ -1,5 +1,7 @@
 package com.manbitna.app.behaviour
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,14 +85,14 @@ internal fun NoteDetailScreen(
     callGuardians: CallGuardians? = null,
 ) {
     val scope = rememberCoroutineScope()
-    var detail by remember(noteId) { mutableStateOf<BehaviourNoteDetail?>(null) }
-    var loadProblem by remember(noteId) { mutableStateOf<ApiProblem?>(null) }
+    var detail by rememberKept("note", noteId) { mutableStateOf<BehaviourNoteDetail?>(null) }
+    var loadProblem by rememberKept("note-problem", noteId) { mutableStateOf<ApiProblem?>(null) }
     var actionProblem by remember(noteId) { mutableStateOf<ApiProblem?>(null) }
-    var messages by remember(noteId) { mutableStateOf<List<BehaviourStaffMessage>>(emptyList()) }
+    var messages by rememberKept("note-messages", noteId) { mutableStateOf<List<BehaviourStaffMessage>>(emptyList()) }
     var draft by rememberSaveable(noteId) { mutableStateOf("") }
     var sheet by remember { mutableStateOf<DetailSheet?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(noteId, attempt) {
+    var attempt by rememberKept("note-attempt", noteId) { mutableIntStateOf(0) }
+    LoadEffect("note", noteId, attempt) {
         loadProblem = null
         try {
             detail = api.detail(noteId)
@@ -98,6 +100,7 @@ internal fun NoteDetailScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: ProblemException) {
+            markFailed()
             if (detail == null) loadProblem = e.problem
         }
     }

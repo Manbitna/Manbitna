@@ -115,6 +115,7 @@ class HttpAttendanceApi(
         try {
             if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = conn.responseCode
+            com.manbitna.api.DataRevision.record(method, status)
             val stream = if (status in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) throw ProblemException(parseProblem(status, text))

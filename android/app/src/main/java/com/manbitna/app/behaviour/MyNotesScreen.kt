@@ -1,5 +1,7 @@
 package com.manbitna.app.behaviour
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,9 +41,9 @@ import kotlinx.coroutines.CancellationException
 /** «ملاحظاتي» (FR-024): the teacher's own notes and what became of each; never other teachers' notes. */
 @Composable
 internal fun MyNotesScreen(api: BehaviourNotesApi, timezone: String?, onOpenNote: (String) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val list = remember(api) { NoteListState { api.list(BehaviourFilter(), it) } }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(list, attempt) { list.first() }
+    val list = rememberKept("my-notes", api) { NoteListState { api.list(BehaviourFilter(), it) } }
+    var attempt by rememberKept("my-notes-attempt") { mutableIntStateOf(0) }
+    LoadEffect("my-notes", list, attempt, failed = { list.problem != null }) { list.first() }
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
         MbTopBar(title = stringResource(R.string.behaviour_mine_title), onBack = onBack)
         NoteListContent(list, timezone, onOpenNote, onRetry = { attempt++ }, showAuthor = false)
@@ -63,20 +65,20 @@ fun StudentBehaviourTab(
     onOpenNote: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var timeline by remember(studentId) { mutableStateOf<BehaviourTimeline?>(null) }
-    var problem by remember(studentId) { mutableStateOf<ApiProblem?>(null) }
-    var version by remember(studentId) { mutableIntStateOf(0) }
+    var timeline by rememberKept("behaviour-timeline", studentId) { mutableStateOf<BehaviourTimeline?>(null) }
+    var problem by rememberKept("behaviour-problem", studentId) { mutableStateOf<ApiProblem?>(null) }
+    var version by rememberKept("behaviour-version", studentId) { mutableIntStateOf(0) }
     var composing by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
-    LaunchedEffect(studentId, version) {
+    LoadEffect("behaviour-timeline", studentId, version, failed = { problem != null }) {
         problem = null
-        timeline = try {
-            api.studentNotes(studentId)
+        try {
+            timeline = api.studentNotes(studentId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: ProblemException) {
             problem = e.problem
-            null
+            timeline = null
         }
     }
     StudentBehaviourContent(

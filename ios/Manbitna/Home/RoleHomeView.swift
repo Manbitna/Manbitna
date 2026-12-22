@@ -172,7 +172,7 @@ struct RoleHomeView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 // The office home draws its own hero card (028 M02).
                 if officeHome == nil {
-                    MbHeaderBand {
+                    MbHeaderBand(stretches: true) {
                         if let role = app.context?.role {
                             MbBandMeta(text: roleTitle(role, formOfAddress: app.formOfAddress, l10n))
                         }
@@ -223,12 +223,14 @@ struct RoleHomeView: View {
             await officeHome?.load()
         }
         .task(id: app.context?.membershipId) {
-            if let officeHome {
-                // The summary asks again every five minutes while this page is on screen (012 FR-047).
-                await officeHome.keepFresh()
-            } else {
-                await home.load()
-            }
+            // The summary asks again every five minutes while this page is on screen (012 FR-047).
+            await officeHome?.keepFresh()
+        }
+        // Back from a page does not load the home again (028 FR-036); the pull above loads both.
+        .mbLoad(id: app.context?.membershipId, owner: home, refreshable: false) {
+            guard officeHome == nil else { return true }
+            await home.load()
+            return home.failure == nil
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await officeHome?.load() } }

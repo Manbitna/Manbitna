@@ -56,18 +56,17 @@ internal fun SearchScreen(
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
     var query by rememberSaveable { mutableStateOf("") }
-    var results by remember { mutableStateOf<SearchResults?>(null) }
-    var failure by remember { mutableStateOf<Throwable?>(null) }
+    var results by rememberKept("search-results") { mutableStateOf<SearchResults?>(null) }
+    var failure by rememberKept("search-failure") { mutableStateOf<Throwable?>(null) }
     var loading by remember { mutableStateOf(false) }
     val text = query.trim()
 
-    LaunchedEffect(text) {
-        results = null
+    LoadEffect("search", text, failed = { failure != null }) {
         if (text.length < MIN_CHARS) {
             results = null
             failure = null
             loading = false
-            return@LaunchedEffect
+            return@LoadEffect
         }
         delay(DEBOUNCE_MS)
         loading = true

@@ -3,11 +3,9 @@ package com.manbitna.app.home
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,10 +29,11 @@ internal fun <T : Any> Loaded(
     content: @Composable (value: T, reload: () -> Unit) -> Unit,
 ) {
     val space = LocalMbSpacing.current
-    var value by remember(key) { mutableStateOf<T?>(null) }
-    var failure by remember(key) { mutableStateOf<Throwable?>(null) }
-    var attempt by remember(key) { mutableIntStateOf(0) }
-    LaunchedEffect(key, attempt) {
+    // Kept across navigation (028 FR-036): a reload keeps the value on screen until the new one arrives.
+    var value by rememberKept("loaded", key) { mutableStateOf<T?>(null) }
+    var failure by rememberKept("loaded-failure", key) { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("loaded-attempt", key) { mutableIntStateOf(0) }
+    LoadEffect("loaded", key, attempt, failed = { failure != null }) {
         failure = null
         try {
             value = load()

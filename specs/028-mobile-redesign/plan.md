@@ -86,6 +86,15 @@ All slices land in the one pull request that holds the spec (#56), as separate c
 
 S0 and S1 are independent. S2 needs both. S3 and S4 need S1.
 
+### Pull behaviour and kept screens (FR-035 to FR-037)
+
+One mechanism per app, no new dependency, no API or database change:
+
+- A store owned by the signed-in school shell holds each screen's model or loaded value by route, so it outlives Back and tab switches and dies with the sign-in, school, membership or role.
+- A load runs when its key, a pull, or the data revision changes. The revision rises after any successful non-GET request from the API client.
+- Android puts pull to refresh in the shell frame; iPhone attaches it where the load is declared.
+- The hero stretches by drawing its green into the overscrolled space.
+
 ## Risks
 
 - A bar replacing the office drawer can drop a destination: a test per platform asserts every authorised drawer entry is reachable from المزيد.

@@ -49,7 +49,7 @@ fun EnquiryScreen(
     BackHandler(onBack = onBack)
 
     InboxPage(R.string.inbox_office_enquiry, modifier, onBack) {
-        InboxLoad(actions, { membership.threads("mine") }) { first, _ ->
+        InboxLoad("threads/mine", actions, { membership.threads("mine") }) { first, _ ->
             val options = first.questionChildren.orEmpty()
             if (options.isEmpty()) {
                 InboxText(stringResource(R.string.android_enquiry_unavailable))

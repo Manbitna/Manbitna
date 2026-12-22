@@ -1,5 +1,7 @@
 package com.manbitna.app.guardians
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,8 +59,8 @@ fun GuardianRecordScreen(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    var detail by remember(guardianId) { mutableStateOf<GuardianDetail?>(null) }
-    var error by remember(guardianId) { mutableStateOf<String?>(null) }
+    var detail by rememberKept("guardian", guardianId) { mutableStateOf<GuardianDetail?>(null) }
+    var error by rememberKept("guardian-error", guardianId) { mutableStateOf<String?>(null) }
     var showNumberSheet by remember { mutableStateOf(false) }
     var showVerifySheet by remember { mutableStateOf(false) }
     var showCallSheet by remember { mutableStateOf(false) }
@@ -66,9 +68,9 @@ fun GuardianRecordScreen(
         NumberSheetViewModel(api, membershipId, canManageNumber = hasContactVisibility)
     }
 
-    LaunchedEffect(guardianId) {
+    LoadEffect("guardian", guardianId, failed = { error != null }) {
         when (val r = studentRequest { api.getGuardian(membershipId, guardianId) }) {
-            is ApiResult.Ok -> detail = r.value
+            is ApiResult.Ok -> { detail = r.value; error = null }
             is ApiResult.Err -> error = r.problem.title
         }
     }

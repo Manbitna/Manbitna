@@ -1,10 +1,13 @@
 package com.manbitna.app.presence
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.api.inbox.generated.models.ChildItem
@@ -24,13 +27,14 @@ fun GuardianItemCard(item: ChildItem, childName: String?, presence: PresenceApi,
         ChildItemCard(item, childName, onOpen, modifier)
         return
     }
-    val detail by produceState<PresenceDetail?>(null, item.noticeId) {
-        value = try {
-            presence.detail(item.noticeId)
+    var detail by rememberKept("presence-card/${item.noticeId}") { mutableStateOf<PresenceDetail?>(null) }
+    LoadEffect("presence-card/${item.noticeId}") {
+        try {
+            detail = presence.detail(item.noticeId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            null
+            markFailed()
         }
     }
     PresenceHomeCard(item, childName, detail, onOpen, modifier)

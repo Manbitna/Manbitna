@@ -67,7 +67,8 @@ struct PresenceCoverBlock: View {
         }
         .padding(Tokens.Space.s3)
         .mbCard()
-        .task { await option.load() }
+        // Part of the cover decision form: no pull (028 FR-037).
+        .mbLoad(owner: option, refreshable: false) { await option.load(); return option.failure == nil }
         .accessibilityIdentifier("cover.presence")
     }
 }

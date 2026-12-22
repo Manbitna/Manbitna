@@ -1,5 +1,6 @@
 package com.manbitna.app.demo
 
+import com.manbitna.app.home.LoadEffect
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -324,7 +325,7 @@ fun DemoMailboxScreen(
     val problem = demoFailureText(state.mailboxError, state.mailboxFailure)
     var selectedMessage by remember { mutableStateOf<DemoMailboxMessage?>(null) }
 
-    LaunchedEffect(Unit) { onRefresh() }
+    LoadEffect("demo-mailbox") { onRefresh() }
 
     Column(
         modifier = modifier

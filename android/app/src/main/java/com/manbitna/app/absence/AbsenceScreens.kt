@@ -1,5 +1,6 @@
 package com.manbitna.app.absence
 
+import com.manbitna.app.home.LoadEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,7 +48,7 @@ fun MyAbsencesScreen(
     zone: String = "UTC",
     monthNames: String? = null,
 ) {
-    LaunchedEffect(staffId) { vm.loadList(staffId = staffId) }
+    LoadEffect("my-absences", vm, staffId) { if (!vm.loadList(staffId = staffId)) markFailed() }
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -81,7 +82,7 @@ fun AbsencesScreen(
     zone: String = "UTC",
     monthNames: String? = null,
 ) {
-    LaunchedEffect(Unit) { vm.loadList() }
+    LoadEffect("absences", vm) { if (!vm.loadList()) markFailed() }
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -119,7 +120,7 @@ fun AbsenceDetailScreen(
 ) {
     val scope = rememberCoroutineScope()
     var withdrawReason by rememberScreenDraft("absence-withdraw-reason") { mutableStateOf("") }
-    LaunchedEffect(absenceId) { vm.loadDetail(absenceId) }
+    LoadEffect("absence", vm, absenceId) { if (!vm.loadDetail(absenceId)) markFailed() }
 
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),

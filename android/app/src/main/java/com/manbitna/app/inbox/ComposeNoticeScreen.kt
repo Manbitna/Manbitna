@@ -403,7 +403,7 @@ internal fun InboxOptions(
         val actions = rememberInboxActions()
         var more by remember { mutableStateOf<List<Options>>(emptyList()) }
         var nextCursor by remember { mutableStateOf<String?>(null) }
-        InboxLoad(actions, { membership.options(kind).also { nextCursor = it.nextCursor } }) { first, _ ->
+        InboxLoad("options/$kind", actions, { membership.options(kind).also { nextCursor = it.nextCursor } }) { first, _ ->
             (listOf(first) + more).forEach { content(it) }
             nextCursor?.let { cursor ->
                 InboxButton(R.string.inbox_more, !actions.busy) {

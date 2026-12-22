@@ -27,8 +27,7 @@ struct OfficeTrackingView: View {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
         }
-        .refreshable { await model.load() }
-        .task { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .mbBottomSheet(isPresented: $handingOver, title: l10n.t(PresenceText.handoverTitle)) {
             if let detail = model.detail {
                 HandoverSheet(detail: detail) { input in

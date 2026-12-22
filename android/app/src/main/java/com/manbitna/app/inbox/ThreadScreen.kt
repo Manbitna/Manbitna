@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.rememberKept
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,11 +71,11 @@ private fun ThreadConversation(
     back: () -> Unit,
 ) {
     val actions = rememberInboxActions()
-    var cursor by remember { mutableStateOf<String?>(null) }
-    var extras by remember { mutableStateOf<List<ThreadEntry>>(emptyList()) }
+    var cursor by rememberKept("thread-cursor/$id") { mutableStateOf<String?>(null) }
+    var extras by rememberKept("thread-extras/$id") { mutableStateOf<List<ThreadEntry>>(emptyList()) }
     var body by remember { mutableStateOf("") }
-    var updatedPage by remember { mutableStateOf<ThreadDetail?>(null) }
-    InboxLoad(actions, {
+    var updatedPage by rememberKept("thread-updated/$id") { mutableStateOf<ThreadDetail?>(null) }
+    InboxLoad("thread/$id", actions, {
         membership.thread(id).also { cursor = it.nextCursor; extras = emptyList() }
     }) { first, _ ->
         val detail = updatedPage ?: first

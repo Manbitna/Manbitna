@@ -135,6 +135,7 @@ class KtorManbitnaApi(
         install(createClientPlugin("ClientRequestId") {
             onRequest { request, _ -> request.header(CLIENT_REQUEST_ID, UUID.randomUUID().toString()) }
             onResponse { response ->
+                DataRevision.record(response.request.method.value, response.status.value)
                 observer?.onCall(
                     routeTemplate(response.request.url.encodedPath),
                     response.status.value,

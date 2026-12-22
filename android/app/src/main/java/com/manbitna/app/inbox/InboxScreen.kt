@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.rememberKept
 import com.manbitna.app.ui.theme.MbTokens
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.LocalMbSpacing
@@ -277,7 +278,7 @@ private fun InboxList(
 @Composable
 private fun GuardianFilter(api: KtorManbitnaApi, id: String, child: String?, onSelect: (String?) -> Unit) {
     val actions = rememberInboxActions()
-    InboxLoad(actions, { api.children(id) }) { children, _ ->
+    InboxLoad("children", actions, { api.children(id) }) { children, _ ->
         if (children.isNotEmpty()) {
             InboxHeading(R.string.inbox_filter_child)
             InboxChoice(stringResource(R.string.inbox_all_children), child == null) { onSelect(null) }
@@ -291,9 +292,9 @@ private fun GuardianFilter(api: KtorManbitnaApi, id: String, child: String?, onS
 @Composable
 private fun DraftList(membership: InboxApi.Membership, onOpen: (String) -> Unit) {
     val actions = rememberInboxActions()
-    var nextCursor by remember { mutableStateOf<String?>(null) }
-    var additional by remember { mutableStateOf<List<com.manbitna.api.inbox.generated.models.Draft>>(emptyList()) }
-    InboxLoad(actions, { membership.drafts().also { nextCursor = it.nextCursor } }) { firstPage, _ ->
+    var nextCursor by rememberKept("drafts-next") { mutableStateOf<String?>(null) }
+    var additional by rememberKept("drafts-more") { mutableStateOf<List<com.manbitna.api.inbox.generated.models.Draft>>(emptyList()) }
+    InboxLoad("drafts", actions, { membership.drafts().also { nextCursor = it.nextCursor } }) { firstPage, _ ->
         val drafts = (firstPage.items + additional).distinctBy { it.id }
         if (drafts.isEmpty()) MbEmptyState(stringResource(R.string.inbox_no_drafts))
         else MbListCard {
@@ -327,9 +328,9 @@ private fun NoticeList(
 ) {
     val actions = rememberInboxActions()
     val filter = child.takeUnless { view == NoticeView.Sent }
-    var additional by remember { mutableStateOf<List<NoticeItem>>(emptyList()) }
-    var nextCursor by remember { mutableStateOf<String?>(null) }
-    InboxLoad(actions, {
+    var additional by rememberKept("notices-more/${view.query}/$filter") { mutableStateOf<List<NoticeItem>>(emptyList()) }
+    var nextCursor by rememberKept("notices-next/${view.query}/$filter") { mutableStateOf<String?>(null) }
+    InboxLoad("notices/${view.query}/$filter", actions, {
         membership.notices(view.query, filter).also { nextCursor = it.nextCursor }
     }) { firstPage, _ ->
         if (view == NoticeView.Received) InboxText(stringResource(R.string.inbox_unread, firstPage.unreadCount))

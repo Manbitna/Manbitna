@@ -27,7 +27,8 @@ struct EditStudentPage: View {
             }
         }
         .background(theme.colors.bg)
-        .task(id: studentId) { await load() }
+        // A form: no pull, which would replace what is being typed (028 FR-037).
+        .mbLoad(id: studentId, refreshable: false) { await load() }
     }
 
     private func load() async {
@@ -168,7 +169,7 @@ struct DuplicatesPage: View {
             }
         }
         .background(theme.colors.bg)
-        .task { await load(cursor: nil) }
+        .mbLoad { await load(cursor: nil) }
         .mbDialog(
             isPresented: $showDialog, title: l10n.t("duplicates-title"),
             message: pending.map { "\($0.pair.studentA.displayName) · \($0.pair.studentB.displayName)" } ?? "",

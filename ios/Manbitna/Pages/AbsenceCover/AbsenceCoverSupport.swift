@@ -237,11 +237,15 @@ struct AbsenceRouteLoad<Value: Sendable, Content: View>: View {
                 }
             }
             .background(theme.colors.bg)
-            .task(id: attempt) {
+            // The failed state can be pulled too (028 FR-037).
+            .mbLoad(id: attempt) {
                 do throws(APIError) {
                     value = try await load()
+                    failure = nil
+                    return true
                 } catch {
                     failure = error
+                    return false
                 }
             }
         }

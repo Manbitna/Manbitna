@@ -29,8 +29,7 @@ struct AbsentPupilsView: View {
                 ForEach(model.items) { item in row(item) }
             }
         }
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.problem == nil }
     }
 
     private func row(_ item: AbsentPupil) -> some View {
@@ -121,7 +120,8 @@ struct CallGuardianView: View {
                 MbEmptyState(text: l10n.t("android-school-work-unavailable"), icon: "phone")
             }
         }
-        .task { await model.load() }
+        // A call and its outcome in progress: no pull (028 FR-037).
+        .mbLoad(owner: model, refreshable: false) { await model.load(); return model.problem == nil }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.becameActive() }
         }

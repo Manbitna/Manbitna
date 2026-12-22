@@ -1,5 +1,7 @@
 package com.manbitna.app.extrasessions
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,16 +64,16 @@ internal fun ExtraSessionTypesScreen(api: SchedulingApi, onBack: (() -> Unit)?, 
     val space = LocalMbSpacing.current
     val type = LocalMbType.current
     val scope = rememberCoroutineScope()
-    var types by remember { mutableStateOf<List<SessionType>?>(null) }
-    var failure by remember { mutableStateOf<Throwable?>(null) }
+    var types by rememberKept("extra-types", api) { mutableStateOf<List<SessionType>?>(null) }
+    var failure by rememberKept("extra-types-failure") { mutableStateOf<Throwable?>(null) }
     var problem by remember { mutableStateOf<ApiProblem?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
+    var attempt by rememberKept("extra-types-attempt") { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     // The sheet edits one type (its id) or a new one (""); null is closed.
     var editing by remember { mutableStateOf<String?>(null) }
     var label by rememberScreenDraft("extra-type-label") { mutableStateOf("") }
 
-    LaunchedEffect(api, attempt) {
+    LoadEffect("extra-types", api, attempt, failed = { failure != null }) {
         failure = null
         try {
             types = api.listExtraSessionTypes(all = true)

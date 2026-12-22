@@ -47,7 +47,7 @@ struct ChangesView: View {
                 draftsSection(format)
                 previewSection(format)
             }
-            .task(id: "\(from)/\(to)") { await load() }
+            .mbLoad(id: "\(from)/\(to)", owner: model) { await load(); return model.failure == nil }
             .mbBottomSheet(
                 isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }),
                 title: l10n.t(session == nil ? "changes-new-title" : "changes-change-title")

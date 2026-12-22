@@ -168,9 +168,13 @@ final class OfficeHomeModel {
         return later.filter { $0.startTime == first }
     }
 
+    /// When the last load that succeeded started, and the data revision it saw (028 FR-036).
+    private(set) var fresh: (at: ContinuousClock.Instant, revision: Int)?
+
     func load() async {
         loading = true
         defer { loading = false }
+        let started = (at: ContinuousClock.now, revision: DataRevision.current)
         do throws(APIError) {
             let summary = try await service.summary()
             self.summary = summary
@@ -181,6 +185,7 @@ final class OfficeHomeModel {
                 outstanding = try? await service.outstanding()
             }
             failure = nil
+            if !Task.isCancelled { fresh = started }
         } catch {
             if !Task.isCancelled { failure = error }
         }
@@ -196,11 +201,23 @@ final class OfficeHomeModel {
         }
     }
 
-    /// Loads, then asks again every `refreshSeconds` until the surrounding task is cancelled.
+    /// Loads, then asks again every `refreshSeconds` until the surrounding task is cancelled (012 FR-047). Coming
+    /// back to Home within that time after no write of the app's own waits for the rest of it (028 FR-036).
     func keepFresh() async {
         while !Task.isCancelled {
+            if let wait = freshFor() {
+                try? await Task.sleep(for: wait)
+                continue
+            }
             await load()
             try? await Task.sleep(for: .seconds(refreshSeconds))
         }
+    }
+
+    /// How long the last load stays current, or nil when the next load is due now.
+    func freshFor(now: ContinuousClock.Instant = .now, revision: Int = DataRevision.current) -> Duration? {
+        guard let fresh, failure == nil, fresh.revision == revision else { return nil }
+        let left = Duration.seconds(refreshSeconds) - fresh.at.duration(to: now)
+        return left > .zero ? left : nil
     }
 }

@@ -1,5 +1,6 @@
 package com.manbitna.app.changes
 
+import com.manbitna.app.home.LoadEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,7 +64,7 @@ fun ChangesScreen(
     var sheetOpen by rememberSaveable(initialSessionId) { mutableStateOf(initialSessionId != null) }
     val sheetSession = vm.sessions.firstOrNull { it.id == sessionId }
 
-    LaunchedEffect(vm, from, to) { vm.load(from, to) }
+    LoadEffect("changes", vm, from, to) { if (!vm.load(from, to)) markFailed() }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(

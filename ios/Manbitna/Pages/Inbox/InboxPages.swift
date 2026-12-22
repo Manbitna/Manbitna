@@ -108,8 +108,9 @@ struct InboxView: View {
     let onExit: () -> Void
 
     @Environment(\.l10n) private var l10n
-    @State private var view = InboxNoticeView.received
-    @State private var child: String?
+    // Kept with the tab, so the list comes back on the folder it was left on (028 FR-036).
+    @MbKept("inbox.view") private var view = InboxNoticeView.received
+    @MbKept("inbox.child") private var child: String? = nil
     @State private var threadView: InboxThreadView
 
     init(
@@ -217,8 +218,9 @@ private struct InboxListView: View {
     @Environment(\.l10n) private var l10n
     /// The notice and the composer open over the list and close back onto it (028 M06, M07).
     @State private var sheet: ListSheet?
-    /// Bumped when a sheet closes, so the folder shows what it changed.
+    /// Bumped when a sheet closes after a change of the app's own, so the folder shows what it changed.
     @State private var refresh = 0
+    @State private var revisionAtOpen = 0
 
     private enum ListSheet: Identifiable, Hashable {
         case notice(String)
@@ -242,9 +244,10 @@ private struct InboxListView: View {
     }
 
     var body: some View {
-        list.sheet(item: $sheet, onDismiss: { refresh += 1 }) { item in
+        list.sheet(item: $sheet, onDismiss: { if DataRevision.current != revisionAtOpen { refresh += 1 } }) { item in
             InboxSheetFrame(onClose: { sheet = nil }) { sheetContent(item) }
         }
+        .onChange(of: sheet) { old, new in if old == nil, new != nil { revisionAtOpen = DataRevision.current } }
     }
 
     private var list: some View {
@@ -273,18 +276,18 @@ private struct InboxListView: View {
             InboxPage {
                 if env.role == "guardian" { GuardianFilter(env: env, child: $child) }
                 if showsDrafts {
-                    DraftsList(env: env) { sheet = .compose($0) }.id(refresh)
+                    DraftsList(env: env, refresh: refresh) { sheet = .compose($0) }
                 } else {
-                    NoticeList(env: env, view: view, child: view == .sent ? nil : child, onReceived: { self.view = .received }) {
+                    NoticeList(env: env, view: view, child: view == .sent ? nil : child, refresh: refresh, onReceived: { self.view = .received }) {
                         sheet = .notice($0)
                     }
-                    .id(NoticeListKey(view: view, child: child, refresh: refresh))
+                    .id(NoticeListKey(view: view, child: child))
                 }
             }
         }
     }
 
-    @State private var drafts = false
+    @MbKept("inbox.drafts") private var drafts = false
 
     @ViewBuilder private func sheetContent(_ item: ListSheet) -> some View {
         switch item {
@@ -304,7 +307,6 @@ private struct InboxListView: View {
 private struct NoticeListKey: Hashable {
     var view: InboxNoticeView
     var child: String?
-    var refresh = 0
 }
 
 private struct GuardianFilter: View {
@@ -330,28 +332,32 @@ private struct GuardianFilter: View {
 private struct NoticeList: View {
     let env: InboxEnv
     let view: InboxNoticeView
+    let refresh: Int
     let onReceived: () -> Void
     let open: (String) -> Void
 
-    @State private var pager: InboxPager<InboxSchemas.NoticeItem>
-    @State private var state: NoticeListState
+    @MbKept private var pager: InboxPager<InboxSchemas.NoticeItem>
+    @MbKept private var state: NoticeListState
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
-    init(env: InboxEnv, view: InboxNoticeView, child: String?, onReceived: @escaping () -> Void, open: @escaping (String) -> Void) {
+    init(env: InboxEnv, view: InboxNoticeView, child: String?, refresh: Int, onReceived: @escaping () -> Void, open: @escaping (String) -> Void) {
         self.env = env
         self.view = view
+        self.refresh = refresh
         self.onReceived = onReceived
         self.open = open
+        // The pager and its unread count are kept together, per folder and child.
+        let key = "notices.\(view.rawValue).\(child ?? "")"
         let state = NoticeListState()
-        _state = State(initialValue: state)
-        _pager = State(initialValue: InboxPager(
+        _state = MbKept(wrappedValue: state, key + ".state")
+        _pager = MbKept(wrappedValue: InboxPager(
             actions: InboxActions(onFailure: env.onFailure), identity: { $0.id }
         ) { cursor in
             let page = try await env.service.notices(view: view, childId: child, cursor: cursor)
             if cursor == nil { state.unread = page.unreadCount }
             return (page.items, page.nextCursor)
-        })
+        }, key + ".pager")
     }
 
     var body: some View {
@@ -379,7 +385,7 @@ private struct NoticeList: View {
                 InboxMoreButton(pager: pager)
             }
         }
-        .task { await pager.reload() }
+        .mbLoad(id: refresh, owner: pager) { await pager.reload(); return pager.actions.error == nil }
     }
 
     /// The row: "Important" and "Pinned" are chips of their own in `MbNoticeItem`, so only the other

@@ -190,24 +190,24 @@ struct InboxLinkGateView: View {
     @ViewBuilder private var content: some View {
         switch model.state {
         case .resolving, .switching, .opened:
-            InboxPage {
+            InboxPage(pull: false) {
                 InboxText(text: l10n.t("inbox-link-account"))
                 MbSpinner().frame(maxWidth: .infinity)
                 InboxButton(l10n.t("action-close"), action: onClose)
             }
         case .confirming:
-            InboxPage {
+            InboxPage(pull: false) {
                 InboxText(text: l10n.t("inbox-link-account"))
                 MbButton(l10n.t("inbox-alert-open"), size: .wide) { Task { await model.confirm() } }
                 InboxButton(l10n.t("action-cancel"), action: onClose)
             }
         case .unavailable:
-            InboxPage {
+            InboxPage(pull: false) {
                 MbEmptyState(text: l10n.t("inbox-no-longer-available"), icon: "lock")
                 InboxButton(l10n.t("action-close"), action: onClose)
             }
         case .failed(let error):
-            InboxPage {
+            InboxPage(pull: false) {
                 MbBanner(kind: .error, text: error.inboxMessage(l10n), actionLabel: l10n.t("sync-retry")) {
                     Task { await model.resolve() }
                 }

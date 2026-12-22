@@ -20,10 +20,12 @@ struct WeekAgendaView: View {
         var warnings: [Warning] = []
     }
 
-    @State private var selected: LocalDate?
-    @State private var week: Week?
-    @State private var failure: APIError?
-    @State private var attempt = 0
+    // Kept while the shell lives: the office tab comes back as it was left (028 FR-036).
+    @MbKept("selected") private var selected: LocalDate? = nil
+    @MbKept("week") private var week: Week? = nil
+    @MbKept("failure") private var failure: APIError? = nil
+    @MbKept("attempt") private var attempt = 0
+    @MbKept("loads") private var loads = MbLoadAnchor()
     @State private var showingWarnings = false
 
     @Environment(\.mbTheme) private var theme
@@ -49,7 +51,7 @@ struct WeekAgendaView: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
-        .task(id: "\(SchedDates.iso(days[0]))/\(attempt)") { await load() }
+        .mbLoad(id: "\(SchedDates.iso(days[0]))/\(attempt)", owner: loads) { await load(); return failure == nil }
         .mbBottomSheet(isPresented: $showingWarnings, title: l10n.t("week-warnings")) { warningList }
     }
 

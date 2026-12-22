@@ -1,5 +1,6 @@
 package com.manbitna.app.admin.people
 
+import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.ui.components.MbProfilePhotoPicker
 import com.manbitna.app.ui.components.ProfilePhotoDraft
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +73,7 @@ fun PeopleAdminScreen(
     var emailTarget by remember { mutableStateOf<Person?>(null) }
     var revokeTarget by remember { mutableStateOf<Invitation?>(null) }
 
-    LaunchedEffect(viewModel) { viewModel.load() }
+    LoadEffect("people", viewModel) { viewModel.load() }
 
     LazyColumn(
         modifier = modifier

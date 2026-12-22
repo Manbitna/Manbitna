@@ -1,5 +1,7 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -69,6 +71,24 @@ internal class InboxActions(private val scope: CoroutineScope) {
         }
     }
 
+    /** A load in the caller's coroutine (a [com.manbitna.app.home.LoadEffect]); false when it failed. */
+    suspend fun load(action: suspend () -> Unit): Boolean {
+        busy = true
+        error = null
+        return try {
+            action()
+            retry = null
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure
+            false
+        } finally {
+            busy = false
+        }
+    }
+
     fun write(action: suspend (command: String) -> Unit) {
         val key = inboxCommandKey()
         run { action(key) }
@@ -88,15 +108,17 @@ internal fun rememberInboxActions(): InboxActions {
     return remember(scope) { InboxActions(scope) }
 }
 
+/** [name] is unique within the page and names what is loaded (its ids), so it is kept apart (028 FR-036). */
 @Composable
 internal fun <T> InboxLoad(
+    name: String,
     actions: InboxActions,
     fetch: suspend () -> T,
     content: @Composable (T, reload: () -> Unit) -> Unit,
 ) {
-    var value by remember { mutableStateOf<T?>(null) }
+    var value by rememberKept("inbox:$name") { mutableStateOf<T?>(null) }
     val reload: () -> Unit = { actions.run { value = fetch() } }
-    LaunchedEffect(Unit) { reload() }
+    LoadEffect("inbox:$name") { if (!actions.load { value = fetch() }) markFailed() }
     InboxFeedback(actions, if (value == null) reload else null)
     value?.let { content(it, reload) }
 }

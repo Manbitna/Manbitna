@@ -1,5 +1,6 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.home.LoadEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,7 +52,7 @@ fun DuplicatesScreen(
     var reason by remember { mutableStateOf("") }
 
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { studentRequest { viewModel.load() } }
+    LoadEffect("duplicates", viewModel, failed = { viewModel.uiState.errorMessage != null }) { studentRequest { viewModel.load() } }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(

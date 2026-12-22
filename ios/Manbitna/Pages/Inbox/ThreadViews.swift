@@ -49,11 +49,11 @@ struct EnquiryView: View {
     }
 
     var body: some View {
-        InboxPage(title: l10n.t("inbox-office-enquiry"), onBack: onBack) {
+        InboxPage(title: l10n.t("inbox-office-enquiry"), onBack: onBack, pull: false) {
             InboxFeedback(actions: actions, fallback: page == nil ? { Task { await load() } } : nil)
             if let page { form(page.questionChildren ?? []) }
         }
-        .task { await load() }
+        .mbLoad(owner: actions, refreshable: false) { await load(); return actions.error == nil }
     }
 
     private func load() async {
@@ -252,7 +252,7 @@ private struct ThreadConversation: View {
                 }
             }
         }
-        .task { await load() }
+        .mbLoad(owner: actions) { await load(); return actions.error == nil }
     }
 
     private func load() async {
@@ -406,7 +406,7 @@ private struct ThreadList: View {
                 }
             }
         }
-        .task { await pager.reload() }
+        .mbLoad(owner: pager) { await pager.reload(); return pager.actions.error == nil }
     }
 }
 

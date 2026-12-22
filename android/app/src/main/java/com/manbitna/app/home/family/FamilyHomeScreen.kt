@@ -1,5 +1,7 @@
 package com.manbitna.app.home.family
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,13 +49,13 @@ fun FamilyHomeScreen(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    var children by remember(membershipId) { mutableStateOf<List<ChildSummary>>(emptyList()) }
-    var error by remember(membershipId) { mutableStateOf<String?>(null) }
-    var loading by remember(membershipId) { mutableStateOf(true) }
+    var children by rememberKept("family-children", membershipId) { mutableStateOf<List<ChildSummary>>(emptyList()) }
+    var error by rememberKept("family-children-error", membershipId) { mutableStateOf<String?>(null) }
+    var loading by rememberKept("family-children-loading", membershipId) { mutableStateOf(true) }
 
-    LaunchedEffect(membershipId) {
+    LoadEffect("family-children", membershipId, failed = { error != null }) {
         when (val r = studentRequest { api.listChildren(membershipId) }) {
-            is ApiResult.Ok -> children = r.value
+            is ApiResult.Ok -> { children = r.value; error = null }
             is ApiResult.Err -> error = r.problem.title
         }
         loading = false

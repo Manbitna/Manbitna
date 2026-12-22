@@ -1,5 +1,8 @@
 package com.manbitna.app.attendance
 
+import com.manbitna.app.ui.components.MbNoStretch
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -116,16 +119,16 @@ fun MyRegistersScreen(
     modifier: Modifier = Modifier,
     monthNames: String? = null,
 ) {
-    var attempt by remember { mutableStateOf(0) }
-    var loaded by remember(vm, from, to, attempt) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(vm, from, to, attempt) { loaded = vm.loadMine(from, to) }
+    var attempt by rememberKept("my-registers-attempt") { mutableStateOf(0) }
+    var loaded by rememberKept("my-registers", vm, from, to) { mutableStateOf<Boolean?>(null) }
+    LoadEffect("my-registers", vm, from, to, attempt, failed = { loaded == false }) { loaded = vm.loadMine(from, to) }
     // What still needs the teacher comes first; the sent ones follow (022 FR-011). The sort is stable: dates keep their order.
     val registers = remember(vm.myRegisters) { vm.myRegisters.sortedBy { it.status == "submitted" } }
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val language = uiLanguage()
     val digits = LocalMbDigits.current
-    LazyColumn(modifier.fillMaxSize().background(colors.bg)) {
+    MbNoStretch { LazyColumn(modifier.fillMaxSize().background(colors.bg)) {
         item(key = "band") {
             MbHeaderBand { MbBandTitle(stringResource(R.string.register_my_title), Modifier.padding(top = space.s4)) }
         }
@@ -151,7 +154,7 @@ fun MyRegistersScreen(
                 }
             }
         }
-    }
+    } }
 }
 
 /** One register waiting for the teacher: group, time, state chip; opens the register. */
@@ -230,12 +233,13 @@ fun RegisterScreen(
 ) {
     val scope = rememberCoroutineScope()
     val digits = LocalMbDigits.current
-    LaunchedEffect(sessionId) { if (vm.register?.session?.id != sessionId) vm.open(sessionId) }
+    // Opened again only after a change sent from the app (a correction, say), not when a child page closes (028 FR-036).
+    LoadEffect("register", vm, sessionId) { if (!vm.open(sessionId)) markFailed() }
     val reg = vm.register?.takeIf { it.session.id == sessionId }
-    var upcoming by remember(sessionId) { mutableStateOf<UpcomingLesson?>(null) }
-    var upcomingFailed by remember(sessionId) { mutableStateOf(false) }
+    var upcoming by rememberKept("upcoming", sessionId) { mutableStateOf<UpcomingLesson?>(null) }
+    var upcomingFailed by rememberKept("upcoming-failed", sessionId) { mutableStateOf(false) }
     val early = reg == null && vm.problem?.code == "session_in_future"
-    LaunchedEffect(sessionId, early) {
+    LoadEffect("upcoming", sessionId, early, failed = { upcomingFailed }) {
         if (early) {
             upcoming = try {
                 loadUpcoming?.invoke()

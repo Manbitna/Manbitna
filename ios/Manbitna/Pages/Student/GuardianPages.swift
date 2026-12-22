@@ -41,10 +41,11 @@ struct GuardianListPage: View {
             }
         }
         .background(theme.colors.bg)
-        .task(id: query) {
+        .mbLoad(id: query) {
             if loaded { try? await Task.sleep(for: .milliseconds(300)) }
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return false }
             await load(cursor: nil)
+            return failure == nil
         }
     }
 
@@ -117,8 +118,8 @@ struct GuardianRecordPage: View {
             }
         }
         .background(theme.colors.bg)
-        .task(id: guardianId) { await load() }
-        .onAppear { if detail != nil { Task { await load() } } }
+        // Back from a child's page reloads only after a change the app sent (028 FR-036).
+        .mbLoad(id: guardianId) { await load(); return failure == nil }
         .studentSheet($numberSheet, title: { _ in l10n.t("guardians-number-change") }) { _ in
             if let detail {
                 GuardianNumberSheet(page: page, guardianId: detail.guardianId) { updated in

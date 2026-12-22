@@ -1,5 +1,6 @@
 package com.manbitna.app.groups
 
+import com.manbitna.app.home.LoadEffect
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
@@ -65,7 +66,7 @@ fun GroupsListScreen(
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
 
-    LaunchedEffect(vm) { vm.loadGroups() }
+    LoadEffect("groups", vm) { if (!vm.loadGroups()) markFailed() }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
@@ -161,9 +162,10 @@ fun GroupDetailScreen(
     var transferDate by rememberSaveable { mutableStateOf("") }
     var transferReason by rememberScreenDraft("group-transfer") { mutableStateOf("") }
 
-    LaunchedEffect(vm, groupId, teacherMode) {
+    LoadEffect("group", vm, groupId, teacherMode) {
         val loaded = vm.loadGroup(groupId, onDate = onDate.ifBlank { null }, office = !teacherMode)
         if (loaded && !teacherMode) vm.loadGroups()
+        if (!loaded) markFailed()
     }
     LaunchedEffect(query, searchStudents != null) {
         if (searchStudents != null && query.isNotBlank()) {

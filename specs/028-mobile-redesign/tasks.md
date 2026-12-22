@@ -157,3 +157,13 @@ all ─> Polish
 ## Implementation strategy
 
 MVP is S0 plus US1: the office finds any dated lesson and submits its register on both phones. Then scanning, messages, directories. Each slice is pushed to the pull request with parity green.
+
+## Phase: pull behaviour and kept screens (FR-035 to FR-037)
+
+- [x] T067 [P] Android: stretch the hero band on overscroll, keeping pull to refresh (FR-035)
+- [x] T068 [P] iPhone: the same (FR-035)
+- [x] T069 [P] Android: keep loaded screen state across navigation and tabs, reload after own writes, with tests (FR-036)
+- [x] T070 [P] iPhone: the same (FR-036)
+- [x] T071 [P] Android: pull to refresh on every data screen (FR-037)
+- [x] T072 [P] iPhone: the same (FR-037)
+- [x] T073 Check both apps on emulator and simulator: pull each hero, open a child and go back, switch tabs. Checked: office home on both; iPhone child-then-back and the other hero pages were not opened

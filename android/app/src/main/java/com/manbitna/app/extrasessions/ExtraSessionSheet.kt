@@ -1,5 +1,7 @@
 package com.manbitna.app.extrasessions
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -227,12 +229,12 @@ internal fun ExtraCancelContent(reason: String, onReason: (String) -> Unit, busy
 internal fun ExtraSessionActions(api: SchedulingApi, sessionId: String, onEdit: (ExtraSession) -> Unit, modifier: Modifier = Modifier) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var session by remember(sessionId) { mutableStateOf<ExtraSession?>(null) }
+    var session by rememberKept("extra-actions", sessionId) { mutableStateOf<ExtraSession?>(null) }
     var cancelling by remember(sessionId) { mutableStateOf(false) }
     var busy by remember(sessionId) { mutableStateOf(false) }
     var problem by remember(sessionId) { mutableStateOf<ApiProblem?>(null) }
     var done by remember(sessionId) { mutableStateOf(false) }
-    LaunchedEffect(api, sessionId) {
+    LoadEffect("extra-actions", api, sessionId) {
         session = try {
             api.getExtraSession(sessionId).session
         } catch (cancelled: CancellationException) {

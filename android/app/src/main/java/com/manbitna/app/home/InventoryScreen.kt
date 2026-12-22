@@ -66,7 +66,7 @@ private sealed interface InventoryMode {
 @Composable
 internal fun InventoryScreen(api: InventoryApi, modifier: Modifier = Modifier) {
     var mode by remember { mutableStateOf<InventoryMode>(InventoryMode.List) }
-    var version by remember { mutableIntStateOf(0) }
+    var version by rememberKept("inventory-version") { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf<Int?>(null) }
     BackHandler(mode != InventoryMode.List) {
         mode = when (val m = mode) {
@@ -79,6 +79,7 @@ internal fun InventoryScreen(api: InventoryApi, modifier: Modifier = Modifier) {
         when (val m = mode) {
             InventoryMode.List -> InventoryList(api, version, onAdd = { mode = InventoryMode.Add }, onOpen = { mode = InventoryMode.Item(it) })
             InventoryMode.Add -> Loaded("options", { api.options() }) { options, _ ->
+                NoPull()
                 InventoryForm(options, null, onSubmit = { api.add(it) }) {
                     version++; notice = R.string.inventory_notice_added; mode = InventoryMode.List
                 }
@@ -87,6 +88,7 @@ internal fun InventoryScreen(api: InventoryApi, modifier: Modifier = Modifier) {
                 version++; notice = msg
             }
             is InventoryMode.Edit -> Loaded(m.id to "edit", { api.options() to api.detail(m.id).item }) { (options, item), _ ->
+                NoPull()
                 InventoryForm(options, item, onSubmit = { api.update(m.id, it) }) {
                     version++; notice = R.string.inventory_notice_saved; mode = InventoryMode.Item(m.id)
                 }
@@ -105,15 +107,15 @@ private fun InventoryList(api: InventoryApi, version: Int, onAdd: () -> Unit, on
     val digits = LocalMbDigits.current
     var retired by rememberSaveable { mutableStateOf(false) }
     var numberText by rememberSaveable { mutableStateOf("") }
-    val rows = remember { androidx.compose.runtime.mutableStateListOf<InventoryItem>() }
-    var total by remember { mutableIntStateOf(0) }
-    var next by remember { mutableStateOf<String?>(null) }
-    var failure by remember { mutableStateOf<Throwable?>(null) }
-    var loaded by remember { mutableStateOf(false) }
+    val rows = rememberKept("inventory-rows") { androidx.compose.runtime.mutableStateListOf<InventoryItem>() }
+    var total by rememberKept("inventory-total") { mutableIntStateOf(0) }
+    var next by rememberKept("inventory-next") { mutableStateOf<String?>(null) }
+    var failure by rememberKept("inventory-failure") { mutableStateOf<Throwable?>(null) }
+    var loaded by rememberKept("inventory-loaded") { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val number = numberText.trim().toIntOrNull()
 
-    LaunchedEffect(retired, number, version) {
+    LoadEffect("inventory", retired, number, version, failed = { failure != null }) {
         loaded = false
         failure = null
         try {

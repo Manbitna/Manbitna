@@ -60,7 +60,7 @@ struct AccountView: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
-        .task { await sessionsModel.load() }
+        .mbLoad(owner: sessionsModel) { await sessionsModel.load() }
     }
 
     private func row(_ page: AccountPage, icon: String, secondary: String?, last: Bool = false) -> some View {
@@ -220,7 +220,7 @@ struct AccountDevicesView: View {
             .padding(Tokens.Space.s4)
         }
         .background(colors.bg)
-        .task { await sessionsModel.load() }
+        .mbLoad(owner: sessionsModel) { await sessionsModel.load(); return sessionsModel.loaded }
         .mbDialog(
             isPresented: $confirmingSignOutAll, title: l10n.t("action-sign-out-all"),
             message: l10n.t("account-sign-out-all-confirm"), confirmLabel: l10n.t("action-confirm"),

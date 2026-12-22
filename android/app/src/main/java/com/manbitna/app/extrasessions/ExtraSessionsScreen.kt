@@ -1,5 +1,7 @@
 package com.manbitna.app.extrasessions
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -100,12 +102,12 @@ internal fun ExtraSessionsScreen(
     var period by rememberScreenDraft("extra-period") { mutableStateOf(ExtraPeriod.Week) }
     var filter by rememberScreenDraft("extra-filter") { mutableStateOf(ExtraFilter.All) }
     var sheet by rememberSaveable { mutableStateOf(initialSheet) }
-    var list by remember { mutableStateOf<ExtraSessionList?>(null) }
-    var failure by remember { mutableStateOf<Throwable?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
+    var list by rememberKept("extra-list", api, period, filter) { mutableStateOf<ExtraSessionList?>(null) }
+    var failure by rememberKept("extra-failure") { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("extra-attempt") { mutableIntStateOf(0) }
     var problem by remember { mutableStateOf<com.manbitna.app.api.ApiProblem?>(null) }
 
-    LaunchedEffect(api, period, filter, attempt) {
+    LoadEffect("extra-list", api, period, filter, attempt, failed = { failure != null }) {
         failure = null
         try {
             list = api.listExtraSessions(period.wire, filter = filter.wire)

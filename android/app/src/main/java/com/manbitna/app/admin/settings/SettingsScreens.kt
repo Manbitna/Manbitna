@@ -1,5 +1,6 @@
 package com.manbitna.app.admin.settings
 
+import com.manbitna.app.home.LoadEffect
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -68,7 +69,7 @@ fun SchoolSettingsScreen(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
 
-    LaunchedEffect(viewModel) { viewModel.load() }
+    LoadEffect("settings", viewModel) { viewModel.load() }
 
     val settings = state.settings
     // Drafts survive a rotation (015 FR-034); a saved or reloaded school starts them afresh.
@@ -436,7 +437,7 @@ fun CampusesScreen(
         )
     }
 
-    LaunchedEffect(viewModel) { viewModel.load() }
+    LoadEffect("campuses", viewModel) { viewModel.load() }
 
     LazyColumn(
         modifier = modifier

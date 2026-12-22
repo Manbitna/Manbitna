@@ -114,12 +114,13 @@ struct StudentDirectoryPage: View {
             }
         }
         .background(theme.colors.bg)
-        .task(id: model.key) {
+        .mbLoad(id: model.key, owner: model) {
             // The first load is at once; a changed filter or a keystroke waits for the next one.
             if model.loaded { try? await Task.sleep(for: .milliseconds(300)) }
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return false }
             await model.refresh()
             if let failure = model.failure { page.report(failure) }
+            return model.failure == nil
         }
         .onChange(of: printing.failure) { _, failure in if let failure { page.report(StudentFailure(api: failure)) } }
         .directoryPrintNext(printing)

@@ -1,5 +1,7 @@
 package com.manbitna.app.account
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -243,11 +245,11 @@ fun AccountDevicesPage(
     modifier: Modifier = Modifier,
     signOutAllUnconfirmed: Boolean = false,
 ) {
-    var sessions by remember { mutableStateOf<List<AccountSession>?>(null) }
-    var failure by remember { mutableStateOf<Throwable?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
+    var sessions by rememberKept("devices") { mutableStateOf<List<AccountSession>?>(null) }
+    var failure by rememberKept("devices-failure") { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("devices-attempt") { mutableIntStateOf(0) }
     var confirm by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(attempt) {
+    LoadEffect("devices", attempt, failed = { failure != null }) {
         failure = null
         runCatching { load() }.onSuccess { sessions = it }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; failure = it }
     }

@@ -1,5 +1,7 @@
 package com.manbitna.app.schedule
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -222,10 +224,10 @@ internal fun WeekAgendaScreen(
     // The selected day lives with the page's drafts: opening a lesson and coming back keeps it.
     val selected = rememberScreenDraft("week") { mutableStateOf(now().toLocalDate()) }
     val days = schoolWeekDays(selected.value, weekendDays)
-    var data by remember(api, days.first()) { mutableStateOf<WeekAgendaData?>(null) }
-    var failure by remember(api, days.first()) { mutableStateOf<Throwable?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(api, days.first(), attempt) {
+    var data by rememberKept("week", api, days.first()) { mutableStateOf<WeekAgendaData?>(null) }
+    var failure by rememberKept("week-failure", api, days.first()) { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("week-attempt") { mutableIntStateOf(0) }
+    LoadEffect("week", api, days.first(), attempt, failed = { failure != null }) {
         try {
             data = loadWeek(api, days, language, monthNames, loadOutstanding)
             failure = null

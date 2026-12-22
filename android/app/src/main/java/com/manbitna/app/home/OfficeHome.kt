@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.consumeWindowInsets
 import com.manbitna.app.ui.components.MbBandIdentity
+import com.manbitna.app.ui.components.MbNoStretch
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -147,41 +148,59 @@ internal fun OfficeHomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val androidContext = LocalContext.current
-    var summary by remember(context.membershipId) { mutableStateOf<HomeSummary?>(null) }
-    var sessions by remember(context.membershipId) { mutableStateOf<List<SessionView>?>(null) }
-    var registers by remember(context.membershipId) { mutableStateOf<RegisterCount?>(null) }
-    var late by remember(context.membershipId) { mutableStateOf<LateRegisters?>(null) }
-    var failure by remember(context.membershipId) { mutableStateOf<Throwable?>(null) }
-    var attempt by remember(context.membershipId) { mutableIntStateOf(0) }
+    var summary by rememberKept("home-summary", context.membershipId) { mutableStateOf<HomeSummary?>(null) }
+    var sessions by rememberKept("home-sessions", context.membershipId) { mutableStateOf<List<SessionView>?>(null) }
+    var registers by rememberKept("home-registers", context.membershipId) { mutableStateOf<RegisterCount?>(null) }
+    var late by rememberKept("home-late", context.membershipId) { mutableStateOf<LateRegisters?>(null) }
+    var failure by rememberKept("home-failure", context.membershipId) { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("home-attempt", context.membershipId) { mutableIntStateOf(0) }
+    // When the home last loaded and from what: back from a page, it waits for its next refresh (028 FR-036).
+    val last = rememberKept("home-last", context.membershipId) { arrayOfNulls<Any>(2) }
+    val kept = LocalKept.current?.store
     var account by rememberSaveable { mutableStateOf(false) }
     var absentees by rememberSaveable { mutableStateOf(false) }
     var attentionSheet by remember { mutableStateOf<Pair<AttentionDestination.Sheet, AttentionCard>?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    LaunchedEffect(context.membershipId, attempt, lifecycle) {
+    suspend fun loadHome() {
+        try {
+            val next = office.homeSummary()
+            summary = next
+            if (allows(SchoolPage.Today)) {
+                sessions = scheduling.getOfficeToday(next.date).groups.flatMap { it.sessions }
+            }
+            if (allows(SchoolPage.Outstanding)) {
+                val tomorrow = LocalDate.parse(next.date).plusDays(1).toString()
+                val page = attendance.listOutstandingRegisters(next.date, tomorrow)
+                registers = RegisterCount(page.totals.expected - page.items.size, page.totals.expected)
+                    .takeIf { page.items.size < OUTSTANDING_PAGE }
+                // The same range the missing-registers page loads, so the row and the page agree.
+                val (from, to) = overdueWindow(LocalDate.parse(next.date))
+                late = lateRegisters(attendance.listOutstandingRegisters(from, to).items, next.date)
+            }
+            failure = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failure = error
+        }
+    }
+
+    LaunchedEffect(context.membershipId, attempt, lifecycle, kept?.epoch) {
+        val stamp = listOf(context.membershipId, attempt, kept?.epoch, com.manbitna.api.DataRevision.value)
+        var entering = true
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // Only the page reappearing waits; the app coming back asks at once (012 FR-047).
+            if (entering) {
+                entering = false
+                val at = last[1] as Long?
+                val wait = if (last[0] == stamp && at != null) at + (summary?.refreshSeconds ?: 300) * 1000L - System.currentTimeMillis() else 0L
+                if (wait > 0) delay(wait)
+            }
             while (true) {
-                try {
-                    val next = office.homeSummary()
-                    summary = next
-                    if (allows(SchoolPage.Today)) {
-                        sessions = scheduling.getOfficeToday(next.date).groups.flatMap { it.sessions }
-                    }
-                    if (allows(SchoolPage.Outstanding)) {
-                        val tomorrow = LocalDate.parse(next.date).plusDays(1).toString()
-                        val page = attendance.listOutstandingRegisters(next.date, tomorrow)
-                        registers = RegisterCount(page.totals.expected - page.items.size, page.totals.expected)
-                            .takeIf { page.items.size < OUTSTANDING_PAGE }
-                        // The same range the missing-registers page loads, so the row and the page agree.
-                        val (from, to) = overdueWindow(LocalDate.parse(next.date))
-                        late = lateRegisters(attendance.listOutstandingRegisters(from, to).items, next.date)
-                    }
-                    failure = null
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    failure = error
-                }
+                val started = System.currentTimeMillis()
+                if (kept != null) kept.track { loadHome() } else loadHome()
+                if (failure == null) { last[0] = stamp; last[1] = started }
                 delay((summary?.refreshSeconds ?: 300) * 1000L)
             }
         }
@@ -343,7 +362,7 @@ internal fun OfficeHomeContent(
         // 028 M02 app bar: the green runs under the status bar and stays there when the page scrolls; the band
         // below draws the school and the role (001 FR-014, constitution III).
         MbStatusBarBand()
-        LazyColumn(
+        MbNoStretch { LazyColumn(
             Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
@@ -445,7 +464,7 @@ internal fun OfficeHomeContent(
                 if (summary.info.isNotEmpty()) item(key = "info") { MbInfoLine(summary.info, onTarget, padded) }
             }
             item(key = "end") { Box(Modifier.padding(bottom = space.s4)) }
-        }
+        } }
     }
 }
 

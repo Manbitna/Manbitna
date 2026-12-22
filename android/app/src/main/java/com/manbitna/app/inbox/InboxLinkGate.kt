@@ -37,7 +37,7 @@ internal fun InboxLinkGate(
     val actions = rememberInboxActions()
     InboxPage(R.string.inbox_title, Modifier.safeDrawingPadding()) {
         InboxText(stringResource(R.string.inbox_link_account))
-        InboxLoad(actions, { api.resolveLink(locator) }) { target, _ ->
+        InboxLoad("link/$locator", actions, { api.resolveLink(locator) }) { target, _ ->
             val alert = target.staffAlert
             val route = target.schoolRoute()
             if (alert != null) {

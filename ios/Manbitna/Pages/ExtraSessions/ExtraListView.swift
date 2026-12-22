@@ -46,11 +46,11 @@ struct ExtraListView: View {
                     MbSkeleton(rows: 4)
                 }
             }
-            .task(id: model.loadKey) { await model.load() }
-            .task {
+            .mbLoad(id: model.loadKey, owner: model) { await model.load(); return model.failure == nil }
+            // The session the route names opens once, not on every return.
+            .mbLoad(owner: model, name: "open", refreshable: false) { () async -> Void in
                 if let id = model.openId { await model.open(id) }
             }
-            .refreshable { await model.load() }
             .mbBottomSheet(
                 isPresented: Binding(get: { model.openId != nil }, set: { if !$0 { model.close() } }),
                 title: l10n.t("extra-form-details")

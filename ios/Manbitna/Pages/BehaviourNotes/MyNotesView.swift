@@ -84,7 +84,7 @@ struct StudentBehaviourTab: View {
         }
         .padding(.vertical, Tokens.Space.s3)
         .environment(\.behaviourSchool, context.behaviourSchool)
-        .task(id: studentId) { await load() }
+        .mbLoad(id: studentId) { await load(); return failure == nil }
         .mbBottomSheet(
             isPresented: Binding(get: { composing != nil }, set: { if !$0 { composing = nil } }), title: l10n.t("behaviour-compose-title")
         ) {

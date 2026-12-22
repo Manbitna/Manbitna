@@ -1,5 +1,6 @@
 package com.manbitna.app.presence
 
+import com.manbitna.app.home.LoadEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -68,7 +69,7 @@ internal fun PresenceOrNotice(
     frame: @Composable (@Composable (Modifier) -> Unit) -> Unit,
 ) {
     val vm = rememberScreenDraft("presence-guardian") { GuardianRequestViewModel(api, id) }
-    LaunchedEffect(id) { if (vm.detail == null) vm.load() }
+    LoadEffect("presence-or-notice", vm, id) { if (!vm.load()) markFailed() }
     when {
         vm.detail == null && vm.problem?.status == 404 -> notice()
         vm.detail == null && vm.problem == null -> MbSkeleton()

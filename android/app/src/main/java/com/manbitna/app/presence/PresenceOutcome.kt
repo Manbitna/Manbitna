@@ -1,9 +1,12 @@
 package com.manbitna.app.presence
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.api.inbox.generated.models.ChildItem
@@ -30,7 +33,8 @@ private suspend fun <T> quietly(block: suspend () -> T): T? = try {
 @Composable
 internal fun rememberPresenceOutcome(api: PresenceApi, item: ChildItem, zone: ZoneId): String? {
     if (item.itemType != PRESENCE_ITEM_TYPE) return null
-    val detail by produceState<PresenceDetail?>(null, item.noticeId) { value = quietly { api.detail(item.noticeId) } }
+    var detail by rememberKept("presence-outcome/${item.noticeId}") { mutableStateOf<PresenceDetail?>(null) }
+    LoadEffect("presence-outcome/${item.noticeId}") { quietly { api.detail(item.noticeId) }?.let { detail = it } ?: markFailed() }
     return detail?.let { presenceOutcome(it, zone) }
 }
 
@@ -47,8 +51,9 @@ internal fun presenceOutcome(detail: PresenceDetail, zone: ZoneId): String? = wh
  */
 @Composable
 fun PresenceRecordBanner(api: PresenceApi, studentId: String, onOpen: (String) -> Unit) {
-    val open by produceState<PresenceDetail?>(null, studentId) {
-        value = quietly {
+    var open by rememberKept("presence-banner/$studentId") { mutableStateOf<PresenceDetail?>(null) }
+    LoadEffect("presence-banner/$studentId") {
+        open = quietly {
             api.list("open").firstOrNull { it.studentId == studentId }?.let { api.detail(it.requestId) }
         }
     }

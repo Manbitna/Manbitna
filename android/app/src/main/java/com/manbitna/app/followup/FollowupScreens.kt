@@ -1,5 +1,7 @@
 package com.manbitna.app.followup
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import java.time.LocalDate
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.LocalMbSpacing
@@ -75,13 +77,13 @@ fun OutstandingRegistersScreen(
     monthNames: String? = null,
 ) {
     val scope = rememberCoroutineScope()
-    var loaded by remember { mutableStateOf(false) }
-    var attempt by remember { mutableIntStateOf(0) }
+    var loaded by rememberKept("outstanding-loaded", vm) { mutableStateOf(false) }
+    var attempt by rememberKept("outstanding-attempt", vm) { mutableIntStateOf(0) }
     var reviewing by rememberSaveable { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
-    LaunchedEffect(vm, today, attempt) {
+    LoadEffect("outstanding", vm, today, attempt) {
         val (from, to) = overdueWindow(today)
-        vm.load(from, to)
+        if (!vm.load(from, to)) markFailed()
         loaded = true
     }
 
@@ -236,7 +238,7 @@ fun PupilAttendanceScreen(
     modifier: Modifier = Modifier,
     showContactAttempts: Boolean = true,
 ) {
-    LaunchedEffect(studentId) { vm.load(studentId) }
+    LoadEffect("pupil-attendance", vm, studentId) { if (!vm.load(studentId)) markFailed() }
     FollowupColumn(modifier) {
         val data = vm.attendance
         if (data == null) {
@@ -275,8 +277,8 @@ fun ReleaseQueueScreen(
     onOpenRegister: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
-    var loaded by remember { mutableStateOf(false) }
-    LaunchedEffect(vm) { vm.load(); loaded = true }
+    var loaded by rememberKept("release-loaded", vm) { mutableStateOf(false) }
+    LoadEffect("release-queue", vm) { if (!vm.load()) markFailed(); loaded = true }
 
     FollowupColumn(modifier) {
         Text(stringResource(R.string.release_queue_title))
@@ -308,8 +310,8 @@ fun AbsentPupilsScreen(
     onOpenCallSheet: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var loaded by remember { mutableStateOf(false) }
-    LaunchedEffect(vm) { vm.load(); loaded = true }
+    var loaded by rememberKept("absent-loaded", vm) { mutableStateOf(false) }
+    LoadEffect("absent-pupils", vm) { if (!vm.load()) markFailed(); loaded = true }
     FollowupColumn(modifier) {
         Text(stringResource(R.string.contact_absent_title))
         if (!loaded) CircularProgressIndicator()
@@ -340,11 +342,11 @@ fun CallSheet(
     student: StudentDetail,
 ) {
     val scope = rememberCoroutineScope()
-    var loaded by remember(studentId) { mutableStateOf<Boolean?>(null) }
+    var loaded by rememberKept("call-loaded", vm, studentId) { mutableStateOf<Boolean?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pendingAttemptId by rememberSaveable { mutableStateOf<String?>(null) }
     var outcome by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(studentId) { loaded = vm.load(studentId) }
+    LoadEffect("call", vm, studentId, failed = { loaded == false }) { loaded = vm.load(studentId) }
 
     FollowupColumn(modifier) {
         Text(stringResource(R.string.contact_call_sheet_title))

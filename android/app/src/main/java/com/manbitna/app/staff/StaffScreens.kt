@@ -1,5 +1,7 @@
 package com.manbitna.app.staff
 
+import com.manbitna.app.home.NoPull
+import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.ui.components.MbProfilePhotoPicker
 import com.manbitna.app.ui.components.MbProfilePortrait
 import com.manbitna.app.ui.components.MbProfilePhotoEditor
@@ -82,9 +84,9 @@ fun StaffDirectoryScreen(
         null -> if (selectionOnly) R.string.absence_field_teacher else R.string.staff_title
     })
 
-    LaunchedEffect(vm, searchText) {
+    LoadEffect("staff", vm, searchText) {
         if (searchText.isNotEmpty()) kotlinx.coroutines.delay(300)
-        vm.search(q = searchText)
+        if (!vm.search(q = searchText)) markFailed()
     }
 
     val addTitle = stringResource(if (vm.directoryFilter == StaffDirectory.Teachers) R.string.teachers_directory_add else R.string.staff_add)
@@ -130,6 +132,7 @@ fun StaffDirectoryScreen(
             verticalArrangement = Arrangement.spacedBy(space.s2),
         ) {
             if (showAdd) {
+                NoPull()
                 AddStaffForm(
                     vm = vm,
                     onCreated = {
@@ -312,11 +315,14 @@ fun StaffDetailScreen(
     var newEnd by rememberSaveable { mutableStateOf("12:00") }
     val parsedEndDate = endDate?.let(LocalDate::parse)
 
-    LaunchedEffect(vm, staffId, selfView) {
-        if (selfView) vm.loadMyRecord() else if (staffId != null) vm.loadDetail(staffId)
+    LoadEffect("staff-detail", vm, staffId, selfView) {
+        val ok = if (selfView) vm.loadMyRecord() else if (staffId != null) vm.loadDetail(staffId) else true
+        if (!ok) markFailed()
     }
 
     val detail = vm.detail
+    // Availability being edited is unsent input: a pull would replace it with the school's (028 FR-037).
+    if (detail != null && vm.draftAvailability != detail.availability) NoPull()
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(

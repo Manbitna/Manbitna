@@ -45,8 +45,7 @@ struct CoverDeskView: View {
                 }
             }
         }
-        .onAppear { Task { await model.load(date: date) } }
-        .refreshable { await model.load(date: date) }
+        .mbLoad(id: date, owner: model) { await model.load(date: date); return model.problem == nil }
     }
 
     private func row(_ item: CoverDeskItem) -> some View {
@@ -164,7 +163,11 @@ struct CoverOptionsView: View {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
         }
-        .onAppear { Task { await model.loadOptions(sessionId: item.sessionId) } }
+        // A decision in progress (reason typed): no pull (028 FR-037).
+        .mbLoad(id: item.sessionId, owner: model, name: "options", refreshable: false) {
+            await model.loadOptions(sessionId: item.sessionId)
+            return model.problem == nil
+        }
         .mbDialog(
             isPresented: $cancelling, title: l10n.t("cover-cancel-confirm-title"),
             message: "\(l10n.t("cover-cancel-confirm-what", item.groupLabel, dayText, clockText))\n\n\(l10n.t("cover-cancel-confirm-note"))",
@@ -325,8 +328,7 @@ struct CoverHistoryView: View {
                 }
             }
         }
-        .onAppear { Task { await model.loadHistory(sessionId: sessionId) } }
-        .refreshable { await model.loadHistory(sessionId: sessionId) }
+        .mbLoad(id: sessionId, owner: model, name: "history") { await model.loadHistory(sessionId: sessionId); return model.problem == nil }
     }
 
     private func when(_ decision: CoverDecisionRecord) -> String? {

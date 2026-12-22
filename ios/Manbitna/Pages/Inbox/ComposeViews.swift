@@ -298,13 +298,16 @@ struct DraftsView: View {
 /// The school's drafts, a folder of the list and the page of its own.
 struct DraftsList: View {
     let env: InboxEnv
+    /// Bumped by the list after a change of the app's own; loads again in place.
+    var refresh = 0
     let onOpen: (String?) -> Void
 
     @State private var pager: InboxPager<InboxSchemas.Draft>
     @Environment(\.l10n) private var l10n
 
-    init(env: InboxEnv, onOpen: @escaping (String?) -> Void) {
+    init(env: InboxEnv, refresh: Int = 0, onOpen: @escaping (String?) -> Void) {
         self.env = env
+        self.refresh = refresh
         self.onOpen = onOpen
         _pager = State(initialValue: InboxPager(actions: InboxActions(onFailure: env.onFailure), identity: { $0.id }) { cursor in
             let page = try await env.service.drafts(cursor: cursor)
@@ -329,7 +332,7 @@ struct DraftsList: View {
                 InboxMoreButton(pager: pager)
             }
         }
-        .task { await pager.reload() }
+        .mbLoad(id: refresh, owner: pager) { await pager.reload(); return pager.actions.error == nil }
     }
 }
 
@@ -356,7 +359,8 @@ struct InboxOptionsView<Content: View>: View {
             ForEach(Array(pager.items.enumerated()), id: \.offset) { _, page in content(page) }
             InboxMoreButton(pager: pager)
         }
-        .task { await pager.reload() }
+        // The audience choices of a form: no pull (FR-037).
+        .mbLoad(owner: pager, refreshable: false) { await pager.reload(); return pager.actions.error == nil }
     }
 }
 
@@ -391,7 +395,7 @@ struct ComposeNoticeView: View {
     }
 
     var body: some View {
-        InboxPage(title: l10n.t("inbox-compose"), onBack: close) {
+        InboxPage(title: l10n.t("inbox-compose"), onBack: close, pull: false) {
             InboxFeedback(actions: model.actions, fallback: model.edit == nil ? { Task { await model.loadExisting() } } : nil)
             if let edit = model.edit { form(edit) }
         }
@@ -412,7 +416,7 @@ struct ComposeNoticeView: View {
         } footer: {
             if let preview = model.edit?.preview { reviewButtons(preview) }
         }
-        .task { await model.start() }
+        .mbLoad(owner: model, refreshable: false) { await model.start() }
         .task(id: AutosaveKey(content: model.edit?.content, dirty: model.edit?.dirty ?? false)) {
             await model.autosaveWhenQuiet()
         }

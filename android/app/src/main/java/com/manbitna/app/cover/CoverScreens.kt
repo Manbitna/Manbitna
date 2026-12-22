@@ -1,5 +1,6 @@
 package com.manbitna.app.cover
 
+import com.manbitna.app.home.LoadEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,7 +46,7 @@ fun CoverDeskScreen(
     onOpenHistory: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(date) { vm.load(date) }
+    LoadEffect("cover-desk", vm, date) { if (!vm.load(date)) markFailed() }
     val groups = vm.grouped()
 
     Column(
@@ -95,8 +96,8 @@ fun CoverOptionsSheet(
     presence: CoverPresenceOption? = null,
 ) {
     val scope = rememberCoroutineScope()
-    LaunchedEffect(item.session.id) { vm.loadOptions(item.session.id) }
-    LaunchedEffect(item.session.id, presence) { presence?.load(item.session.id) }
+    LoadEffect("cover-options", vm, item.session.id) { if (!vm.loadOptions(item.session.id)) markFailed() }
+    LoadEffect("cover-presence", item.session.id, presence) { if (presence?.load(item.session.id) == false) markFailed() }
     val originalDecisionId by rememberSaveable { mutableStateOf(item.decision?.id) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var overrideReason by rememberScreenDraft("cover-override") { mutableStateOf("") }
@@ -236,7 +237,7 @@ fun CoverHistoryScreen(
     sessionId: String,
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(sessionId) { vm.loadHistory(sessionId) }
+    LoadEffect("cover-history", vm, sessionId) { if (!vm.loadHistory(sessionId)) markFailed() }
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
