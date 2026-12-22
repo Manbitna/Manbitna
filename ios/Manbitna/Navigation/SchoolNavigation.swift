@@ -44,12 +44,18 @@ struct SchoolRoute: Hashable, Codable, Sendable {
     var id: String?
     var relatedId: String?
     var date: String?
+    /// 044 stage 2: what a Spotlight row fills in on opening (a pupil to highlight, an amount, an audience). Never
+    /// saved with the stack: a restored page opens as it would from its own menu.
+    var prefill: [String: String] = [:]
 
-    init(_ page: SchoolPage, id: String? = nil, relatedId: String? = nil, date: String? = nil) {
+    private enum CodingKeys: String, CodingKey { case page, id, relatedId, date }
+
+    init(_ page: SchoolPage, id: String? = nil, relatedId: String? = nil, date: String? = nil, prefill: [String: String] = [:]) {
         self.page = page
         self.id = id
         self.relatedId = relatedId
         self.date = date
+        self.prefill = prefill
     }
 
     var hasRequiredArguments: Bool {

@@ -104,6 +104,8 @@ enum InboxRoute: Hashable {
 struct InboxView: View {
     let env: InboxEnv
     let route: InboxRoute
+    /// 044: a new notice addressed from Spotlight.
+    let prefill: [String: String]
     let onOpen: (SchoolRoute) -> Void
     let onExit: () -> Void
 
@@ -119,6 +121,7 @@ struct InboxView: View {
     ) {
         self.env = env
         self.route = InboxRoute(route)
+        prefill = route.prefill
         _threadView = State(initialValue: route.relatedId == "handover" ? .handover : .mine)
         self.onOpen = onOpen
         self.onExit = onExit
@@ -137,7 +140,7 @@ struct InboxView: View {
         case .drafts:
             DraftsView(env: env, onOpen: { go(.compose($0)) }, onBack: onExit)
         case .compose(let id):
-            ComposeNoticeView(env: env, routeId: id, onBack: onExit) { sent in
+            ComposeNoticeView(env: env, routeId: id, initial: NoticeDraftContent.spotlight(prefill), onBack: onExit) { sent in
                 onExit()
                 go(.notice(sent))
             }

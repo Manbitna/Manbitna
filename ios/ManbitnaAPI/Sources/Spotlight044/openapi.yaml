@@ -34,6 +34,24 @@ components:
         total: {type: integer, description: Permitted matches, more than rows when some are collapsed}
         minChars: {type: integer}
         suggestion: {type: [string, "null"], description: Proposed spelling, applied only when chosen}
+        parts: {type: array, items: {$ref: "#/components/schemas/Part"}, description: Recognised typed values, empty when none}
+        validUntil: {type: [string, "null"], format: date-time, description: Set with a date part; ask again after it}
+    Part:
+      type: object
+      required: [kind, label, without, choices]
+      properties:
+        kind: {type: string, enum: [date, amount, recipients]}
+        label: {type: string, description: "Display text, e.g. weekday and date, or amount with currency"}
+        problem: {type: [string, "null"], description: Translated reason the value cannot be used as typed}
+        without: {type: string, description: The query with this value removed}
+        choices:
+          type: array
+          items:
+            type: object
+            required: [label, q]
+            properties:
+              label: {type: string}
+              q: {type: string, description: Replacement query}
     Row:
       type: object
       required: [id, type, title, icon]
@@ -53,7 +71,13 @@ components:
           type: [object, "null"]
           required: [screen, webPath]
           properties:
-            screen: {type: string}
+            screen:
+              type: string
+              description: |
+                Stage 2 adds session_change, cover_options, report_absence, payment_new and compose.
+                `query` keys: date (YYYY-MM-DD), student, mark (absent), amount (major units, as
+                typed, Western digits), groups (comma-separated ids), recipients (guardians,
+                students or both), staff, absence (with cover_options).
             id: {type: [string, "null"], format: uuid}
             query: {type: object, additionalProperties: {type: string}}
             webPath: {type: string}

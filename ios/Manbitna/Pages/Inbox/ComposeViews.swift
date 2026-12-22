@@ -46,6 +46,22 @@ extension NoticeDraftContent {
         body: "", selection: NoticeDraftSelection(mode: .groups),
         flags: NoticeDraftFlags(important: false, requestAcknowledgement: false, pinUntil: nil)
     )
+
+    /// A blank notice addressed as a Spotlight `compose` target says (044 FR-017): `groups` with `recipients`, or one
+    /// pupil's guardians (`student`). Nil when the query names no audience.
+    static func spotlight(_ query: [String: String]) -> NoticeDraftContent? {
+        var content = blank
+        if let groups = query["groups"]?.split(separator: ",").map(String.init), !groups.isEmpty {
+            content.selection = NoticeDraftSelection(
+                mode: .groups, groupIds: groups, groupRecipients: query["recipients"].flatMap(NoticeDraftSelection.GroupRecipients.init)
+            )
+        } else if let student = query["student"] {
+            content.selection = NoticeDraftSelection(mode: .pupils, studentIds: [student])
+        } else {
+            return nil
+        }
+        return content
+    }
 }
 
 /// The notice being composed: its content, the school's draft (id and revision) once the first save
@@ -76,15 +92,18 @@ final class ComposeModel {
     private(set) var publishedId: String?
     let actions: InboxActions
     let routeId: String?
+    /// A new notice's audience chosen in Spotlight (044 FR-017); applied only to a blank new notice.
+    let initial: NoticeDraftContent?
     @ObservationIgnored private let service: any InboxService
     @ObservationIgnored private let recovery: DraftRecovery
 
     /// `routeId` is the draft being edited, or nil for a new notice (its own slot in `recovery`).
-    init(service: any InboxService, recovery: DraftRecovery, routeId: String?, actions: InboxActions) {
+    init(service: any InboxService, recovery: DraftRecovery, routeId: String?, actions: InboxActions, initial: NoticeDraftContent? = nil) {
         self.service = service
         self.recovery = recovery
         self.routeId = routeId
         self.actions = actions
+        self.initial = initial
     }
 
     nonisolated static func isValidPin(_ pin: String?) -> Bool {
@@ -95,14 +114,15 @@ final class ComposeModel {
     var canEdit: Bool { !actions.busy && edit?.publishKey == nil }
     var pinIsValid: Bool { Self.isValidPin(edit?.content.flags.pinUntil) }
 
-    /// What is on this phone for the slot, else a blank notice, else the school's draft.
+    /// What is on this phone for the slot, else a blank (or Spotlight-prefilled) notice, else the school's draft. Unsent
+    /// edits on this phone win over a prefill (FR-002); a prefill is not an edit, so nothing is saved until one is made.
     func start() async {
         guard edit == nil else { return }
         if let draft = recovery.load(routeId: routeId) {
             edit = Edit(content: draft.content, id: draft.noticeId, revision: draft.revision, dirty: draft.dirty)
             await loadPupilNames()
         } else if routeId == nil {
-            edit = Edit(content: .blank)
+            edit = Edit(content: initial ?? .blank)
         } else {
             await loadExisting()
         }
@@ -377,12 +397,16 @@ struct ComposeNoticeView: View {
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var digits
 
-    init(env: InboxEnv, routeId: String?, onBack: @escaping () -> Void, onPublished: @escaping (String) -> Void) {
+    init(
+        env: InboxEnv, routeId: String?, initial: NoticeDraftContent? = nil, onBack: @escaping () -> Void,
+        onPublished: @escaping (String) -> Void
+    ) {
         self.env = env
         self.onBack = onBack
         self.onPublished = onPublished
         _model = State(initialValue: ComposeModel(
-            service: env.service, recovery: env.recovery, routeId: routeId, actions: InboxActions(onFailure: env.onFailure)
+            service: env.service, recovery: env.recovery, routeId: routeId, actions: InboxActions(onFailure: env.onFailure),
+            initial: initial
         ))
     }
 

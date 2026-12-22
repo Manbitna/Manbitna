@@ -14,7 +14,7 @@ enum AbsenceCoverPages: PageArea {
         case .ReportTeacherAbsence:
             guard let id = route.id else { return nil }
             return AnyView(AbsenceRouteLoad(load: { () async throws(APIError) -> AbsenceStaffRef in try await kit.staff.staff(id: id) }) { staff in
-                ReportAbsenceView(kit: kit, staff: staff)
+                ReportAbsenceView(kit: kit, staff: staff, day: route.date.flatMap { LocalDate(iso: $0) })
             })
         case .MyAbsences:
             return AnyView(MyAbsencesPage(kit: kit))

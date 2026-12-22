@@ -69,11 +69,11 @@ Files: `android/`.
 ## Track I: iPhone
 Files: `ios/`.
 
-- [ ] T037 [I] The same as T032 (017 FR-003)
-- [ ] T038 [I] The same as T033
-- [ ] T039 [I] The same as T034
-- [ ] T040 [I] The same as T035
-- [ ] T041 [I] Unit tests and screenshots
+- [x] T037 [I] The same as T032 (017 FR-003)
+- [x] T038 [I] The same as T033
+- [x] T039 [I] The same as T034
+- [x] T040 [I] The same as T035
+- [x] T041 [I] Unit tests and screenshots
 
 ## Close (after all tracks)
 - [ ] T042 `cargo run -p tokens -- parity`, same top row and values on all clients for stories 2–4 (SC-002, SC-005), timing check (SC-003)

@@ -18,13 +18,37 @@ struct SpotlightRow: Identifiable, Equatable, Sendable {
 struct SpotlightTarget: Equatable, Sendable {
     var screen: String
     var id: String?
-    var page: String?
+    /// The contract's `query`: `page`, and from stage 2 `date`, `student`, `mark`, `amount`, `groups`, `recipients`,
+    /// `staff`, `absence`.
+    var query: [String: String] = [:]
+
+    var page: String? { query["page"] }
+}
+
+/// A value the server recognised in the typed words (FR-009): edited by putting `without` or a choice's `q` in the
+/// field, so the app never parses what was typed.
+struct SpotlightPart: Equatable, Sendable {
+    struct Choice: Equatable, Sendable {
+        var label: String
+        var q: String
+    }
+
+    var kind: String
+    var label: String
+    var problem: String?
+    var without: String
+    var choices: [Choice] = []
 }
 
 struct SpotlightAnswer: Equatable, Sendable {
     var rows: [SpotlightRow] = []
     var total = 0
     var suggestion: String?
+    var parts: [SpotlightPart] = []
+    /// Set with a date part: past it, «أمس» means another day, so the answer is asked again (FR-013).
+    var validUntil: Date?
+
+    func isStale(at now: Date) -> Bool { validUntil.map { now >= $0 } ?? false }
 }
 
 /// What is being looked at: typed words, a task waiting for its target, or one record's tasks.
@@ -61,8 +85,18 @@ final class SpotlightModel {
     private(set) var loading = false
     private(set) var failure: String?
     private(set) var attempt = 0
+    /// The answer outlived its `validUntil` when a row was chosen: it is being asked again (FR-013).
+    var stale = false
 
     init(service: any SpotlightService) { self.service = service }
+
+    /// Whether a row of the current answer may open now; a stale answer is asked again instead.
+    func mayOpen(at now: Date = Date()) -> Bool {
+        guard answer?.isStale(at: now) == true else { return true }
+        stale = true
+        attempt += 1
+        return false
+    }
 
     var step: SpotlightStep {
         SpotlightStep(q: query.trimmingCharacters(in: .whitespacesAndNewlines), task: task, record: record, all: all)

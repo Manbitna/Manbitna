@@ -63,14 +63,14 @@ struct ComposeModelTests {
         func children() async throws(APIError) -> [InboxChild] { throw .unauthenticated }
     }
 
-    private func model(_ inbox: Inbox, routeId: String? = nil) -> ComposeModel {
+    private func model(_ inbox: Inbox, routeId: String? = nil, initial: NoticeDraftContent? = nil) -> ComposeModel {
         let recovery = DraftRecovery(
             scope: DraftScope(session: "session", schoolId: "school", membershipId: "membership"),
             keys: InMemoryDraftKeyStore(),
             directory: FileManager.default.temporaryDirectory.appendingPathComponent("compose-\(UUID().uuidString)", isDirectory: true),
             now: { Date() }
         )
-        return ComposeModel(service: inbox, recovery: recovery, routeId: routeId, actions: InboxActions())
+        return ComposeModel(service: inbox, recovery: recovery, routeId: routeId, actions: InboxActions(), initial: initial)
     }
 
     private func content(_ body: String) -> NoticeDraftContent {
@@ -78,6 +78,28 @@ struct ComposeModelTests {
             body: body, selection: NoticeDraftSelection(mode: .allGuardians),
             flags: NoticeDraftFlags(important: false, requestAcknowledgement: false, pinUntil: nil)
         )
+    }
+
+    /// 044 FR-017, FR-018: a notice addressed from Spotlight opens with its audience and is saved only once edited.
+    @Test func aSpotlightAudienceOpensUnsavedUntilEdited() async throws {
+        let inbox = Inbox()
+        let groups = NoticeDraftContent.spotlight(["groups": "g1,g2", "recipients": "guardians"])
+        #expect(groups?.selection == NoticeDraftSelection(mode: .groups, groupIds: ["g1", "g2"], groupRecipients: .guardians))
+        let pupil = NoticeDraftContent.spotlight(["student": "s1", "recipients": "guardians"])
+        #expect(pupil?.selection == NoticeDraftSelection(mode: .pupils, studentIds: ["s1"]))
+        #expect(NoticeDraftContent.spotlight([:]) == nil)
+
+        let compose = model(inbox, initial: groups)
+        await compose.start()
+        #expect(compose.edit?.content == groups && compose.edit?.dirty == false && compose.edit?.id == nil)
+        await compose.autosaveWhenQuiet(delay: .zero)
+        #expect(inbox.created.isEmpty)
+
+        var typed = try #require(groups)
+        typed.body = "اجتماع الأولياء"
+        compose.change(typed)
+        await compose.autosaveWhenQuiet(delay: .zero)
+        #expect(inbox.created.count == 1)
     }
 
     @Test func aTextFieldEchoingItsValueIsNotAnEdit() async throws {

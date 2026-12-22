@@ -100,6 +100,8 @@ struct MbRegisterRow: View {
     /// 040 behaviour notes FR-002: the row's «ملاحظة» action and how many notes this lesson already has; absent by default.
     var noteCount: Int?
     var onNote: (() -> Void)?
+    /// 044: the mark Spotlight suggests, outlined in its colour until the person taps one (Android `suggested`); it records nothing.
+    var suggested: MbAttendanceMark?
     let onMark: (MbAttendanceMark?) -> Void
 
     @Environment(\.mbTheme) private var theme
@@ -161,6 +163,7 @@ struct MbRegisterRow: View {
     private func segment(_ value: MbAttendanceMark, words: MbAttendanceWords) -> some View {
         let colors = theme.colors
         let selected = mark == value
+        let suggests = value == suggested && mark == nil
         let word = words.label(of: value)
         let status = colors.markColor(value)
         let shape = RoundedRectangle(cornerRadius: theme.radius.control)
@@ -181,7 +184,7 @@ struct MbRegisterRow: View {
             .padding(.horizontal, 2)
             .frame(maxWidth: .infinity, minHeight: target)
             .background(fill, in: shape)
-            .overlay(shape.strokeBorder(selected ? status : colors.neutrals.lineStrong, lineWidth: Tokens.Size.hair))
+            .overlay(shape.strokeBorder(selected || suggests ? status : colors.neutrals.lineStrong, lineWidth: suggests ? 2 : Tokens.Size.hair))
             .contentShape(shape)
         }
         .buttonStyle(.plain)

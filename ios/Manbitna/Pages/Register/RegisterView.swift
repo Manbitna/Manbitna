@@ -154,38 +154,56 @@ private struct RegisterContent: View {
             l10n: l10n, names: names,
             onRetry: { Task { await model.retrySend() } }, onDiscard: { Task { await model.discardUnsent() } }
         )
-        MbTaskScaffold(
-            title: register.session.group.label,
-            backLabel: l10n.t("action-back"),
-            overline: l10n.t("register-overline", dayLabel),
-            bandBottomPadding: Self.overlap + Tokens.Space.s3,
-            onBack: context.back
-        ) {
-            MbChipFlowLayout(spacing: 6, lineSpacing: 6) { chips }
-                .padding(.top, Tokens.Space.s3)
-        } content: {
-            MbRegisterProgress(
-                counts: counts, markedOfTotal: markedOfTotal, remaining: counts.unmarked > 0 ? remaining : nil, words: words
-            )
-            .padding(.horizontal, Tokens.Space.s4)
-            .pullUp(Self.overlap)
-            .accessibilityIdentifier("register-progress")
-            EndedRoleNotice(offline: context.app.offline, monthNames: school?.monthNames)
-            if model.extra != nil {
-                ExtraSessionPanel(context: context, sessionId: sessionId)
-                    .padding(.horizontal, Tokens.Space.s4)
+        let spotlight = RegisterSuggestion.of(
+            prefill: context.route.prefill, names: names, marks: model.marks, canWrite: register.can.write,
+            submitted: register.status == "submitted"
+        )
+        ScrollViewReader { proxy in
+            MbTaskScaffold(
+                title: register.session.group.label,
+                backLabel: l10n.t("action-back"),
+                overline: l10n.t("register-overline", dayLabel),
+                bandBottomPadding: Self.overlap + Tokens.Space.s3,
+                onBack: context.back
+            ) {
+                MbChipFlowLayout(spacing: 6, lineSpacing: 6) { chips }
                     .padding(.top, Tokens.Space.s3)
+            } content: {
+                MbRegisterProgress(
+                    counts: counts, markedOfTotal: markedOfTotal, remaining: counts.unmarked > 0 ? remaining : nil, words: words
+                )
+                .padding(.horizontal, Tokens.Space.s4)
+                .pullUp(Self.overlap)
+                .accessibilityIdentifier("register-progress")
+                EndedRoleNotice(offline: context.app.offline, monthNames: school?.monthNames)
+                if model.extra != nil {
+                    ExtraSessionPanel(context: context, sessionId: sessionId)
+                        .padding(.horizontal, Tokens.Space.s4)
+                        .padding(.top, Tokens.Space.s3)
+                }
+                if let onScanCard { scanAction(onScanCard) }
+                ForEach(banners) { banner in
+                    MbBanner(kind: banner.kind, text: banner.text, actionLabel: banner.actionLabel, onAction: banner.onAction)
+                        .padding(.horizontal, Tokens.Space.s4)
+                        .padding(.top, Tokens.Space.s3)
+                }
+                if let notes { RegisterNoteRefusals(notes: notes) } // 040 behaviour notes
+                if let spotlight {
+                    MbBanner(kind: .info, text: suggestionText(spotlight.suggestion))
+                        .padding(.horizontal, Tokens.Space.s4)
+                        .padding(.top, Tokens.Space.s3)
+                        .accessibilityIdentifier("register-suggestion")
+                }
+                sections(words: words, counts: counts, highlighted: spotlight?.studentId)
+            } actionBar: {
+                footer(counts: counts)
             }
-            if let onScanCard { scanAction(onScanCard) }
-            ForEach(banners) { banner in
-                MbBanner(kind: banner.kind, text: banner.text, actionLabel: banner.actionLabel, onAction: banner.onAction)
-                    .padding(.horizontal, Tokens.Space.s4)
-                    .padding(.top, Tokens.Space.s3)
+            // 044 FR-014: the pupil Spotlight asked for is scrolled into view once, when the register is first shown.
+            .task(id: spotlight?.studentId) {
+                guard let id = spotlight?.studentId else { return }
+                try? await Task.sleep(for: .milliseconds(250))
+                withAnimation { proxy.scrollTo(Self.rowKey(id), anchor: .center) }
             }
-            if let notes { RegisterNoteRefusals(notes: notes) } // 040 behaviour notes
-            sections(words: words, counts: counts)
-        } actionBar: {
-            footer(counts: counts)
         }
         // As Android and Home (028 M02, M04): the green band is the header, from the top of the screen, with its own back.
         .overlay(alignment: .top) { MbStatusBarBand() }
@@ -326,7 +344,19 @@ private struct RegisterContent: View {
 
     // MARK: Pupils
 
-    @ViewBuilder private func sections(words: MbAttendanceWords, counts: MbMarkCounts) -> some View {
+    private static func rowKey(_ id: String) -> String { "register-pupil-\(id)" }
+
+    /// 044 FR-014: what the register says about the pupil Spotlight opened it for; the mark is only suggested.
+    private func suggestionText(_ suggestion: RegisterSuggestion) -> String {
+        switch suggestion {
+        case .suggest(let name):
+            "\(l10n.t("spotlight-register-suggest", isolate(name))) \(l10n.t("spotlight-register-suggest-hint"))"
+        case .already(let name): l10n.t("spotlight-register-already", isolate(name))
+        case .submitted: l10n.t("spotlight-register-submitted")
+        }
+    }
+
+    @ViewBuilder private func sections(words: MbAttendanceWords, counts: MbMarkCounts, highlighted: String?) -> some View {
         let first = Array(model.order.prefix(model.unmarkedAtOpen))
         let second = Array(model.order.dropFirst(model.unmarkedAtOpen))
         let byId = Dictionary(register.roster.map { ($0.studentId, $0) }, uniquingKeysWith: { first, _ in first })
@@ -339,7 +369,9 @@ private struct RegisterContent: View {
                 EmptyView()
             }
             ForEach(first, id: \.self) { id in
-                pupilRow(id, pupil: byId[id], words: words, last: id == first.last, needsMark: needsMark.contains(id))
+                pupilRow(id, pupil: byId[id], words: words, last: id == first.last, needsMark: needsMark.contains(id), suggests: id == highlighted)
+                    .background(id == highlighted ? theme.colors.mainTint : .clear)
+                    .id(Self.rowKey(id))
             }
         }
         if !second.isEmpty {
@@ -347,7 +379,9 @@ private struct RegisterContent: View {
                 Text(verbatim: l10n.t("register-section-marked-hint")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
             }
             ForEach(second, id: \.self) { id in
-                pupilRow(id, pupil: byId[id], words: words, last: id == second.last, needsMark: needsMark.contains(id))
+                pupilRow(id, pupil: byId[id], words: words, last: id == second.last, needsMark: needsMark.contains(id), suggests: id == highlighted)
+                    .background(id == highlighted ? theme.colors.mainTint : .clear)
+                    .id(Self.rowKey(id))
             }
         }
         Color.clear.frame(height: Tokens.Space.s6)
@@ -375,7 +409,10 @@ private struct RegisterContent: View {
         .frame(maxWidth: .infinity, minHeight: Tokens.Size.touchTarget, alignment: .leading)
     }
 
-    @ViewBuilder private func pupilRow(_ id: String, pupil: RosterPupil?, words: MbAttendanceWords, last: Bool, needsMark: Bool) -> some View {
+    /// `suggests`: 044 FR-014, the pupil Spotlight opened the register for; "absent" is outlined, never recorded.
+    @ViewBuilder private func pupilRow(
+        _ id: String, pupil: RosterPupil?, words: MbAttendanceWords, last: Bool, needsMark: Bool, suggests: Bool = false
+    ) -> some View {
         let name = pupil?.name ?? ""
         let mark = model.marks[id]
         let scanned = pupil?.source?.hasPrefix("check_in_") == true && pupil?.mark == mark
@@ -384,7 +421,8 @@ private struct RegisterContent: View {
                 // A tap on the selected mark keeps it: clearing a mark is not a register action (004).
                 MbRegisterRow(
                     studentName: name, mark: mark?.uiMark, words: words, showDivider: !last,
-                    noteCount: notes?.counts[id], onNote: notes.map { notes in { notes.open(id) } } // 040 behaviour notes
+                    noteCount: notes?.counts[id], onNote: notes.map { notes in { notes.open(id) } }, // 040 behaviour notes
+                    suggested: suggests ? .absent : nil
                 ) { tapped in
                     if let picked = RegisterMark(ui: tapped) { Task { await model.setMark(id, picked) } }
                 }

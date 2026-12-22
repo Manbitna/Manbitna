@@ -193,6 +193,8 @@ final class FamilyWeekModel {
 
     let subject: FamilySubject
     let today: LocalDate
+    /// A day typed in Spotlight (044 FR-013): its week is shown and the table opens on it.
+    let focus: LocalDate?
     private(set) var offset = 0
     private(set) var sessions: [FamilySession] = []
     private(set) var answer = Answer.waiting
@@ -208,13 +210,14 @@ final class FamilyWeekModel {
     /// `weekendDays` are the school's rest days from the verified context; nil asks the school.
     init(
         subject: FamilySubject, reader: any FamilyReading, membershipId: String, today: LocalDate,
-        weekendDays: [Int]? = nil, memory: FamilyMemory = .shared,
+        focus: LocalDate? = nil, weekendDays: [Int]? = nil, memory: FamilyMemory = .shared,
         onFailure: @escaping @MainActor (APIError) -> Void = { _ in }
     ) {
         self.subject = subject
         self.reader = reader
         self.membershipId = membershipId
         self.today = today
+        self.focus = focus
         self.memory = memory
         self.onFailure = onFailure
         if let weekendDays {
@@ -226,7 +229,7 @@ final class FamilyWeekModel {
         }
     }
 
-    var days: [LocalDate] { FamilyWeekLogic.days(today: today, weekendDays: weekendDays, offset: offset) }
+    var days: [LocalDate] { FamilyWeekLogic.days(today: focus ?? today, weekendDays: weekendDays, offset: offset) }
 
     func previous() { move(to: offset - 1) }
     func next() { move(to: offset + 1) }

@@ -180,12 +180,15 @@ final class RecordPaymentModel {
     private let service: any TuitionService
     private var knownPaymentIds: Set<String> = []
 
-    init(service: any TuitionService, payerId: String, replacesId: String?, money: SchoolMoney, today: LocalDate) {
+    /// `amount` is a Spotlight amount (044 FR-016): major units as the person typed them, Western digits. It only
+    /// fills the field; the payment is recorded by the form's own confirmation.
+    init(service: any TuitionService, payerId: String, replacesId: String?, money: SchoolMoney, today: LocalDate, amount: String? = nil) {
         self.service = service
         self.payerId = payerId
         self.replacesId = replacesId
         self.money = money
         date = today
+        amountText = amount ?? ""
     }
 
     /// The charges this payer may still pay: every charge of the account with something owed.

@@ -14,13 +14,27 @@ struct LiveSpotlightService: SpotlightService {
                 query: .init(q: step.q, task: step.task, record: step.record, all: step.all ? true : nil)
             ).ok.body.json
         }
+        return SpotlightAnswer(wire)
+    }
+}
+
+extension SpotlightAnswer {
+    init(_ wire: Spotlight044.Components.Schemas.Spotlight) {
         let rows = wire.rows.map { row in
             SpotlightRow(
                 id: row.id, title: row.title, subtitle: row.subtitle, icon: row.icon, best: row.best ?? false,
                 record: row.record, needs: row.needs, task: row.task,
-                target: row.target.map { SpotlightTarget(screen: $0.screen, id: $0.id, page: $0.query?.additionalProperties["page"]) }
+                target: row.target.map {
+                    SpotlightTarget(screen: $0.screen, id: $0.id, query: $0.query?.additionalProperties ?? [:])
+                }
             )
         }
-        return SpotlightAnswer(rows: rows, total: wire.total, suggestion: wire.suggestion)
+        let parts = (wire.parts ?? []).map { part in
+            SpotlightPart(
+                kind: part.kind.rawValue, label: part.label, problem: part.problem, without: part.without,
+                choices: part.choices.map { SpotlightPart.Choice(label: $0.label, q: $0.q) }
+            )
+        }
+        self.init(rows: rows, total: wire.total, suggestion: wire.suggestion, parts: parts, validUntil: wire.validUntil)
     }
 }

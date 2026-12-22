@@ -32,7 +32,7 @@ enum TuitionPages: PageArea {
             guard let id = route.id else { return nil }
             let model = RecordPaymentModel(
                 service: service, payerId: id, replacesId: route.relatedId, money: tuition.money,
-                today: MbCalendarLogic.today(in: setting.zone)
+                today: MbCalendarLogic.today(in: setting.zone), amount: route.prefill["amount"]
             )
             // After the payment the desk lands on the payer's account, which shows it.
             return AnyView(RecordPaymentView(model: model, context: tuition, setting: setting) { payerId in
