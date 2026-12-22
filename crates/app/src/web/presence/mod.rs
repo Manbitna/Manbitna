@@ -149,6 +149,8 @@ struct ComposePage {
     policies: Vec<Choice>,
     recipients: Vec<RecipientView>,
     escalation_line: String,
+    /// The school as the push names it (037 FR-018).
+    school: String,
     push_preview: String,
     in_app_preview: String,
     none_reachable: bool,
@@ -174,6 +176,7 @@ async fn compose(
     let base = format!("{role_root}/students/{student}");
     let tr0 = crate::page::translator_for_actor(&req.actor);
     let title = tr0.t("presence-app-compose-title");
+    let school = crate::page::display_name_for(tr0.lang, Some(&req.actor.school.name_ar), req.actor.school.name_latin.as_deref());
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let first = r.guardians.iter().map(|g| g.priority).min().unwrap_or(1);
@@ -228,7 +231,8 @@ async fn compose(
             .collect(),
         recipients,
         escalation_line: tr.t_args("presence-app-escalation-line", &Args::new().num("minutes", i64::from(r.escalation_minutes))),
-        push_preview: tr.t(if urgent { "push-urgent-request" } else { "push-neutral" }),
+        push_preview: tr.t_args(if urgent { "push-urgent-request" } else { "push-neutral" }, &Args::new().str("school", school.clone())),
+        school,
         in_app_preview: words::notice_body(tr, urgent, None),
         none_reachable,
         confirm: q.get("error").is_some_and(|e| e == "no-recipient") || none_reachable,

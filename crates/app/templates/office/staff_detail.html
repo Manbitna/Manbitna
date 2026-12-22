@@ -16,8 +16,7 @@
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% if manage %}<script src="/js/profile-photo.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
-{{ portrait::avatar(title, photo) }}
-{% if manage %}{{ portrait::editor(tr, photo_action, photo) }}{% endif %}
+<div>{% if manage %}{{ portrait::editable(tr, title, photo_action, photo) }}{% else %}{{ portrait::avatar(title, photo) }}{% endif %}</div>
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = invite_recovery %}
   {% if invite_recovery_href.is_empty() %}{{ fb::banner("warning", text) }}

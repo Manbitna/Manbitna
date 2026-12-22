@@ -7,13 +7,13 @@
 <section class="stack" aria-labelledby="record-behaviour-h" data-testid="student-behaviour">
   <h2 class="t-heading visually-hidden" id="record-behaviour-h">{{ tr.t("behaviour-tab") }}</h2>
   {% if let Some(b) = behaviour %}
-  {% if !b.terms.is_empty() %}
+  {% if !b.terms.is_empty() && !b.rows.is_empty() %}
   <div class="stack" data-testid="bn-term-counts">
     <h3 class="t-caption">{{ tr.t("behaviour-term-counts") }}</h3>
     <ul class="bn-line" role="list">{% for t in b.terms %}<li class="chip" data-kind="neutral">{{ t }}</li>{% endfor %}</ul>
   </div>
   {% endif %}
   {% call bn::rows(tr, b.rows, b.director, false) %}{% endcall %}
-  {% if b.director %}{% call bn::export_form(tr, b.export_action, b.export_fields) %}{% endcall %}{% endif %}
+  {% if b.director && !b.rows.is_empty() %}{% call bn::export_form(tr, b.export_action, b.export_fields) %}{% endcall %}{% endif %}
   {% endif %}
 </section>

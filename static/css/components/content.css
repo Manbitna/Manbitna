@@ -151,6 +151,33 @@
   overflow: hidden;
 }
 
+.profile-photo-edit {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  border-radius: var(--mb-radius-pill);
+  text-decoration: none;
+}
+
+.profile-photo-edit:focus-visible {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 2px;
+}
+
+.profile-photo-badge {
+  position: absolute;
+  inset-block-end: -2px;
+  inset-inline-end: -2px;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  background-color: var(--mb-raised);
+  color: var(--mb-fg);
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: var(--mb-radius-pill);
+}
+
 .profile-avatar img {
   position: absolute;
   inset: 0;

@@ -3132,6 +3132,7 @@ groups-field-active-until = أول يوم بعد انتهاء نشاط المج�
 groups-error-activity-period = اختر فترة ضمن السنة الدراسية يكون تاريخ بدايتها قبل تاريخ انتهائها.
 calendar-error-year-excludes-groups = ستقع بعض المجموعات خارج التواريخ الجديدة للسنة الدراسية.
 profile-photo-optional = الصورة الشخصية (اختيارية)
+profile-photo-change = تغيير الصورة
 profile-photo-save = حفظ الصورة
 profile-photo-remove = إزالة الصورة
 profile-photo-invalid = تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.
@@ -4100,10 +4101,10 @@ notification-category-required = ضروري
 notification-category-urgent-presence-requests = طلبات الحضور العاجلة
 notification-category-teacher-notes = ملاحظات المعلّمين
 notification-category-extra-sessions = الحصص الإضافية
-push-urgent-request = طلب عاجل: نرجو حضوركم إلى المدرسة
+push-urgent-request = طلب عاجل: نرجو حضوركم إلى { $school }
 push-urgent-cancelled = أُلغي الطلب العاجل، لا حاجة للحضور.
 push-urgent-escalation = طلب حضور عاجل يحتاج متابعتك.
-push-neutral = لديك تنبيه جديد من المدرسة.
+push-neutral = لديك تنبيه جديد من { $school }.
 ## 037 T051: optional alerts switch
 inbox-push-optional-off = إيقاف التنبيهات الاختيارية
 inbox-push-optional-off-hint = تبقى التنبيهات الضرورية مفعّلة، ومنها طلبات الحضور العاجلة.
@@ -4617,7 +4618,7 @@ behaviour-compose-recipients = { $count ->
        *[other] { $count } وليّ أمر
     }
 behaviour-compose-no-recipient = لا يصل هذا التلميذ إلى أي وليّ أمر؛ ستصل الملاحظة إلى الإدارة فقط إن اخترتها.
-behaviour-compose-push-line = يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من المدرسة.»
+behaviour-compose-push-line = يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من (اسم المدرسة).»
 behaviour-compose-next = التالي
 behaviour-compose-back = رجوع
 behaviour-compose-send = إرسال

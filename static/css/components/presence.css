@@ -5,3 +5,86 @@
   background-color: color-mix(in srgb, var(--c) 8%, var(--mb-surface));
   border-inline-start: 4px solid var(--c);
 }
+
+/* The compose preview: the push on a lock screen, then the request inside the app. */
+.pr-preview {
+  display: grid;
+  gap: var(--mb-space-2);
+}
+
+.pr-lock {
+  padding: var(--mb-space-4) var(--mb-space-3);
+  background-color: var(--mb-sunken);
+  border-radius: var(--mb-radius-control);
+}
+
+.pr-push {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  padding: var(--mb-space-3);
+  background-color: var(--mb-raised);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
+}
+
+.pr-mark {
+  display: grid;
+  flex: none;
+}
+
+.pr-push-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.pr-push-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mb-space-2);
+}
+
+.pr-push-head > span {
+  flex: none;
+  color: var(--mb-fg2);
+}
+
+.pr-app {
+  display: grid;
+  gap: var(--mb-space-1);
+  padding: var(--mb-space-3);
+  overflow-wrap: anywhere;
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
+}
+
+.pr-app > .t-body {
+  white-space: pre-line;
+}
+
+.pr-kind {
+  color: var(--mb-fg2);
+}
+
+.pr-preview p {
+  margin: 0;
+}
+
+/* One suggested meeting time: date, time and minutes on one line, the date on its own line on a phone. */
+.pr-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr) var(--mb-target);
+  gap: var(--mb-space-2);
+  align-items: end;
+  margin-block-end: var(--mb-space-3);
+}
+
+@media (max-width: 599px) {
+  .pr-slot {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--mb-target);
+  }
+
+  .pr-slot > :first-child {
+    grid-column: 1 / -1;
+  }
+}

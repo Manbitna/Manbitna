@@ -102,17 +102,25 @@ async fn office_sends_tracks_and_hands_over_and_the_guardian_answers_on_the_web(
     let guardian = session(&db, family::MEMBERSHIP_SIDR_FATIMA).await;
     let pupil = family::STUDENT_AMINE;
 
-    // The record's guardians tab has the band action for the office, not for a teacher (FR-005).
-    let (st, record) = get(&router, &format!("/s/sidr/director/students/{pupil}?tab=guardians"), &director).await;
+    // The record's header has the action on every tab for the office, not for a teacher (FR-005, FR-022).
+    let ask = format!("/students/{pupil}/presence/new?urgency=urgent\"");
+    let (st, record) = get(&router, &format!("/s/sidr/director/students/{pupil}"), &director).await;
     assert_eq!(st, StatusCode::OK);
-    assert!(record.contains("presence-record-band"), "director band missing");
+    assert!(record.contains(&ask), "director header action missing on the overview");
+    assert!(record.contains("profile-photo-sheet") && record.matches("data-profile-photo").count() == 1, "the photo form is in its sheet");
+    let (_, record) = get(&router, &format!("/s/sidr/director/students/{pupil}?tab=guardians"), &director).await;
+    assert!(record.contains(&ask) && record.contains("presence-ask"), "director actions missing on the guardians tab");
     let (_, record) = get(&router, &format!("/s/sidr/teacher/students/{pupil}?tab=guardians"), &teacher).await;
-    assert!(!record.contains("presence-record-band") && !record.contains("presence-ask"));
+    assert!(!record.contains(&ask) && !record.contains("presence-ask"));
 
     // Compose, then send an urgent request with the medical reason.
     let (st, compose) = get(&router, &format!("/s/sidr/director/students/{pupil}/presence/new?urgency=urgent"), &director).await;
     assert_eq!(st, StatusCode::OK);
     assert!(compose.contains("presence-compose") && compose.contains("لا تكتب تفاصيل صحية أو طبية."));
+    // The chosen kind is marked and styled (FR-038); the preview follows the reason and the note.
+    assert!(compose.contains("urgency=urgent\" aria-current=\"page\" data-kind=\"danger\""), "urgent is the current segment");
+    assert!(include_str!("../../../static/css/components.css").contains(".seg-item[aria-current=\"page\"]"), "the current segment has a style");
+    assert!(compose.contains("data-preview-of=\"reason\"") && compose.contains("data-preview-of=\"note\""));
     let send = format!("/s/sidr/director/students/{pupil}/presence");
     let body = format!("urgency=urgent&reason=medical_emergency&guardian={}&confirm_no_recipient=1", family::GUARDIAN_FATIMA);
     let (st, to) = post(&router, &send, &director, &body).await;
@@ -263,6 +271,14 @@ async fn call_list_co_guardians_meeting_slots_close_and_cancel_on_the_web() {
     let (st, compose) = get(&router, &format!("/s/sidr/director/students/{pupil}/presence/new?urgency=non_urgent"), &director).await;
     assert_eq!(st, StatusCode::OK);
     assert!(compose.contains("presence-slots") && compose.contains("name=\"reply_by\""));
+    // One time is shown; the other four wait for the add button (FR-004).
+    assert_eq!((compose.matches("data-slot>").count(), compose.matches("data-slot hidden>").count()), (1, 4));
+    assert!(compose.contains("data-slot-add"), "add-a-time button");
+    // The push names the school in its line, not only in its title (037 FR-018).
+    let name: String = db.owner.query_one("SELECT name_ar FROM schools WHERE slug = 'sidr'", &[]).await.unwrap().get(0);
+    assert!(compose.contains(&format!("لديك تنبيه جديد من {name}.")), "the push preview names the school");
+    assert!(compose.contains("urgency=non_urgent\" aria-current=\"page\""), "non-urgent is the current segment");
+    assert!(compose.contains("data-preview-of=\"subject\"") && compose.contains("data-preview-of=\"message\""));
     let day = (chrono::Utc::now() + chrono::Duration::days(3)).date_naive();
     let body = format!(
         "urgency=non_urgent&subject=%D9%84%D9%82%D8%A7%D8%A1&message=%D9%86%D9%88%D8%AF&slot_policy=slots_or_propose\

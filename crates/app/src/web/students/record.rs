@@ -650,13 +650,15 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         HistoryTabView { periods: Vec::new(), items: Vec::new(), next_href: None }
     };
 
+    // The browser's Back asks for the whole page again, not for the panel.
+    let panel_only = headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request");
     // 029: a teacher on this page may reach the pupil through cover, which gives no progress.
     let can_progress = match actor.role {
         domain::Role::Director | domain::Role::Administrator => true,
-        domain::Role::Teacher => !headers.contains_key("hx-request") && crate::web::attendance_ui::allow_action(&req, Action::ViewProgress, &domain::Resource::Student { school_id: actor.school_id, student_id }, actor.school.today).await,
+        domain::Role::Teacher => !panel_only && crate::web::attendance_ui::allow_action(&req, Action::ViewProgress, &domain::Resource::Student { school_id: actor.school_id, student_id }, actor.school.today).await,
         _ => false,
     };
-    if headers.contains_key("hx-request") {
+    if panel_only {
         let response = match tab {
             "guardians" => render(StatusCode::OK, &GuardiansPanel { tr, guardians }, &headers)?,
             "groups" => render(StatusCode::OK, &GroupsPanel { tr, groups }, &headers)?,
@@ -690,6 +692,10 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         title: student_name(r.name_ar.as_deref(), r.name_latin.as_deref()),
         no_actions: {
             let mut a = Vec::new();
+            // 038 FR-022: the first action on every tab, for request handlers.
+            if let Some(p) = &guardians.presence {
+                a.push(HeaderAction { href: p.compose_href.clone(), icon: "bell".into(), label: p.compose_label.clone() });
+            }
             // 019 FR-001: the student's week; a teacher on this page already reaches the student.
             if matches!(actor.role, domain::Role::Director | domain::Role::Administrator | domain::Role::Teacher) {
                 a.push(HeaderAction { href: format!("{record_href}/timetable"), icon: "calendar".into(), label: tr.t("subject-timetable-action") });

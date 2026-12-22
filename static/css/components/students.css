@@ -112,7 +112,9 @@
 .guardian-flags {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mb-space-1);
+  gap: var(--mb-space-1) var(--mb-space-4);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -255,10 +257,20 @@ dialog.sheet:not([open]):target {
 }
 
 /* ---- Links over time, status, history and duplicates (feature 002 US4 and US5) ---- */
+/* The portrait, then the ID and status, with the status actions at the end of the line. */
+.student-head {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+}
+
 .student-header-block {
-  display: grid;
-  gap: var(--mb-space-2);
-  padding-block-end: var(--mb-space-2);
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2) var(--mb-space-4);
 }
 
 .student-header-actions {
@@ -274,21 +286,31 @@ dialog.sheet:not([open]):target {
   font-weight: var(--mb-body-strong-weight);
 }
 
+/* The end column of a row: how to reach the guardian, then what changes the link or its order. */
+.guardian-row-end {
+  display: grid;
+  justify-items: end;
+}
+
+.guardian-row-contact,
 .guardian-row-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mb-space-1);
-  margin-block-start: var(--mb-space-1);
+  align-items: center;
+  gap: var(--mb-space-1) var(--mb-space-2);
 }
 
-/* Up and down buttons of the contact order: two small forms stacked. */
-.guardian-row-order {
-  display: grid;
-  gap: var(--mb-space-1);
-}
-
-.guardian-row-order form {
+.guardian-row-actions form {
   margin: 0;
+}
+
+/* On a phone the end column goes under the guardian, over the whole row. */
+@media (max-width: 599px) {
+  .guardian-row-end {
+    grid-column: 1 / -1;
+    justify-items: start;
+    margin-block-start: var(--mb-space-2);
+  }
 }
 
 /* The fields of the change, end and status dialogs and pages. */

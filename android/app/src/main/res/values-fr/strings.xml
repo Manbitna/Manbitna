@@ -2751,6 +2751,7 @@
     <string name="groups_error_activity_period">Choisissez une période dans l’année scolaire dont le début précède la fin.</string>
     <string name="calendar_error_year_excludes_groups">Certains groupes seraient en dehors des nouvelles dates de l’année scolaire.</string>
     <string name="profile_photo_optional">Photo de profil (facultative)</string>
+    <string name="profile_photo_change">Changer la photo</string>
     <string name="profile_photo_save">Enregistrer la photo</string>
     <string name="profile_photo_remove">Retirer la photo</string>
     <string name="profile_photo_invalid">Impossible d’utiliser cette image. Choisissez une autre photo fixe.</string>
@@ -3587,10 +3588,10 @@
     <string name="notification_category_urgent_presence_requests">Demandes de présence urgentes</string>
     <string name="notification_category_teacher_notes">Notes des enseignants</string>
     <string name="notification_category_extra_sessions">Séances supplémentaires</string>
-    <string name="push_urgent_request">Demande urgente : merci de venir à l’école</string>
+    <string name="push_urgent_request">%1$s : demande urgente, merci de venir à l’école</string>
     <string name="push_urgent_cancelled">La demande urgente est annulée, inutile de venir.</string>
     <string name="push_urgent_escalation">Une demande de présence urgente attend votre suivi.</string>
-    <string name="push_neutral">Vous avez une nouvelle alerte de l’école.</string>
+    <string name="push_neutral">%1$s : vous avez une nouvelle alerte.</string>
     <string name="inbox_push_optional_off">Couper les alertes facultatives</string>
     <string name="inbox_push_optional_off_hint">Les alertes obligatoires restent actives, dont les demandes de présence urgentes.</string>
     <string name="inbox_push_optional_on">Réactiver les alertes facultatives</string>
@@ -4017,7 +4018,7 @@
         <item quantity="other">%1$d responsables</item>
     </plurals>
     <string name="behaviour_compose_no_recipient">Cet élève n\'a aucun responsable joignable ; la note n\'ira qu\'à la direction si vous la choisissez.</string>
-    <string name="behaviour_compose_push_line">La famille reçoit une alerte générique, sans nom ni texte : « Vous avez une nouvelle alerte de l\'école. »</string>
+    <string name="behaviour_compose_push_line">La famille reçoit une alerte générique, sans nom ni texte : « (nom de l’école) : vous avez une nouvelle alerte. »</string>
     <string name="behaviour_compose_next">Suivant</string>
     <string name="behaviour_compose_back">Retour</string>
     <string name="behaviour_compose_send">Envoyer</string>

@@ -3068,6 +3068,7 @@ groups-field-active-until = Premier jour hors activité (facultatif)
 groups-error-activity-period = Choisissez une période dans l’année scolaire dont le début précède la fin.
 calendar-error-year-excludes-groups = Certains groupes seraient en dehors des nouvelles dates de l’année scolaire.
 profile-photo-optional = Photo de profil (facultative)
+profile-photo-change = Changer la photo
 profile-photo-save = Enregistrer la photo
 profile-photo-remove = Retirer la photo
 profile-photo-invalid = Impossible d’utiliser cette image. Choisissez une autre photo fixe.
@@ -4010,10 +4011,10 @@ notification-category-required = Obligatoire
 notification-category-urgent-presence-requests = Demandes de présence urgentes
 notification-category-teacher-notes = Notes des enseignants
 notification-category-extra-sessions = Séances supplémentaires
-push-urgent-request = Demande urgente : merci de venir à l’école
+push-urgent-request = { $school } : demande urgente, merci de venir à l’école
 push-urgent-cancelled = La demande urgente est annulée, inutile de venir.
 push-urgent-escalation = Une demande de présence urgente attend votre suivi.
-push-neutral = Vous avez une nouvelle alerte de l’école.
+push-neutral = { $school } : vous avez une nouvelle alerte.
 ## 037 T051: optional alerts switch
 inbox-push-optional-off = Couper les alertes facultatives
 inbox-push-optional-off-hint = Les alertes obligatoires restent actives, dont les demandes de présence urgentes.
@@ -4501,7 +4502,7 @@ behaviour-compose-recipients = { $count ->
        *[other] { $count } responsables
     }
 behaviour-compose-no-recipient = Cet élève n'a aucun responsable joignable ; la note n'ira qu'à la direction si vous la choisissez.
-behaviour-compose-push-line = La famille reçoit une alerte générique, sans nom ni texte : « Vous avez une nouvelle alerte de l'école. »
+behaviour-compose-push-line = La famille reçoit une alerte générique, sans nom ni texte : « (nom de l’école) : vous avez une nouvelle alerte. »
 behaviour-compose-next = Suivant
 behaviour-compose-back = Retour
 behaviour-compose-send = Envoyer
