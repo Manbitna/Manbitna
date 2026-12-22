@@ -199,10 +199,30 @@ struct Found {
     path: String,
 }
 
-/// The longest word of the query that is not a task word, to narrow the directory reads with.
-fn name_word(q: &str, tasks: &[Task]) -> Option<String> {
+/// The words of the query to narrow the directory reads with, and whether any of them is surely not a
+/// task word. Those come first, longest first; a name may also look like a task word («علي», «على»).
+fn name_words(q: &str, tasks: &[Task]) -> (Vec<String>, bool) {
     let task_words: Vec<String> = tasks.iter().flat_map(|t| engine::words(&format!("{} {}", t.title, t.aliases))).collect();
-    engine::words(q).into_iter().filter(|w| !task_words.iter().any(|t| t.starts_with(w.as_str()))).max_by_key(|w| w.chars().count())
+    let task_like = |w: &String| task_words.iter().any(|t| t.starts_with(w.as_str()));
+    let mut words = engine::words(q);
+    words.sort_by_key(|w| (task_like(w), std::cmp::Reverse(w.chars().count())));
+    let sure = words.first().is_some_and(|w| !task_like(w));
+    (words, sure)
+}
+
+/// The records for a typed query: narrowed by the first word that finds a person. A class word finds
+/// nobody, so the next is tried. When no word does (a misspelling, a class alone) the directories are
+/// read unnarrowed, so the engine can still match or propose a spelling.
+/// shortcut: that last read sees the first `CANDIDATES` of each kind; match in SQL when a school outgrows it.
+async fn named_records(req: &Request<'_>, tr: Translator, words: &[String], sure: bool, wanted: Option<Kind>) -> db::Result<Vec<Found>> {
+    for word in words.iter().take(3) {
+        let found = records(req, tr, Some(word), wanted).await?;
+        // Groups are never narrowed, so they say nothing about the word.
+        if found.iter().any(|f| f.kind != Kind::Group) {
+            return Ok(found);
+        }
+    }
+    if sure || wanted.is_some() { records(req, tr, None, wanted).await } else { Ok(Vec::new()) }
 }
 
 /// The records of every kind this role may search, narrowed by `word` when there is one.
@@ -351,17 +371,19 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     // Which records to read: one record, the targets of one task, the names typed, or the current lesson.
     let chosen = params.record.as_deref().and_then(|r| r.split_once(':')).and_then(|(k, id)| Some((kind_of(k)?, Uuid::parse_str(id).ok()?)));
     let picker = params.task.as_deref().and_then(|key| defs.iter().position(|d| d.key == key));
-    let word = name_word(q, &tasks);
-    let typed_name = q.chars().count() >= MIN_CHARS && word.is_some();
+    let (words, sure) = name_words(q, &tasks);
+    let typed_name = q.chars().count() >= MIN_CHARS && !words.is_empty();
     let (sessions, current_lesson) = lessons(req, now).await?;
     let current_group = sessions.iter().find(|s| Some(s.id) == current_lesson).map(|s| s.group_id);
 
     let mut found = if let Some((kind, id)) = chosen {
         records(req, tr, None, Some(kind)).await?.into_iter().filter(|f| f.id == id).collect()
     } else if let Some(i) = picker {
-        records(req, tr, word.as_deref(), defs[i].target).await?
-    } else if typed_name || params.student.is_some() {
-        records(req, tr, word.as_deref().filter(|_| typed_name), None).await?
+        named_records(req, tr, &words, sure, defs[i].target).await?
+    } else if typed_name {
+        named_records(req, tr, &words, sure, None).await?
+    } else if params.student.is_some() {
+        records(req, tr, None, None).await?
     } else {
         Vec::new()
     };

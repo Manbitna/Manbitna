@@ -333,6 +333,25 @@ async fn spotlight_answers_in_the_contract_shape() {
         }
     }
 
+    // Name and class in one query; a misspelled name is proposed, never applied (FR-007, FR-008).
+    let row = site.db.owner.query_one(
+        "SELECT p.name_ar, g.label FROM students s JOIN persons p ON p.id = s.person_id \
+           JOIN group_enrolments e ON e.student_id = s.id AND e.ends_on IS NULL JOIN groups g ON g.id = e.group_id AND g.archived_at IS NULL \
+          WHERE s.school_id = $1 AND s.status = 'enrolled' AND length(split_part(p.name_ar, ' ', 1)) >= 4 ORDER BY s.created_at LIMIT 1",
+        &[&ids::SIDR],
+    ).await.unwrap();
+    let (name, label): (String, String) = (row.get(0), row.get(1));
+    let first = name.split(' ').next().unwrap();
+    let class = label.split(' ').max_by_key(|w| w.chars().count()).unwrap();
+    let both = site.api(Method::GET, &get(format!("all=true&q={}", enc(&format!("{first} {class}")))), &t, None).await.json();
+    assert!(both["rows"].as_array().unwrap().iter().any(|r| r["type"] == "record" && r["title"].as_str().unwrap().contains(&name)), "{first} {class}: {both}");
+    let mut letters: Vec<char> = first.chars().collect();
+    letters.insert(2, letters[1]);
+    let typo: String = letters.into_iter().collect();
+    let proposed = site.api(Method::GET, &get(format!("q={}", enc(&typo))), &t, None).await.json();
+    assert_eq!(proposed["rows"].as_array().map(Vec::len), Some(0), "{proposed}");
+    assert!(proposed["suggestion"].is_string(), "{typo}: {proposed}");
+
     // A record's own tasks, and no anonymous answer.
     let record = rows.iter().find_map(|r| r["record"].as_str()).unwrap().to_string();
     let tasks = site.api(Method::GET, &get(format!("record={record}")), &t, None).await.json();
