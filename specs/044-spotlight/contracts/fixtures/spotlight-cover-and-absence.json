@@ -39,7 +39,7 @@
           "date": "2026-12-23",
           "staff": "57af0000-0000-4000-8000-000000000001"
         },
-        "webPath": "/s/sidr/director/cover/absences/new?staff=57af0000-0000-4000-8000-000000000001&date=2026-12-23"
+        "webPath": "/s/sidr/director/absences/new?staff=57af0000-0000-4000-8000-000000000001&date=2026-12-23"
       }
     }
   ],

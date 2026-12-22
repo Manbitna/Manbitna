@@ -1,22 +1,31 @@
-//! Spotlight (feature 044, stage 1): gathers what this membership may open, has
-//! [`domain::spotlight`] match and rank it, and says where each row goes. The web palette and
+//! Spotlight (feature 044): gathers what this membership may open, has [`domain::spotlight`] match
+//! and rank it, and says where each row goes. The web palette and
 //! `GET /api/v1/m/{membershipId}/spotlight` both call [`run`] and only shape the answer.
 //!
 //! Every record comes from a directory read the role already has, and every task and page is listed
 //! only when the role may open its destination, which checks again. Nothing here widens access
-//! (FR-019).
+//! (FR-019), and nothing is written: asking never records a mark, a payment or a draft (FR-018).
+//!
+//! Stage 2 reads the typed values first ([`domain::spotlight_values`]): a date, an amount, the
+//! recipients of a message. The words left are matched as in stage 1; the rows are then narrowed to the
+//! tasks that take every value, and expanded where a value names several targets (a pupil's lessons
+//! on a date, a pupil's payers, the groups of a year). A value no row can take is returned as a part
+//! with a problem and the rows are withheld: it is never dropped (FR-009).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, TimeZone, Utc};
 use db::context::Request;
+use db::timetable::reads::SessionView;
+use domain::inbox::GroupRecipients;
 use domain::spotlight::{self as engine, Input, Kind, Record, Task, Tier};
-use domain::{Action, Role};
-use i18n::Translator;
+use domain::spotlight_values::{self as values, Amount, Date, Read};
+use domain::{Action, Resource, Role};
+use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use crate::page::{may, member};
-use crate::render::SchoolFormat;
+use crate::render::{SchoolFormat, amount_text};
 use crate::school_host::school_path;
 
 /// The characters a query needs before records are read (FR-004).
@@ -165,7 +174,8 @@ macro_rules! def {
 
 /// Every task, in the order of the idle shortcuts: attendance and notes for teaching, payment and
 /// receipts for finance, progress and messages for families, enrolment and school work for the
-/// office (FR-011). A new school workflow adds its row here (FR-006).
+/// office (FR-011). A new school workflow adds its row here (FR-006). The stage 2 tasks come last, so
+/// the shortcuts before typing are those of stage 1.
 const TASKS: &[Def] = &[
     def!("register", Some(Kind::Session), "clipboard-check", "register", "sessions/{id}/register", STAFF, true),
     def!("attendance", Some(Kind::Student), "clipboard-check", "student_attendance", "students/{id}/attendance", STAFF, true),
@@ -186,11 +196,34 @@ const TASKS: &[Def] = &[
     def!("my-roster", Some(Kind::Group), "users", "group", "groups/{id}", TEACHER, false),
     def!("extra-session", Some(Kind::Group), "calendar", "extra_session_form", "extra-sessions/new?group={id}", TEACHER, false),
     def!("group-presence", Some(Kind::Group), "bell", "presence_group", "presence/groups/{id}", OFFICE, false),
+    // Stage 2 (FR-013 to FR-017). Cover and absence are the cover desk's: the office or the coordinator.
+    def!("cancel-lesson", Some(Kind::Session), "calendar", "session_change", "office/sessions/{id}/change", OFFICE, false),
+    def!("move-lesson", Some(Kind::Session), "calendar", "session_change", "office/sessions/{id}/change", OFFICE, false),
+    def!("cover-lesson", Some(Kind::Staff), "user", "cover_options", "cover", STAFF, false),
+    def!("teacher-absence", Some(Kind::Staff), "user", "report_absence", "absences/new?staff={id}", STAFF, false),
+    def!("group-notice", Some(Kind::Group), "file-text", "compose", "inbox/compose?groups={id}", STAFF, false),
+    def!("pupil-message", Some(Kind::Student), "file-text", "compose", "inbox/compose?student={id}&recipients=guardians", STAFF, false),
 ];
 
-/// The tasks this person may be offered, with their localised words.
-fn defs(req: &Request<'_>) -> Vec<Def> {
+/// The tasks that take a typed date (FR-013): attendance, timetables, changing and covering a lesson,
+/// a teacher's absence.
+fn dated(key: &str) -> bool {
+    matches!(
+        key,
+        "register" | "attendance" | "timetable" | "child-timetable" | "staff-record" | "cancel-lesson" | "move-lesson" | "cover-lesson" | "teacher-absence"
+    )
+}
+
+/// The tasks that take recipients (FR-017).
+fn addressed(key: &str) -> bool {
+    matches!(key, "group-notice" | "pupil-message")
+}
+
+/// The tasks this person may be offered, with their localised words. `cover_desk` is the cover desk
+/// permission, which a teacher holds only as the designated coordinator.
+fn defs(req: &Request<'_>, cover_desk: bool) -> Vec<Def> {
     let actor = &req.actor;
+    let teaches = actor.role == Role::Teacher;
     let mut defs: Vec<Def> = TASKS
         .iter()
         .filter(|d| d.roles.contains(&actor.role))
@@ -200,6 +233,9 @@ fn defs(req: &Request<'_>) -> Vec<Def> {
             "guardians" | "guardian-record" => may(actor, Action::SearchGuardians),
             "staff-record" => may(actor, Action::ViewStaffDirectory),
             "roster" => may(actor, Action::ViewGroups),
+            "cancel-lesson" | "move-lesson" => may(actor, Action::ManageSessionChanges),
+            "cover-lesson" | "teacher-absence" => cover_desk,
+            "group-notice" => teaches || may(actor, Action::ViewGroups),
             _ => true,
         })
         .copied()
@@ -238,19 +274,19 @@ fn name_words(q: &str, tasks: &[Task]) -> (Vec<String>, bool) {
 /// nobody, so the next is tried. When no word does (a misspelling, a class alone) the directories are
 /// read unnarrowed, so the engine can still match or propose a spelling.
 /// shortcut: that last read sees the first `CANDIDATES` of each kind; match in SQL when a school outgrows it.
-async fn named_records(req: &Request<'_>, tr: Translator, words: &[String], sure: bool, wanted: Option<Kind>) -> db::Result<Vec<Found>> {
+async fn named_records(req: &Request<'_>, tr: Translator, words: &[String], sure: bool, wanted: Option<Kind>, cover_desk: bool) -> db::Result<Vec<Found>> {
     for word in words.iter().take(3) {
-        let found = records(req, tr, Some(word), wanted).await?;
+        let found = records(req, tr, Some(word), wanted, cover_desk).await?;
         // Groups are never narrowed, so they say nothing about the word.
         if found.iter().any(|f| f.kind != Kind::Group) {
             return Ok(found);
         }
     }
-    if sure || wanted.is_some() { records(req, tr, None, wanted).await } else { Ok(Vec::new()) }
+    if sure || wanted.is_some() { records(req, tr, None, wanted, cover_desk).await } else { Ok(Vec::new()) }
 }
 
 /// The records of every kind this role may search, narrowed by `word` when there is one.
-async fn records(req: &Request<'_>, tr: Translator, word: Option<&str>, wanted: Option<Kind>) -> db::Result<Vec<Found>> {
+async fn records(req: &Request<'_>, tr: Translator, word: Option<&str>, wanted: Option<Kind>, cover_desk: bool) -> db::Result<Vec<Found>> {
     let actor = &req.actor;
     let today = actor.school.today;
     let q = word.unwrap_or_default();
@@ -318,6 +354,13 @@ async fn records(req: &Request<'_>, tr: Translator, word: Option<&str>, wanted: 
                 });
             }
         }
+    } else if want(Kind::Staff) && cover_desk {
+        // The coordinator names a colleague only as the absence form does: as the target of the desk's
+        // tasks, never as a record to open (their record is the office's).
+        let narrow = arabic::normalise(q);
+        for (id, name) in db::spotlight::absence_staff(&req.tx).await?.into_iter().filter(|(_, n)| arabic::normalise(n).contains(&narrow)) {
+            out.push(Found { kind: Kind::Staff, id, name, detail: String::new(), numbers: String::new(), screen: "staff_member", path: String::new() });
+        }
     }
     let teaches = actor.role == Role::Teacher;
     if want(Kind::Group) && (teaches || may(actor, Action::ViewGroups)) {
@@ -343,19 +386,20 @@ fn names(ar: Option<&str>, latin: Option<&str>) -> String {
     [ar, latin].into_iter().flatten().filter(|n| !n.trim().is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
-/// Today's lessons of the person (teacher) or of the school (office), and which one is on now.
-async fn lessons(req: &Request<'_>, now: DateTime<Utc>) -> db::Result<(Vec<db::timetable::reads::SessionView>, Option<Uuid>)> {
+/// The lessons of `on` of the person (teacher) or of the school (office), and, today, which one is on
+/// now.
+async fn lessons(req: &Request<'_>, now: DateTime<Utc>, on: NaiveDate) -> db::Result<(Vec<SessionView>, Option<Uuid>)> {
     let actor = &req.actor;
     let today = actor.school.today;
     let mut sessions = match actor.role {
-        Role::Teacher => db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, today, today + Duration::days(1)).await?,
-        Role::Director | Role::Administrator => db::timetable::reads::office_today(&req.tx, today).await?,
+        Role::Teacher => db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, on, on + Duration::days(1)).await?,
+        Role::Director | Role::Administrator => db::timetable::reads::office_today(&req.tx, on).await?,
         _ => Vec::new(),
     };
-    sessions.retain(|s| s.status != "cancelled" && s.date == today);
+    sessions.retain(|s| s.status != "cancelled" && s.date == on);
     let time = SchoolFormat::new(&actor.school, crate::page::translator_for_actor(actor)).local(now).time();
     // The lesson running now or about to start, else the latest one still waiting for its register.
-    let current = (actor.role == Role::Teacher)
+    let current = (actor.role == Role::Teacher && on == today)
         .then(|| {
             sessions
                 .iter()
@@ -367,14 +411,128 @@ async fn lessons(req: &Request<'_>, now: DateTime<Utc>) -> db::Result<(Vec<db::t
     Ok((sessions, current))
 }
 
+/// The words that mark a value, in the person's language. Only the tasks this person has make a
+/// number an amount or recipient words count (FR-015, FR-017).
+fn value_words(actor: &db::context::Actor, tr: Translator, fmt: &SchoolFormat, defs: &[Def]) -> values::Words {
+    let has = |key: &str| defs.iter().any(|d| d.key == key);
+    let currency = &actor.school.currency;
+    let own = match tr.t(&format!("spotlight-words-currency-{currency}")) {
+        s if s.starts_with("spotlight-") => String::new(),
+        s => s,
+    };
+    // A title word another task shares («تسجيل») does not mean payment; the synonyms do.
+    let payment = if has("pay") && may(actor, Action::RecordTuition) {
+        let others: HashSet<String> = defs
+            .iter()
+            .filter(|d| d.key != "pay")
+            .flat_map(|d| engine::words(&format!("{} {}", tr.t(&format!("spotlight-task-{}", d.key)), tr.t(&format!("spotlight-alias-{}", d.key)))))
+            .collect();
+        let title: Vec<String> = engine::words(&tr.t("spotlight-task-pay")).into_iter().filter(|w| !others.contains(w)).collect();
+        format!("{} {}", title.join(" "), tr.t("spotlight-alias-pay"))
+    } else {
+        String::new()
+    };
+    let message = ["group-notice", "pupil-message"].into_iter().filter(|k| has(k)).map(|k| tr.t(&format!("spotlight-alias-{k}"))).collect::<Vec<_>>().join(" ");
+    values::Words {
+        yesterday: tr.t("spotlight-words-yesterday"),
+        today: tr.t("spotlight-words-today"),
+        tomorrow: tr.t("spotlight-words-tomorrow"),
+        months: (1..=12).map(|m| vec![fmt.month_name(m), tr.t(&format!("month-{m}"))]).collect(),
+        currency: format!("{own} {currency} {}", tr.t(&format!("currency-{currency}"))),
+        other_currency: tr.t("spotlight-words-currency-other"),
+        payment,
+        message,
+        guardians: tr.t("spotlight-words-guardians"),
+        students: tr.t("spotlight-words-students"),
+    }
+}
+
+/// The weekday and date of a part or choice: «الاثنين 21 ديسمبر 2026».
+fn day_label(tr: Translator, fmt: &SchoolFormat, d: NaiveDate) -> String {
+    let day = tr.t(&format!("weekday-{}", d.weekday().number_from_monday()));
+    tr.t_args("spotlight-part-date", &Args::new().str("day", day).str("date", fmt.date(d)))
+}
+
+/// An amount in major units for a target's `amount`, Western digits: 500000 minor units of 2 → «5000».
+fn major(minor: i64, units: u8) -> String {
+    let scale = 10_i64.pow(u32::from(units));
+    match minor % scale {
+        0 => (minor / scale).to_string(),
+        frac => format!("{}.{}", minor / scale, format!("{frac:0width$}", width = units as usize).trim_end_matches('0')),
+    }
+}
+
+/// Shapes the parts of the typed values, with the problem that stops one being used as typed
+/// (FR-009, FR-013, FR-015, FR-017).
+struct Parts<'a> {
+    tr: Translator,
+    fmt: &'a SchoolFormat,
+    units: u8,
+    currency: &'a str,
+}
+
+impl Parts<'_> {
+    fn money(&self, minor: i64) -> String {
+        amount_text(minor, self.units, self.fmt.digits, self.currency, &self.tr)
+    }
+
+    fn part(&self, kind: &'static str, label: String, problem: Option<&str>, without: &str, choices: Vec<Choice>) -> Part {
+        Part { kind, label, problem: problem.map(|p| self.tr.t(&format!("spotlight-problem-{p}"))), without: without.to_string(), choices }
+    }
+
+    fn date(&self, v: &values::Value<Date>, unused: bool, past: bool) -> Part {
+        let choices = |dates: Vec<NaiveDate>| dates.into_iter().zip(&v.choices).map(|(d, q)| Choice { label: day_label(self.tr, self.fmt, d), q: q.clone() }).collect();
+        match &v.value {
+            Date::On(d) => {
+                let problem = if unused { Some("date-unused") } else { past.then_some("date-past") };
+                self.part("date", day_label(self.tr, self.fmt, *d), problem, &v.without, Vec::new())
+            }
+            Date::Invalid => self.part("date", v.typed.clone(), Some("date-invalid"), &v.without, Vec::new()),
+            Date::Year(a, b) => self.part("date", v.typed.clone(), Some("date-year"), &v.without, choices(vec![*a, *b])),
+            Date::Two(dates) => self.part("date", v.typed.clone(), Some("date-two"), &v.without, choices(dates.clone())),
+        }
+    }
+
+    fn amount(&self, v: &values::Value<Amount>, unused: bool, record: Option<Vec<Choice>>) -> Part {
+        let choices = |amounts: Vec<i64>| amounts.into_iter().zip(&v.choices).map(|(a, q)| Choice { label: self.money(a), q: q.clone() }).collect();
+        let (label, problem, choices) = match &v.value {
+            Amount::Minor(a) => match record {
+                Some(choices) => (v.typed.clone(), Some("amount-record"), choices),
+                None => (self.money(*a), unused.then_some("amount-unused"), Vec::new()),
+            },
+            Amount::Zero => (v.typed.clone(), Some("amount-zero"), Vec::new()),
+            Amount::Negative => (v.typed.clone(), Some("amount-negative"), Vec::new()),
+            Amount::Precision => (v.typed.clone(), Some("amount-precision"), Vec::new()),
+            Amount::Range => (v.typed.clone(), Some("amount-range"), Vec::new()),
+            Amount::Currency => (v.typed.clone(), Some("amount-currency"), Vec::new()),
+            Amount::Separator(g, d) => (v.typed.clone(), Some("amount-separator"), choices(vec![*g, *d])),
+            Amount::Two(amounts) => (v.typed.clone(), Some("amount-two"), choices(amounts.clone())),
+        };
+        self.part("amount", label, problem, &v.without, choices)
+    }
+}
+
+/// The next school midnight after `today`, when a relative date changes meaning (FR-013).
+fn midnight(fmt: &SchoolFormat, today: NaiveDate) -> Option<DateTime<Utc>> {
+    let next = (today + Duration::days(1)).and_hms_opt(0, 0, 0)?;
+    fmt.zone.from_local_datetime(&next).earliest().map(|t| t.with_timezone(&Utc))
+}
+
 pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::Result<Answer> {
     let actor = &req.actor;
     let tr = crate::page::translator_for_actor(actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
     let today = actor.school.today;
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let q = params.q.trim();
+    let free = params.record.is_none() && params.task.is_none();
 
-    let defs = defs(req);
+    // The cover desk is a relationship for a teacher (the coordinator): checked only once something
+    // is asked, since the idle shortcuts never include its tasks.
+    let cover_desk = (!q.is_empty() || !free)
+        && matches!(actor.role, Role::Director | Role::Administrator | Role::Teacher)
+        && crate::web::attendance_ui::allow_action(req, Action::CoverDesk, &Resource::School(actor.school_id), today).await;
+    let defs = defs(req, cover_desk);
     let pages: Vec<crate::nav::Entry> = crate::nav::items(&member(actor), &actor.school.slug).into_iter().filter(|e| e.id != "home").collect();
     let text = |d: &Def| Task {
         title: tr.t(&format!("spotlight-task-{}", d.key)),
@@ -392,22 +550,34 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         attendance: false,
     }));
 
+    // Stage 2: the typed values, only in the free field; choosing a target or browsing a record
+    // reads none (FR-009).
+    let units = u8::try_from(actor.school.currency_minor_units).unwrap_or(2);
+    let words = value_words(actor, tr, &fmt, &defs);
+    let mut read = if free { values::read(q, today, units, &words) } else { Read { rest: q.to_string(), ..Read::default() } };
+    let rest = read.rest.clone();
+    let mut typed_date = match read.date.as_ref().map(|v| &v.value) {
+        Some(Date::On(d)) => Some(*d),
+        _ => None,
+    };
+    let on = typed_date.unwrap_or(today);
+
     // Which records to read: one record, the targets of one task, the names typed, or the current lesson.
     let chosen = params.record.as_deref().and_then(|r| r.split_once(':')).and_then(|(k, id)| Some((kind_of(k)?, Uuid::parse_str(id).ok()?)));
     let picker = params.task.as_deref().and_then(|key| defs.iter().position(|d| d.key == key));
-    let (words, sure) = name_words(q, &tasks);
-    let typed_name = q.chars().count() >= MIN_CHARS && !words.is_empty();
-    let (sessions, current_lesson) = lessons(req, now).await?;
+    let (words_of_names, sure) = name_words(&rest, &tasks);
+    let typed_name = rest.chars().count() >= MIN_CHARS && !words_of_names.is_empty();
+    let (sessions, current_lesson) = lessons(req, now, on).await?;
     let current_group = sessions.iter().find(|s| Some(s.id) == current_lesson).map(|s| s.group_id);
 
     let mut found = if let Some((kind, id)) = chosen {
-        records(req, tr, None, Some(kind)).await?.into_iter().filter(|f| f.id == id).collect()
+        records(req, tr, None, Some(kind), cover_desk).await?.into_iter().filter(|f| f.id == id).collect()
     } else if let Some(i) = picker {
-        named_records(req, tr, &words, sure, defs[i].target).await?
+        named_records(req, tr, &words_of_names, sure, defs[i].target, cover_desk).await?
     } else if typed_name {
-        named_records(req, tr, &words, sure, None).await?
+        named_records(req, tr, &words_of_names, sure, None, cover_desk).await?
     } else if params.student.is_some() {
-        records(req, tr, None, None).await?
+        records(req, tr, None, None, cover_desk).await?
     } else {
         Vec::new()
     };
@@ -422,7 +592,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     }));
     // With nothing typed, only the lesson and the open pupil give the shortcuts a target.
     let students: Vec<Uuid> = found.iter().filter(|f| f.kind == Kind::Student).map(|f| f.id).collect();
-    let classes = db::spotlight::classes(&req.tx, &students, today).await?;
+    let classes = db::spotlight::classes(&req.tx, &students, on).await?;
     let pending = |group: Uuid| sessions.iter().any(|s| s.group_id == group && s.status != "taught" && Some(s.group_id) == current_group);
     let current = |f: &Found| match f.kind {
         Kind::Student => params.student == Some(f.id) || classes.get(&f.id).is_some_and(|c| c.iter().any(|(g, _)| Some(*g) == current_group)),
@@ -452,6 +622,16 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         .collect();
     let input = Input { records: engine_records, tasks };
 
+    // Lessons are targets of tasks; they are not listed by their own name. Nor is a colleague the
+    // coordinator may only name on the absence form.
+    let listed = |r: &engine::Ranked| {
+        r.task.is_some()
+            || r.record.is_some_and(|i| match found[i].kind {
+                Kind::Session => false,
+                Kind::Staff => may(actor, Action::ViewStaffDirectory),
+                _ => true,
+            })
+    };
     let mut ranked = match (chosen, picker) {
         (Some(_), _) => found
             .iter()
@@ -462,7 +642,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         (None, Some(task)) => {
             let kind = defs[task].target;
             let mut list: Vec<engine::Ranked> = if typed_name {
-                engine::rank(q, &input).into_iter().filter(|r| r.task.is_none()).collect()
+                engine::rank(&rest, &input).into_iter().filter(|r| r.task.is_none()).collect()
             } else {
                 (0..found.len()).map(|i| engine::Ranked { record: Some(i), task: None, tier: Tier::Idle, score: 0 }).collect()
             };
@@ -473,20 +653,102 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
             list
         }
         (None, None) => {
-            let mut list = engine::rank(q, &input);
-            // Lessons are targets of tasks; they are not listed by their own name.
-            list.retain(|r| r.task.is_some() || r.record.is_some_and(|i| found[i].kind != Kind::Session));
+            let mut list = engine::rank(&rest, &input);
+            list.retain(listed);
             list
         }
     };
-    let suggestion = if ranked.is_empty() && !q.is_empty() && chosen.is_none() && picker.is_none() {
+    let task_key = |r: &engine::Ranked| r.task.and_then(|j| defs.get(j)).map(|d| d.key);
+    if free {
+        // A notice to groups is offered once a message word is typed: a group's name alone does not
+        // ask «to whom?» (FR-017).
+        ranked.retain(|r| task_key(r) != Some("group-notice") || read.message.is_some());
+    }
+
+    // The values narrow the rows to the tasks that take each of them (FR-009).
+    let has = (read.date.is_some(), read.amount.is_some(), read.recipients.is_some());
+    let mut unused = (false, false, false);
+    if has.0 || has.1 || has.2 {
+        let fits = |r: &engine::Ranked| task_key(r).is_some_and(|k| (!has.0 || dated(k)) && (!has.1 || k == "pay") && (!has.2 || addressed(k)));
+        let kept: Vec<engine::Ranked> = ranked.iter().filter(|r| fits(r)).cloned().collect();
+        if !kept.is_empty() && !rest.is_empty() {
+            ranked = kept;
+        } else {
+            // The words may be a task's own («غيابات اليوم», «اليوم» alone): then nothing typed was a
+            // value, and the answer is stage 1's.
+            let mut whole = engine::rank(q, &input);
+            whole.retain(listed);
+            whole.retain(|r| task_key(r) != Some("group-notice"));
+            if !whole.is_empty() {
+                ranked = whole;
+                read = Read { rest: q.to_string(), ..Read::default() };
+                typed_date = None;
+            } else {
+                // Names and tasks matched, but none takes the value: say which value (FR-009).
+                if !rest.is_empty() && !ranked.is_empty() {
+                    let takes = |f: fn(&str) -> bool| ranked.iter().any(|r| task_key(r).is_some_and(f));
+                    unused = (has.0 && !takes(dated), has.1 && !takes(|k| k == "pay"), has.2 && !takes(addressed));
+                    if unused == (false, false, false) {
+                        unused = has;
+                    }
+                }
+                ranked.clear();
+            }
+        }
+    }
+    // A lesson that has passed is not changed (FR-013): its rows go, or the date is the problem.
+    let changes = |r: &engine::Ranked| matches!(task_key(r), Some("cancel-lesson" | "move-lesson"));
+    let past = typed_date.is_some_and(|d| d < today) && !ranked.is_empty() && ranked.iter().all(changes);
+    if typed_date.is_some_and(|d| d < today) {
+        ranked.retain(|r| !changes(r));
+    }
+
+    // The parts. Recipients are asked for when a notice to groups is typed without them (FR-017).
+    let mut parts = Vec::new();
+    let shaper = Parts { tr, fmt: &fmt, units, currency: &actor.school.currency };
+    if let Some(v) = &read.date {
+        parts.push(shaper.date(v, unused.0, past));
+    }
+    if let Some(v) = &read.amount {
+        // A number that is also the school number of a pupil found may be either (FR-015, edge case).
+        let record = match v.value {
+            Amount::Minor(minor) if found.iter().any(|f| f.kind == Kind::Student && !f.numbers.is_empty() && arabic::normalise(&f.numbers) == arabic::normalise(&v.typed)) => {
+                let currency_word = words.currency.split_whitespace().next().unwrap_or(&actor.school.currency);
+                let at = v.tokens.first().copied().unwrap_or_default();
+                Some(vec![
+                    Choice { label: tr.t_args("spotlight-choice-record", &Args::new().str("value", v.typed.clone())), q: v.without.clone() },
+                    Choice { label: shaper.money(minor), q: values::insert_after(q, at, currency_word) },
+                ])
+            }
+            _ => None,
+        };
+        parts.push(shaper.amount(v, unused.1, record));
+    }
+    if let Some(v) = &read.recipients {
+        let label = tr.t(&format!("spotlight-part-recipients-{}", v.value.as_str()));
+        parts.push(shaper.part("recipients", label, unused.2.then_some("recipients-unused"), &v.without, Vec::new()));
+    } else if let Some(message) = read.message
+        && ranked.iter().any(|r| task_key(r) == Some("group-notice"))
+    {
+        let choices = [GroupRecipients::Guardians, GroupRecipients::Students, GroupRecipients::Both]
+            .into_iter()
+            .map(|r| Choice { label: tr.t(&format!("spotlight-recipients-{}", r.as_str())), q: values::with_recipients(q, message, r, &words) })
+            .collect();
+        parts.push(shaper.part("recipients", tr.t("spotlight-part-recipients-missing"), Some("recipients-missing"), q, choices));
+    }
+    let valid_until = read.date.as_ref().filter(|v| v.value != Date::Invalid).and_then(|_| midnight(&fmt, today));
+    if parts.iter().any(|p| p.problem.is_some()) {
+        ranked.clear();
+    }
+
+    let suggestion = if ranked.is_empty() && !q.is_empty() && chosen.is_none() && picker.is_none() && parts.is_empty() {
         engine::suggestion(q, &input)
     } else {
         None
     };
 
-    let total = ranked.len();
-    if !params.all && chosen.is_none() && picker.is_none() {
+    let before = ranked.len();
+    if !params.all && chosen.is_none() && picker.is_none() && parts.is_empty() {
         let (mut records, mut actions, mut page_rows) = SHOWN;
         ranked.retain(|r| {
             let left = match r.task {
@@ -505,103 +767,327 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     } else if picker.is_some() && !params.all {
         ranked.truncate(8);
     }
+    let hidden = before - ranked.len();
 
-    // Who pays, only for the payment rows that are shown.
-    let paying: Vec<Uuid> = ranked
-        .iter()
-        .filter(|r| r.task.is_some_and(|j| defs.get(j).is_some_and(|d| d.screen == "payer")))
-        .filter_map(|r| r.record.map(|i| found[i].id))
-        .collect();
+    // What the rows shown need: who pays, the cover desk of the day, the programme of each lesson.
+    let row_students = |key: &str| -> Vec<Uuid> { ranked.iter().filter(|r| task_key(r) == Some(key)).filter_map(|r| r.record.map(|i| found[i].id)).collect() };
+    let paying: Vec<Uuid> = ranked.iter().filter(|r| r.task.is_some_and(|j| defs.get(j).is_some_and(|d| d.screen == "payer"))).filter_map(|r| r.record.map(|i| found[i].id)).collect();
     let payers = db::spotlight::payers(&req.tx, &paying, today).await?;
+    let desk = if ranked.iter().any(|r| task_key(r) == Some("cover-lesson")) { db::cover::desk(&req.tx, on).await? } else { Vec::new() };
+    let dated_pupils: HashSet<Uuid> = if typed_date.is_some() { row_students("attendance").into_iter().collect() } else { HashSet::new() };
+    let lesson_groups: Vec<Uuid> = {
+        let mut ids: Vec<Uuid> = sessions.iter().map(|s| s.group_id).chain(desk.iter().map(|a| a.group_id)).collect();
+        ids.sort();
+        ids.dedup();
+        let wanted = !dated_pupils.is_empty() || !desk.is_empty() || ranked.iter().any(|r| matches!(task_key(r), Some("cancel-lesson" | "move-lesson")));
+        if wanted { ids } else { Vec::new() }
+    };
+    let programmes = db::spotlight::programmes(&req.tx, &lesson_groups).await?;
+    let time = |t: chrono::NaiveTime| arabic::digits::localise_digits(&t.format("%H:%M").to_string(), tr.digits);
+    let lesson = |group: Uuid, label: &str, start: chrono::NaiveTime| {
+        [label.to_string(), programmes.get(&group).cloned().unwrap_or_default(), time(start)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
+    };
+    let date_query = || typed_date.map(|d| ("date", d.to_string()));
+    let ctx = Ctx { root: &root, role: actor.role, date: typed_date, payers: &payers };
 
-    let rows = ranked
-        .iter()
-        .enumerate()
-        .map(|(n, r)| {
-            let record = r.record.map(|i| &found[i]);
-            let detail = record.map(|f| {
-                let groups = classes.get(&f.id).map(|c| c.iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>().join("، ")).unwrap_or_default();
-                [tr.t(&format!("spotlight-kind-{}", kind_word(f.kind))), groups, f.detail.clone()]
-                    .into_iter()
-                    .filter(|s| !s.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" · ")
-            });
-            let best = n == 0 && !q.is_empty() && chosen.is_none() && picker.is_none();
-            match r.task {
-                None => {
-                    let f = record.expect("a row without a task is a record");
-                    let key = format!("{}:{}", kind_word(f.kind), f.id);
-                    let browsable = defs.iter().any(|d| d.target == Some(f.kind));
-                    Row {
-                        id: key.clone(),
-                        kind_of_row: "record",
-                        record_kind: Some(kind_word(f.kind)),
-                        title: f.name.clone(),
-                        subtitle: detail,
-                        icon: kind_icon(f.kind),
-                        best,
-                        record: browsable.then_some(key),
-                        needs: None,
-                        task: None,
-                        target: Some(Target { screen: f.screen, id: Some(f.id), query: Vec::new(), web_path: format!("{root}/{}", f.path) }),
+    let mut rows: Vec<Row> = Vec::new();
+    let mut notices_done = false;
+    for r in &ranked {
+        let record = r.record.map(|i| &found[i]);
+        let detail = record.map(|f| {
+            let groups = classes.get(&f.id).map(|c| c.iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>().join("، ")).unwrap_or_default();
+            [tr.t(&format!("spotlight-kind-{}", kind_word(f.kind))), groups, f.detail.clone()]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(" · ")
+        });
+        let subtitle = |f: &Found| format!("{} · {}", f.name, detail.clone().unwrap_or_default());
+        match r.task {
+            None => {
+                let f = record.expect("a row without a task is a record");
+                let key = format!("{}:{}", kind_word(f.kind), f.id);
+                let browsable = defs.iter().any(|d| d.target == Some(f.kind));
+                rows.push(Row {
+                    id: key.clone(),
+                    kind_of_row: "record",
+                    record_kind: Some(kind_word(f.kind)),
+                    title: f.name.clone(),
+                    subtitle: detail,
+                    icon: kind_icon(f.kind),
+                    best: false,
+                    record: browsable.then_some(key),
+                    needs: None,
+                    task: None,
+                    target: Some(Target { screen: f.screen, id: Some(f.id), query: Vec::new(), web_path: format!("{root}/{}", f.path) }),
+                });
+            }
+            Some(j) if j >= defs.len() => {
+                let p = &pages[j - defs.len()];
+                rows.push(Row {
+                    id: format!("page:{}", p.id),
+                    kind_of_row: "page",
+                    record_kind: None,
+                    title: input.tasks[j].title.clone(),
+                    subtitle: Some(tr.t("spotlight-page")),
+                    icon: p.icon,
+                    best: false,
+                    record: None,
+                    needs: None,
+                    task: None,
+                    target: Some(Target { screen: "page", id: None, query: vec![("page", p.id.clone())], web_path: p.href.clone() }),
+                });
+            }
+            Some(j) => {
+                let d = &defs[j];
+                let task_row = |id: String, kind: Option<&'static str>, title: String, subtitle: Option<String>, icon: &'static str, task: &'static str, target: Target| Row {
+                    id,
+                    kind_of_row: "task",
+                    record_kind: kind,
+                    title,
+                    subtitle,
+                    icon,
+                    best: false,
+                    record: None,
+                    needs: None,
+                    task: Some(task),
+                    target: Some(target),
+                };
+                match (d.key, record) {
+                    // A pupil's attendance on a typed date: one row per eligible lesson of theirs that day
+                    // (FR-014). The register opens with the pupil highlighted and «absent» suggested; it
+                    // records nothing until the person taps the mark.
+                    ("attendance", Some(f)) if typed_date.is_some() => {
+                        let groups: Vec<Uuid> = classes.get(&f.id).map(|c| c.iter().map(|(g, _)| *g).collect()).unwrap_or_default();
+                        for s in sessions.iter().filter(|s| groups.contains(&s.group_id)) {
+                            let state = tr.t(if s.status == "taught" { "spotlight-lesson-submitted" } else { "spotlight-lesson-open" });
+                            rows.push(task_row(
+                                format!("task:register:{}:{}", s.id, f.id),
+                                Some("session"),
+                                tr.t("spotlight-task-register"),
+                                Some(format!("{} · {} · {state}", f.name, lesson(s.group_id, &s.group_label, s.start))),
+                                "clipboard-check",
+                                "register",
+                                Target {
+                                    screen: "register",
+                                    id: Some(s.id),
+                                    query: [date_query(), Some(("student", f.id.to_string())), Some(("mark", "absent".to_string()))].into_iter().flatten().collect(),
+                                    web_path: format!("{root}/sessions/{}/register?student={}&mark=absent", s.id, f.id),
+                                },
+                            ));
+                        }
                     }
-                }
-                Some(j) if j >= defs.len() => {
-                    let p = &pages[j - defs.len()];
-                    Row {
-                        id: format!("page:{}", p.id),
-                        kind_of_row: "page",
-                        record_kind: None,
-                        title: input.tasks[j].title.clone(),
-                        subtitle: Some(tr.t("spotlight-page")),
-                        icon: p.icon,
-                        best,
-                        record: None,
-                        needs: None,
-                        task: None,
-                        target: Some(Target { screen: "page", id: None, query: vec![("page", p.id.clone())], web_path: p.href.clone() }),
+                    ("cancel-lesson" | "move-lesson", Some(f)) => {
+                        let s = sessions.iter().find(|s| s.id == f.id);
+                        rows.push(task_row(
+                            format!("task:{}:{}", d.key, f.id),
+                            Some("session"),
+                            input.tasks[j].title.clone(),
+                            Some(s.map_or_else(|| f.name.clone(), |s| lesson(s.group_id, &s.group_label, s.start))),
+                            d.icon,
+                            d.key,
+                            target_of(d, Some(f), &ctx),
+                        ));
                     }
-                }
-                Some(j) => {
-                    let d = &defs[j];
-                    let target = match (d.target, record) {
-                        (Some(_), None) => None,
-                        (_, record) => Some(target_of(d, record, &payers, &root)),
-                    };
-                    Row {
-                        id: record.map_or_else(|| format!("task:{}", d.key), |f| format!("task:{}:{}", d.key, f.id)),
-                        kind_of_row: "task",
-                        record_kind: record.map(|f| kind_word(f.kind)),
-                        title: input.tasks[j].title.clone(),
-                        subtitle: record
-                            .map(|f| format!("{} · {}", f.name, detail.clone().unwrap_or_default()))
-                            .or_else(|| d.target.map(|k| tr.t(&format!("spotlight-choose-{}", kind_word(k))))),
-                        icon: d.icon,
-                        best,
-                        record: None,
-                        needs: target.is_none().then(|| d.target.map(kind_word)).flatten(),
-                        task: Some(d.key),
-                        target,
+                    // Cover: only the lessons the desk lists for this teacher's reported absence, then
+                    // reporting an absence (FR-005).
+                    ("cover-lesson", Some(f)) => {
+                        for a in desk.iter().filter(|a| a.absent_staff_id == f.id) {
+                            rows.push(task_row(
+                                format!("task:cover-lesson:{}", a.session_id),
+                                Some("session"),
+                                input.tasks[j].title.clone(),
+                                Some(format!("{} · {}", lesson(a.group_id, &a.group_label, a.start_time), a.absent_staff_name)),
+                                d.icon,
+                                "cover-lesson",
+                                Target {
+                                    screen: "cover_options",
+                                    id: Some(a.session_id),
+                                    query: [date_query(), Some(("absence", a.absence_id.to_string()))].into_iter().flatten().collect(),
+                                    web_path: format!("{root}/cover/sessions/{}", a.session_id),
+                                },
+                            ));
+                        }
+                        if let Some(absence) = defs.iter().find(|d| d.key == "teacher-absence") {
+                            rows.push(task_row(
+                                format!("task:teacher-absence:{}", f.id),
+                                Some("staff"),
+                                tr.t("spotlight-task-teacher-absence"),
+                                Some(subtitle(f)),
+                                absence.icon,
+                                "teacher-absence",
+                                target_of(absence, Some(f), &ctx),
+                            ));
+                        }
+                    }
+                    // A payment with an amount: one row per payer, never one picked for the person (FR-016).
+                    ("pay", Some(f)) if matches!(read.amount.as_ref().map(|v| &v.value), Some(Amount::Minor(_))) => {
+                        let Some(Amount::Minor(minor)) = read.amount.as_ref().map(|v| v.value.clone()) else { continue };
+                        let amount = major(minor, units);
+                        match payers.get(&f.id).map(Vec::as_slice) {
+                            Some(list) if !list.is_empty() => {
+                                for (payer, name) in list {
+                                    let paid_by = [f.name.clone(), format!("{}: {name}", tr.t("guardians-flag-payer"))].join(" · ");
+                                    rows.push(task_row(
+                                        format!("task:pay:{}:{payer}", f.id),
+                                        Some("student"),
+                                        input.tasks[j].title.clone(),
+                                        Some(paid_by),
+                                        d.icon,
+                                        "pay",
+                                        Target {
+                                            screen: "payment_new",
+                                            id: Some(*payer),
+                                            query: vec![("amount", amount.clone()), ("student", f.id.to_string())],
+                                            web_path: format!("{root}/finance/tuition/payers/{payer}/payments/new?amount={amount}"),
+                                        },
+                                    ));
+                                }
+                            }
+                            // No payer: the list, where one is chosen or added.
+                            _ => rows.push(task_row(format!("task:pay:{}", f.id), Some("student"), input.tasks[j].title.clone(), Some(subtitle(f)), d.icon, "pay", target_of(d, Some(f), &ctx))),
+                        }
+                    }
+                    // A message about a pupil: an announcement to their guardians, or the guardians' tab for a
+                    // private call or conversation (FR-017). Never a discussion room.
+                    ("pupil-message", Some(f)) => {
+                        let recipients = read.recipients.as_ref().map_or(GroupRecipients::Guardians, |v| v.value);
+                        rows.push(task_row(
+                            format!("task:pupil-message:{}", f.id),
+                            Some("student"),
+                            tr.t("spotlight-message-announcement"),
+                            Some(subtitle(f)),
+                            d.icon,
+                            "pupil-message",
+                            Target {
+                                screen: "compose",
+                                id: None,
+                                query: vec![("student", f.id.to_string()), ("recipients", recipients.as_str().to_string())],
+                                web_path: format!("{root}/inbox/compose?student={}&recipients={}", f.id, recipients.as_str()),
+                            },
+                        ));
+                        if let Some(private) = defs.iter().find(|d| d.key == "guardians") {
+                            rows.push(task_row(format!("task:guardians:{}", f.id), Some("student"), tr.t("spotlight-message-private"), Some(subtitle(f)), private.icon, "guardians", target_of(private, Some(f), &ctx)));
+                        }
+                    }
+                    // A notice to the groups typed: all of them first when there are several, then each,
+                    // by name (FR-017). Nothing is saved until the composer saves.
+                    ("group-notice", Some(_)) if free => {
+                        if std::mem::replace(&mut notices_done, true) {
+                            continue;
+                        }
+                        let groups: Vec<&Found> = ranked.iter().filter(|r| task_key(r) == Some("group-notice")).filter_map(|r| r.record.map(|i| &found[i])).collect();
+                        let recipients = read.recipients.as_ref().map(|v| v.value.as_str());
+                        let compose = |ids: &[Uuid]| {
+                            let ids = ids.iter().map(Uuid::to_string).collect::<Vec<_>>().join(",");
+                            let mut query = vec![("groups", ids.clone())];
+                            let mut path = format!("{root}/inbox/compose?groups={ids}");
+                            if let Some(r) = recipients {
+                                query.push(("recipients", r.to_string()));
+                                path.push_str(&format!("&recipients={r}"));
+                            }
+                            Target { screen: "compose", id: None, query, web_path: path }
+                        };
+                        if groups.len() > 1 {
+                            let ids: Vec<Uuid> = groups.iter().map(|g| g.id).collect();
+                            rows.push(task_row(
+                                format!("task:group-notice:{}", ids.iter().map(Uuid::to_string).collect::<Vec<_>>().join(",")),
+                                Some("group"),
+                                tr.t("spotlight-groups-all"),
+                                Some(groups.iter().map(|g| g.name.as_str()).collect::<Vec<_>>().join("، ")),
+                                d.icon,
+                                "group-notice",
+                                compose(&ids),
+                            ));
+                        }
+                        for g in groups {
+                            rows.push(task_row(format!("task:group-notice:{}", g.id), Some("group"), input.tasks[j].title.clone(), Some(g.name.clone()), d.icon, "group-notice", compose(&[g.id])));
+                        }
+                    }
+                    _ => {
+                        let target = match (d.target, record) {
+                            (Some(_), None) => None,
+                            (_, record) => Some(target_of(d, record, &ctx)),
+                        };
+                        rows.push(Row {
+                            id: record.map_or_else(|| format!("task:{}", d.key), |f| format!("task:{}:{}", d.key, f.id)),
+                            kind_of_row: "task",
+                            record_kind: record.map(|f| kind_word(f.kind)),
+                            title: input.tasks[j].title.clone(),
+                            subtitle: record.map(subtitle).or_else(|| d.target.map(|k| tr.t(&format!("spotlight-choose-{}", kind_word(k))))),
+                            icon: d.icon,
+                            best: false,
+                            record: None,
+                            needs: target.is_none().then(|| d.target.map(kind_word)).flatten(),
+                            task: Some(d.key),
+                            target,
+                        });
                     }
                 }
             }
-        })
-        .collect();
-    Ok(Answer { rows, total, suggestion, parts: Vec::new(), valid_until: None })
+        }
+    }
+    // An expansion may meet a row listed on its own (the guardians' tab, an absence): once.
+    let mut seen = HashSet::new();
+    rows.retain(|r| seen.insert(r.id.clone()));
+    if let Some(first) = rows.first_mut() {
+        first.best = !q.is_empty() && chosen.is_none() && picker.is_none();
+    }
+    let total = rows.len() + hidden;
+    Ok(Answer { rows, total, suggestion, parts, valid_until })
 }
 
-fn target_of(d: &Def, record: Option<&Found>, payers: &HashMap<Uuid, Vec<Uuid>>, root: &str) -> Target {
+/// What a target needs beyond its task and record.
+struct Ctx<'a> {
+    root: &'a str,
+    role: Role,
+    /// The typed date, which the dated tasks carry (FR-013).
+    date: Option<NaiveDate>,
+    payers: &'a HashMap<Uuid, Vec<(Uuid, String)>>,
+}
+
+fn target_of(d: &Def, record: Option<&Found>, ctx: &Ctx<'_>) -> Target {
+    let root = ctx.root;
     let id = record.map(|f| f.id);
+    let date = ctx.date.filter(|_| dated(d.key)).map(|d| d.to_string());
     if d.screen == "payer"
         && let Some(student) = id
     {
         // One payer: straight to their account. Several or none: the person chooses (FR-016).
-        return match payers.get(&student).map(Vec::as_slice) {
-            Some([payer]) => Target { screen: "payer", id: Some(*payer), query: Vec::new(), web_path: format!("{root}/finance/tuition/payers/{payer}") },
+        return match ctx.payers.get(&student).map(Vec::as_slice) {
+            Some([(payer, _)]) => Target { screen: "payer", id: Some(*payer), query: Vec::new(), web_path: format!("{root}/finance/tuition/payers/{payer}") },
             _ => Target { screen: "payers", id: None, query: vec![("studentId", student.to_string())], web_path: format!("{root}/finance/tuition/payers") },
         };
     }
     let path = id.map_or_else(|| d.path.to_string(), |id| d.path.replace("{id}", &id.to_string()));
-    Target { screen: d.screen, id, query: Vec::new(), web_path: format!("{root}/{path}") }
+    let mut target = Target { screen: d.screen, id, query: Vec::new(), web_path: format!("{root}/{path}") };
+    match (d.key, id) {
+        // The absence form of the desk: the office's, or the coordinator's under the desk; the
+        // teacher is chosen, not the target's page (FR-013).
+        ("teacher-absence", Some(staff)) => {
+            let base = if ctx.role == Role::Teacher { "cover/absences/new" } else { "absences/new" };
+            target.id = None;
+            target.query = [date.clone().map(|d| ("date", d)), Some(("staff", staff.to_string()))].into_iter().flatten().collect();
+            target.web_path = format!("{root}/{base}?staff={staff}{}", date.map(|d| format!("&date={d}")).unwrap_or_default());
+        }
+        // A teacher's timetable on a date opens their week, that day selected.
+        ("staff-record", Some(staff)) if date.is_some() => {
+            let day = date.unwrap_or_default();
+            target.query = vec![("date", day.clone())];
+            target.web_path = format!("{root}/office/staff/{staff}/timetable?date={day}");
+        }
+        ("timetable" | "child-timetable", Some(_)) if date.is_some() => {
+            let day = date.unwrap_or_default();
+            target.web_path = format!("{}?date={day}", target.web_path);
+            target.query = vec![("date", day)];
+        }
+        ("group-notice", Some(group)) => target.query = vec![("groups", group.to_string())],
+        ("pupil-message", Some(student)) => target.query = vec![("student", student.to_string()), ("recipients", "guardians".to_string())],
+        (_, _) => {
+            if let Some(day) = date {
+                target.query.push(("date", day));
+            }
+        }
+    }
+    target
 }
