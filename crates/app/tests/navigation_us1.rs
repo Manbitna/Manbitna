@@ -458,6 +458,30 @@ async fn global_search_lists_only_what_each_role_may_already_find() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn spotlight_page_renders_each_state_right_to_left() {
+    // 044 T010, FR-001, FR-003: the field without JavaScript, and the fragment the palette shows.
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let page = |query: String| format!("/s/sidr/director/search{query}");
+
+    let idle = site.get(&page(String::new()), &director).await;
+    assert_eq!(idle.status, StatusCode::OK);
+    assert!(idle.body.contains(r#"dir="rtl""#) && idle.body.contains(r#"role="search""#));
+    assert!(idle.body.contains(r#"role="grid""#) && !idle.body.contains(r#"data-kind="record""#), "shortcuts, never names");
+
+    let none = site.get(&page(format!("?q={}", app::forms::url_encode("زززز"))), &director).await.body;
+    assert!(none.contains("spotlight-empty") && !none.contains(r#"role="grid""#));
+
+    let step = site.get(&page("?task=attendance".into()), &director).await.body;
+    assert!(step.contains("spotlight-back"), "a chosen task can be left");
+
+    let request = Request::builder().uri(page("?q=".into())).header("cookie", &director).header("x-fragment", "1").body(Body::empty()).unwrap();
+    let body = site.app.clone().oneshot(request).await.unwrap().into_body().collect().await.unwrap().to_bytes();
+    let fragment = String::from_utf8_lossy(&body);
+    assert!(fragment.contains(r#"id="search-results""#) && !fragment.contains("<html"), "the results alone");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn office_lists_open_with_summary_numbers() {
     // 012 FR-031 (T040): students, staff, groups and people open with their summary numbers.
     let Some(site) = site().await else { return };

@@ -299,6 +299,48 @@ async fn search_follows_the_web_rail_search_and_its_access() {
 }
 
 #[tokio::test]
+async fn spotlight_answers_in_the_contract_shape() {
+    // 044 T005, FR-021: specs/044-spotlight/contracts/openapi.yaml.
+    let Some(site) = site().await else { return };
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let t = site.token_for(m).await;
+    let get = |query: String| format!("/api/v1/m/{m}/spotlight?{query}");
+
+    let r = site.api(Method::GET, &get(String::new()), &t, None).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.body);
+    assert_eq!(r.header("cache-control"), "no-store");
+    let idle = r.json();
+    let envelope: std::collections::BTreeSet<String> = ["rows", "total", "minChars", "suggestion"].map(String::from).into_iter().collect();
+    assert_eq!(keys(&idle), envelope, "{idle}");
+    assert_eq!(idle["minChars"], 2);
+    let shortcuts = idle["rows"].as_array().unwrap();
+    assert!((1..=4).contains(&shortcuts.len()) && shortcuts.iter().all(|r| r["type"] != "record"), "no names before typing: {idle}");
+
+    let found = site.api(Method::GET, &get(format!("all=true&q={}", enc("أمين"))), &t, None).await.json();
+    let rows = found["rows"].as_array().unwrap();
+    assert!(rows.iter().any(|r| r["type"] == "record") && rows.iter().any(|r| r["type"] == "task"), "{found}");
+    assert_eq!(found["total"].as_u64(), Some(rows.len() as u64), "all=true collapses nothing");
+    let row: std::collections::BTreeSet<String> =
+        ["id", "type", "kind", "title", "subtitle", "icon", "best", "record", "needs", "task", "target"].map(String::from).into_iter().collect();
+    for r in rows {
+        assert_eq!(keys(r), row, "{r}");
+        assert!(["record", "task", "page"].contains(&r["type"].as_str().unwrap()), "{r}");
+        // A row opens a target or asks for one.
+        if r["target"].is_null() {
+            assert!(r["needs"].is_string() && r["task"].is_string(), "{r}");
+        } else {
+            assert!(r["target"]["screen"].is_string() && r["target"]["webPath"].as_str().is_some_and(|p| p.starts_with("/s/sidr/director")), "{r}");
+        }
+    }
+
+    // A record's own tasks, and no anonymous answer.
+    let record = rows.iter().find_map(|r| r["record"].as_str()).unwrap().to_string();
+    let tasks = site.api(Method::GET, &get(format!("record={record}")), &t, None).await.json();
+    assert!(tasks["rows"].as_array().is_some_and(|r| !r.is_empty()), "{tasks}");
+    assert_eq!(site.api(Method::GET, &get(String::new()), "nope", None).await.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
 async fn the_context_tells_the_apps_the_currency_minor_units() {
     let Some(site) = site().await else { return };
     let m = ids::MEMBERSHIP_SIDR_DIRECTOR;

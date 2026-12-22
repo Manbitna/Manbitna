@@ -63,6 +63,27 @@ async fn saturday_arabic_reaches_teacher_guardian_and_office_reads() {
     }
 }
 
+/// 044 FR-022: Spotlight has something to tell apart, and a register still to take.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_template_has_two_pupils_with_one_first_name() {
+    let Some(mut db) = TestDb::start_demo().await else {
+        return;
+    };
+    db.write_template().await;
+    let shared: i64 = db
+        .owner
+        .query_one(
+            "SELECT count(*) FROM (SELECT split_part(p.name_ar, ' ', 1) FROM students s \
+               JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+              WHERE s.school_id = $1 AND s.status = 'enrolled' GROUP BY 1 HAVING count(*) > 1) names",
+            &[&TEMPLATE],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert!(shared > 0, "two pupils share a first name");
+}
+
 async fn tables_with_school(client: &impl GenericClient) -> BTreeSet<String> {
     client
         .query(
