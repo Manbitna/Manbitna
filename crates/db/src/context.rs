@@ -173,15 +173,16 @@ pub async fn begin_request<'a>(
 /// `app.begin_request` inside an open transaction: the actor, or `None` when the session or
 /// membership is not valid. Every entry point reads the context here.
 async fn read_actor(tx: &Transaction<'_>, token_hash: &[u8], membership_id: Uuid) -> Result<Option<Actor>> {
-    // Both LATERAL facts read the context begin_request sets, so each refers to `b`: an uncorrelated
+    // Each LATERAL fact reads the context begin_request sets, so it refers to `b`: an uncorrelated
     // function in FROM may otherwise be planned before begin_request and see no context (040 T045).
     let rows = tx
         .query_typed(
             &format!(
-                "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {} \
+                "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {}, c AS chat_enabled \
                    FROM app.begin_request($1, $2) b, \
                         LATERAL (SELECT * FROM app.suggestion_facts() WHERE b.membership_id IS NOT NULL OFFSET 0) f, \
-                        LATERAL app.behaviour_unread(b.membership_id) u",
+                        LATERAL app.behaviour_unread(b.membership_id) u, \
+                        LATERAL app.chat_enabled(b.membership_id) c",
                 crate::suggestions::FACTS,
                 crate::behaviour::read::UNREAD_FACT
             ),
@@ -196,12 +197,8 @@ async fn read_actor(tx: &Transaction<'_>, token_hash: &[u8], membership_id: Uuid
     actor.suggestion_box = domain::suggestions::access(actor.role, crate::suggestions::facts(row)?).visible;
     // 040 behaviour notes: the director's navigation badge (FR-019), counted in the context query.
     actor.behaviour_unread = row.try_get("behaviour_unread")?;
-    // A second statement: a table's row policy cannot see the context `begin_request` wrote in the same one.
-    actor.group_chat = tx
-        .query_typed("SELECT group_chat_enabled OR notice_discussions_enabled FROM conversation_settings WHERE school_id = app.current_school_id()", &[])
-        .await?
-        .first()
-        .is_some_and(|r| r.get(0));
+    // 033 FR-025: the school's chat opt-in, for the phone bar's segments.
+    actor.group_chat = row.try_get("chat_enabled")?;
     Ok(Some(actor))
 }
 
