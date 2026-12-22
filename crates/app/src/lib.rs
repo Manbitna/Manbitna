@@ -191,6 +191,7 @@ fn build_router(config: Config, school_zone: Option<(&str, bool)>) -> Router {
                 school_host::route,
             ));
     }
-    app.layer(from_fn_with_state(config, http::secure))
+    app.layer(axum::middleware::from_fn(http::keep_page_filters))
+        .layer(from_fn_with_state(config, http::secure))
         .with_state(config)
 }

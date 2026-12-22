@@ -240,7 +240,7 @@ async fn send(
     let typed = form.get("body").unwrap_or_default().replace("\r\n", "\n");
     let Some(text) = rules::text(&typed) else {
         let shown = Shown { send_id: Some(id), body: typed, error: Some("suggestions-error-text"), ..Shown::default() };
-        let response = page(&req, &auth, &cfg, &HashMap::new(), shown, StatusCode::UNPROCESSABLE_ENTITY).await?;
+        let response = page(&req, &auth, &cfg, &auth.filters, shown, StatusCode::UNPROCESSABLE_ENTITY).await?;
         req.commit().await.map_err(|e| auth.internal(e))?;
         return Ok(response);
     };
@@ -279,7 +279,7 @@ async fn participation(
         }
         Err(Refusal::Invalid(_)) => {
             let shown = Shown { participation_error: Some("suggestions-error-reason"), ..Shown::default() };
-            let response = page(&req, &auth, &cfg, &HashMap::new(), shown, StatusCode::UNPROCESSABLE_ENTITY).await?;
+            let response = page(&req, &auth, &cfg, &auth.filters, shown, StatusCode::UNPROCESSABLE_ENTITY).await?;
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(response)
         }

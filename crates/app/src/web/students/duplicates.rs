@@ -157,7 +157,12 @@ async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Que
         Some("duplicates-resolved") => Some("duplicates-resolved"),
         _ => None,
     };
-    let page = page(&req, &auth, cursor, notice, None, None).await?;
+    let mut found = page(&req, &auth, cursor, notice, None, None).await?;
+    // Resolving the last pair of a page: back to the first one, not "no duplicates".
+    if found.pairs.is_empty() && cursor.is_some() {
+        found = page(&req, &auth, None, notice, None, None).await?;
+    }
+    let page = found;
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 

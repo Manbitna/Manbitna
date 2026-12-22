@@ -33,7 +33,7 @@
   {% if !d.cancel_action.is_empty() %}
   <details class="xs-disclosure" data-testid="extra-cancel">
     <summary>{{ tr.t("extra-cancel-session") }}</summary>
-    <form method="post" action="{{ d.cancel_action }}" class="stack form-body">
+    <form method="post" action="{{ d.cancel_action }}" class="stack form-body"><input type="hidden" name="back" value="{{ d.back }}">
       <p class="t-body">{{ tr.t("extra-cancel-lead") }}</p>
       <div class="field" data-kind="textarea">
         <label class="field-label" for="xs-cancel-reason">{{ tr.t("extra-field-reason") }}</label>
