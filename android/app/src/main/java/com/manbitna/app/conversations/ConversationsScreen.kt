@@ -1,5 +1,6 @@
 package com.manbitna.app.conversations
 
+import com.manbitna.app.home.rememberKept
 import com.manbitna.app.home.MessagesFilterRow
 import com.manbitna.app.home.MessagesFilter
 import androidx.compose.animation.animateColorAsState
@@ -159,7 +160,7 @@ internal fun ConversationsListScreen(
     /** 031 FR-012: opens the 005 composer; null for roles that cannot write notices. */
     onNewNotice: (() -> Unit)? = null,
 ) {
-    val vm = remember(api, schoolId, role) { ConversationsViewModel(api, schoolId, role) }
+    val vm = rememberKept("conversations", api, schoolId, role) { ConversationsViewModel(api, schoolId, role) }
     var showNewMenu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
@@ -168,6 +169,8 @@ internal fun ConversationsListScreen(
     var showSettings by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
 
+    // The model is kept, so a return shows the rooms at once; they are still asked again, as chats must stay
+    // current (031), and the list never blanks while they are (028 FR-036).
     LaunchedEffect(vm) {
         vm.loadList()
         vm.loadOptions()
@@ -592,7 +595,7 @@ internal fun ConversationDetailScreen(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val vm = remember(api, schoolId, role) { ConversationsViewModel(api, schoolId, role) }
+    val vm = rememberKept("conversation", api, schoolId, role) { ConversationsViewModel(api, schoolId, role) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var tick by remember { mutableIntStateOf(0) }

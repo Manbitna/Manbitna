@@ -1,5 +1,7 @@
 package com.manbitna.app.schedule
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -71,24 +73,24 @@ fun SubjectWeekScreen(
     val digits = if (arabicIndic) MbDigits(arabicIndic = true) else LocalMbDigits.current
     var weekOffset by rememberSaveable(subject) { mutableIntStateOf(0) }
     var draftId by rememberSaveable(subject) { mutableStateOf<String?>(null) }
-    var attempt by remember(subject) { mutableIntStateOf(0) }
-    var heading by remember(subject) { mutableStateOf<SubjectHeading?>(null) }
+    var attempt by rememberKept("subject-attempt", subject) { mutableIntStateOf(0) }
+    var heading by rememberKept("subject-heading", subject) { mutableStateOf<SubjectHeading?>(null) }
     val weekDays = remember(week, today, weekendDays, weekOffset) {
         schoolWeekDays(week ?: today, weekendDays).map { it.plusDays(7L * weekOffset) }
     }
 
-    LaunchedEffect(vm, subject, office) {
+    LoadEffect("subject-context", vm, subject, office) {
         vm.loadContext(office)
-        heading = try {
-            loadHeading()
+        try {
+            heading = loadHeading()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            null
+            markFailed()
         }
     }
-    LaunchedEffect(vm, subject, weekDays, draftId, attempt) {
-        vm.load(subject, weekDays.first().toString(), weekDays.last().plusDays(1).toString(), draftId)
+    LoadEffect("subject-week", vm, subject, weekDays, draftId, attempt) {
+        if (!vm.load(subject, weekDays.first().toString(), weekDays.last().plusDays(1).toString(), draftId)) markFailed()
     }
 
     val title = heading?.name?.let { name ->

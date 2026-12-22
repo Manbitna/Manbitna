@@ -53,7 +53,13 @@ struct RegisterPage: View {
                 .environment(\.layoutDirection, direction)
             }
         }
-        .task(id: offline.contentRevision) { await model?.open(sessionId) }
+        // Marks in progress: no pull (028 FR-037); Back from a page opened here does not open the register again.
+        .mbLoad(id: offline.contentRevision, owner: model, name: "open", refreshable: false) {
+            await model?.open(sessionId)
+            // A lesson still to come is an answer, not a failure to try again.
+            if case .problem(let refusal) = model?.problem { return refusal.code == "session_in_future" }
+            return model?.problem == nil
+        }
         .task(id: offline.stateRevision) { await model?.refreshState() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model?.onResume() } }
@@ -185,7 +191,7 @@ private struct RegisterContent: View {
         .overlay(alignment: .top) { MbStatusBarBand() }
         .toolbar(.hidden, for: .navigationBar)
         .registerNotes(notes) // 040 behaviour notes
-        .task(id: sessionId) { await startNotes() }
+        .mbLoad(id: sessionId, refreshable: false) { await startNotes() }
     }
 
     /// 040 behaviour notes: notes from the rows of a register this person writes; the pupils' compose words are

@@ -37,7 +37,7 @@ struct ExtraSessionPanel: View {
                 }
             }
         }
-        .task { await load() }
+        .mbLoad { await load(); return failure == nil }
         .mbBottomSheet(isPresented: $cancelling, title: l10n.t("extra-cancel-title")) {
             ExtraCancelForm { reason in
                 guard let service else { return false }

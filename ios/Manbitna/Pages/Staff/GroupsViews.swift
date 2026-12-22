@@ -72,7 +72,7 @@ struct GroupsListView: View {
                     .padding(.horizontal, Tokens.Space.s4)
                 }
             }
-            .task { await model.loadGroups() }
+            .mbLoad(owner: model, name: "groups") { await model.loadGroups(); return model.failure == nil }
         }
     }
 
@@ -160,7 +160,7 @@ struct GroupDetailView: View {
                 rosterSection(format)
                 if !teacherMode { officeSections(format) }
             }
-            .task { await load() }
+            .mbLoad(owner: model, name: "group") { await load(); return model.failure == nil }
         }
         // 040 behaviour notes: the selection's compose sheet and its toast.
         .mbBottomSheet(
@@ -340,7 +340,8 @@ private struct AddStudentSection: View {
                 }
             }
         }
-        .task(id: query) {
+        // Part of an enrolment form: no pull (028 FR-037).
+        .mbLoad(id: query, owner: model, name: "enrol-search", refreshable: false) { () async -> Void in
             if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
             guard !Task.isCancelled else { return }
             await model.searchStudents(query)

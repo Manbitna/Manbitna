@@ -37,17 +37,18 @@ extension PageContext {
 struct FamilySubjectPage<Content: View>: View {
     let content: (FamilySubject) -> Content
 
-    @State private var model: FamilySubjectModel
+    /// Kept with the bottom bar tab (028 FR-036).
+    @MbKept private var model: FamilySubjectModel
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
 
     init(context: PageContext, @ViewBuilder content: @escaping (FamilySubject) -> Content) {
         self.content = content
-        _model = State(initialValue: FamilySubjectModel(
+        _model = MbKept(wrappedValue: FamilySubjectModel(
             reader: context.familyReader, membershipId: context.familyMembershipId,
             isGuardian: context.app.context?.role == "guardian", routeChild: context.route.id,
             onFailure: context.familyFailure
-        ))
+        ), "family.subject")
     }
 
     var body: some View {
@@ -63,7 +64,8 @@ struct FamilySubjectPage<Content: View>: View {
         .background(theme.colors.bg)
         // A bottom-bar destination, as on Android: no top bar and no back above the band.
         .toolbar(.hidden, for: .navigationBar)
-        .task { await model.load() }
+        // Reaches the page's scroll view, the child's own (which runs this after its load) or the waiting state's.
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
     }
 
     @ViewBuilder private var state: some View {

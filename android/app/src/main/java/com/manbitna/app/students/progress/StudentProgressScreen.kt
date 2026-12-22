@@ -1,5 +1,6 @@
 package com.manbitna.app.students.progress
 
+import com.manbitna.app.home.LoadEffect
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,7 +97,8 @@ internal fun StudentProgressScreen(
     var printFailure by remember { mutableStateOf<Throwable?>(null) }
     val printTitle = stringResource(R.string.progress_print)
 
-    LaunchedEffect(vm, vm.tab, vm.kind, vm.on, vm.hizb, vm.retries) { vm.load() }
+    // The model holds the map artwork, which goes with the page; it is not kept, so it loads on each visit.
+    LoadEffect("progress", vm, vm.tab, vm.kind, vm.on, vm.hizb, vm.retries) { vm.load() }
     DisposableEffect(vm) { onDispose { vm.close() } }
 
     val print: () -> Unit = {

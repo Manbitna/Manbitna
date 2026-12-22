@@ -56,8 +56,7 @@ struct OutstandingView: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.problem == nil }
         .mbBottomSheet(
             isPresented: Binding(get: { reviewing != nil }, set: { if !$0 { reviewing = nil } }), title: l10n.t("home-remind")
         ) {
@@ -151,8 +150,7 @@ struct ReleaseQueueView: View {
                 ForEach(model.items) { item in row(item, model) }
             }
         }
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.problem == nil }
     }
 
     /// The date, then the absent, late and present counts as Android writes them.

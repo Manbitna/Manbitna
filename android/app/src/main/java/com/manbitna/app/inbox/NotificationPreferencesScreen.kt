@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.rememberKept
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -60,7 +61,7 @@ private fun NotificationPreferencesContent(
     val actions = rememberInboxActions()
     var updated by remember { mutableStateOf<NotificationPreferences?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
-    var categories by remember(membershipId) { mutableStateOf<NotificationCategories?>(null) }
+    var categories by rememberKept("categories", membershipId) { mutableStateOf<NotificationCategories?>(null) }
     LifecycleResumeEffect(context) {
         if (inboxPushAllowed(context)) permissionDenied = false
         onPauseOrDispose { }
@@ -79,7 +80,7 @@ private fun NotificationPreferencesContent(
         if (granted && inboxRegistrationAllowed(context)) enable() else permissionDenied = true
     }
     InboxPage(R.string.inbox_alert_preferences, modifier, back) {
-        InboxLoad(actions, {
+        InboxLoad("preferences", actions, {
             val preferences = membership.preferences()
             categories = membership.notificationCategories()
             preferences

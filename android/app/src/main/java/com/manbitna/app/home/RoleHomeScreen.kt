@@ -124,12 +124,12 @@ fun StaffRoleHomeScreen(
     modifier: Modifier = Modifier,
     workShortcuts: (@Composable () -> Unit)? = null,
 ) {
-    var home by remember(context.membershipId) { mutableStateOf<Home?>(null) }
-    var loading by remember(context.membershipId) { mutableStateOf(true) }
-    var failure by remember(context.membershipId) { mutableStateOf<Throwable?>(null) }
-    var attempt by remember(context.membershipId) { mutableStateOf(0) }
+    var home by rememberKept("staff-home", context.membershipId) { mutableStateOf<Home?>(null) }
+    var loading by rememberKept("staff-home-loading", context.membershipId) { mutableStateOf(true) }
+    var failure by rememberKept("staff-home-failure", context.membershipId) { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("staff-home-attempt", context.membershipId) { mutableStateOf(0) }
 
-    LaunchedEffect(context.membershipId, attempt) {
+    LoadEffect("staff-home", context.membershipId, attempt, failed = { failure != null }) {
         loading = true
         failure = null
         try {
@@ -206,7 +206,7 @@ fun StaffRoleHomeScreen(
             }
         }
 
-        if (loading) {
+        if (loading && home == null) {
             item(key = "loading") { MbSkeleton(rows = 3) }
         }
         failure?.let { error ->

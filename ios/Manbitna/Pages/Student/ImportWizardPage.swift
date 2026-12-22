@@ -39,7 +39,8 @@ struct ImportWizardPage: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
-        .task(id: resumeBatchId) {
+        // A wizard in progress: no pull (028 FR-037).
+        .mbLoad(id: resumeBatchId, owner: model, refreshable: false) { () async -> Void in
             if let resumeBatchId { await model.resumeBatch(resumeBatchId) } else { await model.loadOpenBatch() }
         }
         .toolbar {
@@ -293,7 +294,7 @@ struct ImportHistoryPage: View {
             }
         }
         .background(theme.colors.bg)
-        .task { await load() }
+        .mbLoad { await load() }
     }
 
     private func load() async {

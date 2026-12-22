@@ -1,5 +1,7 @@
 package com.manbitna.app.admin.grants
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -56,15 +58,15 @@ fun GrantsScreen(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    var grants by remember { mutableStateOf<List<Grant>>(emptyList()) }
-    var people by remember { mutableStateOf<List<Person>>(emptyList()) }
+    var grants by rememberKept("grants") { mutableStateOf<List<Grant>>(emptyList()) }
+    var people by rememberKept("grants-people") { mutableStateOf<List<Person>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<Int?>(null) }
-    var failure by remember { mutableStateOf<Throwable?>(null) }
+    var failure by rememberKept("grants-failure") { mutableStateOf<Throwable?>(null) }
     var showCreate by remember { mutableStateOf(false) }
     var revokeTarget by remember { mutableStateOf<Grant?>(null) }
 
-    fun load() {
+    fun load() =
         scope.launch {
             loading = true
             failure = null
@@ -77,9 +79,8 @@ fun GrantsScreen(
                 .onFailure { err -> failure = err }
             loading = false
         }
-    }
 
-    LaunchedEffect(membershipId) { load() }
+    LoadEffect("grants", membershipId, failed = { failure != null }) { load().join() }
 
     // Who holds a grant: their name and role, the role in words (never the raw code or an id).
     val holders = remember(people) {

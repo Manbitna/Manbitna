@@ -1,5 +1,8 @@
 package com.manbitna.app.home.family
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
+import com.manbitna.app.ui.components.MbNoStretch
 import androidx.compose.ui.semantics.contentDescription
 import com.manbitna.app.ui.components.MbButtonSize
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -203,7 +206,7 @@ fun StudentHomeScreen(
     onMessageSchool: (childId: String?) -> Unit = onOpenMessages,
     onOpenProfile: (() -> Unit)? = null,
 ) {
-    var ownId by remember(context.membershipId) { mutableStateOf<String?>(null) }
+    var ownId by rememberKept("own-id", context.membershipId) { mutableStateOf<String?>(null) }
     var showCard by remember(context.membershipId) { mutableStateOf(false) }
     val load = rememberFamilyData(
         api = api,
@@ -257,7 +260,7 @@ fun rememberFamilyToday(
             withNotice = false,
         )
     }
-    var ownId by remember(context.membershipId) { mutableStateOf<String?>(null) }
+    var ownId by rememberKept("own-id", context.membershipId) { mutableStateOf<String?>(null) }
     return rememberFamilyData(
         api, clients, session, context, OWN_RECORD, language,
         loadAttendance = { _, from, to -> clients.attendance.getMyAttendance(from, to).also { ownId = it.student.id }.entries },
@@ -287,14 +290,14 @@ private fun rememberFamilyData(
     val zone = remember(context.settings.timezone) { runCatching { ZoneId.of(context.settings.timezone) }.getOrDefault(ZoneId.systemDefault()) }
     val today = remember(zone) { LocalDate.now(zone) }
     val week = remember(today, context.settings.weekendDays) { fullSchoolWeek(today, context.settings.weekendDays) }
-    var entries by remember(context.membershipId, studentId) { mutableStateOf<List<FamilyEntryDto>>(emptyList()) }
-    var sessions by remember(context.membershipId, studentId) { mutableStateOf<List<SessionView>?>(null) }
-    var notice by remember(context.membershipId, studentId) { mutableStateOf<FamilyNotice?>(null) }
-    var unavailable by remember(context.membershipId, studentId) { mutableStateOf(false) }
-    var attempt by remember(context.membershipId, studentId) { mutableStateOf(0) }
+    var entries by rememberKept("family-entries", context.membershipId, studentId) { mutableStateOf<List<FamilyEntryDto>>(emptyList()) }
+    var sessions by rememberKept("family-sessions", context.membershipId, studentId) { mutableStateOf<List<SessionView>?>(null) }
+    var notice by rememberKept("family-notice", context.membershipId, studentId) { mutableStateOf<FamilyNotice?>(null) }
+    var unavailable by rememberKept("family-unavailable", context.membershipId, studentId) { mutableStateOf(false) }
+    var attempt by rememberKept("family-attempt", context.membershipId, studentId) { mutableStateOf(0) }
 
-    LaunchedEffect(context.membershipId, studentId, attempt) {
-        val id = studentId ?: return@LaunchedEffect
+    LoadEffect("family-data", context.membershipId, studentId, attempt, failed = { unavailable }) {
+        val id = studentId ?: return@LoadEffect
         unavailable = false
         var failed = false
         // 004 windows are [from, to): the day after the last day closes the week.
@@ -418,7 +421,7 @@ fun FamilyHomeContent(
             }
         }
     }
-    LazyColumn(
+    MbNoStretch { LazyColumn(
         modifier = modifier.fillMaxSize().background(colors.bg),
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
@@ -561,7 +564,7 @@ fun FamilyHomeContent(
             }
         }
         item(key = "end") { Spacer(Modifier.height(space.s6)) }
-    }
+    } }
 }
 
 /**

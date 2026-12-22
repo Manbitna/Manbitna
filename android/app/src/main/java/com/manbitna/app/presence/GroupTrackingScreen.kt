@@ -1,5 +1,6 @@
 package com.manbitna.app.presence
 
+import com.manbitna.app.home.LoadEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -15,7 +16,7 @@ import com.manbitna.app.ui.components.MbSkeleton
  */
 @Composable
 fun GroupTrackingScreen(vm: GroupTrackingViewModel, onOpenRequest: (String) -> Unit, modifier: Modifier = Modifier) {
-    LaunchedEffect(vm.groupId) { vm.load() }
+    LoadEffect("presence-group", vm, vm.groupId) { if (!vm.load()) markFailed() }
     val group = vm.group
     if (group == null) {
         if (vm.problem != null) PresencePage(modifier) { PresenceProblem(vm.problem) } else MbSkeleton(modifier = modifier)

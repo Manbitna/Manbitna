@@ -36,8 +36,7 @@ struct GrantsView: View {
             }
             ForEach(model.grants) { grant in card(grant, holders: holders) }
         }
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .mbBottomSheet(isPresented: $creating, title: l10n.t("grant-add")) {
             CreateGrantSheet(model: model) { creating = false }
         }

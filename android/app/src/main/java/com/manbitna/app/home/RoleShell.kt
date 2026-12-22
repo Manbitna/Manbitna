@@ -88,16 +88,18 @@ internal fun RoleShell(
     val summary by rememberMessagesSummary(api, clients, mId, session, access, page)
     val openMessages: (String?) -> Unit = { open(SchoolRoute(SchoolPage.Inbox, it)) }
     val openAccount = { open(SchoolRoute(SchoolPage.Account)) }
-    var childResult by remember(mId, session) { mutableStateOf<Result<List<ChildSummary>>?>(null) }
+    var childResult by rememberKept("children", mId, session) { mutableStateOf<Result<List<ChildSummary>>?>(null) }
     if (context.role == "guardian" && page != SchoolPage.Inbox) {
-        LaunchedEffect(mId, session) {
-            childResult = try {
+        LoadEffect("children", mId, session, failed = { childResult?.isFailure == true }) {
+            val next = try {
                 Result.success(api.children(mId))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (err: Exception) {
                 Result.failure(err)
             }
+            // A reload that fails keeps the children already shown.
+            if (next.isSuccess || childResult?.isSuccess != true) childResult = next
         }
     }
     val children = childResult?.getOrNull().orEmpty()
@@ -118,8 +120,8 @@ internal fun RoleShell(
                 SchoolPage.Home -> when (context.role) {
                     "teacher" -> {
                         val registers = requireNotNull(registerVm)
-                        val scheduleVm = remember(clients) { ScheduleViewModel(clients.scheduling) }
-                        LaunchedEffect(registers, today) { registers.loadMine(today.toString(), today.plusDays(1).toString()) }
+                        val scheduleVm = rememberKept("teacher-home", clients) { ScheduleViewModel(clients.scheduling) }
+                        LoadEffect("registers-due", registers, today) { registers.loadMine(today.toString(), today.plusDays(1).toString()) }
                         TeacherHomeScreen(
                             vm = scheduleVm,
                             from = today.toString(),
@@ -218,13 +220,13 @@ internal fun RoleShell(
                         )
                         Box(Modifier.weight(1f)) {
                             if (page == SchoolPage.FamilyAttendance) {
-                                val vm = remember(clients) { ChildAttendanceViewModel(clients.attendance) }
+                                val vm = rememberKept("child-attendance", clients) { ChildAttendanceViewModel(clients.attendance) }
                                 val todayLoad = rememberFamilyToday(api, clients, session, context, routeChild?.studentId?.takeIf { isGuardian }, language)
                                 val header = @Composable { FamilyTodayCard(todayLoad.data.copy(childName = name), onOpenAttendance = null, Modifier.padding(horizontal = LocalMbSpacing.current.s4)) }
                                 if (isGuardian) ChildAttendanceScreen(vm = vm, studentId = requireNotNull(routeChild).studentId, monthNames = context.settings.monthNames, header = header)
                                 else MyAttendanceScreen(vm = vm, monthNames = context.settings.monthNames, header = header)
                             } else {
-                                val vm = remember(clients) { ScheduleViewModel(clients.scheduling) }
+                                val vm = rememberKept("family-week", clients) { ScheduleViewModel(clients.scheduling) }
                                 val weekDay = com.manbitna.app.home.family.nextSchoolDay(today, context.settings.weekendDays)
                                 val from = weekDay.toString()
                                 val to = weekDay.plusDays(7).toString()

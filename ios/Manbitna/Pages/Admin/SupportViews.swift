@@ -55,8 +55,7 @@ struct SupportView: View {
             }
             ForEach(model.grants) { grant in card(grant) }
         }
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .mbDialog(
             isPresented: $revoking, title: l10n.t("support-revoke"), message: revokeTarget?.operatorName ?? "",
             confirmLabel: l10n.t("action-confirm"), destructive: true, reasonRequired: true, reason: $reason

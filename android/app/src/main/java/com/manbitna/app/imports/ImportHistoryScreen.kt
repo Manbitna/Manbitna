@@ -1,5 +1,7 @@
 package com.manbitna.app.imports
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,12 +43,12 @@ fun ImportHistoryScreen(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    var batches by remember { mutableStateOf<List<ImportBatch>>(emptyList()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var batches by rememberKept("imports") { mutableStateOf<List<ImportBatch>>(emptyList()) }
+    var error by rememberKept("imports-error") { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    LoadEffect("imports", failed = { error != null }) {
         when (val r = studentRequest { api.listImports(membershipId) }) {
-            is ApiResult.Ok -> batches = r.value
+            is ApiResult.Ok -> { batches = r.value; error = null }
             is ApiResult.Err -> error = r.problem.title
         }
     }

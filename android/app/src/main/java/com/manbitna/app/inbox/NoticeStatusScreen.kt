@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.rememberKept
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -21,11 +22,11 @@ import com.manbitna.app.ui.components.MbListRow
 @Composable
 internal fun NoticeStatusScreen(membership: InboxApi.Membership, id: String, modifier: Modifier, back: () -> Unit) {
     val actions = rememberInboxActions()
-    var next by remember { mutableStateOf<String?>(null) }
-    var extra by remember { mutableStateOf<List<RecipientStatus>>(emptyList()) }
+    var next by rememberKept("status-next/$id") { mutableStateOf<String?>(null) }
+    var extra by rememberKept("status-extra/$id") { mutableStateOf<List<RecipientStatus>>(emptyList()) }
     var reminded by remember { mutableStateOf(false) }
     InboxPage(R.string.inbox_recipient_status, modifier, back) {
-        InboxLoad(actions, {
+        InboxLoad("status/$id", actions, {
             val notice = membership.notice(id)
             notice to membership.recipients(id).also { next = it.nextCursor }
         }) { (notice, page), _ ->

@@ -1,5 +1,7 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,21 +39,22 @@ fun HistoryTab(
 ) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var events by remember(studentId) { mutableStateOf<List<HistoryEvent>>(emptyList()) }
-    var nextCursor by remember(studentId) { mutableStateOf<String?>(null) }
-    var error by remember(studentId) { mutableStateOf<String?>(null) }
+    var events by rememberKept("history", studentId) { mutableStateOf<List<HistoryEvent>>(emptyList()) }
+    var nextCursor by rememberKept("history-next", studentId) { mutableStateOf<String?>(null) }
+    var error by rememberKept("history-error", studentId) { mutableStateOf<String?>(null) }
 
     suspend fun load(cursor: String? = null) {
         when (val r = studentRequest { api.getStudentHistory(membershipId, studentId, cursor = cursor, limit = 25) }) {
             is ApiResult.Ok -> {
                 events = if (cursor == null) r.value.items else events + r.value.items
                 nextCursor = r.value.nextCursor
+                error = null
             }
             is ApiResult.Err -> error = r.problem.title
         }
     }
 
-    LaunchedEffect(studentId) { load() }
+    LoadEffect("history", studentId, failed = { error != null }) { load() }
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (error != null) MbBanner(kind = MbBannerKind.Error, text = error!!, modifier = Modifier.padding(space.s4))

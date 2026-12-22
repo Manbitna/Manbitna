@@ -43,7 +43,8 @@ struct OfficeComposeView: View {
                 footer
             }
         }
-        .task { await model.loadRecipients() }
+        // A request being written: no pull (028 FR-037).
+        .mbLoad(owner: model, name: "recipients", refreshable: false) { await model.loadRecipients() }
         .onChange(of: model.sent?.id) { _, id in if let id { showRequest(id) } }
         .mbDialog(
             isPresented: $confirmingNobody, title: l10n.t("presence-app-send"), message: l10n.t("presence-app-no-reachable"),

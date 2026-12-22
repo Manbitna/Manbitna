@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.ContextWrapper
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -283,7 +286,7 @@ fun MbTaskScaffold(
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        MbNoStretch { LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
             item(key = "band") {
                 MbHeaderBand(bottomPadding = bandBottomPadding) {
                     Row(
@@ -301,7 +304,7 @@ fun MbTaskScaffold(
                 }
             }
             content()
-        }
+        } }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -314,6 +317,16 @@ fun MbTaskScaffold(
             content = actionBar,
         )
     }
+}
+
+/**
+ * A list that opens with a green band (028 FR-035): no stretch at its edges, so pulling or flinging past the top
+ * never scales the band's text. The pull indicator is the only feedback, drawn on the green.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun MbNoStretch(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalOverscrollConfiguration provides null, content = content)
 }
 
 /** Lets a card overlap the band above it by [overlap] (progress card, today card). */

@@ -44,7 +44,8 @@ struct SettingsView: View {
         }
         .background(theme.colors.bg)
         .scrollDismissesKeyboard(.interactively)
-        .task { await model.load() }
+        // A form: no pull, which would replace what is being typed (FR-037).
+        .mbLoad(owner: model, refreshable: false) { await model.load(); return model.failure == nil }
         .onChange(of: model.settings) { _, school in if let school { draft = SettingsDraft(school) } }
         .task(id: SettingsChoiceLists.Key(model.settings, language: l10n.language.rawValue, digits: digits)) {
             lists = SettingsChoiceLists(model.settings, language: l10n.language.rawValue, digits: digits)

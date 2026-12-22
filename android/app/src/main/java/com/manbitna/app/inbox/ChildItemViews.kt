@@ -1,5 +1,7 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -46,14 +48,15 @@ private val ChildItem.isOpen: Boolean get() = state == ChildItem.State.OPEN
 /** The guardian's open items, newest urgent first as the school sends them; a failed read is an absent card, like the notice card. */
 @Composable
 fun rememberOpenChildItems(membership: InboxApi.Membership, membershipId: String): List<ChildItem> {
-    var items by remember(membershipId) { mutableStateOf<List<ChildItem>>(emptyList()) }
-    LaunchedEffect(membershipId) {
-        items = try {
-            membership.childItems(state = "open")
+    var items by rememberKept("open-child-items", membershipId) { mutableStateOf<List<ChildItem>>(emptyList()) }
+    LoadEffect("open-child-items", membershipId) {
+        try {
+            items = membership.childItems(state = "open")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            emptyList()
+            // A failed read leaves the cards as they were (none at first).
+            markFailed()
         }
     }
     return items
@@ -88,14 +91,14 @@ fun ChildItemCard(item: ChildItem, childName: String?, onOpen: () -> Unit, modif
 /** The child's-page list (005 FR-033): open items first, then past ones; no section at all when there is none. */
 @Composable
 internal fun ChildItemsSection(source: ChildItemsSource, studentId: String, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
-    var items by remember(studentId) { mutableStateOf<List<ChildItem>>(emptyList()) }
-    LaunchedEffect(studentId) {
-        items = try {
-            source.load(studentId)
+    var items by rememberKept("child-items", studentId) { mutableStateOf<List<ChildItem>>(emptyList()) }
+    LoadEffect("child-items", studentId) {
+        try {
+            items = source.load(studentId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            emptyList()
+            markFailed()
         }
     }
     if (items.isEmpty()) return
@@ -158,9 +161,9 @@ internal fun ChildItemScreen(
     BackHandler(enabled = history) { history = false }
     // 040 behaviour notes: the `behaviour_note` renderer. The route carries only the notice id (Home card, child's
     // page, push), so the note's copy is asked for; any other item type answers 404 and keeps the generic notice.
-    var note by remember(id) { mutableStateOf<BehaviourFamilyCopy?>(null) }
-    var probed by remember(id) { mutableStateOf(behaviour == null) }
-    LaunchedEffect(id, behaviour) {
+    var note by rememberKept("family-note", id) { mutableStateOf<BehaviourFamilyCopy?>(null) }
+    var probed by rememberKept("family-note-probed", id) { mutableStateOf(behaviour == null) }
+    LoadEffect("family-note", id, behaviour) {
         if (behaviour != null) {
             note = loadFamilyNote(behaviour, id)
             probed = true

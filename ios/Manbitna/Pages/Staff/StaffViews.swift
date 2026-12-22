@@ -64,11 +64,12 @@ struct StaffDirectoryView: View {
                 .padding(.horizontal, Tokens.Space.s4)
                 if !showAdd { list(format) }
             }
-            .task(id: text) {
+            .mbLoad(id: text, owner: model, name: "directory") {
                 // Typing waits for a pause; the first load is at once.
                 if !text.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled else { return false }
                 await model.search(text)
+                return model.failure == nil
             }
             .directoryPrintNext(printing)
         }
@@ -220,7 +221,8 @@ private struct AddStaffForm: View {
                 }
             }
         }
-        .task(id: nameAr) {
+        // A form: its search follows the typing only (028 FR-036, FR-037).
+        .mbLoad(id: nameAr, refreshable: false) { () async -> Void in
             matches = []
             let query = nameAr.schedTrimmed
             guard personId == nil, query.count >= 2 else { return }
@@ -294,7 +296,7 @@ struct StaffDetailView: View {
                     MbSkeleton(rows: 4)
                 }
             }
-            .task { await load() }
+            .mbLoad(owner: model, name: "detail") { await load(); return model.failure == nil }
             .mbBottomSheet(isPresented: $endOpen, title: l10n.t("staff-end-title")) {
                 EndStaffSheet(model: model, format: format) { endOpen = false }
             }

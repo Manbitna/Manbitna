@@ -99,7 +99,8 @@ internal fun rememberMessagesSummary(
     access: SchoolAccess,
     page: SchoolPage,
 ): State<MessagesSummary> {
-    val state = remember(membershipId, session) { mutableStateOf(MessagesSummary()) }
+    // Kept so a page's badges do not blink to zero while the counts are asked again (on every page change).
+    val state = rememberKept("messages-summary", membershipId, session) { mutableStateOf(MessagesSummary()) }
     LaunchedEffect(membershipId, session, page) {
         val inbox = try {
             api.inbox.withSession(session).forMembership(membershipId).notices("received", null).unreadCount

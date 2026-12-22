@@ -266,6 +266,8 @@ extension APIError {
 struct InboxPage<Content: View>: View {
     var title: String?
     var onBack: (() -> Void)?
+    /// A pull runs the loads of the screen (028 FR-037); off for a form, whose typing a pull must not touch.
+    var pull = true
     @ViewBuilder let content: Content
 
     @Environment(\.mbTheme) private var theme
@@ -280,9 +282,18 @@ struct InboxPage<Content: View>: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .modifier(InboxPull(on: pull))
         .background(theme.colors.bg)
         .navigationTitle(title ?? "")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct InboxPull: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.mbRefreshScope() } else { content.environment(\.mbRefreshScope, nil) }
     }
 }
 
@@ -381,7 +392,7 @@ struct InboxLoad<Value: Sendable, Content: View>: View {
             InboxFeedback(actions: actions, fallback: value == nil ? { reload() } : nil)
             if let value { content(value, reload) }
         }
-        .task { await load() }
+        .mbLoad(owner: actions) { await load(); return actions.error == nil }
     }
 
     private func reload() { Task { await load() } }

@@ -1,5 +1,7 @@
 package com.manbitna.app.schedule
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import java.time.LocalDateTime
 import com.manbitna.app.home.MbNotice
 import com.manbitna.app.api.OfficeToday
@@ -114,13 +116,13 @@ fun TeacherHomeScreen(
             else -> emptyList()
         }
     }
-    var failure by remember(vm) { mutableStateOf<Throwable?>(null) }
-    var attempt by remember(vm) { mutableStateOf(0) }
+    var failure by rememberKept("teacher-schedule-failure", vm) { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("teacher-schedule-attempt", vm) { mutableStateOf(0) }
 
-    LaunchedEffect(vm, from, to, weekDays, attempt) {
+    LoadEffect("teacher-schedule", vm, from, to, weekDays, attempt, failed = { failure != null || vm.problem != null }) {
         failure = null
         try {
-            if (vm.teacherSessions.isEmpty() || attempt > 0) vm.loadTeacherSchedule(from, to, nowDate, nowTime)
+            vm.loadTeacherSchedule(from, to, nowDate, nowTime)
             if (weekendDays != null && weekDays.isNotEmpty()) {
                 vm.loadTeacherWeek(weekDays.first().toString(), weekDays.last().plusDays(1).toString())
             }
@@ -279,10 +281,10 @@ fun FamilyWeekScreen(
         }
         base.map { it.plusDays(7L * weekOffset) }
     }
-    var failure by remember(vm, studentId) { mutableStateOf<Throwable?>(null) }
-    var attempt by remember(vm, studentId) { mutableStateOf(0) }
+    var failure by rememberKept("child-week-failure", vm, studentId) { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("child-week-attempt", vm, studentId) { mutableStateOf(0) }
 
-    LaunchedEffect(vm, studentId, weekDays, attempt) {
+    LoadEffect("child-week", vm, studentId, weekDays, attempt, failed = { failure != null || vm.problem != null }) {
         failure = null
         val first = weekDays.firstOrNull()?.toString() ?: from
         val after = weekDays.lastOrNull()?.plusDays(1)?.toString() ?: to
@@ -361,11 +363,11 @@ internal fun OfficeTodayScreen(
     modifier: Modifier = Modifier,
     monthNames: String? = null,
 ) {
-    var failure by remember(vm) { mutableStateOf<Throwable?>(null) }
-    var attempt by remember(vm) { mutableStateOf(0) }
-    var outstanding by remember(vm, date) { mutableStateOf<List<OutstandingItemDto>?>(null) }
+    var failure by rememberKept("office-today-failure", vm) { mutableStateOf<Throwable?>(null) }
+    var attempt by rememberKept("office-today-attempt", vm) { mutableStateOf(0) }
+    var outstanding by rememberKept("office-today-outstanding", vm, date) { mutableStateOf<List<OutstandingItemDto>?>(null) }
 
-    LaunchedEffect(vm, date, attempt) {
+    LoadEffect("office-today", vm, date, attempt, failed = { failure != null || vm.problem != null }) {
         failure = null
         try {
             vm.loadOfficeToday(date)

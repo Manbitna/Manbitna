@@ -126,7 +126,7 @@ struct FamilyNoteView: View {
                 MbSkeleton(rows: 3)
             }
         }
-        .task { await load() }
+        .mbLoad { await load(); return failure == nil }
         .onAppear { appeared = true }
         .onDisappear { appeared = false }
         .task(id: showing) { await notice.setDisplayed(showing) }

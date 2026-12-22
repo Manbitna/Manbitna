@@ -169,6 +169,7 @@ class HttpSchedulingApi(
                         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                     }
                     val code = conn.responseCode
+                    com.manbitna.api.DataRevision.record(method, code)
                     val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                     val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                     if (code !in 200..299) {

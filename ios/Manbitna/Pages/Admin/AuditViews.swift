@@ -35,11 +35,12 @@ struct AuditView: View {
                 }
             }
         }
-        .task(id: [model.action, model.from?.absenceISO ?? "", model.to?.absenceISO ?? ""]) {
+        .mbLoad(id: [model.action, model.from?.absenceISO ?? "", model.to?.absenceISO ?? ""], owner: model) {
             if !model.action.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
-            if !Task.isCancelled && !model.periodIsBackwards { await model.load() }
+            guard !Task.isCancelled, !model.periodIsBackwards else { return false }
+            await model.load()
+            return model.failure == nil
         }
-        .refreshable { await model.load() }
     }
 
     private func filters(

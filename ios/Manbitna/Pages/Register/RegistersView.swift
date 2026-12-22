@@ -6,9 +6,11 @@ import SwiftUI
 struct RegistersPage: View {
     let context: PageContext
 
-    @State private var model: RegisterModel?
-    @State private var loaded: Bool?
-    @State private var attempt = 0
+    // Kept with the tab (028 FR-036).
+    @MbKept private var model: RegisterModel?
+    @MbKept("registers.loaded") private var loaded: Bool? = nil
+    @MbKept("registers.attempt") private var attempt = 0
+    @MbKept("registers.loads") private var loads = MbLoadAnchor()
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -16,7 +18,7 @@ struct RegistersPage: View {
 
     init(context: PageContext) {
         self.context = context
-        _model = State(initialValue: RegisterModel.make(app: context.app))
+        _model = MbKept(wrappedValue: RegisterModel.make(app: context.app), "registers.model")
     }
 
     private var offline: OfflineWork { context.app.offline }
@@ -43,10 +45,12 @@ struct RegistersPage: View {
             }
         }
         .background(theme.colors.bg)
-        .task(id: "\(attempt)-\(offline.contentRevision)") {
-            guard let model else { return }
+        .mbLoad(id: "\(attempt)-\(offline.contentRevision)", owner: loads) {
+            guard let model else { return true }
             let range = range
-            loaded = await model.loadMine(from: range.from, to: range.to)
+            let ok = await model.loadMine(from: range.from, to: range.to)
+            loaded = ok
+            return ok
         }
         .task(id: offline.stateRevision) { await refreshStates() }
     }

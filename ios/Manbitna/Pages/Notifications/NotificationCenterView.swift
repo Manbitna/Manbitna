@@ -81,7 +81,7 @@ private struct NotificationCenterView: View {
                 }
             }
         }
-        .task(id: filter) { await run { try await load() } }
+        .mbLoad(id: filter) { await run { try await load() }; return !failed }
     }
 
     private func load(cursor next: String? = nil) async throws {

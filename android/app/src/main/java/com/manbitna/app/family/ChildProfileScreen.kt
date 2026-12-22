@@ -1,5 +1,7 @@
 package com.manbitna.app.family
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,16 +64,16 @@ fun ChildProfileScreen(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    var profile by remember(membershipId, studentId) { mutableStateOf<ChildProfile?>(null) }
-    var error by remember(membershipId, studentId) { mutableStateOf<String?>(null) }
+    var profile by rememberKept("child-profile", membershipId, studentId) { mutableStateOf<ChildProfile?>(null) }
+    var error by rememberKept("child-profile-error", membershipId, studentId) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(membershipId, studentId) {
+    LoadEffect("child-profile", membershipId, studentId, failed = { error != null }) {
         val res = studentRequest {
             if (studentId != null) api.getChildProfile(membershipId, studentId)
             else api.getOwnStudentProfile(membershipId)
         }
         when (res) {
-            is ApiResult.Ok -> profile = res.value
+            is ApiResult.Ok -> { profile = res.value; error = null }
             is ApiResult.Err -> error = res.problem.title
         }
     }

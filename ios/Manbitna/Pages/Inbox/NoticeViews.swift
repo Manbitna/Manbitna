@@ -122,7 +122,7 @@ struct NoticeView: View {
                 }
             }
         }
-        .task { await model.reload() }
+        .mbLoad(owner: model) { await model.reload(); return model.load.error == nil }
         .onAppear { appeared = true }
         .onDisappear { appeared = false }
         .task(id: showing) { await model.setDisplayed(showing) }
@@ -218,7 +218,7 @@ struct NoticeStatusView: View {
                 }
             }
         }
-        .task { await load() }
+        .mbLoad(owner: pager) { await load(); return pager.actions.error == nil }
     }
 
     private func load() async {
@@ -312,7 +312,7 @@ private struct HistoryContent: View {
                 }
             }
         }
-        .task { await load() }
+        .mbLoad(owner: pager) { await load(); return pager.actions.error == nil }
     }
 
     private func load() async {

@@ -39,7 +39,7 @@ struct CampusesView: View {
         }
         .background(theme.colors.bg)
         .scrollDismissesKeyboard(.interactively)
-        .task { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .overlay {
             if let campus = archiving {
                 MbDialog(

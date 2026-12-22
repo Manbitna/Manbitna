@@ -61,7 +61,7 @@ struct PupilAttendancePage: View {
             }
         }
         .background(theme.colors.bg)
-        .task(id: studentId) { await model?.load(studentId) }
+        .mbLoad(id: studentId, owner: model) { await model?.load(studentId); return model?.problem == nil }
     }
 
     @ViewBuilder private var content: some View {

@@ -105,7 +105,7 @@ struct TuitionChargePage: Equatable, Sendable {
 }
 
 /// The follow-up list's filters (006 FR-014). The default is the overdue ones, as on the web.
-struct TuitionFilter: Equatable, Sendable {
+struct TuitionFilter: Hashable, Sendable {
     /// `due`, `overdue`, `paid`, `waived`; nil is every status.
     var status: String? = "overdue"
     var query = ""

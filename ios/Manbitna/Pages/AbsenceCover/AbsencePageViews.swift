@@ -71,8 +71,7 @@ struct AbsenceListView: View {
                 }
             }
         }
-        .onAppear { Task { await model.loadList(staffId: staffId) } }
-        .refreshable { await model.loadList(staffId: staffId) }
+        .mbLoad(id: staffId, owner: model) { await model.loadList(staffId: staffId); return model.problem == nil }
     }
 
     @ViewBuilder private var actions: some View {
@@ -133,8 +132,7 @@ struct AbsenceDetailView: View {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
         }
-        .onAppear { Task { await model.loadDetail(absenceId) } }
-        .refreshable { await model.loadDetail(absenceId) }
+        .mbLoad(id: absenceId, owner: model) { await model.loadDetail(absenceId); return model.problem == nil }
     }
 
     private func summary(_ absence: AbsenceRecord) -> some View {
@@ -246,9 +244,11 @@ struct PickAbsentTeacherView: View {
                 }
             }
         }
-        .task(id: query) {
+        .mbLoad(id: query, owner: model) {
             if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
-            if !Task.isCancelled { await model.search(query) }
+            guard !Task.isCancelled else { return false }
+            await model.search(query)
+            return model.problem == nil
         }
     }
 

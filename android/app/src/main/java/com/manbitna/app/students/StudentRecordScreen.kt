@@ -1,5 +1,7 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -80,8 +82,8 @@ fun StudentRecordScreen(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    var detail by remember(studentId) { mutableStateOf<StudentDetail?>(null) }
-    var error by remember(studentId) { mutableStateOf<String?>(null) }
+    var detail by rememberKept("student", studentId) { mutableStateOf<StudentDetail?>(null) }
+    var error by rememberKept("student-error", studentId) { mutableStateOf<String?>(null) }
     var selectedTab by rememberSaveable(studentId) { mutableStateOf("overview") }
     val scope = rememberCoroutineScope()
     var callTarget by remember { mutableStateOf<GuardianLinkView?>(null) }
@@ -92,9 +94,9 @@ fun StudentRecordScreen(
     val linkVm = remember(api, membershipId) { LinkSheetsViewModel(api, membershipId) }
     val statusVm = remember(api, membershipId) { StatusSheetViewModel(api, membershipId) }
 
-    LaunchedEffect(studentId) {
+    LoadEffect("student", studentId, failed = { error != null }) {
         when (val r = studentRequest { api.getStudent(membershipId, studentId) }) {
-            is ApiResult.Ok -> detail = r.value
+            is ApiResult.Ok -> { detail = r.value; error = null }
             is ApiResult.Err -> error = r.problem.title
         }
     }

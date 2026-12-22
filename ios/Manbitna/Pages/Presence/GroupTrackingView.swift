@@ -40,8 +40,7 @@ struct GroupTrackingView: View {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
         }
-        .refreshable { await model.load() }
-        .task { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .accessibilityIdentifier("presence.group")
     }
 }

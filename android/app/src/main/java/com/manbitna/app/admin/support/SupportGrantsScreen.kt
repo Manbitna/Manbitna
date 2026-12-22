@@ -1,5 +1,8 @@
 package com.manbitna.app.admin.support
 
+import com.manbitna.app.home.NoPull
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,16 +63,16 @@ fun SupportGrantsScreen(
         timeZone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
     }
     val zone = schoolZone.id
-    var grants by remember { mutableStateOf<List<SupportGrant>>(emptyList()) }
+    var grants by rememberKept("support-grants") { mutableStateOf<List<SupportGrant>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<Int?>(null) }
-    var failure by remember { mutableStateOf<Throwable?>(null) }
+    var failure by rememberKept("support-failure") { mutableStateOf<Throwable?>(null) }
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var createFailure by remember { mutableStateOf<Throwable?>(null) }
     var revokeTarget by remember { mutableStateOf<SupportGrant?>(null) }
 
-    fun load() {
+    fun load() =
         scope.launch {
             loading = true
             failure = null
@@ -78,9 +81,8 @@ fun SupportGrantsScreen(
                 .onFailure { err -> failure = err }
             loading = false
         }
-    }
 
-    LaunchedEffect(membershipId) { load() }
+    LoadEffect("support-grants", membershipId, failed = { failure != null }) { load().join() }
 
     // The form takes the page; Back (or Cancel) returns to the list.
     BackHandler(enabled = showCreate && !creating) {
@@ -88,6 +90,7 @@ fun SupportGrantsScreen(
         createFailure = null
     }
     if (showCreate) {
+        NoPull()
         CreateSupportGrantForm(
             zone = schoolZone,
             submitting = creating,

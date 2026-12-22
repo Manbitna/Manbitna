@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.NoPull
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -46,7 +47,8 @@ private const val DEFAULT_DUTY = "default"
 internal fun InboxSettingsScreen(membership: InboxApi.Membership, modifier: Modifier, back: () -> Unit) {
     val actions = rememberInboxActions()
     InboxPage(R.string.inbox_settings, modifier, back) {
-        InboxLoad(actions, { membership.settings() to officeStaff(membership) }) { (initial, staff), _ ->
+        InboxLoad("settings", actions, { membership.settings() to officeStaff(membership) }) { (initial, staff), _ ->
+            NoPull()
             InboxSettingsForm(membership, initial, staff, actions)
         }
     }

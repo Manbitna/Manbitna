@@ -71,12 +71,18 @@ struct MbHeaderBand<Content: View>: View {
     var bottomPadding: CGFloat = Tokens.Space.s5
     /// The inset rounded hero (028 M02) instead of the full-bleed band under the status bar.
     var card = false
+    /// The band opens a scroll view (028 FR-035): a pull past the top shows more green and lattice above it, never
+    /// a gap, and the refresh indicator is drawn in the band's text colour. The scroll view clips what is above.
+    var stretches = false
     @ViewBuilder var content: () -> Content
     @Environment(\.mbTheme) private var theme
 
+    /// Taller than any pull: the extension is drawn above the band and only shows while the page is pulled down.
+    private static var reach: CGFloat { 2000 }
+
     var body: some View {
         let alpha = theme.style.latticeAlpha(dark: theme.colors.isDark)
-        VStack(alignment: .leading, spacing: 0, content: content)
+        let band = VStack(alignment: .leading, spacing: 0, content: content)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Tokens.Space.s4)
             .padding(.top, Tokens.Space.s2)
@@ -88,8 +94,72 @@ struct MbHeaderBand<Content: View>: View {
                 }
                 .ignoresSafeArea(edges: card ? [] : .top)
             }
-            .clipShape(RoundedRectangle(cornerRadius: card ? theme.radius.panel : 0))
-            .mbLightStatusBar(!card)
+        if stretches && !card {
+            band
+                .background(alignment: .top) {
+                    // Rows end on the band's top edge, so the lattice runs on unbroken; nothing scales (reduced motion).
+                    ZStack {
+                        theme.colors.main
+                        if alpha > 0 { MbLattice(tint: theme.colors.second, alpha: alpha, fromBottom: true) }
+                    }
+                    .frame(height: Self.reach)
+                    .offset(y: -Self.reach)
+                    .accessibilityHidden(true)
+                }
+                .background(MbRefreshTint(color: UIColor(theme.colors.onMain)))
+                .mbLightStatusBar()
+        } else {
+            band
+                .clipShape(RoundedRectangle(cornerRadius: card ? theme.radius.panel : 0))
+                .mbLightStatusBar(!card)
+        }
+    }
+}
+
+/// Tints the pull-to-refresh indicator of the scroll view this view sits in; SwiftUI's `refreshable` offers no
+/// colour, and its grey disappears on the school colour.
+private struct MbRefreshTint: UIViewRepresentable {
+    let color: UIColor
+
+    func makeUIView(context: Context) -> Probe { Probe() }
+
+    func updateUIView(_ view: Probe, context: Context) {
+        view.color = color
+        view.apply()
+    }
+
+    final class Probe: UIView {
+        var color: UIColor = .white
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            isUserInteractionEnabled = false
+            apply()
+            // `refreshable` may attach its control after this view joins the window.
+            DispatchQueue.main.async { [weak self] in self?.apply() }
+        }
+
+        private var pulls: NSKeyValueObservation?
+
+        func apply() {
+            var view = superview
+            while let current = view, !(current is UIScrollView) { view = current.superview }
+            guard let scroll = view as? UIScrollView else { return }
+            style(scroll)
+            // The control can be attached after this view; a pull moves the offset, so style it then too.
+            if pulls == nil {
+                pulls = scroll.observe(\.contentOffset) { [weak self] scroll, _ in
+                    MainActor.assumeIsolated { self?.style(scroll) }
+                }
+            }
+        }
+
+        private func style(_ scroll: UIScrollView) {
+            guard let control = scroll.refreshControl else { return }
+            if control.tintColor != color { control.tintColor = color }
+            // Behind the content by default, where the stretched band would hide it.
+            if control.layer.zPosition != 1 { control.layer.zPosition = 1 }
+        }
     }
 }
 
@@ -240,7 +310,7 @@ struct MbTaskScaffold<BandExtras: View, Content: View, ActionBar: View>: View {
         VStack(spacing: 0) {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    MbHeaderBand(bottomPadding: bandBottomPadding) {
+                    MbHeaderBand(bottomPadding: bandBottomPadding, stretches: true) {
                         HStack(spacing: Tokens.Space.s3) {
                             if let onBack { MbBandButton(icon: "arrow-left", label: backLabel, action: onBack) }
                             VStack(alignment: .leading, spacing: 0) {

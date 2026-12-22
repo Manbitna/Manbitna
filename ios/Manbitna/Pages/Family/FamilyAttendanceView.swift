@@ -7,7 +7,7 @@ import SwiftUI
 struct FamilyAttendanceContent: View {
     let monthNames: String?
 
-    @State private var model: FamilyAttendanceModel
+    @MbKept private var model: FamilyAttendanceModel
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -15,10 +15,10 @@ struct FamilyAttendanceContent: View {
     init(subject: FamilySubject, context: PageContext) {
         let zone = context.app.context?.school.timezone
         monthNames = context.app.context?.school.monthNames
-        _model = State(initialValue: FamilyAttendanceModel(
+        _model = MbKept(wrappedValue: FamilyAttendanceModel(
             subject: subject, reader: context.familyReader, membershipId: context.familyMembershipId,
             today: FamilyClock.today(zone: zone), weekendDays: context.app.weekendDays, onFailure: context.familyFailure
-        ))
+        ), "family.attendance.\(subject.id)")
     }
 
     private var words: MbAttendanceWords {
@@ -47,8 +47,7 @@ struct FamilyAttendanceContent: View {
             }
             .padding(.vertical, Tokens.Space.s3)
         }
-        .refreshable { await model.load() }
-        .task { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
     }
 
     // MARK: Today and the week

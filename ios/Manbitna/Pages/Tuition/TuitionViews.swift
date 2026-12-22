@@ -53,11 +53,12 @@ struct TuitionFollowUpView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(theme.colors.bg)
-        .refreshable { await model.load() }
-        .task(id: model.filter) {
+        .mbLoad(id: model.filter, owner: model) {
             if !model.filter.query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
-            guard !Task.isCancelled else { return }
-            if model.loaded { await model.reload() } else { await model.load() }
+            guard !Task.isCancelled else { return false }
+            // The figures too: this also runs after a payment recorded elsewhere and on a pull.
+            await model.load()
+            return model.problem == nil
         }
     }
 
@@ -146,8 +147,7 @@ struct TuitionChargeView: View {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
         }
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.problem == nil }
     }
 }
 
@@ -290,8 +290,7 @@ struct TuitionAccountView: View {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
         }
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.problem == nil }
     }
 
     @ViewBuilder private func content(_ account: TuitionAccount) -> some View {
@@ -386,7 +385,8 @@ struct RecordPaymentView: View {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
         }
-        .task { await model.load() }
+        // A payment form: no pull (028 FR-037).
+        .mbLoad(owner: model, refreshable: false) { await model.load(); return model.problem == nil }
         .onChange(of: model.phase) { _, phase in
             if case .saved = phase { done(model.payerId) }
         }

@@ -107,6 +107,8 @@ private struct ShellContent: View {
     @AppStorage("push_onboarding_answered") private var pushOnboardingAnswered = false
     @State private var showPushOnboarding = false
     @State private var pushOnboardingUnavailable = false
+    /// The bottom bar's pages as they were left, so a tab or segment comes back without loading again (028 FR-036).
+    @State private var screens = MbScreenStore()
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -166,6 +168,7 @@ private struct ShellContent: View {
                     .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
                         destination(for: entry)
+                            .environment(\.mbKeptScreen, keptScreen(entry))
                             .navigationTitle(entry.route.page == .ConversationDetail ? "" : pageTitle(entry.route))
                             .navigationBarTitleDisplayMode(.inline)
                             .navigationBarBackButtonHidden(
@@ -409,6 +412,13 @@ private struct ShellContent: View {
     }
 
     // MARK: - Destinations
+
+    /// A page the bottom bar or a Messages segment opens, right above Home, keeps its state while the shell lives.
+    private func keptScreen(_ entry: SchoolEntry) -> MbKeptScreen? {
+        guard entry.key == navigation.path.first?.key,
+              shellPages.contains(entry.route.page) || Self.officeTabs.contains(entry.route.page) else { return nil }
+        return screens.screen(entry.route)
+    }
 
     /// Every page of the role. Later tasks replace the `PendingPageView` cases with their screens; none of
     /// them is reached for a page the role may not open.

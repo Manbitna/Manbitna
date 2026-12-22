@@ -1,5 +1,7 @@
 package com.manbitna.app.guardians
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,11 +52,11 @@ fun GuardianListScreen(
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
-    var items by remember { mutableStateOf<List<GuardianSummary>>(emptyList()) }
-    var nextCursor by remember { mutableStateOf<String?>(null) }
+    var query by rememberKept("guardians-query") { mutableStateOf("") }
+    var items by rememberKept("guardians") { mutableStateOf<List<GuardianSummary>>(emptyList()) }
+    var nextCursor by rememberKept("guardians-next") { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by rememberKept("guardians-error") { mutableStateOf<String?>(null) }
 
     suspend fun load(q: String = query, cursor: String? = null) {
         loading = true
@@ -74,7 +76,7 @@ fun GuardianListScreen(
         }
     }
 
-    LaunchedEffect(query) {
+    LoadEffect("guardians", query, failed = { error != null }) {
         if (query.isNotBlank()) kotlinx.coroutines.delay(300)
         load(query)
     }

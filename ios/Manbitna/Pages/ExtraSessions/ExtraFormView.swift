@@ -42,8 +42,9 @@ struct ExtraFormView: View {
                 }
             }
             .schedTitle(l10n.t(editing ? "extra-edit-title" : "extra-add-action"))
-            .task { await model.load() }
-            .task(id: model.checkKey) {
+            // A form: no pull (028 FR-037).
+            .mbLoad(owner: model, refreshable: false) { await model.load() }
+            .mbLoad(id: model.checkKey, owner: model, name: "check", refreshable: false) { () async -> Void in
                 guard !model.checkKey.isEmpty else { return await model.runCheck() }
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }

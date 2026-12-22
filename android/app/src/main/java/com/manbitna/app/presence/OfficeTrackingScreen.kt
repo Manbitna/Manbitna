@@ -1,5 +1,6 @@
 package com.manbitna.app.presence
 
+import com.manbitna.app.home.LoadEffect
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -51,7 +52,7 @@ fun OfficeTrackingScreen(
     onOpenGroup: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(vm.requestId) { vm.load() }
+    LoadEffect("presence-tracking", vm, vm.requestId) { if (!vm.load()) markFailed() }
     val detail = vm.detail
     if (detail == null) {
         if (vm.problem != null) PresencePage(modifier) { PresenceProblem(vm.problem) } else MbSkeleton(modifier = modifier)

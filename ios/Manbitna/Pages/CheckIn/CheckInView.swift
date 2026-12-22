@@ -53,7 +53,8 @@ struct CheckInView: View {
             }
         }
         .mbBottomSheet(isPresented: choosing, title: l10n.t("scan-result-choose")) { choiceSheet }
-        .task { await model.loadRecent() }
+        // The camera page: no pull (028 FR-037); the recent list is read once and again on return to the app.
+        .mbLoad(owner: model, refreshable: false) { await model.loadRecent(); return model.recent != nil }
         .task { debugScan() }
         .onChange(of: scenePhase) { _, phase in
             // A protected result never stays on a screen the person left; the list is read again on return.

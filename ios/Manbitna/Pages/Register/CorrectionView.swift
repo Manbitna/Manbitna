@@ -32,7 +32,8 @@ struct CorrectionPage: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(theme.colors.bg)
-        .task(id: context.app.offline.contentRevision) { await load() }
+        // A correction form: no pull (028 FR-037).
+        .mbLoad(id: context.app.offline.contentRevision, refreshable: false) { await load() }
     }
 
     private func load() async {

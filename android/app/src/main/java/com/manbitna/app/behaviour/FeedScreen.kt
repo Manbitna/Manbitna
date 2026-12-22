@@ -1,5 +1,7 @@
 package com.manbitna.app.behaviour
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -108,9 +110,9 @@ internal class NoteListState(private val load: suspend (String?) -> BehaviourNot
     var problem by mutableStateOf<ApiProblem?>(null)
     private var busy = false
 
+    /** Reads the first page again; what is on screen stays until it arrives (028 FR-036). */
     suspend fun first() {
         problem = null
-        loaded = false
         fetch(null, replace = true)
     }
 
@@ -141,9 +143,9 @@ internal class NoteListState(private val load: suspend (String?) -> BehaviourNot
 @Composable
 private fun FeedScreen(api: BehaviourNotesApi, timezone: String?, onOpenNote: (String) -> Unit, onBack: () -> Unit, modifier: Modifier) {
     var filter by rememberSaveable { mutableStateOf(FeedFilter.All) }
-    val list = remember(api, filter) { NoteListState { api.list(filter.filter(), it) } }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(list, attempt) { list.first() }
+    val list = rememberKept("feed", api, filter) { NoteListState { api.list(filter.filter(), it) } }
+    var attempt by rememberKept("feed-attempt") { mutableIntStateOf(0) }
+    LoadEffect("feed", list, attempt, failed = { list.problem != null }) { list.first() }
     var exporting by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
         MbTopBar(

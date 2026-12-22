@@ -30,8 +30,7 @@ struct GuardianRequestView: View {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
             }
         }
-        .refreshable { await model.load() }
-        .task { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .mbBottomSheet(isPresented: $someoneElse, title: model.detail?.labels?.someoneElse) {
             SomeoneElseSheet { input in
                 Task { if await model.answer(input) { someoneElse = false; changing = false } }

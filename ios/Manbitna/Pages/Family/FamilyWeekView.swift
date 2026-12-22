@@ -6,18 +6,18 @@ import SwiftUI
 struct FamilyWeekContent: View {
     let monthNames: String?
 
-    @State private var model: FamilyWeekModel
+    @MbKept private var model: FamilyWeekModel
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
     init(subject: FamilySubject, context: PageContext) {
         monthNames = context.app.context?.school.monthNames
-        _model = State(initialValue: FamilyWeekModel(
+        _model = MbKept(wrappedValue: FamilyWeekModel(
             subject: subject, reader: context.familyReader, membershipId: context.familyMembershipId,
             today: FamilyClock.today(zone: context.app.context?.school.timezone),
             weekendDays: context.app.weekendDays, onFailure: context.familyFailure
-        ))
+        ), "family.week.\(subject.id)")
     }
 
     var body: some View {
@@ -39,8 +39,7 @@ struct FamilyWeekContent: View {
             }
             .padding(Tokens.Space.s4)
         }
-        .refreshable { await model.load() }
-        .task(id: model.offset) { await model.load() }
+        .mbLoad(id: model.offset, owner: model) { await model.load(); return model.failure == nil }
     }
 
     @ViewBuilder private func table(days: [LocalDate]) -> some View {

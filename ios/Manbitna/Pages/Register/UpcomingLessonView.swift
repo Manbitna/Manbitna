@@ -50,8 +50,10 @@ struct UpcomingLessonView: View {
             }
             .padding(Tokens.Space.s4)
         }
+        // The extra-session panel inside loads too: one pull runs both (028 FR-037).
+        .mbRefreshScope()
         .background(theme.colors.bg)
-        .task { await load() }
+        .mbLoad { await load() }
     }
 
     private func header(_ lesson: DatedLesson) -> some View {

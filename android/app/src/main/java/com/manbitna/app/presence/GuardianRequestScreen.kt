@@ -1,5 +1,6 @@
 package com.manbitna.app.presence
 
+import com.manbitna.app.home.LoadEffect
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +49,7 @@ fun GuardianRequestScreen(
     modifier: Modifier = Modifier,
     onReplyPrivately: (() -> Unit)? = null,
 ) {
-    LaunchedEffect(vm.requestId) { if (vm.detail == null) vm.load() }
+    LoadEffect("presence-guardian", vm, vm.requestId) { if (!vm.load()) markFailed() }
     val detail = vm.detail
     if (detail == null) {
         if (vm.problem != null) MbEmptyState(text = stringResource(R.string.presence_app_unavailable), modifier = modifier)

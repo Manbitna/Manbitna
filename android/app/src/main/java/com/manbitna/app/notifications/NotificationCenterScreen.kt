@@ -1,5 +1,7 @@
 package com.manbitna.app.notifications
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,11 +65,13 @@ internal fun NotificationCenterScreen(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val digits = LocalMbDigits.current
-    var filter by remember(api) { mutableStateOf(Filter.All) }
-    var entries by remember(api) { mutableStateOf<List<Alert>>(emptyList()) }
-    var nextCursor by remember(api) { mutableStateOf<String?>(null) }
-    var failure by remember(api) { mutableStateOf(false) }
-    var busy by remember(api) { mutableStateOf(true) }
+    // Kept by page, not by [api]: the shell builds a new client object on each visit.
+    var filter by rememberKept("alerts-filter") { mutableStateOf(Filter.All) }
+    var entries by rememberKept("alerts") { mutableStateOf<List<Alert>>(emptyList()) }
+    var nextCursor by rememberKept("alerts-next") { mutableStateOf<String?>(null) }
+    var failure by rememberKept("alerts-failure") { mutableStateOf(false) }
+    // Ends in `finally`, so a load cut short by leaving the page never leaves it busy.
+    var busy by rememberKept("alerts-busy") { mutableStateOf(true) }
     var bulkKey by remember(api) { mutableStateOf<String?>(null) }
 
     suspend fun load(cursor: String? = null) {
@@ -90,7 +94,7 @@ internal fun NotificationCenterScreen(
         }
     }
 
-    LaunchedEffect(api, filter) { run { load() } }
+    LoadEffect("alerts", filter, failed = { failure }) { run { load() } }
     fun launch(operation: suspend () -> Unit) {
         if (!busy) scope.launch { run(operation) }
     }

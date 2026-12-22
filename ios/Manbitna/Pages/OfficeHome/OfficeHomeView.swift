@@ -66,7 +66,7 @@ struct OfficeHomeView: View {
 
     /// The app bar (028 M02, as the responsive web): full width from the top, the school row, then the greeting.
     private var hero: some View {
-        MbHeaderBand(bottomPadding: Tokens.Space.s5) {
+        MbHeaderBand(bottomPadding: Tokens.Space.s5, stretches: true) {
             VStack(alignment: .leading, spacing: Tokens.Space.s1) {
                 if let identity {
                     MbBandIdentity(

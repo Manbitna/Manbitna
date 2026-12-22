@@ -214,7 +214,11 @@ struct ManbitnaMiddleware: ClientMiddleware {
         let (response, responseBody) = try await next(request, body, baseURL)
         let requestId = response.headerFields[.requestID]
         TelemetryHub.current.api(operation: operationID, status: Int(response.status.code))
-        guard response.status.code >= 400 else { return (response, responseBody) }
+        guard response.status.code >= 400 else {
+            // 028 FR-036: a write the school accepted makes every kept screen load again when it reappears.
+            if Self.isWrite(request.method) { DataRevision.bump() }
+            return (response, responseBody)
+        }
         if response.status.code == 401 { await credentials.sessionRejected() }
         var data = Data()
         if let responseBody { data = try await Data(collecting: responseBody, upTo: 64 * 1024) }
@@ -226,6 +230,8 @@ struct ManbitnaMiddleware: ClientMiddleware {
         let empty = APIProblem(status: Int(response.status.code), code: "http_\(response.status.code)", title: "", errors: nil)
         throw Self.reported(empty, requestId: requestId, clientRequestId: clientRequestId)
     }
+
+    static func isWrite(_ method: HTTPRequest.Method) -> Bool { method != .get && method != .head }
 
     /// Carries both ids on the problem and reports server faults (5xx) as handled errors; a 4xx is the
     /// person's own refusal, not a defect.

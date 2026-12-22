@@ -195,8 +195,7 @@ struct FeedView: View {
         }
         .background(theme.colors.bg)
         .environment(\.behaviourSchool, context.behaviourSchool)
-        .task { await model.reload() }
-        .refreshable { await model.reload() }
+        .mbLoad(owner: model) { await model.reload(); return model.failure == nil }
         .toolbar {
             if !mine {
                 ToolbarItem(placement: .topBarTrailing) {

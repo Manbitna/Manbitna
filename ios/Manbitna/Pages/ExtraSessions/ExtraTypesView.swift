@@ -99,7 +99,7 @@ struct ExtraTypesView: View {
                 MbSkeleton(rows: 5)
             }
         }
-        .task { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .mbBottomSheet(isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), title: l10n.t("extra-types-rename")) {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 MbTextField(

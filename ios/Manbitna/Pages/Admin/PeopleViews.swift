@@ -40,12 +40,13 @@ struct PeopleAdminView: View {
             }
             ForEach(model.people) { person in card(person) }
         }
-        .task(id: query) {
+        // Back from a person's page reloads only after a change the app sent (028 FR-036).
+        .mbLoad(id: query, owner: model) {
             if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
-            if !Task.isCancelled { await model.load(query) }
+            guard !Task.isCancelled else { return false }
+            await model.load(query)
+            return model.failure == nil
         }
-        .onAppear { if model.answered { Task { await model.load() } } }
-        .refreshable { await model.load() }
         .mbBottomSheet(isPresented: $creating, title: l10n.t("person-form-title")) {
             CreatePersonSheet(model: model) { creating = false }
         }

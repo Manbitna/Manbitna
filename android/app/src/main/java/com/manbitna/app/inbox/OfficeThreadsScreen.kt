@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.rememberKept
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -71,9 +72,9 @@ private fun ThreadList(
     open: (String, Boolean, Boolean) -> Unit,
 ) {
     val actions = rememberInboxActions()
-    var next by remember { mutableStateOf<String?>(null) }
-    var extra by remember { mutableStateOf<List<ThreadSummary>>(emptyList()) }
-    InboxLoad(actions, { membership.threads(view.query).also { next = it.nextCursor } }) { first, _ ->
+    var next by rememberKept("threads-next/${view.query}") { mutableStateOf<String?>(null) }
+    var extra by rememberKept("threads-extra/${view.query}") { mutableStateOf<List<ThreadSummary>>(emptyList()) }
+    InboxLoad("threads/${view.query}", actions, { membership.threads(view.query).also { next = it.nextCursor } }) { first, _ ->
         val threads = (first.items + extra).distinctBy { it.id }
         if (threads.isEmpty()) InboxText(stringResource(R.string.inbox_no_threads))
         threads.forEach { thread ->

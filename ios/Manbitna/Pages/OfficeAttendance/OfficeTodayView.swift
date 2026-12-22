@@ -42,8 +42,7 @@ struct OfficeTodayView: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
-        .task { await load() }
-        .refreshable { await load() }
+        .mbLoad(owner: model) { await load(); return model.problem == nil }
     }
 
     private func load() async {

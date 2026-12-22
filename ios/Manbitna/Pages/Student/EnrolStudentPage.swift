@@ -252,12 +252,13 @@ struct EnrolStudentPage: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
-        .task(id: model.searchQuery) {
+        // A form: its searches follow the typing, never a reappearance or a pull (028 FR-036, FR-037).
+        .mbLoad(id: model.searchQuery, name: "search", refreshable: false) { () async -> Void in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             await model.updateSearch()
         }
-        .task(id: model.nameAr) {
+        .mbLoad(id: model.nameAr, name: "name", refreshable: false) { () async -> Void in
             let query = model.nameAr
             model.nameMatches = []
             try? await Task.sleep(for: .milliseconds(300))

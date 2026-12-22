@@ -95,7 +95,8 @@ final class InventoryListModel {
     let service: any InventoryService
     init(service: any InventoryService) { self.service = service }
 
-    func reload() async { items = []; next = nil; await fetch(cursor: nil) }
+    /// The first page replaces the list when it arrives, so a reload keeps the old rows on screen (028 FR-036).
+    func reload() async { await fetch(cursor: nil) }
     func more() async { if let next { await fetch(cursor: next) } }
 
     private func fetch(cursor: String?) async {

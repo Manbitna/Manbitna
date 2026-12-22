@@ -47,7 +47,7 @@ struct CalendarView: View {
                     }
                 }
             }
-            .task { await model.loadAll() }
+            .mbLoad(owner: model) { await model.loadAll(); return model.failure == nil }
         }
     }
 

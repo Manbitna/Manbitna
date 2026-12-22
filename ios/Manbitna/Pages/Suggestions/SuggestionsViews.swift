@@ -3,8 +3,15 @@ import SwiftUI
 /// The box (030 FR-002 to FR-005): the sender's form and entries, or the director's queue and switches.
 struct SuggestionsView: View {
     let app: AppModel
-    @State var model: SuggestionsListModel
+    /// Kept with the Messages segment (028 FR-036).
+    @MbKept private var model: SuggestionsListModel
     let open: (SchoolRoute) -> Void
+
+    init(app: AppModel, model: SuggestionsListModel, open: @escaping (SchoolRoute) -> Void) {
+        self.app = app
+        _model = MbKept(wrappedValue: model, "suggestions")
+        self.open = open
+    }
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -72,10 +79,10 @@ struct SuggestionsView: View {
             }
         }
         .background(theme.colors.bg)
-        .refreshable { await model.reload() }
-        .task {
+        .mbLoad(owner: model) {
             model.draft.keepsContext()
             await model.reload()
+            return model.failure == nil
         }
         .onChange(of: app.navigationScopeID) { model.draft.keepsContext() }
     }
@@ -193,7 +200,7 @@ struct SuggestionDetailView: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
-        .task { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .onChange(of: model.saved) { _, saved in if saved { deciding = false } }
         .mbBottomSheet(isPresented: $deciding, title: l10n.t(sheetTitle), detents: [.fraction(0.9)]) {
             decisionForm

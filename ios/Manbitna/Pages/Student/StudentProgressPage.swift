@@ -46,14 +46,14 @@ struct StudentProgressPage: View {
                     .padding(.horizontal, Tokens.Space.s4)
                     .padding(.vertical, Tokens.Space.s4)
                 }
-                .refreshable { await model.load() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.bg)
-        .task(id: studentId) {
+        .mbLoad(id: studentId, owner: model) {
             art.prewarm()
             await model.load()
+            return model.failure == nil
         }
     }
 

@@ -67,7 +67,7 @@ struct TimetablesView: View {
                     }
                 }
             }
-            .task { await model.loadVersions() }
+            .mbLoad(owner: model, name: "versions") { await model.loadVersions(); return model.failure == nil }
         }
     }
 }
@@ -156,7 +156,7 @@ struct TimetableEditorView: View {
                     MbSkeleton(rows: 4)
                 }
             }
-            .task(id: timetableId) { await reload() }
+            .mbLoad(id: timetableId, owner: model, name: "timetable") { await reload(); return model.failure == nil }
             .task(id: model.publication?.id) { await model.watchPublication() }
             .mbBottomSheet(
                 isPresented: Binding(get: { model.slotSheetOpen }, set: { if !$0 { model.closeSlotSheet() } }),

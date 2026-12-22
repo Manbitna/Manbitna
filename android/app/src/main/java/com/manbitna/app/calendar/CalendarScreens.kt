@@ -1,5 +1,6 @@
 package com.manbitna.app.calendar
 
+import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbBottomSheet
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,7 +58,7 @@ fun CalendarScreen(
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf("years") }
 
-    LaunchedEffect(vm) { vm.loadAll() }
+    LoadEffect("calendar", vm) { if (!vm.loadAll()) markFailed() }
 
     val tabs = listOf(
         MbTabItem("years", stringResource(R.string.calendar_tab_years)),

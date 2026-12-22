@@ -9,6 +9,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,6 +25,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -99,7 +106,13 @@ import com.manbitna.app.home.staffAlertRoute
 import com.manbitna.app.home.LayoutKind
 import com.manbitna.app.home.layoutKind
 import com.manbitna.app.home.AttendanceWorkDestination
+import com.manbitna.app.home.KeptOwner
+import com.manbitna.app.home.KeptScreens
+import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.LoadForRoute
+import com.manbitna.app.home.LocalKept
+import com.manbitna.app.home.pullable
+import com.manbitna.app.home.rememberKept
 import com.manbitna.app.home.LocalScreenDraft
 import com.manbitna.app.home.OfficeWorkShortcuts
 import com.manbitna.app.home.RoleShell
@@ -635,6 +648,8 @@ private fun SignedInSchool(
     val replace = navigator.replace
 
     var tuitionVersion by remember(stateKey) { mutableIntStateOf(0) }
+    // What each page loaded, kept while this school shell lives (028 FR-036).
+    val kept = remember(stateKey) { KeptScreens() }
     val identity = "${context.school.nameAr} · ${roleLabel(context.role, context.person?.formOfAddress)}"
     val hasDrawer = context.role in DRAWER_ROLES
     // Tablets, unfolded foldables and landscape tablets: the drawer stays open beside the page (022 FR-014).
@@ -692,6 +707,7 @@ private fun SignedInSchool(
         provideState(if (masterDetail) -1 - masterOf(route.page)!!.ordinal else current.key) {
             CompositionLocalProvider(
                 LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
+                LocalKept provides KeptOwner(kept, route),
                 com.manbitna.app.home.LocalPrintFilters provides printFilters,
                 LocalMbShell provides shell.copy(onPrint = printAction, printLabel = printLabel),
                 com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
@@ -731,6 +747,7 @@ private fun SignedInSchool(
                                 // The list keeps its filters while rows open beside it: its drafts are the list's, not the row's.
                                 CompositionLocalProvider(
                                     LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, -1 - listPage.ordinal),
+                                    LocalKept provides KeptOwner(kept, master),
                                 ) { pageFor(master, Modifier) }
                             }
                             Box(Modifier.width(1.dp).fillMaxHeight().background(LocalMbColors.current.line))
@@ -916,8 +933,9 @@ private fun SignedInSchool(
                                         signOutAllUnconfirmed = state.signOutAllUnconfirmed,
                                     )
                                     else -> {
-                                        val sessionCount by produceState<Int?>(null, api) {
-                                            value = runCatching { api.listMySessions().size }.getOrNull()
+                                        var sessionCount by rememberKept("session-count", api) { mutableStateOf<Int?>(null) }
+                                        LoadEffect("session-count", api) {
+                                            runCatching { api.listMySessions().size }.getOrNull()?.let { sessionCount = it }
                                         }
                                         AccountScreen(it, { page -> open(SchoolRoute(SchoolPage.Account, page)) }, { onSignOut(false) }, modifier, sessionCount)
                                     }
@@ -928,7 +946,7 @@ private fun SignedInSchool(
                                 context.settings.timezone, context.settings.monthNames, modifier,
                             )
                             SchoolPage.PeopleAdmin -> {
-                                val vm = remember(api, membership) { PeopleViewModel(api, membership, scope) }
+                                val vm = rememberKept("people", api, membership) { PeopleViewModel(api, membership, scope) }
                                 PeopleAdminScreen(
                                     vm, { person, target -> open(SchoolRoute(SchoolPage.MembershipManage, person.personId, target.membershipId)) },
                                     modifier,
@@ -954,11 +972,11 @@ private fun SignedInSchool(
                                 )
                             }
                             SchoolPage.Settings -> {
-                                val vm = remember(api, membership) { SettingsViewModel(api, membership, scope, onBrandingChanged = refreshContext) }
+                                val vm = rememberKept("settings", api, membership) { SettingsViewModel(api, membership, scope, onBrandingChanged = refreshContext) }
                                 SchoolSettingsScreen(vm, modifier)
                             }
                             SchoolPage.Campuses -> {
-                                val vm = remember(api, membership) { SettingsViewModel(api, membership, scope) }
+                                val vm = rememberKept("campuses", api, membership) { SettingsViewModel(api, membership, scope) }
                                 CampusesScreen(vm, modifier)
                             }
                             SchoolPage.Grants -> GrantsScreen(api, membership, modifier)
@@ -1017,7 +1035,7 @@ private fun SignedInSchool(
                     scaleY = 1f - 0.06f * p
                     translationX = 24.dp.toPx() * p
                 },
-            ) { screen() }
+            ) { ShellPull(kept, pullable(route)) { screen() } }
         }
     }
     if (twoPane) {
@@ -1072,6 +1090,35 @@ private const val TWO_PANE_DP = 840
 
 /** Widest a page reads: beyond this a tablet shows margins instead of stretched rows. */
 private val READING_WIDTH = 640.dp
+
+/**
+ * Pull to refresh for every page (028 FR-037): a pull reruns the loads on screen and the indicator stays until they
+ * end. The catch-all scroller lets a page that does not scroll (an empty or failed state) take the pull too; a list
+ * that scrolls takes the drag first. Off on forms, the scanner and the chats, which pull on their own.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ShellPull(kept: KeptScreens, enabled: Boolean, content: @Composable () -> Unit) {
+    val state = rememberPullToRefreshState()
+    val colors = LocalMbColors.current
+    LaunchedEffect(kept.epoch) { kept.settle() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pullToRefresh(kept.refreshing, state, enabled && kept.pullBlocks == 0, onRefresh = kept::pull)
+            .scrollable(rememberScrollableState { 0f }, Orientation.Vertical, enabled = enabled && kept.pullBlocks == 0),
+    ) {
+        content()
+        PullToRefreshDefaults.Indicator(
+            state = state,
+            isRefreshing = kept.refreshing,
+            // Below the status bar where a green band draws under it, so the clock stays readable.
+            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars),
+            containerColor = colors.raised,
+            color = colors.main,
+        )
+    }
+}
 
 /** The one frame of every page the shell titles itself: the header (022 FR-001), then the page. */
 @Composable

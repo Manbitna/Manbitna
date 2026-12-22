@@ -55,15 +55,11 @@ struct FamilyProfilePage: View {
                 }
                 .padding(.vertical, Tokens.Space.s3)
             }
-            .refreshable {
-                await model.load()
-                await loadChildItems()
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.bg)
-        .task { await model.load() }
-        .task { await loadChildItems() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
+        .mbLoad(owner: childItems) { await loadChildItems() }
     }
 
     private func loadChildItems() async {
@@ -184,8 +180,7 @@ struct FamilyProfilesPage: View {
             }
         }
         .background(colors.bg)
-        .refreshable { await model.load() }
-        .task { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.failure == nil }
     }
 
     private func row(_ child: FamilyChild) -> some View {

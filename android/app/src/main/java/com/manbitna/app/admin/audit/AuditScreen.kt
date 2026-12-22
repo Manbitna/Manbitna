@@ -1,5 +1,7 @@
 package com.manbitna.app.admin.audit
 
+import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,10 +64,10 @@ fun AuditTrailScreen(
     // The period is chosen on a calendar in the school's language and digits; none means no limit.
     var fromFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var toFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    var items by remember { mutableStateOf<List<AuditEvent>>(emptyList()) }
-    var nextCursor by remember { mutableStateOf<String?>(null) }
+    var items by rememberKept("audit-items") { mutableStateOf<List<AuditEvent>>(emptyList()) }
+    var nextCursor by rememberKept("audit-next") { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<Throwable?>(null) }
+    var failure by rememberKept("audit-failure") { mutableStateOf<Throwable?>(null) }
     var searchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val from = fromFilter?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val to = toFilter?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -101,9 +103,12 @@ fun AuditTrailScreen(
         }
     }
 
-    LaunchedEffect(membershipId, actionFilter, fromFilter, toFilter) {
+    LoadEffect("audit", membershipId, actionFilter, fromFilter, toFilter, failed = { failure != null }) {
         if (actionFilter.isNotEmpty()) kotlinx.coroutines.delay(300)
-        if (from == null || to == null || !to.isBefore(from)) load()
+        if (from == null || to == null || !to.isBefore(from)) {
+            load()
+            searchJob?.join()
+        }
     }
 
     LazyColumn(

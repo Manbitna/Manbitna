@@ -1,5 +1,6 @@
 package com.manbitna.app.timetable
 
+import com.manbitna.app.home.LoadEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -71,7 +72,7 @@ fun TimetableVersionsScreen(
     var effectiveTo by rememberSaveable { mutableStateOf("") }
     var cloneFromId by rememberSaveable { mutableStateOf("") }
 
-    LaunchedEffect(vm) { vm.loadVersions() }
+    LoadEffect("timetables", vm) { if (!vm.loadVersions()) markFailed() }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
@@ -207,10 +208,8 @@ fun TimetableEditorScreen(
     var editorRevision by rememberSaveable(timetableId) { mutableStateOf<Int?>(null) }
     var staleSlot by remember(timetableId) { mutableStateOf(false) }
 
-    LaunchedEffect(vm, timetableId) {
-        if (vm.detail?.summary?.id != timetableId) {
-            vm.openVersion(timetableId)
-        }
+    LoadEffect("timetable", vm, timetableId) {
+        if (!vm.openVersion(timetableId)) markFailed()
         selectedDay?.takeIf { it in vm.weekOrder }?.let(vm::selectWeekday)
         val target = editorTarget
         if (target != null && vm.detail?.summary?.status == "draft") {

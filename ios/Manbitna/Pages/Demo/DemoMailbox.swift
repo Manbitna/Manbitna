@@ -116,8 +116,7 @@ struct DemoMailboxView: View {
             list
         }
         .background(colors.bg)
-        .task { await model.load() }
-        .refreshable { await model.load() }
+        .mbLoad(owner: model) { await model.load(); return model.notice == nil }
         .mbBottomSheet(
             isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } }),
             title: selected?.subject
