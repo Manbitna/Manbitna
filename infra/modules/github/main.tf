@@ -11,7 +11,7 @@ resource "github_repository" "this" {
   has_projects = false
   has_wiki     = false
 
-  # The project pushes to main and uses no pull requests for now (AGENTS.md); no branch protection here.
+  # Changes reach main through pull requests (AGENTS.md); the required check is the ruleset below.
   allow_merge_commit     = true
   allow_squash_merge     = true
   allow_rebase_merge     = true
@@ -19,6 +19,40 @@ resource "github_repository" "this" {
 
   lifecycle {
     prevent_destroy = true
+  }
+}
+
+# 042 FR-001: a pull request merges only when `ci-ok` of ci.yml passed. It adds to the hand-made
+# "Main" ruleset (pull requests, linear history) and does not replace it.
+resource "github_repository_ruleset" "required_checks" {
+  count = var.manage_repository ? 1 : 0
+
+  name        = "Required checks"
+  repository  = github_repository.this[0].name
+  target      = "branch"
+  enforcement = "active"
+
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
+    }
+  }
+
+  # For emergencies only, and only through a pull request.
+  bypass_actors {
+    actor_id    = 1
+    actor_type  = "OrganizationAdmin"
+    bypass_mode = "pull_request"
+  }
+
+  rules {
+    required_status_checks {
+      required_check {
+        context        = "ci-ok"
+        integration_id = 15368 # GitHub Actions
+      }
+    }
   }
 }
 

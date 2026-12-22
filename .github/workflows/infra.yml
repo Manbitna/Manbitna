@@ -1,13 +1,14 @@
 name: infra
 
-# Plans every push to main; applies staging and demo automatically; applies production only
+# Plans every push to main that passed ci; applies staging and demo automatically; applies production only
 # from a manual run (workflow_dispatch) after the plan has been read. Research R15, constitution v1.5.0.
 #
 # fmt and validate need no secret. plan and apply do (README: infra/README.md, "Bootstrap secrets").
 
 on:
-  push:
-    branches: [main]
+  # Pushes to main come through ci.yml, so nothing is applied or deployed before ci passes (042 FR-002).
+  # Called this way, github.event_name is still "push".
+  workflow_call:
   workflow_dispatch:
     inputs:
       environment:

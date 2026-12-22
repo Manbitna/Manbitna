@@ -694,3 +694,25 @@ jobs:
             echo "::error::the iPhone app download is ${kb} KB, over the 15 MB limit"
             exit 1
           fi
+
+  # The one check `main` requires (042 FR-001). A job skipped by path selection passes; a failed or
+  # cancelled one does not. A new job must be added to `needs`.
+  ci-ok:
+    name: ci-ok
+    needs: [ios-changes, rust-unit, rust-wasm, rust-access, demo-wasm, demo-app, demo-access, demo-compose, stylelint, build-devserver, build-devserver-demo, playwright, playwright-demo, paparazzi, ios-unit, ios-contract, ios-demo-build, ios-size]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac
+
+  # Plan, apply and deploy only what passed (042 FR-002).
+  infra:
+    needs: ci-ok
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/infra.yml
+    secrets: inherit

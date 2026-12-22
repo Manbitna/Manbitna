@@ -46,7 +46,7 @@ Related files outside `infra/`: `tools/deploy/render-wrangler.sh`, `.github/work
 
 ## How a change flows
 
-1. Every push to `main`, including code-only changes: `fmt -check` and `validate` (no secrets), then `plan` for all
+1. Every push to `main` whose `ci` run passed (`ci.yml` calls `infra.yml`), including code-only changes: `fmt -check` and `validate` (no secrets), then `plan` for all
    environments (`staging`, `demo`, `production`), then `apply` and deploy for **staging** and **demo**.
    No manual trigger is needed once `INFRA_READY=true`; production is only planned, not released.
 2. Production: Actions, "infra", "Run workflow", environment `production`, `apply` off. Read the plan in
