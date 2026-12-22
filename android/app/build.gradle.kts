@@ -53,7 +53,7 @@ if (gradle.startParameter.taskNames.any { it.contains("Release") }) {
 
 android {
     namespace = "com.manbitna.app"
-    compileSdk = 35
+    compileSdk = 36
 
     signingConfigs {
         if (uploadSigned) {
@@ -69,7 +69,7 @@ android {
     defaultConfig {
         applicationId = "com.manbitna.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = releaseVersionCode
         versionName = releaseVersionName
 
@@ -149,6 +149,23 @@ android {
                 it.inputs.dir(rootProject.file("../brand/export/play")).withPropertyName("playArtwork")
             }
         }
+    }
+}
+
+// shortcut: Paparazzi 1.3.5 crashes on the API 36 android.jar, so unit tests run against API 35 (platform 35 must be
+// installed); drop this block when Paparazzi 2 is stable. The app itself is compiled and shipped on API 36.
+val unitTestAndroidJar: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    attributes {
+        attribute(Attribute.of("artifactType", String::class.java), "android-mockable-jar")
+        attribute(Attribute.of("returnDefaultValues", Boolean::class.javaObjectType), true)
+    }
+}
+dependencies { unitTestAndroidJar(files(android.sdkDirectory.resolve("platforms/android-35/android.jar"))) }
+afterEvaluate {
+    tasks.withType<app.cash.paparazzi.gradle.PrepareResourcesTask>().configureEach { targetSdkVersion.set("35") }
+    tasks.withType<Test>().configureEach {
+        classpath = classpath.filter { it.name != "android.jar" } + unitTestAndroidJar
     }
 }
 

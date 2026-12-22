@@ -152,7 +152,7 @@ val generateOpenApi041 by tasks.registering(GenerateTask::class) {
 
 android {
     namespace = "com.manbitna.api"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 26

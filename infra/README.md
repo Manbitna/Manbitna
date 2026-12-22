@@ -424,7 +424,7 @@ default language). To regenerate the screenshots after a screen changes:
 limits.
 
 **Before production.** Check Google Play's target API level rule (raise `targetSdk` in its own change if it
-has moved past 35). Still outside 034: a public privacy policy page, a way to delete an account (in the app
+has moved past 36). Still outside 034: a public privacy policy page, a way to delete an account (in the app
 and on the web), and the App content forms (data safety, content rating, target audience, app access with a
 fictional reviewer account: see "Store reviewer access" below).
 

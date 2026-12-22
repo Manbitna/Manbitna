@@ -129,3 +129,9 @@
 - **Decision**: not changed here. The runbook tells the founder to check Google Play's target API
   rule before the first upload and, if needed, raise `targetSdk` in a separate change with its own
   test pass (spec Assumptions).
+- **Update, 2026-12-22**: Google Play refused build 1004 because it targeted API 35 and the rule now
+  asks for 36. `compileSdk` and `targetSdk` are 36, which needs Android Gradle plugin 8.9.1 or later.
+  CameraX moved from 1.3.4 to 1.4.2 in the same change: the 64-bit builds of its
+  `libimage_processing_util_jni.so` were aligned to 4 KB, and Google Play asks for 16 KB.
+  Unit and screenshot tests still run on the API 35 framework, because Paparazzi 1.3.5 crashes on the
+  API 36 one and Paparazzi 2 is still in alpha. Android SDK Platform 35 must stay installed for them.

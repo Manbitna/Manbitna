@@ -53,6 +53,7 @@
 - [x] T020 Add "Google Play release (feature 034)" to `infra/README.md` section 5: create the upload key with `keytool` (founder runs it), keep it outside the repository, set `~/.gradle/gradle.properties`, set the four GitHub `production` secrets with `gh secret set` (recorded exception, plan Complexity Tracking), enrol in Play App Signing, start the job, upload to internal testing, record the Play signing SHA-256 in `ANDROID_APP_CERT_SHA256`, check the target API rule, and list the prerequisites (privacy policy, account deletion, App content forms) (FR-020)
 - [x] T021 Update `specs/README.md` row 034 status and `specs/034-play-store-release/checklists/requirements.md` notes
 - [x] T022 (store tests, `verifyStoreListing`, unsigned and throwaway-signed `bundleRelease` and `i18n-export` green; the full `verifyPaparazziDebug` has 11 failures that predate 034: goldens of 2026-12-18 against Navigation, OfficeHome, FamilyHomeScreens and ComposeNoticeScreen edits of 2026-12-19, left for their owner) Run `./gradlew :app:testDebugUnitTest :app:verifyPaparazziDebug :app:bundleRelease` and `cargo test -p i18n-export`; scan the diff for secrets (SC-003)
+- [x] T023 Raise `compileSdk` and `targetSdk` to 36 and update CameraX so its native libraries support 16 KB pages, after Google Play refused build 1004 (spec Assumptions, SC-002, research R12)
 
 ## Dependencies
 
