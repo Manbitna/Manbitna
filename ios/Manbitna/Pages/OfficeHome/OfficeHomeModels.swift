@@ -217,7 +217,7 @@ final class OfficeHomeModel {
     /// How long the last load stays current, or nil when the next load is due now.
     func freshFor(now: ContinuousClock.Instant = .now, revision: Int = DataRevision.current) -> Duration? {
         guard let fresh, failure == nil, fresh.revision == revision else { return nil }
-        let left = Duration.seconds(refreshSeconds) - (now - fresh.at)
+        let left = Duration.seconds(refreshSeconds) - fresh.at.duration(to: now)
         return left > .zero ? left : nil
     }
 }
