@@ -331,14 +331,14 @@ mod tests {
             vec![Director, Administrator, Teacher]
         );
         assert!(!Category::ExtraSessions.reaches(Guardian));
-        // No producer yet: nobody sees them, while the older categories keep their listing.
+        // Every category has a producer (041), so settings follow the audience.
         for role in Role::ALL {
             for c in [
                 Category::UrgentPresenceRequests,
                 Category::TeacherNotes,
                 Category::ExtraSessions,
             ] {
-                assert!(!c.in_settings(role));
+                assert_eq!(c.in_settings(role), c.reaches(role));
             }
             assert!(Category::SchoolNotices.in_settings(role));
         }

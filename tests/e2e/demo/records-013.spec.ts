@@ -103,13 +103,13 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   })));
   let sent = '';
   let sentDate = '';
+  const submitted: string[] = [];
   for (const session of sessions) {
     const href = `${base}/director/sessions/${session.id}/register`;
     const response = await page.request.get(href);
     if (response.ok() && (await response.text()).includes('data-register-state="submitted"')) {
-      sent = href;
-      sentDate = session.date;
-      break;
+      if (!sent) [sent, sentDate] = [href, session.date];
+      submitted.push(href.replace('/director/', '/teacher/'));
     }
   }
   expect(sent, 'the demo has submitted registers').not.toBe('');
@@ -190,7 +190,15 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await paired(page);
   await page.getByTestId('my-absence-row').first().locator('a').click();
   await paired(page);
-  await page.goto(sent.replace('/director/', '/teacher/'));
+  // The demo teacher opens only their own sessions, and which submitted register comes first changes with
+  // the day the demo is built: take the first one that is this teacher's.
+  let own = '';
+  for (const href of submitted) {
+    const response = await page.request.get(href);
+    if (response.ok() && (await response.text()).includes('data-testid="roster-readonly"')) { own = href; break; }
+  }
+  expect(own, 'the demo teacher has a submitted register').not.toBe('');
+  await page.goto(own);
   await expect(page.getByTestId('roster-readonly')).toBeVisible();
   await paired(page);
 

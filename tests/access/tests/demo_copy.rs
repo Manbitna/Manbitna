@@ -234,6 +234,8 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
                 "notification_preferences",
                 // 040 behaviour notes: keyed by note (and version), like 030's events.
                 "behaviour_note_versions", "behaviour_note_items", "behaviour_note_reads",
+                // 041: a read is keyed by its alert, with only `read_at`.
+                "notification_center_reads",
             ].contains(&table.as_str()) {
                 continue;
             }
