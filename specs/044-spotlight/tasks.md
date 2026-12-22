@@ -20,4 +20,4 @@
 - [x] T013 Parity check, unit tests, screenshots on both
 
 ## Close
-- [ ] T014 `specs/README.md` status, quickstart walk, review, pull request
+- [x] T014 `specs/README.md` status, quickstart walk, review, pull request

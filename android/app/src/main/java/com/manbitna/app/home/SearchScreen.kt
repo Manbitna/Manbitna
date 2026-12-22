@@ -209,7 +209,7 @@ internal fun SearchScreen(
             clearLabel = stringResource(R.string.spotlight_clear),
             showsLabel = false,
         )
-        // Only the answer to what is on screen is drawn: an older one never stands in for it (FR-004).
+        // While the next answer loads the last one stays; a settled screen never shows an older one (FR-004).
         val answer = kept?.takeIf { it.first == step || loading }?.second
         when {
             failure != null -> MbBanner(
