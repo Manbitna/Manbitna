@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// School page Search: Spotlight (043).
+/// School page Search: Spotlight (044).
 @MainActor
 enum SearchPages: PageArea {
     static func view(_ context: PageContext) -> AnyView? {

@@ -422,7 +422,7 @@ fn found(body: &str, path: &str) -> String {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn global_search_lists_only_what_each_role_may_already_find() {
-    // 043 FR-005, FR-019 (was 012 FR-016): each kind needs its own permission, nothing comes from
+    // 044 FR-005, FR-019 (was 012 FR-016): each kind needs its own permission, nothing comes from
     // another school, and a phone number matches only for a holder of contact_visibility.
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;

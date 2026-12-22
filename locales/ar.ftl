@@ -4776,7 +4776,7 @@ notification-center-behaviour = ملاحظة سلوك واردة
 notification-center-suggestion = اقتراح بانتظار المراجعة
 notification-center-extra-session = تحديث حصة إضافية
 
-## Spotlight (feature 043)
+## Spotlight (feature 044)
 
 spotlight-title = البحث والإجراءات
 spotlight-open = بحث وإجراءات

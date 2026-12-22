@@ -1,13 +1,13 @@
 # Feature Specification: Spotlight search and actions
 
-- **Feature Branch**: `codex/043-spotlight`
+- **Feature Branch**: `codex/044-spotlight`
 - **Created**: 2026-12-22
 - **Status**: Draft · full V3 scope
 - **Input**: Let anyone in a school find people, places and services or start an authorised task in one Arabic-first field, including commands with dates, amounts and audiences.
 
-[Interactive design](../../design/mockups/043-spotlight/index.html) · [Design decisions and research](../../design/mockups/043-spotlight/NOTES.md)
+[Interactive design](../../design/mockups/044-spotlight/index.html) · [Design decisions and research](../../design/mockups/044-spotlight/NOTES.md)
 
-The [playground](../../design/mockups/043-spotlight/overview.png) demonstrates role comparison and ranking. This specification also covers behaviour beyond the playground. Story priorities express user impact. All stories belong to the target experience. Delivery boundaries remain open.
+The [playground](../../design/mockups/044-spotlight/overview.png) demonstrates role comparison and ranking. This specification also covers behaviour beyond the playground. Story priorities express user impact. All stories belong to the target experience. Delivery boundaries remain open.
 
 ## User Scenarios & Testing
 
@@ -155,6 +155,6 @@ A member can reach a common task without typing and can override the suggested c
 ## Assumptions
 
 - The [constitution](../../.specify/memory/constitution.md), 001–006, 010, 012, 017, 025–029, 031, 033 and 037–041 govern existing workflows. This feature changes discovery and preparation only. A listed task requires an eligible underlying workflow. Missing destinations must be identified during planning before claiming coverage.
-- The [playground registry](../../design/mockups/043-spotlight/registry.js) illustrates grants and habits. Actual eligibility follows the destination. Proposed ranking weights and usability thresholds are acceptance targets pending pilot validation. The score inspector and simultaneous role comparison are design tools only.
+- The [playground registry](../../design/mockups/044-spotlight/registry.js) illustrates grants and habits. Actual eligibility follows the destination. Proposed ranking weights and usability thresholds are acceptance targets pending pilot validation. The score inspector and simultaneous role comparison are design tools only.
 - Scope includes structured combinations of supported words, names, dates, numbers and audiences. Free-form advice, chained operations, automatic execution, new business permissions, cross-school queries, online money collection and operating-system indexing are excluded.
 - Review Arabic wording and local synonyms with school users. Planning will decide delivery slices, performance validation and technical design.

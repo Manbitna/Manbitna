@@ -1,4 +1,4 @@
-//! Spotlight (feature 043, stage 1): gathers what this membership may open, has
+//! Spotlight (feature 044, stage 1): gathers what this membership may open, has
 //! [`domain::spotlight`] match and rank it, and says where each row goes. The web palette and
 //! `GET /api/v1/m/{membershipId}/spotlight` both call [`run`] and only shape the answer.
 //!

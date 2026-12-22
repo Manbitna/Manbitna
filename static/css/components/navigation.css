@@ -18,7 +18,7 @@
   display: none;
 }
 
-/* Phone search button, at the end of the school header (043). */
+/* Phone search button, at the end of the school header (044). */
 .school-search {
   display: grid;
   flex: none;
@@ -49,7 +49,7 @@
     color: var(--mb-on-main);
   }
 
-  /* The search button takes the end of the row, so the name alone opens the switcher: no chevron (043). */
+  /* The search button takes the end of the row, so the name alone opens the switcher: no chevron (044). */
   .app-rail > .school-header .school-trigger {
     flex: 0 1 auto;
   }
@@ -102,7 +102,7 @@
     overflow: hidden auto;
   }
 
-  /* The search control (043): a link that opens the palette. On phones it is the header's button. */
+  /* The search control (044): a link that opens the palette. On phones it is the header's button. */
   .rail-search {
     display: flex;
     align-items: center;
@@ -717,7 +717,7 @@ nav.tabs .tab {
   mask-composite: intersect;
 }
 
-/* Spotlight (043): the palette's field and rows, in the dialog and on the search page. */
+/* Spotlight (044): the palette's field and rows, in the dialog and on the search page. */
 .spotlight-field {
   display: flex;
   align-items: center;

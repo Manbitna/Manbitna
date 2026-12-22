@@ -115,7 +115,7 @@ data class HomeSummary(
     val notificationUnreadBadge: Int? = null,
 )
 
-/** One Spotlight row (043): a record, a task or a page. The server matches, ranks and checks access. */
+/** One Spotlight row (044): a record, a task or a page. The server matches, ranks and checks access. */
 data class SpotlightRow(
     val id: String,
     val type: String,

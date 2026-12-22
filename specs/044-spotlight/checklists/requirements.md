@@ -2,7 +2,7 @@
 
 - **Purpose** Validate scope and completeness before planning.
 - **Created** 2026-12-22
-- **Feature** [043 Spotlight](../spec.md)
+- **Feature** [044 Spotlight](../spec.md)
 
 ## Content Quality
 - [x] No implementation details (languages, frameworks, APIs)

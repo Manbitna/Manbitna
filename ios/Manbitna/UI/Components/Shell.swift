@@ -213,7 +213,7 @@ struct MbBandIdentity<Logo: View>: View {
     let roleAndPerson: String
     let switchLabel: String
     let action: () -> Void
-    /// Spotlight, at the end of the row (043).
+    /// Spotlight, at the end of the row (044).
     var search: (() -> Void)?
     @ViewBuilder var logo: () -> Logo
     @Environment(\.mbTheme) private var theme
@@ -222,7 +222,7 @@ struct MbBandIdentity<Logo: View>: View {
 
     var body: some View {
         if let search {
-            // With the search button beside it, the name alone opens the switcher and there is no chevron (043).
+            // With the search button beside it, the name alone opens the switcher and there is no chevron (044).
             HStack(spacing: Tokens.Space.s3) {
                 mark
                 switcher { names }

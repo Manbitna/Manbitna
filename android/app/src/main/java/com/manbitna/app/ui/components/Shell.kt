@@ -200,12 +200,12 @@ fun MbBandIdentity(
     onClick: () -> Unit,
     logo: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    /** Spotlight, at the end of the row (043). */
+    /** Spotlight, at the end of the row (044). */
     search: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    // With the search button beside it, the name alone opens the switcher and there is no chevron (043).
+    // With the search button beside it, the name alone opens the switcher and there is no chevron (044).
     val switch = Modifier.clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}
     Row(
         modifier

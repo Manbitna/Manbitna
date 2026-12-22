@@ -1,4 +1,4 @@
-/* The Spotlight palette (043 FR-001 to FR-004). No strings: every word is in the server's markup.
+/* The Spotlight palette (044 FR-001 to FR-004). No strings: every word is in the server's markup.
    ui.js loads this on first use. The shell's search link opens a native <dialog> (focus trap and focus return come with it); the
    rows are the search page's, fetched as a fragment. Only the latest request draws. */
 (() => {

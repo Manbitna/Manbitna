@@ -44,7 +44,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 
-/** The characters before records are asked for; tasks and pages answer from the first one (043 FR-004). */
+/** The characters before records are asked for; tasks and pages answer from the first one (044 FR-004). */
 private const val MIN_CHARS = 2
 private const val RECORD_DEBOUNCE_MS = 300L
 private const val TASK_DEBOUNCE_MS = 80L
@@ -130,7 +130,7 @@ private fun rowIcon(name: String): Int = when (name) {
 private data class Step(val q: String = "", val task: String? = null, val record: String? = null, val all: Boolean = false)
 
 /**
- * Spotlight (043): one field over records, tasks and pages. The server matches, ranks and checks access;
+ * Spotlight (044): one field over records, tasks and pages. The server matches, ranks and checks access;
  * a row only opens a page or a form, it never saves or sends (FR-014).
  */
 @Composable

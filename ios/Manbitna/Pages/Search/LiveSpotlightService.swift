@@ -1,7 +1,7 @@
 import Foundation
-import Spotlight043
+import Spotlight044
 
-/// `GET /spotlight` (043): the same matching, ranking and access as the web palette.
+/// `GET /spotlight` (044): the same matching, ranking and access as the web palette.
 struct LiveSpotlightService: SpotlightService {
     let api: API
     let membershipId: String

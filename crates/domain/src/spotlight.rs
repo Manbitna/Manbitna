@@ -1,4 +1,4 @@
-//! Matching and ranking of the Spotlight field (feature 043, FR-007, FR-008, FR-010, FR-011).
+//! Matching and ranking of the Spotlight field (feature 044, FR-007, FR-008, FR-010, FR-011).
 //!
 //! Pure. The caller passes only what the person may open: nothing here filters access, so nothing
 //! it was not given can appear in a result, a count or a spelling suggestion.

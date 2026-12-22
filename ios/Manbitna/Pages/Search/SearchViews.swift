@@ -57,7 +57,7 @@ private func spotlightPage(_ id: String?, role: String) -> SchoolPage? {
     }
 }
 
-/// Spotlight (043): one field over records, tasks and pages. A row only opens a page or a form, it never
+/// Spotlight (044): one field over records, tasks and pages. A row only opens a page or a form, it never
 /// saves or sends (FR-014).
 struct SpotlightView: View {
     @State var model: SpotlightModel

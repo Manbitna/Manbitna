@@ -1,6 +1,6 @@
 import Foundation
 
-/// One Spotlight row (043): a record, a task or a page. The server matches, ranks and checks access.
+/// One Spotlight row (044): a record, a task or a page. The server matches, ranks and checks access.
 struct SpotlightRow: Identifiable, Equatable, Sendable {
     var id: String
     var title: String
