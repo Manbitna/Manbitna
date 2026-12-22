@@ -1,14 +1,9 @@
-//! Global search (012 FR-016, research R10; T039): `GET /s/{slug}/{role}/search?q=` composes the
-//! three searches that already exist, each only when the role holds its permission, so it never
-//! returns anyone the viewer could not already find:
-//!
-//! - students (`ListStudents`, through `crate::students::directory`: a teacher's reach, a finance
-//!   officer without guardians, numbers only with `contact_visibility`);
-//! - guardians (`SearchGuardians`, through `crate::students::guardian_directory`; numbers likewise);
-//! - staff (`ViewStaffDirectory`, by name only; the directory never reads a number).
-//!
-//! Each kind lists at most [`PER_KIND`] people and links to its full directory. An htmx request
-//! (`HX-Request`) gets the results alone, to swap under the box.
+//! Spotlight on the web (042; it replaces the 012 global search page). `GET /s/{slug}/{role}/search`
+//! is a page that works without JavaScript; with the `x-fragment` header it answers the results alone,
+//! which `static/js/spotlight.js` shows in the palette. Matching, ranking and access are
+//! [`crate::spotlight`]'s.
+
+use std::collections::HashMap;
 
 use askama::Template;
 use axum::extract::{Query, State};
@@ -16,40 +11,48 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
+use domain::Action;
 use i18n::Translator;
 
-use crate::school_host::school_path;
-use crate::search::{Detail, Kind};
 use crate::Config;
 use crate::auth::Auth;
+use crate::forms::url_encode;
 use crate::http::{Db, Problem};
 use crate::layout::Layout;
-use crate::page::{Shell, display_name, layout_for_actor, translator_for_actor};
+use crate::page::{Shell, layout_for_actor, may, translator_for_actor};
+use crate::school_host::school_path;
+use crate::spotlight::{Params, Row};
 use crate::web::{no_store, render};
-
-pub use crate::search::{MIN_CHARS, PER_KIND, offered};
 
 pub fn routes() -> Router<Config> {
     Router::new().route("/s/{slug}/{role}/search", get(search))
 }
 
-/// IDs and phone numbers keep their own direction inside Arabic text (contracts/ui-screens.md rule 4).
-fn ltr(text: &str) -> String {
-    format!("\u{2066}{text}\u{2069}")
+pub struct Item {
+    pub row: Row,
+    /// Heading drawn above the row, empty for none.
+    pub heading: String,
+    pub href: String,
+    /// The record's tasks, empty when there are none to browse.
+    pub browse: String,
 }
 
-pub struct Hit {
-    pub name: String,
-    pub detail: String,
+pub struct Link {
+    pub label: String,
     pub href: String,
 }
 
-pub struct Group {
-    pub kind: &'static str,
-    pub title: String,
-    pub hits: Vec<Hit>,
-    pub all_label: String,
+pub struct Results {
+    pub items: Vec<Item>,
+    /// «عرض الكل», empty when nothing is collapsed.
     pub all_href: String,
+    pub count_label: String,
+    pub empty: bool,
+    pub suggestion: Option<Link>,
+    /// The full directories with the same query.
+    pub directories: Vec<Link>,
+    /// Where «رجوع» goes, empty on the first step.
+    pub back_href: String,
 }
 
 #[derive(Template)]
@@ -59,85 +62,89 @@ struct SearchPage {
     tr: Translator,
     shell: Shell,
     q: String,
-    groups: Vec<Group>,
-    hint: String,
-    tr_none: String,
+    r: Results,
     no_actions: Vec<crate::ui::HeaderAction>,
 }
 
 #[derive(Template)]
 #[template(path = "search/_results.html")]
 struct SearchResults {
-    groups: Vec<Group>,
-    hint: String,
-    tr_none: String,
+    tr: Translator,
+    r: Results,
 }
 
 async fn search(
     auth: Auth,
-    State(_config): State<Config>,
+    State(config): State<Config>,
     Extension(db): Extension<Db>,
-    Query(query): Query<std::collections::HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    let q = query.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
+    let params = Params::read(&query);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = req.actor.clone();
     let tr = translator_for_actor(&actor);
+    let answer = crate::spotlight::run(&req, &params, crate::web::attendance_ui::now_utc(&config)).await.map_err(|e| auth.internal(e))?;
+
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
-    let enc = crate::forms::url_encode(&q);
-    let groups: Vec<Group> = crate::search::run(&req, &q)
-        .await
-        .map_err(|e| auth.internal(e))?
+    let base = format!("{root}/search");
+    let q = params.q.clone();
+    let collapsed = !params.all && params.task.is_none() && params.record.is_none() && answer.total > answer.rows.len();
+    let count = answer.rows.len();
+    let items = answer
+        .rows
         .into_iter()
-        .map(|g| {
-            let (title, all_href) = match g.kind {
-                Kind::Students => (tr.t("students-directory-title"), format!("{root}/students?q={enc}")),
-                Kind::Guardians => (tr.t("search-guardians"), format!("{root}/guardians?q={enc}")),
-                Kind::Staff(d) => (
-                    tr.t(crate::web::office::staff::directory_title(d)),
-                    format!("{}?q={enc}", crate::web::office::staff::directory_path(&actor, d)),
-                ),
+        .enumerate()
+        .map(|(n, row)| {
+            let heading = match n {
+                0 if row.best => tr.t("spotlight-best"),
+                0 if q.is_empty() && params.task.is_none() && params.record.is_none() => tr.t("spotlight-suggested"),
+                1 if !q.is_empty() && params.task.is_none() && params.record.is_none() => tr.t("spotlight-more"),
+                _ => String::new(),
             };
-            let hits = g
-                .hits
-                .iter()
-                .map(|h| Hit {
-                    name: display_name(h.name_ar.as_deref(), h.name_latin.as_deref()),
-                    detail: match &h.detail {
-                        Detail::SchoolNumber(n) => ltr(&arabic::digits::localise_digits(n, tr.digits)),
-                        Detail::Phone(n) => n.as_ref().map(|n| ltr(&arabic::digits::localise_digits(n, tr.digits))).unwrap_or_default(),
-                        Detail::Title(title, kind) => title.clone().unwrap_or_else(|| tr.t(&format!("staff-kind-{kind}"))),
-                    },
-                    href: match g.kind {
-                        Kind::Students => format!("{root}/students/{}", h.id),
-                        Kind::Guardians => format!("{root}/guardians/{}", h.id),
-                        Kind::Staff(_) => format!("{root}/office/staff/{}", h.id),
-                    },
-                })
-                .collect();
-            Group { kind: g.kind.as_str(), title, hits, all_label: tr.t("search-all"), all_href }
+            let href = match (&row.target, row.task) {
+                (Some(t), _) => t.web_path.clone(),
+                (None, Some(task)) => format!("{base}?task={task}"),
+                (None, None) => base.clone(),
+            };
+            let browse = row.record.as_ref().map(|r| format!("{base}?record={r}")).unwrap_or_default();
+            Item { row, heading, href, browse }
         })
         .collect();
-    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
-    req.commit().await.map_err(|e| auth.internal(e))?;
-    let hint = if q.chars().count() < MIN_CHARS {
-        tr.t("search-hint")
-    } else if groups.iter().all(|g| g.hits.is_empty()) {
-        tr.t("search-none")
+    let directories = if q.is_empty() {
+        Vec::new()
     } else {
-        String::new()
+        [
+            (may(&actor, Action::ListStudents) && actor.role != domain::Role::Teacher, "students-directory-title", "students"),
+            (may(&actor, Action::SearchGuardians), "search-guardians", "guardians"),
+            (may(&actor, Action::ViewStaffDirectory), "teachers-directory-title", "office/staff"),
+        ]
+        .into_iter()
+        .filter(|(allowed, _, _)| *allowed)
+        .map(|(_, label, path)| Link { label: tr.t(label), href: format!("{root}/{path}?q={}", url_encode(&q)) })
+        .collect()
     };
-    let tr_none = tr.t("search-none-kind");
-    let response = if headers.get("hx-request").is_some() {
-        render(StatusCode::OK, &SearchResults { groups, hint, tr_none }, &HeaderMap::new())?
+    let r = Results {
+        items,
+        all_href: if collapsed { format!("{base}?all=true&q={}", url_encode(&q)) } else { String::new() },
+        count_label: format!("{} {}", tr.t("spotlight-count"), arabic::digits::localise_digits(&count.to_string(), tr.digits)),
+        empty: count == 0,
+        suggestion: answer.suggestion.map(|s| Link { href: format!("{base}?q={}", url_encode(&s)), label: s }),
+        directories,
+        back_href: if params.task.is_some() || params.record.is_some() { base.clone() } else { String::new() },
+    };
+
+    let response = if headers.contains_key("x-fragment") {
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        render(StatusCode::OK, &SearchResults { tr, r }, &HeaderMap::new())?
     } else {
-        let mut shell = Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
-        shell.search_q = q.clone();
+        let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        let shell = Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
         render(
             StatusCode::OK,
-            &SearchPage { layout: layout_for_actor(&actor, tr, tr.t("search-title")), tr, shell, q, groups, hint, tr_none, no_actions: Vec::new() },
+            &SearchPage { layout: layout_for_actor(&actor, tr, tr.t("spotlight-title")), tr, shell, q, r, no_actions: Vec::new() },
             &HeaderMap::new(),
         )?
     };

@@ -78,6 +78,7 @@ pub mod registers;
 pub mod relationships;
 pub mod search;
 pub mod sessions;
+pub mod spotlight;
 pub mod staff;
 // Foundation 038–040 (2026-12-20): staff alerts
 pub mod staff_alerts;

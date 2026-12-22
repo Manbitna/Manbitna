@@ -112,14 +112,14 @@
 </nav>
 {% endmacro %}
 
-{# The rail's search box (FR-016): a GET form, so it works without JavaScript; the results page
-   lists what the person may already see. #}
-{% macro rail_search(href, label, q="") %}
-<form class="rail-search" role="search" aria-label="{{ label }}" method="get" action="{{ href }}" hx-get="{{ href }}" hx-trigger="input changed delay:250ms, search" hx-target="#rail-search-results" hx-select="#search-results > *" hx-sync="this:replace">
+{# The search control (042 FR-001): a link to the search page, which static/js/spotlight.js turns into
+   the palette. On phones it sits under the school header. #}
+{% macro rail_search(href, label) %}
+<a class="rail-search" href="{{ href }}" data-spotlight>
   <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
-  <input type="search" name="q" value="{{ q }}" placeholder="{{ label }}" aria-label="{{ label }}" autocomplete="off" enterkeyhint="search">
-</form>
-<div id="rail-search-results" class="rail-search-results" aria-live="polite"></div>
+  <span>{{ label }}</span>
+  <kbd dir="ltr">Ctrl K</kbd>
+</a>
 {% endmacro %}
 
 {# The signed-in person at the rail's foot (FR-014): their initial, name and gendered role; opens

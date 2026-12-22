@@ -1,14 +1,27 @@
-{# Global search results (012 FR-016): one group per kind the viewer may search, at most five people
-   each, and a link to the full directory. Numbers and school IDs are left-to-right isolates. #}
-{% import "components/content.html" as content %}
-<div class="stack search-results" id="search-results" data-testid="search-results">
-  {% if !hint.is_empty() %}<p class="home-muted">{{ hint }}</p>{% endif %}
-  {% for g in groups %}
-  <section class="card home-card" data-search-kind="{{ g.kind }}" aria-label="{{ g.title }}">
-    <header class="home-card-head"><h2 class="home-card-title">{{ g.title }}</h2>{% if !g.hits.is_empty() %}<a class="home-more" href="{{ g.all_href }}">{{ g.all_label }}</a>{% endif %}</header>
-    {% if g.hits.is_empty() %}<p class="home-muted">{{ tr_none }}</p>{% else %}
-    <ul class="rows">{% for h in g.hits %}{{ content::row(h.name, h.detail, h.href, "", h.name, "", "", "", true) }}{% endfor %}</ul>
-    {% endif %}
-  </section>
-  {% endfor %}
+{# The rows of the palette and of the search page (042). Every row is a link; spotlight.js keeps the
+   links back to the search path inside the palette. A grid, so a record's row can hold its own link and
+   the link to its tasks. #}
+<div id="search-results" class="spotlight-results" data-count="{{ r.count_label }}">
+  {% if !r.back_href.is_empty() %}<a class="btn spotlight-back" data-variant="quiet" data-back href="{{ r.back_href }}">{{ tr.t("spotlight-back") }}</a>{% endif %}
+  {% if r.empty %}
+  <div class="spotlight-empty">
+    <p>{{ tr.t("spotlight-none") }}</p>
+    {% if let Some(s) = r.suggestion %}<p>{{ tr.t("spotlight-did-you-mean") }} <a href="{{ s.href }}" data-suggestion="{{ s.label }}">{{ s.label }}</a></p>{% else %}<p class="t-small">{{ tr.t("spotlight-none-hint") }}</p>{% endif %}
+  </div>
+  {% else %}
+  <div role="grid" id="spotlight-grid" class="spotlight-grid" aria-label="{{ tr.t("spotlight-title") }}">
+    {% for i in r.items.iter() %}
+    {% if !i.heading.is_empty() %}<div role="row"><span role="gridcell" class="spotlight-heading">{{ i.heading }}</span></div>{% endif %}
+    <div role="row" class="spotlight-row" id="spotlight-row-{{ loop.index0 }}">
+      <span role="gridcell" class="spotlight-main"><a class="spotlight-hit" href="{{ i.href }}" data-kind="{{ i.row.kind_of_row }}">
+        <svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.row.icon }}"/></svg>
+        <span class="row-text"><bdi class="row-primary">{{ i.row.title }}</bdi>{% if let Some(s) = i.row.subtitle %}<span class="row-secondary">{{ s }}</span>{% endif %}</span>
+      </a></span>
+      {% if !i.browse.is_empty() %}<span role="gridcell"><a class="btn spotlight-browse" data-variant="quiet" href="{{ i.browse }}" aria-label="{{ tr.t("spotlight-browse") }}: {{ i.row.title }}"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></a></span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if !r.all_href.is_empty() %}<p><a href="{{ r.all_href }}">{{ tr.t("spotlight-all") }}</a></p>{% endif %}
+  {% if !r.directories.is_empty() %}<ul class="spotlight-directories">{% for d in r.directories.iter() %}<li><a href="{{ d.href }}">{{ d.label }}</a></li>{% endfor %}</ul>{% endif %}
 </div>

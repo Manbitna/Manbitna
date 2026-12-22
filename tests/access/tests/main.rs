@@ -81,6 +81,7 @@ mod school_maintenance;
 mod session_changes;
 mod settings;
 mod sign_in_codes;
+mod spotlight;
 mod staff;
 mod students_budget;
 mod students_constraints;

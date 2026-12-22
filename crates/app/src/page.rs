@@ -202,8 +202,6 @@ pub struct Shell {
     pub push_action: String,
     pub search_label: String,
     pub search_title: String,
-    /// What was searched, kept in the box on the results page.
-    pub search_q: String,
     pub switch_label: String,
     pub switcher: Switcher,
     /// The notice of a failed enhanced write, for static/js/ui.js (015 FR-002).
@@ -224,7 +222,7 @@ pub struct Shell {
     chat: bool,
     /// The address being shown ([`Shell::at`]).
     path: String,
-    tr: Translator,
+    pub tr: Translator,
 }
 
 #[derive(Clone, Debug)]
@@ -300,17 +298,12 @@ impl Shell {
             person_line: format!("{role_name} · {person}"),
             person_name: person,
             role_title: role_name,
-            search_href: if crate::web::search::offered(actor) {
-                school_path(&actor.school.slug, format_args!("/{}/search", actor.role.as_str()))
-            } else {
-                String::new()
-            },
+            search_href: school_path(&actor.school.slug, format_args!("/{}/search", actor.role.as_str())),
             push_membership: actor.membership_id.to_string(),
             push_preferences_href: school_path(&actor.school.slug, format_args!("/{}/notifications/preferences", actor.role.as_str())),
             push_action: school_path(&actor.school.slug, format_args!("/{}/inbox/preferences/push", actor.role.as_str())),
-            search_label: tr.t("search-label"),
-            search_title: tr.t("search-title"),
-            search_q: String::new(),
+            search_label: tr.t("spotlight-open"),
+            search_title: tr.t("spotlight-title"),
             switch_label: tr.t("nav-switch-context"),
             form_failure: FormFailure {
                 rejected: tr.t("form-failed-rejected"),

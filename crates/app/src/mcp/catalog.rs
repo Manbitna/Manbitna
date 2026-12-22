@@ -84,6 +84,13 @@ pub const TOOLS: &[ToolDef] = &[
         "Get the live director home summary: today's operational counts, attention items, attendance/cover status, tuition summary, and inbox counts."
     ),
     read_tool!(
+        "spotlight_search",
+        "/spotlight",
+        [],
+        ["q", "task", "record", "all"],
+        "The school's Spotlight field: permitted records, pages and tasks, matched in Arabic in either order and ranked as the apps show them. `record` lists a record's tasks, `task` asks for its target."
+    ),
+    read_tool!(
         "school_search",
         "/search",
         [],

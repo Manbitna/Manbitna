@@ -70,6 +70,7 @@ pub mod schedule;
 pub mod school;
 pub mod school_host;
 pub mod search;
+pub mod spotlight;
 pub mod services;
 pub mod staff;
 pub mod students;

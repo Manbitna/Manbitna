@@ -13,9 +13,24 @@
 <div class="app-shell"{% block shell_attrs %}{% endblock %}>
   {#- The rail is a landmark of its own (named by the school) so nothing in it is outside one; the
       skip link jumps past it to the main landmark below (015 FR-010). -#}
+  {% if !shell.search_href.is_empty() %}
+  <dialog id="spotlight" class="sheet spotlight" aria-label="{{ shell.search_title }}" data-href="{{ shell.search_href }}">
+    <div class="sheet-head"><p class="t-small">{{ shell.school }} · {{ shell.role_title }}</p><button type="button" class="btn" data-variant="quiet" data-sheet-close>{{ shell.tr.t("spotlight-close") }}</button></div>
+    <div class="spotlight-field">
+      <svg class="icon icon-md" aria-hidden="true"><use href="#i-search"/></svg>
+      <input type="text" role="combobox" aria-expanded="true" aria-controls="spotlight-list" aria-haspopup="grid" autocomplete="off" enterkeyhint="search" maxlength="80" aria-label="{{ shell.tr.t("spotlight-placeholder") }}" placeholder="{{ shell.tr.t("spotlight-placeholder") }}">
+      <button type="button" class="btn" data-variant="quiet" data-clear aria-label="{{ shell.tr.t("spotlight-clear") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="spotlight-list" class="spotlight-list" data-results></div>
+    <p class="visually-hidden" role="status"></p>
+    <p class="spotlight-keys t-small" aria-hidden="true"><kbd>↑ ↓</kbd> {{ shell.tr.t("spotlight-move") }} <kbd>Enter</kbd> {{ shell.tr.t("spotlight-enter") }} <kbd>Esc</kbd> {{ shell.tr.t("spotlight-close") }}</p>
+    <template data-failed><div class="spotlight-empty"><p>{{ shell.tr.t("spotlight-failed") }}</p><button type="button" class="btn" data-variant="secondary" data-retry>{{ shell.tr.t("spotlight-retry") }}</button></div></template>
+    <template data-offline><div class="spotlight-empty"><p>{{ shell.tr.t("spotlight-offline") }}</p></div></template>
+  </dialog>
+  {% endif %}
   <aside class="app-rail" aria-label="{{ shell.school }}">
     {{ nav::school_header(shell.school, shell.person_line, shell.switcher.id, shell.switch_label, "full", shell.logo_url) }}
-    {% if !shell.search_href.is_empty() %}{{ nav::rail_search(shell.search_href, shell.search_label, shell.search_q) }}{% endif %}
+    {% if !shell.search_href.is_empty() %}{{ nav::rail_search(shell.search_href, shell.search_label) }}{% endif %}
     {% include "layouts/_app_nav.html" %}
     {% if layout.school_install() && shell.nav.is_some() %}{{ install::rail(shell.install_label()) }}{% endif %}
     {{ nav::rail_person(shell.person_name, shell.role_title, shell.switcher.id, shell.switch_label) }}
