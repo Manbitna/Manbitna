@@ -236,7 +236,8 @@ pub enum Route {
 
 /// The published week of `subject` (`base` is the page's own path, for the week links): refused and
 /// unknown alike as not found, then the subject's sessions, its calendar and the cells' links.
-pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, query: HashMap<String, String>, base: String, back_href: String) -> Result<Response, Problem> {
+pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut query: HashMap<String, String>, base: String, back_href: String) -> Result<Response, Problem> {
+    crate::web::teacher::schedule::dated(&mut query);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let (today, heading) = reads::subject_heading(&req.tx, subject, &req.actor.school.timezone).await.map_err(|e| auth.internal(e))?;
