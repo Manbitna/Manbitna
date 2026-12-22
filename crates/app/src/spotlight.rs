@@ -41,6 +41,8 @@ pub struct Params {
     pub q: String,
     /// Choose a target for this task.
     pub task: Option<String>,
+    /// The typed values the chooser keeps: what follows `:` in `task` (FR-009, FR-013).
+    pub values: Option<String>,
     /// `kind:uuid`: the tasks of one record.
     pub record: Option<String>,
     /// The pupil open in the client (context).
@@ -51,9 +53,15 @@ pub struct Params {
 impl Params {
     pub fn read(query: &HashMap<String, String>) -> Params {
         let text = |k: &str| query.get(k).map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+        let task = text("task");
+        let (task, values) = match task.as_deref().and_then(|t| t.split_once(':')) {
+            Some((key, values)) => (Some(key.to_string()), Some(values.chars().take(100).collect())),
+            None => (task, None),
+        };
         Params {
             q: text("q").map(|q| q.chars().take(80).collect()).unwrap_or_default(),
-            task: text("task"),
+            task,
+            values,
             record: text("record"),
             student: text("student").and_then(|v| Uuid::parse_str(&v).ok()),
             all: query.get("all").is_some_and(|v| v == "true" || v == "1"),
@@ -83,7 +91,9 @@ pub struct Row {
     pub record: Option<String>,
     /// Pass `task` back to choose a target of this kind.
     pub needs: Option<&'static str>,
-    pub task: Option<&'static str>,
+    /// The task's key; on a row that `needs` a target, followed by `:` and the typed values the
+    /// chooser keeps (a date, an amount, recipients).
+    pub task: Option<String>,
     pub target: Option<Target>,
 }
 
@@ -550,11 +560,15 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         attendance: false,
     }));
 
-    // Stage 2: the typed values, only in the free field; choosing a target or browsing a record
-    // reads none (FR-009).
+    // Stage 2: the typed values, in the free field or kept by the chooser of a task (FR-009); browsing
+    // a record reads none.
     let units = u8::try_from(actor.school.currency_minor_units).unwrap_or(2);
     let words = value_words(actor, tr, &fmt, &defs);
-    let mut read = if free { values::read(q, today, units, &words) } else { Read { rest: q.to_string(), ..Read::default() } };
+    let mut read = match params.values.as_deref() {
+        _ if free => values::read(q, today, units, &words),
+        Some(kept) if params.task.is_some() => Read { rest: q.to_string(), ..values::read(kept, today, units, &words) },
+        _ => Read { rest: q.to_string(), ..Read::default() },
+    };
     let rest = read.rest.clone();
     let mut typed_date = match read.date.as_ref().map(|v| &v.value) {
         Some(Date::On(d)) => Some(*d),
@@ -668,7 +682,8 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     // The values narrow the rows to the tasks that take each of them (FR-009).
     let has = (read.date.is_some(), read.amount.is_some(), read.recipients.is_some());
     let mut unused = (false, false, false);
-    if has.0 || has.1 || has.2 {
+    // The chooser's rows are its task's, which took the values when it was offered.
+    if free && (has.0 || has.1 || has.2) {
         let fits = |r: &engine::Ranked| task_key(r).is_some_and(|k| (!has.0 || dated(k)) && (!has.1 || k == "pay") && (!has.2 || addressed(k)));
         let kept: Vec<engine::Ranked> = ranked.iter().filter(|r| fits(r)).cloned().collect();
         if !kept.is_empty() && !rest.is_empty() {
@@ -703,13 +718,14 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         ranked.retain(|r| !changes(r));
     }
 
-    // The parts. Recipients are asked for when a notice to groups is typed without them (FR-017).
+    // The parts. Recipients are asked for when a notice to groups is typed without them (FR-017). The
+    // chooser shows none: they were shown, and settled, before its task was offered.
     let mut parts = Vec::new();
     let shaper = Parts { tr, fmt: &fmt, units, currency: &actor.school.currency };
-    if let Some(v) = &read.date {
+    if let Some(v) = read.date.as_ref().filter(|_| free) {
         parts.push(shaper.date(v, unused.0, past));
     }
-    if let Some(v) = &read.amount {
+    if let Some(v) = read.amount.as_ref().filter(|_| free) {
         // A number that is also the school number of a pupil found may be either (FR-015, edge case).
         let record = match v.value {
             Amount::Minor(minor) if found.iter().any(|f| f.kind == Kind::Student && !f.numbers.is_empty() && arabic::normalise(&f.numbers) == arabic::normalise(&v.typed)) => {
@@ -724,10 +740,11 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         };
         parts.push(shaper.amount(v, unused.1, record));
     }
-    if let Some(v) = &read.recipients {
+    if let Some(v) = read.recipients.as_ref().filter(|_| free) {
         let label = tr.t(&format!("spotlight-part-recipients-{}", v.value.as_str()));
         parts.push(shaper.part("recipients", label, unused.2.then_some("recipients-unused"), &v.without, Vec::new()));
     } else if let Some(message) = read.message
+        && free
         && ranked.iter().any(|r| task_key(r) == Some("group-notice"))
     {
         let choices = [GroupRecipients::Guardians, GroupRecipients::Students, GroupRecipients::Both]
@@ -788,7 +805,13 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         [label.to_string(), programmes.get(&group).cloned().unwrap_or_default(), time(start)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
     };
     let date_query = || typed_date.map(|d| ("date", d.to_string()));
-    let ctx = Ctx { root: &root, role: actor.role, date: typed_date, payers: &payers };
+    let ctx = Ctx { root: &root, role: actor.role, date: typed_date, recipients: read.recipients.as_ref().map(|v| v.value), payers: &payers };
+    // What a task row that needs a target hands its chooser: the values as read, the date written out so
+    // that it keeps its day across midnight (FR-013).
+    let kept = (free && (read.date.is_some() || read.amount.is_some() || read.recipients.is_some())).then(|| match (&read.date, typed_date) {
+        (Some(v), Some(d)) => format!("{} {d}", v.without),
+        _ => q.to_string(),
+    });
 
     let mut rows: Vec<Row> = Vec::new();
     let mut notices_done = false;
@@ -850,7 +873,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                     best: false,
                     record: None,
                     needs: None,
-                    task: Some(task),
+                    task: Some(task.to_string()),
                     target: Some(target),
                 };
                 match (d.key, record) {
@@ -1021,7 +1044,10 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                             best: false,
                             record: None,
                             needs: target.is_none().then(|| d.target.map(kind_word)).flatten(),
-                            task: Some(d.key),
+                            task: Some(match (&target, &kept) {
+                                (None, Some(kept)) => format!("{}:{kept}", d.key),
+                                _ => d.key.to_string(),
+                            }),
                             target,
                         });
                     }
@@ -1045,6 +1071,8 @@ struct Ctx<'a> {
     role: Role,
     /// The typed date, which the dated tasks carry (FR-013).
     date: Option<NaiveDate>,
+    /// The typed recipients, which a notice to a group carries (FR-017).
+    recipients: Option<GroupRecipients>,
     payers: &'a HashMap<Uuid, Vec<(Uuid, String)>>,
 }
 
@@ -1084,7 +1112,13 @@ fn target_of(d: &Def, record: Option<&Found>, ctx: &Ctx<'_>) -> Target {
             target.web_path = format!("{}?date={day}", target.web_path);
             target.query = vec![("date", day)];
         }
-        ("group-notice", Some(group)) => target.query = vec![("groups", group.to_string())],
+        ("group-notice", Some(group)) => {
+            target.query = vec![("groups", group.to_string())];
+            if let Some(r) = ctx.recipients {
+                target.query.push(("recipients", r.as_str().to_string()));
+                target.web_path.push_str(&format!("&recipients={}", r.as_str()));
+            }
+        }
         ("pupil-message", Some(student)) => target.query = vec![("student", student.to_string()), ("recipients", "guardians".to_string())],
         (_, _) => {
             if let Some(day) = date {

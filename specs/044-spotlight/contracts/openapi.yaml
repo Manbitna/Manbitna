@@ -65,7 +65,7 @@ components:
         best: {type: boolean}
         record: {type: [string, "null"], description: Pass back as `record` to browse its tasks}
         needs: {type: [string, "null"], description: Pass `task` back to choose a target of this kind}
-        task: {type: [string, "null"]}
+        task: {type: [string, "null"], description: "The task key; with `needs`, may be followed by `:` and the typed values its chooser keeps. Pass it back unchanged"}
         target:
           description: 012 Target; null when `needs` is set
           type: [object, "null"]

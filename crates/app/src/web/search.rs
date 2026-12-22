@@ -126,9 +126,9 @@ async fn search(
                 1 if !q.is_empty() && params.task.is_none() && params.record.is_none() => tr.t("spotlight-more"),
                 _ => String::new(),
             };
-            let href = match (&row.target, row.task) {
+            let href = match (&row.target, &row.task) {
                 (Some(t), _) => t.web_path.clone(),
-                (None, Some(task)) => format!("{base}?task={task}"),
+                (None, Some(task)) => format!("{base}?task={}", url_encode(task)),
                 (None, None) => base.clone(),
             };
             let browse = row.record.as_ref().map(|r| format!("{base}?record={r}")).unwrap_or_default();

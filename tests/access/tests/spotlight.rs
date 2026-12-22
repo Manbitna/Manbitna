@@ -321,6 +321,36 @@ async fn cover_and_absence_rows_end_with_the_coordinator_designation() {
 }
 
 #[tokio::test]
+async fn the_chooser_keeps_the_typed_values() {
+    // FR-009, FR-013, FR-017: a task offered without its target hands the typed values to its chooser, so
+    // the targets are those of the typed day and the composer gets the typed recipients.
+    let Some(site) = AttendanceSite::start().await else { return };
+    let (session, today, pupil, name, teacher) = a_lesson(&site).await;
+    let yesterday = today.pred_opt().unwrap();
+    site.db.owner.execute("UPDATE sessions SET session_date = $2 WHERE id = $1", &[&session, &yesterday]).await.unwrap();
+    site.db.owner.execute("UPDATE group_enrolments SET starts_on = least(starts_on, $2) WHERE student_id = $1", &[&pupil, &yesterday]).await.unwrap();
+    let choose = |answer: &Value, needs: &str| rows(answer).iter().find(|r| r["needs"] == needs).and_then(|r| r["task"].as_str()).map(str::to_string);
+
+    let typed = ask(&site, teacher, "غياب أمس").await;
+    let attendance = choose(&typed, "student").unwrap_or_else(|| panic!("a pupil to choose: {typed}"));
+    assert_eq!(attendance, format!("attendance:غياب {yesterday}"), "the day is written out, so midnight does not move it");
+    let chosen = spotlight(&site, teacher, &format!("task={}&q={}", encode(&attendance), encode(&name))).await;
+    let row = rows(&chosen).iter().find(|r| r["target"]["id"] == session.to_string()).unwrap_or_else(|| panic!("yesterday's lesson: {chosen}"));
+    assert_eq!((row["target"]["query"]["date"].as_str(), row["target"]["query"]["student"].as_str()), (Some(yesterday.to_string().as_str()), Some(pupil.to_string().as_str())), "{row}");
+    assert!(chosen["parts"].as_array().unwrap().is_empty(), "{chosen}");
+    if let Some(register) = choose(&typed, "session") {
+        let lessons = spotlight(&site, teacher, &format!("task={}", encode(&register))).await;
+        assert!(rows(&lessons).iter().any(|r| r["target"]["id"] == session.to_string()), "the typed day's lessons, not today's: {lessons}");
+    }
+
+    let notice = ask(&site, Who::Director, "رسالة للتلاميذ").await;
+    let groups = choose(&notice, "group").unwrap_or_else(|| panic!("a group to choose: {notice}"));
+    let chosen = spotlight(&site, Who::Director, &format!("task={}", encode(&groups))).await;
+    assert!(!rows(&chosen).is_empty() && rows(&chosen).iter().all(|r| r["target"]["query"]["recipients"] == "students"), "{chosen}");
+    assert!(rows(&chosen).iter().all(|r| r["target"]["webPath"].as_str().unwrap().ends_with("&recipients=students")), "{chosen}");
+}
+
+#[tokio::test]
 async fn asking_writes_nothing() {
     let Some(site) = AttendanceSite::start().await else { return };
     let (_, date, _, name, teacher) = a_lesson(&site).await;

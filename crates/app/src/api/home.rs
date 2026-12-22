@@ -538,7 +538,7 @@ mod tests {
                 best: true,
                 record: None,
                 needs: None,
-                task: Some("pay"),
+                task: Some("pay".into()),
                 target: Some(Target { screen: "payment_new", id: Some(Uuid::nil()), query: vec![("amount", "5000".into())], web_path: "/s/x".into() }),
             }],
             total: 1,
