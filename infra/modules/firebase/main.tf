@@ -2,7 +2,7 @@
 # continuity). No billing account, analytics, databases, or credential
 # keys are declared here. The sender key is never written to OpenTofu state.
 resource "google_project" "staging" {
-  provider   = google-beta.bootstrap
+  provider = google-beta.bootstrap
   # Google caps project names at 30 characters.
   name       = "Manbitna notifications ${var.environment == "production" ? "prod" : var.environment}"
   project_id = var.project_id
