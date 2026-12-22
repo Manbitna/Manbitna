@@ -1,8 +1,9 @@
-# 037 FR-014: staging only. No billing account, analytics, databases, or credential
+# 037 FR-014, FR-024: one project per environment (the resource labels say staging for state
+# continuity). No billing account, analytics, databases, or credential
 # keys are declared here. The sender key is never written to OpenTofu state.
 resource "google_project" "staging" {
   provider   = google-beta.bootstrap
-  name       = "Manbitna notifications staging"
+  name       = "Manbitna notifications ${var.environment}"
   project_id = var.project_id
   # FR-014: false makes the Google provider enable Compute Engine to delete
   # the default network, which requires billing even when FCM itself is free.
@@ -53,7 +54,7 @@ resource "google_firebase_project" "staging" {
 resource "google_firebase_android_app" "staging" {
   provider        = google-beta
   project         = google_project.staging.project_id
-  display_name    = "Manbitna Android staging"
+  display_name    = "Manbitna Android ${var.environment}"
   package_name    = var.android_package_name
   deletion_policy = "PREVENT"
 
@@ -64,7 +65,7 @@ resource "google_service_account" "sender" {
   provider     = google-beta
   project      = google_project.staging.project_id
   account_id   = "push-sender"
-  display_name = "Manbitna staging push sender"
+  display_name = "Manbitna ${var.environment} push sender"
 
   depends_on = [google_project_service.iam]
 }
@@ -92,7 +93,7 @@ resource "google_service_account" "infra_ci" {
   provider     = google-beta
   project      = google_project.staging.project_id
   account_id   = "infra-ci"
-  display_name = "Manbitna staging infrastructure CI"
+  display_name = "Manbitna ${var.environment} infrastructure CI"
 
   depends_on = [google_project_service.iam]
 }

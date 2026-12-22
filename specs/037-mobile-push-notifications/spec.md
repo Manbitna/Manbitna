@@ -128,6 +128,10 @@ No automatic push is created for sign-in codes and invitations (existing email f
 - **FR-023**: Android push notifications show a monochrome version of the Manbitna app mark as their small system notification icon.
 
 
+- **FR-024** *(amended 2026-12-22)*: Provision a separate production Firebase project, Android app and sender identity on the free tier, under the same rules as FR-014, with credentials never shared with staging. The owner approved creating it on 2026-12-22. The approval does not settle the data-handling and international-transfer decision, which still comes before any real school data.
+- **FR-025** *(amended 2026-12-22)*: Production attaches the events consumer that dispatches inbox push, after the 005 migrations are applied. The owner approved this on 2026-12-22.
+- **FR-026** *(amended 2026-12-22)*: The Android release job MUST fail before building when any of the four Firebase client values is missing, so that a build that cannot receive push is never produced.
+
 *Reference for planning, not a requirement (amended 2026-12-20).* The code paths these categories change: `crates/app/src/inbox/delivery.rs` (category, wording and navigation reference per event), `crates/worker/src/push.js` (APNs `interruption-level` and the FCM Android channel), the Android messaging service `android/app/src/product/java/com/manbitna/app/inbox/InboxMessagingService.kt` (the new channel and opening the item) and the iPhone `ios/Manbitna/App/NotificationRouter.swift` (routing to the request or note). `locales/*.ftl` gains the three category names.
 
 ### Access Boundaries

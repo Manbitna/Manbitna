@@ -75,3 +75,7 @@ Files with recent edits from another session, read before writing: `migrations/0
 ## Remaining optional delivery
 
 Extend the 005 intents and dispatches with push-only feature sources and membership destinations. Write source identifiers in the source transaction and recover through the existing scheduled sweep. Use one window intent per school and grouped category and deduplicate eligible deliveries by membership, device and pupil where applicable. Resolve opaque dispatch references through the existing authenticated link endpoint and route through both native shells. Preserve existing notice responses and email policy. Validate Android staging after deployment and record APNs setup separately.
+
+## Firebase production provision (2026-12-22, FR-024 to FR-026)
+
+Production reuses the staging module with its own project, identity and keys. A push to `main` only plans production, and leaves Firebase out of that plan while CI holds no Google credential, so staging and demo still apply. The owner's manual production run creates the project, bootstraps the keys and deploys the Worker with the events consumer attached, after migrations (005 cutover: older events keep their notice and skip the alert past the 23-hour window). Real school data still waits for the data-handling and international-transfer decision.
