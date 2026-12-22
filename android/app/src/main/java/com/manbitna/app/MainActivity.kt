@@ -786,6 +786,7 @@ private fun SignedInSchool(
                         },
                         onOpenStudent = if (access.allows(SchoolPage.StudentRecord)) ({ open(SchoolRoute(SchoolPage.StudentRecord, it)) }) else null,
                         behaviour = clients.behaviour.takeIf { context.role == "teacher" || context.role == "director" }, // 040 behaviour notes
+                        highlight = route.prefill["student"].takeIf { route.prefill["mark"] == "absent" }, // 044 FR-014
                     )
                     // 040 behaviour notes: the director's feed or the teacher's notes; with an id, one note.
                     route.page == SchoolPage.BehaviourNotes || route.page == SchoolPage.MyBehaviourNotes ->
@@ -827,7 +828,9 @@ private fun SignedInSchool(
                     }
                     route.page == SchoolPage.Inbox -> Column(detailInsets.fillMaxSize()) {
                         if (route.id == null && route.relatedId == null) MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
-                        Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back, initialDestination = route.relatedId) }
+                        Box(Modifier.weight(1f)) {
+                            InboxScreen(api, context, session, route.id, back, initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill))
+                        }
                     }
                     route.page == SchoolPage.ConversationDetail -> ConversationDetailScreen(
                         api = clients.conversations,
@@ -875,6 +878,7 @@ private fun SignedInSchool(
                             SchoolPage.RecordPayment -> RecordPaymentScreen(
                                 clients.tuition, route.requiredId, context.settings.currency, today,
                                 { tuitionVersion++; back() }, modifier,
+                                initialAmount = route.prefill["amount"], // 044 FR-016
                             )
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier)
                             SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose ->

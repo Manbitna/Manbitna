@@ -53,12 +53,16 @@ internal fun ComposeNoticeScreen(
     routeId: String?,
     office: Boolean,
     back: () -> Unit,
+    /** 044: a new composer's audience from Spotlight; it starts clean, so closing it untouched creates no draft (FR-017). */
+    initialSelection: Selection? = null,
     onPublished: (String) -> Unit,
 ) {
     val actions = rememberInboxActions()
     var edit by remember {
-        mutableStateOf(recovery.load(routeId) ?: if (routeId == null) DraftEdit(
-            DraftContent("", Selection(Selection.Mode.GROUPS), Flags(false, false, null)),
+        // Work never sent to the school is recovered first; one already saved as a draft stays in Drafts.
+        val recovered = recovery.load(routeId)?.takeUnless { initialSelection != null && it.id != null }
+        mutableStateOf(recovered ?: if (routeId == null) DraftEdit(
+            DraftContent("", initialSelection ?: Selection(Selection.Mode.GROUPS), Flags(false, false, null)),
         ) else null)
     }
     var saved by remember { mutableStateOf(false) }

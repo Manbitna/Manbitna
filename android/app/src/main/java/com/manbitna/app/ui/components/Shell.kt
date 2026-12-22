@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
@@ -300,12 +302,13 @@ fun MbTaskScaffold(
     overline: String? = null,
     bandBottomPadding: Dp = LocalMbSpacing.current.s5,
     bandExtras: @Composable ColumnScope.() -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        MbNoStretch { LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        MbNoStretch { LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = listState) {
             item(key = "band") {
                 MbHeaderBand(bottomPadding = bandBottomPadding) {
                     Row(

@@ -60,11 +60,11 @@ Files: `crates/app/src/web/` (not `spotlight.rs` outside it), `templates/`, `sta
 ## Track A: Android
 Files: `android/`.
 
-- [ ] T032 [A] Spotlight screen: parts as chips with choices and problems, stale-answer refetch, new target routes (FR-009, FR-021)
-- [ ] T033 [A] Register highlight and suggestion, no mark on open (FR-014)
-- [ ] T034 [A] Date prefill on timetables, change sheet, cover options and absence report (FR-013)
-- [ ] T035 [A] Payment form initial amount; composer initial selection, not dirty until edited (FR-016, FR-017, FR-018)
-- [ ] T036 [A] Unit tests and screenshots
+- [x] T032 [A] Spotlight screen: parts as chips with choices and problems, stale-answer refetch, new target routes (FR-009, FR-021)
+- [x] T033 [A] Register highlight and suggestion, no mark on open (FR-014)
+- [x] T034 [A] Date prefill on timetables, change sheet, cover options and absence report (FR-013)
+- [x] T035 [A] Payment form initial amount; composer initial selection, not dirty until edited (FR-016, FR-017, FR-018)
+- [x] T036 [A] Unit tests and screenshots
 
 ## Track I: iPhone
 Files: `ios/`.

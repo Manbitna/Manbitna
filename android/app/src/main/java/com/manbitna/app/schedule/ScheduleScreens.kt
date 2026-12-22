@@ -266,13 +266,15 @@ fun FamilyWeekScreen(
     today: LocalDate? = null,
     weekendDays: List<Int>? = null,
     monthNames: String? = null,
+    /** 044: the week holding this day is shown, with the day chosen on a phone (FR-013). */
+    selectedDay: LocalDate? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val language = uiLanguage()
     val digits = if (arabicIndic) MbDigits(arabicIndic = true) else LocalMbDigits.current
     var weekOffset by rememberSaveable(studentId) { mutableIntStateOf(0) }
-    val anchor = remember(today, from) { today ?: runCatching { LocalDate.parse(from) }.getOrNull() }
+    val anchor = remember(selectedDay, today, from) { selectedDay ?: today ?: runCatching { LocalDate.parse(from) }.getOrNull() }
     val weekDays = remember(anchor, weekendDays, weekOffset) {
         val base = when {
             anchor == null -> emptyList()
@@ -334,6 +336,7 @@ fun FamilyWeekScreen(
                     sessions = vm.childSessions,
                     days = weekDays,
                     today = today,
+                    selectedDay = selectedDay,
                     weekendDays = weekendDays.orEmpty(),
                     monthNames = monthNames,
                     digits = digits,

@@ -404,7 +404,7 @@ internal fun AttendanceWorkDestination(
                 LoadForRoute(route.requiredId, { scheduling.getStaff(route.requiredId) }) { staff ->
                     ReportAbsenceScreen(
                         vm, staff.id, reported, modifier, staffName = staff.name, schoolTimeZone = schoolTimeZone,
-                        weekendDays = weekendDays, monthNames = monthNames,
+                        weekendDays = weekendDays, monthNames = monthNames, initialDate = route.date,
                     )
                 }
             }

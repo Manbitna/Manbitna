@@ -237,6 +237,8 @@ internal fun RoleShell(
                                         vm, requireNotNull(routeChild).studentId, from, to, arabicIndic,
                                         today = weekDay, weekendDays = context.settings.weekendDays,
                                         monthNames = context.settings.monthNames,
+                                        // 044: a date typed in Spotlight opens its week on that day (FR-013).
+                                        selectedDay = route.date?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() },
                                     )
                                 } else {
                                     LoadForRoute(clients, { clients.attendance.getMyAttendance().student }) { own ->
@@ -253,7 +255,7 @@ internal fun RoleShell(
                 }
                 SchoolPage.Inbox -> Column(plain) {
                     if (route.id == null) MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
-                    Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back) }
+                    Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill)) }
                 }
                 SchoolPage.Conversations -> Column(plain) {
                     MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })

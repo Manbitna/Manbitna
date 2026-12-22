@@ -49,6 +49,7 @@ import com.manbitna.api.KtorManbitnaApi
 import com.manbitna.api.MembershipContext
 import com.manbitna.api.inbox.InboxApi
 import com.manbitna.api.inbox.generated.models.NoticeItem
+import com.manbitna.api.inbox.generated.models.Selection
 import com.manbitna.app.R
 import com.manbitna.app.ui.components.MbListRow
 
@@ -109,6 +110,21 @@ const val STATUS_PREFIX = "status:"
 /** Marks a route id as "open the composer" (Home's announcement action). */
 const val COMPOSE_ID = "compose"
 
+/**
+ * 044 FR-017: the composer audience a Spotlight target names: groups with their recipients, or one pupil's guardians.
+ * Null when it names none, so the composer starts as from the inbox.
+ */
+fun composeSelection(query: Map<String, String>): Selection? {
+    val groups = query["groups"]?.split(',')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
+    val recipients = Selection.GroupRecipients.entries.firstOrNull { it.value == query["recipients"] }
+    val student = query["student"]
+    return when {
+        groups.isNotEmpty() -> Selection(Selection.Mode.GROUPS, groupIds = groups.toSet(), groupRecipients = recipients)
+        student != null -> Selection(Selection.Mode.PUPILS, studentIds = setOf(student))
+        else -> null
+    }
+}
+
 /** The private threads chip of the announcements row: it opens the threads, it is not a folder. */
 private const val THREADS_FILTER = "threads"
 
@@ -123,6 +139,8 @@ fun InboxScreen(
     suggestions: Boolean = false,
     onSuggestions: () -> Unit = {},
     initialDestination: String? = null,
+    /** 044: the audience Spotlight read, for the composer opened by [COMPOSE_ID]; nothing is saved until the person saves. */
+    initialSelection: Selection? = null,
 ) {
     val membership = remember(api, context.membershipId, token) {
         api.inbox.withSession(token).forMembership(context.membershipId)
@@ -186,7 +204,10 @@ fun InboxScreen(
                 )
                 key(route) {
                     when (val sheet = route) {
-                        is InboxRoute.Compose -> ComposeNoticeScreen(membership, recovery, sheet.id, office, back) { route = InboxRoute.Notice(it) }
+                        is InboxRoute.Compose -> ComposeNoticeScreen(
+                            membership, recovery, sheet.id, office, back,
+                            initialSelection = initialSelection.takeIf { sheet.id == null && initialNotice == COMPOSE_ID },
+                        ) { route = InboxRoute.Notice(it) }
                         is InboxRoute.Notice -> MbBottomSheet(onDismiss = back, title = stringResource(R.string.inbox_notice)) {
                             Column(Modifier.padding(LocalMbSpacing.current.s4)) {
                                 NoticeScreen(

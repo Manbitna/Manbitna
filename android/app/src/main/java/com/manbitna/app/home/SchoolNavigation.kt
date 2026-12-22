@@ -40,6 +40,11 @@ internal data class SchoolRoute(
     val id: String? = null,
     val relatedId: String? = null,
     val date: String? = null,
+    /**
+     * 044: what a Spotlight row asks its page to start with (a pupil to highlight, an amount, a composer audience).
+     * Never saved with the stack, so a restored page opens plain (FR-020).
+     */
+    val prefill: Map<String, String> = emptyMap(),
 ) {
     val requiredId: String get() = requireNotNull(id)
 
