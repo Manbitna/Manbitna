@@ -24,6 +24,7 @@ pub const MIN_CHARS: usize = 2;
 /// Records, tasks and pages shown before «عرض الكل» (FR-011).
 const SHOWN: (usize, usize, usize) = (3, 3, 2);
 /// shortcut: candidates read per kind; move the all-words filter into SQL when a school outgrows it.
+const IDLE: usize = 4;
 const CANDIDATES: i64 = 100;
 
 #[derive(Debug, Default, Clone)]
@@ -166,7 +167,7 @@ const TASKS: &[Def] = &[
 /// The tasks this person may be offered, with their localised words.
 fn defs(req: &Request<'_>) -> Vec<Def> {
     let actor = &req.actor;
-    TASKS
+    let mut defs: Vec<Def> = TASKS
         .iter()
         .filter(|d| d.roles.contains(&actor.role))
         .filter(|d| match d.key {
@@ -178,7 +179,12 @@ fn defs(req: &Request<'_>) -> Vec<Def> {
             _ => true,
         })
         .copied()
-        .collect()
+        .collect();
+    // The office starts with enrolment (FR-011); everyone else keeps the order of `TASKS`.
+    if matches!(actor.role, Role::Director | Role::Administrator) {
+        defs.sort_by_key(|d| d.key != "enrol");
+    }
+    defs
 }
 
 /// A record found, with what its rows show and where it opens.
@@ -230,7 +236,7 @@ async fn records(req: &Request<'_>, tr: Translator, word: Option<&str>, wanted: 
                     kind: Kind::Student,
                     id: h.student_id,
                     name: names(h.name_ar.as_deref(), h.name_latin.as_deref()),
-                    detail: arabic::digits::localise_digits(&h.school_number, tr.digits),
+                    detail: format!("\u{2066}{}\u{2069}", arabic::digits::localise_digits(&h.school_number, tr.digits)),
                     numbers: h.school_number.clone(),
                     screen: "student",
                     path: format!("students/{}", h.student_id),
@@ -446,6 +452,10 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
             *left = left.saturating_sub(1);
             keep
         });
+        // Before typing: the role's shortcuts only, four at most.
+        if q.is_empty() {
+            ranked.truncate(IDLE);
+        }
     } else if picker.is_some() && !params.all {
         ranked.truncate(8);
     }
