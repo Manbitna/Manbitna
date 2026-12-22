@@ -102,11 +102,19 @@
     const link = e.target.closest("a");
     if (e.target.closest("[data-retry]")) return load();
     if (!link || e.metaKey || e.ctrlKey) return;
+    // A dated answer holds until the school's midnight: past it, a row asks again rather than opens (FR-013).
+    const answer = list.firstElementChild?.dataset;
+    if (link.matches(".spotlight-hit") && answer?.validUntil && Date.now() > Date.parse(answer.validUntil)) {
+      e.preventDefault();
+      status.textContent = answer.stale;
+      return load();
+    }
     const to = new URL(link.href);
     if (to.pathname !== new URL(base, location.href).pathname) return;
     e.preventDefault();
     if ("back" in link.dataset) return back();
-    if (link.dataset.suggestion) input.value = link.dataset.suggestion;
+    // A spelling or a chip puts its whole query in the field; the server reads it again.
+    if ("q" in link.dataset) input.value = link.dataset.q;
     else {
       // «عرض الكل» keeps the query; choosing a task or browsing a record starts its own.
       if (!to.searchParams.has("all")) input.value = "";
