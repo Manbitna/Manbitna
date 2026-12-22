@@ -1,14 +1,17 @@
 # Feature 034: build the upload-signed Android App Bundle for Google Play, by hand only.
 # The bundle is kept as a run artifact; uploading it to Play stays a manual step (FR-005).
+# Feature 043: the version is computed from the last android-v* tag; the tag is created after the build.
+# Do not rename this file: the version code follows its run number, which would restart at 1.
 name: Android release
 
 on:
   workflow_dispatch:
     inputs:
-      version_name:
-        description: Version name shown on Google Play (for example 0.2.0)
+      bump:
+        description: What changed since the last Android release
         required: true
-        type: string
+        type: choice
+        options: [patch, minor, major]
 
 permissions:
   contents: read
@@ -18,24 +21,45 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    name: Next version
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.next.outputs.name }}
+      code: ${{ steps.next.outputs.code }}
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: echo "::error::Start the release from main"; exit 1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version comes from the tags
+      - id: next
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          name=$(python3 .github/scripts/mobile_release.py next android "$BUMP")
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          # Offset leaves room for bundles uploaded by hand before this job (034 research R3).
+          echo "code=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+
   bundle:
     name: Signed release bundle
+    needs: version
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30
     env:
-      VERSION_NAME: ${{ inputs.version_name }}
+      VERSION_NAME: ${{ needs.version.outputs.name }}
+      VERSION_CODE: ${{ needs.version.outputs.code }}
     steps:
-      - name: Check inputs and upload secrets
+      - name: Check upload secrets
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
-          if ! [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][A-Za-z0-9]+)*$ ]]; then
-            echo "::error::version_name must look like 1.2.3"; exit 1
-          fi
           missing=()
           [ -n "$KEYSTORE_B64" ] || missing+=(ANDROID_UPLOAD_KEYSTORE_B64)
           [ -n "$STORE_PASSWORD" ] || missing+=(ANDROID_UPLOAD_STORE_PASSWORD)
@@ -44,8 +68,6 @@ jobs:
           if [ ${#missing[@]} -gt 0 ]; then
             echo "::error::Missing production secrets: ${missing[*]}"; exit 1
           fi
-          # Offset leaves room for bundles uploaded by hand before this job (research R3).
-          echo "VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -84,10 +106,31 @@ jobs:
           mv android/app/build/outputs/bundle/release/app-release.aab "manbitna-$VERSION_NAME-$VERSION_CODE.aab"
       - uses: actions/upload-artifact@v4
         with:
-          name: manbitna-${{ inputs.version_name }}-${{ env.VERSION_CODE }}
+          name: manbitna-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}
           path: manbitna-*.aab
           retention-days: 30
           if-no-files-found: error
       - name: Remove the upload keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
+
+  tag:
+    name: Tag and release page
+    needs: [version, bundle]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION_NAME: ${{ needs.version.outputs.name }}
+      VERSION_CODE: ${{ needs.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the notes need the history
+      - name: Create the tag and the release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/mobile_release.py notes android > "$RUNNER_TEMP/notes.md"
+          gh release create "android-v$VERSION_NAME" --target "$GITHUB_SHA" --latest=false \
+            --title "Android $VERSION_NAME ($VERSION_CODE)" --notes-file "$RUNNER_TEMP/notes.md"

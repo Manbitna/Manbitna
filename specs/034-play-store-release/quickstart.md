@@ -30,7 +30,7 @@ Expect `signed=yes` and the upload certificate's name, not `Android Debug`.
 
 ## 4. Release job
 
-Start **Android release** from the Actions tab with `version_name` set. Expect a downloadable
+Start **Android release** from the Actions tab with `bump` chosen (043). Expect a downloadable
 `.aab` artifact, a version code of 1000 + the run number, and no secret value in the log.
 Upload it to the internal testing track; Play accepts it (SC-002).
 

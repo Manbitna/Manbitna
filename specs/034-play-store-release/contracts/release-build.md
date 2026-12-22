@@ -16,13 +16,14 @@
 
 | Item | Value |
 |---|---|
-| Trigger | `workflow_dispatch` only, input `version_name` (required) |
+| Trigger | `workflow_dispatch` only, from `main`, input `bump` (patch, minor or major); the version name follows the last `android-v*` tag ([043](../../043-mobile-semver-releases/spec.md)) |
 | Environment | `production` |
 | Secrets read | `ANDROID_UPLOAD_KEYSTORE_B64`, `ANDROID_UPLOAD_STORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`, `SENTRY_DSN_ANDROID` |
 | Secret read (optional) | `SENTRY_AUTH_TOKEN` (R8 mapping upload, 032 FR-020) |
 | Variables read (optional) | `ANDROID_FIREBASE_APP_ID`, `ANDROID_FIREBASE_API_KEY`, `ANDROID_FIREBASE_PROJECT_ID`, `ANDROID_FIREBASE_SENDER_ID` |
 | Version code | `1000 + github.run_number` |
 | Artifact | `manbitna-<version_name>-<version_code>.aab`, retention 30 days |
+| Tag | `android-v<version_name>` and its release page, after the bundle is built (043 FR-004) |
 | Clean-up | keystore file in `$RUNNER_TEMP` deleted in an `if: always()` step |
 | Never | uploads to Google Play, echoes a secret, runs on push or pull request |
 

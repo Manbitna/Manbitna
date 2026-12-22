@@ -1,0 +1,42 @@
+# Feature 043: tag the next iPhone version. The founder then archives the tag on a Mac with
+# ios/scripts/archive.sh; no Apple signing key is stored in CI.
+name: iPhone release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: What changed since the last iPhone release
+        required: true
+        type: choice
+        options: [patch, minor, major]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Tag and release page
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: echo "::error::Start the release from main"; exit 1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags, notes and the build number need the history
+      - name: Create the tag and the release page
+        env:
+          BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 .github/scripts/mobile_release.py next ios "$BUMP")
+          python3 .github/scripts/mobile_release.py notes ios > "$RUNNER_TEMP/notes.md"
+          gh release create "ios-v$version" --target "$GITHUB_SHA" --latest=false \
+            --title "iPhone $version ($(git rev-list --count HEAD))" --notes-file "$RUNNER_TEMP/notes.md"
