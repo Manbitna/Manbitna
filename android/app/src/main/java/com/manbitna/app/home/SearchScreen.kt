@@ -69,7 +69,7 @@ internal fun spotlightRoute(target: Target): SchoolRoute? {
         "staff_member" -> if (date != null) id?.let { SchoolRoute(SchoolPage.SubjectWeek, it, "teacher", date) } else routeFor(target)
         "session_change" -> id?.let { SchoolRoute(SchoolPage.Changes, it, date = date) }
         "cover_options" -> id?.let { session -> target.query["absence"]?.let { SchoolRoute(SchoolPage.CoverOptions, session, it, date) } }
-        "report_absence" -> target.query["staff"]?.let { SchoolRoute(SchoolPage.ReportTeacherAbsence, it, date = date) }
+        "report_absence" -> target.query["staff"]?.let { SchoolRoute(SchoolPage.ReportTeacherAbsence, it, date = date, prefill = target.query) }
         "payment_new" -> id?.let { SchoolRoute(SchoolPage.RecordPayment, it, prefill = target.query) }
         "compose" -> SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.COMPOSE_ID, prefill = target.query)
         "child" -> id?.let { SchoolRoute(SchoolPage.ChildProfile, it) }

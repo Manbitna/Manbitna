@@ -62,7 +62,10 @@ class SpotlightStage2Test {
         assertEquals(
             listOf(
                 SchoolRoute(SchoolPage.CoverOptions, "5e550000-0000-4000-8000-000000000003", "ab5e0000-0000-4000-8000-000000000001", "2026-12-23"),
-                SchoolRoute(SchoolPage.ReportTeacherAbsence, "57af0000-0000-4000-8000-000000000001", date = "2026-12-23"),
+                SchoolRoute(
+                    SchoolPage.ReportTeacherAbsence, "57af0000-0000-4000-8000-000000000001", date = "2026-12-23",
+                    prefill = mapOf("date" to "2026-12-23", "staff" to "57af0000-0000-4000-8000-000000000001", "staffName" to "أمينة سعدي"),
+                ),
             ),
             cover,
         )
@@ -80,6 +83,14 @@ class SpotlightStage2Test {
         val record = com.manbitna.app.api.Target("staff_member", "s1", emptyMap(), "/x")
         assertEquals(SchoolRoute(SchoolPage.StaffDetail, "s1"), spotlightRoute(record))
         assertEquals(SchoolRoute(SchoolPage.SubjectWeek, "s1", "teacher", "2026-12-23"), spotlightRoute(record.copy(query = mapOf("date" to "2026-12-23"))))
+    }
+
+    @Test fun theCoverCoordinatorReportsAColleaguesAbsenceAsTheServerOffersIt() {
+        val coordinator = SchoolAccess(role = "teacher", permissions = emptySet(), verifiedCoverCoordinator = true)
+        assertTrue(coordinator.allows(SchoolPage.ReportTeacherAbsence))
+        assertFalse(coordinator.copy(verifiedCoverCoordinator = false).allows(SchoolPage.ReportTeacherAbsence))
+        assertTrue(SchoolAccess(role = "administrator", permissions = emptySet()).allows(SchoolPage.ReportTeacherAbsence))
+        assertFalse(SchoolAccess(role = "finance_officer", permissions = setOf("tuition")).allows(SchoolPage.ReportTeacherAbsence))
     }
 
     @Test fun theComposerStartsWithTheGroupsAndRecipientsOrThePupilTheTargetNames() {
