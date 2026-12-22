@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**Amended**: 2026-12-22. The web app on a phone takes the same navigation, School page, Messages destination and home order as the two apps (User Story 7, FR-021 to FR-028). Desktop is unchanged.
+
 **Amended**: 2026-12-20. The director's and administrator's Home shows the office home's shared "needs attention" card list ([027](../027-office-redesign/spec.md) FR-028 to FR-033), used by 038, 039 and 040 (FR-020).
 
 **Input**: User description: "Mobile navigation shell revamp (Android and iPhone), role-aware. Replace the bottom bar's fifth More slot with a School (المدرسة) hub tab: search, favourites and grouped sections that expand in place, filtered by role and grants. Home surfaces what needs action. Announcements, group chat and suggestions merge into one Messages destination. Design reference: option A of the mobile-v3 comparison (16 December 2026)."
@@ -13,6 +15,10 @@
 **Supersedes**: the full searchable *More* directory of [028](../028-mobile-redesign/spec.md) FR-002 and screen M01, and the separate entry points to the inbox (028 M06), conversations ([031](../031-school-conversations/spec.md)) and the suggestion box ([030](../030-suggestion-box/spec.md)) on phones. Their content, rules and access stay as specified there; only where they are reached changes. Everything else in 028 stands.
 
 ## Clarifications
+
+### Session 2026-12-22
+
+- Q: How closely should the web app on a phone match the Android and iPhone apps? → A: Same structure, not the same pixels: the bottom bar, the School page, one Messages destination and the home block order. Desktop stays as it is. (Founder decision.)
 
 ### Session 2026-12-20
 
@@ -122,6 +128,23 @@ A director opens the app and Home shows first what needs action: incomplete regi
 4. **Given** a teacher or guardian, **When** Home opens, **Then** their own 028 home is kept; only the director and office roles get the alert and now cards in this feature.
 5. *(Amended 2026-12-20)* **Given** an escalated urgent presence request and a teacher-added extra session the director has not seen, **When** the director opens Home, **Then** the «يحتاج انتباهك» block comes first with the request card on top, then the extra-session card, each with one action, and both match the web office home.
 
+### User Story 7 - The same school on a phone browser and in the apps (Priority: P1)
+
+A director, teacher or guardian who uses the apps opens the school in a phone browser and finds the same bar, the same School page, the same Messages destination and the same home order. Today the browser shows a different bar for every role, a flat "المزيد" list of up to 17 links and three separate messaging pages (checked on 2026-12-22 in the demo school).
+
+**Why this priority**: people move between the two, and help given for one must hold for the other.
+
+**Independent Test**: sign in as each demo role in a browser 390 points wide and in the app, and compare the bar, the School page, the Messages segments and the order of the home blocks. Then widen the browser past 600 points and see the side navigation as before.
+
+**Acceptance Scenarios**:
+
+1. **Given** any role on a window narrower than 600 points, **When** the page loads, **Then** the bottom bar has the same destinations, order and labels as that role's bar in the apps (FR-001, FR-019).
+2. **Given** a director on a phone browser, **When** they tap المدرسة, **Then** they see the two search entries, the favourites and the same sections as the app, and there is no "المزيد" tab or sheet.
+3. **Given** the الرسائل tab, **When** it is opened, **Then** الإعلانات، التواصل and صندوق الاقتراحات are segments of one destination, only those allowed are shown, and the old page addresses still open.
+4. **Given** a director on a phone browser, **When** Home opens, **Then** the attention block comes first, then the classes running now, then the day summary, as in the apps.
+5. **Given** a window of 600 points or more, **When** any page loads, **Then** the side navigation and the home layout are those of today.
+6. **Given** JavaScript is off, **When** the School page is used, **Then** every section still opens and every link works.
+
 ---
 
 ### Edge Cases
@@ -167,6 +190,19 @@ A director opens the app and Home shows first what needs action: incomplete regi
 
 - **FR-020** *(amended 2026-12-20)*: For director and administrator, Home MUST show the office home's «يحتاج انتباهك» block (027 FR-028 to FR-033) first, then FR-009's outstanding-registers and current-session cards. Cards, order, visibility and leaving rules are 027's; a card's action opens a bottom sheet or pushes its page with رجوع (FR-010). Android and iPhone ship the block in the same change (FR-012). New workflow attention cards belong in this block. [041 FR-003](../041-notification-center/spec.md) adds the notification center navigation row below the block and the School hub destination under «المجتمع المدرسي».
 
+### Phone web (amended 2026-12-22)
+
+"Phone web" is the web app in a window narrower than 600 points, the width at which it already swaps the side navigation for a bottom bar.
+
+- **FR-021**: On phone web the bottom bar MUST match FR-001 and FR-019 for the selected role: same destinations, order, labels and icons as the apps, the scanner emphasised, the unread count on الرسائل (FR-016). The "المزيد" tab and sheet are removed.
+- **FR-022**: Phone web MUST have a School page at the role's own address with the content of FR-002 to FR-008, in the same section order. Sections MUST open and close without JavaScript.
+- **FR-023**: Every page the web offers a role MUST stay reachable on a phone: each is a bar destination, a Messages segment, an entry of one School section or, for the Simple layout, a shortcut on Home. Pages only the web has (FR-024) are placed in the section whose subject they share. A test MUST fail when a page has no place or two.
+- **FR-024**: The School page MAY list pages the apps do not have yet (duplicate review, import, behaviour notes feed, progress settings and any like them). They appear after the shared entries of their section.
+- **FR-025**: On phone web the inbox, conversations and suggestion box MUST show one segment row under the title الرسائل (FR-015), with the rules of FR-016 and FR-017. Their addresses, permissions and page contents do not change.
+- **FR-026**: On phone web the home blocks that the apps also have MUST come in the apps' order: school and greeting, attention, late registers where shown, classes running now, day summary, quick actions. Blocks only the web has stay after them. The web's late-registers strip stays hidden as decided in 027 FR-004.
+- **FR-027**: Desktop and tablet widths (600 points and more) MUST keep the current navigation and pages.
+- **FR-028**: `cargo run -p tokens -- parity` MUST compare the phone web's bar and section entries with the apps' tables and fail on a difference, so the three cannot drift apart unnoticed.
+
 ### Key Entities *(include if feature involves data)*
 
 - **School section**: one of the six named groups of pages; has a label, subtitle, order and the pages inside it.
@@ -187,6 +223,8 @@ A director opens the app and Home shows first what needs action: incomplete regi
 - **SC-006**: At 200% text size and in RTL, every bar label, section header and favourite remains readable and tappable with a target of at least 44 points.
 - **SC-007**: In the demo school, a teacher goes from Home to reading a notice discussion, a group chat and sending a suggestion in under 30 seconds each, using only الرسائل, and the tab count matches the unread items shown in the first two segments.
 
+- **SC-008**: For every demo role, the phone browser and both apps show the same bar labels in the same order and the same School sections, and every page the role could open before on phone web is still reachable in at most three taps.
+
 ## Assumptions
 
 - The six sections and their page lists are fixed in this version; school-specific section names or ordering are out of scope.
@@ -200,3 +238,5 @@ A director opens the app and Home shows first what needs action: incomplete regi
 - Search reuses the interactive search behaviour of 025 and the global people search of 028.
 - The design reference is option A of the 16 December 2026 mobile-v3 comparison; the other options (launcher grid, customisable dashboard) are out of scope, as are web changes and editable favourites.
 - Dependencies: 017 (iPhone parity), 025 (interactive search), 028 (bar, Home, registers), 027 (office grants).
+- Phone web is chosen by window width alone; installed web apps behave as the browser does. Native behaviour (system Back, sheets, offline registers, push settings) is not copied.
+- The web's finance officer home keeps its fees card. The Android finance home not showing the fee figures and recent payments of 012 FR-053 is a defect fixed with a test, not a change to this spec.

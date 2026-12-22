@@ -47,7 +47,7 @@ test('the office opens a group, a teacher, a room and a pupil week from their pa
 
   // The group page's header action opens the group's week, in the groups section.
   await page.goto(`${GROUPS}/${FIRST_A}`);
-  await page.getByRole('link', { name: 'الجدول' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'الجدول' }).click();
   await expect(page).toHaveURL(new RegExp(`/office/groups/${FIRST_A}/timetable`));
   await expectWeek(page);
   await page.goto(`${GROUPS}/${FIRST_A}/timetable?week=${week}`);
@@ -69,7 +69,7 @@ test('the office opens a group, a teacher, a room and a pupil week from their pa
   // A pupil of two groups: the record's header action opens a week with both groups' sessions.
   await page.goto(`${GROUPS}/${ARABIC}`);
   await page.getByTestId('group-roster').locator('a.cell-link').first().click();
-  await page.getByRole('link', { name: 'الجدول' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'الجدول' }).click();
   await expect(page).toHaveURL(/\/students\/[^/]+\/timetable/);
   await expectWeek(page);
   await page.goto(`${page.url().split('?')[0]}?week=${week}`);

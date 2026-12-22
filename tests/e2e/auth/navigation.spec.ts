@@ -1,7 +1,7 @@
 // Each role sees its own navigation (feature 001 FR-012, T092; components #19 bottom tab bar and #20
 // side navigation). Desktop shows the side navigation at the start edge (right in RTL), the phone
-// the bottom tab bar, both from one list. The director has more than five pages, so the phone bar
-// folds the rest into "المزيد"; the teacher's five pages fit on the bar.
+// the bottom tab bar. The phone bar is the apps' bar, and its last tab opens the School page with the
+// rest (033 FR-021, FR-022).
 //
 // Runs against the devserver with a fresh seeded database; the sign-in codes are read from the dev
 // mailer (support.ts). Fictional data only. No screenshot comparison on app pages (009 research R8).
@@ -26,6 +26,8 @@ function navs(page: Page, info: TestInfo) {
 }
 
 async function noAxeViolations(page: Page) {
+  // A link half under the sticky bar mid-scroll reads as a small target: show the whole page.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 3000 });
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
@@ -57,14 +59,14 @@ test('the director: the navigation is there, marks the page, and a click reaches
       await expect(shown.locator(`a[href="/s/sidr/director/${path}"]`)).toBeVisible();
     }
   } else {
-    // At most five tabs; the fifth is المزيد, and the rest are in its sheet.
+    // The apps' five tabs; the last is the School page.
     await expect(shown.locator('a')).toHaveCount(5);
-    await expect(shown.locator('a').last()).toContainText('المزيد');
+    await expect(shown.locator('a').last()).toContainText('المدرسة');
   }
   if (phone(info)) {
-    // 027: the school messages sit under المزيد on the phone, so the page is reached through its sheet.
-    await shown.locator('a').last().click();
-    await page.locator('#nav-more a[href="/s/sidr/director/inbox"]').click();
+    // 033: the school messages are a segment of الرسائل on the phone.
+    await shown.getByRole('link', { name: 'الرسائل' }).click();
+    await page.locator('.message-tabs a[href="/s/sidr/director/inbox"]').click();
   } else {
     await shown.locator('a[href="/s/sidr/director/inbox"]').click();
   }
@@ -77,37 +79,24 @@ test('the director: the navigation is there, marks the page, and a click reaches
   await context.close();
 });
 
-test('the director on a phone reaches the pages the bar folds into المزيد', async ({ browser, baseURL }, info) => {
-  test.skip(!phone(info), 'the bar is the phone navigation');
-  const { context, page } = await signedIn(browser, baseURL!, info, DIRECTOR);
-  await page.goto('/s/sidr/director/');
-  const more = page.locator('.bottom-bar a', { hasText: 'المزيد' });
-  await more.click();
-  const sheet = page.locator('#nav-more');
-  await expect(sheet).toBeVisible();
-  await expect(sheet.locator('a[href="/s/sidr/director/office/staff"]')).toBeVisible();
-  await expect(sheet.locator('a[href="/s/sidr/director/admin/settings"]')).toBeVisible();
-  await noAxeViolations(page);
-  await sheet.locator('a[href="/s/sidr/director/admin/settings"]').click();
-  await expect(page).toHaveURL(/\/s\/sidr\/director\/admin\/settings$/);
-  // The page is under المزيد, so that tab is the current one.
-  await expect(page.locator('.bottom-bar [aria-current="page"]')).toContainText('المزيد');
-  await context.close();
-});
-
-test('without JavaScript the bar still reaches every page: المزيد opens its sheet through :target', async ({ browser, baseURL }, info) => {
-  test.skip(!phone(info), 'the bar is the phone navigation');
-  const context = await browser.newContext({ ...info.project.use, baseURL, storageState: undefined, javaScriptEnabled: false });
-  await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
-  const page = await context.newPage();
-  await page.goto('/s/sidr/director/');
-  await page.locator('.bottom-bar a', { hasText: 'المزيد' }).click();
-  const sheet = page.locator('#nav-more');
-  await expect(sheet).toBeVisible();
-  await sheet.locator('a[href="/s/sidr/director/admin/people"]').click();
-  await expect(page).toHaveURL(/\/s\/sidr\/director\/admin\/people$/);
-  await context.close();
-});
+for (const [name, javaScriptEnabled] of [['with', true], ['without', false]] as const) {
+  test(`the director on a phone reaches the office pages from the School page ${name} JavaScript`, async ({ browser, baseURL }, info) => {
+    test.skip(!phone(info), 'the bar is the phone navigation');
+    const context = await browser.newContext({ ...info.project.use, baseURL, storageState: undefined, javaScriptEnabled });
+    await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
+    const page = await context.newPage();
+    await page.goto('/s/sidr/director/');
+    await page.locator('.bottom-bar a', { hasText: 'المدرسة' }).click();
+    await page.locator('.school-section summary', { hasText: 'الإدارة' }).click();
+    await expect(page.locator('.school-section a[href="/s/sidr/director/admin/settings"]')).toBeVisible();
+    if (javaScriptEnabled) await noAxeViolations(page);
+    await page.locator('.school-section a[href="/s/sidr/director/admin/settings"]').click();
+    await expect(page).toHaveURL(/\/s\/sidr\/director\/admin\/settings$/);
+    // The page was opened from the School page, so that tab is the current one.
+    await expect(page.locator('.bottom-bar [aria-current="page"]')).toContainText('المدرسة');
+    await context.close();
+  });
+}
 
 test('the phone bar never covers the last row of a long list, and the page still has its header and back arrow', async ({ browser, baseURL }, info) => {
   test.skip(!phone(info), 'the bar is the phone navigation');
@@ -135,16 +124,23 @@ test('the teacher: only their own pages, current page marked, a click reaches th
   await expect(hidden).toBeHidden();
 
   // Home, inbox, my week, my groups, my notes (040 FR-024), my details (012 FR-015 order), then conversations (031)
-  // and suggestions (030): nothing of the office. The phone bar folds what follows the fourth into المزيد.
+  // and suggestions (030): nothing of the office. The phone bar is the apps' bar (033 FR-021).
   const hrefs = await shown.locator('a[href^="/s/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   const all = ['/s/sidr/teacher/', '/s/sidr/teacher/inbox', '/s/sidr/teacher/schedule', '/s/sidr/teacher/groups', '/s/sidr/teacher/behaviour-notes', '/s/sidr/teacher/me', '/s/sidr/teacher/conversations', '/s/sidr/teacher/suggestions'];
-  expect(hrefs).toEqual(phone(info) ? all.slice(0, 4) : all);
+  const tabs = ['/s/sidr/teacher/', '/s/sidr/teacher/registers', '/s/sidr/teacher/office/scan', '/s/sidr/teacher/conversations', '/s/sidr/teacher/school'];
+  expect(hrefs).toEqual(phone(info) ? tabs : all);
   await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/teacher/');
 
-  await shown.getByRole('link', { name: 'مجموعاتي' }).click();
+  if (phone(info)) {
+    await shown.getByRole('link', { name: 'المدرسة' }).click();
+    await page.locator('.school-section summary', { hasText: 'المجتمع المدرسي' }).click();
+    await page.locator('.school-section a[href="/s/sidr/teacher/groups"]').click();
+  } else {
+    await shown.getByRole('link', { name: 'مجموعاتي' }).click();
+  }
   await expect(page).toHaveURL(/\/s\/sidr\/teacher\/groups$/);
   await expect(shown.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/teacher/groups');
+  await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', phone(info) ? '/s/sidr/teacher/school' : '/s/sidr/teacher/groups');
 
   await noAxeViolations(page);
   await context.close();

@@ -119,3 +119,20 @@ Convergence pass for the 2026-12-20 amendment (FR-020, User Story 6 scenario 5).
 - [X] T043 Regenerate the Home012 client and render the same block first in `ios/Manbitna/Pages/OfficeHome/OfficeHomeModels.swift` and `ios/Manbitna/Pages/OfficeHome/OfficeHomeView.swift`, with the same order, labels and actions as Android per FR-020, FR-012 (missing)
 - [X] T044 Add the iPhone test for the block order and the expand action in `ios/ManbitnaTests/` per US6/AC5 (missing)
 - [ ] T045 Run `cargo run -p tokens -- parity` and a side-by-side check of the block on both phones in the demo school per FR-012, SC-005 (missing)
+
+## Phase 12: US7 · Phone web (2026-12-22)
+
+One slice per pull request, in order: S5 = T046 to T050, S6 = T051 to T052, S7 = T053 to T054, S8 = T055 to T057.
+
+- [x] T046 [US7] Add failing tests in `crates/app/src/nav.rs`: the phone bar of every role, the scanner only with entrance authority, the side navigation unchanged (FR-021, FR-027)
+- [x] T047 [US7] Add failing tests in `crates/app/src/nav.rs`: every `DEFS` page of a role has exactly one place on the phone; a page the role may not open appears nowhere (teacher without cover grant, guardian, other school) (FR-023)
+- [x] T048 [US7] Build the bar and section tables in `crates/app/src/nav.rs` per `contracts/layouts.md`, remove `MoreSheet` and its template in `crates/app/templates/layouts/_app_nav.html` (FR-021, FR-023, FR-024)
+- [x] T049 [US7] Add the School page: route and handler `crates/app/src/web/school_hub.rs`, template `crates/app/templates/school/hub.html`, styles in `static/css/components/navigation.css`, strings in `locales/` in Arabic, French and English; sections work without JavaScript (FR-022)
+- [x] T050 [US7] Add `tests/e2e/school-page.spec.ts`: per demo role at 390 points the bar labels, the School sections, every entry answers 200; at 1280 points the side navigation is unchanged (SC-008)
+- [ ] T051 [US7] Add a failing test for segment visibility by role and school opt-in (FR-025)
+- [ ] T052 [US7] Add the segment row in `crates/app/templates/components/messages.html` and include it in `inbox/list.html`, `conversations/workspace.html`, `suggestions/box.html`; the الرسائل badge sums inbox and chat unread only (FR-016, FR-025)
+- [ ] T053 [US7] Add a failing test for the office home block order and the hidden late strip in `crates/app/src/homes.rs` (FR-026)
+- [ ] T054 [US7] Add classes-now and day-summary blocks in `crates/app/src/homes.rs` and `crates/app/templates/homes/director.html`, order and hide by CSS under 600 points; align teacher, guardian and student block order in `homes/_sections.html` and `homes/guardian.html` (FR-026)
+- [ ] T055 [US7] Extend `tools/tokens/src/parity.rs` to compare the web bar and sections with `RoleLayout.kt` and `SchoolSections.kt`, with a test that a removed entry fails (FR-028)
+- [ ] T056 [US7] Screenshot every demo role on phone web, Android and iPhone side by side; Arabic RTL, 200% text, 320 points; record in `checklists/validation.md` (SC-006, SC-008)
+- [ ] T057 [US7] Measure Worker CPU and subrequests of the office home and School page; update `specs/README.md`

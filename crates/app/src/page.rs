@@ -220,6 +220,9 @@ pub struct Shell {
     /// The side navigation and the phone tab bar (FR-012); `None` when the role has only a home.
     pub nav: Option<NavView>,
     entries: Vec<nav::Entry>,
+    bar: Vec<nav::Entry>,
+    /// The address being shown ([`Shell::at`]).
+    path: String,
     tr: Translator,
 }
 
@@ -280,9 +283,12 @@ impl Shell {
         if let Some(e) = entries.iter_mut().find(|e| e.id == "behaviour-notes") {
             e.badge = u32::try_from(actor.behaviour_unread).unwrap_or(u32::MAX);
         }
+        let bar = nav::phone_bar(&member(actor), &actor.school.slug, &entries, crate::web::office::scan::entrance_capable(actor));
         Shell {
-            nav: nav::view(&entries, tr),
+            nav: nav::view(&entries, &bar, tr),
             entries,
+            bar,
+            path: String::new(),
             tr,
             school,
             logo_url: logo_path(actor.school.logo_object_key.as_deref()),
@@ -340,9 +346,33 @@ impl Shell {
     pub fn with_notification_badge(mut self, count: i64) -> Self {
         if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == "notification-center") {
             entry.badge = u32::try_from(count).unwrap_or(u32::MAX);
-            self.nav = nav::view(&self.entries, self.tr);
+            self.nav = nav::view(&self.entries, &self.bar, self.tr);
         }
         self
+    }
+
+    /// The School page's sections (033 FR-022): each title with its rows, badges included.
+    pub fn school_sections(&self, actor: &Actor) -> Vec<(String, Vec<nav::Entry>)> {
+        let scan = crate::web::office::scan::entrance_capable(actor);
+        nav::school_sections(&member(actor), &actor.school.slug, &self.entries, scan)
+            .into_iter()
+            .map(|(key, rows)| (self.tr.t(key), rows))
+            .collect()
+    }
+
+    /// The Messages segments of a phone (033 FR-025): one row on the announcements, conversations
+    /// and suggestion box list pages, empty elsewhere (a thread or a draft has its back arrow) or when the role has only one of them.
+    pub fn message_tabs(&self) -> Vec<crate::ui::Tab> {
+        let rows: Vec<crate::ui::Tab> = [("inbox", "inbox-title"), ("conversations", "conversations-nav"), ("suggestions", "suggestions-title")]
+            .into_iter()
+            .filter_map(|(id, key)| self.entries.iter().find(|e| e.id == id).map(|e| (e, key)))
+            .map(|(e, key)| crate::ui::Tab { label: self.tr.t(key), href: e.href.clone(), selected: e.href == self.path, badge: String::new() })
+            .collect();
+        if rows.len() > 1 && rows.iter().any(|t| t.selected) { rows } else { Vec::new() }
+    }
+
+    pub fn messages_label(&self) -> String {
+        self.tr.t("nav-messages")
     }
 
     pub fn install_label(&self) -> String {
@@ -353,7 +383,9 @@ impl Shell {
     #[must_use]
     pub fn at(mut self, path: &str) -> Shell {
         nav::mark(&mut self.entries, path);
-        self.nav = nav::view(&self.entries, self.tr);
+        nav::mark(&mut self.bar, path);
+        self.path = path.trim_end_matches('/').to_string();
+        self.nav = nav::view(&self.entries, &self.bar, self.tr);
         self
     }
 }

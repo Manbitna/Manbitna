@@ -148,7 +148,7 @@ test('at 200% text the teacher bar names every tab in full and the page ends abo
     // An Arabic word is never split into letters: a one-word label is one line.
     if (!/\s/.test(name)) expect(l.height, `${name} stays on one line`).toBeLessThan((await label.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))) * 1.5);
   }
-  await expect(bar.getByRole('link', { name: 'مجموعاتي' })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'المدرسة' })).toBeVisible();
 
   // The bar is in the flow and sticks to the bottom edge: the page ends exactly where it begins.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
