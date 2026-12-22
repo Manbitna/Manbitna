@@ -62,6 +62,8 @@ async fn fetch(
     let headers = req.headers().clone();
     let log = runtime::logger(&env);
     let facts = app::obs::RequestFacts::default();
+    let browser = runtime::browser_telemetry(&env)
+        .map(|config| app::browser_telemetry::BrowserRequest::new(config, id.0, facts.clone()));
     let counters = app::obs::Counters::default();
     let trace = db_trace::DbTrace::default();
     let (socket, abort) = oneshot::channel();
@@ -87,7 +89,7 @@ async fn fetch(
             log.emit(&trace.wait_entry(id, "deadline", elapsed));
             (
                 Ok(
-                    interrupted_response(ProblemCode::RequestTimeout, id, &method, &path, &headers)
+                    interrupted_response(ProblemCode::RequestTimeout, id, &method, &path, &headers, browser)
                         .await,
                 ),
                 true,
@@ -102,6 +104,7 @@ async fn fetch(
                     &method,
                     &path,
                     &headers,
+                    browser,
                 )
                 .await),
                 false,
@@ -192,6 +195,9 @@ async fn fetch_inner(
     req.extensions_mut().insert(id);
     req.extensions_mut().insert(facts);
     req.extensions_mut().insert(log.clone());
+    if let Some(config) = runtime::browser_telemetry(&env) {
+        req.extensions_mut().insert(config);
+    }
     match runtime::http_db(&env, ctx.clone(), trace.clone(), abort) {
         Ok(db) => {
             req.extensions_mut().insert(db);

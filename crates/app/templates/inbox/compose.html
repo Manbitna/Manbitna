@@ -4,7 +4,7 @@
 {% block page_head %}<link rel="stylesheet" href="/css/inbox-picker.css"><script src="/js/inbox-draft.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
-{% if let Some(message) = error %}<p role="alert">{{ message }}</p>{% endif %}
+{% if let Some(message) = error %}<p role="alert" data-report-problem="feedback_error">{{ message }}</p>{% endif %}
 {% if let Some(p) = summary %}
 <section class="of-panel of-pad stack" aria-labelledby="inbox-preview-title" data-testid="inbox-preview">
   <h2 class="t-heading" id="inbox-preview-title">{{ tr.t("inbox-review-title") }}</h2>

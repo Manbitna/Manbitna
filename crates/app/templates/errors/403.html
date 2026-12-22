@@ -3,7 +3,7 @@
    page outside their active role, in another school, or after their role ended. It shows the
    refusal and nothing of the page that was asked for; the server reads no data for it. #}
 {% block content %}
-<div class="empty page page-reading" data-page="forbidden">
+<div class="empty page page-reading" data-report-problem="{{ code }}" data-page="forbidden">
   <h1 class="t-title">{{ title }}</h1>
   <p class="empty-text t-body">{{ body }}</p>
   <p class="empty-detail t-small">{{ hint }}</p>

@@ -53,7 +53,7 @@
   const native = "commandForElement" in HTMLButtonElement.prototype;
   const failed = (form) => form.querySelector(".form-failure");
   const fail = (e, state) => {
-    const { elt, requestConfig } = e.detail;
+    const { elt, requestConfig, xhr } = e.detail;
     const form = elt.closest?.("form");
     const tpl = document.getElementById("form-failure");
     if (!form || !tpl || requestConfig?.verb === "get") return;
@@ -65,6 +65,11 @@
     const at = form.querySelector(".sheet-actions, .dialog-actions, [type=submit]");
     if (at) at.before(box);
     else form.append(box);
+    window.mbReportFeedback?.(
+      xhr?.getResponseHeader("X-Manbitna-Problem-Code") || (state === "rejected" ? "form_rejected" : "form_unconfirmed"),
+      "form",
+      { requestId: xhr?.getResponseHeader("X-Request-ID"), status: xhr?.status },
+    );
     box.focus();
   };
 
@@ -171,6 +176,9 @@
       main.prepend(notice);
     }
     notice.textContent = message;
+    window.mbReportFeedback?.(xhr.getResponseHeader("X-Manbitna-Problem-Code") || "request_interrupted", "banner", {
+      requestId: xhr.getResponseHeader("X-Request-ID"), status: xhr.status,
+    });
     interruptionSource = elt;
   });
   document.addEventListener("htmx:afterRequest", (e) => {

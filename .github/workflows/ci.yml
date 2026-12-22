@@ -69,10 +69,15 @@ jobs:
       - name: brand check (exports, manifest and favicons match a fresh build)
         run: cargo run -q -p brand -- check
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Budget report
         run: |
           if [ -f tools/tokens/src/budget.rs ]; then
-            cargo run -q -p tokens -- budget
+            tools/deploy/build-static.sh "$RUNNER_TEMP/web-build"
+            cargo run -q -p tokens -- budget --root "$RUNNER_TEMP/web-build"
           else
             echo "tools/tokens/src/budget.rs does not exist yet: skipped."
           fi

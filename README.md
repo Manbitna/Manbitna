@@ -86,7 +86,7 @@ Hyperdrive against the local database named in that file (`manbitna_dev`, role `
 also compile for Workers: `cargo build -p app -p design -p db -p domain -p arabic -p i18n -p worker@0.1.0 --target wasm32-unknown-unknown`.
 
 **Checks.** `MANBITNA_REQUIRE_DB=1 DATABASE_URL_OWNER=… cargo test --workspace`; `cargo clippy
---workspace --all-targets`; `cargo run -p tokens -- verify`; `cargo run -p tokens -- budget`;
+--workspace --all-targets`; `cargo run -p tokens -- verify`;
 `cargo run -p brand -- check`; `cargo run -p i18n-export -- --check`; `npx stylelint "static/css/**/*.css"`;
 targeted 002 suites (`cargo test -p access-tests --test access -- students_`, `cargo test -p app --test 'students_*'`,
 `cargo test -p arch-tests`, `npx playwright test tests/e2e/students tests/e2e/family`), targeted 004
@@ -97,6 +97,14 @@ end-to-end suite `npm ci && npx playwright install chromium && npx playwright te
 starts the devserver; with `DATABASE_URL_OWNER` set the signed-in suites run too, `MANBITNA_PORT`
 picks the port). Sample rosters for import testing live under `tools/seed/fixtures/roster-sample*`
 (fictional data only).
+
+To check the compressed budget against the deployment assets, use:
+
+```bash
+web_build="$(mktemp -d)"
+tools/deploy/build-static.sh "$web_build"
+cargo run -p tokens -- budget --root "$web_build"
+```
 
 **Infrastructure** (Neon, Cloudflare, GitHub settings, deploys) is code in `infra/` and is applied
 from CI; the flow and the runbooks are in [infra/README.md](infra/README.md). Never change a

@@ -1,5 +1,4 @@
-# Feature 032 (R9). The team and the three projects were created with the Sentry CLI on 2026-12-17; the
-# environment root imports them (import blocks live in the root, OpenTofu allows them nowhere else).
+# Feature 032. The production environment imports the existing team and mobile projects.
 resource "sentry_team" "this" {
   organization = var.organization
   name         = var.team_slug
@@ -13,7 +12,7 @@ resource "sentry_project" "this" {
   name         = each.key
   slug         = each.key
   teams        = [sentry_team.this.slug]
-  platform     = endswith(each.key, "android") ? "android" : "apple-ios"
+  platform     = lookup({ manbitna-web = "javascript", manbitna-android = "android" }, each.key, "apple-ios")
 
   # No IP address and no data scrubbing gaps: the apps already send no person identifier (FR-013).
   scrub_ip_addresses     = true
@@ -21,8 +20,7 @@ resource "sentry_project" "this" {
   data_scrubber_defaults = true
 }
 
-# One key per project, named for this module. The key Sentry made with each project ("Default") stays
-# unmanaged; revoke it once the apps use this one.
+# One release key per project. Sentry may also create a default key.
 resource "sentry_key" "this" {
   for_each = var.app_projects
 

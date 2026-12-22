@@ -300,9 +300,29 @@ pub fn config(env: &Env) -> Config {
 
 thread_local! {
     static ROUTER: OnceCell<Router> = const { OnceCell::new() };
+    #[cfg(not(feature = "demo"))]
+    static BROWSER_TELEMETRY: OnceCell<Option<Arc<app::browser_telemetry::BrowserTelemetry>>> = const { OnceCell::new() };
     /// Whether the demo database has passed the startup guard in this isolate.
     #[cfg(feature = "demo")]
     static DEMO_CHECKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub fn browser_telemetry(env: &Env) -> Option<Arc<app::browser_telemetry::BrowserTelemetry>> {
+    #[cfg(feature = "demo")]
+    {
+        let _ = env;
+        None
+    }
+    #[cfg(not(feature = "demo"))]
+    BROWSER_TELEMETRY.with(|cell| {
+        cell.get_or_init(|| {
+            app::browser_telemetry::BrowserTelemetry::production(
+                &setting(env, "ENVIRONMENT").ok()?,
+                &setting(env, "SENTRY_DSN_WEB").ok()?,
+                &setting(env, "GIT_REVISION").unwrap_or_default(),
+            )
+        }).clone()
+    })
 }
 
 /// The startup guard of a demo Worker: the database holds only the demo template and its copies

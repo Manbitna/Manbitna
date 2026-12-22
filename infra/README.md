@@ -154,7 +154,7 @@ Every Worker log line is one JSON object with fixed keys, listed in
 [`specs/032-observability/contracts/log-fields.md`](../specs/032-observability/contracts/log-fields.md).
 Workers Logs indexes each key, so filter on a field, not on text.
 
-- One request: filter `req` equal to the response's `X-Request-ID` (also on the error page). It returns
+- One request: filter `req` equal to the response's `X-Request-ID` (also shown on timeout error pages). It returns
   the `request` summary line and any `error`, `db_wait`, `job` or `send` line of that request.
 - From an app report: the apps send their own `X-Client-Request-ID`; filter `creq` equal to it, then read `req`
   from the line to follow the request.
@@ -179,6 +179,61 @@ Workers Logs indexes each key, so filter on a field, not on text.
   Only the code is logged, never the message, which can quote a value. A request that ended at its deadline has
   `outcome=timed_out` and no `fault` unless the connection had already broken.
 - Queue and scheduled jobs log `ev=job` with `job`, `attempt` and `outcome`.
+
+#### Monitor failed web requests (032 FR-034 to FR-036)
+
+In **Workers & Pages → manbitna-production → Observability**, set the time range and run
+this filter in Query Builder. The production Worker handles both web pages and API calls.
+
+```text
+ev = "request" AND status >= 400
+```
+
+Use the events view to see individual failures. Use a Count visualization grouped by
+`status`, `route` and `code` to see which failures recur. Add `AND status >= 500` for server
+errors, or filter by `code`, `check` and `deny` to investigate refusals. To investigate a
+specific report, ask for the request reference or the approximate time with time zone and
+the action the person took. For an in-page request, its browser Network entry has the
+`X-Request-ID` response header. Copy only the reference from that entry.
+
+The CLI lists retained failures as JSON lines, including failed fetch invocations with no
+application summary. Use an account with Workers Logs read access and `cf auth login`.
+
+```bash
+export CLOUDFLARE_ACCOUNT_ID=<account-id>
+tools/obs/failures.sh production 24
+tools/obs/failures.sh staging 1 | jq -c 'select(.status == 503)'
+tools/obs/request.sh <request-id-or-cf-ray>
+```
+
+HTTP rows include the UTC time, status, route template, request ID, revision and any available
+problem or policy reason. Runtime rows show the Worker outcome and correlation IDs when
+available. Use `ray_id` with `request.sh`, or filter by `$metadata.requestId` in the dashboard
+using `invocation_id`. To view the runtime failures in Query Builder, use
+`$metadata.type = "cf-worker-event" AND $workers.eventType = "fetch" AND $workers.outcome != "ok"`.
+A runtime row can refer to the same invocation as an HTTP row. Count the HTTP query alone
+when calculating HTTP failure totals.
+
+This view can query up to seven days of retained logs. New entries typically take 15–60
+seconds to arrive. Requests rejected before the Worker runs, assets served directly without
+a Worker invocation, and browser-only JavaScript errors are outside this view.
+[Cloudflare Query Builder](https://developers.cloudflare.com/workers/observability/query-builder/)
+
+**Email alerts.** Cloudflare documents configuring SQL-based Monitors in the dashboard.
+Under **Observability → Alerts → Monitors**, create a Threshold monitor if the account
+exposes the Workers Logs dataset and the necessary fields in its query builder:
+
+1. Select the Workers Logs dataset and Count. Scope to `manbitna-staging` and count fetch
+   invocation records whose HTTP response status is 400 or above or whose runtime outcome
+   indicates a failure. Use the dataset's field labels and the query preview to verify the
+   filters before saving. Keep the query aggregate-only.
+2. Set the threshold to above zero per evaluation window and select the owner's email.
+   Confirm the count rises after a staging request to a missing page. Verify delivery before
+   enabling the equivalent monitor for `manbitna-production`.
+3. Use the time window in the email to open the failure list. If the dataset or fields
+   are unavailable on the account, use the Query Builder or CLI list.
+
+[Cloudflare Monitors](https://developers.cloudflare.com/notifications/monitors/)
 
 Levels are `error`, `warn`, `info` and `debug`. `info` is the default and the only level the pilot needs. To turn
 `debug` on for one environment, set `log_level = "debug"` on the Cloudflare module call in
@@ -564,9 +619,8 @@ alert window and validate late-event recovery with the 005 quickstart.
 
 ### 6. Sentry (feature 032)
 
-Crash reports of the Android and iPhone apps. The module `modules/sentry` is applied by `envs/production` only
-(the organisation `dogganidhal`, US region, is shared by both environments). No server errors go to Sentry in
-v1 (research R11).
+The Android, iPhone and web projects live in the existing US Sentry organization. CI applies
+`modules/sentry` from `envs/production`. Worker request logs remain in Cloudflare Workers Logs.
 
 **Provider token (bootstrap secret `TOFU_SENTRY_TOKEN`).** In Sentry, Settings, Developer Settings, create an
 internal integration named `manbitna-opentofu` with Admin on Project, Team and Alerts, Read on Organization.
@@ -585,6 +639,19 @@ in Sentry, Settings, Projects, manbitna-server, Remove Project.
 
 **What is written to GitHub.** The apply sets the production-environment secrets `SENTRY_DSN_ANDROID` and
 `SENTRY_DSN_IOS`. They are read only by release jobs; debug and demo builds never get them (FR-017).
+
+**Web reporting.** The production infrastructure apply creates `manbitna-web` and includes its client
+key in the masked `worker_secrets` output as `SENTRY_DSN_WEB`. Deploy the production Worker after that
+apply so the deploy pushes the binding. The production browser receives the public ingest endpoint
+and sends compact events from an isolated frame. Demo, staging and development do not load this reporter.
+
+Open Sentry **Issues** and select `manbitna-web`. The `kind` tag distinguishes `visible_error`,
+`javascript` and `network`. Use `code` and `screen` to identify what failed. When an event has
+`request_id`, paste it into `tools/obs/request.sh` to see the corresponding Worker request.
+
+After deploying, visit a fictional missing URL on the public production host and verify a
+`visible_error` event with code `not_found`. Compare its `request_id` to the response header.
+Confirm the payload contains no raw URL, school hostname, message text, request data, or IP address.
 
 **Upload token (`SENTRY_AUTH_TOKEN`).** Sentry refuses to create organisation tokens (403) for an
 internal-integration token, so the module creates it only when `sentry_create_ci_token = true`, with a

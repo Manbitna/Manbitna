@@ -33,6 +33,7 @@ pub mod account;
 pub mod api;
 pub mod assets;
 pub mod auth;
+pub mod browser_telemetry;
 pub mod calendar;
 pub mod changes;
 pub mod check_in;

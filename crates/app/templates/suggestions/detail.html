@@ -7,7 +7,7 @@
 <div class="of-page">
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
-{% if let Some(text) = problem %}<div role="alert">{{ fb::banner("warning", text) }}</div>{% endif %}
+{% if let Some(text) = problem %}<div role="alert" data-report-problem="feedback_error">{{ fb::banner("warning", text) }}</div>{% endif %}
 <article class="of-panel of-pad of-page">
   <p class="t-small">{{ meta }}</p>
   <p><span class="chip" data-kind="neutral" data-testid="state">{{ state }}</span></p>

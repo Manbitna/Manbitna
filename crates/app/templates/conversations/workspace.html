@@ -87,7 +87,7 @@
   {# Main pane: active conversation stream, notice hero / chat bubbles / polls, and sticky composer #}
   <section class="conv-pane" aria-label="{{ tr.t("conversations-title") }}">
     {% if let Some(text) = notice %}<div class="conv-flash">{{ fb::banner("success", text, "", "", tr.t("action-close")) }}</div>{% endif %}
-    {% if let Some(text) = problem %}<div class="conv-flash" role="alert">{{ fb::banner("warning", text) }}</div>{% endif %}
+    {% if let Some(text) = problem %}<div class="conv-flash" role="alert" data-report-problem="feedback_error">{{ fb::banner("warning", text) }}</div>{% endif %}
 
     {% if let Some(a) = active %}
     <div class="conv-bar">

@@ -17,6 +17,29 @@ of each app with its DSN.
 6. Read the invocation log's CPU time for 100 requests before and after (SC-004). Check a week of volume
    against the free allowance (SC-005).
 
+## Web failure monitoring (SC-010)
+
+1. Run `python3 tools/obs/test-failures.py` to verify filtering, pagination, correlation and output privacy.
+2. With authorized staging log access, open the sign-in page and a missing page, and record
+   the missing page's response headers. Include a known staging 5xx from the same time range.
+3. Run `tools/obs/failures.sh staging 1`. Expect one HTTP row per failed request, with the
+   distinct status, route and request ID. Follow both IDs using `tools/obs/request.sh`.
+4. If an errored fetch invocation is available, check that its runtime outcome and Ray ID
+   or invocation ID are present in the list and resolve in Query Builder.
+5. Preview the aggregate threshold query for staging using the
+   [runbook](../../infra/README.md#monitor-failed-web-requests-032-fr-034-to-fr-036).
+   Verify that the missing page increased the count and check email delivery when enabled.
+
+## Browser Sentry (SC-011)
+
+1. Run `cargo test -p app --lib browser_telemetry` and its demo-feature counterpart.
+2. Run `npx playwright test tests/e2e/browser-telemetry.spec.ts --project desktop`. The
+   fixture intercepts the SDK-free intake request and verifies a 2xx error toast and banner,
+   JavaScript failures, transport failure, privacy and bounded offline delivery.
+3. Apply production infrastructure through CI, then deploy. Follow the
+   [web Sentry smoke test](../../infra/README.md#6-sentry-feature-032) to verify receipt in
+   `manbitna-web` using a fictional public route.
+
 ## Apps (M2)
 
 1. Android: `./gradlew :app:testDebugUnitTest --tests '*TelemetryScrubTest'` and the demo-no-key test.

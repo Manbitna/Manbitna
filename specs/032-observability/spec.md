@@ -55,6 +55,32 @@ The owner does not watch dashboards. A new crash type or a spike must reach them
 1. Given a crash type not seen before in a release, one email alert reaches the owner. A repeat does not send another within a day.
 2. Given the daily free request ceiling is close, the owner is warned by 001's existing usage thresholds. The log allowance cannot run out before that ceiling does.
 
+### User Story 6 - Review failed web requests (Priority P1)
+
+The owner reviews production failures by time, HTTP status, action and reason, then follows
+one failure to its request evidence. A reported failure can be found from its request reference
+or from the approximate time and action when the reporter has no reference.
+
+1. Given successful requests and HTTP 400, 404, 429 and 503 responses in the same time range,
+   the failure view lists each failed request with its status, route template, reason when
+   available, and request ID. The owner can count recurring failures by route, status and reason.
+2. Given a Worker exception that prevented an application summary, its failed invocation is
+   visible with the runtime outcome and Cloudflare's correlation identifiers when available.
+3. If the account supports a scheduled alert on the failure signal, the owner can receive
+   a threshold notification and use the same failure view to investigate it.
+
+### User Story 7 - See failures experienced in the browser (Priority P1)
+
+The owner can find a visible web error even when the response was successful, and
+diagnose a browser failure even when no response arrived.
+
+1. A page or fragment displays an error banner, or a request displays an error toast.
+   The web Sentry project receives a fixed code, screen, and response request ID when known.
+   This also works for an error message delivered in a 2xx response.
+2. An uncaught exception, unhandled rejection, or web request transport failure occurs.
+   The project receives a separately identifiable browser event. Canceling a request
+   and hiding a control after a permission check produce no browser failure event.
+
 ### Edge Cases
 
 - No connection: the apps queue reports on the phone and send them later. They never block or slow the screen the user is on.
@@ -123,6 +149,18 @@ The summary says how a request ended, not what it did. These entries say what it
 - **FR-031** Every statement that changes data MUST be counted by verb (`insert`, `update`, `delete`) and table, read from the statement template, and logged as a step `write` with the statements run (`stmts`) and the rows the database reported (`rows`). A row lock, an upsert's update branch and a read are not writes. A statement the logger cannot classify is not guessed at and is not logged.
 - **FR-032** The steps of one request are bounded: at most 32 distinct policy questions and 16 distinct verb and table pairs. A request over a bound drops the extra ones, never the summary.
 
+### Web failure monitoring
+
+- **FR-034** The owner MUST be able to list retained HTTP responses of 400 and above for a selected deployed environment and time range, including API requests made by the web app. Each application row MUST include the status, UTC time, method, route template, outcome, available reason codes, revision and request ID. A large result MUST be paginated.
+- **FR-035** The owner MUST be able to find failed HTTP Worker invocations even when the application did not write a summary. The failure view MUST identify these by runtime outcome and carry the Cloudflare Ray ID or invocation ID when available. It MUST omit raw URLs, headers, error text and school identifiers. The runbook MUST cover grouping HTTP failures and following a reported reference.
+- **FR-036** The owner MUST have a runbook for enabling scheduled failure-count email alerts where the existing Cloudflare plan exposes the required dataset. The alert MUST include aggregate counts only. There is no school-facing notification or mobile push for these operator events.
+
+### Browser errors
+
+- **FR-037** The web app MUST report visible error banners and error toasts using a fixed code, safe screen or action, and the server request ID when available. It MUST report feedback returned with 2xx responses and exclude success and informational feedback.
+- **FR-038** Uncaught JavaScript exceptions, unhandled promise rejections, and transport failures of app fetch and htmx requests MUST be distinguishable from visible errors. An intentional abort MUST be ignored. A failed request without a response has no server request ID.
+- **FR-039** Browser events MUST go to a dedicated project in the existing Sentry organization. Build events from approved fields only. Exclude DOM text, URL and referrer, form input, exception messages and raw stacks, identifiers of people or schools, and request and response data. The provider MUST scrub IP addresses. No demo or unconfigured build may send events. Delivery MUST be asynchronous, bounded and compatible with the web JavaScript budget. No school-facing push is needed.
+
 ### Key Entities
 
 - **Request ID** a unique value for one request. Created by the client or server, returned on every response, present on every log entry and every app error report about that call.
@@ -143,6 +181,8 @@ The summary says how a request ended, not what it did. These entries say what it
 - **SC-007** A new crash type triggers exactly one owner email, within 15 minutes.
 - **SC-009** With `log_level = "debug"`, a request that marks attendance, saves a student or publishes a timetable shows which policy checks it passed and which tables it changed and by how many rows. At `info` none of this appears and the log volume is unchanged.
 - **SC-008** For each server failure forced in tests (a SQL error, a peer-closed connection, a socket error, a failed connect, a deadline, an internal error), the request summary alone names the route and the cause class, and the matching `db_wait` entry names the SQLSTATE or fault.
+- **SC-010** A staging 404 and 5xx are distinguishable in the failure view, and their request IDs resolve to the original summaries. A failed runtime invocation is identifiable by its Cloudflare reference. Local tests verify pagination and output redaction.
+- **SC-011** A visible error delivered with 2xx, an uncaught script exception and a transport failure produce distinct, correlated events when applicable. A success toast, debug access denial, aborted request and demo page produce none. A marker in page content, exception text and a request URL is absent from the transmitted envelope.
 
 ## Assumptions
 
@@ -150,6 +190,6 @@ The summary says how a request ended, not what it did. These entries say what it
 - Sentry's free Developer plan is the chosen monitoring service (decided by the owner, 2026-12-17). Its limits (about 5k errors a month, one user, short retention) fit the pilot. Passing them is a recorded decision per the constitution.
 - Cloudflare Workers Logs, enabled by 001 FR-026, remains the server log store. Its 0.5 GB per day allowance and seven-day retention are accepted. An external log store is out of scope.
 - Request IDs already exist (001 FR-026a); this feature extends them to every response, every entry and the apps.
-- Out of scope: product analytics, session replay, screenshots, user feedback widgets, web page error monitoring, a status page, uptime probes, and tracing across the database.
+- Out of scope: product analytics, session replay, screenshots, user feedback widgets, a status page, uptime probes, and tracing across the database. The server failure view covers retained Worker telemetry. Browser reporting covers application code and requests observed by the loaded browser reporter. Delivery depends on connectivity and the existing Sentry quota.
 - Under Law 18-07, crash data with no personal details sent to a vendor abroad needs the same recorded review as other transfers, before any real school installs the apps.
 - Depends on 001 (request context, tenant), 017 (app parity), 010 (demo build) and the infrastructure rules in the constitution.

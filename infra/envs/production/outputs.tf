@@ -40,6 +40,7 @@ output "worker_secrets" {
     CHECK_IN_SECRET = module.cloudflare.check_in_secret
     REVIEW_SIGN_IN  = module.cloudflare.review_sign_in
     EMAIL_API_KEY   = var.email_api_key
+    SENTRY_DSN_WEB  = module.sentry.dsn["manbitna-web"]
   }
   sensitive = true
 }

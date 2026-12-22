@@ -216,22 +216,27 @@ async fn remind(
     // answered by a toast instead of a redirect.
     let in_place = headers.contains_key("hx-request") && !headers.contains_key("hx-boosted");
     let tr = crate::page::translator_for_actor(&req.actor);
-    let toast = |key: &str| {
+    let toast = |key: &str, error: Option<&'static str>| {
         let mut reply = StatusCode::NO_CONTENT.into_response();
-        reply.headers_mut().insert("hx-trigger", crate::web::office::timetable::toast(&tr.t(key)));
+        let message = tr.t(key);
+        let trigger = match error {
+            Some(code) => crate::web::office::timetable::error_toast(&message, code, auth.request_id),
+            None => crate::web::office::timetable::toast(&message),
+        };
+        reply.headers_mut().insert("hx-trigger", trigger);
         Ok(private_no_store(reply))
     };
     match registers::remind(&req, session_id, uuid_v7((config.now_ms)()), now).await {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
             if in_place {
-                return toast("outstanding-reminded-toast");
+                return toast("outstanding-reminded-toast", None);
             }
             Ok(private_no_store(see_other(&back_with("notice", "outstanding-reminded-toast"))))
         }
-        Err(Refusal::RateLimited(_)) if in_place => toast("problem-rate-limited"),
+        Err(Refusal::RateLimited(_)) if in_place => toast("problem-rate-limited", Some("rate_limited")),
         // The register arrived after the home was loaded.
-        Err(Refusal::RegisterSubmitted(_)) if in_place => toast("home-remind-submitted"),
+        Err(Refusal::RegisterSubmitted(_)) if in_place => toast("home-remind-submitted", Some("register_submitted")),
         Err(Refusal::RateLimited(_)) => Ok(private_no_store(see_other(&back_with("problem", "problem-rate-limited")))),
         Err(r) => Err(crate::api::registers::map_register_refusal(r, &auth)),
     }

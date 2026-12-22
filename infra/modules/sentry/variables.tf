@@ -10,9 +10,9 @@ variable "team_slug" {
 }
 
 variable "app_projects" {
-  description = "Projects that receive app crash reports (feature 032, R9). manbitna-server is not here: the server has no Sentry source in v1 (R11)."
+  description = "Projects that receive browser and mobile error reports (feature 032)."
   type        = set(string)
-  default     = ["manbitna-android", "manbitna-ios"]
+  default     = ["manbitna-android", "manbitna-ios", "manbitna-web"]
 }
 
 variable "create_ci_token" {

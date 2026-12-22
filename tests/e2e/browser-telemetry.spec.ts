@@ -1,0 +1,108 @@
+import { expect, test } from '@playwright/test';
+
+const origin = 'https://school.example.test';
+const ingest = 'https://o1.ingest.us.sentry.io/api/2/envelope/?sentry_version=7&sentry_key=fixture';
+const documentId = '01a29f0f-861e-76d3-9c11-ec536792de3a';
+const responseId = '01a29f0f-861e-76d3-9c11-ec536792de3b';
+const marker = 'fictional-private-marker';
+const assets = process.env.MANBITNA_STATIC_DIR || 'static';
+const csp = "default-src 'self'; script-src 'self' 'nonce-fixture'; connect-src 'self' https://o1.ingest.us.sentry.io; frame-ancestors 'none'";
+const html = `<!doctype html><meta charset="utf-8">
+  <script defer src="/js/browser-telemetry.js" nonce="fixture" data-endpoint="${ingest}" data-screen="/{role}/timetables/{id}"
+    data-request-id="${documentId}" data-release="5bda712"></script>
+  <script defer src="/js/htmx.min.js"></script><script defer src="/js/toast.js"></script>
+  <p class="banner" data-kind="error">${marker}</p>
+  <p class="banner" data-kind="error" hidden>${marker}</p>
+  <button id="submit" hx-get="/save" hx-target="#result">Save</button>
+  <button id="broken" hx-get="/htmx-failure">Read</button>
+  <div id="result"></div><div id="mb-toasts"></div>`;
+
+test('reports visible 2xx feedback and browser failures with private envelopes', async ({ page }) => {
+  const events: { tags: Record<string, string>; message: string }[] = [];
+  await page.route((url) => url.href === ingest, async (route) => {
+    const body = route.request().postData()!;
+    const headers = await route.request().allHeaders();
+    expect(headers.referer).toBeUndefined();
+    expect(headers.cookie).toBeUndefined();
+    expect(headers.origin).toBe('null');
+    expect(body).not.toContain(marker);
+    expect(body).not.toContain(origin);
+    events.push(JSON.parse(body.split('\n')[2]));
+    await route.fulfill({ status: 200 });
+  });
+  await page.route(`${origin}/js/*`, async (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop();
+    await route.fulfill({ path: `${assets}/js/${name}`, contentType: 'text/javascript' });
+  });
+  await page.route(`${origin}/save`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/html',
+    headers: {
+      'X-Request-ID': responseId,
+      'HX-Trigger': JSON.stringify({ toast: { message: marker, errorCode: 'slot_clash', requestId: responseId } }),
+    },
+    body: `<div class="banner" data-kind="error">${marker}</div>`,
+  }));
+  await page.route(`${origin}/technical-failure?*`, (route) => route.abort());
+  await page.route(`${origin}/htmx-failure`, (route) => route.abort());
+  await page.route(`${origin}/`, (route) => route.fulfill({
+    contentType: 'text/html', body: html, headers: { 'Content-Security-Policy': csp },
+  }));
+
+  await page.goto(`${origin}/`);
+  await expect.poll(() => events.length).toBe(1);
+  expect(events[0].tags).toMatchObject({ kind: 'visible_error', code: 'banner_error', request_id: documentId });
+  await page.click('#submit');
+  await expect.poll(() => events.length).toBe(3);
+  expect(events.map((e) => e.tags)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: 'visible_error', code: 'slot_clash', request_id: responseId }),
+    expect.objectContaining({ kind: 'visible_error', code: 'banner_error', request_id: responseId, http_status: '200' }),
+  ]));
+
+  await page.evaluate(async (privateText) => {
+    document.dispatchEvent(new CustomEvent('toast', { detail: { message: privateText } }));
+    const controller = new AbortController();
+    controller.abort();
+    await fetch('/canceled', { signal: controller.signal }).catch(() => {});
+    await fetch(`/technical-failure?${privateText}`).catch(() => {});
+    setTimeout(() => { throw new Error(privateText); }, 0);
+    setTimeout(() => { void Promise.reject(new Error(privateText)); }, 0);
+  }, marker);
+  await page.click('#broken');
+  await expect.poll(() => events.length).toBe(7);
+  expect(events.map((e) => e.tags)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: 'network', code: 'request_failed', action: 'fetch' }),
+    expect.objectContaining({ kind: 'network', code: 'request_failed', action: 'htmx' }),
+    expect.objectContaining({ kind: 'javascript', code: 'uncaught_exception' }),
+    expect.objectContaining({ kind: 'javascript', code: 'unhandled_rejection' }),
+  ]));
+  for (const { tags } of events.slice(3)) expect(tags.request_id).toBeUndefined();
+});
+
+test('the browser reporter bounds and drains offline events when the tab reconnects', async ({ page }) => {
+  let delivered = 0;
+  await page.route((url) => url.href === ingest, async (route) => {
+    delivered += 1;
+    await route.fulfill({ status: 200 });
+  });
+  await page.route(`${origin}/js/browser-telemetry.js`, (route) => route.fulfill({
+    path: `${assets}/js/browser-telemetry.js`, contentType: 'text/javascript',
+  }));
+  await page.route(`${origin}/`, (route) => route.fulfill({
+    contentType: 'text/html',
+    headers: { 'Content-Security-Policy': csp },
+    body: html.slice(0, html.indexOf('<script defer src="/js/htmx.min.js"')) + '<body></body>',
+  }));
+  await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }));
+  await page.goto(`${origin}/`);
+  await page.evaluate(() => {
+    const report = (window as Window & { mbReportFeedback: (code: string, action: string) => void }).mbReportFeedback;
+    for (let i = 0; i < 50; i++) report(`fixture_${i}`, 'banner');
+  });
+  expect(delivered).toBe(0);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: true });
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect.poll(() => delivered).toBe(12);
+});
