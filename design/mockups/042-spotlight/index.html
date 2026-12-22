@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manbitna · Spotlight</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eeeae2;color:#233733;font:14px system-ui}
+main{max-width:1530px;margin:auto;padding:24px}
+header,nav,figcaption{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:24px}
+h1{font-size:23px;letter-spacing:-.7px;margin:0}
+button,select,a{font:inherit;color:inherit;border:1px solid #ccc9bf;background:transparent;padding:9px 13px;border-radius:10px;cursor:pointer}
+a{background:#0f5a50;color:white;text-decoration:none}
+section{display:flex;gap:22px;flex-wrap:wrap}
+figure{margin:0;width:min(100%,390px);flex:auto;max-width:430px}
+figure:first-child{width:min(100%,720px);max-width:none;flex:4 1 720px}
+figcaption{justify-content:space-between;margin-bottom:10px;font-size:13px}
+iframe{width:100%;height:730px;border:1px solid #c8c8bc;border-radius:18px;background:white}
+@media(max-width:600px){main{padding:10px}nav{gap:6px}iframe{height:82dvh}}
+</style>
+<main>
+<header><h1>Manbitna / Spotlight</h1>
+<nav>
+<select id="role" aria-label="Role"><option>Director</option><option>Teacher</option><option>Guardian</option></select>
+<select id="step" aria-label="Scenario">
+<option value="مريم">Find a person</option><option value="">Quick actions</option>
+<option value="action">Start with a verb</option><option value="both">Verb + name</option>
+<option value="draft">Review destination</option><option value="زهراء">No matches</option>
+<option value="closed">Entry point</option></select>
+<button id="reset">Reset</button><a id="live" href="?live">Try full screen ↗</a>
+</nav></header>
+<section></section>
+</main>
+<template id="screen">
+<link rel="stylesheet" href="../../../static/css/tokens.css">
+<link rel="stylesheet" href="../../../static/css/components.css">
+<style>
+@font-face{font-family:Plex;src:url(../../../static/fonts/plex-arabic-400.woff2)}
+@font-face{font-family:Plex;font-weight:600;src:url(../../../static/fonts/plex-arabic-600.woff2)}
+@font-face{font-family:Kufi;src:url(../../../static/fonts/noto-kufi-arabic.woff2)}
+*{box-sizing:border-box}
+body{--green:var(--mb-main);--tint:color-mix(in srgb,var(--green) 9%,white);margin:0;background:var(--mb-bg);color:var(--mb-fg);font:16px/1.5 Plex,sans-serif}
+button,input,textarea{font:inherit;color:inherit;border:0;background:none;min-width:0}
+button{cursor:pointer;min-height:48px;border-radius:10px;padding:0 12px}
+button:hover{background:var(--tint);color:var(--green)}
+svg{width:21px;height:21px;flex:none}
+.flex,button,.hit,footer,header{display:flex;align-items:center;gap:12px}
+aside{background:white;padding:22px 14px;width:220px;height:100dvh;border-inline-end:1px solid var(--mb-line)}
+main{flex:1;padding:24px;min-width:0}
+img{width:40px}
+small,p{display:block;color:var(--mb-fg2);font-size:14px;margin:0}
+h1,h2{font:600 19px/1.8 Kufi;margin:0}
+h2{font-size:16px}
+article,.launch{background:white;padding:18px;border:1px solid var(--mb-line);border-radius:14px;margin-top:18px}
+.launch{padding:6px 12px;width:100%;color:var(--mb-fg2)}
+.hero,.primary{background:var(--green);color:white}
+.line{padding:17px 0;border-bottom:1px solid var(--mb-line)}
+dialog{padding:0;border:none;border-radius:20px;width:min(610px,94%);max-width:none;max-height:92dvh;box-shadow:0 22px 72px #13282135;color:inherit;overflow:hidden}
+dialog::backdrop{background:#13251f59;backdrop-filter:blur(3px)}
+.panel{display:flex;flex-direction:column;max-height:92dvh}
+header{padding:8px 20px 0;color:var(--green);font-size:14px;min-height:46px}
+.end{margin-inline-start:auto}
+.search{padding:2px 20px 12px;border-bottom:1px solid var(--mb-line);color:var(--green)}
+.search>svg{width:26px;height:26px}
+input{flex:1;width:100%;font-size:22px;outline:none;color:var(--mb-fg)}
+.search:focus-within{border-color:var(--green)}
+.search button,header button{min-width:48px;justify-content:center}
+#list{height:min(478px,65dvh);overflow:auto;padding:0 10px 12px;overscroll-behavior:contain}
+.label{padding:14px 12px 6px;font-size:13px;font-weight:600;color:var(--mb-fg2)}
+.hit{min-height:64px;border-radius:12px;padding:8px 12px;cursor:pointer}
+.hit:hover{background:var(--mb-surface)}
+.hit[aria-selected=true]{background:var(--tint);color:var(--green)}
+.glyph{width:40px;height:40px;display:grid;place-items:center;flex:none;border-radius:12px;color:var(--green);background:var(--mb-surface)}
+.initials{border-radius:50%;background:#faedce;color:#7a5112;font-weight:600}
+.hit[aria-selected=true] .glyph:not(.initials){background:white}
+.hit>.end{color:var(--mb-fg2);font-size:14px}
+footer{padding:12px 20px;background:var(--mb-surface);font-size:13px;color:var(--mb-fg2);border-top:1px solid var(--mb-line)}
+kbd{font:13px system-ui;background:white;border:1px solid var(--mb-line);border-radius:5px;padding:1px 5px}
+.empty{text-align:center;padding:36px 10px}
+.empty button{margin:10px auto;color:var(--green);background:var(--tint)}
+#detail{padding:18px 22px 32px;overflow:auto}
+textarea{display:block;border:1px solid var(--mb-line);border-radius:10px;padding:12px;width:100%;margin:16px 0}
+.phone,.handle,[hidden]{display:none}
+@media(max-width:680px){
+aside,footer,kbd{display:none}
+.phone{display:flex}
+main{padding:14px}
+dialog{margin:auto 0 0;width:100%;border-radius:24px 24px 0 0}
+.panel{padding-bottom:env(safe-area-inset-bottom,12px);max-height:92dvh}
+.handle{display:block;margin:10px auto 0;background:#cecfcf;height:4px;width:38px;border-radius:6px}
+header{padding:0 12px;gap:4px}
+.search{padding:2px 12px 8px;gap:6px}
+input{font-size:18px}
+#list{height:66dvh;padding-inline:6px}
+.hit{padding:8px;gap:9px}
+.ios .handle{margin-bottom:4px}
+.ios .search{background:var(--mb-surface);border-radius:12px;margin:0 12px;padding:2px 10px;border:none}
+.android dialog{border-radius:28px 28px 0 0}
+}
+</style>
+<div class="flex" style="align-items:start;gap:0"><aside id="rail"></aside><main id="home"></main></div>
+<dialog id="palette" aria-label="البحث والإجراءات">
+<div class="panel">
+<div class="handle"></div>
+<header><b id="school"></b><button class="end" id="closeBtn" aria-label="إغلاق">إغلاق</button></header>
+<div class="flex search" id="field">
+<input id="query" role="combobox" aria-label="البحث والإجراءات" aria-expanded="true" aria-controls="list" aria-autocomplete="list" autocomplete="off" placeholder="ابحث عن اسم أو اكتب إجراءً">
+<button id="clearBtn" aria-label="مسح البحث"></button>
+</div>
+<div id="list" role="listbox" aria-label="النتائج"></div>
+<div id="detail" hidden></div>
+<div role="status" id="status" style="position:absolute;clip-path:inset(50%)"></div>
+<footer id="tips"><kbd>↑ ↓</kbd> تنقّل <kbd>Enter</kbd> فتح <span class="end"></span><kbd>Esc</kbd> إغلاق</footer>
+</div></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const icon=name=>'<svg aria-hidden="true"><use href="../../../static/icons.svg#i-'+name+'"/></svg>'
+const {role:r,step,platform}=window.demo
+document.body.className=platform
+const context='مدرسة السِّدرة · '+['المدير','المعلّم','وليّ الأمر'][r]
+const identity='<div class="flex"><img src="../../../static/brand/mark-sidr.png" alt=""><b>مدرسة السِّدرة<small>'+context.split('·')[1]+'</small></b></div>'
+const launch='<button class="launch">'+icon('search')+' بحث وإجراءات <kbd class="end" dir="ltr">'+(/Mac/.test(navigator.platform)?'⌘':'Ctrl')+' K</kbd></button>'
+$('rail').innerHTML=identity+launch+['الرئيسية','المدرسة','الرسائل'].map((x,i)=>'<div class="flex line">'+icon(['house','school','message-circle'][i])+x+'</div>').join('')
+$('home').innerHTML='<div class="phone">'+identity+'</div><div class="phone">'+launch+'</div><article class="hero"><h1>اليوم</h1>الأحد، ١٨ أكتوبر</article><article><h2>برنامج اليوم</h2>'+['القرآن الكريم','اللغة العربية','الرياضيات','التربية الإسلامية'].map((x,i)=>'<div class="line flex">'+icon('clock')+['٠٨','٠٩','١٠','١١'][i]+':٠٠　'+x+'</div>').join('')+'</article>'
+$('school').textContent=context
+$('field').insertAdjacentHTML('afterbegin',icon('search'))
+$('clearBtn').innerHTML=icon('circle-x')
+const people=[
+ ['مَرْيَم بن سالم','السنة الثالثة · أ','م س'],
+ ['مريم منصوري','السنة الرابعة · ب','م م'],
+ ['أحمد بن علي','السنة الثالثة · أ','أ ع']
+].slice(0,[3,1,1][r])
+const actions=[
+ ['pencil','إضافة ملاحظة','ملاحظة سلوك مدح كتابة اكتب سجل',true],
+ ['calendar','إضافة حصة استثنائية','حصة جدول موعد',false],
+ ['message-circle','مراسلة الإدارة','رسالة ارسل تواصل',true],
+ ['book-open','عرض التقدّم','حفظ قرآن متابعة',true],
+ ['bell','طلب حضور الولي','استدعاء ولي حضور',true],
+ ['clipboard-check','فتح سجل الحضور','غياب تسجيل حضور',false]
+]
+const available=[[0,4,1,5],[0,5,1,3],[2,3]][r]
+const pages=[['calendar-days','جدول الحصص'],['message-circle','الرسائل'],['school','المدرسة']]
+const q=$('query'), box=$('palette'), list=$('list')
+let selected=0,rows=[],pending=null,detail=false
+const norm=s=>s.normalize('NFKC').replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim().toLowerCase()
+function render(){
+ rows=[]
+ const words=norm(q.value).split(/\s+/)
+ const match=(s,w)=>norm(s).includes(w)
+ const add=(group,data,run)=>rows.push({group,data,run})
+ const person=(p,a)=>add(a?'اختر التلميذ':'التلاميذ',['user',p[0],p[1],p[2]],()=>show(a,p))
+ const action=(a,p)=>add(p?'إجراءات':'إجراءات سريعة',[a[0],a[1],p?p[0]+' · '+p[1]:a[3]?'اختيار التلميذ':''],()=>{
+   if(a[3]&&!p){pending=a;q.value='';render();q.focus()}else show(a,p)
+ })
+ if(pending||words[0].length){
+   people.filter(p=>words.every(w=>match(p[0],w))).forEach(p=>person(p,pending))
+ }
+ if(!pending){
+   for(const i of available){
+     const a=actions[i], keys=a[1]+' '+a[2]
+     if(words.every(w=>match(keys,w)))action(a)
+     else if(a[3])for(const p of people){
+       if(words.every(w=>match(keys,w)||match(p[0],w)))action(a,p)
+     }
+   }
+   for(const p of pages)if(words.every(w=>match(p[1],w)))add('صفحات',p,()=>show(p))
+ }
+ $('school').textContent=context
+ $('closeBtn').textContent=pending?'رجوع':'إغلاق'
+ $('closeBtn').ariaLabel=$('closeBtn').textContent
+ q.placeholder=pending?pending[1]+' · اسم التلميذ':'ابحث عن اسم أو اكتب إجراءً'
+ $('clearBtn').hidden=!q.value
+ list.innerHTML=rows.map(({group,data:[ic,name,sub,initials]},i)=>
+ (group!==rows[i-1]?.group?'<div role="presentation" class="label">'+group+'</div>':'')+
+ '<div class="hit" role="option" id="opt'+i+'"><span class="glyph '+(initials?'initials':'')+'">'+(initials||icon(ic))+'</span><span><b>'+name+'</b><small>'+(sub||'')+'</small></span><span class="end">'+icon('chevron-left')+'</span></div>').join('')||
+ '<div class="empty">'+icon('search')+'<h2>لا توجد نتائج</h2><p>جرّب جزءًا من الاسم أو كلمة مثل «'+actions[available[0]][1].split(' ').pop()+'»</p><button>مسح البحث</button></div>'
+ list.querySelector('button')?.addEventListener('click',clearQuery)
+ rows.forEach((row,i)=>$('opt'+i).onclick=row.run)
+ $('status').textContent='عدد النتائج '+rows.length
+ list.scrollTop=0
+ select(0)
+}
+function select(i){
+ selected=i
+ rows.forEach((_,j)=>$('opt'+j).setAttribute('aria-selected',i===j))
+ if(rows.length){
+ q.setAttribute('aria-activedescendant','opt'+i)
+ $('opt'+i).scrollIntoView({block:'nearest'})
+ }else q.removeAttribute('aria-activedescendant')
+}
+function show(a,p){
+ detail=true
+ $('field').hidden=list.hidden=$('tips').hidden=true
+ $('detail').hidden=false
+ $('closeBtn').textContent=$('closeBtn').ariaLabel='رجوع'
+ $('detail').innerHTML='<h2 tabindex="-1">'+(a?a[1]:p[0])+'</h2>'+
+ (p?'<div class="line">'+(a?p[0]+' · ':'')+p[1]+'</div>':'')+
+ ([actions[0],actions[2]].includes(a)?'<textarea rows="4" aria-label="النص" placeholder="اكتب هنا…"></textarea>':'')+
+ '<p>معاينة فقط · لن تُحفظ أو تُرسل أي بيانات</p>'
+ if(!a)for(const i of available.filter(i=>actions[i][3])){
+ const b=document.createElement('button')
+ b.innerHTML=icon(actions[i][0])+actions[i][1]
+ b.onclick=()=>show(actions[i],p)
+ $('detail').append(b)
+ }
+ $('detail').firstChild.focus()
+}
+function clearQuery(){q.value='';render();q.focus()}
+function back(){
+ if(detail){detail=false;$('field').hidden=list.hidden=$('tips').hidden=false;$('detail').hidden=true;$('closeBtn').textContent=$('closeBtn').ariaLabel=pending?'رجوع':'إغلاق'}
+ else if(pending){pending=null;clearQuery()}
+ else return box.close()
+ q.focus()
+}
+function openSearch(){
+ box.showModal();render();q.focus()
+}
+document.querySelectorAll('.launch').forEach(b=>b.onclick=()=>{q.value='';openSearch()})
+$('closeBtn').onclick=back
+$('clearBtn').onclick=clearQuery
+box.oncancel=e=>{e.preventDefault();back()}
+q.oninput=render
+document.onkeydown=e=>{
+ if(e.isComposing)return
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!box.open)openSearch();else if(!detail)q.focus()}
+ if(e.target!==q||!rows.length)return
+ if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();select((selected+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length)}
+ if(e.key==='Enter'){e.preventDefault();rows[selected].run()}
+}
+const verb=r===2?'مراسلة':'ملاحظة'
+q.value=step==='action'?verb:step==='both'||step==='draft'?verb+' مريم':step
+if(step!=="closed"){openSearch();if(window!==top)q.blur()}
+if(step==='draft')rows[0].run()
+</script>
+</template>
+<script>
+const params=new URLSearchParams(location.search)
+const screenHTML=document.getElementById('screen').innerHTML
+function frame(platform,role,step){
+ return '<!doctype html><html dir="rtl" lang="ar" data-theme="light" data-style="waha" data-palette="sidr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>البحث · منبتنا</title><body><script>window.demo='+JSON.stringify({platform,role,step}).replaceAll('<','\\u003c')+'<\/script>'+screenHTML+'</body></html>'
+}
+function draw(){
+ const area=document.querySelector('section')
+ area.replaceChildren()
+ const r=role.selectedIndex,s=step.value
+ live.href='?live&role='+r+'&step='+encodeURIComponent(s)
+ for(const [platform,label,caption] of [['web','Desktop web','Centered palette'],['ios','iPhone','Search sheet'],['android','Android','Back to dismiss'],['mobile','Narrow web','Responsive sheet']]){
+ const fig=document.createElement('figure')
+ fig.innerHTML='<figcaption><b>'+label+'</b>'+caption+'</figcaption><iframe title="'+label+'"></iframe>'
+ fig.lastChild.srcdoc=frame(platform,r,s)
+ area.append(fig)
+ }
+}
+if(params.has('live')){
+ const html=frame('web',Number(params.get('role'))||0,params.get('step')||'')
+ document.open();document.write(html);document.close()
+}else{role.onchange=step.onchange=reset.onclick=draw;draw()}
+</script>
+</html>
