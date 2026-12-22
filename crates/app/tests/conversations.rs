@@ -210,6 +210,34 @@ async fn conversations_api_live_wakes_and_no_partnership_route() {
     let wakes = live.wakes.lock().unwrap();
     assert!(!wakes.is_empty(), "posting should trigger a bounded live wake");
     assert!(wakes[0].1.iter().all(|t| t.starts_with("m:")));
+    drop(wakes);
+
+    // 033 FR-016: the phone bar's count is the other members' unread posts, never the author's own.
+    let badge = |membership: Uuid, role: &'static str| {
+        let (db, router) = (db.clone(), router.clone());
+        async move {
+            let token = Token::generate();
+            db.owner
+                .execute(
+                    "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) \
+                     SELECT app.uuid_v7(), m.account_id, $2, 'web', now() + interval '30 days' FROM memberships m WHERE m.id = $1",
+                    &[&membership, &token.hash().to_vec()],
+                )
+                .await
+                .unwrap();
+            let request = Request::builder()
+                .uri(format!("/s/sidr/{role}/messages/badge"))
+                .header("cookie", format!("__Host-mb_session={}", token.encode()))
+                .body(Body::empty())
+                .unwrap();
+            let res = router.oneshot(request).await.unwrap();
+            assert_eq!(res.status(), StatusCode::OK);
+            String::from_utf8(res.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap()
+        }
+    };
+    let teacher = badge(ids::MEMBERSHIP_SIDR_AMINA_TEACHER, "teacher").await;
+    assert!(teacher.contains(r#"<span class="badge" aria-hidden="true">1</span>"#), "{teacher}");
+    assert_eq!(badge(dir_mid, "director").await, "");
 
     // 5. Fetch changes with cursor and verify incremental sync works.
     let changes_res = router

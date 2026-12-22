@@ -69,6 +69,8 @@ pub struct Actor {
     pub school: SchoolContext,
     /// Whether the suggestion box exists for this person (030 FR-001), filled when a request begins.
     pub suggestion_box: bool,
+    /// Whether the school opted in to group chat or discussion (031 FR-011), filled when a request begins.
+    pub group_chat: bool,
     // 040 behaviour notes
     /// Notes this director has not opened (the «ملاحظات السلوك» badge, 040 FR-019); 0 for other roles.
     pub behaviour_unread: i64,
@@ -105,6 +107,7 @@ impl Actor {
             appearance: row.try_get("appearance")?,
             form_of_address: row.try_get("form_of_address")?,
             suggestion_box: false,
+            group_chat: false,
             behaviour_unread: 0,
             school: SchoolContext {
                 slug: row.try_get("school_slug")?,
@@ -170,15 +173,16 @@ pub async fn begin_request<'a>(
 /// `app.begin_request` inside an open transaction: the actor, or `None` when the session or
 /// membership is not valid. Every entry point reads the context here.
 async fn read_actor(tx: &Transaction<'_>, token_hash: &[u8], membership_id: Uuid) -> Result<Option<Actor>> {
-    // Both LATERAL facts read the context begin_request sets, so each refers to `b`: an uncorrelated
+    // Each LATERAL fact reads the context begin_request sets, so it refers to `b`: an uncorrelated
     // function in FROM may otherwise be planned before begin_request and see no context (040 T045).
     let rows = tx
         .query_typed(
             &format!(
-                "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {} \
+                "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {}, c AS chat_enabled \
                    FROM app.begin_request($1, $2) b, \
                         LATERAL (SELECT * FROM app.suggestion_facts() WHERE b.membership_id IS NOT NULL OFFSET 0) f, \
-                        LATERAL app.behaviour_unread(b.membership_id) u",
+                        LATERAL app.behaviour_unread(b.membership_id) u, \
+                        LATERAL app.chat_enabled(b.membership_id) c",
                 crate::suggestions::FACTS,
                 crate::behaviour::read::UNREAD_FACT
             ),
@@ -193,6 +197,8 @@ async fn read_actor(tx: &Transaction<'_>, token_hash: &[u8], membership_id: Uuid
     actor.suggestion_box = domain::suggestions::access(actor.role, crate::suggestions::facts(row)?).visible;
     // 040 behaviour notes: the director's navigation badge (FR-019), counted in the context query.
     actor.behaviour_unread = row.try_get("behaviour_unread")?;
+    // 033 FR-025: the school's chat opt-in, for the phone bar's segments.
+    actor.group_chat = row.try_get("chat_enabled")?;
     Ok(Some(actor))
 }
 
