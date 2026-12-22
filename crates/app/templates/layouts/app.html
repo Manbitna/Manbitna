@@ -24,6 +24,7 @@
     {{ nav::context_switcher(shell.switcher) }}
     {% block web_push_offer %}{% if !layout.noindex %}{% include "notifications/_web_push_offer.html" %}{% endif %}{% endblock %}
     <main id="main" class="page stack app-page" tabindex="-1">
+      {% if !shell.message_tabs().is_empty() %}<div class="message-tabs">{{ nav::tabs(shell.messages_label(), shell.message_tabs()) }}</div>{% endif %}
       {% block page %}{% endblock %}
     </main>
     <footer class="app-footer"><p class="t-small">{{ shell.endorsement }}</p></footer>

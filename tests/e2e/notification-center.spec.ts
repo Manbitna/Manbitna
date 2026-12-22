@@ -9,13 +9,9 @@ test('direction reaches the center and preferences without web push', async ({ b
   if (info.project.name === 'phone') {
     const home = page.locator('.center-home-entry');
     await expect(home).toBeVisible();
-    await expect(page.locator('.bottom-bar .bar-label')).toHaveText(['الرئيسية', 'حصص اليوم', 'الحصص', 'الجداول', 'المزيد']);
-    const more = page.locator('.bottom-bar [data-sheet-open]');
-    await more.click();
-    const sheet = page.locator('.more-sheet');
-    await expect(sheet).toBeVisible();
-    await expect(sheet.locator('li:has(a[href$="/director/notifications"]) + li a')).toHaveText('الرسائل');
-    await sheet.locator('a[href$="/director/notifications"]').click();
+    await page.locator('.bottom-bar a[href$="/director/school"]').click();
+    await page.locator('.school-section summary', { hasText: 'المجتمع المدرسي' }).click();
+    await page.locator('.school-section a[href$="/director/notifications"]').click();
   } else {
     await page.locator('.side-nav a[href$="/director/notifications"]').click();
   }

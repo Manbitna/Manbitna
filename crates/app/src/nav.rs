@@ -1,9 +1,9 @@
 //! The navigation of a signed-in person (feature 001, FR-012; web-routes.md "Navigation").
 //!
 //! One model for every role: [`items`] turns the active membership (role and grants) into the
-//! ordered list of pages it can open. The web renders that list twice from the same data, as the
-//! side navigation (#20, from 600 px) and the bottom tab bar (#19, phones), and the pages mark
-//! their own entry as current.
+//! ordered list of pages it can open. The side navigation (#20, from 600 px) renders that list. The
+//! bottom tab bar (#19, phones) and the School page are the apps' layout of the same pages (033
+//! FR-021 to FR-024): [`phone_bar`] and [`school_sections`]. Pages mark their own entry as current.
 //!
 //! A page appears only when the access policy lets this membership open it: every entry names the
 //! [`Action`] its page checks (`page::may`, `domain::can`), so there is no second list of rules to
@@ -16,9 +16,6 @@ use i18n::Translator;
 
 use crate::page::home_path;
 use crate::ui::NavItem;
-
-/// Entries the phone bar shows before it folds the rest into "المزيد" (bottom tab bar #19: 3 to 5).
-pub const BAR_MAX: usize = 5;
 
 /// The labelled sections of the side navigation (012 FR-015, research R6). Entries without one (the
 /// home, the inbox) come first; the sections follow in this order.
@@ -204,13 +201,139 @@ pub fn mark(list: &mut [Entry], path: &str) {
     }
 }
 
-/// The overflow sheet of the phone bar (opens from the bar's last entry).
-#[derive(Clone, Debug, Default)]
-pub struct MoreSheet {
-    pub id: String,
-    pub title: String,
-    pub close_label: String,
-    pub items: Vec<NavItem>,
+/// The roles whose phone bar ends with the School page (033 FR-019); every other role has the
+/// four destinations of the simple layout.
+pub const HUB: &[Role] = &[Role::Director, Role::Administrator, Role::Teacher, Role::FinanceOfficer];
+
+fn entry(root: &str, id: &str, label: &'static str, icon: &'static str, path: &str) -> Entry {
+    let href = format!("{root}{path}");
+    Entry { id: id.to_string(), label, icon, owns: vec![href.clone()], href, section: None, current: false, badge: 0 }
+}
+
+/// The phone's bottom bar (033 FR-021), the same destinations as the apps' `RoleLayout.kt`. `list`
+/// is [`items`] of the member; `scan` says whether they may use the entrance scanner.
+pub fn phone_bar(member: &Member, slug: &str, list: &[Entry], scan: bool) -> Vec<Entry> {
+    let root = home_path(slug, member.role);
+    let hub = HUB.contains(&member.role);
+    let find = |id: &str| list.iter().find(|e| e.id == id);
+    let mut bar: Vec<Entry> = find("home").into_iter().cloned().collect();
+    if OFFICE.contains(&member.role) {
+        bar.extend(find("timetable").cloned().map(|e| Entry { label: "nav-timetable", ..e }));
+    } else if member.role == Role::Teacher {
+        let mut registers = entry(&root, "registers", "nav-registers", "clipboard-check", "registers");
+        registers.owns.push(format!("{root}sessions"));
+        bar.push(registers);
+    } else if !hub {
+        let mut attendance = entry(&root, "attendance", "nav-attendance", "clipboard-check", "attendance");
+        attendance.owns.push(format!("{root}child"));
+        bar.push(attendance);
+        bar.extend(find("my-week").or_else(|| find("children-timetable")).cloned().map(|e| Entry { id: "week".to_string(), label: "nav-week", ..e }));
+    }
+    if scan && (OFFICE.contains(&member.role) || member.role == Role::Teacher) {
+        bar.push(entry(&root, "scan", "nav-scan", "camera", "office/scan"));
+    }
+    if let Some(first) = find("conversations").or_else(|| find("inbox")) {
+        let owns = ["conversations", "inbox", "suggestions"].iter().filter_map(|id| find(id)).flat_map(|e| e.owns.clone()).collect();
+        bar.push(Entry { id: "messages".to_string(), label: "nav-messages", icon: "message-circle", owns, badge: 0, ..first.clone() });
+    }
+    if hub {
+        // The School tab stays marked on the pages opened from it: it owns every page it lists.
+        let mut school = entry(&root, "school", "nav-school", "layout-grid", "school");
+        school.owns.extend(school_sections(member, slug, list, scan).into_iter().flat_map(|(_, e)| e).flat_map(|e| e.owns));
+        bar.push(school);
+    }
+    bar
+}
+
+/// One row of a School section: an entry of the side navigation by id, or a page the rail reaches
+/// from another page (so it has no entry of its own).
+enum Row {
+    Nav(&'static str),
+    Page(&'static str, &'static str, &'static str, &'static str, Action, &'static [Role]),
+}
+
+use Row::{Nav, Page};
+
+const TEACHER: &[Role] = &[Role::Teacher];
+
+/// The School page's sections in order (033 FR-003, `contracts/layouts.md`): the pages the apps
+/// have first, then those only the web has (FR-024).
+const SCHOOL: &[(&str, &[Row])] = &[
+    ("nav-section-community", &[
+        Nav("students"),
+        Page("guardians", "guardians-directory-title", "users", "guardians", Action::SearchGuardians, OFFICE),
+        Nav("groups"),
+        Nav("my-groups"),
+        Nav("staff"),
+        Nav("my-record"),
+        Nav("inventory"),
+        Nav("notification-center"),
+        Nav("behaviour-notes"),
+        Nav("my-behaviour-notes"),
+    ]),
+    ("nav-section-planning", &[
+        Nav("my-week"),
+        Nav("timetable"),
+        Nav("group-week"),
+        Nav("calendar"),
+        Page("changes", "changes-title", "refresh-cw", "office/changes", Action::ManageSessionChanges, OFFICE),
+        Page("extra-sessions", "extra-list-title", "plus", "office/extra-sessions", Action::ViewSchedule, OFFICE),
+        Page("cover", "cover-desk-title", "users", "cover", Action::CoverDesk, OFFICE),
+        Page("absences", "absence-office-title", "clock", "absences", Action::CoverDesk, OFFICE),
+        Page("my-absences", "absence-my-title", "clock", "absences", Action::ViewOwnSchedule, TEACHER),
+    ]),
+    ("nav-section-attendance", &[
+        Nav("today"),
+        Nav("late-registers"),
+        Page("absent", "absent-today-title", "user", "attendance/absent", Action::ViewSchedule, OFFICE),
+        Page("release", "release-queue-title", "log-out", "registers/release", Action::ViewSchedule, OFFICE),
+        Page("registers", "nav-registers", "clipboard-check", "registers", Action::ViewOwnSchedule, TEACHER),
+        Page("attendance-settings", "attendance-settings-title", "settings", "admin/attendance-settings", Action::ManageAttendanceSettings, OFFICE),
+        Nav("sessions"),
+        Page("progress-settings", "progress-settings", "settings", "office/progress-settings", Action::ManageProgressSettings, OFFICE),
+    ]),
+    ("nav-section-finance", &[Nav("tuition"), Nav("pay")]),
+    ("nav-section-admin", &[
+        Nav("people"),
+        Nav("employees"),
+        Nav("settings"),
+        Page("campuses", "admin-nav-campuses", "school", "admin/campuses", Action::ManageCampuses, OFFICE),
+        Page("grants", "admin-nav-grants", "shield-check", "admin/grants", Action::ManageGrants, OFFICE),
+        Page("audit", "admin-nav-audit", "file-text", "admin/audit", Action::ViewAudit, OFFICE),
+        Page("support", "admin-nav-support", "circle-help", "admin/support", Action::ManageSupportGrants, OFFICE),
+    ]),
+];
+
+/// The School page's sections for `member`: only what they may open, and no empty section (033
+/// FR-005). Empty for the simple layout.
+pub fn school_sections(member: &Member, slug: &str, list: &[Entry], scan: bool) -> Vec<(&'static str, Vec<Entry>)> {
+    if !HUB.contains(&member.role) {
+        return Vec::new();
+    }
+    let root = home_path(slug, member.role);
+    let mut out: Vec<(&'static str, Vec<Entry>)> = SCHOOL
+        .iter()
+        .map(|(key, rows)| {
+            let entries = rows
+                .iter()
+                .filter_map(|row| match row {
+                    Nav(id) => list.iter().find(|e| e.id == *id).cloned(),
+                    Page(id, label, icon, path, action, roles) => {
+                        (roles.contains(&member.role) && allowed(member, *action)).then(|| entry(&root, id, label, icon, path))
+                    }
+                })
+                .collect::<Vec<_>>();
+            (*key, entries)
+        })
+        .collect();
+    if scan
+        && (OFFICE.contains(&member.role) || member.role == Role::Teacher)
+        && let Some((_, rows)) = out.iter_mut().find(|(k, _)| *k == "nav-section-attendance")
+    {
+        rows.push(entry(&root, "scan", "scan-entrance-title", "camera", "office/scan"));
+    }
+    out.retain(|(_, rows)| !rows.is_empty());
+    out
 }
 
 /// A run of the side navigation under one heading (empty for the unsectioned entries).
@@ -226,8 +349,17 @@ pub struct NavGroup {
     pub fold_open: bool,
 }
 
-/// What the layout renders: the side navigation's sections, the bar's list and the sheet behind
-/// "المزيد", all from one [`items`] list.
+/// The School page's shortcuts (033 FR-008), the same as the apps' `favourites`: up to three, and
+/// only what the role may open. "search" is the people search, which the page adds itself.
+pub fn favourite_ids(role: Role) -> &'static [&'static str] {
+    match role {
+        Role::Director | Role::Administrator => &["students", "late-registers", "tuition"],
+        Role::FinanceOfficer => &["tuition", "students", "search"],
+        _ => &[],
+    }
+}
+
+/// What the layout renders: the side navigation's sections and the phone bar.
 #[derive(Clone, Debug, Default)]
 pub struct NavView {
     /// Accessible name of both navigations.
@@ -236,15 +368,13 @@ pub struct NavView {
     pub more_label: String,
     /// The side navigation: every entry, grouped by section in order (FR-015).
     pub side: Vec<NavGroup>,
-    /// The phone bar: all entries when there are at most [`BAR_MAX`], else the first four then "المزيد".
+    /// The phone bar ([`phone_bar`]).
     pub bar: Vec<NavItem>,
-    /// The rest, when the bar folds them.
-    pub more: Option<MoreSheet>,
     /// Account (the side navigation's foot).
     pub foot: Vec<NavItem>,
 }
 
-fn view_item(e: &Entry, tr: Translator) -> NavItem {
+pub fn view_item(e: &Entry, tr: Translator) -> NavItem {
     NavItem {
         label: tr.t(e.label),
         href: e.href.clone(),
@@ -261,7 +391,7 @@ fn view_item(e: &Entry, tr: Translator) -> NavItem {
 
 /// The words and the three lists of `list`. A person with only a home has nothing to navigate, so
 /// there is no navigation (`None`).
-pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
+pub fn view(list: &[Entry], bar: &[Entry], tr: Translator) -> Option<NavView> {
     if list.len() < 2 {
         return None;
     }
@@ -286,47 +416,12 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
             side.last_mut().expect("counted above").fold_end = true;
         }
     }
-    // The bar's labels must never be cut (FR-017): long ones take their short word there.
-    let side_items: Vec<NavItem> = list
-        .iter()
-        .zip(flat)
-        .map(|(e, mut item)| {
-            match e.id.as_str() {
-                "inbox" => item.label = tr.t("nav-inbox-short"),
-                "late-registers" => item.label = tr.t("nav-late-short"),
-                "sessions" => item.label = tr.t("nav-sessions-short"),
-                "group-week" => item.label = tr.t("nav-group-week-short"),
-                "timetable" => item.label = tr.t("nav-timetable-short"),
-                "calendar" => item.label = tr.t("nav-calendar-short"),
-                _ => {}
-            }
-            item
-        })
-        .collect();
-    let (bar, more) = if side_items.len() <= BAR_MAX {
-        (side_items, None)
-    } else {
-        let keep = BAR_MAX - 1;
-        let rest = side_items[keep..].to_vec();
-        let mut bar = side_items[..keep].to_vec();
-        let id = "nav-more".to_string();
-        bar.push(NavItem {
-            label: tr.t("nav-more"),
-            href: format!("#{id}"),
-            icon: "ellipsis".to_string(),
-            // The folded page is under "المزيد", so that is the current tab.
-            current: rest.iter().any(|i| i.current),
-            ..NavItem::default()
-        });
-        let sheet = MoreSheet { id, title: tr.t("nav-more-title"), close_label: tr.t("action-close"), items: rest };
-        (bar, Some(sheet))
-    };
+    let bar = bar.iter().map(|e| view_item(e, tr)).collect();
     Some(NavView {
         label: tr.t("nav-label"),
         more_label: tr.t("nav-more"),
         side,
         bar,
-        more,
         foot: vec![NavItem {
             label: tr.t("nav-account"),
             href: "/account".to_string(),
@@ -473,27 +568,79 @@ mod tests {
         assert_eq!(at("/account"), None);
     }
 
+    fn bar(role: Role, grants: &[Permission], scan: bool) -> Vec<String> {
+        let m = member(role, grants);
+        phone_bar(&m, "sidr", &items(&m, "sidr"), scan).into_iter().map(|e| e.id).collect()
+    }
+
     #[test]
-    fn the_phone_bar_folds_past_five_into_more() {
-        let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
-        let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr");
-        mark(&mut list, "/s/sidr/director/admin/settings");
-        let v = view(&list, tr).unwrap();
-        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 19);
-        assert_eq!(v.bar.len(), BAR_MAX);
-        assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
-        assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 19 - (BAR_MAX - 1));
-        // Few entries: no folding.
-        let guardian = items(&member(Role::Guardian, &[]), "sidr");
-        let v = view(&guardian, tr).unwrap();
-        assert_eq!(v.bar.len(), 5);
-        assert!(v.more.is_none());
-        // A teacher with conversations, the suggestion box and «ملاحظاتي» has eight entries: the last ones fold (030, 031, 040).
-        let v = view(&items(&member(Role::Teacher, &[]), "sidr"), tr).unwrap();
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 4);
-        // Finance roles also have an inbox and conversations for staff notices.
-        assert_eq!(view(&items(&member(Role::FinanceOfficer, &[]), "sidr"), tr).unwrap().bar.len(), 4);
+    fn the_phone_bar_is_the_apps_bar() {
+        // 033 FR-021: the same destinations in the same order as `RoleLayout.kt`.
+        let office = ["home", "timetable", "scan", "messages", "school"];
+        assert_eq!(bar(Role::Director, &[], true), office);
+        assert_eq!(bar(Role::Administrator, &[], true), office);
+        assert_eq!(bar(Role::Director, &[], false), ["home", "timetable", "messages", "school"]);
+        assert_eq!(bar(Role::Teacher, &[], true), ["home", "registers", "scan", "messages", "school"]);
+        assert_eq!(bar(Role::FinanceOfficer, &[Permission::Tuition], true), ["home", "messages", "school"]);
+        for role in [Role::Guardian, Role::Student] {
+            assert_eq!(bar(role, &[], true), ["home", "attendance", "week", "messages"], "{role:?}");
+        }
+    }
+
+    fn school(role: Role, grants: &[Permission]) -> Vec<(&'static str, Vec<String>)> {
+        let m = member(role, grants);
+        school_sections(&m, "sidr", &items(&m, "sidr"), true).into_iter().map(|(k, e)| (k, e.into_iter().map(|e| e.id).collect())).collect()
+    }
+
+    #[test]
+    fn every_page_has_one_place_on_the_phone() {
+        // 033 FR-023: nothing the rail offers is lost, and nothing is listed twice.
+        for role in [Role::Director, Role::Administrator, Role::Teacher, Role::FinanceOfficer] {
+            let m = member(role, &Permission::ALL);
+            let list = items(&m, "sidr");
+            let bar = phone_bar(&m, "sidr", &list, true);
+            let placed: Vec<Entry> = school_sections(&m, "sidr", &list, true).into_iter().flat_map(|(_, e)| e).collect();
+            let mut hrefs: Vec<&str> = placed.iter().map(|e| e.href.as_str()).collect();
+            hrefs.sort_unstable();
+            let n = hrefs.len();
+            hrefs.dedup();
+            assert_eq!(hrefs.len(), n, "a page listed twice for {role:?}");
+            for e in &list {
+                // Messages owns the chat, the announcements and the suggestion box as one destination.
+                let reached = bar.iter().any(|b| b.owns.contains(&e.href)) || placed.iter().any(|p| p.href == e.href);
+                assert!(reached, "{} is unreachable for {role:?}", e.id);
+            }
+        }
+    }
+
+    #[test]
+    fn the_school_page_never_lists_what_the_role_may_not_open() {
+        // 033 FR-006, constitution III.
+        let teacher: Vec<String> = school(Role::Teacher, &Permission::ALL).into_iter().flat_map(|(_, e)| e).collect();
+        for office in ["students", "staff", "cover", "audit", "grants", "people", "settings", "tuition", "campuses"] {
+            assert!(!teacher.contains(&office.to_string()), "{office} for a teacher");
+        }
+        let finance = school(Role::FinanceOfficer, &[]);
+        assert!(finance.iter().all(|(k, _)| *k != "nav-section-finance" && *k != "nav-section-admin"), "{finance:?}");
+        assert!(school(Role::Guardian, &Permission::ALL).is_empty());
+        assert!(school(Role::Student, &Permission::ALL).is_empty());
+    }
+
+    #[test]
+    fn a_page_pushed_from_a_tab_keeps_that_tab_marked() {
+        // 033 FR-001.
+        let m = member(Role::Director, &[Permission::ManageRoles]);
+        let at = |path: &str| {
+            let mut b = phone_bar(&m, "sidr", &items(&m, "sidr"), true);
+            mark(&mut b, path);
+            b.into_iter().find(|e| e.current).map(|e| e.id)
+        };
+        assert_eq!(at("/s/sidr/director/inbox/drafts").as_deref(), Some("messages"));
+        assert_eq!(at("/s/sidr/director/suggestions").as_deref(), Some("messages"));
+        assert_eq!(at("/s/sidr/director/students/7").as_deref(), Some("school"));
+        assert_eq!(at("/s/sidr/director/school").as_deref(), Some("school"));
+        assert_eq!(at("/s/sidr/director/office/timetables").as_deref(), Some("timetable"));
+        assert_eq!(at("/s/sidr/director/").as_deref(), Some("home"));
     }
 
     #[test]
@@ -501,7 +648,7 @@ mod tests {
         // 027 FR-001: the office, the daily follow-up, planning, communication, then the school community and administration.
         let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
         let list = items(&member(Role::Director, &[Permission::ManageRoles, Permission::Tuition]), "sidr");
-        let v = view(&list, tr).unwrap();
+        let v = view(&list, &[], tr).unwrap();
         let groups: Vec<(String, usize)> = v.side.iter().map(|g| (g.label.clone(), g.items.len())).collect();
         assert_eq!(
             groups,

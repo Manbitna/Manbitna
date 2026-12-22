@@ -1,26 +1,6 @@
-{# The navigation of the signed-in shell (feature 001, FR-012), from one list (crate::nav): the side
-   navigation #20 from 600 px and, when the phone bar folds entries into "المزيد", the sheet that
-   lists the rest. Server-rendered; the sheet opens through its :target without JavaScript.
+{# The side navigation #20 of the signed-in shell (feature 001, FR-012; crate::nav), shown from 600 px.
    Included once by layouts/app.html, which also places the phone bar #19 after the page. Variable: `shell`. #}
 {% import "components/navigation.html" as nav %}
 {% if let Some(n) = shell.nav %}
 {{ nav::side_nav(n.label, &n.side, n.more_label) }}
-{% if let Some(m) = n.more %}
-<dialog class="sheet more-sheet" id="{{ m.id }}" aria-labelledby="{{ m.id }}-title">
-  <div class="sheet-handle" aria-hidden="true"></div>
-  <div class="sheet-head">
-    <h2 class="sheet-title t-heading" id="{{ m.id }}-title">{{ m.title }}</h2>
-    <a class="sheet-close" href="#" data-sheet-close aria-label="{{ m.close_label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></a>
-  </div>
-  <div class="sheet-body">
-    <ul class="switch-links">
-      {#- Phones have no rail: the global search (FR-016) opens from here. -#}
-      {% if !shell.search_href.is_empty() %}<li><a class="switch-link" href="{{ shell.search_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-search"/></svg>{{ shell.search_title }}</a></li>{% endif %}
-      {% for i in m.items.iter() %}
-      <li><a class="switch-link" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg>{{ i.label }}{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}</a></li>
-      {% endfor %}
-    </ul>
-  </div>
-</dialog>
-{% endif %}
 {% endif %}

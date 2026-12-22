@@ -140,6 +140,15 @@ async fn my_attendance(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let today = school_today(&req.actor, now_utc(&config));
+    // 033 FR-021: the phone bar's «الحضور» has no child in its address; a guardian starts at the first.
+    if req.actor.role == Role::Guardian {
+        let children = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
+        let Some(child) = children.first() else {
+            return Err(auth.problem(ProblemCode::Forbidden));
+        };
+        let root = home_path(&req.actor);
+        return Ok(crate::web::see_other(&format!("{root}child/{}/attendance", child.student_id)));
+    }
     if req.actor.role != Role::Student {
         return Err(auth.problem(ProblemCode::Forbidden));
     }

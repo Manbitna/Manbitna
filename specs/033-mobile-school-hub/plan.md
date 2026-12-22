@@ -90,3 +90,44 @@ These files are touched by more than one foundation task, in 005, 037, 027 and 0
 - **Push delivery**: `crates/app/src/inbox/delivery.rs`, `crates/db/src/inbox/dispatch.rs`, `crates/worker/src/push.rs`, `crates/worker/src/push.js`, `crates/app/src/demo/inbox_delivery.rs` (005 T069, 037 T042 to T048).
 
 Files with recent edits from another session, read before writing: `migrations/0083_notification_preferences.sql`, `android/api/src/main/kotlin/com/manbitna/api/inbox/InboxApi.kt`, `android/app/src/main/java/com/manbitna/app/inbox/NotificationPreferencesScreen.kt` and `.specify/memory/constitution.md`.
+
+## Phase C · Phone web (amendment of 2026-12-22, FR-021 to FR-028)
+
+**Evidence** (demo school, 2026-12-22, phone web 390 points, Android emulator, iPhone simulator):
+
+| What | Phone web today | Apps |
+|---|---|---|
+| Director bar | Home, Today, Sessions, Timetables, More | Home, Week, Scan, Messages, School |
+| Teacher bar | Home, Messages, My week, My groups, More | Home, Registers, Scan, Messages, School |
+| Guardian and student bar | Home, Messages or profile, Week, Chat | Home, Attendance, Week, Messages |
+| Finance bar | Home, Messages, Students, Chat, Fees | Home, Messages, School |
+| Menu | flat sheet, up to 17 links | searches, favourites, sections |
+| Messaging | three pages | one, with segments |
+| Office home | attention, whole day as a table, quick tasks, fees | attention, classes now, day summary, buttons |
+
+**Approach**: server-rendered only. No API, SQL, migration, dependency, demo data or infrastructure change.
+FR-014 of the first scope ("no server change") applied to the app change; this phase changes web pages only.
+
+1. **Tables** in `crates/app/src/nav.rs`: a phone bar and School sections built from the role, next to
+   `DEFS`, filtered by the same `domain::can` actions. `view()` uses them for `bar`; the side
+   navigation keeps `DEFS` as it is. `MoreSheet` goes.
+2. **School page**: `GET /s/{slug}/{role}/school`, one Askama template. Sections are `<details>`, so no
+   script is needed. The service filter and people search reuse `search.rs`.
+3. **Messages**: one segment row component included by the inbox, conversations and suggestion pages,
+   shown under 600 points.
+4. **Office home**: add the classes-now and day-summary blocks from the data `homes::office_view` and
+   the today page already read; CSS orders the blocks and hides the day table under 600 points.
+5. **Parity**: `tools/tokens/src/parity.rs` reads the Kotlin tables and `nav.rs` and compares bar and
+   sections.
+
+**Budgets**: the School page reads no school data beyond the badge counts the shell already reads. The
+office home must stay within 10 ms CPU and 50 subrequests; measure before merging.
+
+**Risks**: tests and links that expect `#nav-more`; a page losing its only way in (covered by the
+coverage test); keeping the School page's open sections on Back relies on the browser's page cache.
+
+**Constitution check**: I labels are Fluent keys, Arabic first. II and III no new reads, each entry uses
+its page's access action, negative tests in T047. VII and VIII phone first, no new layer.
+
+**Related defect, separate change**: the Android finance home never draws the fee figures and recent
+payments (`MbFeesBlock` in `OfficeHomeBlocks.kt` has no caller); iPhone does. 012 FR-053 covers it.

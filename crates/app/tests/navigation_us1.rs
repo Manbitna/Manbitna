@@ -165,17 +165,9 @@ fn school_hrefs(html: &str) -> BTreeSet<String> {
     out
 }
 
-/// The addresses the side navigation lists, and the bar and the sheet with them.
+/// The addresses the side navigation lists, and the phone bar's.
 fn nav_hrefs(body: &str) -> (BTreeSet<String>, BTreeSet<String>) {
-    let side = school_hrefs(nav_html(body, "side-nav"));
-    let mut phone = school_hrefs(nav_html(body, "bottom-bar"));
-    if let Some(at) = body.find(r#"<dialog class="sheet more-sheet""#) {
-        let sheet = &body[at..];
-        phone.extend(school_hrefs(&sheet[..sheet.find("</dialog>").unwrap_or(sheet.len())]));
-    }
-    // 012 FR-016: the sheet also opens the search, which the rail offers as its box (a form).
-    phone.retain(|h| !h.ends_with("/search"));
-    (side, phone)
+    (school_hrefs(nav_html(body, "side-nav")), school_hrefs(nav_html(body, "bottom-bar")))
 }
 
 struct Person {
@@ -224,11 +216,33 @@ async fn every_role_sees_a_navigation_whose_addresses_all_open_for_it() {
         assert!(home.body.contains("href=\"/account/sign-out\""), "{}", p.name);
         assert!(home.body.contains(&format!("href=\"{}\"", p.home)), "{}", p.name);
         assert!(!home.body.contains("data-school-install"), "legacy main-site paths do not promote installation");
-        // The phone bar and its sheet reach every page of the side navigation (the sheet is how the
-        // bar folds more than five), and nothing else.
+        // 033 FR-023: on a phone every page of the side navigation is a bar destination, a row of the
+        // School page or, for the simple layout, a link on the home.
+        let school = format!("{}school", p.home);
         let mut reach = phone.clone();
-        reach.insert(p.home.to_string());
-        assert_eq!(side.iter().filter(|h| h.as_str() != p.home).cloned().collect::<BTreeSet<_>>(), reach.iter().filter(|h| h.as_str() != p.home).cloned().collect::<BTreeSet<_>>(), "{}: bar and side navigation list the same pages", p.name);
+        if phone.contains(&school) {
+            let page = site.get(&school, &p.cookie).await;
+            assert_eq!(page.status, StatusCode::OK, "{}: the School page", p.name);
+            let start = page.body.find(r#"class="school-hub""#).expect("the School page's list");
+            let end = start + page.body[start..].find("</main>").unwrap_or(page.body.len() - start);
+            for href in school_hrefs(&page.body[start..end]) {
+                let status = site.get(&href, &p.cookie).await.status;
+                assert_eq!(status, StatusCode::OK, "{}: the School page lists {href}", p.name);
+                reach.insert(href);
+            }
+        } else {
+            assert_eq!(site.get(&school, &p.cookie).await.status, StatusCode::FORBIDDEN, "{}: no School page", p.name);
+            reach.extend(school_hrefs(&home.body[home.body.find("<main").unwrap_or(0)..]));
+        }
+        // The Messages destination also reaches its segments (FR-025).
+        if let Some(messages) = phone.iter().find(|h| h.ends_with("/conversations") || h.ends_with("/inbox")) {
+            let page = site.get(messages, &p.cookie).await;
+            if let Some(at) = page.body.find(r#"class="message-tabs""#) {
+                reach.extend(school_hrefs(&page.body[at..at + page.body[at..].find("</nav>").unwrap_or(0)]));
+            }
+        }
+        let lost: Vec<&String> = side.iter().filter(|h| *h != p.home && !reach.contains(*h)).collect();
+        assert!(lost.is_empty(), "{}: no way in on a phone to {lost:?}", p.name);
         for href in &side {
             let mut page = site.get(href, &p.cookie).await;
             // 019 US4: the guardian's timetable entry sends them to their first child's week.
@@ -287,7 +301,7 @@ async fn the_items_of_each_role_and_the_current_page() {
     let side = nav_html(&staff.body, "side-nav");
     assert_eq!(side.matches(r#"aria-current="page""#).count(), 1);
     assert!(side.contains(r#"href="/s/sidr/director/office/staff" aria-current="page""#));
-    assert!(nav_html(&staff.body, "bottom-bar").contains(r#"aria-current="page""#) || nav_html(&staff.body, "bottom-bar").contains("المزيد"));
+    assert!(nav_html(&staff.body, "bottom-bar").contains(r#"href="/s/sidr/director/school" aria-current="page""#));
 
     // A teacher: home, inbox, their week, their record, their groups, and not one office address.
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
