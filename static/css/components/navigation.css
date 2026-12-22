@@ -13,29 +13,19 @@
   display: contents;
 }
 
+.rail-search,
 .rail-person {
   display: none;
 }
 
-/* The search control (043): a link that opens the palette, under the school header on phones and in
-   the rail from 600 px. */
-.rail-search {
-  display: flex;
-  align-items: center;
-  gap: var(--mb-space-2);
-  margin: var(--mb-space-2) var(--mb-space-3) 0;
-  min-block-size: var(--mb-target);
-  padding-inline: var(--mb-space-3);
-  background-color: var(--mb-surface);
-  border: var(--mb-hair) solid var(--mb-line-strong);
-  border-radius: var(--mb-radius-control);
-  color: var(--mb-fg2);
-  text-decoration: none;
-}
-
-.rail-search kbd {
-  display: none;
+/* Phone search button, at the end of the school header (043). */
+.school-search {
+  display: grid;
+  flex: none;
+  place-items: center;
   margin-inline-start: auto;
+  min-inline-size: var(--mb-target);
+  min-block-size: var(--mb-target);
 }
 
 /* On phones the school header sits on the school colour, above the page's header band. The shell is a
@@ -54,7 +44,8 @@
 
   .app-rail > .school-header .school-trigger,
   .app-rail > .school-header .school-person,
-  .app-rail > .school-header .school-chevron {
+  .app-rail > .school-header .school-chevron,
+  .school-search {
     color: var(--mb-on-main);
   }
 
@@ -91,7 +82,8 @@
     border: 0;
   }
 
-  .app-rail .school-person {
+  .app-rail .school-person,
+  .school-search {
     display: none;
   }
 
@@ -101,12 +93,22 @@
     overflow: hidden auto;
   }
 
+  /* The search control (043): a link that opens the palette. On phones it is the header's button. */
   .rail-search {
-    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--mb-space-2);
+    min-block-size: var(--mb-target);
+    padding-inline: var(--mb-space-3);
+    background-color: var(--mb-surface);
+    border: var(--mb-hair) solid var(--mb-line-strong);
+    border-radius: var(--mb-radius-control);
+    color: var(--mb-fg2);
+    text-decoration: none;
   }
 
   .rail-search kbd {
-    display: inline;
+    margin-inline-start: auto;
   }
 
   .rail-person {
