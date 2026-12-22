@@ -69,6 +69,8 @@ pub struct Actor {
     pub school: SchoolContext,
     /// Whether the suggestion box exists for this person (030 FR-001), filled when a request begins.
     pub suggestion_box: bool,
+    /// Whether the school opted in to group chat or discussion (031 FR-011), filled when a request begins.
+    pub group_chat: bool,
     // 040 behaviour notes
     /// Notes this director has not opened (the «ملاحظات السلوك» badge, 040 FR-019); 0 for other roles.
     pub behaviour_unread: i64,
@@ -105,6 +107,7 @@ impl Actor {
             appearance: row.try_get("appearance")?,
             form_of_address: row.try_get("form_of_address")?,
             suggestion_box: false,
+            group_chat: false,
             behaviour_unread: 0,
             school: SchoolContext {
                 slug: row.try_get("school_slug")?,
@@ -193,6 +196,12 @@ async fn read_actor(tx: &Transaction<'_>, token_hash: &[u8], membership_id: Uuid
     actor.suggestion_box = domain::suggestions::access(actor.role, crate::suggestions::facts(row)?).visible;
     // 040 behaviour notes: the director's navigation badge (FR-019), counted in the context query.
     actor.behaviour_unread = row.try_get("behaviour_unread")?;
+    // A second statement: a table's row policy cannot see the context `begin_request` wrote in the same one.
+    actor.group_chat = tx
+        .query_typed("SELECT group_chat_enabled OR notice_discussions_enabled FROM conversation_settings WHERE school_id = app.current_school_id()", &[])
+        .await?
+        .first()
+        .is_some_and(|r| r.get(0));
     Ok(Some(actor))
 }
 

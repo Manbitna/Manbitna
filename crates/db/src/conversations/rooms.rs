@@ -476,6 +476,40 @@ pub async fn get_summary(req: &Request<'_>, conversation_id: Uuid) -> Result<Con
     items.into_iter().next().ok_or(Refusal::Missing)
 }
 
+/// Unread posts of one room for the current member; `c`, `cp` and `w` are the room, their participation
+/// and their open membership window.
+const UNREAD_POSTS: &str = r"(
+                    SELECT count(*) FROM conversation_posts p
+                    WHERE p.school_id = c.school_id AND p.conversation_id = c.id
+                      AND p.hidden_at IS NULL
+                      AND p.post_pos >= coalesce(CASE WHEN c.kind = 'notice_discussion' THEN 0 ELSE w.history_from_pos END, c.last_post_pos)
+                      AND p.post_pos > coalesce(cp.last_read_pos, 0)
+                )";
+
+/// The unread posts of the rooms the person may read, muted and archived ones left out (033 FR-016).
+pub async fn unread_total(req: &Request<'_>) -> Result<i64, Refusal> {
+    if req.actor.role == Role::Student {
+        return Ok(0);
+    }
+    let sql = format!(
+        "{LIVE_ELIGIBLE_CTE}{LIVE_ELIGIBLE_RELATIONSHIPS}
+         SELECT coalesce(sum({UNREAD_POSTS}), 0)::bigint
+         FROM live_eligible_conversations e
+         JOIN conversations c ON c.school_id = app.current_school_id() AND c.id = e.conversation_id
+         LEFT JOIN conversation_participation cp
+           ON cp.school_id = c.school_id AND cp.conversation_id = c.id
+          AND cp.membership_id = app.current_membership_id()
+         LEFT JOIN conversation_member_windows w
+           ON w.school_id = c.school_id AND w.conversation_id = c.id
+          AND w.membership_id = app.current_membership_id()
+          AND w.ended_at IS NULL
+         WHERE c.state <> 'archived'
+           AND NOT (coalesce(cp.muted, false) OR (c.kind = 'notice_discussion' AND NOT coalesce(cp.push_opted_in, false)))"
+    );
+    let rows = req.tx.query_typed(&sql, &[]).await?;
+    Ok(rows.first().map_or(0, |r| r.get(0)))
+}
+
 pub async fn list(
     req: &Request<'_>,
     kind: Option<ConversationKind>,
@@ -528,13 +562,7 @@ async fn list_inner(
                           AND ir.addressed_role = 'guardian'
                     ))
                 ) AS includes_guardians,
-                (
-                    SELECT count(*) FROM conversation_posts p
-                    WHERE p.school_id = c.school_id AND p.conversation_id = c.id
-                      AND p.hidden_at IS NULL
-                      AND p.post_pos >= coalesce(CASE WHEN c.kind = 'notice_discussion' THEN 0 ELSE w.history_from_pos END, c.last_post_pos)
-                      AND p.post_pos > coalesce(cp.last_read_pos, 0)
-                ) AS unread_count,
+{UNREAD_POSTS} AS unread_count,
                 (
                     SELECT p.body FROM conversation_posts p
                     WHERE p.school_id = c.school_id AND p.conversation_id = c.id

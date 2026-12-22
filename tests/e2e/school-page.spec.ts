@@ -22,6 +22,12 @@ for (const [who, membership, role, labels] of [
     await expect(sections.first()).not.toHaveAttribute('open');
     await sections.first().locator('summary').click();
     await expect(sections.first().locator('.row-main').first()).toBeVisible();
+    await page.locator(`.bottom-bar .bar-item`).filter({ hasText: 'الرسائل' }).click();
+    const segments = page.locator('.message-tabs .tab');
+    await expect(segments.first()).toHaveText('الإعلانات');
+    await segments.first().click();
+    await expect(segments.first()).toHaveAttribute('aria-current', 'page');
+    await page.goto(`/s/sidr/${role}/school`);
     const hrefs = await page.locator('.school-hub a').evaluateAll((all) => all.map((a) => a.getAttribute('href')!));
     for (const href of hrefs) expect((await page.request.get(href)).status(), href).toBe(200);
   });
