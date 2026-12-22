@@ -50,12 +50,12 @@ Files: `crates/domain/src/spotlight_values.rs`, `crates/domain/src/spotlight.rs`
 ## Track W: web
 Files: `crates/app/src/web/` (not `spotlight.rs` outside it), `templates/`, `static/js/`.
 
-- [ ] T026 [W] Palette: parts as editable chips with choices and problems, stale-answer refetch, keyboard and screen-reader support (FR-003, FR-009)
-- [ ] T027 [W] Register: `?student=&mark=absent` highlights and suggests, writes nothing, also on a submitted register (FR-014, FR-018)
-- [ ] T028 [W] Date prefill on timetables, lesson change, cover options and absence form (FR-013)
+- [x] T026 [W] Palette: parts as editable chips with choices and problems, stale-answer refetch, keyboard and screen-reader support (FR-003, FR-009)
+- [x] T027 [W] Register: `?student=&mark=absent` highlights and suggests, writes nothing, also on a submitted register (FR-014, FR-018)
+- [x] T028 [W] Date prefill on timetables, lesson change, cover options and absence form (FR-013)
 - [ ] T029 [W] Payment form opened with an amount: check the filled preview, `no-store`, and that a double submit records one payment (FR-016, FR-020, SC-006)
-- [ ] T030 [W] `GET inbox/compose` without a draft, prefilled groups and recipients; first save creates it (FR-017, FR-018)
-- [ ] T031 [W] Web tests: RTL chips, highlight writes nothing, compose creates no draft on open, JavaScript budget (SC-006)
+- [x] T030 [W] `GET inbox/compose` without a draft, prefilled groups and recipients; first save creates it (FR-017, FR-018)
+- [x] T031 [W] Web tests: RTL chips, highlight writes nothing, compose creates no draft on open, JavaScript budget (SC-006)
 
 ## Track A: Android
 Files: `android/`.

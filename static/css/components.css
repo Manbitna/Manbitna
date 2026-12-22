@@ -4225,7 +4225,8 @@ display: block;
 padding: var(--mb-space-2);
 color: var(--mb-fg2);
 }
-.spotlight-directories {
+.spotlight-directories,
+.spotlight-parts {
 display: flex;
 flex-wrap: wrap;
 gap: var(--mb-space-4);
@@ -5111,6 +5112,12 @@ box-shadow: inset 0 0 0 var(--mb-hair) var(--s);
 background-color: color-mix(in srgb, var(--s) 14%, var(--mb-surface));
 color: color-mix(in srgb, var(--s) 80%, var(--mb-fg));
 font-weight: var(--mb-body-strong-weight);
+}
+[data-student-row][data-suggested] {
+background-color: var(--mb-main-tint);
+}
+.att-reg-radio[data-suggested] {
+border-color: var(--s);
 }
 .att-reg-radio:has(input:focus-visible) {
 outline: var(--mb-focus-width) solid var(--mb-focus);
