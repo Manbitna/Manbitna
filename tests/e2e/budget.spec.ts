@@ -8,7 +8,7 @@ const KB = 1024;
 
 test('022 home and account stay within the full compressed page budget', () => {
   for (const extra of [[], ['forms.js'], ['forms.js', 'toast.js']]) {
-    const scripts = ['htmx.min.js', 'ui.js', 'install.js', ...extra];
+    const scripts = ['htmx.min.js', 'browser-telemetry.js', 'ui.js', 'install.js', ...extra];
     const bytes = scripts.reduce((total, file) => total + gzipSize('static/js/' + file), 0);
     expect(bytes, scripts.join(' + ')).toBeLessThanOrEqual(30 * KB);
   }
@@ -29,7 +29,7 @@ test('004 JS islands and service worker stay within their gzipped budgets', () =
   expect(contactIsland, 'static/js/contact.js <= 0.5 KB gzip').toBeLessThanOrEqual(512);
 
   // Page total on a register page (base scripts + register island) <= 30 KB gzip.
-  const baseScripts = ['static/js/ui.js', 'static/js/forms.js']
+  const baseScripts = ['static/js/ui.js', 'static/js/forms.js', 'static/js/browser-telemetry.js']
     .map((p) => {
       try { return gzipSize(p); } catch { return 0; }
     })
@@ -40,7 +40,7 @@ test('004 JS islands and service worker stay within their gzipped budgets', () =
 
 test('027 scanner page stays within the page budget; the decoder loads lazily and is measured apart', () => {
   const scan = gzipSize('static/js/scan.js');
-  const baseScripts = ['static/js/ui.js', 'static/js/forms.js']
+  const baseScripts = ['static/js/ui.js', 'static/js/forms.js', 'static/js/browser-telemetry.js']
     .map((p) => {
       try { return gzipSize(p); } catch { return 0; }
     })

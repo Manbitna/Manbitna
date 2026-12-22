@@ -110,6 +110,20 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 - [X] T059 Tests: write classification (upsert, row lock, quoted and schema-qualified names), row counts from the tag, pipelined batch and error skipping, step lines at `info` and `debug`, access counting (SC-009)
 - [X] T060 `infra/README.md`: what the steps are and how to turn them on and off (FR-029)
 
+## Phase 11: Web failure monitoring (FR-034 to FR-036)
+
+- [X] T061 Add a fixture test for the Cloudflare filter, result pagination, safe fields and runtime failure correlation (SC-010).
+- [X] T062 Implement the paginated, environment-scoped failure list in `tools/obs/failures.sh` and support full Ray IDs in `tools/obs/request.sh` (FR-034, FR-035).
+- [X] T063 Document dashboard queries, counting recurring failures, report lookup and aggregate email monitor setup in `infra/README.md` (FR-035, FR-036).
+- [ ] T064 Validate the list, individual lookups and monitor preview with staging telemetry as described in `quickstart.md` (SC-010).
+
+## Phase 12: Browser errors (FR-037 to FR-039)
+
+- [X] T065 Add the browser envelope adapter, global failure listeners and fixture tests for bounded private delivery (FR-038, FR-039, SC-011).
+- [X] T066 Wire shared error feedback, problem pages and error toasts to the browser reporter (FR-037, SC-011).
+- [X] T067 Declare the Sentry web project and deployment wiring, verify the configured base layout and CSP, and stage and check minified shared scripts in CI so pages meet the existing budget (FR-039).
+- [ ] T068 Document provider rollout and verify a real Sentry delivery after applying infrastructure and deploying the Worker (SC-011).
+
 ## Dependencies
 
 - Phase 2 blocks Phases 3, 4 and the server half of Phase 6 (T035, T036).

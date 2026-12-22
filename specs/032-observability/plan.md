@@ -88,3 +88,57 @@ scenario 2 (the owner is warned through 001's existing usage thresholds).
   organisation, so their errors count too (R10).
 - iOS symbol upload and Android mapping upload are wired but only run when a release pipeline exists
   (distribution spec). Proven locally against the staging project.
+
+## Web failure monitoring (FR-034 to FR-036)
+
+Use the existing Workers Logs store. The read-only `tools/obs/failures.sh` command uses `cf` and
+`jq` like the request lookup tool. Query one Worker over a fixed time range, select numeric
+`status >= 400` on request summaries and non-OK fetch invocation records, and page with
+Cloudflare's event cursor. Output JSON lines with allowlisted fields and both kinds of
+correlation IDs. Use Query Builder to group response counts by route, status and code. Use
+`tools/obs/request.sh` or the dashboard for individual follow-up.
+
+The runbook documents a Cloudflare threshold monitor for aggregate email alerts where the
+account exposes the required dataset. Cloudflare documents configuring these monitors
+through its dashboard. Keep that setup in the infrastructure runbook.
+
+**Constitution check**. Existing operator access applies. The command carries no school
+identifiers, person data, headers, raw URLs or free-text errors. This work adds no request
+CPU, subrequests, ingestion, schema, user interface, push sender or dependency.
+
+**Verification**. Exercise the CLI with fabricated Cloudflare result pages for multiple
+status and runtime cases, cursor continuation and privacy markers. Validate live fields and
+alert preview on staging with account access.
+
+## Browser errors (FR-037 to FR-039)
+
+Use the existing OpenTofu Sentry module to provision a production web project with the
+same scrubbing settings. Pass its public DSN through deployment outputs. Only the
+production Worker may expose a validated ingest endpoint to the base layout. Extend
+the CSP connection policy to that endpoint's exact origin when configured.
+
+Use a small first-party browser script to submit Sentry event envelopes. Use fixed
+feedback codes from shared UI, problem pages, and typed error toasts. Observe error
+feedback inserted by htmx or revealed on the page. Use the response reference for
+response feedback and the document reference for initial feedback. Keep transport and
+JavaScript issues separately identifiable. Cap events per page and keep only a bounded
+in-memory queue when offline. An ordinary abort or HTTP response does not constitute a
+transport failure.
+
+**Constitution check.** The existing crash and error-reporting provider and data
+categories apply. The adapter sends fixed diagnostic fields only. A sandboxed sender with an
+opaque origin posts without credentials or a referrer so the school host stays private.
+Sentry scrubs IP addresses. No changes to school data, roles,
+localized copy, mobile screens, or request data storage. Using Sentry's envelope intake
+directly avoids bundling a browser SDK or adding a Worker proxy to the request path.
+
+**Verification.** Use intercepted envelopes and fictional markers to check the event
+schema, response IDs, hidden and successful UI, offline and abort behavior, and unconfigured
+pages. Confirm the application renders the script only with a valid production DSN and
+check the compressed JavaScript budget.
+
+**Complexity tracking.** The reporter puts several product pages above the 30 KB
+compressed limit when served with unminified shared scripts. Pin the esbuild CLI for
+deploy-time minification of the reporter, shared UI and shared forms scripts. The
+development files stay readable. CI runs the existing budget against the same staged
+assets used for deployment. No browser dependency or service is added.

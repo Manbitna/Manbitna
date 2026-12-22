@@ -463,6 +463,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
 
 /// The refusals of this module, as the status, the field messages and a banner.
 struct Shown {
+    code: ProblemCode,
     status: StatusCode,
     errors: BTreeMap<String, String>,
     banner: String,
@@ -471,7 +472,7 @@ struct Shown {
 }
 
 fn show(failed: Failed, tr: Translator, fmt: &SchoolFormat, auth: &Auth) -> Result<Shown, Problem> {
-    let mut shown = Shown { status: StatusCode::UNPROCESSABLE_ENTITY, errors: BTreeMap::new(), banner: String::new(), clashes: Vec::new(), offer_assign: false };
+    let mut shown = Shown { code: ProblemCode::ValidationFailed, status: StatusCode::UNPROCESSABLE_ENTITY, errors: BTreeMap::new(), banner: String::new(), clashes: Vec::new(), offer_assign: false };
     match failed {
         Failed::Refused(Refused::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
         Failed::Refused(Refused::Internal(cause)) => return Err(auth.internal(cause)),
@@ -480,6 +481,7 @@ fn show(failed: Failed, tr: Translator, fmt: &SchoolFormat, auth: &Auth) -> Resu
             shown.errors = errors.iter().map(|(f, k)| ((*f).to_string(), tr.t(k))).collect();
         }
         Failed::Refused(Refused::Code { code, field }) => {
+            shown.code = code;
             shown.status = code.status();
             shown.banner = tr.t(code.title_key());
             shown.offer_assign = code == ProblemCode::TeacherNotAssigned;
@@ -488,16 +490,19 @@ fn show(failed: Failed, tr: Translator, fmt: &SchoolFormat, auth: &Auth) -> Resu
             }
         }
         Failed::Clash(rows) => {
+            shown.code = ProblemCode::SlotClash;
             shown.status = ProblemCode::SlotClash.status();
             shown.banner = tr.t(ProblemCode::SlotClash.title_key());
             shown.clashes = rows.iter().map(|c| clash_line(tr, fmt, c)).collect();
         }
         Failed::Blocked(items) => {
+            shown.code = ProblemCode::PublicationBlocked;
             shown.status = ProblemCode::PublicationBlocked.status();
             shown.banner = tr.t(ProblemCode::PublicationBlocked.title_key());
             shown.clashes = items.iter().map(|b| blocking_line(tr, fmt, b)).collect();
         }
         Failed::Orphans(n) => {
+            shown.code = ProblemCode::PublicationBlocked;
             shown.status = ProblemCode::PublicationBlocked.status();
             shown.banner = tr.t_args("timetable-error-confirm-one-offs", &Args::new().num("count", n));
         }
@@ -1130,9 +1135,17 @@ async fn timetable_of(req: &Request<'_>, slot: Uuid) -> Option<Uuid> {
 
 /// The toast header of an island gesture: `{"toast":{"message":"…"}}`.
 pub(crate) fn toast(message: &str) -> HeaderValue {
+    toast_header(serde_json::json!({ "message": message }))
+}
+
+pub(crate) fn error_toast(message: &str, code: &'static str, request_id: Uuid) -> HeaderValue {
+    toast_header(serde_json::json!({ "message": message, "errorCode": code, "requestId": request_id }))
+}
+
+fn toast_header(detail: serde_json::Value) -> HeaderValue {
     // A header is bytes read as Latin-1 by the browser: every non-ASCII character goes out as a \u escape, which
     // JSON.parse turns back into the Arabic text.
-    let json = serde_json::json!({ "toast": { "message": message } }).to_string();
+    let json = serde_json::json!({ "toast": detail }).to_string();
     let mut ascii = String::with_capacity(json.len());
     for c in json.chars() {
         if c.is_ascii() {
@@ -1179,7 +1192,8 @@ async fn change_slot(auth: Auth, State(config): State<Config>, Path(params): Pat
                     message = format!("{message} {first}");
                 }
                 drop(req);
-                return grid_response(&auth, &mut conn, timetable, Some(toast(&message))).await;
+                let trigger = error_toast(&message, shown.code.as_str(), auth.request_id);
+                return grid_response(&auth, &mut conn, timetable, Some(trigger)).await;
             }
             let weekday = input.weekday.as_deref().and_then(|d| d.parse().ok());
             refuse_change(&auth, &mut conn, timetable, slot, failed, form, weekday).await

@@ -8,7 +8,7 @@
 <div class="of-page">
 {{ nav::page_header(title, actions, "", "", "", false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
-{% if let Some(text) = problem %}<div role="alert">{{ fb::banner("warning", text) }}</div>{% endif %}
+{% if let Some(text) = problem %}<div role="alert" data-report-problem="feedback_error">{{ fb::banner("warning", text) }}</div>{% endif %}
 {% if can_send %}
 <section class="of-panel of-pad of-page" aria-labelledby="suggest-h">
   <h2 class="t-heading" id="suggest-h">{{ prompt }}</h2>

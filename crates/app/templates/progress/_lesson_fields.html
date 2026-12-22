@@ -9,7 +9,7 @@
 {% else %}
 <input type="hidden" name="passage" value="{{ form.passage }}">
 <p><b>{{ tr.t("progress-passage") }}:</b> {{ picked }} {% if selected.is_none() %}<a class="link" href="{{ page_href }}">{{ tr.t("progress-passage-other") }}</a>{% endif %}</p>
-{% if !errors.get("page").is_empty() %}<p role="alert">{{ errors.get("page") }}</p>{% endif %}
+{% if !errors.get("page").is_empty() %}<p role="alert" data-report-problem="feedback_error">{{ errors.get("page") }}</p>{% endif %}
 {% endif %}
 {% call inputs::field("mark", mark_label, "number", form.mark, tr.t("progress-mark-help"), errors.get("mark")) %}{% endcall %}
 {% call inputs::field("errors", tr.t("progress-errors"), "number", form.errors, "", errors.get("errors")) %}{% endcall %}

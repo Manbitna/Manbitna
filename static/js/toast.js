@@ -63,6 +63,7 @@
     el.addEventListener("focusin", pause);
     el.addEventListener("focusout", resume);
     host.replaceChildren(el);
+    if (d.errorCode) window.mbReportFeedback?.(d.errorCode, "toast", { requestId: d.requestId });
     run(undo && undo.label ? 8000 : 4000);
   };
 

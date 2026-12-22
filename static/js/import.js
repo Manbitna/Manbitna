@@ -253,7 +253,11 @@
     } catch (_) {
       /* not JSON: a page error */
     }
-    if (!res.ok) throw Object.assign(new Error(String((json && json.code) || res.status)), { code: json && json.code });
+    if (!res.ok) throw Object.assign(new Error(String((json && json.code) || res.status)), {
+      code: json && json.code,
+      requestId: res.headers.get('X-Request-ID'),
+      status: res.status,
+    });
     return json;
   };
 
@@ -271,6 +275,11 @@
       const el = $('[data-import-error]');
       el.textContent = root.dataset[`err${e && e.code === 'import_open_exists' ? 'Open' : e && e.code === 'import_too_large' ? 'Large' : e && e.code === 'import_unreadable' ? 'Unreadable' : 'Failed'}`];
       el.hidden = false;
+      el.dataset.reportManaged = '';
+      window.mbReportFeedback?.(e?.code || 'import_failed', 'import', {
+        requestId: e?.requestId,
+        status: e?.status,
+      });
       root.querySelectorAll('button[data-import-start]').forEach((b) => b.removeAttribute('aria-disabled'));
     };
 

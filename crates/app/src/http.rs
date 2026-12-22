@@ -32,6 +32,7 @@ use i18n::{Args, Lang, Translator};
 use uuid::Uuid;
 
 use crate::Config;
+use crate::browser_telemetry::{BrowserPage, BrowserRequest, BrowserTelemetry};
 use crate::layout::Layout;
 
 /// A boxed, sendable future (no `futures` dependency).
@@ -224,6 +225,7 @@ pub struct RequestId(pub Uuid);
 
 thread_local! {
     static CURRENT_NONCE: RefCell<Option<String>> = const { RefCell::new(None) };
+    static CURRENT_BROWSER: RefCell<Option<BrowserRequest>> = const { RefCell::new(None) };
 }
 
 /// Runs a future with a nonce visible to [`request_nonce`] on every poll. Handlers render their
@@ -231,6 +233,7 @@ thread_local! {
 /// when one thread interleaves several requests.
 struct WithNonce<F> {
     nonce: String,
+    browser: Option<BrowserRequest>,
     inner: Pin<Box<F>>,
 }
 
@@ -239,7 +242,9 @@ impl<F: Future> Future for WithNonce<F> {
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<F::Output> {
         let this = &mut *self;
         let previous = CURRENT_NONCE.with(|c| c.replace(Some(this.nonce.clone())));
+        let browser = CURRENT_BROWSER.with(|c| c.replace(this.browser.clone()));
         let out = this.inner.as_mut().poll(cx);
+        CURRENT_BROWSER.with(|c| c.replace(browser));
         CURRENT_NONCE.with(|c| *c.borrow_mut() = previous);
         out
     }
@@ -253,6 +258,11 @@ pub fn request_nonce() -> String {
     CURRENT_NONCE
         .with(|c| c.borrow().clone())
         .unwrap_or_else(fresh_nonce)
+}
+
+/// The browser reporter configuration is visible only while rendering this request.
+pub fn browser_page() -> Option<BrowserPage> {
+    CURRENT_BROWSER.with(|c| c.borrow().as_ref().map(BrowserRequest::page))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -951,6 +961,7 @@ impl Problem {
 #[template(path = "pages/error.html")]
 struct ErrorPage {
     layout: Layout,
+    code: &'static str,
     title: String,
     body: String,
     home_label: String,
@@ -963,6 +974,7 @@ struct ErrorPage {
 #[template(path = "errors/403.html")]
 struct ForbiddenPage {
     layout: Layout,
+    code: &'static str,
     title: String,
     body: String,
     hint: String,
@@ -1034,6 +1046,7 @@ impl Problem {
         if status_is_forbidden(self.code) {
             let html = ForbiddenPage {
                 layout,
+                code: self.code.as_str(),
                 title: tr.t(title_key),
                 body: tr.t(body_key),
                 hint: tr.t("contact-office-hint"),
@@ -1044,6 +1057,7 @@ impl Problem {
         }
         let page = ErrorPage {
             layout,
+            code: self.code.as_str(),
             title: tr.t(title_key),
             body: tr.t(body_key),
             home_label: tr.t("action-return-home"),
@@ -1116,6 +1130,9 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
     if let Some(client) = client_request_id(request.headers()) {
         facts.set_client_request(client);
     }
+    let browser = request.extensions().get::<Arc<BrowserTelemetry>>().map(|config| {
+        BrowserRequest::new(config.clone(), request_id, facts.clone())
+    });
     request.extensions_mut().insert(facts);
 
     let path = request.uri().path().to_string();
@@ -1126,6 +1143,7 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
         let headers = request.headers().clone();
         Box::pin(WithNonce {
             nonce: nonce.clone(),
+            browser: browser.clone(),
             inner: Box::pin(async move {
                 Problem::for_request(ProblemCode::Forbidden, &path, &headers)
                     .refused("cross_origin")
@@ -1135,11 +1153,12 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
     } else {
         Box::pin(WithNonce {
             nonce: nonce.clone(),
+            browser: browser.clone(),
             inner: Box::pin(next.run(request)),
         })
     };
     let mut response = inner.await;
-    secure_headers(&mut response, request_id, &nonce);
+    secure_headers(&mut response, request_id, &nonce, browser.as_ref());
     response
 }
 
@@ -1181,6 +1200,7 @@ pub async fn interrupted_response(
     method: &Method,
     path: &str,
     headers: &axum::http::HeaderMap,
+    browser: Option<BrowserRequest>,
 ) -> Response {
     let nonce = fresh_nonce();
     let mut problem = Problem::for_request(code, path, headers);
@@ -1197,33 +1217,41 @@ pub async fn interrupted_response(
         .details
         .insert("request_id".into(), request_id.0.to_string().into());
     let toast = headers.contains_key("hx-request").then(|| {
-        crate::web::office::timetable::toast(&format!(
-            "{}. {}",
-            problem.title(),
-            problem.translator.t(detail)
-        ))
+        crate::web::office::timetable::error_toast(
+            &format!("{}. {}", problem.title(), problem.translator.t(detail)),
+            code.as_str(),
+            request_id.0,
+        )
     });
     let mut response = WithNonce {
         nonce: nonce.clone(),
+        browser: browser.clone(),
         inner: Box::pin(async move { problem.into_response() }),
     }
     .await;
     if let Some(toast) = toast {
         response.headers_mut().insert("hx-trigger", toast);
     }
-    secure_headers(&mut response, request_id.0, &nonce);
+    secure_headers(&mut response, request_id.0, &nonce, browser.as_ref());
     response
 }
 
-fn secure_headers(response: &mut Response, request_id: Uuid, nonce: &str) {
+fn secure_headers(
+    response: &mut Response,
+    request_id: Uuid,
+    nonce: &str,
+    browser: Option<&BrowserRequest>,
+) {
+    let problem_code = response.extensions().get::<LoggedCode>().map(|code| code.0);
     let headers = response.headers_mut();
     // A handler that serves untrusted bytes (a school's logo) sets a stricter policy of its own.
     if !headers.contains_key(header::CONTENT_SECURITY_POLICY) {
-        set(
-            headers,
-            header::CONTENT_SECURITY_POLICY,
-            &content_security_policy(nonce),
-        );
+        let mut policy = content_security_policy(nonce);
+        if let Some(browser) = browser {
+            policy.push_str("; connect-src 'self' ");
+            policy.push_str(&browser.config.origin);
+        }
+        set(headers, header::CONTENT_SECURITY_POLICY, &policy);
     }
     set(headers, header::REFERRER_POLICY, "same-origin");
     set(headers, header::X_FRAME_OPTIONS, "DENY");
@@ -1233,6 +1261,9 @@ fn secure_headers(response: &mut Response, request_id: Uuid, nonce: &str) {
         HeaderName::from_static("x-request-id"),
         &request_id.to_string(),
     );
+    if let Some(code) = problem_code {
+        headers.insert("x-manbitna-problem-code", HeaderValue::from_static(code));
+    }
     // A demo build is never indexed (feature 010 FR-015).
     #[cfg(feature = "demo")]
     set(
@@ -1364,6 +1395,7 @@ mod tests {
             &Method::POST,
             "/api/v1/example",
             &request_headers,
+            None,
         )
         .await;
         assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
@@ -1400,6 +1432,7 @@ mod tests {
             &Method::GET,
             "/director/office/timetables",
             &request_headers,
+            None,
         )
         .await;
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);

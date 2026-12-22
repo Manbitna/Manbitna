@@ -77,10 +77,20 @@ jobs:
           [ -f crates/worker/Cargo.toml ] && echo "worker=true" >> "$GITHUB_OUTPUT" || echo "worker=false" >> "$GITHUB_OUTPUT"
           [ -f tools/migrate/Cargo.toml ] && echo "migrate=true" >> "$GITHUB_OUTPUT" || echo "migrate=false" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/setup-node@v4
+        if: steps.code.outputs.worker == 'true'
+        with:
+          node-version: "22"
+
       - name: Render wrangler.jsonc
         env:
           GIT_REVISION: ${{ github.sha }}
-        run: tools/deploy/render-wrangler.sh "$RUNNER_TEMP/outputs.json" > wrangler.jsonc
+        run: |
+          if [ "${{ steps.code.outputs.worker }}" = "true" ]; then
+            tools/deploy/build-static.sh "$RUNNER_TEMP/web-build"
+            export ASSETS_DIR="$RUNNER_TEMP/web-build/static"
+          fi
+          tools/deploy/render-wrangler.sh "$RUNNER_TEMP/outputs.json" > wrangler.jsonc
 
       # Feature 004 (T002): the attendance outbox announces its events on EVENTS_QUEUE, a queue OpenTofu owns
       # (infra/modules/cloudflare). A deploy whose rendered config lacks the producer binding would ship a Worker
@@ -99,11 +109,6 @@ jobs:
           cargo install worker-build --locked
           cd crates/worker
           worker-build --release
-
-      - uses: actions/setup-node@v4
-        if: steps.code.outputs.worker == 'true'
-        with:
-          node-version: "22"
 
       # 014: slug validation must succeed before wrangler can expose the school wildcard.
       # A Worker build must run this gate even if the migrator manifest is accidentally missing.
