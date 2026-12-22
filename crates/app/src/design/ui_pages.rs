@@ -88,6 +88,7 @@ fn nav_items(current: usize) -> Vec<NavItem> {
             icon: s(icon),
             badge: s(badge),
             badge_label: s(badge_label),
+            badge_src: String::new(),
             current: i == current,
         }
     };

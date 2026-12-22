@@ -221,6 +221,7 @@ pub struct Shell {
     pub nav: Option<NavView>,
     entries: Vec<nav::Entry>,
     bar: Vec<nav::Entry>,
+    chat: bool,
     /// The address being shown ([`Shell::at`]).
     path: String,
     tr: Translator,
@@ -283,11 +284,15 @@ impl Shell {
         if let Some(e) = entries.iter_mut().find(|e| e.id == "behaviour-notes") {
             e.badge = u32::try_from(actor.behaviour_unread).unwrap_or(u32::MAX);
         }
-        let bar = nav::phone_bar(&member(actor), &actor.school.slug, &entries, crate::web::office::scan::entrance_capable(actor));
+        // 033 FR-015: without the school's opt-in the chat segment is absent. Whoever turns it on does so
+        // on that page, so they keep it.
+        let chat = actor.group_chat || (actor.role.is_office() && actor.has_permission(domain::Permission::ManageRoles));
+        let bar = nav::phone_bar(&member(actor), &actor.school.slug, &entries, crate::web::office::scan::entrance_capable(actor), chat);
         Shell {
             nav: nav::view(&entries, &bar, tr),
             entries,
             bar,
+            chat,
             path: String::new(),
             tr,
             school,
@@ -363,10 +368,9 @@ impl Shell {
     /// The Messages segments of a phone (033 FR-025): one row on the announcements, conversations
     /// and suggestion box list pages, empty elsewhere (a thread or a draft has its back arrow) or when the role has only one of them.
     pub fn message_tabs(&self) -> Vec<crate::ui::Tab> {
-        let rows: Vec<crate::ui::Tab> = [("inbox", "inbox-title"), ("conversations", "conversations-nav"), ("suggestions", "suggestions-title")]
+        let rows: Vec<crate::ui::Tab> = nav::message_segments(&self.entries, self.chat)
             .into_iter()
-            .filter_map(|(id, key)| self.entries.iter().find(|e| e.id == id).map(|e| (e, key)))
-            .map(|(e, key)| crate::ui::Tab { label: self.tr.t(key), href: e.href.clone(), selected: e.href == self.path, badge: String::new() })
+            .map(|(key, e)| crate::ui::Tab { label: self.tr.t(key), href: e.href.clone(), selected: e.href == self.path, badge: String::new() })
             .collect();
         if rows.len() > 1 && rows.iter().any(|t| t.selected) { rows } else { Vec::new() }
     }

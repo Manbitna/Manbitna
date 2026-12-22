@@ -122,6 +122,11 @@ fn run() -> Result<bool, String> {
                 println!("\ntokens parity: school pages differ between Android and iPhone (017 FR-003): Android only {android_only:?}, iPhone only {ios_only:?}");
                 return Ok(false);
             }
+            let web = tokens::parity::phone_web_diff(&root)?;
+            if !web.is_empty() {
+                println!("\ntokens parity: phone web and Android differ (033 FR-028):\n  {}", web.join("\n  "));
+                return Ok(false);
+            }
             let blocks = tokens::parity::check_blocks(&root)?;
             print!("{}", blocks.render());
             let block_gaps = blocks.failures().len();

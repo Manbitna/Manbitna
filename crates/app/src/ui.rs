@@ -28,6 +28,8 @@ pub struct NavItem {
     /// Full accessible name when a badge is shown, e.g. "الرسائل، 3 غير مقروءة".
     pub badge_label: String,
     pub current: bool,
+    /// Where the item fetches its count after the page shows; empty for none.
+    pub badge_src: String,
 }
 
 /// One school and role a person can switch to.

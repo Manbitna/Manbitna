@@ -212,7 +212,7 @@ fn entry(root: &str, id: &str, label: &'static str, icon: &'static str, path: &s
 
 /// The phone's bottom bar (033 FR-021), the same destinations as the apps' `RoleLayout.kt`. `list`
 /// is [`items`] of the member; `scan` says whether they may use the entrance scanner.
-pub fn phone_bar(member: &Member, slug: &str, list: &[Entry], scan: bool) -> Vec<Entry> {
+pub fn phone_bar(member: &Member, slug: &str, list: &[Entry], scan: bool, chat: bool) -> Vec<Entry> {
     let root = home_path(slug, member.role);
     let hub = HUB.contains(&member.role);
     let find = |id: &str| list.iter().find(|e| e.id == id);
@@ -232,7 +232,7 @@ pub fn phone_bar(member: &Member, slug: &str, list: &[Entry], scan: bool) -> Vec
     if scan && (OFFICE.contains(&member.role) || member.role == Role::Teacher) {
         bar.push(entry(&root, "scan", "nav-scan", "camera", "office/scan"));
     }
-    if let Some(first) = find("conversations").or_else(|| find("inbox")) {
+    if let Some(first) = find("conversations").filter(|_| chat).or_else(|| find("inbox")) {
         let owns = ["conversations", "inbox", "suggestions"].iter().filter_map(|id| find(id)).flat_map(|e| e.owns.clone()).collect();
         bar.push(Entry { id: "messages".to_string(), label: "nav-messages", icon: "message-circle", owns, badge: 0, ..first.clone() });
     }
@@ -243,6 +243,16 @@ pub fn phone_bar(member: &Member, slug: &str, list: &[Entry], scan: bool) -> Vec
         bar.push(school);
     }
     bar
+}
+
+/// The Messages segments of a phone, in order, each with its label key (033 FR-015, FR-025). `list`
+/// already holds only the pages the person may open; `chat` is the school's group chat opt-in.
+pub fn message_segments(list: &[Entry], chat: bool) -> Vec<(&'static str, &Entry)> {
+    [("inbox", "inbox-announcements"), ("conversations", "conversations-nav"), ("suggestions", "suggestions-title")]
+        .into_iter()
+        .filter(|(id, _)| chat || *id != "conversations")
+        .filter_map(|(id, key)| list.iter().find(|e| e.id == id).map(|e| (key, e)))
+        .collect()
 }
 
 /// One row of a School section: an entry of the side navigation by id, or a page the rail reaches
@@ -386,6 +396,11 @@ pub fn view_item(e: &Entry, tr: Translator) -> NavItem {
             String::new()
         },
         current: e.current,
+        // The unread count is asked for once the phone bar is on screen (033 FR-016), so no page pays for it up front.
+        badge_src: match e.href.rsplit_once('/') {
+            Some((root, _)) if e.id == "messages" => format!("{root}/messages/badge"),
+            _ => String::new(),
+        },
     }
 }
 
@@ -570,7 +585,7 @@ mod tests {
 
     fn bar(role: Role, grants: &[Permission], scan: bool) -> Vec<String> {
         let m = member(role, grants);
-        phone_bar(&m, "sidr", &items(&m, "sidr"), scan).into_iter().map(|e| e.id).collect()
+        phone_bar(&m, "sidr", &items(&m, "sidr"), scan, true).into_iter().map(|e| e.id).collect()
     }
 
     #[test]
@@ -593,12 +608,33 @@ mod tests {
     }
 
     #[test]
+    fn the_message_segments_follow_the_role_and_the_school_opt_ins() {
+        // 033 FR-015, FR-025.
+        let ids = |role: Role, chat: bool| -> Vec<&'static str> {
+            let m = member(role, &[]);
+            message_segments(&items(&m, "sidr"), chat).into_iter().map(|(key, _)| key).collect()
+        };
+        let all = ["inbox-announcements", "conversations-nav", "suggestions-title"];
+        for role in [Role::Director, Role::Teacher, Role::FinanceOfficer, Role::Guardian] {
+            assert_eq!(ids(role, true), all, "{role:?}");
+            assert_eq!(ids(role, false), ["inbox-announcements", "suggestions-title"], "{role:?} without group chat");
+        }
+        // A student has no conversations; a school without the suggestion box drops its entry before this.
+        assert!(!ids(Role::Student, true).contains(&"conversations-nav"));
+        // Without group chat the الرسائل tab opens the announcements.
+        let m = member(Role::Guardian, &[]);
+        let href = |chat| phone_bar(&m, "sidr", &items(&m, "sidr"), false, chat).into_iter().find(|e| e.id == "messages").map(|e| e.href);
+        assert_eq!(href(true).as_deref(), Some("/s/sidr/guardian/conversations"));
+        assert_eq!(href(false).as_deref(), Some("/s/sidr/guardian/inbox"));
+    }
+
+    #[test]
     fn every_page_has_one_place_on_the_phone() {
         // 033 FR-023: nothing the rail offers is lost, and nothing is listed twice.
         for role in [Role::Director, Role::Administrator, Role::Teacher, Role::FinanceOfficer] {
             let m = member(role, &Permission::ALL);
             let list = items(&m, "sidr");
-            let bar = phone_bar(&m, "sidr", &list, true);
+            let bar = phone_bar(&m, "sidr", &list, true, true);
             let placed: Vec<Entry> = school_sections(&m, "sidr", &list, true).into_iter().flat_map(|(_, e)| e).collect();
             let mut hrefs: Vec<&str> = placed.iter().map(|e| e.href.as_str()).collect();
             hrefs.sort_unstable();
@@ -631,7 +667,7 @@ mod tests {
         // 033 FR-001.
         let m = member(Role::Director, &[Permission::ManageRoles]);
         let at = |path: &str| {
-            let mut b = phone_bar(&m, "sidr", &items(&m, "sidr"), true);
+            let mut b = phone_bar(&m, "sidr", &items(&m, "sidr"), true, true);
             mark(&mut b, path);
             b.into_iter().find(|e| e.current).map(|e| e.id)
         };

@@ -62,6 +62,12 @@ struct Site {
 
 async fn site() -> Option<Site> {
     let db = Arc::new(TestDb::start().await?);
+    // Both schools opted in to chat, so the التواصل segment is one of the pages checked.
+    let opted_in = db.owner
+        .execute("INSERT INTO conversation_settings (school_id, group_chat_enabled, notice_discussions_enabled, updated_at) SELECT id, true, true, now() FROM schools", &[])
+        .await
+        .unwrap();
+    assert_eq!(opted_in, 2);
     let mailer = DevMailer::new(|_| {});
     let services = Services {
         settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },

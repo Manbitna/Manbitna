@@ -18,6 +18,12 @@ async function paired(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
 }
 
+// The open page's badge requests (033 FR-016) must finish before the cookie changes role under it.
+async function switchRole(page: Page, persona: string, lang: string) {
+  await page.waitForLoadState('networkidle');
+  await page.request.post('/demo/role', { form: { persona, lang }, headers: { 'sec-fetch-site': 'same-origin' } });
+}
+
 test('013 populated records, corrections, family release, RTL/LTR and screenshots', async ({ page }, info) => {
   test.setTimeout(120_000);
   const phone = info.project.name === 'demo-phone';
@@ -31,13 +37,13 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await expect(page).toHaveURL(/\/s\/demo-[0-9a-f]{8}\/director\/$/);
   const slug = new URL(page.url()).pathname.split('/')[2];
   const base = `/s/${slug}`;
-  await page.request.post('/demo/role', { form: { persona: 'guardian', lang: 'ar' }, headers: { 'sec-fetch-site': 'same-origin' } });
+  await switchRole(page, 'guardian', 'ar');
   await page.goto(`${base}/guardian/`);
   const childIds = await page.locator(`a[href^="${base}/guardian/child/"]`).evaluateAll(links =>
     links.map(link => link.getAttribute('href')!.split('/child/')[1].split('/')[0]),
   );
   expect(childIds.length).toBeGreaterThan(0);
-  await page.request.post('/demo/role', { form: { persona: 'director', lang: 'ar' }, headers: { 'sec-fetch-site': 'same-origin' } });
+  await switchRole(page, 'director', 'ar');
   const shotDir = process.env.MANBITNA_RECORD_SHOTS;
   async function shot(name: string) {
     await page.evaluate(() => document.fonts.ready);
@@ -185,7 +191,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await expect(page.locator('table[data-record-layout="state"] tbody tr').first()).toBeVisible();
   await paired(page);
 
-  await page.request.post('/demo/role', { form: { persona: 'teacher', lang: 'ar' }, headers: { 'sec-fetch-site': 'same-origin' } });
+  await switchRole(page, 'teacher', 'ar');
   await page.goto(`${base}/teacher/absences`);
   await paired(page);
   await page.getByTestId('my-absence-row').first().locator('a').click();
@@ -202,7 +208,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await expect(page.getByTestId('roster-readonly')).toBeVisible();
   await paired(page);
 
-  await page.request.post('/demo/role', { form: { persona: 'guardian', lang: 'ar' }, headers: { 'sec-fetch-site': 'same-origin' } });
+  await switchRole(page, 'guardian', 'ar');
   await page.goto(`${base}/guardian/child/${draftPupil}/attendance`);
   const familyRows = page.getByTestId('family-attendance-row');
   await expect(familyRows.first()).toBeVisible();
@@ -215,7 +221,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await expect(draftEntry).toHaveCount(0);
   expect((await new AxeBuilder({ page }).include('main').analyze()).violations).toEqual([]);
 
-  await page.request.post('/demo/role', { form: { persona: 'director', lang: 'fr' }, headers: { 'sec-fetch-site': 'same-origin' } });
+  await switchRole(page, 'director', 'fr');
   await page.goto(sent);
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await paired(page);
