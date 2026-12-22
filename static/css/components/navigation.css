@@ -118,6 +118,12 @@
 
   .rail-search kbd {
     margin-inline-start: auto;
+    padding-inline: var(--mb-space-2);
+    border: var(--mb-hair) solid var(--mb-line-strong);
+    border-radius: var(--mb-radius-control);
+    font-family: system-ui, sans-serif;
+    font-size: var(--mb-caption-size);
+    white-space: nowrap;
   }
 
   .rail-person {

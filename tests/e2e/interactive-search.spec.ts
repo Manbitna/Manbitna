@@ -80,3 +80,16 @@ test('adding staff searches people without resetting the form', async ({ browser
   await expect(page.locator('#title')).toHaveValue('عنوان محفوظ');
   await context.close();
 });
+
+test('the search entry names the key of the machine', async ({ browser, baseURL }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the rail is desktop only');
+  for (const [platform, hint] of [['MacIntel', '⌘ K'], ['Win32', 'Ctrl K']]) {
+    const context = await browser.newContext({ baseURL });
+    await context.addInitScript((p) => Object.defineProperty(Navigator.prototype, 'platform', { get: () => p }), platform);
+    await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
+    const page = await context.newPage();
+    await page.goto('/s/sidr/director/');
+    await expect(page.locator('.rail-search kbd')).toHaveText(hint);
+    await context.close();
+  }
+});

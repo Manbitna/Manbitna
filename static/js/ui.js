@@ -10,6 +10,9 @@
     document.documentElement.setAttribute('data-install-desktop', '');
     window.addEventListener('appinstalled', () => document.documentElement.removeAttribute('data-install-desktop'));
   }
+  // The key hint names this machine's key; the server cannot know it (044 FR-002).
+  if (/^(Mac|iP)/.test(navigator.platform))
+    document.querySelectorAll(".rail-search kbd").forEach((k) => (k.textContent = "⌘ K"));
   const palette = document.getElementById("spotlight");
   const wake = (e, asked) => {
     if (!asked || !palette || palette.dataset.ready) return;
