@@ -8,7 +8,7 @@
 {% import "components/content.html" as content %}
 {% block page %}
 {% include "finance/_frame.html" %}
-<form method="post" action="{{ action }}" class="stack" novalidate data-testid="payment-form">
+<form method="post" action="{{ action }}" class="stack" novalidate data-once data-testid="payment-form">
   <input type="hidden" name="replaces" value="{{ v.get("replaces").cloned().unwrap_or_default() }}">
   {% call inputs::field("received_on", tr.t("tuition-received-on"), "text", v.get("received_on").cloned().unwrap_or_default(), tr.t("tuition-date-help"), errors.get("received_on").cloned().unwrap_or_default(), true) %}{% endcall %}
   {{ inputs::select("method", tr.t("tuition-method"), methods, v.get("method").cloned().unwrap_or_default(), "", errors.get("method").cloned().unwrap_or_default(), true) }}
