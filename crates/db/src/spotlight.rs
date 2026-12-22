@@ -88,3 +88,22 @@ pub async fn absence_staff(tx: &impl GenericClient) -> Result<Vec<(Uuid, String)
         .await?;
     Ok(rows.iter().map(|r| (r.get(0), r.get(1))).collect())
 }
+
+/// The register each lesson of `on` is taken in (FR-014), from `app.expected_registers`: a lesson
+/// with its own register maps to itself; in daily mode every lesson of a group maps to the session
+/// that keeps the group's day register. A lesson with no register expected is absent.
+pub async fn registers(tx: &impl GenericClient, sessions: &[Uuid], on: NaiveDate) -> Result<HashMap<Uuid, Uuid>> {
+    if sessions.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let rows = tx
+        .query_typed(
+            "SELECT s.id, e.session_id FROM sessions s \
+               JOIN app.expected_registers($2, $2 + 1) e ON e.group_id = s.group_id AND e.register_date = s.session_date \
+                AND (e.session_id = s.id OR e.scope = 'day') \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = ANY($1)",
+            &[(&sessions, Type::UUID_ARRAY), (&on, Type::DATE)],
+        )
+        .await?;
+    Ok(rows.iter().map(|r| (r.get(0), r.get(1))).collect())
+}

@@ -800,6 +800,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         if wanted { ids } else { Vec::new() }
     };
     let programmes = db::spotlight::programmes(&req.tx, &lesson_groups).await?;
+    let register_of = if dated_pupils.is_empty() { HashMap::new() } else { db::spotlight::registers(&req.tx, &sessions.iter().map(|s| s.id).collect::<Vec<_>>(), on).await? };
     let time = |t: chrono::NaiveTime| arabic::digits::localise_digits(&t.format("%H:%M").to_string(), tr.digits);
     let lesson = |group: Uuid, label: &str, start: chrono::NaiveTime| {
         [label.to_string(), programmes.get(&group).cloned().unwrap_or_default(), time(start)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
@@ -884,9 +885,13 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                         let groups: Vec<Uuid> = classes.get(&f.id).map(|c| c.iter().map(|(g, _)| *g).collect()).unwrap_or_default();
                         // A lesson of a later day is not eligible: its register refuses to open (004).
                         for s in sessions.iter().filter(|s| groups.contains(&s.group_id) && s.date <= today) {
-                            let state = tr.t(if s.status == "taught" { "spotlight-lesson-submitted" } else { "spotlight-lesson-open" });
+                            // In daily mode a group's lessons share the register its first lesson keeps;
+                            // the others have no register page: the day is offered once (FR-014).
+                            let Some(&register) = register_of.get(&s.id) else { continue };
+                            let status = &sessions.iter().find(|x| x.id == register).unwrap_or(s).status;
+                            let state = tr.t(if status == "taught" { "spotlight-lesson-submitted" } else { "spotlight-lesson-open" });
                             rows.push(task_row(
-                                format!("task:register:{}:{}", s.id, f.id),
+                                format!("task:register:{register}:{}", f.id),
                                 Some("session"),
                                 tr.t("spotlight-task-register"),
                                 Some(format!("{} · {} · {state}", f.name, lesson(s.group_id, &s.group_label, s.start))),
@@ -894,9 +899,9 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                                 "register",
                                 Target {
                                     screen: "register",
-                                    id: Some(s.id),
+                                    id: Some(register),
                                     query: [date_query(), Some(("student", f.id.to_string())), Some(("mark", "absent".to_string()))].into_iter().flatten().collect(),
-                                    web_path: format!("{root}/sessions/{}/register?student={}&mark=absent", s.id, f.id),
+                                    web_path: format!("{root}/sessions/{register}/register?student={}&mark=absent", f.id),
                                 },
                             ));
                         }

@@ -351,6 +351,41 @@ async fn the_chooser_keeps_the_typed_values() {
 }
 
 #[tokio::test]
+async fn a_daily_register_is_offered_once_and_opens() {
+    // FR-014: in daily mode a group's lessons of the day share one register, kept by its first lesson;
+    // the other lessons have no register page. The pupil's day is offered once, and that row opens.
+    let Some(site) = AttendanceSite::start().await else { return };
+    let (session, today, pupil, name, teacher) = a_lesson(&site).await;
+    let mode: String = site.db.owner.query_one("SELECT app.mode_on($1, $2)::text", &[&ids::SIDR, &today]).await.unwrap().get(0);
+    assert_eq!(mode, "daily", "the fixture school takes one register a day");
+    // A second lesson of the same group today, later than the first.
+    let later: Uuid = site
+        .db
+        .owner
+        .query_one(
+            "UPDATE sessions s SET session_date = $2, start_time = f.start_time + interval '1 hour', end_time = f.end_time + interval '1 hour' \
+               FROM sessions f WHERE f.id = $1 AND s.id = (SELECT o.id FROM sessions o WHERE o.school_id = f.school_id AND o.group_id = f.group_id \
+                AND o.id <> f.id AND o.status::text NOT IN ('cancelled', 'withdrawn') ORDER BY o.session_date, o.start_time LIMIT 1) RETURNING s.id",
+            &[&session, &today],
+        )
+        .await
+        .expect("a second lesson of the group")
+        .get(0);
+    for who in [Who::Director, teacher] {
+        let answer = ask(&site, who, &format!("غياب {name} {today}")).await;
+        let registers: Vec<&Value> = rows(&answer).iter().filter(|r| r["target"]["screen"] == "register").collect();
+        let ids: BTreeSet<&str> = registers.iter().map(|r| r["target"]["id"].as_str().unwrap()).collect();
+        assert!(ids.contains(session.to_string().as_str()) && !ids.contains(later.to_string().as_str()), "{who:?}: {answer}");
+        for r in registers {
+            let path = r["target"]["webPath"].as_str().unwrap();
+            let (status, body) = page_as(&site, who.membership(), path).await;
+            assert_eq!(status, StatusCode::OK, "{who:?} {path}: {body}");
+            assert!(body.contains(&pupil.to_string()), "{who:?} {path}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn asking_writes_nothing() {
     let Some(site) = AttendanceSite::start().await else { return };
     let (_, date, _, name, teacher) = a_lesson(&site).await;
