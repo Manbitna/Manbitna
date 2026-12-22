@@ -358,6 +358,72 @@ pub struct BandAction {
     pub variant: &'static str,
 }
 
+/// The phone home's «classes now» block (033 FR-026): the running classes, else the next ones.
+#[derive(Clone, Debug, Default)]
+pub struct RunningBlock {
+    pub title: String,
+    pub more_label: String,
+    pub href: String,
+    pub rows: Vec<TimelineRow>,
+    pub empty: String,
+}
+
+/// Submitted registers out of the ones expected today.
+#[derive(Clone, Debug)]
+pub struct RegisterMeter {
+    pub done: usize,
+    pub expected: usize,
+    pub count: String,
+}
+
+/// The phone home's day summary (033 FR-026), as the apps': registers done, absentees, groups, pupils.
+/// An empty href hides its link.
+#[derive(Clone, Debug, Default)]
+pub struct SummaryBlock {
+    pub absent_href: String,
+    pub groups_href: String,
+    pub students_href: String,
+    /// Filled by the handler from today's register states.
+    pub registers: Option<RegisterMeter>,
+    pub registers_href: String,
+}
+
+pub fn register_meter(states: &[db::registers::DayRegisterState], fmt: &SchoolFormat, tr: Translator) -> RegisterMeter {
+    let done = states.iter().filter(|s| s.state == domain::attendance::RegisterState::Submitted).count();
+    let args = Args::new().str("done", fmt.digits(&done.to_string())).str("expected", fmt.digits(&states.len().to_string()));
+    RegisterMeter { done, expected: states.len(), count: tr.t_args("home-registers-done-count", &args) }
+}
+
+/// The classes under way at `clock` (`HH:MM`), else the ones starting next (as the apps' home).
+/// shortcut: reads the home's first five unfinished sessions; a school with more classes at once
+/// sees five and "all of today's". Raise `db::homes::BLOCK_ROWS` if that happens.
+fn running_block(home: &OfficeHome, root: &str, clock: &str, fmt: &SchoolFormat, tr: Translator) -> RunningBlock {
+    let mut rows: Vec<_> = home.upcoming.iter().filter(|s| s.start.as_str() <= clock && clock < s.end.as_str()).collect();
+    let running = !rows.is_empty();
+    if !running {
+        let next = home.upcoming.iter().map(|s| &s.start).filter(|start| start.as_str() > clock).min();
+        rows = home.upcoming.iter().filter(|s| Some(&s.start) == next).collect();
+    }
+    let interval = |s: &db::homes::DaySession| format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{} – {}", s.start, s.end)));
+    let shared = rows.first().filter(|f| rows.iter().all(|s| (&s.start, &s.end) == (&f.start, &f.end))).map(|f| interval(f));
+    let heading = tr.t(if running { "home-running-tag" } else if rows.is_empty() { "today-sessions-title" } else { "section-next-session" });
+    RunningBlock {
+        title: shared.as_ref().map_or_else(|| heading.clone(), |i| format!("{heading} · {i}")),
+        more_label: tr.t("home-open-today"),
+        href: format!("{root}/office/today"),
+        empty: if rows.is_empty() { tr.t("home-timeline-empty") } else { String::new() },
+        rows: rows
+            .iter()
+            .map(|s| TimelineRow {
+                time: String::new(),
+                title: s.group.clone(),
+                detail: [shared.is_none().then(|| interval(s)), s.teacher.clone(), s.room.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · "),
+                href: crate::page::with_return(&format!("{root}/sessions/{}/register", s.id), &format!("{root}/")),
+            })
+            .collect(),
+    }
+}
+
 /// What the office home page shows, in FR-021 order.
 #[derive(Clone, Debug, Default)]
 pub struct OfficeHomeView {
@@ -393,6 +459,9 @@ pub struct OfficeHomeView {
     pub attention: Option<AttentionBlock>,
     pub day_title: String,
     pub day: Option<DayPanel>,
+    /// Phone widths only (033 FR-026).
+    pub running: Option<RunningBlock>,
+    pub summary: Option<SummaryBlock>,
 }
 
 /// What the viewer may see on the office home (FR-027): the caller decides from the policy.
@@ -913,7 +982,19 @@ pub fn office_view(
         empty: if home.day.is_empty() { tr.t("home-timeline-empty") } else { String::new() },
     });
 
+    let running = access.groups.then(|| running_block(home, root, &local.format("%H:%M").to_string(), fmt, tr));
+    let link = |allowed: bool, path: &str| if allowed { format!("{root}/{path}") } else { String::new() };
+    let summary = (access.registers || access.groups).then(|| SummaryBlock {
+        absent_href: link(access.registers, "attendance/absent"),
+        groups_href: link(access.groups, "office/groups"),
+        students_href: link(access.enrolment, "students"),
+        registers: None,
+        registers_href: link(access.registers, "office/today"),
+    });
+
     OfficeHomeView {
+        running,
+        summary,
         refresh_href: format!("{root}/"),
         date: format!("{weekday} {}", fmt.date(today)),
         greeting: tr.t_args(greeting_key, &Args::new().str("name", person.to_string())),
@@ -1015,6 +1096,44 @@ mod office_tests {
         // Only applicants waiting: no row is overdue, so no action is filled.
         let waiting = view(&OfficeHome { applicants: 1, ..OfficeHome::default() });
         assert!(waiting.decisions.iter().all(|d| !d.primary));
+    }
+
+    #[test]
+    fn the_phone_home_follows_the_apps_order_and_keeps_the_late_strip_hidden() {
+        // FR-026. `view` reads at 10:00 school time.
+        let session = |start: &str, end: &str, group: &str| db::homes::DaySession {
+            id: Default::default(),
+            start: start.into(),
+            end: end.into(),
+            group: group.into(),
+            room: None,
+            teacher: Some("أمينة".into()),
+        };
+        let later = session("11:00", "12:00", "ب");
+        let v = view(&OfficeHome { outstanding: 2, upcoming: vec![session("09:30", "10:30", "أ"), later.clone()], ..OfficeHome::default() });
+        assert!(v.alert.is_none(), "the late strip stays hidden (027 FR-004)");
+        let titles = |v: &OfficeHomeView| v.running.as_ref().unwrap().rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>();
+        assert_eq!(titles(&v), ["أ"], "the running class, not the later one");
+        let next = view(&OfficeHome { upcoming: vec![later], ..OfficeHome::default() });
+        assert_eq!(titles(&next), ["ب"], "else the next one");
+        assert!(v.summary.is_some());
+
+        let page = include_str!("../templates/homes/director.html");
+        let at = ["home::attention(", "home::alert(", "home::classes_now(", "home::day_summary(", "home::quick_tasks("]
+            .map(|m| page.find(m).unwrap_or_else(|| panic!("{m} is missing")));
+        assert!(at.is_sorted(), "{at:?}");
+        // What differs from desktop is CSS only, under 600px.
+        let css = include_str!("../../../static/css/components/home.css");
+        let phone = &css[css.find("/* 033 FR-026").expect("the phone order rules")..];
+        for rule in [
+            ".of-phone {\n  display: none;",
+            "@media (max-width: 599px)",
+            ".of-grid > [data-block=\"timeline\"] {\n    display: none;",
+            ".of-page > [data-block=\"attention\"] {\n    order: -2;",
+            ".of-page > .center-home-entry {\n    order: -1;",
+        ] {
+            assert!(phone.contains(rule), "{rule}");
+        }
     }
 }
 

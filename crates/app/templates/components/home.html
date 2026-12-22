@@ -163,3 +163,24 @@
   <a class="btn" id="attn-{{ group }}a{{ n }}" aria-labelledby="attn-{{ group }}a{{ n }} attn-{{ group }}t{{ n }}" data-variant="{% if c.urgent %}primary{% else %}secondary{% endif %}" data-size="small" data-presentation="{{ c.action.presentation.as_str() }}" href="{{ c.action.href }}">{{ c.action.label }}</a>
 </li>
 {% endmacro %}
+
+{# Phone widths only (033 FR-026): the classes running now, else the next ones. `r`: homes::RunningBlock. #}
+{% macro classes_now(r) %}
+<section class="of-panel of-phone" data-block="classes-now" aria-labelledby="home-now-title">
+  <div class="of-panel-head"><h2 class="of-title" id="home-now-title">{{ r.title }}</h2><a class="of-more" href="{{ r.href }}">{{ r.more_label }}</a></div>
+  {% if r.rows.is_empty() %}<p class="of-pad">{{ r.empty }}</p>{% endif %}
+  {% for s in r.rows %}<a class="of-short" href="{{ s.href }}"><span class="of-short-text"><b>{{ s.title }}</b>{% if !s.detail.is_empty() %}<small>{{ s.detail }}</small>{% endif %}</span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></a>{% endfor %}
+</section>
+{% endmacro %}
+
+{# Phone widths only (033 FR-026): the day summary. `s`: homes::SummaryBlock. #}
+{% macro day_summary(tr, s) %}
+<section class="of-panel of-phone" data-block="day-summary" aria-labelledby="home-summary-title">
+  <div class="of-panel-head"><h2 class="of-title" id="home-summary-title">{{ tr.t("today-summary") }}</h2>{% if !s.absent_href.is_empty() %}<a class="of-more" href="{{ s.absent_href }}">{{ tr.t("absent-today-title") }}</a>{% endif %}</div>
+  {% if let Some(m) = s.registers %}<a class="of-meter" href="{{ s.registers_href }}"><span><b>{{ tr.t("home-registers-done") }}</b><span>{{ m.count }}</span></span><svg class="bar" viewBox="0 0 {% if m.expected == 0 %}1{% else %}{{ m.expected }}{% endif %} 1" preserveAspectRatio="none" aria-hidden="true"><rect data-kind="present" x="0" width="{{ m.done }}" height="1"/></svg></a>{% endif %}
+  <p class="of-summary-links">
+    {% if !s.groups_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ s.groups_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-users"/></svg><span class="btn-label">{{ tr.t("groups-title") }}</span></a>{% endif %}
+    {% if !s.students_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ s.students_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-graduation-cap"/></svg><span class="btn-label">{{ tr.t("students-directory-title") }}</span></a>{% endif %}
+  </p>
+</section>
+{% endmacro %}

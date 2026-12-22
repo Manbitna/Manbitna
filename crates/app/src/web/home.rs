@@ -202,13 +202,22 @@ async fn office_home(auth: &Auth, config: &Config, attention: &crate::homes::Att
     } else {
         0
     };
+    let access = crate::homes::OfficeAccess::of(&actor);
+    // 033 FR-026: the phone's day summary counts today's registers.
+    let registers = if access.registers {
+        Some(db::registers::day_states(&request.tx, today, today + chrono::Duration::days(1), now).await.map_err(|e| auth.internal(e))?)
+    } else {
+        None
+    };
     request.commit().await.map_err(|e| auth.internal(e))?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let access = crate::homes::OfficeAccess::of(&actor);
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let mut v = crate::homes::office_view(&data, access, &person, &root, today, now, &fmt, tr);
     v.attention = crate::homes::attention_block(cards, tr);
+    if let (Some(summary), Some(states)) = (v.summary.as_mut(), registers) {
+        summary.registers = Some(crate::homes::register_meter(&states, &fmt, tr));
+    }
     // The entrance scanner leads the band for those who may use it (027 FR-014).
     if let Some(scan) = crate::web::office::scan::entrance_action(&actor, tr) {
         v.actions.insert(0, crate::homes::BandAction { label: scan.label, icon: "camera", href: scan.href, variant: "sand" });
