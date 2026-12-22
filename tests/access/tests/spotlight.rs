@@ -138,7 +138,7 @@ fn rows(answer: &Value) -> &Vec<Value> {
 
 const TEACHERS: [Who; 4] = [Who::Amina, Who::Morning, Who::Busy, Who::Afternoon];
 
-/// A lesson of one of the cast's teachers with a pupil enrolled that day, from Sidr's published week:
+/// A lesson of one of the cast's teachers with a pupil enrolled, from Sidr's published week, held today:
 /// (session, date, pupil, pupil name, the teacher).
 async fn a_lesson(site: &AttendanceSite) -> (Uuid, chrono::NaiveDate, Uuid, String, Who) {
     access_tests::timetable::published_sidr_week(&site.db, 0).await;
@@ -163,7 +163,19 @@ async fn a_lesson(site: &AttendanceSite) -> (Uuid, chrono::NaiveDate, Uuid, Stri
         .expect("a lesson with a pupil");
     let teacher: Uuid = row.get(4);
     let who = TEACHERS.into_iter().find(|w| w.membership() == teacher).expect("cast");
-    (row.get(0), row.get(1), row.get(2), row.get(3), who)
+    // The week is published from a later Sunday; a register opens from the lesson's day, so the lesson moves to today.
+    let session: Uuid = row.get(0);
+    let today: chrono::NaiveDate = site
+        .db
+        .owner
+        .query_one(
+            "UPDATE sessions s SET session_date = (now() AT TIME ZONE sc.timezone)::date FROM schools sc WHERE sc.id = s.school_id AND s.id = $1 RETURNING s.session_date",
+            &[&session],
+        )
+        .await
+        .expect("the lesson today")
+        .get(0);
+    (session, today, row.get(2), row.get(3), who)
 }
 
 #[tokio::test]
@@ -179,6 +191,10 @@ async fn a_dated_lesson_is_offered_only_to_whoever_may_take_its_register() {
     assert_eq!(row["target"]["query"]["student"], pupil.to_string(), "{row}");
     assert_eq!((row["target"]["query"]["mark"].as_str(), row["target"]["query"]["date"].as_str()), (Some("absent"), Some(date.to_string().as_str())), "{row}");
     assert!(opens(&ask(&site, Who::Director, &q).await), "the office takes any register");
+    // A lesson of a later day is not offered: its register would refuse to open (FR-014).
+    let later: chrono::NaiveDate = site.db.owner.query_one("SELECT min(session_date) FROM sessions WHERE school_id = $1 AND session_date > $2", &[&ids::SIDR, &date]).await.unwrap().get(0);
+    let ahead = ask(&site, teacher, &format!("غياب {name} {later}")).await;
+    assert!(rows(&ahead).iter().all(|r| r["target"]["screen"] != "register"), "{ahead}");
 
     // Another teacher, the family and the other school never see the lesson, not even its id.
     for who in TEACHERS.into_iter().filter(|w| *w != teacher).chain([Who::AminaGuardian, Who::NourDirector]) {
@@ -331,3 +347,144 @@ async fn asking_writes_nothing() {
     assert_eq!(count().await, before, "asking recorded nothing in {tables:?}");
 }
 
+
+/// A web page as any membership of the fixtures: (status, body).
+async fn page_as(site: &AttendanceSite, membership: Uuid, path: &str) -> (StatusCode, String) {
+    use http_body_util::BodyExt as _;
+    use tower::ServiceExt as _;
+    let token = app::auth::Token::generate();
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) \
+             SELECT app.uuid_v7(), m.account_id, $2, 'web', now() + interval '1 day' FROM memberships m WHERE m.id = $1",
+            &[&membership, &token.hash().to_vec()],
+        )
+        .await
+        .expect("session");
+    let req = axum::http::Request::builder()
+        .uri(path)
+        .header("cookie", format!("__Host-mb_session={}", token.encode()))
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let reply = site.app.clone().oneshot(req).await.unwrap();
+    let status = reply.status();
+    (status, String::from_utf8_lossy(&reply.into_body().collect().await.unwrap().to_bytes()).into_owned())
+}
+
+/// The value of `key` in a path's query string.
+fn param<'a>(path: &'a str, key: &str) -> Option<&'a str> {
+    path.split_once('?')?.1.split('&').find_map(|kv| kv.strip_prefix(key)?.strip_prefix('='))
+}
+
+#[tokio::test]
+async fn every_stage_2_link_opens_its_page_with_its_values() {
+    // FR-013 to FR-017, SC-006: each `webPath` a stage 2 row carries exists for the person who got it,
+    // reads its parameters and writes nothing.
+    let Some(site) = AttendanceSite::start().await else { return };
+    let (_, date, _, name, teacher) = a_lesson(&site).await;
+    let first = name.split(' ').next().unwrap().to_string();
+    let finance = access_tests::tuition::member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition"]).await;
+    // A teacher with a lesson from today on, absent and confirmed that day: the desk lists the lesson.
+    let row = site
+        .db
+        .owner
+        .query_one(
+            "SELECT tr.staff_id, s.session_date, split_part(p.name_ar, ' ', 1), g.label FROM sessions s \
+               JOIN groups g ON g.school_id = s.school_id AND g.id = s.group_id \
+               JOIN app.session_teacher_of_record tr ON tr.school_id = s.school_id AND tr.session_id = s.id \
+               JOIN staff st ON st.school_id = s.school_id AND st.id = tr.staff_id \
+               JOIN persons p ON p.school_id = st.school_id AND p.id = st.person_id \
+              WHERE s.school_id = $1 AND s.session_date >= current_date AND s.status::text NOT IN ('cancelled', 'withdrawn') \
+              ORDER BY s.session_date, s.start_time LIMIT 1",
+            &[&ids::SIDR],
+        )
+        .await
+        .expect("a lesson from today on");
+    let (staff, day, absent, lesson): (Uuid, chrono::NaiveDate, String, String) = (row.get(0), row.get(1), row.get(2), row.get(3));
+    let absence = access_tests::new_id();
+    for sql in [
+        "INSERT INTO teacher_absences (id, school_id, staff_id, starts_at, ends_at, reason, status, reported_by, reported_at, entered_after_start) \
+         VALUES ($1, $2, $3, $4::date - interval '1 day', $4::date + interval '2 days', 'سبب الاختبار', 'reported', $5, now(), true)",
+        "UPDATE teacher_absences SET status = 'confirmed', confirmed_by = $5, confirmed_at = now() \
+          WHERE id = $1 AND school_id = $2 AND staff_id = $3 AND starts_at < $4::date",
+    ] {
+        site.db.owner.execute(sql, &[&absence, &ids::SIDR, &staff, &day, &ids::MEMBERSHIP_SIDR_DIRECTOR]).await.expect("a confirmed absence");
+    }
+    let label: String = site.db.owner.query_one("SELECT label FROM groups WHERE school_id = $1 AND archived_at IS NULL ORDER BY label LIMIT 1", &[&ids::SIDR]).await.unwrap().get(0);
+    let year = label.split(' ').next().unwrap().to_string();
+    let director = Who::Director.membership();
+    let asks = [
+        (teacher.membership(), format!("غياب {name} {date}")),
+        (director, format!("غياب {name} {date}")),
+        (director, format!("جدول {first} غدا")),
+        (director, format!("جدول {absent} غدا")),
+        (director, format!("إلغاء حصة {lesson} {day}")),
+        (director, format!("تعويض {absent} {day}")),
+        (Who::Coordinator.membership(), format!("تعويض {absent} {day}")),
+        (finance, format!("دفعة {name} 5000")),
+        (director, format!("رسالة لأولياء {year}")),
+        (director, format!("رسالة بخصوص {name}")),
+    ];
+    let tables = ["registers", "attendance_marks", "payments", "inbox_drafts", "teacher_absences", "session_changes", "cover_decisions"];
+    let count = || async {
+        let mut out = Vec::new();
+        for t in tables {
+            out.push(site.db.owner.query_one(&format!("SELECT count(*) FROM {t}"), &[]).await.unwrap().get::<_, i64>(0));
+        }
+        out
+    };
+    let before = count().await;
+    let mut opened = BTreeSet::new();
+    for (member, q) in &asks {
+        let answer = spotlight_as(&site, *member, q).await;
+        for target in rows(&answer).iter().map(|r| &r["target"]).filter(|t| !t.is_null()) {
+            let path = target["webPath"].as_str().unwrap();
+            let (status, body) = page_as(&site, *member, path).await;
+            assert_eq!(status, StatusCode::OK, "{q}: {path}: {}", body.split("<main").nth(1).unwrap_or(&body).chars().take(1500).collect::<String>());
+            let screen = target["screen"].as_str().unwrap();
+            match screen {
+                "register" => assert!(body.contains(&format!(r#"data-student-id="{}" data-suggested="absent""#, param(path, "student").unwrap())), "{path}"),
+                "report_absence" => {
+                    assert!(body.contains(&format!(r#"value="{}" selected"#, param(path, "staff").unwrap())), "the teacher is chosen: {path}");
+                    if let Some(day) = param(path, "date") {
+                        assert!(body.contains(&format!(r#"name="starts_at" type="date" value="{day}""#)), "the day: {path}");
+                    }
+                }
+                "payment_new" => assert!(body.contains(&format!(r#"value="{}""#, param(path, "amount").unwrap())), "the amount: {path}"),
+                "compose" => {
+                    for group in param(path, "groups").into_iter().flat_map(|g| g.split(',')) {
+                        assert!(body.contains(&format!(r#"name="group" value="{group}" checked"#)), "{path}");
+                    }
+                    if let Some(pupil) = param(path, "student") {
+                        assert!(body.contains(&format!(r#"name="pupil" value="{pupil}" checked"#)), "{path}");
+                    }
+                }
+                "student_timetable" | "staff_member" | "family_week" if param(path, "date").is_some() => {
+                    // The week holding the date with that day selected: the same page as its week and day.
+                    let day = chrono::NaiveDate::parse_from_str(param(path, "date").unwrap(), "%Y-%m-%d").unwrap();
+                    let explicit = path.replace(&format!("date={day}"), &format!("week={day}&day={}", chrono::Datelike::weekday(&day).number_from_monday()));
+                    let unnonced = |b: &str| b.split("nonce=\"").map(|part| part.split_once('"').map_or(part, |(_, rest)| rest)).collect::<String>();
+                    assert_eq!(unnonced(&body), unnonced(&page_as(&site, *member, &explicit).await.1), "{path}");
+                }
+                _ => {}
+            }
+            let shape = path.split('?').next().unwrap().split('/').skip(4).map(|s| if Uuid::parse_str(s).is_ok() { "{id}" } else { s }).collect::<Vec<_>>().join("/");
+            opened.insert(format!("{screen} {shape}"));
+        }
+    }
+    for expected in [
+        "register sessions/{id}/register",
+        "staff_member office/staff/{id}/timetable",
+        "student_timetable students/{id}/timetable",
+        "session_change office/sessions/{id}/change",
+        "cover_options cover/sessions/{id}",
+        "report_absence absences/new",
+        "report_absence cover/absences/new",
+        "payment_new finance/tuition/payers/{id}/payments/new",
+        "compose inbox/compose",
+    ] {
+        assert!(opened.contains(expected), "no link opened {expected}: {opened:?}");
+    }
+    assert_eq!(count().await, before, "opening the links recorded nothing in {tables:?}");
+}
