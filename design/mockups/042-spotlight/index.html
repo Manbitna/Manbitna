@@ -18,20 +18,30 @@ figure:first-child{width:min(100%,720px);max-width:none;flex:4 1 720px}
 figcaption{justify-content:space-between;margin-bottom:10px;font-size:13px}
 iframe{width:100%;height:730px;border:1px solid #c8c8bc;border-radius:18px;background:white}
 @media(max-width:600px){main{padding:10px}nav{gap:6px}iframe{height:82dvh}}
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+.compare figure,.compare figure:first-child{width:100%;max-width:none;min-width:0}
+.examples{gap:7px}
+.examples input{font:18px system-ui;flex:1;min-width:190px;padding:9px 16px;border:1px solid #b1b8ae;border-radius:12px}
+.examples button{background:#fffcf6}
+button:hover{background:#dce7df}
+#hint,#legend{color:#495953;line-height:1.55}
+figcaption b{font-size:16px}
+label{cursor:pointer;accent-color:#0f5a50}
 </style>
 <main>
 <header><h1>Manbitna / Spotlight</h1>
 <nav>
-<select id="role" aria-label="Role"><option>Director</option><option>Teacher</option><option>Guardian</option></select>
-<select id="step" aria-label="Scenario">
-<option value="مريم">Find a person</option><option value="">Quick actions</option>
-<option value="action">Start with a verb</option><option value="both">Verb + name</option>
-<option value="draft">Review destination</option><option value="زهراء">No matches</option>
-<option value="closed">Entry point</option></select>
-<button id="reset">Reset</button><a id="live" href="?live">Try full screen ↗</a>
+<select id="role" aria-label="View"><option value="all">Compare roles</option><option value="0">Director</option><option value="1">Teacher</option><option value="2">Guardian</option><option value="3">Finance officer</option></select>
+<select id="scene" aria-label="Context"><option value="home">Home</option><option value="a">Teaching · Third A</option><option value="b">Teaching · Fourth B</option><option value="0">Profile · Maryam</option><option value="2">Profile · Ahmed</option><option value="finance">Finance</option></select>
+<label><input type="checkbox" id="usage" checked> Usage boost</label>
+<label><input type="checkbox" id="debug"> Show scores</label>
+<button id="reset">Reset</button><a id="live" href="?live">Full screen ↗</a>
 </nav></header>
+<nav class="examples"><input id="shared" dir="rtl" aria-label="Search all previews" placeholder="ابحث في كل النماذج…" value="مريم">
+<button>مريم</button><button>غياب مريم</button><button>دفع أحمد</button><button>حفظ مريم</button><button>رسالة الثالثة</button><button>يوسف</button><button>وصل</button><button>قاعة</button><button data-clear>Quick actions</button></nav>
+<p id="legend" hidden>Exact → alias or prefix → partial → idle. Within each tier, add text /50, intent /20, context /15, usage /10 and urgency /5. Name-only action suggestions receive 10 intent points. Usage is simulated.</p>
+<p id="hint">Type in any search field to compare. Pick a role to see all four devices. Full screen opens the selected role or Director.</p>
 <section></section>
-</main>
 <template id="screen">
 <link rel="stylesheet" href="../../../static/css/tokens.css">
 <link rel="stylesheet" href="../../../static/css/components.css">
@@ -113,12 +123,19 @@ input{font-size:18px}
 <div role="status" id="status" style="position:absolute;clip-path:inset(50%)"></div>
 <footer id="tips"><kbd>↑ ↓</kbd> تنقّل <kbd>Enter</kbd> فتح <span class="end"></span><kbd>Esc</kbd> إغلاق</footer>
 </div></dialog>
+<style>
+#list{position:relative}
+.score{color:var(--green);font-size:12px}
+#detail input{width:100%;border:1px solid var(--mb-line);padding:10px;border-radius:10px;margin:12px 0}
+#detail .primary{margin-top:14px}
+</style>
+<script src="registry.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const icon=name=>'<svg aria-hidden="true"><use href="../../../static/icons.svg#i-'+name+'"/></svg>'
 const {role:r,step,platform}=window.demo
 document.body.className=platform
-const context='مدرسة السِّدرة · '+['المدير','المعلّم','وليّ الأمر'][r]
+const context='مدرسة السِّدرة · '+['المدير','المعلّم','وليّ الأمر','مسؤول المالية'][r]
 const identity='<div class="flex"><img src="../../../static/brand/mark-sidr.png" alt=""><b>مدرسة السِّدرة<small>'+context.split('·')[1]+'</small></b></div>'
 const launch='<button class="launch">'+icon('search')+' بحث وإجراءات <kbd class="end" dir="ltr">'+(/Mac/.test(navigator.platform)?'⌘':'Ctrl')+' K</kbd></button>'
 $('rail').innerHTML=identity+launch+['الرئيسية','المدرسة','الرسائل'].map((x,i)=>'<div class="flex line">'+icon(['house','school','message-circle'][i])+x+'</div>').join('')
@@ -126,135 +143,170 @@ $('home').innerHTML='<div class="phone">'+identity+'</div><div class="phone">'+l
 $('school').textContent=context
 $('field').insertAdjacentHTML('afterbegin',icon('search'))
 $('clearBtn').innerHTML=icon('circle-x')
-const people=[
- ['مَرْيَم بن سالم','السنة الثالثة · أ','م س'],
- ['مريم منصوري','السنة الرابعة · ب','م م'],
- ['أحمد بن علي','السنة الثالثة · أ','أ ع']
-].slice(0,[3,1,1][r])
-const actions=[
- ['pencil','إضافة ملاحظة','ملاحظة سلوك مدح كتابة اكتب سجل',true],
- ['calendar','إضافة حصة استثنائية','حصة جدول موعد',false],
- ['message-circle','مراسلة الإدارة','رسالة ارسل تواصل',true],
- ['book-open','عرض التقدّم','حفظ قرآن متابعة',true],
- ['bell','طلب حضور الولي','استدعاء ولي حضور',true],
- ['clipboard-check','فتح سجل الحضور','غياب تسجيل حضور',false]
-]
-const available=[[0,4,1,5],[0,5,1,3],[2,3]][r]
-const pages=[['calendar-days','جدول الحصص'],['message-circle','الرسائل'],['school','المدرسة']]
 const q=$('query'), box=$('palette'), list=$('list')
-let selected=0,rows=[],pending=null,detail=false
-const norm=s=>s.normalize('NFKC').replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim().toLowerCase()
+let selected=0,rows=[],pending=null,detail=false,expanded=false,previous='',profile=null,fromProfile=false
 function render(){
- rows=[]
- const words=norm(q.value).split(/\s+/)
- const match=(s,w)=>norm(s).includes(w)
- const add=(group,data,run)=>rows.push({group,data,run})
- const person=(p,a)=>add(a?'اختر التلميذ':'التلاميذ',['user',p[0],p[1],p[2]],()=>show(a,p))
- const action=(a,p)=>add(p?'إجراءات':'إجراءات سريعة',[a[0],a[1],p?p[0]+' · '+p[1]:a[3]?'اختيار التلميذ':''],()=>{
-   if(a[3]&&!p){pending=a;q.value='';render();q.focus()}else show(a,p)
- })
- if(pending||words[0].length){
-   people.filter(p=>words.every(w=>match(p[0],w))).forEach(p=>person(p,pending))
- }
- if(!pending){
-   for(const i of available){
-     const a=actions[i], keys=a[1]+' '+a[2]
-     if(words.every(w=>match(keys,w)))action(a)
-     else if(a[3])for(const p of people){
-       if(words.every(w=>match(keys,w)||match(p[0],w)))action(a,p)
-     }
-   }
-   for(const p of pages)if(words.every(w=>match(p[1],w)))add('صفحات',p,()=>show(p))
- }
- $('school').textContent=context
+ const all=rank(q.value,demo,pending)
+ const counts={record:0,action:0,page:0}
+ rows=all.filter(row=>expanded||++counts[row.type]<=(row.type==='page'?2:3))
+ const more=all.length-rows.length
  $('closeBtn').textContent=pending?'رجوع':'إغلاق'
  $('closeBtn').ariaLabel=$('closeBtn').textContent
- q.placeholder=pending?pending[1]+' · اسم التلميذ':'ابحث عن اسم أو اكتب إجراءً'
+ q.placeholder=pending?pending.title+' · '+kinds[pending.target]:'ابحث عن اسم أو اكتب إجراءً'
+ $('school').textContent=context
  $('clearBtn').hidden=!q.value
- list.innerHTML=rows.map(({group,data:[ic,name,sub,initials]},i)=>
- (group!==rows[i-1]?.group?'<div role="presentation" class="label">'+group+'</div>':'')+
- '<div class="hit" role="option" id="opt'+i+'"><span class="glyph '+(initials?'initials':'')+'">'+(initials||icon(ic))+'</span><span><b>'+name+'</b><small>'+(sub||'')+'</small></span><span class="end">'+icon('chevron-left')+'</span></div>').join('')||
- '<div class="empty">'+icon('search')+'<h2>لا توجد نتائج</h2><p>جرّب جزءًا من الاسم أو كلمة مثل «'+actions[available[0]][1].split(' ').pop()+'»</p><button>مسح البحث</button></div>'
- list.querySelector('button')?.addEventListener('click',clearQuery)
- rows.forEach((row,i)=>$('opt'+i).onclick=row.run)
- $('status').textContent='عدد النتائج '+rows.length
+ list.innerHTML=rows.map(({a,e,type,tier,total,scores},i)=>{
+   const title=a?a.title:e.name
+   const sub=e?(a?e.name:kinds[e.kind])+' · '+e.info:a.target?'اختيار '+kinds[a.target]:type==='page'?'صفحة':'إجراء'
+   const avatar=!a&&e.kind==='student'
+   const badge=avatar?e.name.split(' ').map(w=>w[0]).slice(0,2).join(' '):icon(a?.icon||'user')
+   const explanation=demo.debug?'<small class="score" title="النص + القصد + السياق + الاستخدام + الاستعجال">'+['اقتراح','جزئي','مرادف أو بداية','مطابق'][tier]+' · <bdi dir="ltr">'+scores.join(' + ')+' = '+total+'</bdi></small>':''
+   const label=!i?(pending?pending.title:q.value?'أفضل نتيجة':'اقتراحات لك'):i===1?'نتائج أخرى':''
+   return (label?'<div role="presentation" class="label">'+label+'</div>':'')+
+   '<div class="hit" role="option" id="opt'+i+'"><span class="glyph '+(avatar?'initials':'')+'">'+badge+'</span><span><b>'+title+'</b><small>'+sub+'</small>'+explanation+'</span><span class="end">'+icon('chevron-left')+'</span></div>'
+ }).join('')||'<div class="empty">'+icon('search')+'<h2>لا توجد نتائج</h2><p>جرّب جزءًا من الاسم أو إجراءً آخر</p><button>مسح البحث</button></div>'
+ if(more)list.insertAdjacentHTML('beforeend','<button>عرض الكل ('+all.length+')</button>')
+ list.querySelector('button')?.addEventListener('click',more?()=>{expanded=true;render();q.focus()}:clearQuery)
+ rows.forEach((row,i)=>$('opt'+i).onclick=()=>run(row))
+ $('status').textContent='عدد النتائج '+all.length
  list.scrollTop=0
  select(0)
+}
+function run({a,e}){
+ if(pending)return show(pending,e)
+ if(a?.target&&!e){
+   previous=q.value;pending=a;q.value='';expanded=false;render();q.focus()
+ }else show(a,e)
 }
 function select(i){
  selected=i
  rows.forEach((_,j)=>$('opt'+j).setAttribute('aria-selected',i===j))
  if(rows.length){
  q.setAttribute('aria-activedescendant','opt'+i)
- $('opt'+i).scrollIntoView({block:'nearest'})
+ const opt=$('opt'+i)
+ if(i===0)list.scrollTop=0
+ else if(opt.offsetTop+opt.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=opt.offsetTop+opt.offsetHeight-list.clientHeight
+ else if(opt.offsetTop<list.scrollTop)list.scrollTop=opt.offsetTop
  }else q.removeAttribute('aria-activedescendant')
 }
 function show(a,p){
  detail=true
+ fromProfile=!!a&&!!profile
+ if(!a)profile=p
  $('field').hidden=list.hidden=$('tips').hidden=true
  $('detail').hidden=false
  $('closeBtn').textContent=$('closeBtn').ariaLabel='رجوع'
- $('detail').innerHTML='<h2 tabindex="-1">'+(a?a[1]:p[0])+'</h2>'+
- (p?'<div class="line">'+(a?p[0]+' · ':'')+p[1]+'</div>':'')+
- ([actions[0],actions[2]].includes(a)?'<textarea rows="4" aria-label="النص" placeholder="اكتب هنا…"></textarea>':'')+
+ $('detail').innerHTML='<h2 tabindex="-1">'+(a?a.title:p.name)+'</h2>'+
+ (p?'<div class="line">'+(a?p.name+' · ':'')+p.info+'</div>':'')+
+ (a?.mode==='text'?'<textarea rows="3" aria-label="النص" placeholder="اكتب هنا…"></textarea>':'')+
+ (a?.mode==='money'?'<label>المبلغ بالدينار <input inputmode="numeric" placeholder="٠"></label>':'')+
  '<p>معاينة فقط · لن تُحفظ أو تُرسل أي بيانات</p>'
- if(!a)for(const i of available.filter(i=>actions[i][3])){
- const b=document.createElement('button')
- b.innerHTML=icon(actions[i][0])+actions[i][1]
- b.onclick=()=>show(actions[i],p)
- $('detail').append(b)
+ if(!a)for(const cmd of commands.filter(c=>c.target===p.kind&&c.roles.includes('DTGF'[r]))){
+   const b=document.createElement('button')
+   b.innerHTML=icon(cmd.icon)+cmd.title
+   b.onclick=()=>show(cmd,p)
+   $('detail').append(b)
+ }
+ if(['review','text','money'].includes(a?.mode)){
+   const b=document.createElement('button')
+   b.className='primary'
+   b.textContent='مراجعة'
+   b.onclick=()=>{
+     const input=$('detail').querySelector('textarea,input')
+     if(input){input.readOnly=true}
+     b.textContent='تأكيد تجريبي'
+     b.onclick=()=>{b.textContent='انتهت المعاينة · رجوع';b.onclick=back}
+   }
+   $('detail').append(b)
  }
  $('detail').firstChild.focus()
 }
-function clearQuery(){q.value='';render();q.focus()}
+function clearQuery(){q.value='';changed();q.focus()}
 function back(){
- if(detail){detail=false;$('field').hidden=list.hidden=$('tips').hidden=false;$('detail').hidden=true;$('closeBtn').textContent=$('closeBtn').ariaLabel=pending?'رجوع':'إغلاق'}
- else if(pending){pending=null;clearQuery()}
+ if(detail&&fromProfile)return show(null,profile)
+ if(detail){detail=false;profile=null;$('field').hidden=list.hidden=$('tips').hidden=false;$('detail').hidden=true;render()}
+ else if(pending){pending=null;q.value=previous;render()}
  else return box.close()
  q.focus()
 }
 function openSearch(){
  box.showModal();render();q.focus()
 }
-document.querySelectorAll('.launch').forEach(b=>b.onclick=()=>{q.value='';openSearch()})
+function changed(){
+ expanded=false;render()
+ if(!pending&&window!==top)parent.syncQuery(q.value,window)
+}
+window.receive=value=>{
+ if(detail||pending){detail=false;pending=null;profile=null;fromProfile=false;$('field').hidden=list.hidden=$('tips').hidden=false;$('detail').hidden=true}
+ if(!box.open)box.showModal()
+ q.value=value;expanded=false;render()
+}
+document.querySelectorAll('.launch').forEach(b=>b.onclick=()=>{q.value='';openSearch();changed()})
 $('closeBtn').onclick=back
 $('clearBtn').onclick=clearQuery
 box.oncancel=e=>{e.preventDefault();back()}
-q.oninput=render
+q.oninput=changed
 document.onkeydown=e=>{
  if(e.isComposing)return
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!box.open)openSearch();else if(!detail)q.focus()}
  if(e.target!==q||!rows.length)return
  if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();select((selected+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length)}
- if(e.key==='Enter'){e.preventDefault();rows[selected].run()}
+ if(e.key==='Tab'&&!e.shiftKey&&!rows[selected].a&&!pending){e.preventDefault();run(rows[selected])}
+ if(e.key==='Enter'){e.preventDefault();run(rows[selected])}
 }
-const verb=r===2?'مراسلة':'ملاحظة'
-q.value=step==='action'?verb:step==='both'||step==='draft'?verb+' مريم':step
-if(step!=="closed"){openSearch();if(window!==top)q.blur()}
-if(step==='draft')rows[0].run()
+q.value=step
+openSearch()
+if(window!==top)q.blur()
 </script>
 </template>
 <script>
 const params=new URLSearchParams(location.search)
 const screenHTML=document.getElementById('screen').innerHTML
-function frame(platform,role,step){
- return '<!doctype html><html dir="rtl" lang="ar" data-theme="light" data-style="waha" data-palette="sidr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>البحث · منبتنا</title><body><script>window.demo='+JSON.stringify({platform,role,step}).replaceAll('<','\\u003c')+'<\/script>'+screenHTML+'</body></html>'
+const names=['Director','Teacher','Guardian','Finance officer']
+function frame(config){
+ return '<!doctype html><html dir="rtl" lang="ar" data-theme="light" data-style="waha" data-palette="sidr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>البحث · منبتنا</title><body><script>window.demo='+JSON.stringify(config).replaceAll('<','\\u003c')+'<\/script>'+screenHTML+'</body></html>'
+}
+function options(){
+ return {platform:'web',role:Number(role.value)||0,scene:scene.value,step:shared.value,usage:usage.checked,debug:debug.checked}
+}
+function link(){
+ live.href='?live&'+new URLSearchParams(options())
+}
+function syncQuery(value,source){
+ shared.value=value
+ link()
+ for(const f of document.querySelectorAll('iframe'))if(f.contentWindow!==source)f.contentWindow.receive?.(value)
 }
 function draw(){
  const area=document.querySelector('section')
  area.replaceChildren()
- const r=role.selectedIndex,s=step.value
- live.href='?live&role='+r+'&step='+encodeURIComponent(s)
- for(const [platform,label,caption] of [['web','Desktop web','Centered palette'],['ios','iPhone','Search sheet'],['android','Android','Back to dismiss'],['mobile','Narrow web','Responsive sheet']]){
- const fig=document.createElement('figure')
- fig.innerHTML='<figcaption><b>'+label+'</b>'+caption+'</figcaption><iframe title="'+label+'"></iframe>'
- fig.lastChild.srcdoc=frame(platform,r,s)
- area.append(fig)
+ const compare=role.value==='all'
+ area.className=compare?'compare':''
+ legend.hidden=!debug.checked
+ link()
+ const devices=['Desktop web','iPhone','Android','Narrow web']
+ for(const [i,label] of (compare?names:devices).entries()){
+   const config=options()
+   if(compare)config.role=i
+   config.platform=compare?'mobile':['web','ios','android','mobile'][i]
+   const supported={a:[0,1],b:[0,1],finance:[0,3],2:[0,1,3]}[config.scene]
+   if(supported&&!supported.includes(config.role))config.scene='home'
+   const fig=document.createElement('figure')
+   const caption=config.scene==='home'?'Home':scene.selectedOptions[0].text
+   fig.innerHTML='<figcaption><b>'+label+'</b>'+caption+'</figcaption><iframe title="'+label+'"></iframe>'
+   fig.lastChild.srcdoc=frame(config)
+   area.append(fig)
  }
 }
 if(params.has('live')){
- const html=frame('web',Number(params.get('role'))||0,params.get('step')||'')
+ const html=frame({platform:'web',role:[0,1,2,3][params.get('role')]||0,scene:params.get('scene')||'home',step:params.get('step')||'',usage:params.get('usage')!=='false',debug:params.get('debug')==='true'})
  document.open();document.write(html);document.close()
-}else{role.onchange=step.onchange=reset.onclick=draw;draw()}
+}else{
+ role.onchange=scene.onchange=usage.onchange=debug.onchange=draw
+ shared.oninput=()=>syncQuery(shared.value)
+ document.querySelectorAll('.examples button').forEach(b=>b.onclick=()=>{shared.value=b.hasAttribute('data-clear')?'':b.textContent;draw()})
+ reset.onclick=()=>{role.value='all';scene.value='home';debug.checked=false;usage.checked=true;shared.value='مريم';draw()}
+ draw()
+}
 </script>
 </html>
