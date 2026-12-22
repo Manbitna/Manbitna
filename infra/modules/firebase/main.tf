@@ -3,7 +3,8 @@
 # keys are declared here. The sender key is never written to OpenTofu state.
 resource "google_project" "staging" {
   provider   = google-beta.bootstrap
-  name       = "Manbitna notifications ${var.environment}"
+  # Google caps project names at 30 characters.
+  name       = "Manbitna notifications ${var.environment == "production" ? "prod" : var.environment}"
   project_id = var.project_id
   # FR-014: false makes the Google provider enable Compute Engine to delete
   # the default network, which requires billing even when FCM itself is free.
