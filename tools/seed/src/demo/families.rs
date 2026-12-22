@@ -29,6 +29,9 @@ const APPLICANT_FAMILIES: [usize; 3] = [40, 41, 42];
 const TWINS_FAMILY: usize = 2;
 /// The family with a pending link change.
 const PENDING_FAMILY: usize = 5;
+/// The family where the father pays too, so a payment asks which parent (044 FR-016). The mother's
+/// link comes first, so the charges stay hers.
+const TWO_PAYERS_FAMILY: usize = 4;
 
 const WITHDRAWN_ON: NaiveDate = day(2026, 10, 15);
 const APPLIED_ON: NaiveDate = day(2026, 11, 20);
@@ -160,7 +163,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
                 link(mother, "mother", 1, true, mother_pays, starts_on, None, ids, r);
             }
             if let Some(father) = father {
-                link(father, "father", 2, f % 3 != 0, !mother_pays, starts_on, None, ids, r);
+                link(father, "father", 2, f % 3 != 0, !mother_pays || f == TWO_PAYERS_FAMILY, starts_on, None, ids, r);
             }
             first_of_family.get_or_insert(student.id);
             family_students.push(student.id);

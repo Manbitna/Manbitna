@@ -37,15 +37,15 @@ Then four tracks run in parallel: S, W, A, I. Each owns its own files; inside a 
 ## Track S: server
 Files: `crates/domain/src/spotlight_values.rs`, `crates/domain/src/spotlight.rs`, `crates/app/src/spotlight.rs`, `crates/app/src/api/`, `crates/app/src/mcp/`, `crates/db/src/spotlight.rs`, `tests/access/`, `tools/seed/`.
 
-- [ ] T017 [S] Dates: words, explicit formats, both digit sets, school timezone, invalid, conflicting and year-boundary cases, with tests (FR-013)
-- [ ] T018 [S] Amounts: payment word required, minor units 0/2/3, separators, currency words, record-number collision, with tests (FR-015)
-- [ ] T019 [S] Audiences: recipient words, group-name year match, pupil messages, with tests (FR-017)
-- [ ] T020 [S] App: parts and problems, `validUntil`, no dropped value (FR-009, FR-013)
-- [ ] T021 [S] App: dated lesson rows (daily and per-session attendance), timetables, lesson change, cover, teacher absence, each behind its destination's permission (FR-005, FR-014, FR-019)
-- [ ] T022 [S] App: amount targets with one row per payer; group, year and pupil message targets (FR-016, FR-017)
-- [ ] T023 [S] API, contract test and director MCP output (FR-021)
-- [ ] T024 [S] Access tests: other teacher's lesson, finance with a date, teacher with an amount, teacher's groups only, other school, revoked grant; asking writes no row (SC-004, SC-006)
-- [ ] T025 [S] Demo data for yesterday's two lessons with one submitted, two payers and two third-year groups, where the template lacks them (FR-022)
+- [x] T017 [S] Dates: words, explicit formats, both digit sets, school timezone, invalid, conflicting and year-boundary cases, with tests (FR-013)
+- [x] T018 [S] Amounts: payment word required, minor units 0/2/3, separators, currency words, record-number collision, with tests (FR-015)
+- [x] T019 [S] Audiences: recipient words, group-name year match, pupil messages, with tests (FR-017)
+- [x] T020 [S] App: parts and problems, `validUntil`, no dropped value (FR-009, FR-013)
+- [x] T021 [S] App: dated lesson rows (daily and per-session attendance), timetables, lesson change, cover, teacher absence, each behind its destination's permission (FR-005, FR-014, FR-019)
+- [x] T022 [S] App: amount targets with one row per payer; group, year and pupil message targets (FR-016, FR-017)
+- [x] T023 [S] API, contract test and director MCP output (FR-021)
+- [x] T024 [S] Access tests: other teacher's lesson, finance with a date, teacher with an amount, teacher's groups only, other school, revoked grant; asking writes no row (SC-004, SC-006)
+- [x] T025 [S] Demo data for yesterday's two lessons with one submitted, two payers and two third-year groups, where the template lacks them (FR-022)
 
 ## Track W: web
 Files: `crates/app/src/web/` (not `spotlight.rs` outside it), `templates/`, `static/js/`.
