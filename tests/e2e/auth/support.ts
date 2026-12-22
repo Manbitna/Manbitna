@@ -42,7 +42,7 @@ export async function mailTo(request: APIRequestContext, to: string, match: RegE
   throw new Error(`no email to ${to} matching ${match}`);
 }
 
-async function withSignInLock<T>(port: string, body: () => Promise<T>): Promise<T> {
+export async function withSignInLock<T>(port: string, body: () => Promise<T>): Promise<T> {
   const lock = join(tmpdir(), `manbitna-e2e-signin-${port}.lock`);
   for (;;) {
     try {
