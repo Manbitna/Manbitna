@@ -1,4 +1,4 @@
-//! Spotlight (feature 042, stage 1): gathers what this membership may open, has
+//! Spotlight (feature 043, stage 1): gathers what this membership may open, has
 //! [`domain::spotlight`] match and rank it, and says where each row goes. The web palette and
 //! `GET /api/v1/m/{membershipId}/spotlight` both call [`run`] and only shape the answer.
 //!
@@ -187,6 +187,8 @@ struct Found {
     id: Uuid,
     name: String,
     detail: String,
+    /// The digits behind `detail` (school number, phone), for matching.
+    numbers: String,
     screen: &'static str,
     path: String,
 }
@@ -212,6 +214,7 @@ async fn records(req: &Request<'_>, tr: Translator, word: Option<&str>, wanted: 
                     id: child.student_id,
                     name: names(child.name_ar.as_deref(), child.name_latin.as_deref()),
                     detail: String::new(),
+                    numbers: String::new(),
                     screen: "child",
                     path: format!("child/{}", child.student_id),
                 });
@@ -228,6 +231,7 @@ async fn records(req: &Request<'_>, tr: Translator, word: Option<&str>, wanted: 
                     id: h.student_id,
                     name: names(h.name_ar.as_deref(), h.name_latin.as_deref()),
                     detail: arabic::digits::localise_digits(&h.school_number, tr.digits),
+                    numbers: h.school_number.clone(),
                     screen: "student",
                     path: format!("students/{}", h.student_id),
                 });
@@ -242,6 +246,7 @@ async fn records(req: &Request<'_>, tr: Translator, word: Option<&str>, wanted: 
                 kind: Kind::Guardian,
                 id: h.guardian_id,
                 name: names(h.name_ar.as_deref(), h.name_latin.as_deref()),
+                numbers: h.number.as_ref().map(|n| n.number_e164.clone()).unwrap_or_default(),
                 detail: h.number.map(|n| format!("\u{2066}{}\u{2069}", arabic::digits::localise_digits(&n.number_e164, tr.digits))).unwrap_or_default(),
                 screen: "guardian",
                 path: format!("guardians/{}", h.guardian_id),
@@ -257,6 +262,7 @@ async fn records(req: &Request<'_>, tr: Translator, word: Option<&str>, wanted: 
                     id: r.id,
                     name: names(r.name_ar.as_deref(), r.name_latin.as_deref()),
                     detail: r.title.clone().unwrap_or_else(|| tr.t(&format!("staff-kind-{}", r.kind))),
+                    numbers: String::new(),
                     screen: "staff_member",
                     path: format!("office/staff/{}", r.id),
                 });
@@ -274,6 +280,7 @@ async fn records(req: &Request<'_>, tr: Translator, word: Option<&str>, wanted: 
                 id: g.id,
                 name: g.label.clone(),
                 detail: g.programme_name.clone(),
+                numbers: String::new(),
                 screen: "group",
                 path: if teaches { format!("groups/{}", g.id) } else { format!("office/groups/{}", g.id) },
             });
@@ -357,6 +364,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         id: s.id,
         name: s.group_label.clone(),
         detail: arabic::digits::localise_digits(&s.start.format("%H:%M").to_string(), tr.digits),
+        numbers: String::new(),
         screen: "register",
         path: format!("sessions/{}/register", s.id),
     }));
@@ -377,6 +385,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
             Record {
                 // The pupil on screen stays a target of a task typed without a name.
                 name: f.name.clone(),
+                numbers: f.numbers.clone(),
                 kind_words: format!("{} {groups}", tr.t(&format!("spotlight-kind-{}", kind_word(f.kind)))),
                 kind: f.kind,
                 current: current(f),

@@ -17,7 +17,7 @@
   display: none;
 }
 
-/* The search control (042): a link that opens the palette, under the school header on phones and in
+/* The search control (043): a link that opens the palette, under the school header on phones and in
    the rail from 600 px. */
 .rail-search {
   display: flex;
@@ -706,7 +706,7 @@ nav.tabs .tab {
   mask-composite: intersect;
 }
 
-/* Spotlight (042): the palette's field and rows, in the dialog and on the search page. */
+/* Spotlight (043): the palette's field and rows, in the dialog and on the search page. */
 .spotlight-field {
   display: flex;
   align-items: center;

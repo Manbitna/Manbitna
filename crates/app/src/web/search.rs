@@ -1,4 +1,4 @@
-//! Spotlight on the web (042; it replaces the 012 global search page). `GET /s/{slug}/{role}/search`
+//! Spotlight on the web (043; it replaces the 012 global search page). `GET /s/{slug}/{role}/search`
 //! is a page that works without JavaScript; with the `x-fragment` header it answers the results alone,
 //! which `static/js/spotlight.js` shows in the palette. Matching, ranking and access are
 //! [`crate::spotlight`]'s.

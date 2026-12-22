@@ -1,4 +1,4 @@
-//! What Spotlight (feature 042) shows beside a pupil: their class today and who pays for them. The
+//! What Spotlight (feature 043) shows beside a pupil: their class today and who pays for them. The
 //! pupils are those a permission-checked directory already returned; nothing here widens access.
 
 use std::collections::HashMap;

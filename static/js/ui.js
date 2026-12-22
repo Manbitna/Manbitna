@@ -1,6 +1,6 @@
 /* Manbitna UI helpers (009 T037, T053): what native <dialog> cannot do. No strings. Reason gate,
    invoker fallback, sheets, call sheet (002), needs-attention list (027 FR-030), filter forms without
-   htmx, selected tab in view, failed writes (015 FR-002), and the palette's loader (042): its script
+   htmx, selected tab in view, failed writes (015 FR-002), and the palette's loader (043): its script
    is fetched on first use, the search page if that fails. */
 (() => {
   // Only the home and account load install.js. Keep the same platform gate on the rail.
@@ -20,7 +20,7 @@
     s.onerror = () => location.assign(palette.dataset.href);
     document.head.append(s);
   };
-  document.addEventListener("click", (e) => wake(e, !e.metaKey && !e.ctrlKey && e.target.closest("[data-spotlight]")));
+  document.addEventListener("click", (e) => wake(e, !e.metaKey && !e.ctrlKey && e.target.closest(`[data-spotlight],a[href="${palette?.dataset.href}"]`)));
   document.addEventListener("keydown", (e) => wake(e, (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"));
   const openers = new WeakMap();
   const focusError = (root) =>

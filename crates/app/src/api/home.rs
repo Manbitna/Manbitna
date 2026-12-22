@@ -339,7 +339,7 @@ async fn search(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<st
     Ok(reply(StatusCode::OK, &search_json(&actor, &q, &groups)))
 }
 
-/// `GET /spotlight` (042): the ranked rows of the field, for the apps and the director's MCP.
+/// `GET /spotlight` (043): the ranked rows of the field, for the apps and the director's MCP.
 async fn spotlight(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Query(query): Query<std::collections::HashMap<String, String>>) -> Result<Response, Problem> {
     let params = crate::spotlight::Params::read(&query);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;

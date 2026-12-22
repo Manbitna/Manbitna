@@ -1,6 +1,6 @@
-# 042 · Spotlight playground
+# 043 · Spotlight playground
 
-Round 2 requested by founder. Design approval pending. Open /design/mockups/042-spotlight/ on the repository server. HTML simulates each platform with fictional fixtures. Only the prototype changes. The school shell and destination screens are abbreviated.
+Round 2 requested by founder. Design approval pending. Open /design/mockups/043-spotlight/ on the repository server. HTML simulates each platform with fictional fixtures. Only the prototype changes. The school shell and destination screens are abbreviated.
 
 ## Play through the decisions
 

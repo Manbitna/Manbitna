@@ -1,4 +1,4 @@
-//! Spotlight (042, SC-004): `GET /spotlight` returns only what the membership may open. Hidden
+//! Spotlight (043, SC-004): `GET /spotlight` returns only what the membership may open. Hidden
 //! pupils change nothing: no row, no count, no spelling suggestion.
 
 use std::collections::BTreeSet;

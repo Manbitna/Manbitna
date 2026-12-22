@@ -39,7 +39,7 @@ pub mod extra_sessions;
 pub mod presence;
 // 040 behaviour notes
 pub mod behaviour;
-// 042 Spotlight search and actions
+// 043 Spotlight search and actions
 pub mod spotlight;
 
 pub use policy::{

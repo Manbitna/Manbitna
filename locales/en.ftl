@@ -4656,7 +4656,7 @@ notification-center-behaviour = Behaviour note received
 notification-center-suggestion = Suggestion awaiting review
 notification-center-extra-session = Extra session update
 
-## Spotlight (feature 042)
+## Spotlight (feature 043)
 
 spotlight-title = Search and actions
 spotlight-open = Search and actions

@@ -7,7 +7,7 @@ paths:
     get:
       tags: [search]
       operationId: spotlight
-      summary: Permitted records, pages and tasks for one query, matched and ranked (042)
+      summary: Permitted records, pages and tasks for one query, matched and ranked (043)
       parameters:
       - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: q, in: query, schema: {type: string, maxLength: 80}, description: Empty gives the shortcuts}

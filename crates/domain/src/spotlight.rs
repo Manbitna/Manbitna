@@ -1,4 +1,4 @@
-//! Matching and ranking of the Spotlight field (feature 042, FR-007, FR-008, FR-010, FR-011).
+//! Matching and ranking of the Spotlight field (feature 043, FR-007, FR-008, FR-010, FR-011).
 //!
 //! Pure. The caller passes only what the person may open: nothing here filters access, so nothing
 //! it was not given can appear in a result, a count or a spelling suggestion.
@@ -9,6 +9,8 @@ use arabic::normalise;
 pub struct Record {
     /// What the person can type: the name in each script.
     pub name: String,
+    /// Numbers the person may see (school number, phone), which also find it.
+    pub numbers: String,
     /// The word for its kind («تلميذ»), which also matches.
     pub kind_words: String,
     /// Which tasks apply to it.
@@ -124,7 +126,7 @@ fn unprefixed(w: &str) -> Option<String> {
 /// Every permitted match, best first. An empty query gives the shortcuts: tasks only.
 pub fn rank(query: &str, input: &Input) -> Vec<Ranked> {
     let typed = words(query);
-    let records: Vec<Text> = input.records.iter().map(|r| Text::new(&r.name, &r.kind_words)).collect();
+    let records: Vec<Text> = input.records.iter().map(|r| Text::new(&format!("{} {}", r.name, r.numbers), &r.kind_words)).collect();
     let tasks: Vec<Text> = input.tasks.iter().map(|t| Text::new(&t.title, &t.aliases)).collect();
     let mut out = Vec::new();
     let mut offer = |record: Option<usize>, task: Option<usize>, values: &[u16], inferred: bool| {
@@ -263,7 +265,7 @@ mod tests {
     use super::*;
 
     fn pupil(name: &str, current: bool) -> Record {
-        Record { name: name.into(), kind_words: "تلميذ".into(), kind: Kind::Student, current, pending: current }
+        Record { name: name.into(), numbers: String::new(), kind_words: "تلميذ".into(), kind: Kind::Student, current, pending: current }
     }
 
     fn task(title: &str, aliases: &str, attendance: bool) -> Task {
@@ -292,6 +294,13 @@ mod tests {
             // Without the usage points of stage 3: 98 and 78 less the eight for use.
             assert_eq!(records, vec![(Some(a), 90), (Some(b), 70)]);
         }
+    }
+
+    #[test]
+    fn a_visible_number_finds_its_holder() {
+        let mut input = two_classes(true);
+        input.records[1].numbers = "+213550112233".into();
+        assert_eq!(rank("112233", &input)[0].record, Some(1));
     }
 
     #[test]
@@ -333,7 +342,7 @@ mod tests {
     #[test]
     fn an_attached_preposition_is_read_through() {
         let input = Input {
-            records: vec![Record { name: "الثالثة أ".into(), kind_words: "فوج".into(), kind: Kind::Group, current: false, pending: false }],
+            records: vec![Record { name: "الثالثة أ".into(), numbers: String::new(), kind_words: "فوج".into(), kind: Kind::Group, current: false, pending: false }],
             tasks: vec![Task { title: "مراسلة الأولياء".into(), aliases: "رسالة".into(), target: Some(Kind::Group), page: false, attendance: false }],
         };
         assert_eq!(rank("رسالة لأولياء للثالثة", &input).len(), 1);
