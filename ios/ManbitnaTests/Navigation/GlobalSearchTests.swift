@@ -86,8 +86,18 @@ import Testing
         #expect(try routes("spotlight-lesson-change") == [SchoolRoute(.Changes, id: "5e550000-0000-4000-8000-000000000003", date: "2026-12-23")])
         #expect(try routes("spotlight-cover-and-absence") == [
             SchoolRoute(.CoverOptions, id: "5e550000-0000-4000-8000-000000000003", relatedId: "ab5e0000-0000-4000-8000-000000000001", date: "2026-12-23"),
-            SchoolRoute(.ReportTeacherAbsence, id: "57af0000-0000-4000-8000-000000000001", date: "2026-12-23"),
+            SchoolRoute(.ReportTeacherAbsence, id: "57af0000-0000-4000-8000-000000000001", date: "2026-12-23", prefill: ["staffName": "أمينة سعدي"]),
         ])
+        // A teacher's timetable on a typed date opens her week, as on Android; without one, her record.
+        let teacher = SpotlightTarget(screen: "staff_member", id: "s1", query: [:])
+        #expect(spotlightRoute(teacher, role: "director") == SchoolRoute(.StaffDetail, id: "s1"))
+        #expect(spotlightRoute(SpotlightTarget(screen: "staff_member", id: "s1", query: ["date": "2026-12-23"]), role: "director")
+            == SchoolRoute(.SubjectWeek, id: "s1", relatedId: "teacher", date: "2026-12-23"))
+        // The cover coordinator reports a colleague's absence, as the server offers it.
+        let coordinator = SchoolAccess(role: "teacher", permissions: [], verifiedCoverCoordinator: true)
+        #expect(coordinator.allows(.ReportTeacherAbsence))
+        #expect(!SchoolAccess(role: "teacher", permissions: []).allows(.ReportTeacherAbsence))
+        #expect(!SchoolAccess(role: "finance_officer", permissions: ["tuition"]).allows(.ReportTeacherAbsence))
         #expect(spotlightRoute(SpotlightTarget(screen: "family_week", id: "c1", query: ["date": "2026-12-23"]), role: "guardian")
             == SchoolRoute(.FamilyWeek, id: "c1", date: "2026-12-23"))
     }

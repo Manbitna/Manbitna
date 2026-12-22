@@ -22,12 +22,13 @@ func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
     case "cover_options":
         guard let id, let absence = query["absence"], let date else { return nil }
         return SchoolRoute(.CoverOptions, id: id, relatedId: absence, date: date)
-    case "report_absence": return query["staff"].map { SchoolRoute(.ReportTeacherAbsence, id: $0, date: date) }
+    case "report_absence": return query["staff"].map { SchoolRoute(.ReportTeacherAbsence, id: $0, date: date, prefill: keeping("staffName")) }
     case "payment_new": return id.map { SchoolRoute(.RecordPayment, id: $0, prefill: keeping("amount")) }
     case "compose": return SchoolRoute(.Inbox, relatedId: "compose", prefill: keeping("groups", "recipients", "student"))
     case "child": return with(.ChildProfile)
     case "guardian": return with(.GuardianRecord)
-    case "staff_member": return with(.StaffDetail)
+    // A teacher's timetable on a typed date: the week holding it, that day selected (FR-013).
+    case "staff_member": return date.map { day in id.map { SchoolRoute(.SubjectWeek, id: $0, relatedId: "teacher", date: day) } } ?? with(.StaffDetail)
     case "group": return with(.GroupDetail)
     case "payer": return with(.TuitionPayer)
     case "payers": return SchoolRoute(.Tuition)

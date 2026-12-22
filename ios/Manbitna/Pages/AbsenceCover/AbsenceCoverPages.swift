@@ -13,8 +13,13 @@ enum AbsenceCoverPages: PageArea {
             return AnyView(ReportAbsenceView(kit: kit, staff: nil))
         case .ReportTeacherAbsence:
             guard let id = route.id else { return nil }
+            let day = route.date.flatMap { LocalDate(iso: $0) }
+            // From Spotlight: the server names the teacher, since a coordinator may not read her staff record.
+            if let name = route.prefill["staffName"] {
+                return AnyView(ReportAbsenceView(kit: kit, staff: AbsenceStaffRef(id: id, name: name), day: day))
+            }
             return AnyView(AbsenceRouteLoad(load: { () async throws(APIError) -> AbsenceStaffRef in try await kit.staff.staff(id: id) }) { staff in
-                ReportAbsenceView(kit: kit, staff: staff, day: route.date.flatMap { LocalDate(iso: $0) })
+                ReportAbsenceView(kit: kit, staff: staff, day: day)
             })
         case .MyAbsences:
             return AnyView(MyAbsencesPage(kit: kit))

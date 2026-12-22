@@ -113,12 +113,13 @@ struct SchoolAccess: Sendable, Equatable {
         case .Students, .StudentRecord: directory
         case .Enrol, .EditStudent, .Guardians, .GuardianRecord, .Duplicates, .Import, .ImportHistory,
              .Staff, .Employees, .StaffDetail, .Timetables, .Timetable, .Calendar, .Changes, .Today, .PickAbsentTeacher,
-             .ReportTeacherAbsence, .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils, .Week:
+             .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils, .Week:
             office
         case .Groups, .GroupDetail, .Register, .Correction, .PupilAttendance, .SubjectWeek: office || role == "teacher"
         case .OwnStaff: role == "teacher" || role == "finance_officer"
         case .Registers, .ReportMyAbsence, .MyAbsences, .MyAbsence: role == "teacher"
-        case .OfficeAbsences, .OfficeAbsence, .CoverDesk, .CoverOptions, .CoverHistory: coverDesk
+        // 044: the coordinator reports a colleague's absence too, as the server offers it.
+        case .OfficeAbsences, .OfficeAbsence, .CoverDesk, .ReportTeacherAbsence, .CoverOptions, .CoverHistory: coverDesk
         case .CallGuardian: office && contacts
         case .FamilyProfiles, .ChildProfile, .ChildItem: role == "guardian"
         // 040 behaviour notes FR-019, FR-026: the feed is the Director role's (never an administrator's); a teacher

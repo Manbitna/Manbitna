@@ -19,7 +19,7 @@ struct SpotlightTarget: Equatable, Sendable {
     var screen: String
     var id: String?
     /// The contract's `query`: `page`, and from stage 2 `date`, `student`, `mark`, `amount`, `groups`, `recipients`,
-    /// `staff`, `absence`.
+    /// `staff`, `staffName` (with report_absence), `absence`.
     var query: [String: String] = [:]
 
     var page: String? { query["page"] }
