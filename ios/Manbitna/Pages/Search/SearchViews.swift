@@ -1,78 +1,168 @@
 import SwiftUI
 
-/// Global search (parity P48; 017 FR-037): one field, results grouped by students, families and staff,
-/// each with a "show all" into its directory. The query waits 300 ms after the last key.
-struct GlobalSearchView: View {
-    @State var model: GlobalSearchModel
-    let open: (SchoolRoute) -> Void
+/// The screen a Spotlight target opens, or nil when this app has none.
+func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
+    let id = target.id
+    func with(_ page: SchoolPage) -> SchoolRoute? { id.map { SchoolRoute(page, id: $0) } }
+    switch target.screen {
+    case "page": return spotlightPage(target.page, role: role).map { SchoolRoute($0) }
+    case "register": return with(.Register)
+    case "student", "student_guardians": return with(.StudentRecord)
+    case "student_attendance": return with(.PupilAttendance)
+    case "family_progress", "student_progress": return with(.StudentProgress)
+    case "family_attendance": return SchoolRoute(.FamilyAttendance, id: id)
+    case "family_week": return SchoolRoute(.FamilyWeek, id: id)
+    case "student_timetable": return id.map { SchoolRoute(.SubjectWeek, id: $0, relatedId: "student") }
+    case "child": return with(.ChildProfile)
+    case "guardian": return with(.GuardianRecord)
+    case "staff_member": return with(.StaffDetail)
+    case "group": return with(.GroupDetail)
+    case "payer": return with(.TuitionPayer)
+    case "payers": return SchoolRoute(.Tuition)
+    case "enrol_student": return SchoolRoute(.Enrol)
+    case "presence_compose": return with(.PresenceCompose)
+    case "presence_group": return with(.PresenceGroup)
+    case "extra_session_form": return SchoolRoute(.ExtraSessionForm, relatedId: id)
+    default: return nil
+    }
+}
 
+/// The app page behind a navigation id of the server (`nav.rs`).
+private func spotlightPage(_ id: String?, role: String) -> SchoolPage? {
+    switch id {
+    case "inbox": .Inbox
+    case "profile": .OwnStudentProfile
+    case "today", "sessions": .Today
+    case "my-week": role == "teacher" ? .Registers : .FamilyWeek
+    case "timetable", "group-week": .Timetables
+    case "groups", "my-groups": .Groups
+    case "notification-center": .NotificationCenter
+    case "conversations": .Conversations
+    case "suggestions": .Suggestions
+    case "behaviour-notes": .BehaviourNotes
+    case "my-behaviour-notes": .MyBehaviourNotes
+    case "calendar": .Calendar
+    case "late-registers": .Outstanding
+    case "children-timetable": .FamilyWeek
+    case "students": .Students
+    case "staff": .Staff
+    case "my-record": .OwnStaff
+    case "people": .PeopleAdmin
+    case "employees": .Employees
+    case "inventory": .Inventory
+    case "tuition": .Tuition
+    case "pay": .Statement
+    case "settings": .Settings
+    default: nil
+    }
+}
+
+/// Spotlight (043): one field over records, tasks and pages. A row only opens a page or a form, it never
+/// saves or sends (FR-014).
+struct SpotlightView: View {
+    @State var model: SpotlightModel
+    let role: String
+    let allows: (SchoolPage) -> Bool
+    let open: (SchoolRoute) -> Void
+    let notes: BehaviourService?
+
+    @State private var composing: BehaviourComposeModel?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
-    @FocusState private var focused: Bool
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 MbSearchField(
-                    label: l10n.t("search-label"), query: $model.query,
-                    loading: model.phase == .loading, clearLabel: l10n.t("action-close")
+                    label: l10n.t("spotlight-placeholder"), query: $model.query, loading: model.loading,
+                    clearLabel: l10n.t("spotlight-clear"), showsLabel: false, autofocus: true
                 )
                 .padding(Tokens.Space.s4)
+                if model.canStepBack {
+                    MbListRow(primary: l10n.t("spotlight-back"), onTap: model.stepBack)
+                }
                 content
             }
         }
         .scrollDismissesKeyboard(.interactively)
         .background(theme.colors.bg)
-        .mbLoad(id: model.query, owner: model) { () async -> Void in
-            model.prepare()
-            if model.effectiveQuery != nil { try? await Task.sleep(for: .milliseconds(300)) }
+        .onChange(of: model.query) { model.all = false }
+        .task(id: [AnyHashable(model.step), AnyHashable(model.attempt)]) {
+            if let pause = SpotlightRules.pause(model.step.q) { try? await Task.sleep(for: pause) }
             guard !Task.isCancelled else { return }
             await model.run {
                 if let failure = $0 as? StudentFailure { return failure.message(l10n) }
                 if let error = $0 as? APIError { return AbsenceWords.message(error, l10n) }
-                return l10n.t("server-error-title")
+                return l10n.t("spotlight-failed")
+            }
+        }
+        .mbBottomSheet(
+            isPresented: Binding(get: { composing != nil }, set: { if !$0 { composing = nil } }), title: l10n.t("behaviour-compose-title")
+        ) {
+            if let composing {
+                ComposeSheet(model: composing) { _ in self.composing = nil }
             }
         }
     }
 
     @ViewBuilder private var content: some View {
-        switch model.phase {
-        case .idle:
-            MbEmptyState(text: l10n.t("search-hint"), icon: "search")
-                .frame(maxWidth: .infinity, minHeight: 240)
-        case .loading:
-            MbSkeleton(rows: 4).padding(Tokens.Space.s4)
-        case .failed(let message):
-            MbBanner(kind: .error, text: message).padding(.horizontal, Tokens.Space.s4)
-        case .done(let results):
-            if results.isEmpty {
-                MbEmptyState(text: l10n.t("search-none"), icon: "search")
+        if let failure = model.failure {
+            MbBanner(kind: .error, text: failure, actionLabel: l10n.t("spotlight-retry"), onAction: model.retry)
+                .padding(.horizontal, Tokens.Space.s4)
+        } else if let answer = model.answer {
+            if answer.rows.isEmpty {
+                MbEmptyState(text: l10n.t("spotlight-none"), icon: "search")
                     .frame(maxWidth: .infinity, minHeight: 240)
+                if let suggestion = answer.suggestion {
+                    MbListRow(primary: "\(l10n.t("spotlight-did-you-mean")) \(suggestion)", onTap: { model.query = suggestion })
+                }
             } else {
-                group("students-directory-title", results.students, all: .Students)
-                group("search-guardians", results.guardians, all: .Guardians)
-                group("staff-title", results.staff, all: .Staff)
+                rows(answer)
             }
+        } else {
+            MbSkeleton(rows: 4).padding(Tokens.Space.s4)
         }
     }
 
-    @ViewBuilder private func group(_ title: String, _ hits: [SearchHit], all: SchoolPage) -> some View {
-        if !hits.isEmpty {
-            MbSectionHeader(
-                text: l10n.t(title), actionLabel: hits.count >= SearchRules.perGroup ? l10n.t("search-all") : nil,
-                onAction: { open(SchoolRoute(all)) }
-            )
-            ForEach(hits) { hit in
-                MbListRow(primary: hit.title, secondary: hit.detail, onTap: { open(route(hit)) })
+    @ViewBuilder private func rows(_ answer: SpotlightAnswer) -> some View {
+        ForEach(Array(answer.rows.enumerated()), id: \.element.id) { index, row in
+            if index == 0, model.step.task == nil, model.step.record == nil {
+                if model.step.q.isEmpty {
+                    MbSectionHeader(text: l10n.t("spotlight-suggested"))
+                } else if row.best {
+                    MbSectionHeader(text: l10n.t("spotlight-best"))
+                }
             }
+            if index == 1, answer.rows.first?.best == true { MbSectionHeader(text: l10n.t("spotlight-more")) }
+            if let record = row.record {
+                MbListRow(
+                    primary: row.title, secondary: row.subtitle, trailingIsAction: true, onTap: { choose(row) },
+                    leading: { MbIconTile(icon: row.icon) },
+                    trailing: {
+                        MbIconButton(icon: "chevron-right", label: "\(l10n.t("spotlight-browse")): \(row.title)") {
+                            model.browse(record)
+                        }
+                    }
+                )
+            } else {
+                MbListRow(primary: row.title, secondary: row.subtitle, onTap: { choose(row) }, leading: { MbIconTile(icon: row.icon) })
+            }
+        }
+        if !model.all, answer.total > answer.rows.count {
+            MbListRow(primary: l10n.t("spotlight-all"), onTap: { model.all = true }, trailing: { MbChevron() })
         }
     }
 
-    private func route(_ hit: SearchHit) -> SchoolRoute {
-        switch hit.kind {
-        case .student: SchoolRoute(.StudentRecord, id: hit.id)
-        case .guardian: SchoolRoute(.GuardianRecord, id: hit.id)
-        case .staff: SchoolRoute(.StaffDetail, id: hit.id)
+    private func choose(_ row: SpotlightRow) {
+        if row.needs != nil, let task = row.task {
+            model.choose(task: task)
+            return
         }
+        guard let target = row.target else { return }
+        if target.screen == "behaviour_compose", let notes, let id = target.id {
+            composing = BehaviourComposeModel.live(notes, studentIds: [id], groupId: nil)
+            return
+        }
+        if let route = spotlightRoute(target, role: role), allows(route.page) { open(route) }
     }
 }

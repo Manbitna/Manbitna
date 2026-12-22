@@ -71,7 +71,7 @@ struct OfficeHomeView: View {
                 if let identity {
                     MbBandIdentity(
                         schoolName: identity.schoolName, roleAndPerson: identity.roleAndPerson,
-                        switchLabel: l10n.t("nav-switch-context"), action: identity.onSwitch
+                        switchLabel: l10n.t("nav-switch-context"), action: identity.onSwitch, search: identity.onSearch
                     ) {
                         // the same mark the school header falls back to when the school has no logo
                         if let logo = identity.logo { SchoolLogoView(logo: logo).padding(4) } else {
@@ -476,4 +476,5 @@ struct OfficeIdentity {
     var roleAndPerson: String
     var logo: SchoolLogo?
     var onSwitch: () -> Void
+    var onSearch: (() -> Void)?
 }

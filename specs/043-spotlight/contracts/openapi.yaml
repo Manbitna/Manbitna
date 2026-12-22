@@ -40,7 +40,7 @@ components:
       properties:
         id: {type: string}
         type: {type: string, enum: [record, task, page]}
-        kind: {type: [string, "null"], enum: [student, guardian, staff, group, session, receipt, notice, null]}
+        kind: {type: [string, "null"], description: "student, guardian, staff, group, session, receipt or notice"}
         title: {type: string}
         subtitle: {type: [string, "null"]}
         icon: {type: string}

@@ -330,6 +330,8 @@ struct MbSearchField: View {
     var clearLabel: String?
     /// Off to show the label inside the empty field only (028 M01).
     var showsLabel = true
+    /// Takes the keyboard when it appears (043 FR-002).
+    var autofocus = false
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -371,6 +373,7 @@ struct MbSearchField: View {
             )
             .onTapGesture { focused = true }
         }
+        .onAppear { if autofocus { focused = true } }
     }
 }
 

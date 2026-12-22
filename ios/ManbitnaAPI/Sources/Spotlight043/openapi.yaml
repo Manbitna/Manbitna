@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info: {title: Manbitna Spotlight, version: "1.0"}
+servers: [{url: /api/v1}]
+security: [{bearer: []}]
+paths:
+  /m/{membershipId}/spotlight:
+    get:
+      tags: [search]
+      operationId: spotlight
+      summary: Permitted records, pages and tasks for one query, matched and ranked (043)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: q, in: query, schema: {type: string, maxLength: 80}, description: Empty gives the shortcuts}
+      - {name: task, in: query, schema: {type: string}, description: Choose a target for this task}
+      - {name: record, in: query, schema: {type: string}, description: '`kind:uuid`, lists the tasks of that record'}
+      - {name: student, in: query, schema: {type: string, format: uuid}, description: The pupil the client has open}
+      - {name: all, in: query, schema: {type: boolean}, description: Every permitted match instead of the first ones}
+      responses:
+        "200":
+          description: Ranked rows. Never contains anything the membership cannot open.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Spotlight"}
+        "401": {description: Not signed in}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  schemas:
+    Spotlight:
+      type: object
+      required: [rows, total, minChars]
+      properties:
+        rows: {type: array, items: {$ref: "#/components/schemas/Row"}}
+        total: {type: integer, description: Permitted matches, more than rows when some are collapsed}
+        minChars: {type: integer}
+        suggestion: {type: [string, "null"], description: Proposed spelling, applied only when chosen}
+    Row:
+      type: object
+      required: [id, type, title, icon]
+      properties:
+        id: {type: string}
+        type: {type: string, enum: [record, task, page]}
+        kind: {type: [string, "null"], description: "student, guardian, staff, group, session, receipt or notice"}
+        title: {type: string}
+        subtitle: {type: [string, "null"]}
+        icon: {type: string}
+        best: {type: boolean}
+        record: {type: [string, "null"], description: Pass back as `record` to browse its tasks}
+        needs: {type: [string, "null"], description: Pass `task` back to choose a target of this kind}
+        task: {type: [string, "null"]}
+        target:
+          description: 012 Target; null when `needs` is set
+          type: [object, "null"]
+          required: [screen, webPath]
+          properties:
+            screen: {type: string}
+            id: {type: [string, "null"], format: uuid}
+            query: {type: object, additionalProperties: {type: string}}
+            webPath: {type: string}

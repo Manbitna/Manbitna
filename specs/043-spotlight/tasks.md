@@ -16,7 +16,7 @@
 
 ## Android and iPhone
 - [x] T011 Android: Spotlight screen, Home field, new target screens, context reset (FR-001–004, FR-019)
-- [ ] T012 iPhone: the same (017 FR-003)
+- [x] T012 iPhone: the same (017 FR-003)
 - [ ] T013 Parity check, unit tests, screenshots on both
 
 ## Close

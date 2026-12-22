@@ -1,35 +1,36 @@
 import Testing
 @testable import Manbitna
 
-@MainActor @Suite struct GlobalSearchTests {
-    private struct Fake: GlobalSearchService {
-        var results = SearchResults(students: [SearchHit(kind: .student, id: "s1", title: "ليلى", detail: "1")])
+@MainActor @Suite struct SpotlightTests {
+    private struct Fake: SpotlightService {
         var fails = false
-        func search(_ query: String) async throws -> SearchResults {
+        func answer(_ step: SpotlightStep) async throws -> SpotlightAnswer {
             if fails { throw CancellationError() }
-            return results
+            return SpotlightAnswer(rows: [SpotlightRow(id: "student:s1", title: "ليلى", record: "student:s1")], total: 1)
         }
     }
 
-    @Test func shortQueryNeverSearches() async {
-        let model = GlobalSearchModel(service: Fake())
-        model.query = "ل"
-        await model.run { _ in "" }
-        #expect(model.phase == .idle)
-        #expect(SearchRules.normalized("  ") == nil)
-        #expect(SearchRules.normalized(" لي ") == "لي")
+    @Test func recordsWaitLongerThanTasksAndShortcutsNotAtAll() {
+        #expect(SpotlightRules.pause("") == nil)
+        #expect(SpotlightRules.pause("ل") == .milliseconds(80))
+        #expect(SpotlightRules.pause("لي") == .milliseconds(300))
     }
 
-    @Test func queryReturnsGroupedHits() async {
-        let model = GlobalSearchModel(service: Fake())
-        model.query = "ليلى"
+    @Test func backUnwindsOneStepAtATime() async {
+        let model = SpotlightModel(service: Fake())
+        model.browse("student:s1")
+        model.all = true
         await model.run { _ in "" }
-        guard case .done(let results) = model.phase else { Issue.record("not done"); return }
-        #expect(results.students.map(\.id) == ["s1"])
-        #expect(!results.isEmpty)
+        #expect(model.answer?.rows.map(\.id) == ["student:s1"])
+        model.stepBack()
+        #expect(!model.all && model.step.record == "student:s1")
+        model.stepBack()
+        #expect(!model.canStepBack)
     }
 
-    @Test func emptyResultsAreEmpty() {
-        #expect(SearchResults().isEmpty)
+    @Test func aTargetOpensItsScreen() {
+        #expect(spotlightRoute(SpotlightTarget(screen: "student_attendance", id: "s1"), role: "director") == SchoolRoute(.PupilAttendance, id: "s1"))
+        #expect(spotlightRoute(SpotlightTarget(screen: "page", page: "my-week"), role: "teacher") == SchoolRoute(.Registers))
+        #expect(spotlightRoute(SpotlightTarget(screen: "register"), role: "teacher") == nil)
     }
 }

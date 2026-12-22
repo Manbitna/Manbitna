@@ -213,11 +213,30 @@ struct MbBandIdentity<Logo: View>: View {
     let roleAndPerson: String
     let switchLabel: String
     let action: () -> Void
+    /// Spotlight, at the end of the row (043).
+    var search: (() -> Void)?
     @ViewBuilder var logo: () -> Logo
     @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
     @ScaledMetric(relativeTo: .body) private var logoSide: CGFloat = 46
 
     var body: some View {
+        HStack(spacing: Tokens.Space.s1) {
+            identity
+            if let search {
+                Button(action: search) {
+                    MbIconImage(name: "search", size: Tokens.Size.iconLg, color: theme.colors.onMain)
+                        .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(l10n.t("spotlight-open"))
+                .accessibilityIdentifier("school-header.search")
+            }
+        }
+    }
+
+    private var identity: some View {
         Button(action: action) {
             HStack(spacing: Tokens.Space.s3) {
                 logo()
