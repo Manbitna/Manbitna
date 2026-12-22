@@ -40,6 +40,11 @@ internal data class SchoolRoute(
     val id: String? = null,
     val relatedId: String? = null,
     val date: String? = null,
+    /**
+     * 044: what a Spotlight row asks its page to start with (a pupil to highlight, an amount, a composer audience).
+     * Never saved with the stack, so a restored page opens plain (FR-020).
+     */
+    val prefill: Map<String, String> = emptyMap(),
 ) {
     val requiredId: String get() = requireNotNull(id)
 
@@ -92,14 +97,15 @@ internal data class SchoolAccess(
         SchoolPage.Enrol, SchoolPage.EditStudent, SchoolPage.Guardians, SchoolPage.GuardianRecord,
         SchoolPage.Duplicates, SchoolPage.Import, SchoolPage.ImportHistory,
         SchoolPage.Staff, SchoolPage.Employees, SchoolPage.StaffDetail, SchoolPage.Timetables, SchoolPage.Timetable, SchoolPage.Calendar,
-        SchoolPage.Changes, SchoolPage.Today, SchoolPage.PickAbsentTeacher, SchoolPage.ReportTeacherAbsence,
+        SchoolPage.Changes, SchoolPage.Today, SchoolPage.PickAbsentTeacher,
         SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils, SchoolPage.Week -> office
         SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Register, SchoolPage.Correction,
         SchoolPage.PupilAttendance, SchoolPage.SubjectWeek -> office || role == "teacher"
         SchoolPage.OwnStaff -> role == "teacher" || role == "finance_officer"
         SchoolPage.Registers, SchoolPage.ReportMyAbsence,
         SchoolPage.MyAbsences, SchoolPage.MyAbsence -> role == "teacher"
-        SchoolPage.OfficeAbsences, SchoolPage.OfficeAbsence, SchoolPage.CoverDesk,
+        // 044: the coordinator reports a colleague's absence too, as the server offers it.
+        SchoolPage.OfficeAbsences, SchoolPage.OfficeAbsence, SchoolPage.CoverDesk, SchoolPage.ReportTeacherAbsence,
         SchoolPage.CoverOptions, SchoolPage.CoverHistory -> coverDesk
         SchoolPage.CallGuardian -> office && contacts
         SchoolPage.FamilyProfiles, SchoolPage.ChildProfile, SchoolPage.ChildItem -> role == "guardian"

@@ -4755,3 +4755,74 @@ spotlight-alias-page-tuition = frais paiements مالية
 spotlight-alias-page-pay = salaires رواتب
 spotlight-alias-page-settings = paramètres إعدادات
 spotlight-count = Résultats :
+
+# Stage 2: typed dates, amounts and audiences (FR-009, FR-013 to FR-017).
+# Task titles and the words that find them (FR-006).
+spotlight-task-cancel-lesson = Annuler une séance
+spotlight-alias-cancel-lesson = annuler annulation séance cours cancel إلغاء الغاء حصة
+spotlight-task-move-lesson = Changer l'heure d'une séance
+spotlight-alias-move-lesson = déplacer deplacer reporter horaire heure séance cours تأجيل تغيير موعد حصة
+spotlight-task-cover-lesson = Remplacer une séance
+spotlight-alias-cover-lesson = remplacement remplacer remplaçant séance cover تعويض بديل حصة
+spotlight-task-teacher-absence = Signaler l'absence d'un enseignant
+spotlight-alias-teacher-absence = absence absent enseignant professeur prof غياب معلم أستاذ
+spotlight-task-group-notice = Annonce à un groupe ou un niveau
+spotlight-alias-group-notice = annonce message information niveau année groupe classe إعلان رسالة مستوى فوج
+spotlight-task-pupil-message = Message au sujet d'un élève
+spotlight-alias-pupil-message = message contacter parent responsable رسالة مراسلة ولي
+# Words the server reads as a date, a currency or recipients. Space-separated.
+spotlight-words-yesterday = hier yesterday أمس امس البارح
+spotlight-words-today = aujourd'hui auj today اليوم
+spotlight-words-tomorrow = demain tomorrow غدا غداً غدوة
+spotlight-words-currency-DZD = da dzd dinar dinars دج د.ج دينار
+spotlight-words-currency-other = euro euros eur dollar dollars usd mad tnd يورو أورو دولار درهم
+spotlight-words-guardians = parents responsables guardians أولياء اولياء الأولياء
+spotlight-words-students = élèves eleves élève students pupils تلاميذ التلاميذ طلاب
+# Part labels: the recognised value as a chip.
+spotlight-parts = Compris dans votre recherche
+spotlight-part-date = { $day } { $date }
+spotlight-part-recipients-guardians = Aux responsables
+spotlight-part-recipients-students = Aux élèves
+spotlight-part-recipients-both = Aux élèves et aux responsables
+spotlight-part-recipients-missing = À qui ?
+spotlight-part-kind-date = Date
+spotlight-part-kind-amount = Montant
+spotlight-part-kind-recipients = Destinataires
+# Problems: why a value cannot be used as typed.
+spotlight-problem-date-invalid = Cette date n'existe pas.
+spotlight-problem-date-two = Vous avez saisi deux dates. Choisissez-en une.
+spotlight-problem-date-year = De quelle année s'agit-il ?
+spotlight-problem-date-past = Une séance dont le jour est passé ne peut pas être modifiée.
+spotlight-problem-date-unused = Cette action ne prend pas de date. Retirez la date ou choisissez une autre action.
+spotlight-problem-amount-zero = Le montant doit être supérieur à zéro.
+spotlight-problem-amount-negative = Un montant négatif n'est pas accepté. Pour rendre de l'argent, utilisez un remboursement.
+spotlight-problem-amount-precision = Le montant a plus de décimales que la devise de l'école n'en permet.
+spotlight-problem-amount-range = Le montant est trop élevé.
+spotlight-problem-amount-two = Vous avez saisi deux nombres. Choisissez le montant.
+spotlight-problem-amount-currency = Ce n'est pas la devise de l'école. Les montants ne sont pas convertis.
+spotlight-problem-amount-separator = On ne sait pas si le séparateur marque les milliers ou les décimales. Choisissez le montant.
+spotlight-problem-amount-record = Ce nombre est aussi un numéro d'élève. S'agit-il d'un montant ?
+spotlight-problem-amount-unused = Cette action ne prend pas de montant. Retirez le montant ou tapez « paiement ».
+spotlight-problem-recipients-missing = Choisissez qui reçoit le message.
+spotlight-problem-recipients-unused = Cette action ne prend pas de destinataires.
+# Choices and rows the stage 2 answer adds.
+spotlight-choice-record = Numéro d'élève { $value }
+spotlight-groups-all = Tous les groupes correspondants
+spotlight-recipients-guardians = Responsables des élèves
+spotlight-recipients-students = Élèves
+spotlight-recipients-both = Élèves et leurs responsables
+spotlight-lesson-open = Appel ouvert
+spotlight-lesson-submitted = Appel envoyé
+spotlight-message-announcement = Annonce aux responsables de l'élève
+spotlight-message-private = Appel ou conversation avec un responsable
+# Chips in the field (web and apps).
+spotlight-chip-edit = Modifier { $label }
+spotlight-chip-remove = Retirer { $label }
+spotlight-chip-choose = Choisir
+spotlight-chip-problem = À corriger
+spotlight-stale = Le jour a changé depuis cette recherche. Nouvelle recherche.
+# The register opened from Spotlight with a pupil and a suggested mark (FR-014).
+spotlight-register-suggest = Noter l'absence de { $name } ?
+spotlight-register-suggest-hint = Rien n'est encore enregistré. Touchez « Absent » pour l'enregistrer.
+spotlight-register-already = L'absence de { $name } est déjà notée.
+spotlight-register-submitted = Cet appel est envoyé. Une correction demande un motif.

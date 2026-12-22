@@ -186,6 +186,7 @@ fun SubjectWeekScreen(
                     // A draft's lessons are not dated sessions yet, so nothing opens from them.
                     onOpenSession = onOpenSession.takeIf { draftId == null },
                     modifier = Modifier.padding(horizontal = space.s4),
+                    selectedDay = week,
                 )
                 vm.answer == Answer.Received -> MbEmptyState(text = stringResource(R.string.subject_week_empty))
                 vm.answer == Answer.Unavailable -> MbEmptyState(text = stringResource(R.string.android_schedule_unavailable))

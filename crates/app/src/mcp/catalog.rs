@@ -88,7 +88,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/spotlight",
         [],
         ["q", "task", "record", "all"],
-        "The school's Spotlight field: permitted records, pages and tasks, matched in Arabic in either order and ranked as the apps show them. `record` lists a record's tasks, `task` asks for its target."
+        "The school's Spotlight field: permitted records, pages and tasks, matched in Arabic in either order and ranked as the apps show them. `record` lists a record's tasks, `task` asks for its target. A date (أمس, غدا, 2/1), a payment amount or the recipients of a message typed in `q` come back as `parts`: a part with a `problem` withholds the rows and its `choices` give the queries to ask next. Nothing is recorded or sent."
     ),
     read_tool!(
         "school_search",

@@ -43,6 +43,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import java.time.Instant
+import java.time.OffsetDateTime
 
 /** The characters before records are asked for; tasks and pages answer from the first one (044 FR-004). */
 private const val MIN_CHARS = 2
@@ -52,15 +54,24 @@ private const val TASK_DEBOUNCE_MS = 80L
 /** The screen a Spotlight target opens, or null when this app has none. */
 internal fun spotlightRoute(target: Target): SchoolRoute? {
     val id = target.id
+    val date = target.query["date"]
     return when (target.screen) {
         "page" -> pageRoute(target.query["page"])
-        "register" -> id?.let { SchoolRoute(SchoolPage.Register, it) }
+        // Stage 2: the pupil to highlight and the suggested mark ride along; nothing is marked on open (FR-014).
+        "register" -> id?.let { SchoolRoute(SchoolPage.Register, it, prefill = target.query) }
         "student_attendance" -> id?.let { SchoolRoute(SchoolPage.PupilAttendance, it) }
         "student_guardians" -> id?.let { SchoolRoute(SchoolPage.StudentRecord, it) }
         "family_progress", "student_progress" -> id?.let { SchoolRoute(SchoolPage.StudentProgress, it) }
         "family_attendance" -> SchoolRoute(SchoolPage.FamilyAttendance, id)
-        "family_week" -> SchoolRoute(SchoolPage.FamilyWeek, id)
-        "student_timetable" -> id?.let { SchoolRoute(SchoolPage.SubjectWeek, it, "student") }
+        "family_week" -> SchoolRoute(SchoolPage.FamilyWeek, id, date = date)
+        "student_timetable" -> id?.let { SchoolRoute(SchoolPage.SubjectWeek, it, "student", date) }
+        // A teacher's timetable on a typed date: the week holding it, that day selected (FR-013).
+        "staff_member" -> if (date != null) id?.let { SchoolRoute(SchoolPage.SubjectWeek, it, "teacher", date) } else routeFor(target)
+        "session_change" -> id?.let { SchoolRoute(SchoolPage.Changes, it, date = date) }
+        "cover_options" -> id?.let { session -> target.query["absence"]?.let { SchoolRoute(SchoolPage.CoverOptions, session, it, date) } }
+        "report_absence" -> target.query["staff"]?.let { SchoolRoute(SchoolPage.ReportTeacherAbsence, it, date = date, prefill = target.query) }
+        "payment_new" -> id?.let { SchoolRoute(SchoolPage.RecordPayment, it, prefill = target.query) }
+        "compose" -> SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.COMPOSE_ID, prefill = target.query)
         "child" -> id?.let { SchoolRoute(SchoolPage.ChildProfile, it) }
         "presence_compose" -> id?.let { SchoolRoute(SchoolPage.PresenceCompose, it) }
         "presence_group" -> id?.let { SchoolRoute(SchoolPage.PresenceGroup, it) }
@@ -126,6 +137,10 @@ private fun rowIcon(name: String): Int = when (name) {
     else -> R.drawable.ic_search
 }
 
+/** An answer read before the school's midnight it names is asked again before a row opens (FR-013). */
+internal fun spotlightStale(validUntil: String?, now: Instant = Instant.now()): Boolean =
+    validUntil?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }?.let { !now.isBefore(it) } ?: false
+
 /** What is being looked at: typed words, a task waiting for its target, or one record's tasks. */
 private data class Step(val q: String = "", val task: String? = null, val record: String? = null, val all: Boolean = false)
 
@@ -153,6 +168,7 @@ internal fun SearchScreen(
     var failure by rememberKept("spotlight-failure") { mutableStateOf<Throwable?>(null) }
     var loading by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<ComposePupil?>(null) }
+    var stale by remember { mutableStateOf(false) }
     val step = Step(query.trim(), task, record, all)
     // Opening search is explicit, so the field takes the keyboard (FR-002).
     val field = remember { FocusRequester() }
@@ -166,6 +182,7 @@ internal fun SearchScreen(
             currentCoroutineContext().ensureActive()
             kept = step to answer
             failure = null
+            stale = false
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -191,6 +208,11 @@ internal fun SearchScreen(
             return
         }
         val target = row.target ?: return
+        if (spotlightStale(kept?.second?.validUntil)) {
+            stale = true
+            attempt++
+            return
+        }
         val id = target.id
         if (target.screen == "behaviour_compose" && behaviour != null && id != null) {
             note = ComposePupil(id, row.subtitle.orEmpty().substringBefore(" · "))
@@ -211,6 +233,11 @@ internal fun SearchScreen(
         )
         // While the next answer loads the last one stays; a settled screen never shows an older one (FR-004).
         val answer = kept?.takeIf { it.first == step || loading }?.second
+        if (stale) MbBanner(MbBannerKind.Info, stringResource(R.string.spotlight_stale), Modifier.padding(horizontal = space.s4))
+        // Recognised values stay visible above the rows, also when a problem withholds them (FR-009).
+        answer?.parts?.takeIf { it.isNotEmpty() && failure == null }?.let { parts ->
+            SpotlightParts(parts, onQuery = { query = it; all = false }, Modifier.padding(horizontal = space.s4, vertical = space.s2))
+        }
         when {
             failure != null -> MbBanner(
                 kind = MbBannerKind.Error,
@@ -221,7 +248,8 @@ internal fun SearchScreen(
             )
             answer == null -> MbSkeleton(rows = 3, modifier = Modifier.padding(space.s4))
             answer.rows.isEmpty() -> Column {
-                MbEmptyState(stringResource(R.string.spotlight_none), Modifier.padding(space.s4))
+                // A part's problem already says what is missing; "no results" would contradict it.
+                if (answer.parts.none { it.problem != null }) MbEmptyState(stringResource(R.string.spotlight_none), Modifier.padding(space.s4))
                 answer.suggestion?.let {
                     MbListRow(primary = "${stringResource(R.string.spotlight_did_you_mean)} $it", onClick = { query = it })
                 }

@@ -310,9 +310,11 @@ async fn spotlight_answers_in_the_contract_shape() {
     assert_eq!(r.status, StatusCode::OK, "{}", r.body);
     assert_eq!(r.header("cache-control"), "no-store");
     let idle = r.json();
-    let envelope: std::collections::BTreeSet<String> = ["rows", "total", "minChars", "suggestion"].map(String::from).into_iter().collect();
+    let envelope: std::collections::BTreeSet<String> = ["rows", "total", "minChars", "suggestion", "parts", "validUntil"].map(String::from).into_iter().collect();
     assert_eq!(keys(&idle), envelope, "{idle}");
     assert_eq!(idle["minChars"], 2);
+    assert_eq!(idle["parts"], serde_json::json!([]), "no typed value, no part: {idle}");
+    assert!(idle["validUntil"].is_null(), "{idle}");
     let shortcuts = idle["rows"].as_array().unwrap();
     assert!((1..=4).contains(&shortcuts.len()) && shortcuts.iter().all(|r| r["type"] != "record"), "no names before typing: {idle}");
 
@@ -357,6 +359,90 @@ async fn spotlight_answers_in_the_contract_shape() {
     let tasks = site.api(Method::GET, &get(format!("record={record}")), &t, None).await.json();
     assert!(tasks["rows"].as_array().is_some_and(|r| !r.is_empty()), "{tasks}");
     assert_eq!(site.api(Method::GET, &get(String::new()), "nope", None).await.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn spotlight_reads_dates_amounts_and_recipients_into_parts() {
+    // 044 T023, FR-009, FR-013, FR-015, FR-017: the values come back as parts in the contract shape,
+    // a value that cannot be used withholds the rows, and every row carries what was typed.
+    let Some(site) = site().await else { return };
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let t = site.token_for(m).await;
+    let ask = |token: String, member: Uuid, q: String| {
+        let site = &site;
+        async move {
+            let r = site.api(Method::GET, &format!("/api/v1/m/{member}/spotlight?all=true&q={}", enc(&q)), &token, None).await;
+            assert_eq!(r.status, StatusCode::OK, "{q}: {}", r.body);
+            r.json()
+        }
+    };
+    let part: std::collections::BTreeSet<String> = ["kind", "label", "problem", "without", "choices"].map(String::from).into_iter().collect();
+    let row = site.db.owner.query_one(
+        "SELECT p.name_ar, (now() AT TIME ZONE sc.timezone)::date + 1 FROM students s JOIN persons p ON p.id = s.person_id JOIN schools sc ON sc.id = s.school_id \
+          WHERE s.school_id = $1 AND s.status = 'enrolled' AND length(split_part(p.name_ar, ' ', 1)) >= 3 ORDER BY s.created_at LIMIT 1",
+        &[&ids::SIDR],
+    ).await.unwrap();
+    let (name, tomorrow): (String, chrono::NaiveDate) = (row.get(0), row.get(1));
+    let first = name.split(' ').next().unwrap().to_string();
+
+    // A date: every row carries it, and the answer expires at the school's midnight.
+    let dated = ask(t.clone(), m, format!("جدول {first} غدا")).await;
+    let parts = dated["parts"].as_array().unwrap();
+    assert_eq!(parts.len(), 1, "{dated}");
+    assert_eq!(keys(&parts[0]), part, "{dated}");
+    assert_eq!((parts[0]["kind"].as_str(), parts[0]["problem"].is_null(), parts[0]["without"].as_str()), (Some("date"), true, Some(format!("جدول {first}").as_str())), "{dated}");
+    assert!(dated["validUntil"].as_str().is_some_and(|v| chrono::DateTime::parse_from_rfc3339(v).is_ok()), "{dated}");
+    let rows = dated["rows"].as_array().unwrap();
+    assert!(rows.iter().any(|r| r["target"]["screen"] == "student_timetable"), "{dated}");
+    for r in rows {
+        assert_eq!(r["target"]["query"]["date"], tomorrow.to_string(), "{r}");
+        assert!(r["target"]["webPath"].as_str().unwrap().ends_with(&format!("date={tomorrow}")), "{r}");
+    }
+
+    // A date that does not exist, or that the task does not take: a problem and no rows.
+    for q in [format!("جدول {first} 31/2"), format!("ملاحظة {first} أمس")] {
+        let answer = ask(t.clone(), m, q.clone()).await;
+        assert!(answer["parts"][0]["problem"].is_string(), "{q}: {answer}");
+        assert_eq!((answer["rows"].as_array().map(Vec::len), answer["total"].as_u64()), (Some(0), Some(0)), "{q}: {answer}");
+    }
+
+    // A notice to a year: «to whom?» first, then the matching groups, all of them first.
+    let label: String = site.db.owner.query_one("SELECT label FROM groups WHERE school_id = $1 AND archived_at IS NULL ORDER BY label LIMIT 1", &[&ids::SIDR]).await.unwrap().get(0);
+    let year = label.split(' ').next().unwrap();
+    let missing = ask(t.clone(), m, format!("رسالة {year}")).await;
+    assert_eq!(missing["parts"][0]["kind"], "recipients", "{missing}");
+    let choices = missing["parts"][0]["choices"].as_array().unwrap();
+    assert_eq!((choices.len(), missing["rows"].as_array().map(Vec::len)), (3, Some(0)), "{missing}");
+    let notice = ask(t.clone(), m, choices[0]["q"].as_str().unwrap().to_string()).await;
+    let rows = notice["rows"].as_array().unwrap();
+    assert!(!rows.is_empty() && notice["parts"][0]["problem"].is_null(), "{notice}");
+    for r in rows {
+        assert_eq!((r["task"].as_str(), r["target"]["screen"].as_str(), r["target"]["query"]["recipients"].as_str()), (Some("group-notice"), Some("compose"), Some("guardians")), "{r}");
+        assert!(r["target"]["query"]["groups"].is_string(), "{r}");
+    }
+
+    // A message about a pupil: the announcement to their guardians.
+    let about = ask(t.clone(), m, format!("رسالة بخصوص {name}")).await;
+    let announcement = about["rows"].as_array().unwrap().iter().find(|r| r["task"] == "pupil-message").expect("pupil message");
+    assert_eq!((announcement["target"]["screen"].as_str(), announcement["target"]["query"]["recipients"].as_str()), (Some("compose"), Some("guardians")), "{about}");
+
+    // An amount, for finance: carried in major units, one row per payer; an unclear separator is asked.
+    let fm = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition"]).await;
+    let ft = site.token_for(fm).await;
+    let paid = ask(ft.clone(), fm, format!("دفعة {name} 5000")).await;
+    assert_eq!((paid["parts"][0]["kind"].as_str(), paid["parts"][0]["problem"].is_null()), (Some("amount"), true), "{paid}");
+    let rows = paid["rows"].as_array().unwrap();
+    assert!(!rows.is_empty() && rows.iter().all(|r| r["task"] == "pay"), "{paid}");
+    for r in rows.iter().filter(|r| r["target"]["screen"] == "payment_new") {
+        assert_eq!(r["target"]["query"]["amount"], "5000", "{r}");
+        assert!(r["target"]["webPath"].as_str().unwrap().ends_with("/payments/new?amount=5000"), "{r}");
+    }
+    let unclear = ask(ft.clone(), fm, format!("دفعة {name} 1,500")).await;
+    assert_eq!((unclear["parts"][0]["choices"].as_array().map(Vec::len), unclear["rows"].as_array().map(Vec::len)), (Some(2), Some(0)), "{unclear}");
+    // Without a payment word a number is no amount; a teacher has none.
+    let teacher = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let bare = ask(teacher, ids::MEMBERSHIP_SIDR_AMINA_TEACHER, format!("دفعة {first} 5000")).await;
+    assert!(bare["parts"].as_array().unwrap().iter().all(|p| p["kind"] != "amount"), "{bare}");
 }
 
 #[tokio::test]

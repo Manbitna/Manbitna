@@ -105,6 +105,8 @@ fun ReportAbsenceScreen(
     schoolTimeZone: String? = null,
     weekendDays: List<Int> = emptyList(),
     monthNames: String? = null,
+    /** 044: the day typed in Spotlight (ISO date), used as the first and last day until changed (FR-013). */
+    initialDate: String? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -117,8 +119,9 @@ fun ReportAbsenceScreen(
     val today = remember(zone) { LocalDate.now(zone) }
 
     var spanName by rememberSaveable { mutableStateOf(AbsenceSpan.AllDay.name) }
-    var startDay by rememberSaveable { mutableStateOf(today.toString()) }
-    var endDay by rememberSaveable { mutableStateOf(today.toString()) }
+    val openingDay = initialDate?.takeIf { runCatching { LocalDate.parse(it) }.isSuccess } ?: today.toString()
+    var startDay by rememberSaveable { mutableStateOf(openingDay) }
+    var endDay by rememberSaveable { mutableStateOf(openingDay) }
     var startClock by rememberSaveable { mutableStateOf("08:00") }
     var endClock by rememberSaveable { mutableStateOf("12:00") }
     var reasonDraft by rememberScreenDraft("absence-reason") { mutableStateOf("") }

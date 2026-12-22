@@ -1,0 +1,48 @@
+{
+  "rows": [
+    {
+      "id": "task:pupil-message:5a1c0000-0000-4000-8000-000000000002",
+      "type": "task",
+      "kind": "student",
+      "title": "إعلان لأولياء التلميذ",
+      "subtitle": "أحمد قاسمي · تلميذ · الثالثة ب",
+      "icon": "file-text",
+      "best": true,
+      "record": null,
+      "needs": null,
+      "task": "pupil-message",
+      "target": {
+        "screen": "compose",
+        "id": null,
+        "query": {
+          "student": "5a1c0000-0000-4000-8000-000000000002",
+          "recipients": "guardians"
+        },
+        "webPath": "/s/sidr/director/inbox/compose?student=5a1c0000-0000-4000-8000-000000000002&recipients=guardians"
+      }
+    },
+    {
+      "id": "task:guardians:5a1c0000-0000-4000-8000-000000000002",
+      "type": "task",
+      "kind": "student",
+      "title": "اتصال أو محادثة مع الولي",
+      "subtitle": "أحمد قاسمي · تلميذ · الثالثة ب",
+      "icon": "phone",
+      "best": false,
+      "record": null,
+      "needs": null,
+      "task": "guardians",
+      "target": {
+        "screen": "student_guardians",
+        "id": "5a1c0000-0000-4000-8000-000000000002",
+        "query": {},
+        "webPath": "/s/sidr/director/students/5a1c0000-0000-4000-8000-000000000002?tab=guardians"
+      }
+    }
+  ],
+  "total": 2,
+  "minChars": 2,
+  "suggestion": null,
+  "parts": [],
+  "validUntil": null
+}

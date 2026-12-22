@@ -15,7 +15,7 @@ MCP present the same answer. The founder approved the design with all four recom
 | 2 | Typed dates, amounts and audiences, editable parts, review inside the owning workflow | FR-009, 013–017 |
 | 3 | Pins, usage ranking and its controls | FR-012, Use signal of FR-010 |
 
-This plan details stage 1. Stages 2 and 3 get their own plan update and tasks before they start.
+The first design sections describe stage 1 as built; [Stage 2](#stage-2-typed-dates-amounts-and-audiences) follows. Stage 3 gets its own plan update and tasks before it starts.
 
 ## Technical Context
 
@@ -78,6 +78,78 @@ A task is listed only when its page exists for that role.
 
 **Not covered**: a room schedule and availability page does not exist, so rooms are not listed until
 one does. Opening a payment correction stays on the payer account.
+
+## Stage 2: typed dates, amounts and audiences
+
+Founder decisions (2026-12-22) are in the spec's Clarifications. No new table, column, dependency or
+JavaScript library. One pull request, on top of stage 1.
+
+### Flow
+
+The server reads the typed values; clients only show what it returns.
+
+```text
+q ─▶ domain::spotlight_values  takes out date, amount, recipient words ─▶ remaining words
+  ─▶ domain::spotlight::rank   matches the remaining words as in stage 1
+  ─▶ app::spotlight            attaches values to eligible tasks, expands lessons, payers, groups
+  ─▶ answer                    rows + parts (the editable recognised values)
+```
+
+- A **part** is one recognised value: its label (absolute date with weekday, amount with currency,
+  recipient type), a problem when it cannot be used, the query without it, and replacement queries
+  when a choice is needed. A client edits a part by putting one of those strings in the field, so no
+  client parses anything.
+- A value no task can take stays a part with a problem and the task rows are withheld. It is never
+  dropped (FR-009).
+- `validUntil` is the next school midnight. A client past it asks again instead of opening a row
+  (FR-013).
+
+### Values
+
+| Value | Read as | Asks when |
+|---|---|---|
+| Date | أمس، اليوم، غدا (and en, fr words), d/m, d/m/y, y-m-d, day and school month name; either digit set; school timezone | invalid day, two dates, or d/m closer in the neighbouring year |
+| Amount | only beside a payment word; `domain::money::parse` with the school's minor units; school currency words ignored | zero, negative, too precise, two numbers, another currency, a separator that could be grouping, or a number that is also a visible record number |
+| Recipients | «أولياء», «تلاميذ» beside a message word; otherwise the person chooses | missing |
+
+### Destinations
+
+| Task (with its value) | Who | Destination and prefill |
+|---|---|---|
+| Attendance of a pupil on a date | staff | one row per eligible lesson (group, subject, time, open or submitted); register with `student`, `mark=absent` |
+| Timetable of a pupil, child or teacher on a date | as stage 1, office for a teacher | the week holding the date, that day selected |
+| Cancel or move a lesson on a date (today or later) | office | the lesson's change form (web `office/sessions/{id}/change`, apps the change sheet in Changes) |
+| Cover a lesson on a date | cover desk | the cover options of that lesson; only lessons the desk lists (a reported absence), else the teacher absence row |
+| Report a teacher's absence on a date | office, cover coordinator | the absence form with teacher and date |
+| Payment with an amount | finance | payment form with `amount`; several payers give one row per payer, none gives the payer list |
+| Notice to a group or year | those who may compose | unsaved composer with groups and recipient type; «all of them» first, then each group |
+| Message about a pupil | those who may compose | announcement to the pupil's guardians, or the existing guardians tab for a private call or conversation |
+
+A destination that no longer permits the action (a locked register, an ended cover window) keeps its
+own behaviour: view, correct or refuse. Without a typed value every stage 1 row is unchanged.
+
+### Client work
+
+- **Register highlight**: scroll to the pupil, mark the row, emphasise the suggested mark and announce
+  it. No write on open: web `register.js` and both apps save only on a tap.
+- **Unsaved composer**: the apps already compose without a draft (`routeId` none); prefill that state
+  without marking it dirty. The web gets `GET inbox/compose` rendering the composer without a draft;
+  the first save creates it.
+- **Payment form**: the web already fills `?amount=`; the apps' forms take an initial amount.
+
+### Constitution check
+
+Reads only, so II, III and IV hold as in stage 1; every new target uses a permission the destination
+already checks. VII: all clients in one pull request; no notification (FR-022). VIII: no new
+dependency or table. Round trips: dated and payer expansion add at most two; the budget stays 7 of 50
+subrequests. Query strings are never logged (route templates only) and pages with an amount are sent
+`no-store` (FR-020).
+
+### Not covered
+
+- Group timetable: no dated group page is wired as a task.
+- Hijri dates typed by hand, weekday names, "next week".
+- Reach count in the field: the composer's existing review shows labels, school and unique count.
 
 ## Structure decision
 

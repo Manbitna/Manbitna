@@ -77884,6 +77884,29 @@
         }
       }
     },
+    "spotlight-alias-cancel-lesson" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء الغاء ألغي حصة درس annuler annulation cancel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cancel lesson annuler إلغاء الغاء حصة"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "annuler annulation séance cours cancel إلغاء الغاء حصة"
+          }
+        }
+      }
+    },
     "spotlight-alias-child-attendance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -77953,6 +77976,29 @@
         }
       }
     },
+    "spotlight-alias-cover-lesson" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعويض بديل استخلاف تغطية حصة remplacement remplacer cover"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cover substitute replacement remplacement تعويض بديل حصة"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "remplacement remplacer remplaçant séance cover تعويض بديل حصة"
+          }
+        }
+      }
+    },
     "spotlight-alias-enrol" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -77995,6 +78041,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "cours حصة"
+          }
+        }
+      }
+    },
+    "spotlight-alias-group-notice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعلان رسالة تبليغ إشعار مستوى فوج أفواج annonce message notice"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "notice message announcement year group annonce إعلان رسالة مستوى فوج"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "annonce message information niveau année groupe classe إعلان رسالة مستوى فوج"
           }
         }
       }
@@ -78064,6 +78133,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "appeler téléphone اتصال"
+          }
+        }
+      }
+    },
+    "spotlight-alias-move-lesson" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأجيل أجل تغيير وقت موعد نقل حصة درس déplacer reporter move"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "move reschedule postpone time lesson déplacer تأجيل تغيير موعد حصة"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "déplacer deplacer reporter horaire heure séance cours تأجيل تغيير موعد حصة"
           }
         }
       }
@@ -78781,6 +78873,29 @@
         }
       }
     },
+    "spotlight-alias-pupil-message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رسالة مراسلة تبليغ اتصال ولي message parent"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "message contact parent guardian رسالة مراسلة ولي"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "message contacter parent responsable رسالة مراسلة ولي"
+          }
+        }
+      }
+    },
     "spotlight-alias-receipts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78869,6 +78984,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "horaire remplacement جدول"
+          }
+        }
+      }
+    },
+    "spotlight-alias-teacher-absence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غياب غائب معلم أستاذ أستاذة شيخ absence enseignant teacher"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "absence absent teacher enseignant غياب معلم أستاذ"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "absence absent enseignant professeur prof غياب معلم أستاذ"
           }
         }
       }
@@ -78984,6 +79122,121 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actions de la fiche"
+          }
+        }
+      }
+    },
+    "spotlight-chip-choose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir"
+          }
+        }
+      }
+    },
+    "spotlight-chip-edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier %1$@"
+          }
+        }
+      }
+    },
+    "spotlight-chip-problem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتاج تصحيحًا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs a correction"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À corriger"
+          }
+        }
+      }
+    },
+    "spotlight-chip-remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer %1$@"
+          }
+        }
+      }
+    },
+    "spotlight-choice-record" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رقم التلميذ %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Student number %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numéro d'élève %1$@"
           }
         }
       }
@@ -79241,6 +79494,29 @@
         }
       }
     },
+    "spotlight-groups-all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الأفواج المطابقة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All matching groups"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les groupes correspondants"
+          }
+        }
+      }
+    },
     "spotlight-kind-group" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79398,6 +79674,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Élève"
+          }
+        }
+      }
+    },
+    "spotlight-lesson-open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السجل مفتوح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Register open"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appel ouvert"
+          }
+        }
+      }
+    },
+    "spotlight-lesson-submitted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السجل مُرسَل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Register submitted"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appel envoyé"
+          }
+        }
+      }
+    },
+    "spotlight-message-announcement" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعلان لأولياء التلميذ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice to the student's guardians"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annonce aux responsables de l'élève"
+          }
+        }
+      }
+    },
+    "spotlight-message-private" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اتصال أو محادثة مع الولي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call or conversation with a guardian"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appel ou conversation avec un responsable"
           }
         }
       }
@@ -79563,6 +79931,213 @@
         }
       }
     },
+    "spotlight-part-date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "spotlight-part-kind-amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المبلغ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montant"
+          }
+        }
+      }
+    },
+    "spotlight-part-kind-date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التاريخ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date"
+          }
+        }
+      }
+    },
+    "spotlight-part-kind-recipients" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المستلمون"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recipients"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destinataires"
+          }
+        }
+      }
+    },
+    "spotlight-part-recipients-both" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلى التلاميذ والأولياء"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To students and guardians"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aux élèves et aux responsables"
+          }
+        }
+      }
+    },
+    "spotlight-part-recipients-guardians" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلى الأولياء"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To guardians"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aux responsables"
+          }
+        }
+      }
+    },
+    "spotlight-part-recipients-missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلى من؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To whom?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À qui ?"
+          }
+        }
+      }
+    },
+    "spotlight-part-recipients-students" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلى التلاميذ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To students"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aux élèves"
+          }
+        }
+      }
+    },
+    "spotlight-parts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما فُهم من البحث"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Understood from your search"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compris dans votre recherche"
+          }
+        }
+      }
+    },
     "spotlight-placeholder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79586,6 +80161,535 @@
         }
       }
     },
+    "spotlight-problem-amount-currency" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذه ليست عملة المدرسة. لا يُحوَّل المبلغ."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is not the school's currency. Amounts are not converted."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n'est pas la devise de l'école. Les montants ne sont pas convertis."
+          }
+        }
+      }
+    },
+    "spotlight-problem-amount-negative" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يُقبل مبلغ سالب. لإرجاع مال استعمل الاسترداد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A negative amount is not accepted. Use a refund to return money."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un montant négatif n'est pas accepté. Pour rendre de l'argent, utilisez un remboursement."
+          }
+        }
+      }
+    },
+    "spotlight-problem-amount-precision" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المبلغ فيه أرقام بعد الفاصلة أكثر مما تقبله عملة المدرسة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The amount has more decimal places than the school's currency allows."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le montant a plus de décimales que la devise de l'école n'en permet."
+          }
+        }
+      }
+    },
+    "spotlight-problem-amount-range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المبلغ كبير جدًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The amount is too large."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le montant est trop élevé."
+          }
+        }
+      }
+    },
+    "spotlight-problem-amount-record" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الرقم هو أيضًا رقم تلميذ. هل تقصد مبلغًا؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This number is also a student number. Did you mean an amount?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nombre est aussi un numéro d'élève. S'agit-il d'un montant ?"
+          }
+        }
+      }
+    },
+    "spotlight-problem-amount-separator" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتضح هل الفاصلة للآلاف أم للكسور. اختر المبلغ."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is unclear whether the separator marks thousands or decimals. Choose the amount."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On ne sait pas si le séparateur marque les milliers ou les décimales. Choisissez le montant."
+          }
+        }
+      }
+    },
+    "spotlight-problem-amount-two" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كتبت رقمين. اختر المبلغ."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You typed two numbers. Choose the amount."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez saisi deux nombres. Choisissez le montant."
+          }
+        }
+      }
+    },
+    "spotlight-problem-amount-unused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الإجراء لا يأخذ مبلغًا. احذف المبلغ أو اكتب «دفعة»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This task does not take an amount. Remove the amount or type \"payment\"."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette action ne prend pas de montant. Retirez le montant ou tapez « paiement »."
+          }
+        }
+      }
+    },
+    "spotlight-problem-amount-zero" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المبلغ يجب أن يكون أكبر من صفر."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The amount must be more than zero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le montant doit être supérieur à zéro."
+          }
+        }
+      }
+    },
+    "spotlight-problem-date-invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا التاريخ غير موجود في التقويم."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This date does not exist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette date n'existe pas."
+          }
+        }
+      }
+    },
+    "spotlight-problem-date-past" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن تغيير حصة مضى يومها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lesson whose day has passed cannot be changed."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une séance dont le jour est passé ne peut pas être modifiée."
+          }
+        }
+      }
+    },
+    "spotlight-problem-date-two" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كتبت تاريخين. اختر واحدًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You typed two dates. Choose one."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez saisi deux dates. Choisissez-en une."
+          }
+        }
+      }
+    },
+    "spotlight-problem-date-unused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الإجراء لا يأخذ تاريخًا. احذف التاريخ أو اختر إجراءً آخر."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This task does not take a date. Remove the date or choose another task."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette action ne prend pas de date. Retirez la date ou choisissez une autre action."
+          }
+        }
+      }
+    },
+    "spotlight-problem-date-year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أيّ سنة تقصد؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which year do you mean?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De quelle année s'agit-il ?"
+          }
+        }
+      }
+    },
+    "spotlight-problem-recipients-missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر من تصله الرسالة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose who receives the message."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez qui reçoit le message."
+          }
+        }
+      }
+    },
+    "spotlight-problem-recipients-unused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الإجراء لا يأخذ مستلمين."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This task does not take recipients."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette action ne prend pas de destinataires."
+          }
+        }
+      }
+    },
+    "spotlight-recipients-both" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التلاميذ وأولياؤهم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Students and their guardians"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élèves et leurs responsables"
+          }
+        }
+      }
+    },
+    "spotlight-recipients-guardians" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أولياء التلاميذ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Students' guardians"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responsables des élèves"
+          }
+        }
+      }
+    },
+    "spotlight-recipients-students" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التلاميذ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Students"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élèves"
+          }
+        }
+      }
+    },
+    "spotlight-register-already" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غياب %1$@ مسجّل من قبل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is already marked absent."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'absence de %1$@ est déjà notée."
+          }
+        }
+      }
+    },
+    "spotlight-register-submitted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا السجل مُرسَل. التصحيح يحتاج سببًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This register is submitted. A correction needs a reason."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appel est envoyé. Une correction demande un motif."
+          }
+        }
+      }
+    },
+    "spotlight-register-suggest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل غياب %1$@؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark %1$@ absent?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noter l'absence de %1$@ ?"
+          }
+        }
+      }
+    },
+    "spotlight-register-suggest-hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُسجَّل شيء بعد. اضغط «غائب» للتسجيل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is recorded yet. Tap \"Absent\" to record it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'est encore enregistré. Touchez « Absent » pour l'enregistrer."
+          }
+        }
+      }
+    },
     "spotlight-retry" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79605,6 +80709,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réessayer"
+          }
+        }
+      }
+    },
+    "spotlight-stale" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيّر اليوم منذ البحث. يُعاد البحث."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The day has changed since this search. Searching again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le jour a changé depuis cette recherche. Nouvelle recherche."
           }
         }
       }
@@ -79651,6 +80778,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Présence et absence"
+          }
+        }
+      }
+    },
+    "spotlight-task-cancel-lesson" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء حصة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel a lesson"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler une séance"
           }
         }
       }
@@ -79724,6 +80874,29 @@
         }
       }
     },
+    "spotlight-task-cover-lesson" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعويض حصة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover a lesson"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer une séance"
+          }
+        }
+      }
+    },
     "spotlight-task-enrol" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79766,6 +80939,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter une séance"
+          }
+        }
+      }
+    },
+    "spotlight-task-group-notice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعلان لفوج أو مستوى"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice to a group or year"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annonce à un groupe ou un niveau"
           }
         }
       }
@@ -79835,6 +81031,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contacter le parent"
+          }
+        }
+      }
+    },
+    "spotlight-task-move-lesson" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير وقت حصة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change a lesson's time"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer l'heure d'une séance"
           }
         }
       }
@@ -79954,6 +81173,29 @@
         }
       }
     },
+    "spotlight-task-pupil-message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رسالة بخصوص تلميذ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message about a pupil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message au sujet d'un élève"
+          }
+        }
+      }
+    },
     "spotlight-task-receipts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -80046,6 +81288,29 @@
         }
       }
     },
+    "spotlight-task-teacher-absence" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإبلاغ عن غياب معلّم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report a teacher's absence"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler l'absence d'un enseignant"
+          }
+        }
+      }
+    },
     "spotlight-task-timetable" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -80088,6 +81353,167 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recherche et actions"
+          }
+        }
+      }
+    },
+    "spotlight-words-currency-DZD" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دج د.ج دينار دنانير جزائري da dzd dinar dinars"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dzd da dinar dinars دج د.ج دينار"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "da dzd dinar dinars دج د.ج دينار"
+          }
+        }
+      }
+    },
+    "spotlight-words-currency-other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يورو أورو اورو دولار درهم ريال جنيه euro euros eur dollar dollars usd mad tnd"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "euro euros eur dollar dollars usd mad tnd يورو أورو دولار درهم"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "euro euros eur dollar dollars usd mad tnd يورو أورو دولار درهم"
+          }
+        }
+      }
+    },
+    "spotlight-words-guardians" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أولياء اولياء الأولياء الاولياء ولي الولي آباء الآباء parents responsables guardians"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "guardians parents responsables أولياء اولياء الأولياء"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "parents responsables guardians أولياء اولياء الأولياء"
+          }
+        }
+      }
+    },
+    "spotlight-words-students" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تلاميذ التلاميذ تلميذ طلاب الطلاب élèves eleves students pupils"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "students pupils élèves eleves تلاميذ التلاميذ طلاب"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "élèves eleves élève students pupils تلاميذ التلاميذ طلاب"
+          }
+        }
+      }
+    },
+    "spotlight-words-today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اليوم aujourd'hui today"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "today aujourd'hui اليوم"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aujourd'hui auj today اليوم"
+          }
+        }
+      }
+    },
+    "spotlight-words-tomorrow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غدا غداً غد غدوة demain tomorrow"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tomorrow demain غدا غداً غدوة"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "demain tomorrow غدا غداً غدوة"
+          }
+        }
+      }
+    },
+    "spotlight-words-yesterday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أمس امس البارح البارحة hier yesterday"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yesterday hier أمس امس البارح"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hier yesterday أمس امس البارح"
           }
         }
       }

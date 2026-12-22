@@ -8,6 +8,7 @@
    - Checkbox (#10): data-indeterminate also sets the DOM property.
    - Search (#7): the clear button shows when the field is not empty.
    - Buttons (#1): aria-disabled and aria-busy buttons ignore activation (they stay focusable).
+   - Forms that record something (data-once) send once until the page is shown again.
    - File picker (#41): shows the chosen file's name and size (LTR isolates) and checks the type
      (accept) and the size (data-max-bytes) before upload. A refused file is dropped from the input.
      The server validates again; this only saves a round trip. */
@@ -247,7 +248,15 @@
     form.querySelector('[type="submit"]').setAttribute('aria-busy', 'true');
     form.querySelector('[data-submit-status]').hidden = false;
   });
+  // data-once: one send until the page shows again; a GET button (a preview) is no send (044 SC-006).
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form.matches('form[data-once]') || e.submitter?.getAttribute('formmethod') === 'get') return;
+    if (form.dataset.sent) e.preventDefault();
+    form.dataset.sent = 'true';
+  });
   window.addEventListener('pageshow', () => {
+    document.querySelectorAll('form[data-once]').forEach((form) => delete form.dataset.sent);
     document.querySelectorAll('form[data-ops-submit]').forEach((form) => {
       delete form.dataset.submitting;
       form.querySelector('[type="submit"]').removeAttribute('aria-busy');

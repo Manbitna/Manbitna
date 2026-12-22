@@ -1,0 +1,37 @@
+{
+  "rows": [
+    {
+      "id": "task:cancel-lesson:5e550000-0000-4000-8000-000000000003",
+      "type": "task",
+      "kind": "session",
+      "title": "إلغاء حصة",
+      "subtitle": "الثالثة أ · رياضيات · 08:00",
+      "icon": "calendar",
+      "best": true,
+      "record": null,
+      "needs": null,
+      "task": "cancel-lesson",
+      "target": {
+        "screen": "session_change",
+        "id": "5e550000-0000-4000-8000-000000000003",
+        "query": {
+          "date": "2026-12-23"
+        },
+        "webPath": "/s/sidr/director/office/sessions/5e550000-0000-4000-8000-000000000003/change"
+      }
+    }
+  ],
+  "total": 1,
+  "minChars": 2,
+  "suggestion": null,
+  "parts": [
+    {
+      "kind": "date",
+      "label": "الأربعاء 23 ديسمبر 2026",
+      "problem": null,
+      "without": "إلغاء حصة الثالثة أ",
+      "choices": []
+    }
+  ],
+  "validUntil": "2026-12-22T23:00:00+00:00"
+}

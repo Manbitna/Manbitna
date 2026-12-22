@@ -1,0 +1,80 @@
+{
+  "rows": [
+    {
+      "id": "task:group-notice:6a0b0000-0000-4000-8000-000000000001,6a0b0000-0000-4000-8000-000000000002",
+      "type": "task",
+      "kind": "group",
+      "title": "كل الأفواج المطابقة",
+      "subtitle": "الثالثة أ، الثالثة ب",
+      "icon": "file-text",
+      "best": true,
+      "record": null,
+      "needs": null,
+      "task": "group-notice",
+      "target": {
+        "screen": "compose",
+        "id": null,
+        "query": {
+          "groups": "6a0b0000-0000-4000-8000-000000000001,6a0b0000-0000-4000-8000-000000000002",
+          "recipients": "guardians"
+        },
+        "webPath": "/s/sidr/director/inbox/compose?groups=6a0b0000-0000-4000-8000-000000000001,6a0b0000-0000-4000-8000-000000000002&recipients=guardians"
+      }
+    },
+    {
+      "id": "task:group-notice:6a0b0000-0000-4000-8000-000000000001",
+      "type": "task",
+      "kind": "group",
+      "title": "إعلان لفوج أو مستوى",
+      "subtitle": "الثالثة أ",
+      "icon": "file-text",
+      "best": false,
+      "record": null,
+      "needs": null,
+      "task": "group-notice",
+      "target": {
+        "screen": "compose",
+        "id": null,
+        "query": {
+          "groups": "6a0b0000-0000-4000-8000-000000000001",
+          "recipients": "guardians"
+        },
+        "webPath": "/s/sidr/director/inbox/compose?groups=6a0b0000-0000-4000-8000-000000000001&recipients=guardians"
+      }
+    },
+    {
+      "id": "task:group-notice:6a0b0000-0000-4000-8000-000000000002",
+      "type": "task",
+      "kind": "group",
+      "title": "إعلان لفوج أو مستوى",
+      "subtitle": "الثالثة ب",
+      "icon": "file-text",
+      "best": false,
+      "record": null,
+      "needs": null,
+      "task": "group-notice",
+      "target": {
+        "screen": "compose",
+        "id": null,
+        "query": {
+          "groups": "6a0b0000-0000-4000-8000-000000000002",
+          "recipients": "guardians"
+        },
+        "webPath": "/s/sidr/director/inbox/compose?groups=6a0b0000-0000-4000-8000-000000000002&recipients=guardians"
+      }
+    }
+  ],
+  "total": 3,
+  "minChars": 2,
+  "suggestion": null,
+  "parts": [
+    {
+      "kind": "recipients",
+      "label": "إلى الأولياء",
+      "problem": null,
+      "without": "رسالة الثالثة",
+      "choices": []
+    }
+  ],
+  "validUntil": null
+}

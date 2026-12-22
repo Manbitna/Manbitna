@@ -1,0 +1,16 @@
+{
+  "rows": [],
+  "total": 0,
+  "minChars": 2,
+  "suggestion": null,
+  "parts": [
+    {
+      "kind": "date",
+      "label": "31/2",
+      "problem": "هذا التاريخ غير موجود في التقويم.",
+      "without": "جدول أحمد",
+      "choices": []
+    }
+  ],
+  "validUntil": null
+}

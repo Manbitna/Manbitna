@@ -1,0 +1,60 @@
+{
+  "rows": [
+    {
+      "id": "task:cover-lesson:5e550000-0000-4000-8000-000000000003",
+      "type": "task",
+      "kind": "session",
+      "title": "تعويض حصة",
+      "subtitle": "الثالثة أ · رياضيات · 08:00 · أمينة سعدي",
+      "icon": "user",
+      "best": true,
+      "record": null,
+      "needs": null,
+      "task": "cover-lesson",
+      "target": {
+        "screen": "cover_options",
+        "id": "5e550000-0000-4000-8000-000000000003",
+        "query": {
+          "date": "2026-12-23",
+          "absence": "ab5e0000-0000-4000-8000-000000000001"
+        },
+        "webPath": "/s/sidr/director/cover/sessions/5e550000-0000-4000-8000-000000000003"
+      }
+    },
+    {
+      "id": "task:teacher-absence:57af0000-0000-4000-8000-000000000001",
+      "type": "task",
+      "kind": "staff",
+      "title": "الإبلاغ عن غياب معلّم",
+      "subtitle": "أمينة سعدي · معلّمة",
+      "icon": "user",
+      "best": false,
+      "record": null,
+      "needs": null,
+      "task": "teacher-absence",
+      "target": {
+        "screen": "report_absence",
+        "id": null,
+        "query": {
+          "date": "2026-12-23",
+          "staff": "57af0000-0000-4000-8000-000000000001",
+          "staffName": "أمينة سعدي"
+        },
+        "webPath": "/s/sidr/director/absences/new?staff=57af0000-0000-4000-8000-000000000001&date=2026-12-23"
+      }
+    }
+  ],
+  "total": 2,
+  "minChars": 2,
+  "suggestion": null,
+  "parts": [
+    {
+      "kind": "date",
+      "label": "الأربعاء 23 ديسمبر 2026",
+      "problem": null,
+      "without": "تعويض أمينة",
+      "choices": []
+    }
+  ],
+  "validUntil": "2026-12-22T23:00:00+00:00"
+}

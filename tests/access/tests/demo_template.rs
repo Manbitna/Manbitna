@@ -84,6 +84,44 @@ async fn the_template_has_two_pupils_with_one_first_name() {
     assert!(shared > 0, "two pupils share a first name");
 }
 
+/// 044 T025, FR-022: the stage 2 scenarios have their data. A pupil with two lessons on one day, one
+/// register submitted and one not (a dated absence); a pupil with two payers (an amount asks which); two
+/// groups of one year (a notice to the year offers each and both).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_template_has_dated_lessons_two_payers_and_a_year_of_two_groups() {
+    let Some(mut db) = TestDb::start_demo().await else {
+        return;
+    };
+    db.write_template().await;
+    let count = |sql: &'static str| {
+        let owner = &db.owner;
+        async move { owner.query_one(sql, &[&TEMPLATE]).await.unwrap().get::<_, i64>(0) }
+    };
+    let dated = count(
+        "SELECT count(*) FROM group_enrolments e1 \
+           JOIN group_enrolments e2 ON e2.school_id = e1.school_id AND e2.student_id = e1.student_id AND e2.group_id <> e1.group_id \
+           JOIN sessions s1 ON s1.school_id = e1.school_id AND s1.group_id = e1.group_id \
+           JOIN sessions s2 ON s2.school_id = e2.school_id AND s2.group_id = e2.group_id AND s2.session_date = s1.session_date \
+           JOIN registers r1 ON r1.school_id = s1.school_id AND r1.session_id = s1.id AND r1.status = 'submitted' \
+          WHERE e1.school_id = $1 AND s1.status <> 'cancelled' AND s2.status <> 'cancelled' \
+            AND NOT EXISTS (SELECT FROM registers r2 WHERE r2.school_id = s2.school_id AND r2.session_id = s2.id AND r2.status = 'submitted')",
+    )
+    .await;
+    assert!(dated > 0, "a pupil has a submitted and an open register on one day");
+    let payers = count(
+        "SELECT count(*) FROM (SELECT student_id FROM guardian_links WHERE school_id = $1 AND is_payer AND ends_on IS NULL \
+          GROUP BY student_id HAVING count(*) > 1) two",
+    )
+    .await;
+    assert!(payers > 0, "a pupil has two payers");
+    let year = count(
+        "SELECT count(*) FROM (SELECT split_part(label, ' ', 1) FROM groups WHERE school_id = $1 AND archived_at IS NULL \
+          GROUP BY 1 HAVING count(*) > 1) years",
+    )
+    .await;
+    assert!(year > 0, "two groups share their year");
+}
+
 async fn tables_with_school(client: &impl GenericClient) -> BTreeSet<String> {
     client
         .query(

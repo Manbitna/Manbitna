@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -39,8 +40,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -230,6 +233,8 @@ fun RegisterScreen(
     extraActions: (@Composable (com.manbitna.app.api.SessionView) -> Unit)? = null,
     // 040 behaviour notes: the «ملاحظة» button on each row; null for roles that do not write notes.
     behaviour: BehaviourNotesApi? = null,
+    /** 044: the pupil Spotlight opened this register for, shown with "absent" suggested; nothing is recorded on open (FR-014). */
+    highlight: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val digits = LocalMbDigits.current
@@ -380,7 +385,47 @@ fun RegisterScreen(
         modifier = modifier,
         banners = registerBanners(vm, reg, names, onRetry = { scope.launch { vm.retrySend() } }, onDiscard = { scope.launch { vm.discardUnsent() } }) + noteBanners,
         needsMark = vm.missingStudentIds.toSet(),
+        highlight = highlight?.takeIf { it in names },
+        suggestion = spotlightSuggestion(reg, vm.marks, highlight),
     )
+}
+
+/**
+ * 044 FR-014: what the register says under the pupil Spotlight named. An open register asks for the mark and says
+ * that nothing is recorded yet; a pupil already absent is said so; a submitted register points to the correction.
+ * Once another mark is chosen the suggestion is gone.
+ */
+@Composable
+internal fun spotlightSuggestion(reg: RegisterViewDto, marks: Map<String, String?>, highlight: String?): String? {
+    val pupil = reg.roster.firstOrNull { it.studentId == highlight } ?: return null
+    val mark = if (reg.can.write) marks[pupil.studentId] else pupil.mark
+    val name = isolate(pupil.name)
+    return when {
+        !reg.can.write -> stringResource(R.string.spotlight_register_submitted).takeIf { reg.status == "submitted" }
+        mark == null -> stringResource(R.string.spotlight_register_suggest, name) + " " + stringResource(R.string.spotlight_register_suggest_hint)
+        mark == MbAttendanceMark.Absent.code -> stringResource(R.string.spotlight_register_already, name)
+        else -> null
+    }
+}
+
+/**
+ * The [LazyColumn] index of a pupil's row in [RegisterContent]: the band and the progress card, then the optional
+ * scan button and problem, the banners, and each section with its heading. Null when the pupil is not listed.
+ */
+internal fun registerRowIndex(
+    studentId: String,
+    firstSection: List<String>,
+    secondSection: List<String>,
+    scan: Boolean,
+    problem: Boolean,
+    banners: Int,
+): Int? {
+    val top = 2 + (if (scan) 1 else 0) + (if (problem) 1 else 0) + banners
+    val first = firstSection.indexOf(studentId)
+    if (first >= 0) return top + 1 + first
+    val second = secondSection.indexOf(studentId)
+    if (second < 0) return null
+    return top + (if (firstSection.isEmpty()) 0 else 1 + firstSection.size) + 1 + second
 }
 
 /** "14:30" for a server timestamp, in the school's time zone (the phone's when none is given). */
@@ -538,11 +583,27 @@ fun RegisterContent(
     // 040 behaviour notes: opens the compose sheet for a pupil; null hides the row button.
     onNote: ((String) -> Unit)? = null,
     noteCount: (String) -> Int = { 0 },
+    /** 044: the pupil to scroll to and mark, with "absent" suggested and [suggestion] said under the row (FR-014). */
+    highlight: String? = null,
+    suggestion: String? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
+    val listState = rememberLazyListState()
+    val firstSection = order.take(unmarkedAtOpen)
+    val secondSection = order.drop(unmarkedAtOpen)
+    // Scrolls once per opening: coming back to the register after a rotation keeps the person's own position.
+    var scrolled by rememberSaveable(reg.session.id, highlight) { mutableStateOf(false) }
+    LaunchedEffect(reg.session.id, highlight) {
+        if (highlight == null || scrolled) return@LaunchedEffect
+        registerRowIndex(highlight, firstSection, secondSection, onScanCard != null, problem != null, banners.size)?.let {
+            // One item above, so the row is not under the band's edge and the banner stays close.
+            listState.scrollToItem((it - 1).coerceAtLeast(0))
+        }
+        scrolled = true
+    }
     // At large text the sticky bar stacks its words over a full-width button, so nothing is squeezed
     // into a letter-per-line column and the action stays reachable (015 FR-034).
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT
@@ -566,6 +627,7 @@ fun RegisterContent(
         backLabel = stringResource(R.string.action_back),
         modifier = modifier,
         bandBottomPadding = PROGRESS_OVERLAP + space.s3,
+        listState = listState,
         bandExtras = {
             FlowRow(
                 modifier = Modifier.padding(top = space.s3),
@@ -634,8 +696,6 @@ fun RegisterContent(
                 modifier = Modifier.padding(start = space.s4, end = space.s4, top = space.s3),
             )
         }
-        val firstSection = order.take(unmarkedAtOpen)
-        val secondSection = order.drop(unmarkedAtOpen)
         if (firstSection.isNotEmpty()) {
             item(key = "head-unmarked") {
                 SectionHead(
@@ -665,6 +725,8 @@ fun RegisterContent(
                     last = id == firstSection.last(), needsMark = id in needsMark,
                     scanned = pupil.source?.startsWith("check_in_") == true && marks[id] == pupil.mark,
                     onNote = onNote?.let { { it(id) } }, noteCount = noteCount(id), // 040 behaviour notes
+                    highlighted = id == highlight,
+                    suggestion = suggestion?.takeIf { id == highlight },
                 )
             }
         }
@@ -681,6 +743,8 @@ fun RegisterContent(
                     last = id == secondSection.last(), needsMark = id in needsMark, corrected = pupil.corrected,
                     scanned = pupil.source?.startsWith("check_in_") == true && marks[id] == pupil.mark,
                     onNote = onNote?.let { { it(id) } }, noteCount = noteCount(id), // 040 behaviour notes
+                    highlighted = id == highlight,
+                    suggestion = suggestion?.takeIf { id == highlight },
                 )
             }
         }
@@ -741,13 +805,17 @@ private fun PupilRow(
     scanned: Boolean = false,
     onNote: (() -> Unit)? = null, // 040 behaviour notes
     noteCount: Int = 0,
+    highlighted: Boolean = false,
+    suggestion: String? = null,
 ) {
     val space = LocalMbSpacing.current
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val mark = MbAttendanceMark.fromCode(current)
+    // 044: the row Spotlight opened the register for takes the school tint, as a selected list row does.
+    val rowBackground = if (highlighted) Modifier.background(colors.mainTint) else Modifier
     if (reg.can.write) {
-        Column {
+        Column(rowBackground) {
             // A tap on the selected mark keeps it: clearing a mark is not a register action (004).
             MbRegisterRow(
                 studentName = name,
@@ -758,6 +826,7 @@ private fun PupilRow(
                 modifier = Modifier.padding(horizontal = space.s4),
                 onNote = onNote, // 040 behaviour notes
                 noteCount = noteCount,
+                suggested = MbAttendanceMark.Absent.takeIf { highlighted },
             )
             if (scanned) {
                 BasicText(
@@ -774,8 +843,9 @@ private fun PupilRow(
                     style = type.small.copy(color = colors.absent, fontWeight = FontWeight(600)),
                 )
             }
+            suggestion?.let { SuggestionLine(it) }
         }
-    } else {
+    } else Column(rowBackground) {
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -800,7 +870,21 @@ private fun PupilRow(
                 )
             }
         }
+        suggestion?.let { SuggestionLine(it) }
     }
+}
+
+/** 044: Spotlight's words under the highlighted row, read out when they change (FR-003, FR-014). */
+@Composable
+private fun SuggestionLine(text: String) {
+    val space = LocalMbSpacing.current
+    BasicText(
+        text,
+        modifier = Modifier
+            .padding(start = space.s4, end = space.s4, bottom = space.s2)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        style = LocalMbType.current.small.copy(color = LocalMbColors.current.fg),
+    )
 }
 
 /**

@@ -71,6 +71,15 @@ pub struct Window {
     pub next: String,
 }
 
+/// `?date=` as Spotlight sends it (044 FR-013): the week holding the date, with that day selected.
+/// An explicit `week` or `day` wins.
+pub fn dated(query: &mut HashMap<String, String>) {
+    if let Some(date) = query.get("date").and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()) {
+        query.entry("week".into()).or_insert_with(|| date.to_string());
+        query.entry("day".into()).or_insert_with(|| chrono::Datelike::weekday(&date).number_from_monday().to_string());
+    }
+}
+
 /// The week a request names: `?week=` (any date in it) or this one, on the school's first teaching day, with
 /// the links to the weeks around it (`base` is the page's own path).
 pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDate, week: Option<&str>, base: &str) -> Window {

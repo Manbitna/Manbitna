@@ -179,6 +179,17 @@ struct TuitionTests {
         #expect(form.errors.allocations == "problem-allocation-exceeds-payment")
     }
 
+    /// 044 FR-016: a Spotlight amount fills the field in major units and records nothing by itself.
+    @Test @MainActor func aSpotlightAmountFillsTheFieldOnly() async {
+        let service = ScriptedTuition(account: account(), recordResult: .failure(.transport(.timeout)))
+        let form = RecordPaymentModel(
+            service: service, payerId: "p", replacesId: nil, money: dinar, today: LocalDate(year: 2026, month: 12, day: 12)!, amount: "5000"
+        )
+        await form.load()
+        #expect(form.amountText == "5000" && form.amount == 500_000)
+        #expect(form.phase == .idle && service.recorded.isEmpty)
+    }
+
     @Test @MainActor func aCorrectionStartsFromTheReversedPayment() async {
         var original = payment(id: "old", amount: 1_000, on: "2026-12-01")
         original.reference = "VIR-1"

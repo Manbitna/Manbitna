@@ -60,6 +60,8 @@ internal fun SessionWeekTable(
     modifier: Modifier = Modifier,
     markOverlaps: Boolean = false,
     onOpenSession: ((SessionView) -> Unit)? = null,
+    /** 044: the day shown first on a phone when it is in [days] (a date typed in Spotlight); otherwise today's. */
+    selectedDay: LocalDate? = null,
 ) {
     val language = uiLanguage()
     val overlap = stringResource(R.string.subject_week_overlap)
@@ -118,6 +120,7 @@ internal fun SessionWeekTable(
     }
     MbWeekTable(
         days = tableDays, lessons = lessons, modifier = modifier, weekKey = days.firstOrNull()?.toString().orEmpty(),
+        initialDay = selectedDay?.let { days.indexOf(it) }?.takeIf { it >= 0 },
         onOpen = onOpenSession?.let { open -> { id -> sessions.firstOrNull { it.id == id }?.let(open) } },
     )
 }

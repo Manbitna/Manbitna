@@ -132,6 +132,8 @@ fun MbRegisterRow(
     // 040 behaviour notes: the row's «ملاحظة» button (FR-002), absent unless the caller passes it.
     onNote: (() -> Unit)? = null,
     noteCount: Int = 0,
+    /** 044: the mark Spotlight suggests, outlined in its colour until the person taps one; it records nothing. */
+    suggested: MbAttendanceMark? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -204,7 +206,11 @@ fun MbRegisterRow(
                         .defaultMinSize(minHeight = space.touchTarget)
                         .clip(shape)
                         .background(bg)
-                        .border(space.hair, if (isSelected) statusColor else colors.neutrals.lineStrong, shape)
+                        .border(
+                            if (value == suggested && mark == null) 2.dp else space.hair,
+                            if (isSelected || value == suggested && mark == null) statusColor else colors.neutrals.lineStrong,
+                            shape,
+                        )
                         .clickable(enabled = enabled, role = Role.RadioButton) { onMark(if (isSelected) null else value) }
                         .semantics(mergeDescendants = true) {
                             selected = isSelected

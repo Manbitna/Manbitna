@@ -13,11 +13,12 @@ struct FamilyWeekContent: View {
 
     init(subject: FamilySubject, context: PageContext) {
         monthNames = context.app.context?.school.monthNames
+        let focus = context.route.date.flatMap { LocalDate(iso: $0) }
         _model = MbKept(wrappedValue: FamilyWeekModel(
             subject: subject, reader: context.familyReader, membershipId: context.familyMembershipId,
-            today: FamilyClock.today(zone: context.app.context?.school.timezone),
+            today: FamilyClock.today(zone: context.app.context?.school.timezone), focus: focus,
             weekendDays: context.app.weekendDays, onFailure: context.familyFailure
-        ), "family.week.\(subject.id)")
+        ), "family.week.\(subject.id)" + (focus.map { ".\(FamilyWeekLogic.iso($0))" } ?? ""))
     }
 
     var body: some View {
@@ -50,7 +51,8 @@ struct FamilyWeekContent: View {
                     days: days, today: model.today, weekendDays: model.weekendDays,
                     language: l10n.language.rawValue, monthNames: monthNames, digits: digits
                 ),
-                lessons: lessons, weekKey: FamilyWeekLogic.iso(days[0])
+                lessons: lessons, weekKey: FamilyWeekLogic.iso(days[0]),
+                initialDay: model.focus.flatMap { days.firstIndex(of: $0) }
             )
         } else {
             switch model.answer {

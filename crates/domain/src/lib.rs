@@ -41,6 +41,7 @@ pub mod presence;
 pub mod behaviour;
 // 044 Spotlight search and actions
 pub mod spotlight;
+pub mod spotlight_values;
 
 pub use policy::{
     Action, Actor, Decision, DenyAll, DenyReason, GrantRequest, GrantRoute, Member, Operator,

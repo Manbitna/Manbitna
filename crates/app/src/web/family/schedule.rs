@@ -36,7 +36,8 @@ pub fn routes() -> Router<Config> {
     Router::new().route("/s/{slug}/{role}/child/{student_id}/schedule", get(guardian_week))
 }
 
-async fn read_and_render(auth: Auth, db: Db, query: HashMap<String, String>, role: Role, student: Option<Uuid>) -> Result<Response, Problem> {
+async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>, role: Role, student: Option<Uuid>) -> Result<Response, Problem> {
+    crate::web::teacher::schedule::dated(&mut query);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = &req.actor;

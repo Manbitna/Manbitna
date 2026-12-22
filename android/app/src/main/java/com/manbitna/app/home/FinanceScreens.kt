@@ -325,17 +325,27 @@ internal fun RecordPaymentScreen(
     today: LocalDate,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 044: the amount typed in Spotlight, in major units; the form still needs its own review and save (FR-016). */
+    initialAmount: String? = null,
 ) {
     Loaded(payerId, { api.payer(payerId) }) { account, _ ->
-        PaymentForm(api, account, currency, today, onDone, modifier)
+        PaymentForm(api, account, currency, today, onDone, modifier, initialAmount)
     }
 }
 
 @Composable
-internal fun PaymentForm(api: TuitionApi, account: PayerAccount, currency: String, today: LocalDate, onDone: () -> Unit, modifier: Modifier) {
+internal fun PaymentForm(
+    api: TuitionApi,
+    account: PayerAccount,
+    currency: String,
+    today: LocalDate,
+    onDone: () -> Unit,
+    modifier: Modifier,
+    initialAmount: String? = null,
+) {
     val space = LocalMbSpacing.current
     val units = com.manbitna.app.ui.schoolMinorUnits(currency)
-    var amountText by rememberSaveable { mutableStateOf("") }
+    var amountText by rememberSaveable { mutableStateOf(initialAmount.orEmpty()) }
     var method by rememberSaveable { mutableStateOf("cash") }
     var reference by rememberSaveable { mutableStateOf("") }
     var receivedOn by remember { mutableStateOf(today) }

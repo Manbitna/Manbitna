@@ -73,13 +73,14 @@ async fn new_form_dispatch(
     auth: Auth,
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
+    query: Query<HashMap<String, String>>,
     Extension(db): Extension<Db>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     if is_teacher_role(&params) {
         crate::web::teacher::attendance::absences::new_form(auth, State(config), Extension(db), headers).await
     } else {
-        new_form(auth, State(config), Extension(db), headers).await
+        new_form(auth, State(config), query, Extension(db), headers).await
     }
 }
 
@@ -396,6 +397,7 @@ async fn list(
 async fn new_form(
     auth: Auth,
     State(config): State<Config>,
+    Query(query): Query<HashMap<String, String>>,
     Extension(db): Extension<Db>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
@@ -408,7 +410,9 @@ async fn new_form(
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("absence-on-behalf-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let staff_options = load_staff_options(&req.tx, None).await.map_err(|e| auth.internal(e))?;
+    // 044 FR-013: Spotlight opens the form with the teacher and the day; the times stay the person's to set.
+    let staff_options = load_staff_options(&req.tx, query.get("staff").map(String::as_str)).await.map_err(|e| auth.internal(e))?;
+    let day = query.get("date").and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).map(|d| format!("{d}T")).unwrap_or_default();
     let base = base_for(&req.actor);
     let page = NewPage {
         date_cfg: date_cfg(&req.actor, tr),
@@ -422,8 +426,8 @@ async fn new_form(
         problem: None,
         action: format!("{base}/new"),
         staff_options,
-        starts_at: String::new(),
-        ends_at: String::new(),
+        starts_at: day.clone(),
+        ends_at: day,
         reason: String::new(),
         late_reason: String::new(),
     };

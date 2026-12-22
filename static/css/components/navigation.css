@@ -789,7 +789,8 @@ nav.tabs .tab {
   color: var(--mb-fg2);
 }
 
-.spotlight-directories {
+.spotlight-directories,
+.spotlight-parts {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-4);

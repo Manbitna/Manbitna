@@ -9,6 +9,15 @@
 
 The [playground](../../design/mockups/044-spotlight/overview.png) demonstrates role comparison and ranking. This specification also covers behaviour beyond the playground. Story priorities express user impact. All stories belong to the target experience. Delivery boundaries remain open.
 
+## Clarifications
+
+### Session 2026-12-22 (stage 2)
+
+- Q: After choosing a dated lesson for «غياب مريم أمس», how far does the register go? A: It opens with the pupil highlighted and "absent" suggested. One tap records the mark. Nothing is marked before that tap, because registers save each mark at once.
+- Q: Which commands read a typed date? A: Attendance, timetables, lesson cancellation, rescheduling and cover, and reporting a teacher's absence.
+- Q: What does "third year" mean in an audience? A: The groups whose name matches, each one and all of them together. No year-level field is added.
+- Q: How is stage 2 delivered? A: One pull request covering server, web, Android and iPhone.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Find the right person or task (Priority: P1)
@@ -28,7 +37,7 @@ A teacher can reach the correct occurrence of a lesson, even when working after 
 
 **Independent test** — Use a school whose local date differs from the device date. Give the only eligible Maryam two lessons yesterday, one with a submitted register.
 
-1. **When** the teacher enters غياب مريم أمس, **then** show yesterday's school date and the eligible lessons with times. Choosing the open register prepares only Maryam's absence. Other rows and submission state stay unchanged.
+1. **When** the teacher enters غياب مريم أمس, **then** show yesterday's school date and the eligible lessons with times. Choosing the open register highlights Maryam and suggests her absence. Nothing is recorded until the teacher taps the mark; other rows and submission state stay unchanged.
 2. **When** they choose the submitted register, **then** offer the existing attributed correction if allowed. Outside the correction window, offer only permitted viewing or escalation.
 3. **When** a member types جدول أحمد غدا, **then** open the authorised timetable for tomorrow with its date visible. A holiday shows an empty day without moving to another date.
 
@@ -119,11 +128,11 @@ A member can reach a common task without typing and can override the suggested c
 
 #### Expressive commands and review
 
-- **FR-013** Resolve أمس, اليوم, غدا and explicit school-format dates in the school timezone. Show the absolute date and weekday before acting. Ask about ambiguous, invalid or conflicting dates. Keep a resolved date fixed across midnight and require renewed review if its relative meaning changes. Missing dates follow the destination's visible default.
-- **FR-014** For attendance resolve the dated enrolment, daily or lesson register, assignment and correction rights under 004, 027 and 028. Offer eligible occurrences with group, subject and time. Never invent a session, overwrite a mark or submit the rest of the register. A submitted mark requires a linked correction with actor, time and reason.
+- **FR-013** Resolve أمس, اليوم, غدا and explicit school-format dates in the school timezone. Show the absolute date and weekday before acting. Typed dates apply to attendance, timetables, lesson cancellation, rescheduling and cover, and teacher absence; a date on any other task stays visible as unresolved. Explicit dates are Gregorian: day/month, day/month/year, year-month-day or day and month name. Ask about ambiguous, invalid or conflicting dates. Keep a resolved date fixed across midnight and require renewed review if its relative meaning changes. Missing dates follow the destination's visible default.
+- **FR-014** For attendance resolve the dated enrolment, daily or lesson register, assignment and correction rights under 004, 027 and 028. Offer eligible occurrences with group, subject and time. The register opens with the pupil highlighted and the mark suggested, and records nothing until the person taps it. Never invent a session, overwrite a mark or submit the rest of the register. A submitted mark requires a linked correction with actor, time and reason.
 - **FR-015** Interpret an unqualified payment amount in major units of the school's currency. Accept Western and Arabic-Indic digits and unambiguous school-format separators. Show the exact value and currency. Reject zero, negative, out-of-range, over-precision and conflicting currency values without rounding or conversion. Ask about ambiguous separators. Never infer a payment from a bare number.
 - **FR-016** For a payment show pupil, eligible payer, date, method, reference, amount, explicit allocations and remaining unapplied credit under 006. Require an explicit payer choice where several qualify. Preserve closed-period rules, separate teacher pay, original receipts and linked reversals. Recording a payment never initiates a transfer.
-- **FR-017** Distinguish private conversation, ordinary announcement and child-specific workflow. Ask when ambiguous. For a group notice resolve year, groups and recipient type. Display removable selections, school, group labels and deduplicated reach under 005. Recheck recipients at send time, review changes and preserve the sent audience. Never merge child-specific items across pupils or route them into ordinary Messages. Preserve 031 conversation privacy.
+- **FR-017** Distinguish private conversation, ordinary announcement and child-specific workflow. Ask when ambiguous. For a group notice resolve year, groups and recipient type. A year is the set of permitted groups whose name matches the typed words; offer each and all of them, listed by name. A notice prepared from the field is saved only when the person saves or sends it in the composer. Display removable selections, school, group labels and deduplicated reach under 005. Recheck recipients at send time, review changes and preserve the sent audience. Never merge child-specific items across pupils or route them into ordinary Messages. Preserve 031 conversation privacy.
 - **FR-018** Navigation opens directly. A draft opens with editable selections. Before a consequential operation, show the exact target, effect and relevant values in the owning workflow, then require its explicit confirmation. Enter in search, opening a result, dismissing and reconnecting never commit, acknowledge or dial. Preserve existing call confirmation, audit and correction rules. Show success or recoverable failure and prevent duplicate effects on retry.
 
 #### Access, privacy and parity

@@ -400,11 +400,17 @@ internal fun AttendanceWorkDestination(
                     vm, onReported = reported, modifier = modifier, schoolTimeZone = schoolTimeZone,
                     weekendDays = weekendDays, monthNames = monthNames,
                 )
+            } else if (route.prefill["staffName"] != null) {
+                // From Spotlight: the server names the teacher, since a coordinator may not read her staff record.
+                ReportAbsenceScreen(
+                    vm, route.requiredId, reported, modifier, staffName = route.prefill.getValue("staffName"),
+                    schoolTimeZone = schoolTimeZone, weekendDays = weekendDays, monthNames = monthNames, initialDate = route.date,
+                )
             } else {
                 LoadForRoute(route.requiredId, { scheduling.getStaff(route.requiredId) }) { staff ->
                     ReportAbsenceScreen(
                         vm, staff.id, reported, modifier, staffName = staff.name, schoolTimeZone = schoolTimeZone,
-                        weekendDays = weekendDays, monthNames = monthNames,
+                        weekendDays = weekendDays, monthNames = monthNames, initialDate = route.date,
                     )
                 }
             }

@@ -131,7 +131,23 @@ data class SpotlightRow(
     val target: Target?,
 )
 
-data class SpotlightAnswer(val rows: List<SpotlightRow>, val total: Int, val suggestion: String?)
+/** A replacement query for a [SpotlightPart] that needs a choice. */
+data class SpotlightChoice(val label: String, val q: String)
+
+/**
+ * One typed value the server recognised (044 stage 2): a date, an amount or recipients. The client edits it only by
+ * putting [without] or a choice's `q` in the field, so it never parses the words itself (FR-009).
+ */
+data class SpotlightPart(val kind: String, val label: String, val problem: String?, val without: String, val choices: List<SpotlightChoice>)
+
+data class SpotlightAnswer(
+    val rows: List<SpotlightRow>,
+    val total: Int,
+    val suggestion: String?,
+    val parts: List<SpotlightPart> = emptyList(),
+    /** Set with a date part: past it the answer is asked again before a row opens (FR-013). */
+    val validUntil: String? = null,
+)
 
 /** The office home and global search endpoints (012 contract). */
 interface OfficeApi {
@@ -280,4 +296,11 @@ internal fun parseSpotlight(o: JSONObject) = SpotlightAnswer(
     },
     total = o.optInt("total"),
     suggestion = o.str("suggestion"),
+    parts = o.list("parts").mapJson { p ->
+        SpotlightPart(
+            p.getString("kind"), p.getString("label"), p.str("problem"), p.getString("without"),
+            p.list("choices").mapJson { SpotlightChoice(it.getString("label"), it.getString("q")) },
+        )
+    },
+    validUntil = o.str("validUntil"),
 )

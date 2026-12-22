@@ -4875,3 +4875,74 @@ spotlight-alias-page-tuition = مالية مدفوعات رسوم دفع
 spotlight-alias-page-pay = رواتب أجور
 spotlight-alias-page-settings = إعدادات
 spotlight-count = عدد النتائج
+
+# Stage 2: typed dates, amounts and audiences (FR-009, FR-013 to FR-017).
+# Task titles and the words that find them (FR-006).
+spotlight-task-cancel-lesson = إلغاء حصة
+spotlight-alias-cancel-lesson = إلغاء الغاء ألغي حصة درس annuler annulation cancel
+spotlight-task-move-lesson = تغيير وقت حصة
+spotlight-alias-move-lesson = تأجيل أجل تغيير وقت موعد نقل حصة درس déplacer reporter move
+spotlight-task-cover-lesson = تعويض حصة
+spotlight-alias-cover-lesson = تعويض بديل استخلاف تغطية حصة remplacement remplacer cover
+spotlight-task-teacher-absence = الإبلاغ عن غياب معلّم
+spotlight-alias-teacher-absence = غياب غائب معلم أستاذ أستاذة شيخ absence enseignant teacher
+spotlight-task-group-notice = إعلان لفوج أو مستوى
+spotlight-alias-group-notice = إعلان رسالة تبليغ إشعار مستوى فوج أفواج annonce message notice
+spotlight-task-pupil-message = رسالة بخصوص تلميذ
+spotlight-alias-pupil-message = رسالة مراسلة تبليغ اتصال ولي message parent
+# Words the server reads as a date, a currency or recipients. Space-separated.
+spotlight-words-yesterday = أمس امس البارح البارحة hier yesterday
+spotlight-words-today = اليوم aujourd'hui today
+spotlight-words-tomorrow = غدا غداً غد غدوة demain tomorrow
+spotlight-words-currency-DZD = دج د.ج دينار دنانير جزائري da dzd dinar dinars
+spotlight-words-currency-other = يورو أورو اورو دولار درهم ريال جنيه euro euros eur dollar dollars usd mad tnd
+spotlight-words-guardians = أولياء اولياء الأولياء الاولياء ولي الولي آباء الآباء parents responsables guardians
+spotlight-words-students = تلاميذ التلاميذ تلميذ طلاب الطلاب élèves eleves students pupils
+# Part labels: the recognised value as a chip.
+spotlight-parts = ما فُهم من البحث
+spotlight-part-date = { $day } { $date }
+spotlight-part-recipients-guardians = إلى الأولياء
+spotlight-part-recipients-students = إلى التلاميذ
+spotlight-part-recipients-both = إلى التلاميذ والأولياء
+spotlight-part-recipients-missing = إلى من؟
+spotlight-part-kind-date = التاريخ
+spotlight-part-kind-amount = المبلغ
+spotlight-part-kind-recipients = المستلمون
+# Problems: why a value cannot be used as typed.
+spotlight-problem-date-invalid = هذا التاريخ غير موجود في التقويم.
+spotlight-problem-date-two = كتبت تاريخين. اختر واحدًا.
+spotlight-problem-date-year = أيّ سنة تقصد؟
+spotlight-problem-date-past = لا يمكن تغيير حصة مضى يومها.
+spotlight-problem-date-unused = هذا الإجراء لا يأخذ تاريخًا. احذف التاريخ أو اختر إجراءً آخر.
+spotlight-problem-amount-zero = المبلغ يجب أن يكون أكبر من صفر.
+spotlight-problem-amount-negative = لا يُقبل مبلغ سالب. لإرجاع مال استعمل الاسترداد.
+spotlight-problem-amount-precision = المبلغ فيه أرقام بعد الفاصلة أكثر مما تقبله عملة المدرسة.
+spotlight-problem-amount-range = المبلغ كبير جدًا.
+spotlight-problem-amount-two = كتبت رقمين. اختر المبلغ.
+spotlight-problem-amount-currency = هذه ليست عملة المدرسة. لا يُحوَّل المبلغ.
+spotlight-problem-amount-separator = لم يتضح هل الفاصلة للآلاف أم للكسور. اختر المبلغ.
+spotlight-problem-amount-record = هذا الرقم هو أيضًا رقم تلميذ. هل تقصد مبلغًا؟
+spotlight-problem-amount-unused = هذا الإجراء لا يأخذ مبلغًا. احذف المبلغ أو اكتب «دفعة».
+spotlight-problem-recipients-missing = اختر من تصله الرسالة.
+spotlight-problem-recipients-unused = هذا الإجراء لا يأخذ مستلمين.
+# Choices and rows the stage 2 answer adds.
+spotlight-choice-record = رقم التلميذ { $value }
+spotlight-groups-all = كل الأفواج المطابقة
+spotlight-recipients-guardians = أولياء التلاميذ
+spotlight-recipients-students = التلاميذ
+spotlight-recipients-both = التلاميذ وأولياؤهم
+spotlight-lesson-open = السجل مفتوح
+spotlight-lesson-submitted = السجل مُرسَل
+spotlight-message-announcement = إعلان لأولياء التلميذ
+spotlight-message-private = اتصال أو محادثة مع الولي
+# Chips in the field (web and apps).
+spotlight-chip-edit = تغيير { $label }
+spotlight-chip-remove = حذف { $label }
+spotlight-chip-choose = اختر
+spotlight-chip-problem = يحتاج تصحيحًا
+spotlight-stale = تغيّر اليوم منذ البحث. يُعاد البحث.
+# The register opened from Spotlight with a pupil and a suggested mark (FR-014).
+spotlight-register-suggest = سجّل غياب { $name }؟
+spotlight-register-suggest-hint = لم يُسجَّل شيء بعد. اضغط «غائب» للتسجيل.
+spotlight-register-already = غياب { $name } مسجّل من قبل.
+spotlight-register-submitted = هذا السجل مُرسَل. التصحيح يحتاج سببًا.

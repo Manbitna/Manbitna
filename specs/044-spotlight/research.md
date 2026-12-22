@@ -26,3 +26,26 @@
 
 ## Old `/search`
 - **Decision**: keep it. Apps in the stores still call it.
+
+# Stage 2
+
+## Where values are read
+- **Decision**: server, a pure module `crates/domain/src/spotlight_values.rs`.
+- **Why**: one reading for web, two apps and MCP; testable with a fixed `today`.
+- **Rejected**: client parsing (three copies); a date or natural-language crate (size, no Arabic gain).
+
+## Editing a recognised part
+- **Decision**: each part carries the query without it and, for choices, replacement queries.
+- **Why**: the field stays the only state; Back and undo work as for any typing.
+- **Rejected**: a separate set of parameters for chosen values (two sources of truth).
+
+## Register prefill
+- **Decision**: highlight and suggest (founder, 2026-12-22). A preselected mark would be saved at once.
+
+## Year audiences
+- **Decision**: match group names (founder, 2026-12-22). Rejected: a year-level field on groups.
+
+## Amount in a URL
+- **Decision**: the web opens the existing payment form with `?amount=`, which it already reads.
+- **Why**: a second POST route only to hide an amount is not worth it: no free text or name is in the
+  URL, logs keep route templates, the page is `no-store`.

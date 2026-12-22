@@ -287,13 +287,14 @@ struct ReportAbsenceView: View {
     @Environment(\.schoolDigits) private var digits
     @Environment(\.mbTheme) private var theme
 
-    init(kit: AbsenceKit, staff: AbsenceStaffRef?) {
+    /// `day` is a date typed in Spotlight (044 FR-013); without it the form starts today.
+    init(kit: AbsenceKit, staff: AbsenceStaffRef?, day: LocalDate? = nil) {
         self.kit = kit
         self.staff = staff
         _model = State(initialValue: ReportAbsenceModel(service: kit.absences))
-        let today = absenceToday(now: Date(), zone: kit.setting.zone)
-        _startDay = State(initialValue: today)
-        _endDay = State(initialValue: today)
+        let start = day ?? absenceToday(now: Date(), zone: kit.setting.zone)
+        _startDay = State(initialValue: start)
+        _endDay = State(initialValue: start)
     }
 
     private var window: AbsenceWindow? {
