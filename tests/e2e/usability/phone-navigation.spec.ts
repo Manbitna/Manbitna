@@ -95,7 +95,8 @@ for (const [who, email, path] of [
     await signIn(browser, baseURL!, page, email);
     await page.goto(path);
 
-    const more = page.locator('main .home-more, main .of-more');
+    // The office's day table is hidden on a phone (033 FR-026), its link with it.
+    const more = page.locator('main .home-more, main .of-more').filter({ visible: true });
     expect(await more.count(), 'the home has links to its blocks').toBeGreaterThan(0);
     for (const link of await more.all()) {
       const name = ((await link.getAttribute('aria-label')) ?? (await link.innerText())).replace(/\s+/g, ' ').trim();

@@ -24,6 +24,8 @@
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
 {% if let Some(b) = v.attention %}{{ home::attention(b) }}{% endif %}
 {% if let Some(a) = v.alert %}{{ home::alert(a) }}{% endif %}
+{% if let Some(r) = v.running %}{{ home::classes_now(r) }}{% endif %}
+{% if let Some(s) = v.summary %}{{ home::day_summary(tr, s) }}{% endif %}
 {% if v.day.is_none() && v.quick.is_empty() && tuition.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
 <div class="of-grid">
   {% if let Some(d) = v.day %}{{ home::day_panel(v.day_title, d, tr.t("ui-col-time"), tr.t("ui-col-group"), tr.t("ui-col-teacher")) }}{% endif %}

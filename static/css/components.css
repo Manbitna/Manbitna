@@ -2788,6 +2788,62 @@ gap: var(--mb-space-3);
 display: flex;
 gap: var(--mb-space-4);
 }
+.of-phone {
+display: none;
+}
+@media (max-width: 599px) {
+.of-phone {
+display: block;
+}
+.of-grid,
+.of-grid > .of-stack {
+display: contents;
+}
+.of-grid > [data-block="timeline"] {
+display: none;
+}
+.of-page > .home-band {
+order: -3;
+}
+.of-page > [data-block="attention"] {
+order: -2;
+}
+.of-page > .center-home-entry {
+order: -1;
+}
+.app-page:has(> [data-school-install="home"]) {
+display: flex;
+flex-direction: column;
+}
+[data-school-install="home"],
+[data-native-install="home"],
+.home-grid > [data-section="cover_desk"] {
+order: 1;
+}
+.of-meter {
+display: grid;
+gap: var(--mb-space-3);
+padding: var(--mb-space-4) 21px;
+border-block-start: var(--mb-hair) solid var(--mb-line);
+color: inherit;
+text-decoration: none;
+}
+.of-meter > span {
+display: flex;
+justify-content: space-between;
+gap: var(--mb-space-3);
+}
+.of-summary-links {
+display: flex;
+flex-wrap: wrap;
+gap: var(--mb-space-2);
+margin: 0;
+padding: var(--mb-space-4) 21px;
+}
+.of-summary-links > .btn {
+flex: 1 1 8rem;
+}
+}
 .school-mark .mark-logo {
 inline-size: 100%;
 block-size: 100%;

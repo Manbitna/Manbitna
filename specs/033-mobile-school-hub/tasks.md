@@ -131,8 +131,8 @@ One slice per pull request, in order: S5 = T046 to T050, S6 = T051 to T052, S7 =
 - [x] T050 [US7] Add `tests/e2e/school-page.spec.ts`: per demo role at 390 points the bar labels, the School sections, every entry answers 200; at 1280 points the side navigation is unchanged (SC-008)
 - [x] T051 [US7] Add a failing test for segment visibility by role and school opt-in (FR-025)
 - [x] T052 [US7] Show the segments by role and school opt-in (`nav::message_segments`; the row is in `layouts/app.html`) and fetch the الرسائل count, inbox plus chat, from `web/messages_badge.rs` once the phone bar is on screen (FR-016, FR-025)
-- [ ] T053 [US7] Add a failing test for the office home block order and the hidden late strip in `crates/app/src/homes.rs` (FR-026)
-- [ ] T054 [US7] Add classes-now and day-summary blocks in `crates/app/src/homes.rs` and `crates/app/templates/homes/director.html`, order and hide by CSS under 600 points; align teacher, guardian and student block order in `homes/_sections.html` and `homes/guardian.html` (FR-026)
+- [x] T053 [US7] Add a failing test for the office home block order and the hidden late strip in `crates/app/src/homes.rs` (FR-026)
+- [x] T054 [US7] Add classes-now and day-summary blocks in `crates/app/src/homes.rs` and `crates/app/templates/homes/director.html`, order and hide by CSS under 600 points; align teacher, guardian and student block order in `homes/_sections.html` and `homes/guardian.html` (FR-026)
 - [x] T055 [US7] Extend `tools/tokens/src/parity.rs` to compare the web bar and sections with `RoleLayout.kt` and `SchoolSections.kt`, with a test that a removed entry fails (FR-028)
 - [ ] T056 [US7] Screenshot every demo role on phone web, Android and iPhone side by side; Arabic RTL, 200% text, 320 points; record in `checklists/validation.md` (SC-006, SC-008)
 - [ ] T057 [US7] Measure Worker CPU and subrequests of the office home and School page; update `specs/README.md`
