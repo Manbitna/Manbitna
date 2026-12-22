@@ -69,3 +69,29 @@ fn ios_is_reported_missing_but_fails_only_when_required() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn phone_web_matches_android_and_a_removed_entry_fails() {
+    use tokens::parity::{ANDROID_LAYOUT, ANDROID_SECTIONS, WEB_NAV, phone_web_diff};
+    assert_eq!(phone_web_diff(&repo_root()).unwrap(), Vec::<String>::new());
+
+    let dir = std::env::temp_dir().join(format!("manbitna-parity-web-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    for path in [WEB_NAV, ANDROID_LAYOUT, ANDROID_SECTIONS] {
+        fs::create_dir_all(dir.join(path).parent().unwrap()).unwrap();
+        fs::copy(repo_root().join(path), dir.join(path)).unwrap();
+    }
+    let nav = fs::read_to_string(dir.join(WEB_NAV)).unwrap();
+    for (removed, expected) in [
+        ("Nav(\"inventory\"),", "community section"),
+        ("Nav(\"my-groups\"),", "community section"),
+        ("rows.push(entry(&root, \"scan\"", "attendance section"),
+        ("bar.push(entry(&root, \"scan\"", "Hub bar"),
+    ] {
+        assert!(nav.contains(removed), "{removed}");
+        fs::write(dir.join(WEB_NAV), nav.replacen(removed, "", 1)).unwrap();
+        let diff = phone_web_diff(&dir).unwrap();
+        assert!(diff.iter().any(|d| d.starts_with(expected)), "{removed}: {diff:?}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
