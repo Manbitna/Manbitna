@@ -205,13 +205,13 @@ fun MbBandIdentity(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // With the search button beside it, the name alone opens the switcher and there is no chevron (043).
+    val switch = Modifier.clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}
     Row(
-        Modifier
-            .weight(1f)
+        modifier
+            .fillMaxWidth()
             .defaultMinSize(minHeight = space.touchTarget)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {},
+            .then(if (search == null) switch else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(space.s3),
     ) {
@@ -219,13 +219,19 @@ fun MbBandIdentity(
             Modifier.size(46.dp).clip(RoundedCornerShape(space.radiusControl)).background(colors.raised).padding(4.dp),
             contentAlignment = Alignment.Center,
         ) { logo() }
-        Column(Modifier.weight(1f)) {
-            BasicText(schoolName, style = LocalMbType.current.bodyStrong.copy(color = colors.onMain))
-            if (roleAndPerson.isNotEmpty()) MbBandMeta(roleAndPerson, maxLines = 1)
+        Box(Modifier.weight(1f)) {
+            Column(
+                if (search == null) Modifier
+                else Modifier.defaultMinSize(minHeight = space.touchTarget).then(switch),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                BasicText(schoolName, style = LocalMbType.current.bodyStrong.copy(color = colors.onMain))
+                if (roleAndPerson.isNotEmpty()) MbBandMeta(roleAndPerson, maxLines = 1)
+            }
         }
-        Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(18.dp))
-    }
-        if (search != null) {
+        if (search == null) {
+            Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(18.dp))
+        } else {
             val label = stringResource(R.string.spotlight_open)
             Box(
                 Modifier.size(space.touchTarget).clickable(role = Role.Button, onClickLabel = label, onClick = search)

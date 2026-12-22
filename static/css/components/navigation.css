@@ -49,6 +49,15 @@
     color: var(--mb-on-main);
   }
 
+  /* The search button takes the end of the row, so the name alone opens the switcher: no chevron (043). */
+  .app-rail > .school-header .school-trigger {
+    flex: 0 1 auto;
+  }
+
+  .app-rail > .school-header .school-chevron {
+    display: none;
+  }
+
   /* A light plate keeps any logo (or the mark) legible on the school colour. */
   .app-rail > .school-header .school-mark {
     background-color: var(--mb-surface);

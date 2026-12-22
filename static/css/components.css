@@ -3615,6 +3615,12 @@ border: 0;
 .school-search {
 color: var(--mb-on-main);
 }
+.app-rail > .school-header .school-trigger {
+flex: 0 1 auto;
+}
+.app-rail > .school-header .school-chevron {
+display: none;
+}
 .app-rail > .school-header .school-mark {
 background-color: var(--mb-surface);
 border-radius: var(--mb-radius-control);

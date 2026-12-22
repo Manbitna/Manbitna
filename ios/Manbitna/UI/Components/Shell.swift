@@ -221,9 +221,12 @@ struct MbBandIdentity<Logo: View>: View {
     @ScaledMetric(relativeTo: .body) private var logoSide: CGFloat = 46
 
     var body: some View {
-        HStack(spacing: Tokens.Space.s1) {
-            identity
-            if let search {
+        if let search {
+            // With the search button beside it, the name alone opens the switcher and there is no chevron (043).
+            HStack(spacing: Tokens.Space.s3) {
+                mark
+                switcher { names }
+                Spacer(minLength: 0)
                 Button(action: search) {
                     MbIconImage(name: "search", size: Tokens.Size.iconLg, color: theme.colors.onMain)
                         .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
@@ -233,26 +236,37 @@ struct MbBandIdentity<Logo: View>: View {
                 .accessibilityLabel(l10n.t("spotlight-open"))
                 .accessibilityIdentifier("school-header.search")
             }
+        } else {
+            switcher {
+                HStack(spacing: Tokens.Space.s3) {
+                    mark
+                    names.frame(maxWidth: .infinity, alignment: .leading)
+                    MbIconImage(name: "chevron-down", size: 18, color: theme.colors.onMain)
+                }
+            }
         }
     }
 
-    private var identity: some View {
+    private var mark: some View {
+        logo()
+            .frame(width: logoSide, height: logoSide)
+            .background(theme.colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
+            .clipShape(RoundedRectangle(cornerRadius: theme.radius.control))
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: schoolName).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.onMain)
+                .fixedSize(horizontal: false, vertical: true)
+            if !roleAndPerson.isEmpty { MbBandMeta(text: roleAndPerson, lineLimit: 1) }
+        }
+    }
+
+    private func switcher(@ViewBuilder _ label: () -> some View) -> some View {
         Button(action: action) {
-            HStack(spacing: Tokens.Space.s3) {
-                logo()
-                    .frame(width: logoSide, height: logoSide)
-                    .background(theme.colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
-                    .clipShape(RoundedRectangle(cornerRadius: theme.radius.control))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: schoolName).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.onMain)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !roleAndPerson.isEmpty { MbBandMeta(text: roleAndPerson, lineLimit: 1) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                MbIconImage(name: "chevron-down", size: 18, color: theme.colors.onMain)
-            }
-            .frame(minHeight: Tokens.Size.touchTarget)
-            .contentShape(Rectangle())
+            label()
+                .frame(minHeight: Tokens.Size.touchTarget)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
