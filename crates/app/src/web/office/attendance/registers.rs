@@ -28,7 +28,7 @@ use crate::web::attendance_ui::{
     attendance_words, mark_label, now_utc, private_no_store, school_today,
 };
 use crate::web::students::common::{chrome, home_path};
-use crate::web::teacher::attendance::registers::{CorrectionFeedback, Progress, corrected_pupil, register_scope};
+use crate::web::teacher::attendance::registers::{CorrectionFeedback, Progress, Suggested, corrected_pupil, register_scope, suggested};
 use crate::web::render;
 
 pub fn routes() -> Router<Config> {
@@ -155,6 +155,7 @@ struct OfficeRegisterPage {
     words: crate::ui::AttendanceWords,
     correction: CorrectionFeedback,
     corrected_id: String,
+    suggested: Suggested,
     progress: Progress,
     exceptions: Vec<Exception>,
     unmarked_note: String,
@@ -310,7 +311,7 @@ async fn show_register(
     let review = query.get("review").is_some_and(|v| v == "1");
     render_register_page(
         &req, &auth, &view, query.get("notice").map(|k| tr.t(k)), None, undo_ids, None,
-        corrected_pupil(&query), StatusCode::OK, &headers, review,
+        corrected_pupil(&query), suggested(&query, &view, tr), StatusCode::OK, &headers, review,
     ).await
 }
 
@@ -326,6 +327,7 @@ pub(crate) async fn render_register_page(
     undo_ids: String,
     correction: Option<CorrectionFeedback>,
     corrected_id: String,
+    suggested: Suggested,
     status: StatusCode,
     headers: &HeaderMap,
     review: bool,
@@ -537,6 +539,7 @@ pub(crate) async fn render_register_page(
         words,
         correction: correction.unwrap_or_default(),
         corrected_id,
+        suggested,
         progress,
         exceptions,
         unmarked_note,

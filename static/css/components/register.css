@@ -107,6 +107,15 @@
   font-weight: var(--mb-body-strong-weight);
 }
 
+/* 044 FR-014: the pupil Spotlight opened the register for, and the mark it suggests; nothing is saved. */
+[data-student-row][data-suggested] {
+  background-color: var(--mb-main-tint);
+}
+
+.att-reg-radio[data-suggested] {
+  border-color: var(--s);
+}
+
 .att-reg-radio:has(input:focus-visible) {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 2px;

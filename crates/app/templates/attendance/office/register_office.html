@@ -12,6 +12,7 @@
 <p class="of-back"><a class="link" data-testid="return-link" href="{{ back_href }}">{{ back_label }}</a></p>
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
+{% if !suggested.message.is_empty() %}{{ fb::banner("info", suggested.message) }}{% endif %}
 
 <section class="of-panel" aria-labelledby="session-facts-h">
   <div class="of-panel-head">
@@ -101,7 +102,7 @@
     {% if !scan_note.is_empty() %}<p class="of-foot" id="scan-note" data-testid="scan-closed-note">{{ scan_note }}</p>{% endif %}
     {% if !scan_late.is_empty() %}<p class="of-foot" data-testid="scan-late-note">{{ scan_late }}</p>{% endif %}
     <div class="of-reg-list">
-      {% for p in roster %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.origin, p.note_href, p.note_label, p.note_sent) }}{% endfor %}
+      {% for p in roster %}{% if p.student_id == suggested.student_id %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.origin, p.note_href, p.note_label, p.note_sent, suggested.mark) }}{% else %}{{ att::register_row(p.student_id, p.name, p.mark, words, p.origin, p.note_href, p.note_label, p.note_sent) }}{% endif %}{% endfor %}
       {% if roster.is_empty() %}<p class="of-pad" data-testid="register-roster-empty">{{ tr.t("records-no-pupils") }}</p>{% endif %}
     </div>
   </section>
@@ -137,7 +138,7 @@
     </tr></thead>
     <tbody>
     {% for p in roster %}
-    <tr id="pupil-{{ p.student_id }}" data-testid="office-pupil-row" data-student-id="{{ p.student_id }}" data-student-row data-effective-mark="{{ p.mark }}">
+    <tr id="pupil-{{ p.student_id }}" data-testid="office-pupil-row" data-student-id="{{ p.student_id }}" data-student-row data-effective-mark="{{ p.mark }}"{% if p.student_id == suggested.student_id %} data-suggested="{{ suggested.mark }}" tabindex="-1" autofocus{% endif %}>
       <td data-label="{{ tr.t("records-pupil") }}"><a class="link" href="{{ p.profile_href }}"><bdi>{{ p.name }}</bdi></a>{% if p.corrected %}<span class="cell-sub">{{ tr.t("register-corrected-flag") }}</span>{% endif %}</td>
       <td data-label="{{ tr.t("ui-col-status") }}">{{ content::status(p.mark, p.mark_label) }}</td>
       <td data-label="{{ tr.t("records-recorded-at") }}"><bdi>{{ p.recorded_at }}</bdi></td>

@@ -87,6 +87,33 @@ fn cacheable_register(
     private_no_store(response)
 }
 
+/// The pupil and mark Spotlight opened the register with (044 FR-014): the row is marked and the mark
+/// suggested, but nothing is saved until the person taps it.
+#[derive(Default)]
+pub(crate) struct Suggested {
+    pub student_id: String,
+    pub mark: &'static str,
+    /// The announcement above the roster, empty for none.
+    pub message: String,
+}
+
+/// Reads `?student=&mark=absent`; a pupil who is not on this roster is ignored.
+pub(crate) fn suggested(query: &HashMap<String, String>, view: &RegisterView, tr: Translator) -> Suggested {
+    let pupil = query.get("student").and_then(|s| Uuid::parse_str(s).ok()).and_then(|id| view.roster.iter().find(|e| e.student_id == id));
+    let (Some(pupil), Some("absent")) = (pupil, query.get("mark").map(String::as_str)) else { return Suggested::default() };
+    let name = i18n::Args::new().str("name", pupil.name.clone());
+    let message = if pupil.mark.as_deref() == Some("absent") {
+        tr.t_args("spotlight-register-already", &name)
+    } else if view.status == RegisterState::Submitted {
+        tr.t("spotlight-register-submitted")
+    } else if view.can.write {
+        format!("{} {}", tr.t_args("spotlight-register-suggest", &name), tr.t("spotlight-register-suggest-hint"))
+    } else {
+        String::new()
+    };
+    Suggested { student_id: pupil.student_id.to_string(), mark: "absent", message }
+}
+
 #[derive(Default)]
 pub(crate) struct CorrectionFeedback {
     pub student_id: String,
@@ -175,6 +202,7 @@ struct RegisterPage {
     problem: Option<String>,
     correction: CorrectionFeedback,
     corrected_id: String,
+    suggested: Suggested,
     undo_ids: String,
     can_write: bool,
     can_correct: bool,
@@ -362,12 +390,13 @@ async fn render_register_page(
     undo_ids: String,
     correction: Option<CorrectionFeedback>,
     corrected_id: String,
+    suggested: Suggested,
     status: StatusCode,
     headers: &HeaderMap,
 ) -> Result<Response, Problem> {
     if req.actor.role.is_office() {
         return crate::web::office::attendance::registers::render_register_page(
-            req, auth, view, notice, problem, undo_ids, correction, corrected_id, status, headers, false,
+            req, auth, view, notice, problem, undo_ids, correction, corrected_id, suggested, status, headers, false,
         )
         .await;
     }
@@ -454,6 +483,7 @@ async fn render_register_page(
         problem,
         correction: correction.unwrap_or_default(),
         corrected_id,
+        suggested,
         undo_ids,
         can_write: view.can.write,
         can_correct: view.can.correct,
@@ -504,7 +534,8 @@ pub(crate) async fn show(
     let tr = crate::page::translator_for_actor(&req.actor);
     let notice = query.get("notice").map(|k| tr.t(k));
     let undo_ids = query.get("undo").cloned().unwrap_or_default();
-    render_register_page(&req, &auth, &view, notice, None, undo_ids, None, corrected_pupil(&query), StatusCode::OK, &headers).await
+    let suggested = suggested(&query, &view, tr);
+    render_register_page(&req, &auth, &view, notice, None, undo_ids, None, corrected_pupil(&query), suggested, StatusCode::OK, &headers).await
 }
 
 pub(crate) async fn submit_nojs(
@@ -573,7 +604,7 @@ pub(crate) async fn submit_nojs(
             let msg = format!("{} ({})", tr.t("problem-roster-incomplete"), names.join("، "));
             let mut updated_view = view;
             updated_view.roster = roster;
-            render_register_page(&req, &auth, &updated_view, None, Some(msg), String::new(), None, String::new(), StatusCode::UNPROCESSABLE_ENTITY, &headers).await
+            render_register_page(&req, &auth, &updated_view, None, Some(msg), String::new(), None, String::new(), Suggested::default(), StatusCode::UNPROCESSABLE_ENTITY, &headers).await
         }
         Err(r) => Err(map_register_refusal(r, &auth)),
     }
@@ -853,7 +884,7 @@ async fn corrections(
         reason: reason.chars().take(280).collect(),
         replacement: replacement.into(),
     };
-    render_register_page(&req, &auth, &view, None, None, String::new(), Some(correction), String::new(), status, &headers).await
+    render_register_page(&req, &auth, &view, None, None, String::new(), Some(correction), String::new(), Suggested::default(), status, &headers).await
 }
 
 #[cfg(test)]
