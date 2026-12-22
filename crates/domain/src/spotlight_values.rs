@@ -231,23 +231,33 @@ fn read_amount(tokens: &[&str], norm: &[String], minor_units: u8, words: &Words,
     if !(0..norm.len()).filter(free).any(|i| payment.contains(&norm[i])) {
         return None;
     }
-    let numbers: Vec<usize> = (0..norm.len()).filter(free).filter(|&i| is_number(&norm[i])).collect();
-    let first = *numbers.first()?;
+    // Each number as the tokens it spans: «12 000» is one amount, a group of one to three digits then
+    // groups of three, as `money::parse` reads spaces (FR-015).
+    let digits = |i: usize, len: std::ops::RangeInclusive<usize>| len.contains(&norm[i].len()) && norm[i].bytes().all(|b| b.is_ascii_digit());
+    let mut numbers: Vec<Vec<usize>> = Vec::new();
+    for i in (0..norm.len()).filter(free).filter(|&i| is_number(&norm[i])) {
+        match numbers.last_mut() {
+            Some(span) if span.last() == Some(&(i - 1)) && digits(span[0], 1..=3) && span[1..].iter().all(|&j| digits(j, 3..=3)) && digits(i, 3..=3) => span.push(i),
+            _ => numbers.push(vec![i]),
+        }
+    }
+    let text = |span: &[usize]| span.iter().map(|&i| norm[i].as_str()).collect::<Vec<_>>().join(" ");
+    numbers.first()?;
     let (ours, mut others) = (set(&words.currency), set(&words.other_currency));
     // The list of other currencies may name the school's own (a school in dinars of Tunisia).
     others.retain(|w| !ours.contains(w));
     let ours: Vec<usize> = (0..norm.len()).filter(free).filter(|&i| ours.contains(&norm[i])).collect();
     let foreign = (0..norm.len()).filter(free).any(|i| others.contains(&norm[i]));
-    let all: Vec<usize> = numbers.iter().chain(&ours).copied().collect();
+    let all: Vec<usize> = numbers.iter().flatten().chain(&ours).copied().collect();
     let without = rebuild(tokens, &all, None);
-    let typed = numbers.iter().map(|&i| tokens[i]).collect::<Vec<_>>().join(" ");
+    let typed = numbers.iter().flatten().map(|&i| tokens[i]).collect::<Vec<_>>().join(" ");
     let mut choices = Vec::new();
     let value = if numbers.len() > 1 {
         let mut values = Vec::new();
-        for &n in &numbers {
-            if let Some(Amount::Minor(v)) = amount(&norm[n], minor_units) {
+        for (k, span) in numbers.iter().enumerate() {
+            if let Some(Amount::Minor(v)) = amount(&text(span), minor_units) {
                 values.push(v);
-                let others: Vec<usize> = numbers.iter().copied().filter(|&m| m != n).collect();
+                let others: Vec<usize> = numbers.iter().enumerate().filter(|(m, _)| *m != k).flat_map(|(_, s)| s.iter().copied()).collect();
                 choices.push(rebuild(tokens, &others, None));
             }
         }
@@ -255,7 +265,8 @@ fn read_amount(tokens: &[&str], norm: &[String], minor_units: u8, words: &Words,
     } else if foreign {
         Amount::Currency
     } else {
-        let value = amount(&norm[first], minor_units)?;
+        let first = numbers[0][0];
+        let value = amount(&text(&numbers[0]), minor_units)?;
         if let Amount::Separator(..) = value {
             let w = &norm[first];
             let grouped = w.replace(',', "");
@@ -487,8 +498,23 @@ mod tests {
         assert_eq!(money("دفعة أحمد -5", 2), Amount::Negative);
         assert_eq!(money("دفعة أحمد 99999999999999999999", 2), Amount::Range);
         assert_eq!(money("دفعة أحمد 50 يورو", 2), Amount::Currency);
-        let two = on("دفعة أحمد 500 300").amount.unwrap();
-        assert_eq!((two.value, two.choices), (Amount::Two(vec![50_000, 30_000]), vec!["دفعة أحمد 500".to_string(), "دفعة أحمد 300".to_string()]));
+        let two = on("دفعة أحمد 5000 300").amount.unwrap();
+        assert_eq!((two.value, two.choices), (Amount::Two(vec![500_000, 30_000]), vec!["دفعة أحمد 5000".to_string(), "دفعة أحمد 300".to_string()]));
+    }
+
+    #[test]
+    fn digits_grouped_by_spaces_are_one_amount() {
+        // FR-015: «12 000» is twelve thousand, not two numbers.
+        let read = on("دفعة أحمد 12 000");
+        let amount = read.amount.unwrap();
+        assert_eq!((amount.value, amount.typed.as_str(), amount.without.as_str(), read.rest.as_str()), (Amount::Minor(1_200_000), "12 000", "دفعة أحمد", "دفعة أحمد"));
+        assert_eq!(money("دفعة ١ ٢٠٠ ٠٠٠", 0), Amount::Minor(1_200_000));
+        assert_eq!(money("دفعة 12 000 دج", 2), Amount::Minor(1_200_000));
+        // A group that is not three digits, or a first group of four, is a second number.
+        assert_eq!(money("دفعة 12 00", 2), Amount::Two(vec![1200]));
+        assert_eq!(money("دفعة 1200 000", 2), Amount::Two(vec![120_000]));
+        let apart = on("دفعة 12 أحمد 000").amount.unwrap();
+        assert!(matches!(apart.value, Amount::Two(_)), "{apart:?}");
     }
 
     #[test]
