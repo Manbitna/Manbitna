@@ -105,7 +105,8 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     await expect(director.getByTestId('change-form')).toBeVisible();
     // The director's home shows today's sessions (012 FR-021: the timeline replaces the groups list).
     await director.goto('/s/sidr/director/');
-    await expect(director.locator('[data-block=timeline]')).toBeVisible();
+    // On a phone the classes-now block takes the day table's place (033 FR-026).
+    await expect(director.locator(phone ? '[data-block=classes-now]' : '[data-block=timeline]')).toBeVisible();
 
     // --- put back
     await openChange(director, sunday, SECOND_B);
