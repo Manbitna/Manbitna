@@ -400,8 +400,9 @@ state and plan logs. The `production` environment has no required reviewer (deci
 unsigned bundle (`signed=no`) to check R8 and the release edition; with only some values it stops and names the
 missing ones. It never signs a release with the debug key.
 
-Optional `production` variables `ANDROID_FIREBASE_APP_ID`, `ANDROID_FIREBASE_API_KEY`,
-`ANDROID_FIREBASE_PROJECT_ID`, `ANDROID_FIREBASE_SENDER_ID` carry the public Firebase client values.
+The `production` variables `ANDROID_FIREBASE_APP_ID`, `ANDROID_FIREBASE_API_KEY`,
+`ANDROID_FIREBASE_PROJECT_ID`, `ANDROID_FIREBASE_SENDER_ID` carry the public Firebase client values. OpenTofu
+writes them (see "Firebase production bootstrap"); the release job fails without them (037 FR-026).
 `SENTRY_DSN_ANDROID` is already written by the Sentry module.
 
 **Release job.** Actions, **Android release**, Run workflow on `main`, choose the bump (see "Versions of the
@@ -536,7 +537,7 @@ production credentials. Only the deploy job passes these values into the Worker.
 
 A demo build uses its mailbox for both channels and requires none of these values or a Resend
 credential. The demo devserver consumes inbox jobs in process. Register only fictional staging
-devices while the platform data-handling decision is pending. The 005 rollout review must cover
+devices (staging or production) while the platform data-handling decision is pending. The 005 rollout review must cover
 Firebase setup, who can issue and rotate credentials, and provider regions. The data-handling
 decision must cover sign-in identity, FCM registration tokens, Web Push subscriptions, fallback
 email destinations, retention, deletion and international transfer before any pilot data is used.
@@ -639,4 +640,37 @@ is idempotent and removes temporary key files and uninstalled keys on failure.
 
 Keep the bootstrap and CI credentials separate from the FCM sender credential. Google account
 reauthentication or a project quota/permission failure is a setup blocker, not evidence that a
-notification was delivered. Production requires its own separate project and credentials.
+notification was delivered. Production has its own separate project and credentials (below).
+
+### Firebase production bootstrap (037 FR-024)
+
+`envs/production` declares its own project (`firebase.auto.tfvars`) with the same module. The owner approved the
+project and the production events consumer on 2026-12-22. The data-handling and international-transfer decision
+is still open: no real school data until it is recorded.
+
+Until a Google credential exists in the `production` environment, the plan that runs on a push leaves Firebase
+out and warns. A manual production run does not: it fails without a credential.
+
+1. Merge, and wait for the `ci` run on `main` to finish.
+2. Just before applying, store a short-lived token of the Google account that will own the project (it expires
+   after about one hour):
+
+   ```bash
+   gcloud auth login
+   gcloud auth print-access-token | gh secret set GOOGLE_BOOTSTRAP_ACCESS_TOKEN --env production --repo <owner>/<repo>
+   ```
+
+3. Actions, **infra**, Run workflow on `main`, environment `production`, `apply` = true. Read the plan summary.
+   The apply creates the project, app and sender, stores `GOOGLE_CI_CREDENTIALS` and `INBOX_FCM_PRIVATE_KEY`,
+   publishes `INBOX_FCM_*` and `ANDROID_FIREBASE_*`, and deploys the Worker with the events consumer.
+4. Remove the token, then run **infra** again for `production` with `apply` = false to check that the dedicated
+   identity can plan:
+
+   ```bash
+   gh secret delete GOOGLE_BOOTSTRAP_ACCESS_TOKEN --env production --repo <owner>/<repo>
+   ```
+
+5. Release an Android patch (runbook 5), install it, allow notifications for a school role, and have another
+   fictional account publish a notice to that role. A generic notification arrives and opens the notice.
+
+If the apply fails part way, set a fresh token and run it again.

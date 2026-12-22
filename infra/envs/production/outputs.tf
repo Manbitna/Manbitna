@@ -54,3 +54,16 @@ output "store_review_email" {
   description = "036: the reviewer address the deploy gives the reviewer school (seed reviewer-school); empty while off."
   value       = lower(trimspace(var.store_review_email))
 }
+
+# 037: public identifiers used only for the CI credential bootstrap.
+output "firebase_project_id" {
+  value = try(module.firebase[0].project_id, "")
+}
+
+output "firebase_ci_email" {
+  value = try(module.firebase[0].infra_ci_email, "")
+}
+
+output "firebase_sender_email" {
+  value = try(module.firebase[0].sender_email, "")
+}

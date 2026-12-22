@@ -115,3 +115,10 @@ Convergence pass for the 2026-12-20 amendment (FR-015 to FR-022, SC-007, new inv
 - [x] T059 Extend the existing dispatcher with push-only feature intents, transactional event capture and 15-minute windows (T021, T026–T030).
 - [x] T060 Extend the authenticated link response and both native shells and enable the four categories on both platforms (T022–T024, T030).
 - [ ] T061 Validate migration, demo, audience, retry/idempotency and parity, then verify Android staging delivery, tap and suppression for each new path (T025–T027, T031–T032).
+
+## Phase 8: Production push for Android (2026-12-22)
+
+- [x] T062 Declare the production Firebase project, Android app and sender in `infra/envs/production/` with `infra/modules/firebase/`, and extend CI authentication and key bootstrap to production in `.github/workflows/infra.yml`, `.github/workflows/infra-drift.yml` and `infra/scripts/bootstrap-firebase-keys.sh`; document the runbook in `infra/README.md` (FR-024).
+- [x] T063 Enable the production events consumer in `infra/envs/production/main.tf` (FR-025).
+- [x] T064 Fail `.github/workflows/android-release.yml` when a Firebase client value is missing and amend `specs/034-play-store-release/contracts/release-build.md` (FR-026).
+- [ ] T065 After the owner's production apply, release an Android patch and verify registration, delivery and authorised tap on a device with fictional data; record the result in `specs/037-mobile-push-notifications/checklists/validation.md` (FR-024, FR-025).

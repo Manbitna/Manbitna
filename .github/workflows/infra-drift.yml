@@ -62,7 +62,7 @@ jobs:
           tofu_version_file: infra/.opentofu-version
       - run: tofu init
       - name: Select Google bootstrap credential when needed
-        if: matrix.environment == 'staging'
+        if: matrix.environment == 'staging' || matrix.environment == 'production'
         run: |
           if [ -z "$GOOGLE_CREDENTIALS" ] && [ -n "$GOOGLE_BOOTSTRAP_ACCESS_TOKEN" ]; then
             printf 'GOOGLE_OAUTH_ACCESS_TOKEN=%s\n' "$GOOGLE_BOOTSTRAP_ACCESS_TOKEN" >> "$GITHUB_ENV"

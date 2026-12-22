@@ -36,7 +36,7 @@ MOCK
 chmod +x "$work/bin/gh" "$work/bin/gcloud"
 export PATH="$work/bin:$PATH" RUNNER_TEMP="$work/runner" MOCK_OUTPUT="$work"
 export MOCK_SECRETS="$work/secrets" MOCK_ACTIONS="$work/actions"
-export GH_TOKEN=fictional FIREBASE_PROJECT_ID=fictional-project
+export DEPLOY_ENVIRONMENT=fictional GH_TOKEN=fictional FIREBASE_PROJECT_ID=fictional-project
 export FIREBASE_CI_EMAIL=ci@example.invalid FIREBASE_SENDER_EMAIL=sender@example.invalid
 export GOOGLE_BOOTSTRAP_ACCESS_TOKEN=fictional
 : > "$MOCK_SECRETS"; : > "$MOCK_ACTIONS"

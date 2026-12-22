@@ -2,6 +2,10 @@ terraform {
   required_version = ">= 1.10.0"
 
   required_providers {
+    google-beta = {
+      source  = "hashicorp/google-beta"
+      version = "~> 7.20"
+    }
     cloudflare = {
       source  = "cloudflare/cloudflare"
       version = "~> 5.27.0"

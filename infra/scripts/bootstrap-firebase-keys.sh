@@ -2,6 +2,7 @@
 # 037: one-time CI bootstrap. Private keys never enter Terraform state or logs.
 set -euo pipefail
 umask 077
+: "${DEPLOY_ENVIRONMENT:?The GitHub environment is required}"
 : "${GH_TOKEN:?The repository administration token is required}"
 : "${FIREBASE_PROJECT_ID:?The Firebase project ID is required}"
 : "${FIREBASE_CI_EMAIL:?The CI service account is required}"
@@ -21,7 +22,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-secret_names=$(gh secret list --env staging --json name --jq '.[].name')
+secret_names=$(gh secret list --env "$DEPLOY_ENVIRONMENT" --json name --jq '.[].name')
 has_secret() { printf '%s\n' "$secret_names" | grep -Fxq "$1"; }
 if has_secret GOOGLE_CI_CREDENTIALS && has_secret INBOX_FCM_PRIVATE_KEY; then
   exit 0
@@ -39,12 +40,12 @@ create_key() {
 
 if ! has_secret GOOGLE_CI_CREDENTIALS; then
   create_key "$FIREBASE_CI_EMAIL" "$work/ci.json"
-  gh secret set --env staging GOOGLE_CI_CREDENTIALS < "$work/ci.json"
+  gh secret set --env "$DEPLOY_ENVIRONMENT" GOOGLE_CI_CREDENTIALS < "$work/ci.json"
   pending_account=""; pending_key=""
 fi
 
 if ! has_secret INBOX_FCM_PRIVATE_KEY; then
   create_key "$FIREBASE_SENDER_EMAIL" "$work/sender.json"
-  jq -er '.private_key' "$work/sender.json" | gh secret set --env staging INBOX_FCM_PRIVATE_KEY
+  jq -er '.private_key' "$work/sender.json" | gh secret set --env "$DEPLOY_ENVIRONMENT" INBOX_FCM_PRIVATE_KEY
   pending_account=""; pending_key=""
 fi

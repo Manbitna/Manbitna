@@ -55,7 +55,8 @@ module "firebase" {
     google-beta.bootstrap = google-beta.bootstrap
   }
 
-  project_id = var.firebase_project_id
+  project_id  = var.firebase_project_id
+  environment = local.environment
 }
 
 module "neon" {

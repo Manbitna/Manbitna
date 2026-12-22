@@ -12,6 +12,18 @@ provider "sentry" {
   token = var.sentry_token
 }
 
+# ADC or the CI-provided Google credential; configured only for the optional Firebase module.
+provider "google-beta" {
+  project               = var.firebase_project_id
+  billing_project       = var.firebase_project_id
+  user_project_override = true
+}
+
+provider "google-beta" {
+  alias                 = "bootstrap"
+  user_project_override = false
+}
+
 provider "github" {
   owner = var.github_owner
 }
@@ -49,6 +61,20 @@ import {
 import {
   to = module.github.github_repository.this[0]
   id = var.github_repository
+}
+
+# 037 FR-024: production's own project, never staging's.
+module "firebase" {
+  count  = var.firebase_project_id == "" ? 0 : 1
+  source = "../../modules/firebase"
+
+  providers = {
+    google-beta           = google-beta
+    google-beta.bootstrap = google-beta.bootstrap
+  }
+
+  project_id  = var.firebase_project_id
+  environment = local.environment
 }
 
 module "neon" {
@@ -100,8 +126,8 @@ module "cloudflare" {
   # 014: production CI approval gates rollout; deploy validates slugs before attaching the route.
   enable_school_hosts = true
 
-  # Enable when feature 004's audience projectors and cutover are ready.
-  events_consumer_enabled = false
+  # 037 FR-025: inbox push dispatch runs on this consumer (005 cutover: the deploy applies migrations first).
+  events_consumer_enabled = true
 
   hyperdrive_origin = {
     host     = module.neon.host
@@ -152,6 +178,13 @@ module "github" {
       WORKER_NAME           = module.cloudflare.deploy.worker_name
       APP_ORIGIN            = "https://${module.cloudflare.worker_hostname}"
     },
+    var.firebase_project_id == "" ? {} : {
+      INBOX_FCM_PROJECT           = module.firebase[0].project_id
+      ANDROID_FIREBASE_APP_ID     = module.firebase[0].android_app_id
+      ANDROID_FIREBASE_PROJECT_ID = module.firebase[0].project_id
+      ANDROID_FIREBASE_API_KEY    = module.firebase[0].android_api_key
+      ANDROID_FIREBASE_SENDER_ID  = module.firebase[0].android_sender_id
+    },
     {
       for name, value in {
         INBOX_APNS_TEAM_ID = var.inbox_apns_team_id
@@ -165,6 +198,7 @@ module "github" {
 
   environment_secrets = merge(
     { EMAIL_API_KEY = var.email_api_key },
+    var.firebase_project_id == "" ? {} : { INBOX_FCM_CLIENT_EMAIL = module.firebase[0].sender_email },
     nonsensitive(var.inbox_apns_private_key != "") ? { INBOX_APNS_PRIVATE_KEY = var.inbox_apns_private_key } : {},
     # Release-job inputs of the apps (feature 032, FR-017, FR-021). The token only when the module made it.
     {
