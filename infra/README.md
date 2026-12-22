@@ -404,9 +404,10 @@ Optional `production` variables `ANDROID_FIREBASE_APP_ID`, `ANDROID_FIREBASE_API
 `ANDROID_FIREBASE_PROJECT_ID`, `ANDROID_FIREBASE_SENDER_ID` carry the public Firebase client values.
 `SENTRY_DSN_ANDROID` is already written by the Sentry module.
 
-**Release job.** Actions, **Android release**, Run workflow, enter the version name. The job uses version code
-`1000 + run number`, checks the bundle is signed and keeps `manbitna-<version>-<code>.aab` for 30 days. It
-does not upload to Google Play: download it and upload it to the internal testing track by hand.
+**Release job.** Actions, **Android release**, Run workflow on `main`, choose the bump (see "Versions of the
+phone apps" below). The job uses version code `1000 + run number`, checks the bundle is signed, keeps
+`manbitna-<version>-<code>.aab` for 30 days, then creates the tag `android-v<version>` and its release page.
+It does not upload to Google Play: download it and upload it to the internal testing track by hand.
 
 **Play App Signing.** Accept it on the first upload. Google then holds the app signing key; the upload key
 only proves the bundle comes from us. If the upload key is lost or leaked, ask for an upload key reset in
@@ -448,7 +449,7 @@ within the rate window (036 research R7), hence the short window.
 ### 6. Apple developer account (feature 017)
 
 Not manageable by a provider. The yearly membership is an accepted cost (constitution 1.7.0). Store
-listing, TestFlight and release are a later spec; this covers development and push only.
+listing and TestFlight are a later spec; this covers development and push. Versions and archives: feature 043, below.
 
 1. Enrol in the Apple Developer Program (developer.apple.com/programs) with the founder's Apple ID, 2FA
    on. Note the **Team ID** (Membership details).
@@ -466,6 +467,30 @@ listing, TestFlight and release are a later spec; this covers development and pu
    `<TeamID>.com.manbitna.app,<TeamID>.com.manbitna.app.demo`.
 6. Rotation: create a new APNs key, update the secret and the Key ID, apply staging then production,
    then revoke the old key. Apple allows two APNs keys at a time.
+
+### Versions of the phone apps (feature 043)
+
+Android and iPhone each have their own `MAJOR.MINOR.PATCH`. The version is the app's highest tag
+(`android-v*`, `ios-v*`); no file holds it, and the `0.1.0` in the build files is only for local builds.
+
+| Bump | When |
+|---|---|
+| patch | Fixes and wording only |
+| minor | A new function or screen |
+| major | People must relearn something, or lose something they use |
+
+- **Android**: run **Android release** (section 5).
+- **iPhone**: run **iPhone release** on `main` and choose the bump. It creates the tag and its release page.
+  Then, on the Mac with the Apple team signed in to Xcode:
+
+  ```bash
+  git fetch --tags && git checkout ios-v<version>
+  MANBITNA_SENTRY_DSN=<iPhone project DSN, from Sentry> ios/scripts/archive.sh <TEAM_ID>
+  ```
+
+  Open the printed `.xcarchive` and choose Distribute App in the Organizer. For readable crash reports, run
+  `ios/scripts/upload-symbols.sh` on the same archive.
+- Never move or reuse a tag. If a store refuses a build, fix it and release a new patch.
 
 ## Drift: fixing a console change
 

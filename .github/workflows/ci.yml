@@ -547,6 +547,7 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
           python3 .github/scripts/ci_changes.py --test
+          python3 .github/scripts/mobile_release.py --test
           python3 .github/scripts/ci_changes.py
 
   ios-unit:
