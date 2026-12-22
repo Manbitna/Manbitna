@@ -1,0 +1,16 @@
+{
+  "rows": [],
+  "total": 0,
+  "minChars": 2,
+  "suggestion": null,
+  "parts": [
+    {
+      "kind": "amount",
+      "label": "12.345",
+      "problem": "المبلغ فيه أرقام بعد الفاصلة أكثر مما تقبله عملة المدرسة.",
+      "without": "دفعة أحمد",
+      "choices": []
+    }
+  ],
+  "validUntil": null
+}

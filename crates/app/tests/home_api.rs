@@ -310,9 +310,11 @@ async fn spotlight_answers_in_the_contract_shape() {
     assert_eq!(r.status, StatusCode::OK, "{}", r.body);
     assert_eq!(r.header("cache-control"), "no-store");
     let idle = r.json();
-    let envelope: std::collections::BTreeSet<String> = ["rows", "total", "minChars", "suggestion"].map(String::from).into_iter().collect();
+    let envelope: std::collections::BTreeSet<String> = ["rows", "total", "minChars", "suggestion", "parts", "validUntil"].map(String::from).into_iter().collect();
     assert_eq!(keys(&idle), envelope, "{idle}");
     assert_eq!(idle["minChars"], 2);
+    assert_eq!(idle["parts"], serde_json::json!([]), "no typed value, no part: {idle}");
+    assert!(idle["validUntil"].is_null(), "{idle}");
     let shortcuts = idle["rows"].as_array().unwrap();
     assert!((1..=4).contains(&shortcuts.len()) && shortcuts.iter().all(|r| r["type"] != "record"), "no names before typing: {idle}");
 

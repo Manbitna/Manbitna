@@ -29,8 +29,8 @@
 One pull request. Plan: [Stage 2](plan.md#stage-2-typed-dates-amounts-and-audiences).
 
 ## First, alone (blocks every track)
-- [ ] T015 Every new Fluent key (task titles, synonyms, date and recipient words, part labels and problems, register suggestion) in `locales/{ar,en,fr}.ftl`, and the generated app strings (FR-006, FR-009)
-- [ ] T016 Contract fixtures for `parts`, the new screens and query keys, under `specs/044-spotlight/contracts/`, and the `Part`, `parts` and `valid_until` types in `crates/app/src/spotlight.rs`, returned empty, so track W compiles without track S (FR-021)
+- [x] T015 Every new Fluent key (task titles, synonyms, date and recipient words, part labels and problems, register suggestion) in `locales/{ar,en,fr}.ftl`, and the generated app strings (FR-006, FR-009)
+- [x] T016 Contract fixtures for `parts`, the new screens and query keys, under `specs/044-spotlight/contracts/`, and the `Part`, `parts` and `valid_until` types in `crates/app/src/spotlight.rs`, returned empty, so track W compiles without track S (FR-021)
 
 Then four tracks run in parallel: S, W, A, I. Each owns its own files; inside a track, top to bottom.
 

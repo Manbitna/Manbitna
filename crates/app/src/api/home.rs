@@ -364,7 +364,20 @@ fn spotlight_json(answer: &crate::spotlight::Answer) -> Value {
             })
         })
         .collect();
-    json!({ "rows": rows, "total": answer.total, "minChars": crate::spotlight::MIN_CHARS, "suggestion": answer.suggestion })
+    let parts: Vec<Value> = answer
+        .parts
+        .iter()
+        .map(|p| {
+            json!({
+                "kind": p.kind, "label": p.label, "problem": p.problem, "without": p.without,
+                "choices": p.choices.iter().map(|c| json!({ "label": c.label, "q": c.q })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    json!({
+        "rows": rows, "total": answer.total, "minChars": crate::spotlight::MIN_CHARS, "suggestion": answer.suggestion,
+        "parts": parts, "validUntil": answer.valid_until.map(|t| t.to_rfc3339()),
+    })
 }
 
 #[cfg(test)]
@@ -505,5 +518,68 @@ mod tests {
         assert_eq!(json["fees"]["overdueCharges"], 2);
         assert_eq!(json["quickActions"], json!([]));
         assert!(json["attention"].is_null());
+    }
+
+    /// 044 T016, FR-021: the stage 2 fixtures the clients test against have exactly the shape
+    /// `spotlight_json` writes, and use only the screens and query keys of the contract.
+    #[test]
+    fn spotlight_fixtures_match_the_serialised_answer() {
+        use crate::spotlight::{Answer, Choice, Part, Row, Target};
+        use std::collections::BTreeSet;
+        let keys = |v: &Value| v.as_object().unwrap().keys().cloned().collect::<BTreeSet<_>>();
+        let answer = Answer {
+            rows: vec![Row {
+                id: "task:pay".into(),
+                kind_of_row: "task",
+                record_kind: Some("student"),
+                title: "t".into(),
+                subtitle: None,
+                icon: "wallet",
+                best: true,
+                record: None,
+                needs: None,
+                task: Some("pay"),
+                target: Some(Target { screen: "payment_new", id: Some(Uuid::nil()), query: vec![("amount", "5000".into())], web_path: "/s/x".into() }),
+            }],
+            total: 1,
+            suggestion: None,
+            parts: vec![Part { kind: "amount", label: "5000".into(), problem: None, without: "q".into(), choices: vec![Choice { label: "l".into(), q: "q".into() }] }],
+            valid_until: Some(Utc::now()),
+        };
+        let ours = spotlight_json(&answer);
+        assert!(ours["validUntil"].as_str().is_some_and(|t| DateTime::parse_from_rfc3339(t).is_ok()), "{ours}");
+        let (row, part) = (&ours["rows"][0], &ours["parts"][0]);
+        let screens = ["register", "student_timetable", "session_change", "cover_options", "report_absence", "payment_new", "compose", "student_guardians", "payers"];
+        let query_keys = ["date", "student", "mark", "amount", "groups", "recipients", "staff", "absence"];
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../specs/044-spotlight/contracts/fixtures");
+        let index: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("index.json")).unwrap()).unwrap();
+        let files = index.as_object().unwrap();
+        assert!(files.len() >= 10, "{index}");
+        let mut kinds = BTreeSet::new();
+        for name in files.keys() {
+            let fx: Value = serde_json::from_str(&std::fs::read_to_string(dir.join(name)).unwrap()).unwrap();
+            assert_eq!(keys(&fx), keys(&ours), "{name}");
+            assert_eq!(fx["total"].as_u64(), Some(fx["rows"].as_array().unwrap().len() as u64), "{name}");
+            for p in fx["parts"].as_array().unwrap() {
+                assert_eq!(keys(p), keys(part), "{name}");
+                assert!(["date", "amount", "recipients"].contains(&p["kind"].as_str().unwrap()), "{name}");
+                kinds.insert(p["kind"].as_str().unwrap().to_string());
+                for c in p["choices"].as_array().unwrap() {
+                    assert_eq!(keys(c), keys(&part["choices"][0]), "{name}");
+                }
+                // A part with a problem withholds the task rows (FR-009).
+                if p["problem"].is_string() {
+                    assert!(fx["rows"].as_array().unwrap().is_empty(), "{name}");
+                }
+            }
+            for r in fx["rows"].as_array().unwrap() {
+                assert_eq!(keys(r), keys(row), "{name}");
+                let t = &r["target"];
+                assert_eq!(keys(t), keys(&row["target"]), "{name}");
+                assert!(screens.contains(&t["screen"].as_str().unwrap()), "{name}: {t}");
+                assert!(t["query"].as_object().unwrap().keys().all(|k| query_keys.contains(&k.as_str())), "{name}: {t}");
+            }
+        }
+        assert_eq!(kinds.len(), 3, "every part kind has a fixture");
     }
 }

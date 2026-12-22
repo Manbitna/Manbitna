@@ -1,0 +1,15 @@
+{
+  "spotlight-dated-attendance.json": "teacher · غياب مريم أمس",
+  "spotlight-dated-timetable.json": "director · جدول أحمد غدا",
+  "spotlight-date-year.json": "director · جدول أحمد 2/1",
+  "spotlight-date-invalid.json": "director · جدول أحمد 31/2",
+  "spotlight-lesson-change.json": "director · إلغاء حصة الثالثة أ غدا",
+  "spotlight-cover-and-absence.json": "director · تعويض أمينة غدا",
+  "spotlight-payment-amount.json": "director · دفعة أحمد 5000",
+  "spotlight-amount-separator.json": "director · دفعة أحمد 1,500",
+  "spotlight-amount-precision.json": "director · دفعة أحمد 12.345",
+  "spotlight-group-notice.json": "director · رسالة لأولياء الثالثة",
+  "spotlight-recipients-missing.json": "director · رسالة الثالثة",
+  "spotlight-pupil-message.json": "director · رسالة بخصوص أحمد",
+  "spotlight-date-unused.json": "director · إيصالات أحمد أمس"
+}

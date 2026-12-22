@@ -78,11 +78,35 @@ pub struct Row {
     pub target: Option<Target>,
 }
 
+/// A replacement query offered for a part (stage 2, FR-009).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    pub label: String,
+    pub q: String,
+}
+
+/// One recognised typed value (stage 2, FR-009): a client edits it by putting `without` or a
+/// choice's `q` in the field, so no client parses anything.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Part {
+    /// `date`, `amount` or `recipients`.
+    pub kind: &'static str,
+    pub label: String,
+    /// Translated reason the value cannot be used as typed; the task rows are then withheld.
+    pub problem: Option<String>,
+    /// The query with this value removed.
+    pub without: String,
+    pub choices: Vec<Choice>,
+}
+
 #[derive(Debug, Default)]
 pub struct Answer {
     pub rows: Vec<Row>,
     pub total: usize,
     pub suggestion: Option<String>,
+    pub parts: Vec<Part>,
+    /// The next school midnight when a date part is present; a client past it asks again (FR-013).
+    pub valid_until: Option<DateTime<Utc>>,
 }
 
 fn kind_word(kind: Kind) -> &'static str {
@@ -564,7 +588,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
             }
         })
         .collect();
-    Ok(Answer { rows, total, suggestion })
+    Ok(Answer { rows, total, suggestion, parts: Vec::new(), valid_until: None })
 }
 
 fn target_of(d: &Def, record: Option<&Found>, payers: &HashMap<Uuid, Vec<Uuid>>, root: &str) -> Target {

@@ -4755,3 +4755,74 @@ spotlight-alias-page-tuition = finance fees مالية
 spotlight-alias-page-pay = salary رواتب
 spotlight-alias-page-settings = preferences إعدادات
 spotlight-count = Results:
+
+# Stage 2: typed dates, amounts and audiences (FR-009, FR-013 to FR-017).
+# Task titles and the words that find them (FR-006).
+spotlight-task-cancel-lesson = Cancel a lesson
+spotlight-alias-cancel-lesson = cancel lesson annuler إلغاء الغاء حصة
+spotlight-task-move-lesson = Change a lesson's time
+spotlight-alias-move-lesson = move reschedule postpone time lesson déplacer تأجيل تغيير موعد حصة
+spotlight-task-cover-lesson = Cover a lesson
+spotlight-alias-cover-lesson = cover substitute replacement remplacement تعويض بديل حصة
+spotlight-task-teacher-absence = Report a teacher's absence
+spotlight-alias-teacher-absence = absence absent teacher enseignant غياب معلم أستاذ
+spotlight-task-group-notice = Notice to a group or year
+spotlight-alias-group-notice = notice message announcement year group annonce إعلان رسالة مستوى فوج
+spotlight-task-pupil-message = Message about a pupil
+spotlight-alias-pupil-message = message contact parent guardian رسالة مراسلة ولي
+# Words the server reads as a date, a currency or recipients. Space-separated.
+spotlight-words-yesterday = yesterday hier أمس امس البارح
+spotlight-words-today = today aujourd'hui اليوم
+spotlight-words-tomorrow = tomorrow demain غدا غداً غدوة
+spotlight-words-currency-DZD = dzd da dinar dinars دج د.ج دينار
+spotlight-words-currency-other = euro euros eur dollar dollars usd mad tnd يورو أورو دولار درهم
+spotlight-words-guardians = guardians parents responsables أولياء اولياء الأولياء
+spotlight-words-students = students pupils élèves eleves تلاميذ التلاميذ طلاب
+# Part labels: the recognised value as a chip.
+spotlight-parts = Understood from your search
+spotlight-part-date = { $day } { $date }
+spotlight-part-recipients-guardians = To guardians
+spotlight-part-recipients-students = To students
+spotlight-part-recipients-both = To students and guardians
+spotlight-part-recipients-missing = To whom?
+spotlight-part-kind-date = Date
+spotlight-part-kind-amount = Amount
+spotlight-part-kind-recipients = Recipients
+# Problems: why a value cannot be used as typed.
+spotlight-problem-date-invalid = This date does not exist.
+spotlight-problem-date-two = You typed two dates. Choose one.
+spotlight-problem-date-year = Which year do you mean?
+spotlight-problem-date-past = A lesson whose day has passed cannot be changed.
+spotlight-problem-date-unused = This task does not take a date. Remove the date or choose another task.
+spotlight-problem-amount-zero = The amount must be more than zero.
+spotlight-problem-amount-negative = A negative amount is not accepted. Use a refund to return money.
+spotlight-problem-amount-precision = The amount has more decimal places than the school's currency allows.
+spotlight-problem-amount-range = The amount is too large.
+spotlight-problem-amount-two = You typed two numbers. Choose the amount.
+spotlight-problem-amount-currency = This is not the school's currency. Amounts are not converted.
+spotlight-problem-amount-separator = It is unclear whether the separator marks thousands or decimals. Choose the amount.
+spotlight-problem-amount-record = This number is also a student number. Did you mean an amount?
+spotlight-problem-amount-unused = This task does not take an amount. Remove the amount or type "payment".
+spotlight-problem-recipients-missing = Choose who receives the message.
+spotlight-problem-recipients-unused = This task does not take recipients.
+# Choices and rows the stage 2 answer adds.
+spotlight-choice-record = Student number { $value }
+spotlight-groups-all = All matching groups
+spotlight-recipients-guardians = Students' guardians
+spotlight-recipients-students = Students
+spotlight-recipients-both = Students and their guardians
+spotlight-lesson-open = Register open
+spotlight-lesson-submitted = Register submitted
+spotlight-message-announcement = Notice to the student's guardians
+spotlight-message-private = Call or conversation with a guardian
+# Chips in the field (web and apps).
+spotlight-chip-edit = Change { $label }
+spotlight-chip-remove = Remove { $label }
+spotlight-chip-choose = Choose
+spotlight-chip-problem = Needs a correction
+spotlight-stale = The day has changed since this search. Searching again.
+# The register opened from Spotlight with a pupil and a suggested mark (FR-014).
+spotlight-register-suggest = Mark { $name } absent?
+spotlight-register-suggest-hint = Nothing is recorded yet. Tap "Absent" to record it.
+spotlight-register-already = { $name } is already marked absent.
+spotlight-register-submitted = This register is submitted. A correction needs a reason.

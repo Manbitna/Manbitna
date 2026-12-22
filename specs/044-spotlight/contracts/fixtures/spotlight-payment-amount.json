@@ -1,0 +1,59 @@
+{
+  "rows": [
+    {
+      "id": "task:pay:5a1c0000-0000-4000-8000-000000000002:9a7e0000-0000-4000-8000-000000000001",
+      "type": "task",
+      "kind": "student",
+      "title": "تسجيل دفعة",
+      "subtitle": "أحمد قاسمي · الدافع: كريم قاسمي",
+      "icon": "wallet",
+      "best": true,
+      "record": null,
+      "needs": null,
+      "task": "pay",
+      "target": {
+        "screen": "payment_new",
+        "id": "9a7e0000-0000-4000-8000-000000000001",
+        "query": {
+          "amount": "5000",
+          "student": "5a1c0000-0000-4000-8000-000000000002"
+        },
+        "webPath": "/s/sidr/director/finance/tuition/payers/9a7e0000-0000-4000-8000-000000000001/payments/new?amount=5000"
+      }
+    },
+    {
+      "id": "task:pay:5a1c0000-0000-4000-8000-000000000002:9a7e0000-0000-4000-8000-000000000002",
+      "type": "task",
+      "kind": "student",
+      "title": "تسجيل دفعة",
+      "subtitle": "أحمد قاسمي · الدافع: سعاد قاسمي",
+      "icon": "wallet",
+      "best": false,
+      "record": null,
+      "needs": null,
+      "task": "pay",
+      "target": {
+        "screen": "payment_new",
+        "id": "9a7e0000-0000-4000-8000-000000000002",
+        "query": {
+          "amount": "5000",
+          "student": "5a1c0000-0000-4000-8000-000000000002"
+        },
+        "webPath": "/s/sidr/director/finance/tuition/payers/9a7e0000-0000-4000-8000-000000000002/payments/new?amount=5000"
+      }
+    }
+  ],
+  "total": 2,
+  "minChars": 2,
+  "suggestion": null,
+  "parts": [
+    {
+      "kind": "amount",
+      "label": "5 000.00 د.ج",
+      "problem": null,
+      "without": "دفعة أحمد",
+      "choices": []
+    }
+  ],
+  "validUntil": null
+}

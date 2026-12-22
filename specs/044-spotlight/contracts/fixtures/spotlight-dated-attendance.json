@@ -1,0 +1,61 @@
+{
+  "rows": [
+    {
+      "id": "task:register:5e550000-0000-4000-8000-000000000001:5a1c0000-0000-4000-8000-000000000001",
+      "type": "task",
+      "kind": "session",
+      "title": "أخذ الحضور",
+      "subtitle": "مريم بن علي · الثالثة أ · رياضيات · 08:00 · السجل مفتوح",
+      "icon": "clipboard-check",
+      "best": true,
+      "record": null,
+      "needs": null,
+      "task": "register",
+      "target": {
+        "screen": "register",
+        "id": "5e550000-0000-4000-8000-000000000001",
+        "query": {
+          "date": "2026-12-21",
+          "student": "5a1c0000-0000-4000-8000-000000000001",
+          "mark": "absent"
+        },
+        "webPath": "/s/sidr/teacher/sessions/5e550000-0000-4000-8000-000000000001/register?student=5a1c0000-0000-4000-8000-000000000001&mark=absent"
+      }
+    },
+    {
+      "id": "task:register:5e550000-0000-4000-8000-000000000002:5a1c0000-0000-4000-8000-000000000001",
+      "type": "task",
+      "kind": "session",
+      "title": "أخذ الحضور",
+      "subtitle": "مريم بن علي · الثالثة أ · لغة عربية · 10:00 · السجل مُرسَل",
+      "icon": "clipboard-check",
+      "best": false,
+      "record": null,
+      "needs": null,
+      "task": "register",
+      "target": {
+        "screen": "register",
+        "id": "5e550000-0000-4000-8000-000000000002",
+        "query": {
+          "date": "2026-12-21",
+          "student": "5a1c0000-0000-4000-8000-000000000001",
+          "mark": "absent"
+        },
+        "webPath": "/s/sidr/teacher/sessions/5e550000-0000-4000-8000-000000000002/register?student=5a1c0000-0000-4000-8000-000000000001&mark=absent"
+      }
+    }
+  ],
+  "total": 2,
+  "minChars": 2,
+  "suggestion": null,
+  "parts": [
+    {
+      "kind": "date",
+      "label": "الاثنين 21 ديسمبر 2026",
+      "problem": null,
+      "without": "غياب مريم",
+      "choices": []
+    }
+  ],
+  "validUntil": "2026-12-22T23:00:00+00:00"
+}
