@@ -37,24 +37,29 @@ test('a later search cancels a slow earlier request and preserves the action for
   await expect(page.locator('#keep')).toHaveValue('kept');
 });
 
-test('the rail and search page update without submitting', async ({ browser, baseURL }, info) => {
+// 044 FR-001, FR-002: the rail opens the palette; Escape closes it and gives the page back.
+test('the rail search opens the palette, and the search page answers without it', async ({ browser, baseURL }, info) => {
   needsDatabase(test.skip);
   test.skip(info.project.name !== 'desktop', 'the rail is visible on the desktop');
   const context = await browser.newContext({ baseURL: baseURL! });
   await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   const page = await context.newPage();
   await page.goto('/s/sidr/director/');
-  await expect(page.locator('#rail-search-results')).toBeHidden();
-  await page.locator('.rail-search input').fill('أمين');
-  await expect(page.locator('#rail-search-results')).toBeVisible();
-  await expect(page.locator('#rail-search-results')).toContainText('أمين');
-  const searchHref = await page.locator('.rail-search').getAttribute('action');
-  expect(searchHref).toBeTruthy();
-  await page.goto(searchHref!);
+  const palette = page.locator('#spotlight');
+  await expect(palette).toBeHidden();
+  await page.locator('.rail-search').click();
+  await palette.getByRole('combobox').fill('أمين');
+  await expect(palette.locator('#search-results')).toContainText('أمين');
+  await palette.getByRole('combobox').fill('لايوجدمطابق');
+  await expect(palette.locator('.spotlight-empty')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(page).toHaveURL(/\/s\/sidr\/director\/$/);
+  // Without the script the same field is a page with a form.
+  await page.goto('/s/sidr/director/search');
   await page.locator('main input[name="q"]').fill('أمين');
+  await page.locator('main input[name="q"]').press('Enter');
   await expect(page.locator('main #search-results')).toContainText('أمين');
-  await page.locator('main input[name="q"]').fill('لايوجدمطابق');
-  await expect(page.locator('main #search-results')).not.toContainText('أمين');
   await context.close();
 });
 
@@ -74,4 +79,17 @@ test('adding staff searches people without resetting the form', async ({ browser
   await expect(page.locator('#name_ar')).toHaveValue('لايوجدمطابق');
   await expect(page.locator('#title')).toHaveValue('عنوان محفوظ');
   await context.close();
+});
+
+test('the search entry names the key of the machine', async ({ browser, baseURL }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the rail is desktop only');
+  for (const [platform, hint] of [['MacIntel', '⌘ K'], ['Win32', 'Ctrl K']]) {
+    const context = await browser.newContext({ baseURL });
+    await context.addInitScript((p) => Object.defineProperty(Navigator.prototype, 'platform', { get: () => p }), platform);
+    await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
+    const page = await context.newPage();
+    await page.goto('/s/sidr/director/');
+    await expect(page.locator('.rail-search kbd')).toHaveText(hint);
+    await context.close();
+  }
 });

@@ -140,7 +140,7 @@ suggestion box.
 | H02 | Calm state (FR-045); the teacher reminder is on the outstanding registers screen (028 FR-025) | `012:remindSessionId`, `004:remindRegisterTeacher` | `MbDecisionList`, `OfficeHomeScreen` | `OfficeHomeModel` | built |
 | H03 | Information lines: notice reach, contracts ending (FR-045) | `012:info` | `MbInfoLine` | `OfficeHomeView` | built |
 | H08 | Fee figures and recent payments, finance blocks only for a finance officer (FR-053) | `012:fees` | `MbFeesBlock` | `OfficeHomeView` | built |
-| Q01 | Global search of students, guardians and staff (FR-054) | `012:searchPeople` | `SearchScreen` | `GlobalSearchView` | built |
+| Q01 | Spotlight over records, tasks and pages (044 FR-021) | `044:spotlight` | `SearchScreen` | `SpotlightView` | built |
 | F01 | Finance follow-up list of who has not paid (006 FR-014) | `006:tuition/charges:` | `TuitionScreen` | `TuitionFollowUpView` | built |
 | F02 | Desk payment (006 FR-006) | `006:tuition/payments:` | `RecordPaymentScreen` | `RecordPaymentView` | built |
 | F03 | Guardian statement (006 FR-012) | `006:/statement:` | `StatementScreen` | `TuitionAccountView` | built |

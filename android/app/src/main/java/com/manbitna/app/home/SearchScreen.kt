@@ -1,10 +1,14 @@
 package com.manbitna.app.home
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,67 +17,154 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
+import com.manbitna.app.api.BehaviourNotesApi
 import com.manbitna.app.api.OfficeApi
-import com.manbitna.app.api.SearchResults
+import com.manbitna.app.api.SpotlightAnswer
+import com.manbitna.app.api.SpotlightRow
 import com.manbitna.app.api.Target
-import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.behaviour.BehaviourComposeSheet
+import com.manbitna.app.behaviour.ComposePupil
+import com.manbitna.app.behaviour.onlineSend
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSearchField
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.failureText
-import com.manbitna.app.ui.isolate
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.currentCoroutineContext
 
-/** The characters a query needs before the server answers; the server says the same in `minChars`. */
+/** The characters before records are asked for; tasks and pages answer from the first one (044 FR-004). */
 private const val MIN_CHARS = 2
-private const val DEBOUNCE_MS = 300L
+private const val RECORD_DEBOUNCE_MS = 300L
+private const val TASK_DEBOUNCE_MS = 80L
 
-private fun kindTitle(kind: String): Int = when (kind) {
-    "students" -> R.string.students_directory_title
-    "guardians" -> R.string.search_guardians
-    "teachers" -> R.string.teachers_directory_title
-    else -> R.string.employees_directory_title
+/** The screen a Spotlight target opens, or null when this app has none. */
+internal fun spotlightRoute(target: Target): SchoolRoute? {
+    val id = target.id
+    return when (target.screen) {
+        "page" -> pageRoute(target.query["page"])
+        "register" -> id?.let { SchoolRoute(SchoolPage.Register, it) }
+        "student_attendance" -> id?.let { SchoolRoute(SchoolPage.PupilAttendance, it) }
+        "student_guardians" -> id?.let { SchoolRoute(SchoolPage.StudentRecord, it) }
+        "family_progress", "student_progress" -> id?.let { SchoolRoute(SchoolPage.StudentProgress, it) }
+        "family_attendance" -> SchoolRoute(SchoolPage.FamilyAttendance, id)
+        "family_week" -> SchoolRoute(SchoolPage.FamilyWeek, id)
+        "student_timetable" -> id?.let { SchoolRoute(SchoolPage.SubjectWeek, it, "student") }
+        "child" -> id?.let { SchoolRoute(SchoolPage.ChildProfile, it) }
+        "presence_compose" -> id?.let { SchoolRoute(SchoolPage.PresenceCompose, it) }
+        "presence_group" -> id?.let { SchoolRoute(SchoolPage.PresenceGroup, it) }
+        "extra_session_form" -> SchoolRoute(SchoolPage.ExtraSessionForm, relatedId = id)
+        "payers" -> SchoolRoute(SchoolPage.Tuition)
+        else -> routeFor(target)
+    }
 }
 
+/** The app page behind a navigation id of the server (`nav.rs`). */
+private fun pageRoute(id: String?): SchoolRoute? = when (id) {
+    "inbox" -> SchoolPage.Inbox
+    "profile" -> SchoolPage.OwnStudentProfile
+    "today" -> SchoolPage.Today
+    "timetable", "group-week" -> SchoolPage.Timetables
+    "groups", "my-groups" -> SchoolPage.Groups
+    "notification-center" -> SchoolPage.NotificationCenter
+    "conversations" -> SchoolPage.Conversations
+    "suggestions" -> SchoolPage.Suggestions
+    "behaviour-notes" -> SchoolPage.BehaviourNotes
+    "my-behaviour-notes" -> SchoolPage.MyBehaviourNotes
+    "calendar" -> SchoolPage.Calendar
+    "late-registers" -> SchoolPage.Outstanding
+    "children-timetable" -> SchoolPage.FamilyWeek
+    "students" -> SchoolPage.Students
+    "staff" -> SchoolPage.Staff
+    "my-record" -> SchoolPage.OwnStaff
+    "people" -> SchoolPage.PeopleAdmin
+    "employees" -> SchoolPage.Employees
+    "inventory" -> SchoolPage.Inventory
+    "tuition" -> SchoolPage.Tuition
+    "pay" -> SchoolPage.Statement
+    "settings" -> SchoolPage.Settings
+    else -> null
+}?.let { SchoolRoute(it) }
+
+/** `my-week` is the teacher's registers and the family's week; `sessions` the office's lesson search. */
+private fun pageRoute(target: Target, role: String): SchoolRoute? = when (target.query["page"]) {
+    "my-week" -> SchoolRoute(if (role == "teacher") SchoolPage.Registers else SchoolPage.FamilyWeek)
+    "sessions" -> SchoolRoute(SchoolPage.Today)
+    else -> spotlightRoute(target)
+}
+
+@DrawableRes
+private fun rowIcon(name: String): Int = when (name) {
+    "user-plus" -> R.drawable.ic_user_plus
+    "clipboard-check" -> R.drawable.ic_clipboard_check
+    "pencil" -> R.drawable.ic_pencil
+    "wallet" -> R.drawable.ic_wallet
+    "receipt" -> R.drawable.ic_receipt
+    "book-open" -> R.drawable.ic_book_open
+    "calendar" -> R.drawable.ic_calendar
+    "calendar-days" -> R.drawable.ic_calendar_days
+    "bell" -> R.drawable.ic_bell
+    "phone" -> R.drawable.ic_phone
+    "users" -> R.drawable.ic_users
+    "user" -> R.drawable.ic_user
+    "graduation-cap" -> R.drawable.ic_graduation_cap
+    "clock" -> R.drawable.ic_clock
+    "file-text" -> R.drawable.ic_file_text
+    "sun" -> R.drawable.ic_sun
+    "inbox" -> R.drawable.ic_inbox
+    else -> R.drawable.ic_search
+}
+
+/** What is being looked at: typed words, a task waiting for its target, or one record's tasks. */
+private data class Step(val q: String = "", val task: String? = null, val record: String? = null, val all: Boolean = false)
+
 /**
- * Global search (012 FR-016, 022 FR-004): one field, results by kind with at most five each and a "view all"
- * that opens the directory with the same query. The server applies the same access as the web rail search.
+ * Spotlight (044): one field over records, tasks and pages. The server matches, ranks and checks access;
+ * a row only opens a page or a form, it never saves or sends (FR-014).
  */
 @Composable
 internal fun SearchScreen(
     office: OfficeApi,
-    onOpen: (Target) -> Unit,
+    role: String,
+    allows: (SchoolPage) -> Boolean,
+    onOpen: (SchoolRoute) -> Unit,
     modifier: Modifier = Modifier,
+    behaviour: BehaviourNotesApi? = null,
+    timezone: String? = null,
 ) {
     val space = LocalMbSpacing.current
-    val digits = LocalMbDigits.current
     var query by rememberSaveable { mutableStateOf("") }
-    var results by rememberKept("search-results") { mutableStateOf<SearchResults?>(null) }
-    var failure by rememberKept("search-failure") { mutableStateOf<Throwable?>(null) }
+    var task by rememberSaveable { mutableStateOf<String?>(null) }
+    var record by rememberSaveable { mutableStateOf<String?>(null) }
+    var all by rememberSaveable { mutableStateOf(false) }
+    var attempt by remember { mutableStateOf(0) }
+    var kept by rememberKept("spotlight") { mutableStateOf<Pair<Step, SpotlightAnswer>?>(null) }
+    var failure by rememberKept("spotlight-failure") { mutableStateOf<Throwable?>(null) }
     var loading by remember { mutableStateOf(false) }
-    val text = query.trim()
+    var note by remember { mutableStateOf<ComposePupil?>(null) }
+    val step = Step(query.trim(), task, record, all)
+    // Opening search is explicit, so the field takes the keyboard (FR-002).
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) { field.requestFocus() }
 
-    LoadEffect("search", text, failed = { failure != null }) {
-        if (text.length < MIN_CHARS) {
-            results = null
-            failure = null
-            loading = false
-            return@LoadEffect
-        }
-        delay(DEBOUNCE_MS)
+    LoadEffect("spotlight", step, attempt, failed = { failure != null }) {
+        if (step.q.isNotEmpty()) delay(if (step.q.length >= MIN_CHARS) RECORD_DEBOUNCE_MS else TASK_DEBOUNCE_MS)
         loading = true
         try {
-            val found = office.search(text)
+            val answer = office.spotlight(step.q, step.task, step.record, step.all)
             currentCoroutineContext().ensureActive()
-            results = found
+            kept = step to answer
             failure = null
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -83,45 +174,99 @@ internal fun SearchScreen(
         loading = false
     }
 
+    // Back unwinds one step at a time: all results, the record or task chosen, then the words (FR-002).
+    BackHandler(all || task != null || record != null || query.isNotEmpty()) {
+        when {
+            all -> all = false
+            task != null -> task = null
+            record != null -> record = null
+            else -> query = ""
+        }
+    }
+
+    fun choose(row: SpotlightRow) {
+        if (row.needs != null) {
+            task = row.task
+            query = ""
+            return
+        }
+        val target = row.target ?: return
+        val id = target.id
+        if (target.screen == "behaviour_compose" && behaviour != null && id != null) {
+            note = ComposePupil(id, row.subtitle.orEmpty().substringBefore(" · "))
+            return
+        }
+        pageRoute(target, role)?.takeIf { allows(it.page) }?.let(onOpen)
+    }
+
     Column(modifier.fillMaxSize()) {
         MbSearchField(
             query = query,
-            onQueryChange = { query = it },
-            label = stringResource(R.string.search_label),
-            modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            onQueryChange = { query = it; all = false },
+            label = stringResource(R.string.spotlight_placeholder),
+            modifier = Modifier.focusRequester(field).padding(horizontal = space.s4, vertical = space.s2),
             loading = loading,
-            clearLabel = stringResource(R.string.action_close),
+            clearLabel = stringResource(R.string.spotlight_clear),
+            showsLabel = false,
         )
-        val found = results
+        // While the next answer loads the last one stays; a settled screen never shows an older one (FR-004).
+        val answer = kept?.takeIf { it.first == step || loading }?.second
         when {
-            failure != null -> MbEmptyState(failureText(failure!!), Modifier.padding(space.s4))
-            text.length < MIN_CHARS -> MbEmptyState(stringResource(R.string.search_hint), Modifier.padding(space.s4))
-            found == null -> MbSkeleton(rows = 3, modifier = Modifier.padding(space.s4))
-            found.groups.all { it.items.isEmpty() } -> MbEmptyState(stringResource(R.string.search_none), Modifier.padding(space.s4))
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                found.groups.forEach { group ->
-                    item(key = "h-${group.kind}") {
-                        MbSectionHeader(
-                            text = stringResource(kindTitle(group.kind)),
-                            actionLabel = if (group.hasMore) stringResource(R.string.search_all) else null,
-                            onAction = if (group.hasMore) ({ onOpen(group.allTarget) }) else null,
-                        )
-                    }
-                    if (group.items.isEmpty()) {
-                        item(key = "e-${group.kind}") {
-                            MbListRow(primary = stringResource(R.string.search_none_kind), showDivider = false)
-                        }
-                    }
-                    items(group.items.size, key = { "${group.kind}-${group.items[it].id}" }) { i ->
-                        val hit = group.items[i]
-                        MbListRow(
-                            primary = hit.nameAr ?: hit.nameLatin.orEmpty(),
-                            secondary = hit.detail?.takeIf { hit.detailKind != "none" }?.let { isolate(digits.format(it)) },
-                            onClick = { onOpen(hit.target) },
-                        )
-                    }
+            failure != null -> MbBanner(
+                kind = MbBannerKind.Error,
+                text = failureText(failure!!),
+                modifier = Modifier.padding(space.s4),
+                actionLabel = stringResource(R.string.spotlight_retry),
+                onAction = { failure = null; attempt++ },
+            )
+            answer == null -> MbSkeleton(rows = 3, modifier = Modifier.padding(space.s4))
+            answer.rows.isEmpty() -> Column {
+                MbEmptyState(stringResource(R.string.spotlight_none), Modifier.padding(space.s4))
+                answer.suggestion?.let {
+                    MbListRow(primary = "${stringResource(R.string.spotlight_did_you_mean)} $it", onClick = { query = it })
                 }
             }
+            else -> LazyColumn(Modifier.fillMaxSize()) {
+                itemsIndexed(answer.rows, key = { _, row -> row.id }) { i, row ->
+                    if (i == 0 && task == null && record == null) {
+                        if (step.q.isEmpty()) MbSectionHeader(stringResource(R.string.spotlight_suggested))
+                        else if (row.best) MbSectionHeader(stringResource(R.string.spotlight_best))
+                    }
+                    if (i == 1 && answer.rows[0].best) MbSectionHeader(stringResource(R.string.spotlight_more))
+                    MbListRow(
+                        primary = row.title,
+                        secondary = row.subtitle,
+                        icon = rowIcon(row.icon),
+                        trailing = row.record?.let { key ->
+                            {
+                                IconButton(onClick = { record = key; query = ""; task = null }) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_chevron_right),
+                                        contentDescription = "${stringResource(R.string.spotlight_browse)}: ${row.title}",
+                                    )
+                                }
+                            }
+                        },
+                        onClick = { choose(row) },
+                    )
+                }
+                if (!all && answer.total > answer.rows.size) {
+                    item { MbListRow(primary = stringResource(R.string.spotlight_all), chevron = true, onClick = { all = true }) }
+                }
+            }
+        }
+    }
+
+    note?.let { pupil ->
+        behaviour?.let { api ->
+            BehaviourComposeSheet(
+                api = api,
+                pupils = listOf(pupil),
+                onDismiss = { note = null },
+                send = { onlineSend(api, it) },
+                onDone = { note = null },
+                timezone = timezone,
+            )
         }
     }
 }

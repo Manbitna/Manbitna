@@ -173,6 +173,7 @@ internal fun RoleShell(
                         language = language,
                         onMessageSchool = { id -> open(SchoolRoute(SchoolPage.Enquiry, id)) },
                         onOpenProfile = { open(SchoolRoute(SchoolPage.FamilyProfiles)) },
+                        onOpenSearch = { open(SchoolRoute(SchoolPage.Search)) },
                         onOpenStatement = { open(SchoolRoute(SchoolPage.Statement)) },
                         onOpenProgress = child?.studentId?.takeIf { access.allows(SchoolPage.StudentProgress) }
                             ?.let { id -> { open(SchoolRoute(SchoolPage.StudentProgress, id)) } },
@@ -190,6 +191,7 @@ internal fun RoleShell(
                         language = language,
                         onMessageSchool = { _ -> open(SchoolRoute(SchoolPage.Enquiry)) },
                         onOpenProfile = { open(SchoolRoute(SchoolPage.OwnStudentProfile)) },
+                        onOpenSearch = { open(SchoolRoute(SchoolPage.Search)) },
                     )
                 }
                 SchoolPage.Registers -> MyRegistersScreen(

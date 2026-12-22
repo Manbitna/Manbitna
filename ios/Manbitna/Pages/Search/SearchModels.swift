@@ -1,77 +1,99 @@
 import Foundation
 
-/// One result of the global search (017 FR-037): a student, a family (guardian) or a staff member.
-struct SearchHit: Identifiable, Equatable, Sendable {
-    enum Kind: String, Sendable { case student, guardian, staff }
-
-    var kind: Kind
+/// One Spotlight row (044): a record, a task or a page. The server matches, ranks and checks access.
+struct SpotlightRow: Identifiable, Equatable, Sendable {
     var id: String
     var title: String
-    var detail: String?
+    var subtitle: String?
+    var icon: String = "search"
+    var best = false
+    /// Pass back as `record` to browse this record's tasks.
+    var record: String?
+    /// A kind of record to choose before the `task` can open.
+    var needs: String?
+    var task: String?
+    var target: SpotlightTarget?
 }
 
-/// The three result groups; a group the role may not search stays empty and is not drawn.
-struct SearchResults: Equatable, Sendable {
-    var students: [SearchHit] = []
-    var guardians: [SearchHit] = []
-    var staff: [SearchHit] = []
-
-    var isEmpty: Bool { students.isEmpty && guardians.isEmpty && staff.isEmpty }
+struct SpotlightTarget: Equatable, Sendable {
+    var screen: String
+    var id: String?
+    var page: String?
 }
 
-/// Search across students, families and staff. Today the live service composes the three directory reads
-/// the roles already have (002 and 003); the shared JSON search API (012 R10) replaces it behind this port.
-protocol GlobalSearchService: Sendable {
-    func search(_ query: String) async throws -> SearchResults
+struct SpotlightAnswer: Equatable, Sendable {
+    var rows: [SpotlightRow] = []
+    var total = 0
+    var suggestion: String?
 }
 
-/// The least a search is asked to answer: two characters, as the web (`search-hint`).
-enum SearchRules {
+/// What is being looked at: typed words, a task waiting for its target, or one record's tasks.
+struct SpotlightStep: Hashable, Sendable {
+    var q = ""
+    var task: String?
+    var record: String?
+    var all = false
+}
+
+protocol SpotlightService: Sendable {
+    func answer(_ step: SpotlightStep) async throws -> SpotlightAnswer
+}
+
+/// Records are asked for from two characters; tasks and pages answer from the first one (FR-004).
+enum SpotlightRules {
     static let minimumLength = 2
-    static let perGroup = 5
 
-    static func normalized(_ query: String) -> String? {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.count >= minimumLength ? text : nil
+    static func pause(_ q: String) -> Duration? {
+        q.isEmpty ? nil : .milliseconds(q.count >= minimumLength ? 300 : 80)
     }
 }
 
 @MainActor @Observable
-final class GlobalSearchModel {
-    enum Phase: Equatable { case idle, loading, done(SearchResults), failed(String) }
-
-    private let service: any GlobalSearchService
+final class SpotlightModel {
+    private let service: any SpotlightService
     private var generation = 0
 
     var query = ""
-    private(set) var phase: Phase = .idle
+    private(set) var task: String?
+    private(set) var record: String?
+    var all = false
+    private(set) var answer: SpotlightAnswer?
+    private(set) var loading = false
+    private(set) var failure: String?
+    private(set) var attempt = 0
 
-    init(service: any GlobalSearchService) { self.service = service }
+    init(service: any SpotlightService) { self.service = service }
 
-    /// The query that is worth sending; nil while it is too short.
-    var effectiveQuery: String? { SearchRules.normalized(query) }
-
-    func prepare() {
-        generation += 1
-        phase = effectiveQuery == nil ? .idle : .loading
+    var step: SpotlightStep {
+        SpotlightStep(q: query.trimmingCharacters(in: .whitespacesAndNewlines), task: task, record: record, all: all)
     }
 
-    /// Runs the current query; a newer query makes an older answer arrive unseen.
+    var canStepBack: Bool { all || task != nil || record != nil }
+
+    func browse(_ record: String) { self.record = record; task = nil; query = "" }
+    func choose(task: String) { self.task = task; query = "" }
+    func retry() { failure = nil; attempt += 1 }
+
+    /// One step at a time: all results, then the task or record chosen (FR-002).
+    func stepBack() {
+        if all { all = false } else if task != nil { task = nil } else { record = nil }
+    }
+
+    /// Asks for the current step; an older answer arrives unseen (FR-004).
     func run(message: (Error) -> String) async {
         generation += 1
         let mine = generation
-        guard let text = effectiveQuery else {
-            phase = .idle
-            return
-        }
-        phase = .loading
+        let asked = step
+        loading = true
         do {
-            let results = try await service.search(text)
-            guard !Task.isCancelled, mine == generation, effectiveQuery == text else { return }
-            phase = .done(results)
+            let found = try await service.answer(asked)
+            guard !Task.isCancelled, mine == generation, step == asked else { return }
+            answer = found
+            failure = nil
         } catch {
-            guard !Task.isCancelled, mine == generation, effectiveQuery == text, !(error is CancellationError) else { return }
-            phase = .failed(message(error))
+            guard !Task.isCancelled, mine == generation, !(error is CancellationError) else { return }
+            failure = message(error)
         }
+        loading = false
     }
 }

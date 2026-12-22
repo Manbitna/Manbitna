@@ -299,6 +299,67 @@ async fn search_follows_the_web_rail_search_and_its_access() {
 }
 
 #[tokio::test]
+async fn spotlight_answers_in_the_contract_shape() {
+    // 044 T005, FR-021: specs/044-spotlight/contracts/openapi.yaml.
+    let Some(site) = site().await else { return };
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let t = site.token_for(m).await;
+    let get = |query: String| format!("/api/v1/m/{m}/spotlight?{query}");
+
+    let r = site.api(Method::GET, &get(String::new()), &t, None).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.body);
+    assert_eq!(r.header("cache-control"), "no-store");
+    let idle = r.json();
+    let envelope: std::collections::BTreeSet<String> = ["rows", "total", "minChars", "suggestion"].map(String::from).into_iter().collect();
+    assert_eq!(keys(&idle), envelope, "{idle}");
+    assert_eq!(idle["minChars"], 2);
+    let shortcuts = idle["rows"].as_array().unwrap();
+    assert!((1..=4).contains(&shortcuts.len()) && shortcuts.iter().all(|r| r["type"] != "record"), "no names before typing: {idle}");
+
+    let found = site.api(Method::GET, &get(format!("all=true&q={}", enc("أمين"))), &t, None).await.json();
+    let rows = found["rows"].as_array().unwrap();
+    assert!(rows.iter().any(|r| r["type"] == "record") && rows.iter().any(|r| r["type"] == "task"), "{found}");
+    assert_eq!(found["total"].as_u64(), Some(rows.len() as u64), "all=true collapses nothing");
+    let row: std::collections::BTreeSet<String> =
+        ["id", "type", "kind", "title", "subtitle", "icon", "best", "record", "needs", "task", "target"].map(String::from).into_iter().collect();
+    for r in rows {
+        assert_eq!(keys(r), row, "{r}");
+        assert!(["record", "task", "page"].contains(&r["type"].as_str().unwrap()), "{r}");
+        // A row opens a target or asks for one.
+        if r["target"].is_null() {
+            assert!(r["needs"].is_string() && r["task"].is_string(), "{r}");
+        } else {
+            assert!(r["target"]["screen"].is_string() && r["target"]["webPath"].as_str().is_some_and(|p| p.starts_with("/s/sidr/director")), "{r}");
+        }
+    }
+
+    // Name and class in one query; a misspelled name is proposed, never applied (FR-007, FR-008).
+    let row = site.db.owner.query_one(
+        "SELECT p.name_ar, g.label FROM students s JOIN persons p ON p.id = s.person_id \
+           JOIN group_enrolments e ON e.student_id = s.id AND e.ends_on IS NULL JOIN groups g ON g.id = e.group_id AND g.archived_at IS NULL \
+          WHERE s.school_id = $1 AND s.status = 'enrolled' AND length(split_part(p.name_ar, ' ', 1)) >= 4 ORDER BY s.created_at LIMIT 1",
+        &[&ids::SIDR],
+    ).await.unwrap();
+    let (name, label): (String, String) = (row.get(0), row.get(1));
+    let first = name.split(' ').next().unwrap();
+    let class = label.split(' ').max_by_key(|w| w.chars().count()).unwrap();
+    let both = site.api(Method::GET, &get(format!("all=true&q={}", enc(&format!("{first} {class}")))), &t, None).await.json();
+    assert!(both["rows"].as_array().unwrap().iter().any(|r| r["type"] == "record" && r["title"].as_str().unwrap().contains(&name)), "{first} {class}: {both}");
+    let mut letters: Vec<char> = first.chars().collect();
+    letters.insert(2, letters[1]);
+    let typo: String = letters.into_iter().collect();
+    let proposed = site.api(Method::GET, &get(format!("q={}", enc(&typo))), &t, None).await.json();
+    assert_eq!(proposed["rows"].as_array().map(Vec::len), Some(0), "{proposed}");
+    assert!(proposed["suggestion"].is_string(), "{typo}: {proposed}");
+
+    // A record's own tasks, and no anonymous answer.
+    let record = rows.iter().find_map(|r| r["record"].as_str()).unwrap().to_string();
+    let tasks = site.api(Method::GET, &get(format!("record={record}")), &t, None).await.json();
+    assert!(tasks["rows"].as_array().is_some_and(|r| !r.is_empty()), "{tasks}");
+    assert_eq!(site.api(Method::GET, &get(String::new()), "nope", None).await.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
 async fn the_context_tells_the_apps_the_currency_minor_units() {
     let Some(site) = site().await else { return };
     let m = ids::MEMBERSHIP_SIDR_DIRECTOR;

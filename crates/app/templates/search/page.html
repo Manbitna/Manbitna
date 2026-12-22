@@ -1,13 +1,13 @@
 {% extends "layouts/app.html" %}
-{# Global search page (012 FR-016, research R10). The rail's box submits here; the results are
-   search/_results.html, which an htmx request gets alone. #}
+{# Spotlight without JavaScript (044 FR-001): the palette's field as a page. With JavaScript the shell's
+   search control opens the palette instead and this page is only reached directly. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% block page %}
-{{ nav::page_header(tr.t("search-title"), no_actions, "", "", "", false) }}
-<form method="get" action="{{ shell.search_href }}" class="filter-bar" role="search" hx-get="{{ shell.search_href }}" hx-trigger="input changed delay:250ms, search" hx-target="#search-results" hx-swap="outerHTML" hx-sync="this:replace">
-  {{ inputs::search("q", shell.search_label, "", "", q, tr.t("action-close")) }}
+{{ nav::page_header(tr.t("spotlight-title"), no_actions, "", "", "", false) }}
+<form method="get" action="{{ shell.search_href }}" class="filter-bar" role="search">
+  {{ inputs::search("q", tr.t("spotlight-placeholder"), "", "", q, tr.t("action-close")) }}
   {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
 </form>
 {% include "search/_results.html" %}

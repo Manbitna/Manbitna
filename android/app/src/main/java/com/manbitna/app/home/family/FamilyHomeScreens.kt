@@ -156,6 +156,7 @@ fun GuardianHomeScreen(
     onOpenProgress: (() -> Unit)? = null,
     /** 005 FR-033: opens a child-specific notice outside الرسائل. */
     onOpenChildItem: (String) -> Unit = {},
+    onOpenSearch: (() -> Unit)? = null,
 ) {
     val childItems = rememberOpenChildItems(api.inbox.withSession(session).forMembership(context.membershipId), context.membershipId)
     val load = rememberFamilyData(
@@ -178,6 +179,7 @@ fun GuardianHomeScreen(
         onOpenAccount = onOpenAccount,
         onSwitchContext = onSwitchContext,
         onCall = dial,
+        onSearch = onOpenSearch,
         onMessageSchool = { onMessageSchool(selectedChild?.studentId) },
         onOpenProfile = onOpenProfile,
         onOpenStatement = onOpenStatement,
@@ -205,6 +207,7 @@ fun StudentHomeScreen(
     modifier: Modifier = Modifier,
     onMessageSchool: (childId: String?) -> Unit = onOpenMessages,
     onOpenProfile: (() -> Unit)? = null,
+    onOpenSearch: (() -> Unit)? = null,
 ) {
     var ownId by rememberKept("own-id", context.membershipId) { mutableStateOf<String?>(null) }
     var showCard by remember(context.membershipId) { mutableStateOf(false) }
@@ -229,6 +232,7 @@ fun StudentHomeScreen(
         onOpenAccount = onOpenAccount,
         onSwitchContext = onSwitchContext,
         onCall = dial,
+        onSearch = onOpenSearch,
         onMessageSchool = { onMessageSchool(null) },
         onOpenProfile = onOpenProfile,
         onRetry = load.retry,
@@ -392,6 +396,7 @@ fun FamilyHomeContent(
     /** 038: a presence request's Home card shows the guardian's answer (US4 AC1). */
     presence: com.manbitna.app.presence.PresenceApi? = null,
     onOpenChildItem: (String) -> Unit = {},
+    onSearch: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -425,7 +430,7 @@ fun FamilyHomeContent(
         modifier = modifier.fillMaxSize().background(colors.bg),
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
-        item(key = "band") { FamilyBand(data, onSelectChild, { if (onSwitchContext == null) onOpenAccount() else menu = true }, logo) }
+        item(key = "band") { FamilyBand(data, onSelectChild, { if (onSwitchContext == null) onOpenAccount() else menu = true }, logo, onSearch) }
         onOpenCard?.let { openCard ->
             item(key = "attendance-card") {
                 MbButton(
@@ -686,7 +691,7 @@ fun FamilySubjectBand(name: String, children: List<ChildSummary>, selectedId: St
 }
 
 @Composable
-private fun FamilyBand(data: FamilyHomeData, onSelectChild: (String) -> Unit, onOpenAccount: () -> Unit, logo: @Composable () -> Unit) {
+private fun FamilyBand(data: FamilyHomeData, onSelectChild: (String) -> Unit, onOpenAccount: () -> Unit, logo: @Composable () -> Unit, onSearch: (() -> Unit)? = null) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
@@ -698,6 +703,7 @@ private fun FamilyBand(data: FamilyHomeData, onSelectChild: (String) -> Unit, on
             onClick = onOpenAccount,
             logo = logo,
             modifier = Modifier.padding(top = space.s1, bottom = space.s2),
+            search = onSearch,
         )
         // The stored names, whole: the first word of «عبد الرحمن» and «عبد الله» is the same (015 FR-035).
         val fullName = data.personName.trim()

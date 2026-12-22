@@ -911,9 +911,9 @@ private fun SignedInSchool(
                                 modifier,
                             )
                             SchoolPage.Search -> SearchScreen(
-                                clients.office,
-                                { target -> routeFor(target)?.takeIf { access.allows(it.page) }?.let(open) },
-                                modifier,
+                                clients.office, context.role, access::allows, open, modifier,
+                                behaviour = clients.behaviour.takeIf { context.role == "teacher" || context.role == "director" },
+                                timezone = context.settings.timezone,
                             )
                             // 028 FR-032 (M12): حسابي is a menu; each row is its own page, named by the route id.
                             SchoolPage.Account -> state.me?.let {

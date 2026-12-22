@@ -115,16 +115,28 @@ data class HomeSummary(
     val notificationUnreadBadge: Int? = null,
 )
 
-data class SearchHit(val id: String, val nameAr: String?, val nameLatin: String?, val detailKind: String, val detail: String?, val target: Target)
+/** One Spotlight row (044): a record, a task or a page. The server matches, ranks and checks access. */
+data class SpotlightRow(
+    val id: String,
+    val type: String,
+    val title: String,
+    val subtitle: String?,
+    val icon: String,
+    val best: Boolean,
+    /** Pass back as `record` to browse this record's tasks. */
+    val record: String?,
+    /** A kind of record to choose before the [task] can open. */
+    val needs: String?,
+    val task: String?,
+    val target: Target?,
+)
 
-data class SearchGroup(val kind: String, val hasMore: Boolean, val items: List<SearchHit>, val allTarget: Target)
-
-data class SearchResults(val q: String, val minChars: Int, val groups: List<SearchGroup>)
+data class SpotlightAnswer(val rows: List<SpotlightRow>, val total: Int, val suggestion: String?)
 
 /** The office home and global search endpoints (012 contract). */
 interface OfficeApi {
     suspend fun homeSummary(): HomeSummary
-    suspend fun search(q: String): SearchResults
+    suspend fun spotlight(q: String, task: String? = null, record: String? = null, all: Boolean = false): SpotlightAnswer
     suspend fun remind(sessionId: String)
 }
 
@@ -138,7 +150,9 @@ class HttpOfficeApi(
 
     override suspend fun homeSummary(): HomeSummary = parseHomeSummary(http.get("/home/summary"))
 
-    override suspend fun search(q: String): SearchResults = parseSearch(http.get("/search", "q" to q))
+    override suspend fun spotlight(q: String, task: String?, record: String?, all: Boolean): SpotlightAnswer = parseSpotlight(
+        http.get("/spotlight", "q" to q, "task" to task, "record" to record, "all" to "true".takeIf { all }),
+    )
 
     override suspend fun remind(sessionId: String) {
         http.request("POST", "/sessions/$sessionId/register/remind", JSONObject())
@@ -257,17 +271,13 @@ internal fun parseHomeSummary(o: JSONObject): HomeSummary {
     )
 }
 
-internal fun parseSearch(o: JSONObject) = SearchResults(
-    q = o.optString("q"),
-    minChars = o.optInt("minChars", 2),
-    groups = o.list("groups").mapJson { g ->
-        SearchGroup(
-            kind = g.getString("kind"),
-            hasMore = g.optBoolean("hasMore"),
-            items = g.list("items").mapJson {
-                SearchHit(it.getString("id"), it.str("nameAr"), it.str("nameLatin"), it.optString("detailKind"), it.str("detail"), target(it, "target"))
-            },
-            allTarget = target(g, "allTarget"),
+internal fun parseSpotlight(o: JSONObject) = SpotlightAnswer(
+    rows = o.list("rows").mapJson {
+        SpotlightRow(
+            it.getString("id"), it.getString("type"), it.getString("title"), it.str("subtitle"), it.optString("icon"),
+            it.optBoolean("best"), it.str("record"), it.str("needs"), it.str("task"), it.obj("target")?.let(::parseTarget),
         )
     },
+    total = o.optInt("total"),
+    suggestion = o.str("suggestion"),
 )

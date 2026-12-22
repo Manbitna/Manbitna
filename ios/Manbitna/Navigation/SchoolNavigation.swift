@@ -130,8 +130,8 @@ struct SchoolAccess: Sendable, Equatable {
         // 039 FR-001, FR-019, FR-005a: every teacher adds for her own groups; the list and the types are the direction's.
         case .ExtraSessionForm: office || role == "teacher"
         case .ExtraSessions, .ExtraSessionTypes: office
-        // 012 R10: the office and a finance officer who may read students search the directory.
-        case .Search: office || (role == "finance_officer" && permissions.contains("tuition"))
+        // 044: everyone searches; the server returns only what the membership may open.
+        case .Search: role != "operator"
         // 038 FR-005: only the director and administrators handle requests (tracking); a guardian answers.
         case .PresenceRequest: office || role == "guardian"
         case .PresenceGroup, .PresenceCompose: office

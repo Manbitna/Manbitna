@@ -38,6 +38,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route("/api/v1/m/{membershipId}/home/summary", get(summary))
         .route("/api/v1/m/{membershipId}/search", get(search))
+        .route("/api/v1/m/{membershipId}/spotlight", get(spotlight))
 }
 
 /// The fee block's data: the same two reads as the web finance block.
@@ -336,6 +337,34 @@ async fn search(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<st
     let actor = req.actor.clone();
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &search_json(&actor, &q, &groups)))
+}
+
+/// `GET /spotlight` (044): the ranked rows of the field, for the apps and the director's MCP.
+async fn spotlight(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Query(query): Query<std::collections::HashMap<String, String>>) -> Result<Response, Problem> {
+    let params = crate::spotlight::Params::read(&query);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let answer = crate::spotlight::run(&req, &params, now_utc(&config)).await.map_err(|e| auth.internal(e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &spotlight_json(&answer)))
+}
+
+fn spotlight_json(answer: &crate::spotlight::Answer) -> Value {
+    let rows: Vec<Value> = answer
+        .rows
+        .iter()
+        .map(|r| {
+            json!({
+                "id": r.id, "type": r.kind_of_row, "kind": r.record_kind, "title": r.title, "subtitle": r.subtitle,
+                "icon": r.icon, "best": r.best, "record": r.record, "needs": r.needs, "task": r.task,
+                "target": r.target.as_ref().map(|t| {
+                    let query: Vec<(&str, String)> = t.query.clone();
+                    target(t.screen, t.id, &query, t.web_path.clone())
+                }),
+            })
+        })
+        .collect();
+    json!({ "rows": rows, "total": answer.total, "minChars": crate::spotlight::MIN_CHARS, "suggestion": answer.suggestion })
 }
 
 #[cfg(test)]

@@ -363,7 +363,8 @@ private struct ShellContent: View {
         // No role and name line: the greeting below names the person, and the switcher shows the role.
         return OfficeIdentity(
             schoolName: app.context?.school.name ?? "", roleAndPerson: "", logo: logo,
-            onSwitch: { showingSwitcher = true }
+            onSwitch: { showingSwitcher = true },
+            onSearch: { open(SchoolRoute(.Search)) }
         )
     }
 

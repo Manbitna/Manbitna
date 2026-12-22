@@ -1,22 +1,7 @@
-/* Manbitna UI helpers (feature 009 T053, T037). No dependencies, no strings: every word comes
-   from the server-rendered markup. Native <dialog> does the real work (focus trap, Escape, focus
-   returning to the trigger); this island adds only what it cannot:
-   - the reason gate: a confirm button marked data-confirm stays disabled until the dialog's
-     [data-reason] text area holds 3 characters (the server enforces it again);
-   - invoker fallback: command="show-modal" / "close" with commandfor for browsers without it;
-   - sheets close on a backdrop tap; [data-dismiss] removes its closest matching ancestor;
-   - the call sheet (feature 002): a link to a sheet's anchor ([data-call-open]) opens it as a modal,
-     and [data-sheet-close] closes it; without JavaScript the link is followed and the :target rule
-     of students.css shows the sheet; [data-sheet-open] does the same for the bottom bar's "more"
-     (feature 001 FR-012), kept apart so that no page mistakes it for a call action;
-   - the needs-attention list (027 FR-030): [data-attention-toggle] shows the cards past the fifth in place;
-   - a filter form (form[data-filter-form], feature 002) submits when a select or radio changes, but
-     only when htmx is not on the page: with htmx the form's own hx-trigger reloads the rows;
-   - the selected tab is scrolled into view;
-   - a failed write of an enhanced form (015 FR-002): the form keeps what was typed, a notice from the
-     shell's <template id="form-failure"> says whether the write was refused (4xx: not saved) or could
-     not be confirmed (5xx, lost connection, timeout: check first), and a tap, never the script, sends
-     it again. */
+/* Manbitna UI helpers (009 T037, T053): what native <dialog> cannot do. No strings. Reason gate,
+   invoker fallback, sheets, call sheet (002), needs-attention list (027 FR-030), filter forms without
+   htmx, selected tab in view, failed writes (015 FR-002), and the palette's loader (044): its script
+   is fetched on first use, the search page if that fails. */
 (() => {
   // Only the home and account load install.js. Keep the same platform gate on the rail.
   if (document.querySelector('[data-install-rail], [data-school-install]') &&
@@ -25,6 +10,21 @@
     document.documentElement.setAttribute('data-install-desktop', '');
     window.addEventListener('appinstalled', () => document.documentElement.removeAttribute('data-install-desktop'));
   }
+  // The key hint names this machine's key; the server cannot know it (044 FR-002).
+  if (/^(Mac|iP)/.test(navigator.platform))
+    document.querySelectorAll(".rail-search kbd").forEach((k) => (k.textContent = "⌘ K"));
+  const palette = document.getElementById("spotlight");
+  const wake = (e, asked) => {
+    if (!asked || !palette || palette.dataset.ready) return;
+    e.preventDefault();
+    e.target.closest?.("dialog")?.close();
+    palette.dataset.ready = "1";
+    const s = Object.assign(document.createElement("script"), { src: "/js/spotlight.js" });
+    s.onerror = () => location.assign(palette.dataset.href);
+    document.head.append(s);
+  };
+  document.addEventListener("click", (e) => wake(e, !e.metaKey && !e.ctrlKey && e.target.closest(`[data-spotlight],a[href="${palette?.dataset.href}"]`)));
+  document.addEventListener("keydown", (e) => wake(e, (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"));
   const openers = new WeakMap();
   const focusError = (root) =>
     root.querySelector('[aria-invalid="true"]')?.focus();

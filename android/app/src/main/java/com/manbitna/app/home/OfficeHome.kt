@@ -227,6 +227,7 @@ internal fun OfficeHomeScreen(
         allows = allows,
         onRetry = { attempt++ },
         onAccount = { account = true },
+        onSearch = { onOpen(SchoolRoute(SchoolPage.Search)) },
         onAbsentees = { absentees = true },
         onOpen = onOpen,
         onTarget = open,
@@ -341,6 +342,7 @@ internal fun OfficeHomeContent(
     allows: (SchoolPage) -> Boolean,
     onRetry: () -> Unit,
     onAccount: () -> Unit,
+    onSearch: (() -> Unit)? = null,
     onAbsentees: () -> Unit,
     onOpen: (SchoolRoute) -> Unit,
     onTarget: (Target) -> Unit,
@@ -375,6 +377,7 @@ internal fun OfficeHomeContent(
                         onClick = onAccount,
                         logo = logo,
                         modifier = Modifier.padding(bottom = space.s4),
+                        search = onSearch,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
                         date?.let {

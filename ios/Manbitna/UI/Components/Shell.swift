@@ -213,27 +213,60 @@ struct MbBandIdentity<Logo: View>: View {
     let roleAndPerson: String
     let switchLabel: String
     let action: () -> Void
+    /// Spotlight, at the end of the row (044).
+    var search: (() -> Void)?
     @ViewBuilder var logo: () -> Logo
     @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
     @ScaledMetric(relativeTo: .body) private var logoSide: CGFloat = 46
 
     var body: some View {
-        Button(action: action) {
+        if let search {
+            // With the search button beside it, the name alone opens the switcher and there is no chevron (044).
             HStack(spacing: Tokens.Space.s3) {
-                logo()
-                    .frame(width: logoSide, height: logoSide)
-                    .background(theme.colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
-                    .clipShape(RoundedRectangle(cornerRadius: theme.radius.control))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: schoolName).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.onMain)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !roleAndPerson.isEmpty { MbBandMeta(text: roleAndPerson, lineLimit: 1) }
+                mark
+                switcher { names }
+                Spacer(minLength: 0)
+                Button(action: search) {
+                    MbIconImage(name: "search", size: Tokens.Size.iconLg, color: theme.colors.onMain)
+                        .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
+                        .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                MbIconImage(name: "chevron-down", size: 18, color: theme.colors.onMain)
+                .buttonStyle(.plain)
+                .accessibilityLabel(l10n.t("spotlight-open"))
+                .accessibilityIdentifier("school-header.search")
             }
-            .frame(minHeight: Tokens.Size.touchTarget)
-            .contentShape(Rectangle())
+        } else {
+            switcher {
+                HStack(spacing: Tokens.Space.s3) {
+                    mark
+                    names.frame(maxWidth: .infinity, alignment: .leading)
+                    MbIconImage(name: "chevron-down", size: 18, color: theme.colors.onMain)
+                }
+            }
+        }
+    }
+
+    private var mark: some View {
+        logo()
+            .frame(width: logoSide, height: logoSide)
+            .background(theme.colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
+            .clipShape(RoundedRectangle(cornerRadius: theme.radius.control))
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: schoolName).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.onMain)
+                .fixedSize(horizontal: false, vertical: true)
+            if !roleAndPerson.isEmpty { MbBandMeta(text: roleAndPerson, lineLimit: 1) }
+        }
+    }
+
+    private func switcher(@ViewBuilder _ label: () -> some View) -> some View {
+        Button(action: action) {
+            label()
+                .frame(minHeight: Tokens.Size.touchTarget)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)

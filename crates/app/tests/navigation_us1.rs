@@ -413,50 +413,72 @@ async fn the_child_query_selects_only_a_linked_child() {
     assert!(!page.body.contains(&amine) && !page.body.contains(&amine_no), "an ended link shows nothing of the child");
 }
 
-/// The names a search page lists in the group of `kind`.
-fn search_group(body: &str, kind: &str) -> Option<String> {
-    body.split(&format!(r#"data-search-kind="{kind}""#)).nth(1).map(|g| g.split("</section>").next().unwrap_or_default().to_string())
+/// The rows of the search page that open a record under `path`.
+fn found(body: &str, path: &str) -> String {
+    let results = body.split(r#"id="search-results""#).nth(1).unwrap_or_default();
+    let results = results.split("spotlight-directories").next().unwrap_or_default();
+    results.split(r#"class="spotlight-main""#).filter(|row| row.contains(&format!("/{path}/"))).collect()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn global_search_lists_only_what_each_role_may_already_find() {
-    // 012 T039, T063, FR-016: each kind needs its own permission, nothing comes from another school,
-    // and a phone number matches only for a holder of contact_visibility.
+    // 044 FR-005, FR-019 (was 012 FR-016): each kind needs its own permission, nothing comes from
+    // another school, and a phone number matches only for a holder of contact_visibility.
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let home = site.get("/s/sidr/director/", &director).await;
-    assert!(home.body.contains(r#"action="/s/sidr/director/search""#), "the rail's search box");
-    let page = site.get(&format!("/s/sidr/director/search?q={}", app::forms::url_encode("أمين")), &director).await;
+    assert!(home.body.contains(r#"href="/s/sidr/director/search" data-spotlight"#), "the search control");
+    let q = app::forms::url_encode("أمين");
+    let page = site.get(&format!("/s/sidr/director/search?all=true&q={q}"), &director).await;
     assert_eq!(page.status, StatusCode::OK);
-    assert!(search_group(&page.body, "students").unwrap().contains("أمين"), "a student by name");
-    // 018 FR-001 split the former staff group into two directory destinations.
-    let restricted = ["guardians", "teachers", "employees"];
-    for kind in restricted {
-        assert!(search_group(&page.body, kind).is_some(), "missing {kind} search results");
-    }
+    assert!(found(&page.body, "students").contains("أمين"), "a student by name");
+    assert!(page.body.contains("/director/guardians?q="), "the route to the directory keeps the query");
 
-    // A teacher has no box and no group; a finance officer with tuition finds students only.
+    // A teacher gets the field, never guardians or staff; a finance officer no guardians.
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
-    assert!(!site.get("/s/sidr/teacher/", &teacher).await.body.contains("/search\""));
-    let t = site.get("/s/sidr/teacher/search?q=ab", &teacher).await.body;
-    assert!(search_group(&t, "students").is_none() && restricted.iter().all(|kind| search_group(&t, kind).is_none()));
+    let t = site.get(&format!("/s/sidr/teacher/search?all=true&q={q}"), &teacher).await.body;
+    assert!(found(&t, "guardians").is_empty() && found(&t, "office/staff").is_empty());
     let finance = site.member("finance_officer", "finance-search@example.test", None).await;
     site.grant(finance, "tuition").await;
-    let f = site.get(&format!("/s/sidr/finance_officer/search?q={}", app::forms::url_encode("أمين")), &site.cookie_for(finance).await).await.body;
-    assert!(search_group(&f, "students").is_some() && restricted.iter().all(|kind| search_group(&f, kind).is_none()));
+    let f = site.get(&format!("/s/sidr/finance_officer/search?all=true&q={q}"), &site.cookie_for(finance).await).await.body;
+    assert!(!found(&f, "students").is_empty() && found(&f, "guardians").is_empty() && found(&f, "office/staff").is_empty());
 
     // Another school's director finds no Sidr student.
     let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await;
-    let n = site.get(&format!("/s/nour/director/search?q={}", app::forms::url_encode("أمين")), &nour).await.body;
+    let n = site.get(&format!("/s/nour/director/search?all=true&q={q}"), &nour).await.body;
     assert!(!n.contains("أمين بن علي"));
 
     // Fatima's number: the desk (contact_visibility) finds her by its last digits; Yusuf (no grant) does not.
     let desk = site.cookie_for(sids::MEMBERSHIP_SIDR_DESK).await;
-    let with = site.get("/s/sidr/administrator/search?q=112233", &desk).await.body;
-    assert!(search_group(&with, "guardians").unwrap().contains("فاطمة"), "{with}");
+    let with = site.get("/s/sidr/administrator/search?all=true&q=112233", &desk).await.body;
+    assert!(found(&with, "guardians").contains("فاطمة"), "{with}");
     let yusuf = site.cookie_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
-    let without = site.get("/s/sidr/administrator/search?q=112233", &yusuf).await.body;
+    let without = site.get("/s/sidr/administrator/search?all=true&q=112233", &yusuf).await.body;
     assert!(!without.contains("فاطمة") && !without.contains("112233</"), "no phone match without the grant");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn spotlight_page_renders_each_state_right_to_left() {
+    // 044 T010, FR-001, FR-003: the field without JavaScript, and the fragment the palette shows.
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let page = |query: String| format!("/s/sidr/director/search{query}");
+
+    let idle = site.get(&page(String::new()), &director).await;
+    assert_eq!(idle.status, StatusCode::OK);
+    assert!(idle.body.contains(r#"dir="rtl""#) && idle.body.contains(r#"role="search""#));
+    assert!(idle.body.contains(r#"role="grid""#) && !idle.body.contains(r#"data-kind="record""#), "shortcuts, never names");
+
+    let none = site.get(&page(format!("?q={}", app::forms::url_encode("زززز"))), &director).await.body;
+    assert!(none.contains("spotlight-empty") && !none.contains(r#"role="grid""#));
+
+    let step = site.get(&page("?task=attendance".into()), &director).await.body;
+    assert!(step.contains("spotlight-back"), "a chosen task can be left");
+
+    let request = Request::builder().uri(page("?q=".into())).header("cookie", &director).header("x-fragment", "1").body(Body::empty()).unwrap();
+    let body = site.app.clone().oneshot(request).await.unwrap().into_body().collect().await.unwrap().to_bytes();
+    let fragment = String::from_utf8_lossy(&body);
+    assert!(fragment.contains(r#"id="search-results""#) && !fragment.contains("<html"), "the results alone");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
