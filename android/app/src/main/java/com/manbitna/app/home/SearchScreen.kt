@@ -10,12 +10,15 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
@@ -113,7 +116,11 @@ private fun rowIcon(name: String): Int = when (name) {
     "calendar-days" -> R.drawable.ic_calendar_days
     "bell" -> R.drawable.ic_bell
     "phone" -> R.drawable.ic_phone
-    "users", "user" -> R.drawable.ic_users
+    "users" -> R.drawable.ic_users
+    "user" -> R.drawable.ic_user
+    "graduation-cap" -> R.drawable.ic_graduation_cap
+    "clock" -> R.drawable.ic_clock
+    "file-text" -> R.drawable.ic_file_text
     "sun" -> R.drawable.ic_sun
     "inbox" -> R.drawable.ic_inbox
     else -> R.drawable.ic_search
@@ -147,6 +154,9 @@ internal fun SearchScreen(
     var loading by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<ComposePupil?>(null) }
     val step = Step(query.trim(), task, record, all)
+    // Opening search is explicit, so the field takes the keyboard (FR-002).
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) { field.requestFocus() }
 
     LoadEffect("spotlight", step, attempt, failed = { failure != null }) {
         if (step.q.isNotEmpty()) delay(if (step.q.length >= MIN_CHARS) RECORD_DEBOUNCE_MS else TASK_DEBOUNCE_MS)
@@ -194,7 +204,7 @@ internal fun SearchScreen(
             query = query,
             onQueryChange = { query = it; all = false },
             label = stringResource(R.string.spotlight_placeholder),
-            modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            modifier = Modifier.focusRequester(field).padding(horizontal = space.s4, vertical = space.s2),
             loading = loading,
             clearLabel = stringResource(R.string.spotlight_clear),
             showsLabel = false,
@@ -231,7 +241,7 @@ internal fun SearchScreen(
                             {
                                 IconButton(onClick = { record = key; query = ""; task = null }) {
                                     Icon(
-                                        painterResource(R.drawable.ic_chevron_down),
+                                        painterResource(R.drawable.ic_chevron_right),
                                         contentDescription = "${stringResource(R.string.spotlight_browse)}: ${row.title}",
                                     )
                                 }
