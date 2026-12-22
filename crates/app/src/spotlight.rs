@@ -903,7 +903,8 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                                 Target {
                                     screen: "cover_options",
                                     id: Some(a.session_id),
-                                    query: [date_query(), Some(("absence", a.absence_id.to_string()))].into_iter().flatten().collect(),
+                                    // The desk's day, typed or not: the apps open the options of that day's desk.
+                                    query: vec![("date", on.to_string()), ("absence", a.absence_id.to_string())],
                                     web_path: format!("{root}/cover/sessions/{}", a.session_id),
                                 },
                             ));
@@ -1067,7 +1068,8 @@ fn target_of(d: &Def, record: Option<&Found>, ctx: &Ctx<'_>) -> Target {
         ("teacher-absence", Some(staff)) => {
             let base = if ctx.role == Role::Teacher { "cover/absences/new" } else { "absences/new" };
             target.id = None;
-            target.query = [date.clone().map(|d| ("date", d)), Some(("staff", staff.to_string()))].into_iter().flatten().collect();
+            // The name, for the apps: a coordinator may not read a colleague's staff record.
+            target.query = [date.clone().map(|d| ("date", d)), Some(("staff", staff.to_string())), record.map(|f| ("staffName", f.name.clone()))].into_iter().flatten().collect();
             target.web_path = format!("{root}/{base}?staff={staff}{}", date.map(|d| format!("&date={d}")).unwrap_or_default());
         }
         // A teacher's timetable on a date opens their week, that day selected.

@@ -77,7 +77,9 @@ components:
                 Stage 2 adds session_change, cover_options, report_absence, payment_new and compose.
                 `query` keys: date (YYYY-MM-DD), student, mark (absent), amount (major units, as
                 typed, Western digits), groups (comma-separated ids), recipients (guardians,
-                students or both), staff, absence (with cover_options).
+                students or both), staff and staffName (with report_absence: a coordinator may
+                not read the staff record), absence (with cover_options, which always carries the
+                desk's date).
             id: {type: [string, "null"], format: uuid}
             query: {type: object, additionalProperties: {type: string}}
             webPath: {type: string}
