@@ -57,6 +57,7 @@ pub fn routes() -> Router<Config> {
         .route("/inbox/open/{locator}", get(link))
         .route(BASE, get(list))
         .route(&format!("{BASE}/drafts"), get(drafts).post(create))
+        .route(&format!("{BASE}/compose"), get(compose_unsaved).post(create_from))
         .route(&format!("{BASE}/drafts/{{id}}"), get(compose).post(save))
         .route(&format!("{BASE}/drafts/{{id}}/preview"), post(preview))
         .route(&format!("{BASE}/drafts/{{id}}/publish"), post(publish))
@@ -380,6 +381,56 @@ async fn create(
         .await
         .map_err(|e| problem(&auth, e))?;
     let path = format!("{}/drafts/{}", base(&req.actor), draft.id);
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(see_other(&path)))
+}
+
+/// 044 FR-017, FR-018: the composer Spotlight opens with its groups and recipient type, or a pupil,
+/// and no draft. Nothing is saved on open; the first save creates the draft (`create_from`).
+async fn compose_unsaved(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    State(cfg): State<Config>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !composer(&req.actor) {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let ids = |key: &str| -> Vec<Uuid> {
+        q.get(key).map(|v| v.split(',').filter_map(|id| Uuid::parse_str(id.trim()).ok()).collect()).unwrap_or_default()
+    };
+    let (groups, pupils) = (ids("groups"), ids("student"));
+    let selection = if !pupils.is_empty() {
+        Selection::Pupils { ids: pupils, item: None }
+    } else if !groups.is_empty() || !req.actor.role.is_office() {
+        Selection::Groups {
+            ids: groups,
+            recipients: Some(q.get("recipients").and_then(|r| GroupRecipients::parse(r)).unwrap_or(GroupRecipients::Guardians)),
+        }
+    } else {
+        Selection::AllGuardians
+    };
+    let draft = Draft { id: Uuid::nil(), revision: 0, content: Content { body: String::new(), selection, flags: Flags::default() } };
+    let mut page = compose_page(&req, &auth, &cfg, draft, None, None).await?;
+    page.action = format!("{}/compose", base(&req.actor));
+    // No recovery key, so no autosave: it starts on the draft page the first save opens.
+    page.recovery_key = String::new();
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+/// The first save of the unsaved composer: one draft per `command`, so a repeated save makes no second one.
+async fn create_from(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let form = Form::parse(&body);
+    let command = command(&form, &auth)?;
+    let content = form_content(&form, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let draft = inbox::create_draft(&req, command, &content).await.map_err(|e| problem(&auth, e))?;
+    let suffix = if form.get("intent") == Some("preview") { "?preview=1" } else { "" };
+    let path = format!("{}/drafts/{}{suffix}", base(&req.actor), draft.id);
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(see_other(&path)))
 }

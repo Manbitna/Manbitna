@@ -104,7 +104,8 @@
     render();
     return render;
   });
-  if (!window.crypto?.subtle) return;
+  // The unsaved composer (044) has no key: nothing is kept until its first save makes the draft.
+  if (!window.crypto?.subtle || !form.dataset.key) return;
   const storageKey = prefix + form.dataset.inboxDraft;
   const status = form.querySelector('[data-inbox-draft-status]');
   const publish = document.querySelector('[data-inbox-publish] button');
