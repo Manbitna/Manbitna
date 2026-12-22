@@ -859,7 +859,8 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                     // records nothing until the person taps the mark.
                     ("attendance", Some(f)) if typed_date.is_some() => {
                         let groups: Vec<Uuid> = classes.get(&f.id).map(|c| c.iter().map(|(g, _)| *g).collect()).unwrap_or_default();
-                        for s in sessions.iter().filter(|s| groups.contains(&s.group_id)) {
+                        // A lesson of a later day is not eligible: its register refuses to open (004).
+                        for s in sessions.iter().filter(|s| groups.contains(&s.group_id) && s.date <= today) {
                             let state = tr.t(if s.status == "taught" { "spotlight-lesson-submitted" } else { "spotlight-lesson-open" });
                             rows.push(task_row(
                                 format!("task:register:{}:{}", s.id, f.id),
