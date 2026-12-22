@@ -133,6 +133,6 @@ One slice per pull request, in order: S5 = T046 to T050, S6 = T051 to T052, S7 =
 - [ ] T052 [US7] Add the segment row in `crates/app/templates/components/messages.html` and include it in `inbox/list.html`, `conversations/workspace.html`, `suggestions/box.html`; the الرسائل badge sums inbox and chat unread only (FR-016, FR-025)
 - [ ] T053 [US7] Add a failing test for the office home block order and the hidden late strip in `crates/app/src/homes.rs` (FR-026)
 - [ ] T054 [US7] Add classes-now and day-summary blocks in `crates/app/src/homes.rs` and `crates/app/templates/homes/director.html`, order and hide by CSS under 600 points; align teacher, guardian and student block order in `homes/_sections.html` and `homes/guardian.html` (FR-026)
-- [ ] T055 [US7] Extend `tools/tokens/src/parity.rs` to compare the web bar and sections with `RoleLayout.kt` and `SchoolSections.kt`, with a test that a removed entry fails (FR-028)
+- [x] T055 [US7] Extend `tools/tokens/src/parity.rs` to compare the web bar and sections with `RoleLayout.kt` and `SchoolSections.kt`, with a test that a removed entry fails (FR-028)
 - [ ] T056 [US7] Screenshot every demo role on phone web, Android and iPhone side by side; Arabic RTL, 200% text, 320 points; record in `checklists/validation.md` (SC-006, SC-008)
 - [ ] T057 [US7] Measure Worker CPU and subrequests of the office home and School page; update `specs/README.md`

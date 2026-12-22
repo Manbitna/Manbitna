@@ -62,5 +62,10 @@ Web page for each `SchoolPage` name. Paths are under `/s/{slug}/{role}/`; ids ar
 | finance | finance/tuition, finance/pay |
 | administration | admin/people, admin/employees, admin/settings, campuses, grants, admin/audit, support |
 
+`tokens parity` compares the bar and these sections with `RoleLayout.kt` and `SchoolSections.kt`. The
+allowed web-only ids are `group-week`, `sessions`, `progress-settings` and `pay`. Known differences it
+tolerates: Android also lists Suggestions on the School tab, and the positions of Registers and Scan
+inside attendance are not compared.
+
 Favourites, order, filtering and empty-section rules are the tables above. Every entry is filtered by the
 same `domain::can` action as its page.

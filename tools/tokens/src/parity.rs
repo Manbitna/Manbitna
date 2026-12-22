@@ -531,3 +531,168 @@ mod block_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Phone web against the Android tables (033 FR-028, contracts/layouts.md)
+// ---------------------------------------------------------------------------------------------
+
+pub const WEB_NAV: &str = "crates/app/src/nav.rs";
+pub const ANDROID_LAYOUT: &str = "android/app/src/main/java/com/manbitna/app/home/RoleLayout.kt";
+pub const ANDROID_SECTIONS: &str = "android/app/src/main/java/com/manbitna/app/home/SchoolSections.kt";
+
+/// Web entry ids of each Android page. A page with two ids needs both (one per role).
+const PAGE_IDS: &[(&str, &str)] = &[
+    ("Students", "students"), ("Guardians", "guardians"), ("Groups", "groups"), ("Groups", "my-groups"),
+    ("Staff", "staff"), ("OwnStaff", "my-record"), ("Inventory", "inventory"),
+    ("NotificationCenter", "notification-center"), ("BehaviourNotes", "behaviour-notes"),
+    ("MyBehaviourNotes", "my-behaviour-notes"), ("Week", "my-week"), ("Timetables", "timetable"),
+    ("Calendar", "calendar"), ("Changes", "changes"), ("ExtraSessions", "extra-sessions"), ("CoverDesk", "cover"),
+    ("OfficeAbsences", "absences"), ("MyAbsences", "my-absences"), ("Today", "today"),
+    ("Outstanding", "late-registers"), ("AbsentPupils", "absent"), ("ReleaseQueue", "release"),
+    ("Registers", "registers"), ("Scan", "scan"), ("AttendanceSettings", "attendance-settings"),
+    ("Tuition", "tuition"), ("PeopleAdmin", "people"), ("Employees", "employees"), ("Settings", "settings"),
+    ("Campuses", "campuses"), ("Grants", "grants"), ("Audit", "audit"), ("Support", "support"),
+];
+/// Pages only the web has (FR-024).
+const WEB_ONLY: &[&str] = &["group-week", "sessions", "progress-settings", "pay"];
+/// Known difference: Android still lists the suggestion box on the School tab; the web has it only in Messages.
+const ANDROID_ONLY: &[&str] = &["Suggestions"];
+/// Known difference: these two are compared by presence, not position (Android lists Registers second
+/// in attendance; the web appends the scanner last).
+const UNORDERED: &[&str] = &["registers", "scan"];
+/// The bar's Android pages and their web ids (`messagesRoot` is the Messages tab).
+const BAR_IDS: &[(&str, &str)] = &[
+    ("Home", "home"), ("Week", "timetable"), ("Registers", "registers"), ("Scan", "scan"),
+    ("messagesRoot", "messages"), ("School", "school"), ("FamilyAttendance", "attendance"), ("FamilyWeek", "week"),
+];
+/// Ids `phone_bar` only reads to build the week and Messages entries.
+const BAR_SOURCES: &[&str] = &["my-week", "children-timetable", "conversations", "inbox"];
+
+/// The text from `start` to the next `end`, without `//` comments.
+fn between(source: &str, start: &str, end: &str) -> Result<String, String> {
+    let code: String = source.lines().map(|l| format!("{}\n", l.split("//").next().unwrap_or(""))).collect();
+    let from = code.find(start).ok_or_else(|| format!("`{start}` not found"))? + start.len();
+    let len = code[from..].find(end).ok_or_else(|| format!("no `{end}` after `{start}`"))?;
+    Ok(code[from..from + len].to_string())
+}
+
+/// The identifier after each occurrence of any of `markers`, in source order, with its marker.
+fn after<'a>(text: &str, markers: &[&'a str]) -> Vec<(&'a str, String)> {
+    let mut hits: Vec<(usize, &str, String)> = markers
+        .iter()
+        .flat_map(|m| {
+            text.match_indices(m).map(move |(i, _)| {
+                let name = text[i + m.len()..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect();
+                (i, *m, name)
+            })
+        })
+        .collect();
+    hits.sort_by_key(|h| h.0);
+    hits.into_iter().map(|(_, m, name)| (m, name)).collect()
+}
+
+fn web_sections(nav: &str) -> Result<Vec<(String, Vec<String>)>, String> {
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    for (marker, name) in after(&between(nav, "const SCHOOL:", "\n];")?, &["(\"nav-section-", "Nav(\"", "Page(\""]) {
+        if marker == "(\"nav-section-" {
+            out.push((name, Vec::new()));
+        } else if let Some((_, rows)) = out.last_mut() {
+            rows.push(name);
+        }
+    }
+    // The scanner is not in the table: `school_sections` pushes it into attendance.
+    if between(nav, "fn school_sections", "\n}")?.contains("entry(&root, \"scan\"")
+        && let Some((_, rows)) = out.iter_mut().find(|(k, _)| k == "attendance")
+    {
+        rows.push("scan".into());
+    }
+    Ok(out)
+}
+
+/// The Android sections as web ids.
+fn android_sections(kotlin: &str) -> Result<Vec<(String, Vec<String>)>, String> {
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    for (marker, name) in after(&between(kotlin, "val SECTIONS", "\n)\n")?, &["R.string.nav_section_", "e(SchoolPage."]) {
+        if marker == "R.string.nav_section_" {
+            out.push((name, Vec::new()));
+        } else if let Some((_, rows)) = out.last_mut()
+            && !ANDROID_ONLY.contains(&name.as_str())
+        {
+            let before = rows.len();
+            rows.extend(PAGE_IDS.iter().filter(|(p, _)| *p == name).map(|(_, id)| id.to_string()));
+            if rows.len() == before {
+                rows.push(format!("SchoolPage.{name}"));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn android_bar(kotlin: &str, layout: &str) -> Result<Vec<String>, String> {
+    let list = between(kotlin, &format!("LayoutKind.{layout} -> listOf("), ".filter")?;
+    let mut out = Vec::new();
+    for line in list.lines() {
+        let mut ids: Vec<String> = after(line, &["SchoolPage.", "messagesRoot"])
+            .into_iter()
+            .map(|(m, name)| if m == "messagesRoot" { m.to_string() } else { name })
+            .map(|p| BAR_IDS.iter().find(|(a, _)| *a == p).map_or_else(|| format!("SchoolPage.{p}"), |(_, id)| id.to_string()))
+            .collect();
+        // `if (teacher) Registers else Week`: the web writes the office branch first.
+        if line.contains(" else ") {
+            ids.reverse();
+        }
+        out.extend(ids);
+    }
+    Ok(out)
+}
+
+/// Differences between the phone web's bar and School page and the Android tables; empty when they agree.
+pub fn phone_web_diff(root: &Path) -> Result<Vec<String>, String> {
+    let read = |p: &str| std::fs::read_to_string(root.join(p)).map_err(|e| format!("{p}: {e}"));
+    let (nav, layout, sections) = (read(WEB_NAV)?, read(ANDROID_LAYOUT)?, read(ANDROID_SECTIONS)?);
+    let mut diff = Vec::new();
+
+    let web_hub: BTreeSet<String> = after(&between(&nav, "const HUB: &[Role] = &[", "]")?, &["Role::"])
+        .into_iter()
+        .map(|(_, r)| if r == "FinanceOfficer" { "finance_officer".into() } else { r.to_lowercase() })
+        .collect();
+    let android_hub: BTreeSet<String> = after(&between(&layout, "val HUB_ROLES = setOf(", ")")?, &["\""])
+        .into_iter()
+        .map(|(_, r)| r)
+        .filter(|r| !r.is_empty())
+        .collect();
+    if web_hub != android_hub {
+        diff.push(format!("School tab roles: web {web_hub:?}, Android {android_hub:?}"));
+    }
+
+    let web_bar: Vec<String> = after(&between(&nav, "pub fn phone_bar", "\n}")?, &["find(\"", "entry(&root, \"", "id: \""])
+        .into_iter()
+        .map(|(_, id)| id)
+        .filter(|id| !BAR_SOURCES.contains(&id.as_str()))
+        .collect();
+    for (name, other_layout_only) in [("Hub", &["attendance", "week"][..]), ("Simple", &["timetable", "registers", "scan", "school"][..])] {
+        let web: Vec<&String> = web_bar.iter().filter(|id| !other_layout_only.contains(&id.as_str())).collect();
+        let android = android_bar(&layout, name)?;
+        if !web.iter().copied().eq(android.iter()) {
+            diff.push(format!("{name} bar: web {web:?}, Android {android:?}"));
+        }
+    }
+
+    let (mut web, android) = (web_sections(&nav)?, android_sections(&sections)?);
+    for (_, rows) in &mut web {
+        rows.retain(|id| !WEB_ONLY.contains(&id.as_str()));
+    }
+    let keys = |s: &[(String, Vec<String>)]| s.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>();
+    if keys(&web) != keys(&android) {
+        diff.push(format!("School sections: web {:?}, Android {:?}", keys(&web), keys(&android)));
+    }
+    for (key, w) in &web {
+        let Some((_, a)) = android.iter().find(|(k, _)| k == key) else { continue };
+        let ordered = |rows: &[String]| rows.iter().filter(|id| !UNORDERED.contains(&id.as_str())).cloned().collect::<Vec<_>>();
+        let present = |rows: &[String]| rows.iter().cloned().collect::<BTreeSet<_>>();
+        if present(w) != present(a) || ordered(w) != ordered(a) {
+            diff.push(format!("{key} section: web {w:?}, Android {a:?}"));
+        }
+    }
+    Ok(diff)
+}
