@@ -58,19 +58,22 @@ class OfficeApiParseTest {
         assertFalse(home.fees == null)
     }
 
-    @Test fun searchGroupsComeInTheServersOrder() {
-        val results = parseSearch(
+    @Test fun spotlightRowsKeepTheServersOrderAndWhatEachStillNeeds() {
+        val answer = parseSpotlight(
             JSONObject(
-                """{"q":"ريا","minChars":2,"groups":[
-                  {"kind":"students","hasMore":true,"allTarget":{"screen":"students","query":{"q":"ريا"},"webPath":"/x"},
-                   "items":[{"id":"a","nameAr":"رياض","detailKind":"school_number","detail":"1001","target":{"screen":"student","id":"a","webPath":"/x"}}]},
-                  {"kind":"guardians","hasMore":false,"allTarget":$target,"items":[]}]}""",
+                """{"total":5,"minChars":2,"suggestion":null,"rows":[
+                  {"id":"student:a","type":"record","title":"رياض","subtitle":"تلميذ","icon":"user","best":true,"record":"student:a",
+                   "needs":null,"task":null,"target":{"screen":"student","id":"a","webPath":"/x"}},
+                  {"id":"task:note","type":"task","title":"إضافة ملاحظة","subtitle":null,"icon":"pencil","best":false,"record":null,
+                   "needs":"student","task":"note","target":null}]}""",
             ),
         )
-        assertEquals(listOf("students", "guardians"), results.groups.map { it.kind })
-        assertEquals("ريا", results.groups[0].allTarget.query["q"])
-        assertEquals("a", results.groups[0].items.single().target.id)
-        assertTrue(results.groups[1].items.isEmpty())
+        assertEquals(listOf("student:a", "task:note"), answer.rows.map { it.id })
+        assertEquals(5, answer.total)
+        assertEquals("a", answer.rows[0].target?.id)
+        assertEquals("student", answer.rows[1].needs)
+        assertNull(answer.rows[1].target)
+        assertNull(answer.suggestion)
     }
 
     @Test fun theAttentionBlockKeepsTheServersOrderAndReadsEveryField() {

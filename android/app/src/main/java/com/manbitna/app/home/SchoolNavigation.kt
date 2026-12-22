@@ -105,7 +105,7 @@ internal data class SchoolAccess(
         SchoolPage.FamilyProfiles, SchoolPage.ChildProfile, SchoolPage.ChildItem -> role == "guardian"
         SchoolPage.OwnStudentProfile -> role == "student"
         SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek, SchoolPage.Enquiry, SchoolPage.FamilyThread -> family
-        SchoolPage.Search -> office || role == "finance_officer" || role == "teacher"
+        SchoolPage.Search -> role != "operator"
         SchoolPage.Tuition, SchoolPage.TuitionCharge, SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.ReversePayment -> tuition
         SchoolPage.Statement -> role == "guardian"
         SchoolPage.Inventory -> office

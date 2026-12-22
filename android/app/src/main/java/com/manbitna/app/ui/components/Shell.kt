@@ -1,5 +1,6 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.ContextWrapper
 import androidx.annotation.DrawableRes
@@ -199,12 +200,15 @@ fun MbBandIdentity(
     onClick: () -> Unit,
     logo: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** Spotlight, at the end of the row (043). */
+    search: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Row(
-        modifier
-            .fillMaxWidth()
+        Modifier
+            .weight(1f)
             .defaultMinSize(minHeight = space.touchTarget)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {},
@@ -220,6 +224,15 @@ fun MbBandIdentity(
             if (roleAndPerson.isNotEmpty()) MbBandMeta(roleAndPerson, maxLines = 1)
         }
         Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(18.dp))
+    }
+        if (search != null) {
+            val label = stringResource(R.string.spotlight_open)
+            Box(
+                Modifier.size(space.touchTarget).clickable(role = Role.Button, onClickLabel = label, onClick = search)
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = colors.onMain) }
+        }
     }
 }
 
