@@ -98,7 +98,7 @@ pub const TIMETABLE_TABLES: [(&str, &str); 10] = [
 
 /// Feature 030's tenant tables that are private inside the school too: the author and the directors.
 /// Fixtures fill both schools; who reads what is the suggestion suite's.
-pub const PRIVATE_TABLES: [(&str, &str); 8] = [
+pub const PRIVATE_TABLES: [(&str, &str); 10] = [
     ("suggestions", "school_id"),
     ("suggestion_events", "school_id"),
     // 040 behaviour notes: the author and the directors only; the behaviour_notes suite writes rows into
@@ -109,6 +109,9 @@ pub const PRIVATE_TABLES: [(&str, &str); 8] = [
     ("behaviour_note_items", "school_id"),
     ("behaviour_note_reads", "school_id"),
     ("behaviour_note_staff_messages", "school_id"),
+    // 041 notification center: each recipient reads only their own; the notification_center suite covers who.
+    ("notification_center_entries", "school_id"),
+    ("notification_center_reads", "school_id"),
 ];
 
 /// Feature 031's tenant tables. The conversations suite verifies isolation and live eligibility.

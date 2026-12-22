@@ -4,7 +4,9 @@
    motion). */
 
 /* ---- Banner #33 ---- */
-.banner {
+/* The push offer (041) looks like a banner but is not one: `.banner` is a page's feedback. */
+.banner,
+.push-offer {
   --k: var(--mb-excused);
   display: flex;
   align-items: flex-start;

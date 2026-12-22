@@ -479,7 +479,7 @@ mod tests {
         let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr");
         mark(&mut list, "/s/sidr/director/admin/settings");
         let v = view(&list, tr).unwrap();
-        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 18);
+        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 19);
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
@@ -509,7 +509,7 @@ mod tests {
                 (tr.t("nav-section-office"), 1),
                 (tr.t("nav-section-daily"), 2),
                 (tr.t("nav-section-planning"), 3),
-                (tr.t("nav-section-comms"), 5),
+                (tr.t("nav-section-comms"), 6),
                 (String::new(), 1),
                 (tr.t("nav-section-community"), 3),
                 (tr.t("nav-section-admin"), 4),

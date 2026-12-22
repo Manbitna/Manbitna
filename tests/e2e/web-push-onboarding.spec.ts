@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { DIRECTOR, mailTo, needsDatabase } from './auth/support';
+import { DIRECTOR, mailTo, needsDatabase, withSignInLock } from './auth/support';
 
 const offer = '[data-push-offer]';
 
@@ -24,13 +24,16 @@ test('email sign-in lands on a school page that proactively offers browser push'
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().includes('/preferences/push')) outbound.push(request.url());
   });
-  await page.goto('/sign-in');
-  await page.fill('#email', email);
-  await page.getByRole('button', { name: 'إرسال الرمز' }).click();
-  await expect(page).toHaveURL(/\/sign-in\/code\?email=/);
-  const [, code] = await mailTo(page.request, email, /\b(\d{6})\b/);
-  await page.fill('#code', code);
-  await page.waitForURL(url => !url.pathname.startsWith('/sign-in'));
+  // The code read is the last one mailed to the address, so sign-ins of parallel specs take turns.
+  await withSignInLock(new URL(info.project.use.baseURL!).port, async () => {
+    await page.goto('/sign-in');
+    await page.fill('#email', email);
+    await page.getByRole('button', { name: 'إرسال الرمز' }).click();
+    await expect(page).toHaveURL(/\/sign-in\/code\?email=/);
+    const [, code] = await mailTo(page.request, email, /\b(\d{6})\b/);
+    await page.fill('#code', code);
+    await page.waitForURL(url => !url.pathname.startsWith('/sign-in'));
+  });
   if (new URL(page.url()).pathname === '/choose') {
     await page.goto(`/s/${school}/director/`);
   }
