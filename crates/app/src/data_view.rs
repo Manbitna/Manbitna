@@ -115,7 +115,9 @@ impl ListState {
 
     pub fn href(&self, base: &str) -> String {
         let query: Vec<String> = self.pairs().iter().map(|(k, v)| format!("{k}={}", url_encode(v))).collect();
-        if query.is_empty() { base.to_string() } else { format!("{base}?{}", query.join("&")) }
+        // A list under a page tab already has a query (`…/calendar?tab=rooms`).
+        let join = if base.contains('?') { '&' } else { '?' };
+        if query.is_empty() { base.to_string() } else { format!("{base}{join}{}", query.join("&")) }
     }
 
     fn changed(&self, base: &str, change: impl FnOnce(&mut Self)) -> String {
@@ -431,6 +433,7 @@ mod tests {
         assert_eq!(parse("sort=-name").with_sort("/l", "name"), "/l");
         assert_eq!(parse("").with_sort("/l", "number"), "/l?sort=number");
         assert_eq!(parse("q=x").with_cursor("/l", "o:25"), "/l?q=x&cursor=o%3A25");
+        assert_eq!(parse("").with_sort("/l?tab=a", "number"), "/l?tab=a&sort=number", "a page tab stays");
     }
 
     #[test]
