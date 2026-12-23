@@ -72,9 +72,9 @@ test('V16: withdraw in the dialog, the student leaves the directory, and the nam
 
   // The default directory drops her; the archived filter lists her.
   await page.goto(`${BASE}?q=${encodeURIComponent(name)}`);
-  await expect(page.locator('main .row', { hasText: name })).toHaveCount(0); // (the empty state echoes the query)
+  await expect(page.locator('#dv-students tbody tr', { hasText: name })).toHaveCount(0); // (the empty state echoes the query)
   await page.goto(`${BASE}?status=archived&q=${encodeURIComponent(name)}`);
-  await expect(page.locator('main .row', { hasText: name })).toHaveCount(1);
+  await expect(page.locator('#dv-students tbody tr', { hasText: name })).toHaveCount(1);
 
   // 002 FR-021: typing the name in the enrolment form finds her and offers the return.
   await page.goto(`${BASE}/new`);

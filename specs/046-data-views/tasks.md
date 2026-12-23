@@ -100,3 +100,5 @@ Web core (Phase 1):
 - The directory's statement budget went from 4 to 5 for the view counts.
 - `cargo run -p tokens -- parity` reports `MbDataView` missing on Android and iPhone until
   `apps-core` is merged; its repository test fails for the same reason.
+- The import page's JavaScript budget (002, T118) is raised from 30 KB to 31 KB: the «المزيد» section
+  tabs are in `ui.js`, which every page loads, and put that page 257 bytes over.

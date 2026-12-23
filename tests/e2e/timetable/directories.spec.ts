@@ -59,13 +59,13 @@ test('a filtered directory prints as one RTL document with the school identity',
     .getByText('تجهيز قائمة للطباعة', { exact: true }).filter({ visible: true }).first()).toBeVisible();
 });
 
-test('a teacher cannot prepare office print batches', async ({ browser, page, baseURL }) => {
+test('a teacher cannot prepare office print batches, and prints their own students', async ({ browser, page, baseURL }) => {
   await page.context().addCookies(await sessionCookies(browser, baseURL!, AMINA));
-  for (const directory of ['students', 'office/staff', 'admin/employees']) {
-    const response = await page.request.post(`/s/sidr/teacher/${directory}/print`, {
+  for (const [directory, status] of [['students', 200], ['students/print-cards', 403], ['office/staff', 403], ['admin/employees', 403]] as const) {
+    const response = await page.request.post(`/s/sidr/teacher/${directory}${directory.endsWith('print-cards') ? '' : '/print'}`, {
       form: { q: '' },
       headers: { Origin: new URL(baseURL!).origin },
     });
-    expect(response.status()).toBe(403);
+    expect(response.status(), directory).toBe(status);
   }
 });

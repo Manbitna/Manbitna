@@ -135,7 +135,7 @@ test('V13: end the father (no warning), then the last guardian asks to confirm a
   await page.getByRole('button', { name: 'إنهاء الارتباط' }).click();
   await expect(page.locator('.banner')).toContainText('تم إنهاء الارتباط');
   await page.goto(`/s/sidr/administrator/students?attention=no_guardian&q=${encodeURIComponent(`طالب الإنهاء ${stamp}`)}`);
-  await expect(page.locator('main .row', { hasText: `طالب الإنهاء ${stamp}` })).toHaveCount(1);
+  await expect(page.locator('#dv-students tbody tr', { hasText: `طالب الإنهاء ${stamp}` })).toHaveCount(1);
 });
 
 test('V15: change a number and correct it, verify at the desk, and no field takes a document number', async ({ page }, info) => {

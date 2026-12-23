@@ -37,7 +37,9 @@
       dv.setAttribute("data-js", "");
       const views = one(dv, ".dv-views");
       if (views) {
-        one(views, "[aria-current]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+        // Not scrollIntoView: it also moves where the first Tab lands, past the skip link.
+        const now = one(views, "[aria-current]")?.getBoundingClientRect(), box = views.getBoundingClientRect();
+        if (now) views.scrollLeft += now.left < box.left ? now.left - box.left : Math.max(0, now.right - box.right);
         views.onscroll = () => edges(views);
         edges(views);
       }

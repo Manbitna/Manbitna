@@ -278,7 +278,7 @@ test('V11 and V12: confirm, apply in chunks, close the tab halfway and resume fr
 
     // The students exist, enrolled, and the import is on record in the history.
     await second.page.goto(`/s/nour/administrator/students?q=${encodeURIComponent(`استيراد اختبار ${stamp} 7`)}`);
-    await expect(second.page.locator('#student-list')).toContainText(`استيراد اختبار`);
+    await expect(second.page.locator('#dv-students')).toContainText(`استيراد اختبار`);
     await second.page.goto(NOUR);
     await expect(second.page.getByText('nour-roster.csv').first()).toBeVisible();
     await expect(second.page.getByText('مكتمل').first()).toBeVisible();

@@ -227,9 +227,9 @@
     }
     more.hidden = !more.lastChild.childElementCount;
   });
-  fit();
-  document.fonts?.ready.then(fit);
-  addEventListener("resize", fit);
+  // A nav changes height when its text grows, which no resize event says.
+  const tabs = new ResizeObserver(fit);
+  document.querySelectorAll("nav.tabs").forEach((nav) => tabs.observe(nav));
 
   // A form names the page it was sent from, so a list keeps its filters even after a refusal, whose page
   // has the form's address and not the list's (013 FR-036, http.rs `sent_from`). Attributes, not properties:
