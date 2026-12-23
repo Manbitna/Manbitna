@@ -22,10 +22,10 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 ## Phase 2: Android and iPhone core (session `apps-core`, wave 1)
 
-- [ ] T010 [US1] Android `DataView.kt`: `MbDataView`, `MbDataViewState`, `MbDataRow`, `MbViewTabs`, `MbFilterSheet`, with unit tests for selection and state (FR-001 to FR-006, FR-009 to FR-013, FR-017, FR-021, FR-022)
-- [ ] T011 [P] [US1] iPhone `DataView.swift`: the same parts, names and tests
-- [ ] T012 Galleries and snapshots on both apps in every state, at normal and largest text size, right to left; `cargo run -p tokens -- parity` passes (FR-028, FR-029)
-- [ ] T013 Accessibility actions for select and each ⋯ item on both (FR-029)
+- [x] T010 [US1] Android `DataView.kt`: `MbDataView`, `MbDataViewState`, `MbDataRow`, `MbViewTabs`, `MbFilterSheet`, with unit tests for selection and state (FR-001 to FR-006, FR-009 to FR-013, FR-017, FR-021, FR-022)
+- [x] T011 [P] [US1] iPhone `DataView.swift`: the same parts, names and tests
+- [x] T012 Galleries and snapshots on both apps in every state, at normal and largest text size, right to left; `cargo run -p tokens -- parity` passes (FR-028, FR-029)
+- [x] T013 Accessibility actions for select and each ⋯ item on both (FR-029)
 
 **Checkpoint**: both branches merged. Wave 2 starts from the merged result.
 
@@ -82,3 +82,14 @@ Tick a task only when its check passes. Each session works on its own phase and 
 ## Deviations
 
 Add a line here when a list cannot follow `contracts/lists.md`, with the reason.
+
+- apps-core (T011): iPhone has no system Back that leaves selection. ✕ and the VoiceOver escape
+  action do; the navigation back button still leaves the screen.
+- apps-core (T012): iPhone has no in-app gallery and no snapshot library. Its gallery is the DEBUG
+  `DataViewGallery.swift` previews plus a test that renders every state to PNG when `MB_SHOTS_DIR`
+  is set. No iPhone golden images are committed.
+- apps-core (T012): `tokens parity` compares only the numbered components of 009's contract, so it
+  passes without checking the data view names. They were matched by hand.
+- apps-core (contracts "Android and iPhone"): the component hands print to the screen (`onPrint`).
+  Android's `PrintDocument` prints a URL or HTML, not PDF bytes, so the first screen that prints a
+  server PDF has to add that.

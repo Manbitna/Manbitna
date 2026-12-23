@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -85,6 +86,8 @@ fun MbListRow(
     val pressed by interactionSource.collectIsPressedAsState()
 
     val inCard = LocalMbInCard.current
+    // A phone number or id cut off at large text is lost, so a data row wraps once instead.
+    val dataLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1
     val bg = when {
         selected -> colors.mainTint
         pressed && onClick != null && enabled -> colors.surface
@@ -145,14 +148,14 @@ fun MbListRow(
                 BasicText(
                     text = primary,
                     style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
-                    maxLines = if (dataRow) 1 else 2,
+                    maxLines = if (dataRow) dataLines else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!secondary.isNullOrEmpty()) {
                     BasicText(
                         text = secondary,
                         style = type.small.copy(color = if (enabled) colors.fg2 else colors.stone),
-                        maxLines = if (dataRow) 1 else 4,
+                        maxLines = if (dataRow) dataLines else 4,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
