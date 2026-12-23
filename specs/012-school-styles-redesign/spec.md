@@ -471,6 +471,7 @@ palette still passes contrast in Daftar light and dark.
 - **FR-031**: Students, staff, groups and people screens MUST open with up to four summary numbers
   above the list, keep 011's desktop table with sticky header and phone-list fallback, and show
   status as tinted chips with icon and word.
+  *(Amended by 046 FR-003: views with counts replace the summary numbers above lists.)*
 - **FR-032**: Primary actions MUST be filled buttons in the school colour; secondary actions
   outlined or tinted buttons; links MUST be used only for navigation.
 - **FR-033**: Forms MUST group fields into titled sections, use two columns on desktop where

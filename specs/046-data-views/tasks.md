@@ -1,0 +1,84 @@
+# Tasks: One data view for every list
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [contracts/README.md](contracts/README.md), [contracts/lists.md](contracts/lists.md), `design/mockups/046-data-views/`
+
+Tick a task only when its check passes. Each session works on its own phase and its own files. `[P]` means it can run beside the task before it.
+
+**Every list task includes**: web handler and template, API operation and OpenAPI file, Android screen, iPhone page, print, MCP filters where a tool exists, demo rows for each view (FR-031), strings in three languages, and the old template code of that list removed.
+
+**Every list task is checked by**: an access test for rows, counts, forged `id` values and print (FR-026); a handler test for views, filters, order and old addresses (FR-018, FR-020); the updated Android and iPhone snapshots.
+
+## Phase 1: Web core (session `web-core`, wave 1)
+
+- [ ] T001 [US2] `crates/app/src/data_view.rs`: `ListState`, `DataView`, `RowActions`, with unit tests for parsing, aliases, link building and unknown values (FR-018, FR-020)
+- [ ] T002 [US1] `components/data-view.html` and `static/css/components/data-view.css`: views with chevrons, bar, chips, table, phone rows, ⋯, selection bar, footer, empty and failed states (FR-001 to FR-006, FR-009 to FR-013, FR-021)
+- [ ] T003 [US2] `static/js/data-view.js`, at most 3 KB compressed, with its line in `tests/e2e/budget.spec.ts` (FR-004, FR-013, FR-016, FR-017, FR-021, FR-022)
+- [ ] T004 [US3] `directory_print::Table` and `print/table.html`: chips, right-aligned numbers, day headings, total, ids and `all`; new audit fields; the operator's mark in place of the letterhead (FR-023, FR-024, FR-027, FR-028)
+- [ ] T005 [US1] Section tabs on one line with «المزيد» in `components/navigation.html` (FR-007)
+- [ ] T006 Students on the web and in the API as the reference list, with counts, order, linked cells, print of a selection and cards up to 30 (FR-001 to FR-027)
+- [ ] T007 Data view in the component gallery (`/design`) in every state, and in the web component list used by `tokens parity`
+- [ ] T008 `tests/access/tests/data_views.rs` for Students, and `tests/e2e/data-views.spec.ts`: click areas, keyboard, no JavaScript, 1280, 768 and 390 px, axe (FR-010, FR-011, FR-029)
+- [ ] T009 "How to convert a list" in `specs/046-data-views/quickstart.md`, at most one page, written from the Students change
+
+## Phase 2: Android and iPhone core (session `apps-core`, wave 1)
+
+- [ ] T010 [US1] Android `DataView.kt`: `MbDataView`, `MbDataViewState`, `MbDataRow`, `MbViewTabs`, `MbFilterSheet`, with unit tests for selection and state (FR-001 to FR-006, FR-009 to FR-013, FR-017, FR-021, FR-022)
+- [ ] T011 [P] [US1] iPhone `DataView.swift`: the same parts, names and tests
+- [ ] T012 Galleries and snapshots on both apps in every state, at normal and largest text size, right to left; `cargo run -p tokens -- parity` passes (FR-028, FR-029)
+- [ ] T013 Accessibility actions for select and each ⋯ item on both (FR-029)
+
+**Checkpoint**: both branches merged. Wave 2 starts from the merged result.
+
+## Phase 3: Queues (session `queues`, wave 2)
+
+- [ ] T014 [US1] Late registers with remind and bulk remind; it stops being a section tab and becomes a view (FR-008, FR-025)
+- [ ] T015 [US1] Cover desk, Teacher absences, Sessions hit by an absence
+- [ ] T016 [US1] Absent pupils, Register release
+- [ ] T017 [US1] Presence requests, Group presence request
+- [ ] T018 [US1] Drafts to publish, with bulk publish and discard (FR-025)
+- [ ] T019 [US2] Fee follow-up with its total
+- [ ] T020 [US1] Suggestions, Import rows, Possible duplicates (views, bar and footer only)
+
+## Phase 4: Directories (sessions `directories-school` and `directories-rest`, wave 2)
+
+`directories-school`:
+
+- [ ] T021 [US3] Students on Android and iPhone
+- [ ] T022 [US2] Guardians, Teachers, Employees
+- [ ] T023 [US2] People and access
+- [ ] T024 [US2] Groups, Group roster (office), Register office view, Inventory
+
+`directories-rest`:
+
+- [ ] T025 [US2] Choose payer, Payer account, Charge details
+- [ ] T026 [US2] Notice drafts, Notice recipients
+- [ ] T027 [US4] My groups, Class roster with the behaviour note for selected pupils, Class progress (FR-025)
+- [ ] T028 [US4] Statement
+- [ ] T029 [US2] Schools, School people, Usage (web only)
+
+## Phase 5: Day lists (session `day-lists`, wave 2)
+
+- [ ] T030 [US1] Sessions today without its two amber notices, Session search, Extra sessions; undelivered messages on Home and in الإشعارات (FR-006, FR-008, FR-014)
+- [ ] T031 [US2] Cover log, Import history, Audit log, Publications, Item history
+- [ ] T032 [US2] Reconciliation with its total
+- [ ] T033 [US2] Notices, Private threads, Notifications, Behaviour notes
+- [ ] T034 [US4] My registers, My absences
+- [ ] T035 [US4] Attendance, Recitation log, Absence in progress
+
+## Phase 6: Settings lists (session `settings-lists`, wave 2)
+
+- [ ] T036 [US1] Years and terms, Closures, Programmes, Rooms, with edit in the modal (FR-013)
+- [ ] T037 [US1] Extra session types, Campuses, Fee schedules
+- [ ] T038 [US1] Sensitive permissions and Support access, with reasons in the reader's language (FR-030)
+- [ ] T039 [US1] Timetable versions, My details, Sessions and tokens
+
+## Phase 7: Closing (this feature's owner, wave 3)
+
+- [ ] T040 Remove list styles and macros that nothing uses, and add a test that fails when a list template does not use the data view (SC-001)
+- [ ] T041 Measure first-row position and row heights on all lists at 1280 x 900 and 390 x 844 (SC-002, SC-003)
+- [ ] T042 Print one selection and one filtered list per kind with a real renderer, and compare with the screen (SC-005)
+- [ ] T043 Update `specs/README.md` and `DESIGN.md`, and mark this spec as built
+
+## Deviations
+
+Add a line here when a list cannot follow `contracts/lists.md`, with the reason.

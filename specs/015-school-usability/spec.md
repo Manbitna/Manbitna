@@ -39,7 +39,7 @@ mark is not a family-facing fact. Corrections and contact outcomes preserve the 
 | FR-004 | Web and Android distinguish a child with no scheduled class today from a class with no published mark, including weekend programmes and closures. |
 | FR-005 | Timetables use the available content width, retain all seven days and allow each overlapping lesson’s group, time and room to be read and selected. Use a count and accessible selection when overlaps cannot fit. |
 | FR-006 | People directory identity, deciding fields and Edit remain accessible in the area left by the tablet rail. |
-| FR-007 | Labels for office and inbox destinations can be discovered on narrow screens without guessing that they scroll sideways. |
+| FR-007 | Labels for office and inbox destinations can be discovered on narrow screens without guessing that they scroll sideways. *(Amended by 046 FR-007: section tabs stay on one line, the rest under «المزيد».)* |
 | FR-008 | Resend requests a code on the code-entry screen; neutral feedback, cooldown and rate limits do not reveal account existence. |
 | FR-009 | Teacher and office home links have descriptive names and phone touch areas of at least 44 by 44 CSS pixels. |
 | FR-010 | Skip to content moves keyboard focus beyond navigation to the current page; standalone pages retain a main landmark. |
