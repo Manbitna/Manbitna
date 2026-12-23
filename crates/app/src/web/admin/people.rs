@@ -508,7 +508,8 @@ fn listed<'a>(get: impl Fn(&str) -> Option<&'a str>) -> State_ {
         q: get("q").unwrap_or_default().to_string(),
         show: get("show").and_then(Audience::parse),
         filter: get("view").or_else(|| get("filter")).and_then(PeopleFilter::parse),
-        role: get("role").and_then(Role::parse),
+        // Carried as `list_role` by this page's forms: the invitation form has a `role` of its own.
+        role: get("list_role").or_else(|| get("role")).and_then(Role::parse),
         offset: get("cursor").and_then(|v| v.trim_start_matches("o:").parse::<i64>().ok()).unwrap_or(0).max(0),
         ..State_::default()
     }
@@ -519,7 +520,7 @@ fn edit_context(form: &Form) -> State_ {
 }
 
 fn context_fields(state: &State_) -> Vec<Choice> {
-    vec![Choice::new("q", state.q.clone()), Choice::new("show", state.show.unwrap_or(Audience::Staff).as_str()), Choice::new("filter", state.filter.map(PeopleFilter::as_str).unwrap_or_default()), Choice::new("role", state.role.map(Role::as_str).unwrap_or_default()), Choice::new("cursor", state.offset.to_string())]
+    vec![Choice::new("q", state.q.clone()), Choice::new("show", state.show.unwrap_or(Audience::Staff).as_str()), Choice::new("filter", state.filter.map(PeopleFilter::as_str).unwrap_or_default()), Choice::new("list_role", state.role.map(Role::as_str).unwrap_or_default()), Choice::new("cursor", state.offset.to_string())]
 }
 
 struct PersonEdit {
