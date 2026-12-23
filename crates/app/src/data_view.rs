@@ -196,6 +196,8 @@ pub struct Filter {
     /// `(value, label)`; "all" is added by the macro.
     pub choices: Vec<(String, String)>,
     pub value: String,
+    /// An ISO day picked in a date field instead of a choice.
+    pub date: bool,
     /// The address without this filter (the chip).
     pub remove_href: String,
 }
@@ -203,6 +205,9 @@ pub struct Filter {
 impl Filter {
     /// The label of the chosen value.
     pub fn chosen(&self) -> &str {
+        if self.date {
+            return &self.value;
+        }
         self.choices.iter().find(|(v, _)| *v == self.value).map_or("", |(_, l)| l.as_str())
     }
 }
