@@ -5032,3 +5032,14 @@ groups-roster-view-ended = Partis
 register-view-all = Tous
 register-view-absent = Absents
 register-view-late = En retard
+
+## 046 day lists
+sessions-view-late = Registre en retard
+sessions-view-no-teacher = Sans enseignant
+sessions-view-cancelled = Annulées
+sessions-action-group-week = Semaine du groupe
+sessions-filter-date = Date
+sessions-field-to = Au
+extra-view-upcoming = À venir
+extra-view-past = Passées
+extra-filter-by = Ajoutée par

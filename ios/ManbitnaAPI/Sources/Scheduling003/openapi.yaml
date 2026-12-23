@@ -2390,6 +2390,41 @@ paths:
         in: query
         schema:
           $ref: '#/components/schemas/Date'
+      - name: view
+        in: query
+        description: The view (046)
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Search (046)
+        schema:
+          type: string
+      - name: teacher
+        in: query
+        description: Filter (046)
+        schema:
+          type: string
+      - name: room
+        in: query
+        description: Filter (046)
+        schema:
+          type: string
+      - name: sort
+        in: query
+        description: Column key, with a leading - for descending (046)
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        description: Opaque (046)
+        schema:
+          type: string
+      - name: limit
+        in: query
+        description: Page size (046)
+        schema:
+          type: string
       responses:
         '401':
           $ref: '#/components/responses/Problem'
@@ -2402,6 +2437,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/TodayView'
         '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/today/print:
+    post:
+      tags: [schedule]
+      operationId: printToday
+      summary: The list as a PDF, the selected rows or every result of the state (046 FR-023)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/publications:
     get:
@@ -4213,6 +4275,28 @@ components:
       - needs_teacher
       - counts
       properties:
+        items:
+          type: array
+          description: The rows, only when `view` is asked for (046), as are the next five keys.
+          items:
+            type: object
+            additionalProperties: true
+        views:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        filters:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total:
+          type: integer
+        truncated:
+          type: boolean
+        next_cursor:
+          type: [string, 'null']
         date:
           $ref: '#/components/schemas/Date'
         is_teaching_day:

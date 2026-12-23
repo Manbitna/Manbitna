@@ -119,20 +119,6 @@ enum Extra {
         var history: [Event]
     }
 
-    struct Summary: Equatable, Sendable {
-        var count = 0
-        var byTeachers = 0
-        var minutes = 0
-    }
-
-    struct Page: Equatable, Sendable {
-        var items: [Session]
-        var summary: Summary
-    }
-
-    enum Period: String, CaseIterable, Sendable { case week, month, all }
-    enum Filter: String, CaseIterable, Sendable { case unseen, teachers, office, cancelled }
-
     /// What the form sends to check and add (`ExtraSessionInput`), and the fields of an edit.
     struct Input: Equatable, Sendable {
         var groupId: String
@@ -161,7 +147,6 @@ enum Extra {
 /// `APIProblem.check`.
 protocol ExtraSessionsService: Sendable {
     func check(_ input: Extra.Input) async throws(APIError) -> Extra.Check
-    func list(period: Extra.Period, filter: Extra.Filter?) async throws(APIError) -> Extra.Page
     func add(_ input: Extra.Input) async throws(APIError) -> Extra.Added
     func detail(id: String) async throws(APIError) -> Extra.Detail
     /// `teacherId` is sent only by the direction.

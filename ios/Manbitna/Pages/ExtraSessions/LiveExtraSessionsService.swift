@@ -16,18 +16,6 @@ struct LiveExtraSessionsService: ExtraSessionsService {
         return Self.check(try await API.run { try await client.checkExtraSession(path: .init(membershipId: id), body: .json(body)).ok.body.json })
     }
 
-    func list(period: Extra.Period, filter: Extra.Filter?) async throws(APIError) -> Extra.Page {
-        let (client, id) = (client, membershipId)
-        let query = ExtraSessions039.Operations.ListExtraSessions.Input.Query(
-            period: .init(rawValue: period.rawValue), filter: filter.flatMap { .init(rawValue: $0.rawValue) }
-        )
-        let page = try await API.run { try await client.listExtraSessions(path: .init(membershipId: id), query: query).ok.body.json }
-        return Extra.Page(
-            items: page.items.map(Self.session),
-            summary: .init(count: page.summary.count ?? 0, byTeachers: page.summary.byTeachers ?? 0, minutes: page.summary.minutes ?? 0)
-        )
-    }
-
     func add(_ input: Extra.Input) async throws(APIError) -> Extra.Added {
         let (client, id, body) = (client, membershipId, Self.body(input))
         let output = try await API.run { try await client.addExtraSession(path: .init(membershipId: id), body: .json(body)) }

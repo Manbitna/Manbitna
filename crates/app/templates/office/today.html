@@ -1,45 +1,17 @@
 {% extends "layouts/app.html" %}
-{# The office's today (feature 003 US6 T114, redesigned by 027 FR-003, FR-007; screens.md view 2): the
-   actionable warning (overdue registers, or the all-done line), the sessions without a teacher, the counts,
-   and one chronological table of the day's sessions, each opening its one dated page. Below it, the recent
-   entrances (an empty state until the entrance scanner exists). Office only. #}
-{% import "components/content.html" as content %}
+{# The office's today (feature 003 US6 T114; 046 T030): the day's sessions as the one data view, each opening
+   its one dated page, then the recent entrances. Office only. #}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% import "schedule/_session_row.html" as sr %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, actions, "", tr.t("action-back"), date_label, false, true) }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
 {% if let Some(b) = banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
 
-<section class="of-strip" data-tone="{{ summary.tone }}" data-testid="overdue-summary" role="status" aria-label="{{ tr.t("today-summary") }}">
-  <div class="of-strip-main">
-    <span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{% if summary.count.is_empty() %}circle-check{% else %}clock{% endif %}"/></svg></span>
-    <div>{% if !summary.title.is_empty() %}<h2>{{ summary.title }}<span class="visually-hidden" data-testid="overdue-count">{{ summary.count }}</span></h2>{% endif %}<p>{{ summary.text }}</p></div>
-  </div>
-  {% if !summary.action_href.is_empty() %}<a class="btn" data-variant="primary" href="{{ summary.action_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-clipboard-check"/></svg><span class="btn-label">{{ summary.action_label }}</span></a>{% endif %}
-</section>
-{% if let Some(u) = uncovered %}
-<section class="of-strip" data-tone="{{ u.tone }}" data-testid="uncovered-summary">
-  <div class="of-strip-main"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user-plus"/></svg></span><div><h2>{{ u.count }}</h2><p>{{ u.text }}</p></div></div>
-  <a class="btn" data-variant="secondary" href="{{ u.action_href }}">{{ u.action_label }}</a>
-</section>
-{% endif %}
-
-{% if let Some(p) = presence %}{% if !p.strip.is_empty() %}
-<section class="of-strip" data-tone="warn" data-testid="presence-strip" aria-label="{{ tr.t("presence-card-word-urgent") }}">
-  <div class="of-strip-main"><span class="of-tile"><svg class="icon icon-md" aria-hidden="true"><use href="#i-bell"/></svg></span>
-    <ul class="stack">{% for s in p.strip %}<li><b>{{ s.0 }}</b> · <a class="link" href="{{ s.2 }}">{{ s.1 }}</a></li>{% endfor %}</ul>
-  </div>
-</section>
-{% endif %}{% endif %}
-<section class="of-panel" aria-labelledby="today-groups-h" data-testid="today-groups">
-  <div class="of-panel-head"><h2 class="of-title" id="today-groups-h">{{ panel_title }}</h2><span class="chip" data-kind="neutral" data-testid="today-counts"><span>{{ counts }}</span></span></div>
-  {% if rows.is_empty() %}<p class="of-pad">{{ tr.t("today-empty") }}</p>{% endif %}
-  {% call sr::office_table(&rows, tr) %}{% endcall %}
-  {% if !rows.is_empty() %}<p class="of-foot">{{ tr.t("today-hint") }}</p>{% endif %}
-</section>
+{{ dv::data_view(list) }}
 
 {% if !recent_href.is_empty() %}
 <section class="of-panel of-pad stack" aria-labelledby="scan-recent-h" id="scan-recent" data-testid="recent-entrances" hx-get="{{ recent_href }}" hx-trigger="load, every 20s" hx-swap="innerHTML"></section>

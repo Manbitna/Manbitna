@@ -33,6 +33,16 @@ paths:
       responses:
         '200': {description: Findings and free rooms, content: {application/json: {schema: {$ref: '#/components/schemas/CheckResult'}}}}
         '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/extra-sessions/print:
+    post:
+      tags: [extra-sessions]
+      operationId: printExtraSessions
+      summary: The list as a PDF, the selected rows or every result of the state (046 FR-023)
+      parameters:
+      - {$ref: '#/components/parameters/membershipId'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ListPrint'}}}}
+      responses:
+        '200': {description: The document., content: {application/pdf: {schema: {type: string, format: binary}}}}
   /m/{membershipId}/extra-sessions:
     get:
       tags: [extra-sessions]
@@ -43,6 +53,12 @@ paths:
       - {name: period, in: query, schema: {type: string, enum: [week, month, all], default: week}}
       - {name: from, in: query, schema: {type: string, format: date}}
       - {name: filter, in: query, schema: {type: string, enum: [unseen, teachers, office, cancelled]}}
+      - {name: view, in: query, description: 'upcoming, unseen or past (046); the direction only', schema: {type: string}}
+      - {name: date, in: query, schema: {type: string}}
+      - {name: group, in: query, schema: {type: string}}
+      - {name: sort, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer}}
       responses:
         '200':
           description: List and week summary
@@ -54,6 +70,11 @@ paths:
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/ExtraSession'}}
                   summary: {type: object, properties: {count: {type: integer}, by_teachers: {type: integer}, minutes: {type: integer}}}
+                  views: {type: array, description: 'Only when view is asked for (046), as are the next four keys.', items: {type: object, additionalProperties: true}}
+                  filters: {type: array, items: {type: object, additionalProperties: true}}
+                  total: {type: integer}
+                  truncated: {type: boolean}
+                  next_cursor: {type: [string, 'null']}
     post:
       tags: [extra-sessions]
       operationId: addExtraSession
@@ -161,6 +182,16 @@ components:
       description: RFC 9457 problem
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
   schemas:
+    ListPrint:
+      type: object
+      description: The state of a list and the selection (046). Every field is optional.
+      properties:
+        view: {type: string}
+        q: {type: string}
+        sort: {type: string}
+        filters: {type: object, additionalProperties: {type: string}}
+        ids: {type: array, maxItems: 1000, items: {type: string, format: uuid}}
+        all: {type: boolean}
     Problem:
       type: object
       required: [code, title]

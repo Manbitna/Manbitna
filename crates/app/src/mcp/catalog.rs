@@ -772,8 +772,8 @@ pub const TOOLS: &[ToolDef] = &[
         "schedule_today",
         "/today",
         [],
-        ["date"],
-        "Get today's (or a given `date`'s) full school sessions, changes, absences, and cover status."
+        ["date", "view", "q", "teacher", "room", "sort"],
+        "Get today's (or a given `date`'s) full school sessions, changes, absences, and cover status. With view (all, late, noteacher, cancelled), the matching rows and the count of every view too."
     ),
     read_tool!(
         "schedule_week",
@@ -1588,8 +1588,8 @@ pub const TOOLS: &[ToolDef] = &[
         "extra_sessions_list",
         "/extra-sessions",
         [],
-        ["period", "from", "filter"],
-        "List exceptional extra sessions for `period` week (default), month or all, around `from` (YYYY-MM-DD, default today), with optional `filter` unseen, teachers, office or cancelled; includes the period summary (count, by teachers, minutes)."
+        ["period", "from", "filter", "view", "date", "group", "sort"],
+        "List exceptional extra sessions for `period` week (default), month or all, around `from` (YYYY-MM-DD, default today), with optional `filter` unseen, teachers, office or cancelled; includes the period summary (count, by teachers, minutes). With view (upcoming, unseen, past), the matching rows and the count of every view instead of the period's sessions."
     ),
     read_tool!(
         "extra_session_get",

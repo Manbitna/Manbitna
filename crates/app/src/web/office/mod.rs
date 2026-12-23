@@ -19,6 +19,7 @@ pub mod changes;
 pub mod groups;
 pub mod inventory;
 pub mod scan;
+pub mod session_list;
 pub mod sessions;
 pub mod staff;
 pub mod timetable;

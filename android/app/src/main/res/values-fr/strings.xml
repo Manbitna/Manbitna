@@ -4511,4 +4511,13 @@
     <string name="register_view_all">Tous</string>
     <string name="register_view_absent">Absents</string>
     <string name="register_view_late">En retard</string>
+    <string name="sessions_view_late">Registre en retard</string>
+    <string name="sessions_view_no_teacher">Sans enseignant</string>
+    <string name="sessions_view_cancelled">Annulées</string>
+    <string name="sessions_action_group_week">Semaine du groupe</string>
+    <string name="sessions_filter_date">Date</string>
+    <string name="sessions_field_to">Au</string>
+    <string name="extra_view_upcoming">À venir</string>
+    <string name="extra_view_past">Passées</string>
+    <string name="extra_filter_by">Ajoutée par</string>
 </resources>

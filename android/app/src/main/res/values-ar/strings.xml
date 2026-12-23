@@ -4619,4 +4619,13 @@
     <string name="register_view_all">الكل</string>
     <string name="register_view_absent">الغائبون</string>
     <string name="register_view_late">المتأخرون</string>
+    <string name="sessions_view_late">سجلها متأخر</string>
+    <string name="sessions_view_no_teacher">بلا معلّم</string>
+    <string name="sessions_view_cancelled">ملغاة</string>
+    <string name="sessions_action_group_week">جدول الأسبوع</string>
+    <string name="sessions_filter_date">التاريخ</string>
+    <string name="sessions_field_to">إلى</string>
+    <string name="extra_view_upcoming">القادمة</string>
+    <string name="extra_view_past">السابقة</string>
+    <string name="extra_filter_by">أضافها</string>
 </resources>

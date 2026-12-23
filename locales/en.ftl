@@ -5032,3 +5032,14 @@ groups-roster-view-ended = Left
 register-view-all = All
 register-view-absent = Absent
 register-view-late = Late
+
+## 046 day lists
+sessions-view-late = Register late
+sessions-view-no-teacher = No teacher
+sessions-view-cancelled = Cancelled
+sessions-action-group-week = Group week
+sessions-filter-date = Date
+sessions-field-to = To
+extra-view-upcoming = Upcoming
+extra-view-past = Past
+extra-filter-by = Added by

@@ -83,6 +83,10 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 Add a line here when a list cannot follow `contracts/lists.md`, with the reason.
 
+- T030, Sessions today: the first column is the group, not the time, because the first cell is the row's link. A row no longer shows the usual values and the reason of a change or cancellation; the page it opens does. The list keeps a date filter for the old `?date=` address. The iPhone has no office "today" screen, so there is nothing to convert there; Android's interval layout (028 M02) is replaced by the data view.
+- T030, Session search: web only. `GET /sessions` still answers an array and no phone has the screen.
+- T030, Extra sessions: the week summary line, the period and week controls and the web's side sheet are gone (old `period`, `week` and `filter` addresses still apply). «اطّلعت على الكل» stays as a button above the list, an icon on the phones.
+
 Web core (Phase 1):
 
 - ⋯ and the narrow filter panel are native `popover`s, not the `<details>` of plan.md: they sit above

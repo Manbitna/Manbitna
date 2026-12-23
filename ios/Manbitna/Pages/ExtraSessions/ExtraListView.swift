@@ -1,51 +1,44 @@
 import SwiftUI
 
-/// «الحصص الإضافية» for the direction (039 US2; mockups 2.2): period and filter chips in the school tint, the week
-/// summary, uniform rows, «اطّلعت على الكل», and one session as a bottom sheet with its facts, reason, check,
-/// history and actions.
+/// «الحصص الإضافية» for the direction (039 US2) as the one data view (046 T030): the web's views and filters, one
+/// session as a bottom sheet with its facts, reason, check, history and actions.
 struct ExtraListView: View {
+    struct Item: Decodable, Sendable {
+        let session_id: String
+        let title: String
+        let second: String
+        let state_kind: String?
+        let state_label: String?
+        let seen: Bool?
+    }
+
     @State private var model: ExtraListModel
+    let source: any QueueSource
     let monthNames: String?
     let open: (SchoolRoute) -> Void
 
-    @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
-    @Environment(\.schoolDigits) private var digits
 
-    init(model: ExtraListModel, monthNames: String?, open: @escaping (SchoolRoute) -> Void) {
+    init(model: ExtraListModel, source: any QueueSource, monthNames: String?, open: @escaping (SchoolRoute) -> Void) {
         _model = State(initialValue: model)
+        self.source = source
         self.monthNames = monthNames
         self.open = open
     }
 
     var body: some View {
         PageFormatReader(monthNames: monthNames) { format in
-            SchedPage {
+            VStack(spacing: Tokens.Space.s2) {
                 HStack(spacing: Tokens.Space.s2) {
                     MbButton(l10n.t("extra-add-action"), variant: .secondary, icon: "plus") { open(SchoolRoute(.ExtraSessionForm)) }
                     MbIconButton(icon: "settings", label: l10n.t("extra-types-title")) { open(SchoolRoute(.ExtraSessionTypes)) }
+                    MbIconButton(icon: "circle-check", label: l10n.t("extra-seen-all")) { Task { await model.markAllSeen() } }
+                        .accessibilityIdentifier("extra.seen-all")
                 }
-                FailureBanner(failure: model.failure, onRetry: { Task { await model.load() } }) { model.clearFailure() }
+                FailureBanner(failure: model.failure, onRetry: { model.clearFailure() }) { model.clearFailure() }
                 NoticeBanner(text: model.notice.map { l10n.t($0) }, onClose: model.clearNotice)
-                chips
-                if let page = model.page {
-                    summary(page.summary)
-                    if model.hasUnseen {
-                        MbButton(l10n.t("extra-seen-all"), variant: .quiet, icon: "check") { Task { await model.markAllSeen() } }
-                            .accessibilityIdentifier("extra.seen-all")
-                    }
-                    if page.items.isEmpty {
-                        MbEmptyState(text: l10n.t("extra-empty"), icon: "calendar-days").frame(maxWidth: .infinity)
-                    } else {
-                        MbListCard {
-                            ForEach(page.items) { session in row(session, last: session.id == page.items.last?.id, format) }
-                        }
-                    }
-                } else if model.failure == nil {
-                    MbSkeleton(rows: 4)
-                }
+                list
             }
-            .mbLoad(id: model.loadKey, owner: model) { await model.load(); return model.failure == nil }
             // The session the route names opens once, not on every return.
             .mbLoad(owner: model, name: "open", refreshable: false) { () async -> Void in
                 if let id = model.openId { await model.open(id) }
@@ -59,50 +52,30 @@ struct ExtraListView: View {
         }
     }
 
-    // MARK: Filters and summary
-
-    private var chips: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            MbChipFlowLayout(spacing: 6, lineSpacing: 6) {
-                ForEach(Extra.Period.allCases, id: \.self) { period in
-                    ExtraChoiceChip(label: l10n.t("extra-period-\(period.rawValue)"), selected: model.period == period) { model.period = period }
-                }
-            }
-            MbChipFlowLayout(spacing: 6, lineSpacing: 6) {
-                ExtraChoiceChip(label: l10n.t("extra-filter-all"), selected: model.filter == nil) { model.filter = nil }
-                ForEach(Extra.Filter.allCases, id: \.self) { filter in
-                    ExtraChoiceChip(label: l10n.t("extra-filter-\(filter.rawValue)"), selected: model.filter == filter) { model.filter = filter }
-                }
-            }
-        }
-    }
-
-    private func summary(_ summary: Extra.Summary) -> some View {
-        let parts = [
-            digits.format(l10n.t("extra-summary-count", summary.count)),
-            digits.format(l10n.t("extra-summary-teachers", digits.format(summary.byTeachers))),
-            l10n.t("extra-summary-time", isolate(digits.format(ExtraListText.duration(minutes: summary.minutes)))),
-        ]
-        return Text(verbatim: parts.joined(separator: " · ")).mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
-            .accessibilityIdentifier("extra.summary")
-    }
-
-    /// One uniform row: group, then when, teacher and type; the state word at the end.
-    private func row(_ session: Extra.Session, last: Bool, _ format: PageFormat) -> some View {
-        MbListRow(
-            primary: session.group.name,
-            secondary: [format.date(session.date), format.time(session.from, session.to), session.teacher.name, session.type.label]
-                .joined(separator: " · "),
-            showDivider: !last, onTap: { Task { await model.open(session.id) } },
-            trailing: {
-                HStack(spacing: Tokens.Space.s2) {
-                    MbStatusChip(kind: ExtraState.kind(session), label: l10n.t(ExtraState.key(session)), showsIcon: false)
-                    MbChevron()
-                }
+    private var list: some View {
+        QueueView<Item>(
+            source: source, path: "/extra-sessions",
+            views: [
+                ("upcoming", l10n.t("extra-view-upcoming")),
+                ("unseen", l10n.t("extra-filter-unseen")),
+                ("past", l10n.t("extra-view-past")),
+            ],
+            filters: [("date", l10n.t("ui-col-date")), ("group", l10n.t("extra-col-group")), ("filter", l10n.t("extra-filter-by"))],
+            emptyText: l10n.t("extra-empty"), printName: l10n.t("extra-list-title"),
+            onOpen: { item in Task { await model.open(item.session_id) } },
+            refresh: model.changes,
+            row: { item, _ in
+                let id = item.session_id
+                return (id, MbDataRow(
+                    id: id, title: item.title, second: item.second,
+                    chip: item.state_label.map { MbDataChip(kind: MbStatusKind(wire: item.state_kind), label: $0) },
+                    button: item.seen == false ? MbDataAction(label: l10n.t("extra-seen"), icon: "circle-check") {
+                        Task { await model.markSeen(id) }
+                    } : nil,
+                    menu: [MbDataAction(label: l10n.t("extra-open-session"), icon: "calendar-days") { Task { await model.open(id) } }]
+                ))
             }
         )
-        .environment(\.mbRowWraps, true)
-        .accessibilityIdentifier("extra.row")
     }
 
     // MARK: Sheet
@@ -136,6 +109,13 @@ struct ExtraListView: View {
             }
         }
         .padding(Tokens.Space.s4)
+    }
+}
+
+extension MbStatusKind {
+    /// The chip kind a data view row names (`neutral`, `late`, …).
+    init(wire: String?) {
+        self = Self.allCases.first { "\($0)" == wire } ?? .neutral
     }
 }
 

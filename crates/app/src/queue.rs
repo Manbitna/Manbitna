@@ -140,7 +140,7 @@ fn filters_of(state: &ListState, spec: &Spec, items: &[Item]) -> Vec<Filter> {
             let choices: BTreeMap<&str, &str> = items.iter().flat_map(|i| i.filters.iter()).filter(|f| f.0 == *name && !f.1.is_empty()).map(|f| (f.1.as_str(), f.2.as_str())).collect();
             Filter {
                 // A filter with no choices in its rows is a date field.
-                date: *name == "date" || *name == "from" || *name == "to",
+                date: matches!(*name, "date" | "from" | "to" | "from_to"),
                 name: name.to_string(),
                 label: label.clone(),
                 choices: choices.into_iter().map(|(v, l)| (v.to_string(), l.to_string())).collect(),
@@ -171,6 +171,19 @@ fn columns_of(state: &ListState, spec: &Spec, sorts: &[&str]) -> Vec<DvColumn> {
         .collect()
 }
 
+/// A day list gives every row its day; only the first row of a run keeps the heading, and another
+/// order than the list's own has none.
+fn head_days(rows: &mut [Row], state: &ListState) {
+    let mut last = None;
+    for row in rows {
+        let day = row.day.clone();
+        if !state.default_order() || day == last {
+            row.day = None;
+        }
+        last = day;
+    }
+}
+
 /// The data view of one page of a queue. The caller sets `bulk` and `totals`.
 pub fn data_view(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, sorts: &[&str], items: &[Item]) -> DataView {
     let all = kept(state, items);
@@ -197,10 +210,31 @@ pub struct Paged {
 }
 
 /// The data view of a page already cut; `choices` are the rows whose filter values the bar offers.
-pub fn view_of(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, sorts: &[&str], page: Vec<&Item>, paged: Paged, choices: &[Item]) -> DataView {
-    let Paged { offset, total, counts } = paged;
-    let rows: Vec<Row> = page.iter().map(|i| Row { id: i.id.to_string(), ..i.row.clone() }).collect();
-    let next_href = (offset + rows.len() < total).then(|| state.with_cursor(&spec.base, &format!("o:{}", offset + rows.len())));
+pub fn view_of(
+    tr: i18n::Translator,
+    fmt: &SchoolFormat,
+    state: &ListState,
+    spec: &Spec,
+    sorts: &[&str],
+    page: Vec<&Item>,
+    paged: Paged,
+    choices: &[Item],
+) -> DataView {
+    let Paged {
+        offset,
+        total,
+        counts,
+    } = paged;
+    let mut rows: Vec<Row> = page
+        .iter()
+        .map(|i| Row {
+            id: i.id.to_string(),
+            ..i.row.clone()
+        })
+        .collect();
+    head_days(&mut rows, state);
+    let next_href = (offset + rows.len() < total)
+        .then(|| state.with_cursor(&spec.base, &format!("o:{}", offset + rows.len())));
     let mut state = state.clone();
     state.cursor = None;
     let views = counts
@@ -267,6 +301,15 @@ pub(crate) fn table_of(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListSta
         title_key: spec.title_key,
         chips,
         columns: spec.columns.iter().map(|c| c.1.clone()).collect(),
+        days: {
+            let mut shown: Vec<Row> = rows.iter().map(|i| i.row.clone()).collect();
+            head_days(&mut shown, state);
+            shown
+                .iter()
+                .enumerate()
+                .filter_map(|(at, r)| r.day.as_ref().map(|d| (at, d.0.clone())))
+                .collect()
+        },
         rows: rows
             .iter()
             .map(|i| i.row.cells.iter().map(|c| if c.chip_kind.is_empty() { c.text.clone() } else { c.chip_label.clone() }).collect())
