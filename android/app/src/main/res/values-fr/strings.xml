@@ -4432,6 +4432,7 @@
     <string name="tuition_instalments_empty">Aucune échéance.</string>
     <string name="tuition_open_charge">Ouvrir la créance</string>
     <string name="dv_view_with_balance">Avec un solde</string>
+    <string name="dv_view_outstanding">À régler</string>
     <string name="dv_total">Total</string>
     <string name="students_view_archived">Archivés</string>
     <string name="students_col_group">Groupe</string>

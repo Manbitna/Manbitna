@@ -382,3 +382,24 @@ async fn someone_billed_who_no_longer_pays_still_reaches_what_they_owe() {
     assert!(site.get("/s/sidr/guardian/", &karim).await.body.contains("/s/sidr/guardian/statement"));
     assert!(site.get(STATEMENT, &karim).await.body.contains(&format!("charge-{amine}")));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_statement_takes_views_and_filters_and_prints_only_what_the_guardian_reads() {
+    let Some(site) = site().await else { return };
+    let (_, amine, leila, _) = family(&site).await;
+    let karim = site.cookie_for(sids::MEMBERSHIP_SIDR_KARIM).await;
+    let at = |query: &str| format!("{STATEMENT}?{query}");
+
+    assert!(site.get(&at("view=paid"), &karim).await.body.find(&format!("charge-{amine}")).is_none(), "still owed");
+    assert!(site.get(&at("view=all&month=2026-10"), &karim).await.body.contains(&format!("charge-{amine}")));
+    assert!(!site.get(&at("view=all&month=2026-09"), &karim).await.body.contains(&format!("charge-{amine}")));
+    // Another family's child matches nothing, and naming a child leaves the payer's payments out.
+    let other = site.get(&at(&format!("view=all&child={}", sids::STUDENT_LEILA)), &karim).await.body;
+    assert!(!other.contains(&format!("charge-{leila}")) && !other.contains("data-testid=\"payment-"));
+
+    let printed = site.form(&format!("{STATEMENT}/print"), &karim, &[("view", "all"), ("id", &leila.to_string())]).await;
+    assert_eq!(printed.status, StatusCode::OK, "{}", printed.body);
+    assert!(!printed.body.contains("8\u{202F}000.00"), "ليلى's charge is not in Karim's document");
+    let mine = site.form(&format!("{STATEMENT}/print"), &karim, &[("view", "all")]).await;
+    assert!(mine.body.contains("6\u{202F}500.00") && !mine.body.contains("8\u{202F}000.00"), "{}", mine.body);
+}

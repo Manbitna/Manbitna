@@ -4951,6 +4951,7 @@ dv-chip-selected = Selection only
 tuition-instalments-empty = No instalments.
 tuition-open-charge = Open charge
 dv-view-with-balance = With a balance
+dv-view-outstanding = Outstanding
 dv-total = Total
 students-view-archived = Archived
 students-col-group = Group

@@ -4540,6 +4540,7 @@
     <string name="tuition_instalments_empty">لا أقساط.</string>
     <string name="tuition_open_charge">فتح المستحق</string>
     <string name="dv_view_with_balance">برصيد مستحق</string>
+    <string name="dv_view_outstanding">غير المسدَّد</string>
     <string name="dv_total">المجموع</string>
     <string name="students_view_archived">مؤرشفون</string>
     <string name="students_col_group">المجموعة</string>

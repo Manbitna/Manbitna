@@ -4951,6 +4951,7 @@ dv-chip-selected = Sélection seulement
 tuition-instalments-empty = Aucune échéance.
 tuition-open-charge = Ouvrir la créance
 dv-view-with-balance = Avec un solde
+dv-view-outstanding = À régler
 dv-total = Total
 students-view-archived = Archivés
 students-col-group = Groupe

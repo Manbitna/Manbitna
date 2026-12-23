@@ -23616,6 +23616,29 @@
         }
       }
     },
+    "dv-view-outstanding" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير المسدَّد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outstanding"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À régler"
+          }
+        }
+      }
+    },
     "dv-view-with-balance" : {
       "extractionState" : "manual",
       "localizations" : {

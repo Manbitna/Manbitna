@@ -83,7 +83,7 @@ struct LiveTuitionService: TuitionService {
         }
     }
 
-    func print(_ list: TuitionList, state: MbDataViewState) async throws(APIError) -> Data {
+    func printList(_ list: TuitionList, state: MbDataViewState) async throws(APIError) -> Data {
         let body = Wire.ListPrint(
             view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
             filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
@@ -94,6 +94,8 @@ struct LiveTuitionService: TuitionService {
                 try await client.printPayerAccount(path: .init(membershipId: membershipId, payerId: id), body: .json(body)).ok.body.pdf
             case .charge(let id):
                 try await client.printCharge(path: .init(membershipId: membershipId, chargeId: id), body: .json(body)).ok.body.pdf
+            case .statement:
+                try await client.printStatement(path: .init(membershipId: membershipId), body: .json(body)).ok.body.pdf
             }
             return try await Data(collecting: pdf, upTo: 16 << 20)
         }

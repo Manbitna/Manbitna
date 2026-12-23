@@ -144,12 +144,13 @@ protocol TuitionService: Sendable {
     func statement() async throws(APIError) -> TuitionAccount?
     func childCharges(studentId: String) async throws(APIError) -> [TuitionCharge]
     /// The PDF of a list of the desk or the statement (046 FR-023).
-    func print(_ list: TuitionList, state: MbDataViewState) async throws(APIError) -> Data
+    func printList(_ list: TuitionList, state: MbDataViewState) async throws(APIError) -> Data
 }
 
 enum TuitionList: Equatable, Sendable {
     case payer(String)
     case charge(String)
+    case statement
 }
 
 // MARK: - Allocation arithmetic (006 FR-007)

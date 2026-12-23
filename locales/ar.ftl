@@ -5075,6 +5075,7 @@ dv-chip-selected = المحدّد فقط
 tuition-instalments-empty = لا أقساط.
 tuition-open-charge = فتح المستحق
 dv-view-with-balance = برصيد مستحق
+dv-view-outstanding = غير المسدَّد
 dv-total = المجموع
 students-view-archived = مؤرشفون
 students-col-group = المجموعة

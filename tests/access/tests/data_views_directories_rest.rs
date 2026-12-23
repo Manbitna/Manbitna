@@ -115,3 +115,36 @@ async fn the_payer_lists_stay_in_the_school_and_with_finance() {
     let across = site.web(Who::NourDirector, Method::GET, &format!("/s/nour/director/finance/tuition/charges/{first}"), None).await;
     assert!(!across.body.contains("رسوم أولى"), "{}", across.status);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_guardian_statement_lists_and_prints_only_what_they_pay() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let finance = finance(&site).await;
+    let mine = charge(&site, finance, "رسوم أولى").await;
+    let other = format!(
+        "student={}&payer={}&kind=tuition&description={}&month=2026-10&amount=8000&due_on=2026-10-05",
+        sids::STUDENT_LEILA,
+        sids::GUARDIAN_FATIMA,
+        app::forms::url_encode("رسوم ليلى")
+    );
+    assert_eq!(post(&site, finance, &format!("{FIN}/charges/new"), &other).await.status, StatusCode::SEE_OTHER);
+    let other: Uuid = site.db.owner.query_one("SELECT id FROM charges WHERE description = 'رسوم ليلى'", &[]).await.unwrap().get(0);
+
+    let page = site.web(Who::Karim, Method::GET, "/s/sidr/guardian/statement", None).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(table(&page.body).contains("رسوم أولى") && !page.body.contains("رسوم ليلى"), "{}", page.body);
+
+    let print = "/s/sidr/guardian/statement/print";
+    let own = post(&site, Who::Karim, print, &format!("id={mine}")).await;
+    assert!(printed(&own.body).contains("رسوم أولى"), "{}", own.body);
+    let entry = audit_of(&site, "statement").await;
+    assert!(!entry.contains(&mine.to_string()), "{entry}");
+    for form in [format!("id={other}"), format!("id={}", new_id()), format!("child={}&view=all", sids::STUDENT_LEILA)] {
+        let forged = post(&site, Who::Karim, print, &form).await;
+        assert!(!forged.body.contains("رسوم ليلى") && !printed(&forged.body).contains("رسوم أولى"), "{form} {}", forged.body);
+    }
+    for who in [finance, Who::Morning, Who::NourDirector] {
+        let refused = post(&site, who, print, "").await;
+        assert!(!refused.body.contains("رسوم أولى"), "{}", refused.status);
+    }
+}

@@ -18,6 +18,7 @@ data class TuitionCharge(
     val overdueAmount: Long,
     val nextDueOn: String?,
     val status: String,
+    val studentId: String = "",
 )
 
 data class TuitionSummary(val outstanding: Long, val overdue: Long, val collectedThisMonth: Long, val overdueCharges: Int, val overduePayers: Int)
@@ -132,6 +133,7 @@ class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, langu
 internal fun parseCharge(o: JSONObject) = TuitionCharge(
     id = o.getString("id"),
     studentName = o.optString("studentName"),
+    studentId = o.optString("studentId"),
     groupName = o.str("groupName"),
     payerId = o.str("payerId"),
     payerName = o.str("payerName"),

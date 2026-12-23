@@ -4432,6 +4432,7 @@
     <string name="tuition_instalments_empty">No instalments.</string>
     <string name="tuition_open_charge">Open charge</string>
     <string name="dv_view_with_balance">With a balance</string>
+    <string name="dv_view_outstanding">Outstanding</string>
     <string name="dv_total">Total</string>
     <string name="students_view_archived">Archived</string>
     <string name="students_col_group">Group</string>

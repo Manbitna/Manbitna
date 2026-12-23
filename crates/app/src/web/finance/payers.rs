@@ -187,18 +187,38 @@ pub(crate) fn month(value: &str) -> Option<NaiveDate> {
 /// or of the selection, and the total lines of the document.
 pub(crate) async fn account_list(req: &Request<'_>, auth: &Auth, payer: Uuid, state: &ListState, ids: Option<&[Uuid]>) -> Result<(DataView, [Vec<String>; 2]), Problem> {
     let tr = translator_for_actor(&req.actor);
-    let money = Money::of(&req.actor, tr);
-    let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let today = req.actor.school.today;
     let b = base(&req.actor);
-    let path = format!("{b}/payers/{payer}");
-    let mut billed = reads::balances(&req.tx, today, reads::BalanceFilter { payer: Some(payer), ..Default::default() }).await.map_err(|e| auth.internal(e))?;
-    let mut payments = reads::payments_of(&req.tx, payer).await.map_err(|e| auth.internal(e))?;
+    let billed = reads::balances(&req.tx, req.actor.school.today, reads::BalanceFilter { payer: Some(payer), ..Default::default() }).await.map_err(|e| auth.internal(e))?;
+    let payments = reads::payments_of(&req.tx, payer).await.map_err(|e| auth.internal(e))?;
     let students: Vec<Uuid> = billed.iter().map(|c| c.student_id).collect();
     let names = reads::names(&req.tx, &students, &[]).await.map_err(|e| auth.internal(e))?;
-    let name = |id: &Uuid| names.get(id).cloned().unwrap_or_default();
-    let can_record = may(&req.actor, Action::RecordTuition);
+    let links = Links { charges: Some(format!("{b}/charges/")), receipts: format!("{b}/receipts/"), reverse: may(&req.actor, Action::RecordTuition).then(|| format!("{b}/payments/")) };
+    let list = listing::empty_list(tr, "account", tr.t("tuition-charges"), format!("{b}/payers/{payer}"), state, tr.t("tuition-charges-empty"));
+    Ok(ledger(req, list, state, Ledger { billed, payments, names, links }, ids, |_| true))
+}
 
+/// Where the rows of a ledger lead; a guardian has no charge page and reverses nothing.
+pub(crate) struct Links {
+    pub charges: Option<String>,
+    pub receipts: String,
+    pub reverse: Option<String>,
+}
+
+pub(crate) struct Ledger {
+    pub billed: Vec<reads::Balance>,
+    pub payments: Vec<reads::Payment>,
+    pub names: HashMap<Uuid, String>,
+    pub links: Links,
+}
+
+/// Fills `list` with the charges and the payments, by month; `keep` narrows the charges further.
+pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, rows: Ledger, ids: Option<&[Uuid]>, keep: impl Fn(&reads::Balance) -> bool) -> (DataView, [Vec<String>; 2]) {
+    let tr = list.tr;
+    let money = Money::of(&req.actor, tr);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let path = list.action.clone();
+    let Ledger { mut billed, mut payments, names, links } = rows;
+    let name = |id: &Uuid| names.get(id).cloned().unwrap_or_default();
     let first_of = |d: NaiveDate| d.with_day(1).unwrap_or(d);
     let mut months: Vec<NaiveDate> = billed.iter().filter_map(|c| c.period_month).map(first_of).chain(payments.iter().map(|p| first_of(p.received_on))).collect();
     months.sort_by(|a, b| b.cmp(a));
@@ -207,7 +227,7 @@ pub(crate) async fn account_list(req: &Request<'_>, auth: &Auth, payer: Uuid, st
     let replaced: HashMap<Uuid, i64> = payments.iter().filter_map(|p| p.replaces_id.map(|r| (r, p.amount))).collect();
     let kinds: HashMap<Uuid, String> = payments.iter().map(|p| (p.id, p.kind.clone())).collect();
 
-    billed.retain(|c| chosen_month.is_none_or(|m| c.period_month.map(first_of) == Some(m)) && listing::chosen(ids, c.charge_id));
+    billed.retain(|c| keep(c) && chosen_month.is_none_or(|m| c.period_month.map(first_of) == Some(m)) && listing::chosen(ids, c.charge_id));
     payments.retain(|p| chosen_month.is_none_or(|m| first_of(p.received_on) == m) && listing::chosen(ids, p.id));
     match state.sort.as_str() {
         "student" => billed.sort_by_key(|c| name(&c.student_id)),
@@ -230,16 +250,15 @@ pub(crate) async fn account_list(req: &Request<'_>, auth: &Auth, payer: Uuid, st
         })
         .sum();
 
-    let mut list = listing::empty_list(tr, "account", tr.t("tuition-charges"), path.clone(), state, tr.t("tuition-charges-empty"));
     list.heading = tr.t("tuition-charges");
     if !months.is_empty() {
-        list.filters = vec![Filter {
+        list.filters.push(Filter {
             name: "month".into(),
             label: tr.t("tuition-filter-month"),
             choices: months.iter().map(|m| (super::month_value(*m), format!("{} {}", fmt.month_name(chrono::Datelike::month(m)), fmt.digits(&chrono::Datelike::year(m).to_string())))).collect(),
             value: state.filter("month").to_string(),
             remove_href: state.without(&path, "month"),
-        }];
+        });
     }
     list.columns = vec![
         listing::column(tr, "description", "tuition-description", 30),
@@ -251,7 +270,7 @@ pub(crate) async fn account_list(req: &Request<'_>, auth: &Auth, payer: Uuid, st
     list.rows = billed
         .iter()
         .map(|c| {
-            let href = format!("{b}/charges/{}", c.charge_id);
+            let href = links.charges.as_ref().map(|to| format!("{to}{}", c.charge_id)).unwrap_or_default();
             let status = tr.t(&format!("tuition-status-{}", c.status));
             Row {
                 id: c.charge_id.to_string(),
@@ -264,7 +283,7 @@ pub(crate) async fn account_list(req: &Request<'_>, auth: &Auth, payer: Uuid, st
                     Cell::chip(status_chip(&c.status), status.clone()),
                 ],
                 second: format!("{} · {status}", name(&c.student_id)),
-                actions: RowActions { button: None, items: vec![RowAction::link("file-text", tr.t("tuition-open-charge"), href.clone())] },
+                actions: RowActions { button: None, items: links.charges.iter().map(|_| RowAction::link("file-text", tr.t("tuition-open-charge"), href.clone())).collect() },
                 href,
                 testid: format!("charge-{}", c.charge_id),
                 data_state: c.status.clone(),
@@ -294,14 +313,17 @@ pub(crate) async fn account_list(req: &Request<'_>, auth: &Auth, payer: Uuid, st
             kind.extend(p.reason.clone().filter(|r| !r.is_empty()));
             let mut method = vec![tr.t(&format!("tuition-method-{}", p.method))];
             method.extend(p.reference.clone().filter(|r| !r.is_empty()));
-            let receipt_href = p.receipt.map(|(id, _)| format!("{b}/receipts/{id}")).unwrap_or_default();
+            let receipt_href = p.receipt.map(|(id, _)| format!("{}{id}", links.receipts)).unwrap_or_default();
             let number = p.receipt.map(|(_, n)| arabic::digits::format_padded(n as u64, 4, tr.digits)).unwrap_or_default();
             let mut items = Vec::new();
             if !receipt_href.is_empty() {
                 items.push(RowAction::link("receipt", tr.t("tuition-receipt-number"), receipt_href.clone()));
             }
-            if p.reversed_by_id.is_none() && p.kind != "reversal" && can_record {
-                items.push(RowAction { danger: true, ..RowAction::link("undo-2", tr.t("tuition-reverse"), format!("{b}/payments/{}/reverse", p.id)) });
+            if p.reversed_by_id.is_none()
+                && p.kind != "reversal"
+                && let Some(to) = &links.reverse
+            {
+                items.push(RowAction { danger: true, ..RowAction::link("undo-2", tr.t("tuition-reverse"), format!("{to}{}/reverse", p.id)) });
             }
             let day = fmt.date(p.received_on);
             Row {
@@ -330,7 +352,7 @@ pub(crate) async fn account_list(req: &Request<'_>, auth: &Auth, payer: Uuid, st
         vec![tr.t("dv-total"), String::new(), String::new(), money.show(outstanding), String::new()],
         vec![tr.t("dv-total"), String::new(), String::new(), money.show(received), String::new(), String::new()],
     ];
-    Ok((list, totals))
+    (list, totals)
 }
 
 async fn print_account(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, Path((_, _, payer)): Ids, body: Bytes) -> Result<Response, Problem> {

@@ -367,7 +367,41 @@ struct TuitionAccountView: View {
     private var month: String? { listState.filters["month"] }
 
     private func charges(_ account: TuitionAccount) -> [TuitionCharge] {
-        account.charges.filter { charge in month.map { charge.row.periodMonth?.hasPrefix($0) == true } ?? true }
+        inScope(account).filter { !isStatement || shownView == "all" || ($0.row.outstanding > 0) == (shownView == "outstanding") }
+    }
+
+    private var isStatement: Bool { model.source == .statement }
+    private var child: String? { listState.filters["child"] }
+    private var shownView: String { listState.view ?? "outstanding" }
+
+    /// The charges under the month and child filters: what the statement's views count.
+    private func inScope(_ account: TuitionAccount) -> [TuitionCharge] {
+        account.charges.filter { charge in
+            (month.map { charge.row.periodMonth?.hasPrefix($0) == true } ?? true) && (child.map { charge.row.studentId == $0 } ?? true)
+        }
+    }
+
+    private func views(_ account: TuitionAccount) -> [MbViewTab] {
+        guard isStatement else { return [] }
+        let all = inScope(account)
+        let owing = all.filter { $0.row.outstanding > 0 }.count
+        return [
+            MbViewTab(key: "outstanding", label: l10n.t("dv-view-outstanding"), count: owing),
+            MbViewTab(key: "paid", label: l10n.t("tuition-status-paid"), count: all.count - owing),
+            MbViewTab(key: "all", label: l10n.t("dv-all"), count: all.count),
+        ]
+    }
+
+    private func filters(_ account: TuitionAccount) -> [MbDataFilter] {
+        var filters: [MbDataFilter] = []
+        let names = Dictionary(account.charges.map { ($0.row.studentId, $0.row.studentName) }, uniquingKeysWith: { first, _ in first })
+        if isStatement, names.count > 1 {
+            let choices = names.sorted { $0.value < $1.value }.map { MbOption(id: $0.key, label: $0.value) }
+            filters.append(MbDataFilter(name: "child", label: l10n.t("tuition-student"), choices: choices))
+        }
+        let months = months(account)
+        if !months.isEmpty { filters.append(MbDataFilter(name: "month", label: l10n.t("tuition-filter-month"), choices: months)) }
+        return filters
     }
 
     private func rows(_ account: TuitionAccount) -> [MbDataRow] {
@@ -381,7 +415,8 @@ struct TuitionAccountView: View {
             )
         }
         let payments = account.payments
-            .filter { payment in month.map { payment.receivedOn.hasPrefix($0) } ?? true }
+            // A payment is the payer's, not one child's.
+            .filter { payment in child == nil && (month.map { payment.receivedOn.hasPrefix($0) } ?? true) }
             .map { payment in
                 let reversible = canRecord && payment.kind == "payment" && !payment.isReversed
                 return MbDataRow(
@@ -410,10 +445,9 @@ struct TuitionAccountView: View {
 
     @ViewBuilder private func list(_ account: TuitionAccount) -> some View {
         let shown = rows(account)
-        let months = months(account)
         MbDataView(
             state: $listState, rows: shown, total: shown.count, emptyText: l10n.t("tuition-charges-empty"),
-            filters: months.isEmpty ? [] : [MbDataFilter(name: "month", label: l10n.t("tuition-filter-month"), choices: months)],
+            views: views(account), filters: filters(account),
             onOpen: canRecord ? { row in
                 if account.charges.contains(where: { $0.id == row.id }) { open(SchoolRoute(.TuitionCharge, id: row.id)) }
             } : nil,
@@ -421,8 +455,8 @@ struct TuitionAccountView: View {
             onPrint: {
                 Task {
                     await printing.run(
-                        TuitionPrint(service: service, list: .payer(account.payerId), state: listState),
-                        title: l10n.t("tuition-payer-title")
+                        TuitionPrint(service: service, list: isStatement ? .statement : .payer(account.payerId), state: listState),
+                        title: l10n.t(isStatement ? "tuition-statement-title" : "tuition-payer-title")
                     )
                 }
             },
@@ -455,7 +489,7 @@ struct TuitionPrint: DirectoryPrinting {
     let list: TuitionList
     let state: MbDataViewState
 
-    func document() async throws(APIError) -> Data { try await service.print(list, state: state) }
+    func document() async throws(APIError) -> Data { try await service.printList(list, state: state) }
 }
 
 // MARK: - Record a payment (P45)

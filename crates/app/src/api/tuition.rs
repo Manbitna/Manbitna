@@ -48,6 +48,7 @@ pub fn routes() -> Router<Config> {
         .route(&at("/reconciliation"), get(reconciliation))
         .route(&at("/settings"), get(settings).merge(put(set_settings)))
         .route("/api/v1/m/{membershipId}/statement", get(statement))
+        .route("/api/v1/m/{membershipId}/statement/print", post(print_statement))
         .route("/api/v1/m/{membershipId}/children/{studentId}/charges", get(child_charges))
 }
 
@@ -610,16 +611,37 @@ async fn set_settings(auth: Auth, Extension(db): Extension<Db>, headers: axum::h
     done(&auth, req, StatusCode::OK, json!({"approvalLimit": b.approval_limit})).await
 }
 
-async fn statement(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+/// The guardian's statement. `view`, `child`, `month` and `sort` narrow it (046); without them it
+/// is whole. `views` counts the charges under the child and month filters.
+async fn statement(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if req.actor.role != Role::Guardian {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let found = crate::tuition::statement(&req).await.map_err(|e| refused(&auth, e))?;
-    let s = found.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let body = account_json(&req, &auth, s.guardian, &s.charges, &s.payments, Some(s.guardian)).await?;
+    let mut s = found.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    if let Some(child) = q.get("child").and_then(|c| c.parse::<Uuid>().ok()) {
+        s.charges.retain(|c| c.student_id == child);
+        s.payments.clear();
+    }
+    narrow_account(&q, &mut s.charges, &mut s.payments);
+    let owing = s.charges.iter().filter(|c| domain::directory_views::owes(c.outstanding)).count();
+    let views = json!({"outstanding": owing, "paid": s.charges.len() - owing, "all": s.charges.len()});
+    match q.get("view").map(String::as_str) {
+        Some("outstanding") => s.charges.retain(|c| domain::directory_views::owes(c.outstanding)),
+        Some("paid") => s.charges.retain(|c| !domain::directory_views::owes(c.outstanding)),
+        _ => {}
+    }
+    let mut body = account_json(&req, &auth, s.guardian, &s.charges, &s.payments, Some(s.guardian)).await?;
+    body["views"] = views;
+    body["total"] = json!(s.charges.len() + s.payments.len());
     done(&auth, req, StatusCode::OK, body).await
+}
+
+async fn print_statement(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::family::statement::print_statement(auth, &db, &services, &form).await
 }
 
 async fn child_charges(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap<String, String>>) -> Result<Response, Problem> {

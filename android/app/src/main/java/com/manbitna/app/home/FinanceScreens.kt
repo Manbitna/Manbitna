@@ -47,6 +47,7 @@ import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbViewTab
 import com.manbitna.app.ui.components.MbSearchField
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSegmented
@@ -253,14 +254,27 @@ internal fun AccountView(
     modifier: Modifier = Modifier,
     onPrint: (MbDataViewState) -> Unit = {},
     printFailure: String? = null,
+    /** The guardian's statement (046): views on the charges and a child filter. */
+    statement: Boolean = false,
 ) {
     var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
     val space = LocalMbSpacing.current
     val language = uiLanguage()
     val digits = LocalMbDigits.current
     val month = state.filters["month"]
-    val charges = account.charges.filter { month == null || it.periodMonth?.startsWith(month) == true }
-    val payments = account.payments.filter { month == null || it.receivedOn.startsWith(month) }
+    val child = state.filters["child"]
+    val inScope = account.charges.filter { (month == null || it.periodMonth?.startsWith(month) == true) && (child == null || it.studentId == child) }
+    val view = state.view ?: "outstanding"
+    val charges = if (statement) inScope.filter { view == "all" || (it.outstanding > 0) == (view == "outstanding") } else inScope
+    // A payment is the payer's, not one child's.
+    val payments = account.payments.filter { child == null && (month == null || it.receivedOn.startsWith(month)) }
+    val owing = inScope.count { it.outstanding > 0 }
+    val views = if (!statement) emptyList() else listOf(
+        MbViewTab("outstanding", stringResource(R.string.dv_view_outstanding), owing),
+        MbViewTab("paid", stringResource(R.string.tuition_status_paid), inScope.size - owing),
+        MbViewTab("all", stringResource(R.string.dv_all), inScope.size),
+    )
+    val children = if (!statement) emptyList() else account.charges.distinctBy { it.studentId }.map { MbOption(it.studentId, it.studentName) }
     val months = (account.charges.mapNotNull { it.periodMonth?.take(7) } + account.payments.map { it.receivedOn.take(7) })
         .distinct().sortedDescending()
         .mapNotNull { key -> runCatching { MbOption(key, formatMonthYear(YearMonth.parse(key), language, null, digits)) }.getOrNull() }
@@ -301,7 +315,11 @@ internal fun AccountView(
             total = rows.size,
             emptyText = stringResource(R.string.tuition_charges_empty),
             onPrint = { onPrint(state) },
-            filters = if (months.isEmpty()) emptyList() else listOf(MbDataFilter("month", stringResource(R.string.tuition_filter_month), months)),
+            views = views,
+            filters = listOfNotNull(
+                children.takeIf { it.size > 1 }?.let { MbDataFilter("child", stringResource(R.string.tuition_student), it) },
+                months.takeIf { it.isNotEmpty() }?.let { MbDataFilter("month", stringResource(R.string.tuition_filter_month), it) },
+            ),
             onOpen = onCharge?.let { go -> { row -> if (charges.any { it.id == row.id }) go(row.id) } },
             header = {
                 Column(Modifier.padding(horizontal = space.s1, vertical = space.s2)) {
@@ -345,6 +363,10 @@ private class StatementResult(val account: PayerAccount?)
 /** A guardian's own account (006 FR-012, 022 FR-007): what is charged, paid and left, charge by charge. */
 @Composable
 internal fun StatementScreen(api: TuitionApi, currency: String, modifier: Modifier = Modifier) {
+    var printing by remember { mutableStateOf(MbDataViewState()) }
+    val printer = rememberListPrint(stringResource(R.string.tuition_statement_title)) {
+        api.printList("/statement/print", printing.printBody())
+    }
     Loaded(Unit, {
         try {
             StatementResult(api.statement())
@@ -354,7 +376,7 @@ internal fun StatementScreen(api: TuitionApi, currency: String, modifier: Modifi
     }) { result, _ ->
         val account = result.account
         if (account == null) MbEmptyState(stringResource(R.string.tuition_charges_empty), modifier.padding(LocalMbSpacing.current.s4))
-        else AccountView(account, currency, null, null, null, modifier)
+        else AccountView(account, currency, null, null, null, modifier, { printing = it; printer.print() }, printer.failure, statement = true)
     }
 }
 
