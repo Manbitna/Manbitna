@@ -152,7 +152,8 @@ data class MbDataRow(
     val day: String? = null,
 )
 
-data class MbViewTab(val key: String, val label: String, val count: Int)
+/** An empty [key] is the default view wherever it stands; [count] is null when nobody counted it. */
+data class MbViewTab(val key: String, val label: String, val count: Int?)
 
 /** A filter of the sheet: a choice, or an ISO date when [date]. */
 data class MbDataFilter(
@@ -217,8 +218,9 @@ fun MbDataView(
         if (header != null) item("header") { header() }
         item("top") {
             Column(Modifier.cardSlice(top = true, bottom = false)) {
-                if (views.isNotEmpty()) MbViewTabs(views, state.view ?: views.first().key) { key ->
-                    onStateChange(state.withView(key.takeIf { it != views.first().key }))
+                if (views.isNotEmpty()) {
+                    val home = (views.firstOrNull { it.key.isEmpty() } ?: views.first()).key
+                    MbViewTabs(views, state.view ?: home) { key -> onStateChange(state.withView(key.takeIf { it != home })) }
                 }
                 if (state.selecting) {
                     SelectionBar(state, total, bulk, onStateChange, onPrint)
@@ -355,7 +357,7 @@ fun MbViewTabs(views: List<MbViewTab>, selected: String, onSelect: (String) -> U
                     horizontalArrangement = Arrangement.spacedBy(space.s2),
                 ) {
                     BasicText(view.label, style = type.bodyStrong.copy(color = ink))
-                    BasicText(digits.format(view.count), style = type.small.copy(color = ink, fontFeatureSettings = "tnum"))
+                    view.count?.let { BasicText(digits.format(it), style = type.small.copy(color = ink, fontFeatureSettings = "tnum")) }
                 }
             }
         }

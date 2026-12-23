@@ -1,9 +1,11 @@
 package com.manbitna.app.inbox
 
-import com.manbitna.app.home.rememberKept
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -16,39 +18,56 @@ import com.manbitna.api.inbox.generated.models.PersonOption
 import com.manbitna.api.inbox.generated.models.ThreadInput
 import com.manbitna.api.inbox.generated.models.ThreadSummary
 import com.manbitna.app.R
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.followup.RowsScreen
 import com.manbitna.app.ui.components.MbFieldKind
-import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbTextArea
 import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.theme.LocalMbSpacing
 import java.util.UUID
 
-internal enum class ThreadView(val query: String, val label: Int) {
-    Mine("mine", R.string.inbox_threads),
-    Office("office", R.string.inbox_office_queue),
-    Handover("handover", R.string.inbox_handover),
-}
+/** «أحتاج تسليمها»: threads whose holder left; the server names nobody in it until it is claimed or reviewed. */
+internal const val HANDOVER = "handover"
 
+/** The private threads as the one data view (046); the office's views come with the answer. */
 @Composable
 internal fun OfficeThreadsScreen(
     membership: InboxApi.Membership,
     context: MembershipContext,
-    view: ThreadView,
-    onView: (ThreadView) -> Unit,
+    source: QueueSource,
+    view: String?,
+    onView: (String?) -> Unit,
     modifier: Modifier,
     back: () -> Unit,
-    open: (String, Boolean, Boolean) -> Unit,
+    open: (id: String, review: Boolean, canAssign: Boolean) -> Unit,
 ) {
-    val office = context.role == "director" || context.role == "administrator"
-    InboxPage(R.string.inbox_threads, modifier, back) {
-        if (office) {
-            for (choice in ThreadView.entries) {
-                InboxChoice(stringResource(choice.label), view == choice) { onView(choice) }
-            }
-            ReviewByReference { open(it, true, false) }
-        }
-        key(view) {
-            ThreadList(membership, context, view, open)
-        }
+    val title = stringResource(R.string.inbox_threads)
+    val space = LocalMbSpacing.current
+    Column(modifier.fillMaxSize()) {
+        MbTopBar(title = title, onBack = back)
+        RowsScreen(
+            source, "threads", "/inbox/threads/print", title, stringResource(R.string.inbox_no_threads), Modifier.weight(1f),
+            initialView = view,
+            onState = { onView(it.view) },
+            header = {
+                Column(Modifier.padding(vertical = space.s3), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                    if (context.role == "director" || context.role == "administrator") ReviewByReference { open(it, true, false) }
+                    if (view == null) NewThread(membership, context) { open(it, false, false) }
+                }
+            },
+            onOpen = { open(it, view == HANDOVER, view == HANDOVER) },
+        )
+    }
+}
+
+/** The enquiry form, for those the server lets start one. */
+@Composable
+private fun NewThread(membership: InboxApi.Membership, context: MembershipContext, open: (String) -> Unit) {
+    val teacher = context.role == "teacher"
+    if (teacher) return NewThreadForm(membership, emptyList(), true, open)
+    InboxLoad("thread-children", rememberInboxActions(), { membership.threads("mine").questionChildren.orEmpty() }) { children, _ ->
+        if (children.isNotEmpty()) NewThreadForm(membership, children, false, open)
     }
 }
 
@@ -62,43 +81,6 @@ private fun ReviewByReference(onSelected: (String) -> Unit) {
     val id = runCatching { UUID.fromString(reference.trim()).toString() }.getOrNull()
         ?.takeIf { it.equals(reference.trim(), ignoreCase = true) }
     InboxButton(R.string.action_continue, id != null) { onSelected(requireNotNull(id)) }
-}
-
-@Composable
-private fun ThreadList(
-    membership: InboxApi.Membership,
-    context: MembershipContext,
-    view: ThreadView,
-    open: (String, Boolean, Boolean) -> Unit,
-) {
-    val actions = rememberInboxActions()
-    var next by rememberKept("threads-next/${view.query}") { mutableStateOf<String?>(null) }
-    var extra by rememberKept("threads-extra/${view.query}") { mutableStateOf<List<ThreadSummary>>(emptyList()) }
-    InboxLoad("threads/${view.query}", actions, { membership.threads(view.query).also { next = it.nextCursor } }) { first, _ ->
-        val threads = (first.items + extra).distinctBy { it.id }
-        if (threads.isEmpty()) InboxText(stringResource(R.string.inbox_no_threads))
-        threads.forEach { thread ->
-            val summary = listOf(threadState(thread.state), inboxDate(thread.updatedAt, context.settings.timezone))
-            MbListRow(thread.label, secondary = summary.joinToString(" · "), onClick = {
-                open(thread.id, view == ThreadView.Handover, thread.canAssign)
-            })
-        }
-        next?.let { cursor ->
-            InboxButton(R.string.inbox_more, !actions.busy) {
-                actions.run {
-                    val page = membership.threads(view.query, cursor)
-                    extra = extra + page.items
-                    next = page.nextCursor
-                }
-            }
-        }
-        if (view == ThreadView.Mine) {
-            val children = first.questionChildren.orEmpty()
-            if (children.isNotEmpty() || context.role == "teacher") {
-                NewThreadForm(membership, children, context.role == "teacher") { open(it, false, false) }
-            }
-        }
-    }
 }
 
 @Composable

@@ -1,5 +1,8 @@
 package com.manbitna.app.followup
 
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.home.printPdf
+import com.manbitna.app.schedule.rowChip
 import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataFilter
 import com.manbitna.app.ui.components.MbDataPhase
@@ -35,18 +39,18 @@ interface QueueSource {
     suspend fun act(path: String, body: JSONObject)
 }
 
-/** What the list's address would say, as query pairs. [view] is always sent: it asks for the data view. */
-internal fun queueQuery(state: MbDataViewState, firstView: String, cursor: String? = null): List<Pair<String, String>> =
+/** What the list's address would say, as query pairs. [view] is sent whenever the list names its views: it asks for the data view. */
+internal fun queueQuery(state: MbDataViewState, firstView: String?, cursor: String? = null): List<Pair<String, String>> =
     buildList {
-        add("view" to (state.view ?: firstView))
+        (state.view ?: firstView)?.let { add("view" to it) }
         if (state.q.isNotEmpty()) add("q" to state.q)
         state.sort?.let { add("sort" to it) }
         state.filters.forEach { (name, value) -> add(name to value) }
         cursor?.let { add("cursor" to it) }
     }
 
-internal fun queueSelection(state: MbDataViewState, firstView: String): JSONObject = JSONObject()
-    .put("view", state.view ?: firstView)
+internal fun queueSelection(state: MbDataViewState, firstView: String?): JSONObject = JSONObject()
+    .put("view", state.view ?: firstView.orEmpty())
     .put("q", state.q)
     .put("filters", JSONObject(state.filters))
     .put("ids", org.json.JSONArray(state.ids.toList()))
@@ -55,12 +59,13 @@ internal fun queueSelection(state: MbDataViewState, firstView: String): JSONObje
 
 private data class Loaded(
     val rows: List<JSONObject> = emptyList(),
-    val counts: Map<String, Int> = emptyMap(),
+    val tabs: List<MbViewTab> = emptyList(),
     val total: Int = 0,
     /** The list stopped at its row limit: the total reads «200+». */
     val cut: Boolean = false,
     val next: String? = null,
-    val choices: Map<String, List<MbOption>> = emptyMap(),
+    val asked: List<MbDataFilter> = emptyList(),
+    val search: String? = null,
     val totals: String? = null,
 )
 
@@ -73,13 +78,19 @@ private fun parse(page: JSONObject): Loaded {
         rows = List(items.length()) { items.getJSONObject(it) },
         totals = List(totals?.length() ?: 0) { totals!!.getJSONObject(it) }
             .joinToString(" · ") { "${it.getString("label")} ${isolate(it.getString("text"))}" }.ifEmpty { null },
-        counts = List(views?.length() ?: 0) { views!!.getJSONObject(it) }.associate { it.getString("key") to it.getInt("count") },
+        tabs = List(views?.length() ?: 0) { views!!.getJSONObject(it) }
+            .map { MbViewTab(it.getString("key"), it.optString("label"), if (it.isNull("count")) null else it.getInt("count")) },
+        search = page.optString("search").takeIf { it.isNotEmpty() && !page.isNull("search") },
         total = page.optInt("total", items.length()),
         cut = page.optBoolean("truncated"),
         next = page.optString("next_cursor").takeIf { it.isNotEmpty() && !page.isNull("next_cursor") },
-        choices = List(filters?.length() ?: 0) { filters!!.getJSONObject(it) }.associate { filter ->
+        asked = List(filters?.length() ?: 0) { filters!!.getJSONObject(it) }.map { filter ->
             val choices = filter.getJSONArray("choices")
-            filter.getString("name") to List(choices.length()) { choices.getJSONObject(it) }.map { MbOption(it.getString("value"), it.getString("label")) }
+            MbDataFilter(
+                filter.getString("name"), filter.optString("label"),
+                List(choices.length()) { choices.getJSONObject(it) }.map { MbOption(it.getString("value"), it.getString("label")) },
+                date = filter.optBoolean("date"),
+            )
         },
     )
 }
@@ -92,8 +103,8 @@ private fun parse(page: JSONObject): Loaded {
 internal fun QueueScreen(
     source: QueueSource,
     path: String,
-    /** `key to label`; the first is the default. */
-    views: List<Pair<String, String>>,
+    /** `key to label`; the first is the default. Null takes the views, filters and search the server names. */
+    views: List<Pair<String, String>>?,
     filters: List<Pair<String, String>>,
     searchLabel: String?,
     emptyText: String,
@@ -115,16 +126,22 @@ internal fun QueueScreen(
     sorts: List<Pair<String, String>> = emptyList(),
     /** Bulk actions the screen runs itself, on the chosen items that are loaded; `leave` ends the selection. */
     chosen: List<Pair<MbDataAction, (items: List<JSONObject>, leave: () -> Unit) -> Unit>> = emptyList(),
+    /** The view the list opens on, when it is not the default. */
+    initialView: String? = null,
+    /** Filters the page around the list chooses: sent and printed with it, never shown as its own. */
+    fixed: Map<String, String> = emptyMap(),
+    onState: (MbDataViewState) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var state by rememberSaveable(path, initialFilters) { mutableStateOf(MbDataViewState(filters = initialFilters)) }
+    var state by rememberSaveable(path, initialFilters, initialView) { mutableStateOf(MbDataViewState(view = initialView, filters = initialFilters)) }
     var loaded by remember(path) { mutableStateOf(preview?.let(::parse)) }
     var failed by remember(path) { mutableStateOf(false) }
     var more by remember(path) { mutableStateOf(false) }
     var attempt by remember(path) { mutableIntStateOf(0) }
-    val first = views.firstOrNull()?.first.orEmpty()
-    val query = queueQuery(state, first)
+    val first = views?.let { it.firstOrNull()?.first.orEmpty() }
+    val asking = state.copy(filters = state.filters + fixed)
+    val query = queueQuery(asking, first)
     val reload = { attempt++; Unit }
     val run: (suspend () -> Unit) -> Unit = { block ->
         scope.launch {
@@ -148,6 +165,8 @@ internal fun QueueScreen(
         }
     }
 
+    LaunchedEffect(state) { onState(state) }
+
     val items = loaded?.rows.orEmpty()
     val rows = items.map { row(it, reload, run) }
     MbDataView(
@@ -157,15 +176,18 @@ internal fun QueueScreen(
         total = loaded?.total ?: 0,
         cut = loaded?.cut == true,
         emptyText = emptyText,
-        onPrint = { run { printPdf(context, printName, source.print(printPath, queueSelection(state, first))) } },
+        onPrint = { run { printPdf(context, printName, source.print(printPath, queueSelection(asking, first))) } },
         modifier = modifier,
         header = header,
         totals = loaded?.totals,
         sorts = sorts.map { (value, label) -> MbOption(value, label) },
-        views = views.map { (key, label) -> MbViewTab(key, label, loaded?.counts?.get(key) ?: 0) },
-        searchLabel = searchLabel,
-        filters = filters.map { (name, label) ->
-            MbDataFilter(name, label, loaded?.choices?.get(name).orEmpty(), date = name == "date" || name == "from" || name == "to")
+        views = views?.map { (key, label) -> MbViewTab(key, label, loaded?.tabs?.firstOrNull { it.key == key }?.count ?: 0) } ?: loaded?.tabs.orEmpty(),
+        searchLabel = if (views == null) loaded?.search else searchLabel,
+        filters = if (views == null) loaded?.asked.orEmpty() else filters.map { (name, label) ->
+            MbDataFilter(
+                name, label, loaded?.asked?.firstOrNull { it.name == name }?.choices.orEmpty(),
+                date = name == "date" || name == "from" || name == "to",
+            )
         },
         phase = when {
             failed -> MbDataPhase.Failed
@@ -179,7 +201,7 @@ internal fun QueueScreen(
             more = true
             scope.launch {
                 try {
-                    val page = parse(source.page(path, queueQuery(state, first, next)))
+                    val page = parse(source.page(path, queueQuery(asking, first, next)))
                     loaded = page.copy(rows = items + page.rows)
                 } catch (_: ProblemException) {
                     failed = true
@@ -194,5 +216,105 @@ internal fun QueueScreen(
         } + chosen.map { (action, block) ->
             action.copy(onClick = { block(items.filterIndexed { i, _ -> state.isSelected(rows[i].id) }) { state = state.leaveSelection() } })
         },
+    )
+}
+
+/** A list the server words whole (046, openapi `ListRows`): its rows, views, filters and search come with the answer. */
+@Composable
+internal fun RowsScreen(
+    source: QueueSource,
+    path: String,
+    printPath: String,
+    title: String,
+    emptyText: String,
+    modifier: Modifier = Modifier,
+    initialView: String? = null,
+    fixed: Map<String, String> = emptyMap(),
+    refreshKey: Any? = null,
+    header: (@Composable () -> Unit)? = null,
+    preview: JSONObject? = null,
+    onState: (MbDataViewState) -> Unit = {},
+    /** Null when rows do not open. */
+    onOpen: ((id: String) -> Unit)? = null,
+) = QueueScreen(
+    source = source,
+    path = "/lists/$path",
+    views = null,
+    filters = emptyList(),
+    searchLabel = null,
+    emptyText = emptyText,
+    printName = title,
+    row = { item, _, _ ->
+        MbDataRow(
+            id = item.getString("id"),
+            title = item.getString("title"),
+            second = item.optString("second"),
+            chip = rowChip(item, "chip"),
+            day = item.optString("day").takeIf { it.isNotEmpty() && !item.isNull("day") },
+        )
+    },
+    modifier = modifier,
+    printPath = printPath,
+    onOpen = onOpen?.let { open -> { open(it.getString("id")) } },
+    preview = preview,
+    header = header,
+    refreshKey = refreshKey,
+    initialView = initialView,
+    fixed = fixed,
+    onState = onState,
+)
+
+/**
+ * A list the app already holds whole (046): a settings list, or one that works offline. [printPath] prints the
+ * chosen rows, or all; the header, with the page's own actions, scrolls above.
+ */
+@Composable
+internal fun LocalRows(
+    source: QueueSource,
+    printPath: String,
+    title: String,
+    emptyText: String,
+    rows: List<MbDataRow>,
+    modifier: Modifier = Modifier,
+    phase: MbDataPhase = MbDataPhase.Ready,
+    onRetry: () -> Unit = {},
+    views: List<MbViewTab> = emptyList(),
+    state: MbDataViewState,
+    onState: (MbDataViewState) -> Unit,
+    header: (@Composable () -> Unit)? = null,
+    onOpen: ((id: String) -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var printFailed by remember { mutableStateOf(false) }
+    MbDataView(
+        state = state,
+        onStateChange = onState,
+        rows = rows,
+        total = rows.size,
+        emptyText = emptyText,
+        onPrint = {
+            printFailed = false
+            scope.launch {
+                try {
+                    printPdf(context, title, source.print(printPath, queueSelection(state, views.firstOrNull()?.key)))
+                } catch (_: ProblemException) {
+                    printFailed = true
+                }
+            }
+        },
+        modifier = modifier,
+        views = views,
+        phase = phase,
+        onRetry = onRetry,
+        header = if (header == null && !printFailed) null else {
+            {
+                Column {
+                    header?.invoke()
+                    if (printFailed) MbBanner(MbBannerKind.Error, stringResource(R.string.mobile_data_view_failed), onClose = { printFailed = false })
+                }
+            }
+        },
+        onOpen = onOpen?.let { open -> { open(it.id) } },
     )
 }

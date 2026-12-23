@@ -22,14 +22,12 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -103,8 +100,6 @@ import com.manbitna.app.demo.DemoState
 import com.manbitna.app.demo.DemoViewModel
 import com.manbitna.app.home.AdminDestination
 import com.manbitna.app.home.staffAlertRoute
-import com.manbitna.app.home.LayoutKind
-import com.manbitna.app.home.layoutKind
 import com.manbitna.app.home.AttendanceWorkDestination
 import com.manbitna.app.home.KeptOwner
 import com.manbitna.app.home.KeptScreens
@@ -150,7 +145,6 @@ import com.manbitna.app.home.messagesRoot
 import com.manbitna.app.home.officeTabs
 import com.manbitna.app.ui.components.MbBottomBar
 import com.manbitna.app.ui.components.MbNavItem
-import com.manbitna.app.home.routeFor
 import com.manbitna.app.home.SchedulingDestination
 import com.manbitna.app.home.upcomingLesson
 import com.manbitna.app.home.SchoolAccess
@@ -690,7 +684,7 @@ private fun SignedInSchool(
     }
     val pageFor: @Composable (SchoolRoute, Modifier) -> Unit = { r, _ ->
         if (r.page in studentPages) {
-            StudentsNavGraph(students, membership, access, r, open, back, replace, detailInsets, childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list) // 040
+            StudentsNavGraph(students, membership, access, r, open, back, replace, detailInsets, childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list, source = clients.attendance) // 040
         } else {
             SchedulingDestination(
                 clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
@@ -758,11 +752,11 @@ private fun SignedInSchool(
                         }
                     }
                     route.page == SchoolPage.StudentProgress -> com.manbitna.app.students.progress.StudentProgressScreen(
-                        clients.progress, route.requiredId, back, detailInsets,
+                        clients.progress, clients.attendance, route.requiredId, back, detailInsets,
                     )
-                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets, childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list) // 040
+                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets, childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list, source = clients.attendance) // 040
                     route.page in com.manbitna.app.extrasessions.extraSessionPages -> com.manbitna.app.extrasessions.ExtraSessionsDestination(
-                        clients.scheduling, route, access.office, today, context.settings.timezone, context.settings.monthNames,
+                        clients.scheduling, clients.attendance, route, access.office, today, context.settings.timezone, context.settings.monthNames,
                         open, back, detailInsets,
                     )
                     route.page in schedulingPages -> SchedulingDestination(
@@ -795,6 +789,7 @@ private fun SignedInSchool(
                     route.page == SchoolPage.BehaviourNotes || route.page == SchoolPage.MyBehaviourNotes ->
                         com.manbitna.app.behaviour.BehaviourNotesPage(
                             api = clients.behaviour,
+                            source = clients.attendance,
                             noteId = route.id,
                             director = context.role == "director",
                             timezone = context.settings.timezone,
@@ -858,7 +853,7 @@ private fun SignedInSchool(
                             }
                             SchoolPage.NotificationCenter -> com.manbitna.app.notifications.NotificationCenterScreen(
                                 remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) },
-                                context.settings.timezone,
+                                clients.attendance,
                                 open,
                                 modifier,
                             )
@@ -998,17 +993,12 @@ private fun SignedInSchool(
                             }
                             SchoolPage.Campuses -> {
                                 val vm = rememberKept("campuses", api, membership) { SettingsViewModel(api, membership, scope) }
-                                CampusesScreen(vm, modifier)
+                                CampusesScreen(vm, clients.attendance, modifier)
                             }
-                            SchoolPage.Grants -> GrantsScreen(api, membership, modifier)
-                            SchoolPage.Audit -> AuditTrailScreen(
-                                api, membership, modifier,
-                                timeZone = context.settings.timezone,
-                                monthNames = context.settings.monthNames,
-                                weekendDays = context.settings.weekendDays,
-                            )
+                            SchoolPage.Grants -> GrantsScreen(api, clients.attendance, membership, modifier)
+                            SchoolPage.Audit -> AuditTrailScreen(clients.attendance, modifier)
                             SchoolPage.Support -> SupportGrantsScreen(
-                                api, membership, modifier,
+                                api, clients.attendance, membership, modifier,
                                 timeZone = context.settings.timezone,
                                 monthNames = context.settings.monthNames,
                                 weekendDays = context.settings.weekendDays,

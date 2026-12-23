@@ -11,10 +11,12 @@ import com.manbitna.app.api.BehaviourFamilyCopy
 import com.manbitna.app.api.BehaviourForwardPreview
 import com.manbitna.app.api.BehaviourNote
 import com.manbitna.app.api.BehaviourNoteDetail
-import com.manbitna.app.api.BehaviourNotePage
 import com.manbitna.app.api.BehaviourRecipient
 import com.manbitna.app.api.BehaviourStaffMessage
-import com.manbitna.app.api.BehaviourSummary
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.followup.RowsScreen
+import kotlinx.coroutines.awaitCancellation
+import org.json.JSONObject
 import com.manbitna.app.api.BehaviourTermCounts
 import com.manbitna.app.api.BehaviourTimeline
 import com.manbitna.app.api.BehaviourVersion
@@ -42,20 +44,21 @@ class BehaviourPagesShotsTest {
         note("3", "يوسف بن صالح", "concern", listOf("الكلام أثناء الدرس"), "read_by_direction", followUp = "2026-12-22"),
     )
 
-    @Composable
-    private fun Feed(withSummary: Boolean) {
-        val list = NoteListState { BehaviourNotePage(notes, null, null) }.apply {
-            items = notes
-            summary = BehaviourSummary(4, 1, 2).takeIf { withSummary }
-            loaded = true
-        }
-        NoteListContent(list, zone, {}, {}, showAuthor = withSummary) {
-            if (withSummary) {
-                list.summary?.let { SummaryRow(it) }
-                FilterRow(FeedFilter.Unread) {}
-            }
-        }
+    private object NoSource : QueueSource {
+        override suspend fun page(path: String, query: List<Pair<String, String>>) = awaitCancellation()
+        override suspend fun print(path: String, body: JSONObject) = ByteArray(0)
+        override suspend fun act(path: String, body: JSONObject) = Unit
     }
+
+    private val feed = """{"items":[
+        {"id":"1","title":"آدم منصور","second":"حادث · 15 ديسمبر · جديدة","chip_kind":null,"chip_label":null},
+        {"id":"2","title":"سلمى ناصر","second":"إشادة · 15 ديسمبر","chip_kind":null,"chip_label":null},
+        {"id":"3","title":"يوسف بن صالح","second":"تنبيه · 14 ديسمبر","chip_kind":null,"chip_label":null}],
+        "views":[{"key":"","label":"الكل","count":null},{"key":"unread","label":"غير مقروءة","count":null}],
+        "filters":[{"name":"kind","label":"النوع","date":false,"choices":[]}],"search":null,"total":3,"truncated":false,"next_cursor":null}"""
+
+    @Composable
+    private fun Feed() = RowsScreen(NoSource, "behaviour-notes", "/print", "ملاحظات السلوك", "", preview = JSONObject(feed), onOpen = {})
 
     private val detail = BehaviourNoteDetail(
         note = note("1", "آدم منصور", "concern", listOf("الكلام أثناء الدرس"), "corrected", followUp = "2026-12-22"),
@@ -92,10 +95,9 @@ class BehaviourPagesShotsTest {
         authorGender = "female",
     )
 
-    @Test fun feedPhone() = with(BehaviourShots) { paparazzi.shot("feed_390_ar", phone) { Feed(true) } }
-    @Test fun feedLarge() = with(BehaviourShots) { paparazzi.shot("feed_200pct_ar", large) { Feed(true) } }
-    @Test fun feedSmallest() = with(BehaviourShots) { paparazzi.shot("feed_320_ar", smallest) { Feed(true) } }
-    @Test fun myNotes() = with(BehaviourShots) { paparazzi.shot("my_notes_390_ar", phone) { Feed(false) } }
+    @Test fun feedPhone() = with(BehaviourShots) { paparazzi.shot("feed_390_ar", phone) { Feed() } }
+    @Test fun feedLarge() = with(BehaviourShots) { paparazzi.shot("feed_200pct_ar", large) { Feed() } }
+    @Test fun feedSmallest() = with(BehaviourShots) { paparazzi.shot("feed_320_ar", smallest) { Feed() } }
 
     @Test fun detailDirector() = with(BehaviourShots) { paparazzi.shot("detail_director_390_ar", phone) { Detail(true) } }
     @Test fun detailAuthorLarge() = with(BehaviourShots) { paparazzi.shot("detail_author_200pct_ar", large) { Detail(false) } }

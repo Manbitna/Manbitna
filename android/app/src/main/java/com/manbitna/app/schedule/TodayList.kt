@@ -16,7 +16,7 @@ import org.json.JSONObject
 
 /** The chip of a `{prefix}_kind` / `{prefix}_label` pair of a row, when the row has one. */
 internal fun rowChip(item: JSONObject, prefix: String): MbDataChip? {
-    val label = item.optString("${prefix}_label").takeIf { it.isNotEmpty() } ?: return null
+    val label = item.optString("${prefix}_label").takeIf { it.isNotEmpty() && !item.isNull("${prefix}_label") } ?: return null
     val kind = MbStatusKind.entries.firstOrNull { it.name.equals(item.optString("${prefix}_kind"), ignoreCase = true) }
     return MbDataChip(kind ?: MbStatusKind.Neutral, label)
 }

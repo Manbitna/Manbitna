@@ -11,6 +11,7 @@ import java.time.LocalDate
 @Composable
 internal fun ExtraSessionsDestination(
     api: SchedulingApi,
+    source: com.manbitna.app.followup.QueueSource,
     route: SchoolRoute,
     office: Boolean,
     today: LocalDate,
@@ -35,7 +36,7 @@ internal fun ExtraSessionsDestination(
             onBack = back,
             modifier = modifier,
         )
-        SchoolPage.ExtraSessionTypes -> ExtraSessionTypesScreen(api, back, modifier)
+        SchoolPage.ExtraSessionTypes -> ExtraSessionTypesScreen(api, source, back, modifier)
         else -> error("Not an extra-session destination: ${route.page}")
     }
 }

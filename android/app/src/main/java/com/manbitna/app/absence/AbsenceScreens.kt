@@ -12,10 +12,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,11 +23,13 @@ import com.manbitna.app.R
 import com.manbitna.app.api.AbsenceDto
 import com.manbitna.app.api.DeskItemDto
 import com.manbitna.app.cover.coverStateLabel
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.followup.RowsScreen
 import com.manbitna.app.home.rememberScreenDraft
+import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.formatMoment
 import com.manbitna.app.ui.uiLanguage
-import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
@@ -37,40 +37,15 @@ import kotlinx.coroutines.launch
 
 // `ReportAbsenceScreen` (teacher and on-behalf entry) lives in ReportAbsenceScreen.kt (015 FR-041).
 
-/** Teacher "My absences" list (feature 004 US1 T059). */
+/** The teacher's own absences (004 US1 T059) as the one data view (046). */
 @Composable
-fun MyAbsencesScreen(
-    vm: AbsencesViewModel,
-    onOpenAbsence: (String) -> Unit,
-    onNewAbsence: () -> Unit,
-    modifier: Modifier = Modifier,
-    staffId: String? = null,
-    zone: String = "UTC",
-    monthNames: String? = null,
-) {
-    LoadEffect("my-absences", vm, staffId) { if (!vm.loadList(staffId = staffId)) markFailed() }
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(R.string.absence_my_title))
-        Button(onClick = onNewAbsence) { Text(stringResource(R.string.android_report_my_absence)) }
-        if (vm.loading) CircularProgressIndicator()
-        vm.problem?.let { Text(it.title.ifBlank { stringResource(R.string.android_school_work_unavailable) }) }
-        if (vm.items.isEmpty() && !vm.loading && vm.problem == null) {
-            MbEmptyState(text = stringResource(R.string.absence_empty))
-        } else {
-            vm.items.forEach { a ->
-                MbListRow(
-                    primary = absenceRangeLabel(a, zone, monthNames),
-                    secondary = a.reason ?: "",
-                    trailing = { MbStatusChip(kind = statusKind(a.status), label = stringResource(statusLabel(a.status))) },
-                    onClick = { onOpenAbsence(a.id) },
-                )
-            }
-        }
-    }
-}
+internal fun MyAbsencesScreen(source: QueueSource, onOpenAbsence: (String) -> Unit, onNewAbsence: () -> Unit, modifier: Modifier = Modifier) = RowsScreen(
+    source, "my-absences", "/absences/mine/print", stringResource(R.string.absence_my_title), stringResource(R.string.absence_empty), modifier,
+    header = {
+        MbButton(stringResource(R.string.android_report_my_absence), onNewAbsence, Modifier.fillMaxWidth().padding(vertical = 12.dp), icon = R.drawable.ic_plus)
+    },
+    onOpen = onOpenAbsence,
+)
 
 /** Office/coordinator absence detail with confirm, amend, withdraw and affected sessions (T060). */
 @Composable

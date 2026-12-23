@@ -56,6 +56,7 @@ internal fun StudentsNavGraph(
     timezone: String? = null,
     // 046: the selection print of the lists.
     print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) },
+    source: com.manbitna.app.followup.QueueSource,
 ) {
     if (!access.allows(route.page)) return
     when (route.page) {
@@ -159,7 +160,7 @@ internal fun StudentsNavGraph(
             ImportWizardScreen(vm, { open(SchoolRoute(SchoolPage.ImportHistory)) }, back, modifier)
         }
         SchoolPage.ImportHistory -> ImportHistoryScreen(
-            api, membershipId, { open(SchoolRoute(SchoolPage.Import, it)) }, back, modifier,
+            source, { open(SchoolRoute(SchoolPage.Import, it)) }, back, modifier,
         )
         SchoolPage.FamilyProfiles -> FamilyHomeScreen(
             api = api,

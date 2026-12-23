@@ -1,43 +1,13 @@
 package com.manbitna.app.inbox
 
-import com.manbitna.app.ui.components.MbDataViewState
-import com.manbitna.app.ui.components.MbDataView
-import com.manbitna.app.ui.components.MbDataRow
-import com.manbitna.app.ui.components.MbBannerKind
-import com.manbitna.app.ui.components.MbBanner
-import com.manbitna.app.home.rememberListPrint
-import com.manbitna.app.api.printBody
-import com.manbitna.app.home.rememberKept
-import com.manbitna.app.ui.theme.MbTokens
-import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.home.MessagesFilter
 import com.manbitna.app.home.MessagesFilterRow
-import com.manbitna.app.ui.components.MbTopBar
-import com.manbitna.app.ui.components.MbSegmented
-import com.manbitna.app.ui.components.MbOption
-import com.manbitna.app.ui.components.MbSectionHeader
-import com.manbitna.app.ui.components.MbListCard
-import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbBottomSheet
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.Alignment
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import com.manbitna.app.ui.components.LocalMbShell
 import androidx.activity.compose.BackHandler
@@ -59,7 +29,7 @@ import com.manbitna.api.inbox.generated.models.NoticeItem
 import com.manbitna.api.inbox.generated.models.Selection
 import com.manbitna.app.R
 import com.manbitna.app.followup.QueueSource
-import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.followup.RowsScreen
 
 private sealed interface InboxRoute {
     data object List : InboxRoute
@@ -105,11 +75,11 @@ private fun decodeInboxRoute(saved: String): InboxRoute {
 /** Keeps the inbox's own position across rotation and recreation, without any content. */
 private val InboxRouteSaver = Saver<InboxRoute, String>(save = { it.encode() }, restore = ::decodeInboxRoute)
 
-enum class NoticeView(val query: String, val label: Int) {
-    Received("received", R.string.inbox_received),
-    Sent("sent", R.string.inbox_sent),
-    Drafts("drafts", R.string.inbox_drafts),
-    Archived("archived", R.string.inbox_archive),
+/** The folders; what was archived is a view of the received ones (046). */
+enum class NoticeView(val label: Int) {
+    Received(R.string.inbox_received),
+    Sent(R.string.inbox_sent),
+    Drafts(R.string.inbox_drafts),
 }
 
 /** Marks a route id as "open this notice's read status" rather than the notice itself. */
@@ -173,9 +143,8 @@ fun InboxScreen(
         )
     }
     var view by rememberSaveable { mutableStateOf(NoticeView.Received) }
-    var child by rememberSaveable { mutableStateOf<String?>(null) }
     var threadView by rememberSaveable(initialDestination) {
-        mutableStateOf(if (initialDestination == "handover") ThreadView.Handover else ThreadView.Mine)
+        mutableStateOf(HANDOVER.takeIf { initialDestination == HANDOVER })
     }
     val office = context.role == "director" || context.role == "administrator"
     val canCompose = office || context.role == "teacher"
@@ -200,8 +169,7 @@ fun InboxScreen(
         when (val current = route) {
             InboxRoute.List, is InboxRoute.Compose, is InboxRoute.Notice -> {
                 InboxList(
-                    api, membership, context, view, { view = it }, child, { child = it }, canCompose, office,
-                    suggestions, onSuggestions,
+                    membership, view, { view = it }, canCompose,
                     onCompose = { route = InboxRoute.Compose(null) },
                     onOpen = { route = InboxRoute.Notice(it) },
                     onOpenDraft = { route = InboxRoute.Compose(it) },
@@ -212,6 +180,7 @@ fun InboxScreen(
                     back = if (onExit === LocalMbShell.current.rootBack) onExit else back,
                     modifier = modifier,
                     queue = queue,
+                    open = (route as? InboxRoute.Notice)?.id,
                     composing = route is InboxRoute.Compose,
                 )
                 key(route) {
@@ -238,7 +207,7 @@ fun InboxScreen(
             is InboxRoute.History -> NoticeHistoryScreen(membership, current.id, context.settings.timezone, modifier, back)
             is InboxRoute.Status -> NoticeStatusScreen(membership, current.id, modifier, back)
             InboxRoute.Threads -> OfficeThreadsScreen(
-                membership, context, threadView, { threadView = it }, modifier, back,
+                membership, context, queue, threadView, { threadView = it }, modifier, back,
             ) { id, review, canAssign -> route = InboxRoute.Thread(id, review, canAssign) }
             is InboxRoute.Thread -> ThreadScreen(
                 membership, current.id, current.review, current.canAssign,
@@ -252,17 +221,10 @@ fun InboxScreen(
 
 @Composable
 private fun InboxList(
-    api: KtorManbitnaApi,
     membership: InboxApi.Membership,
-    context: MembershipContext,
     view: NoticeView,
     onView: (NoticeView) -> Unit,
-    child: String?,
-    onChild: (String?) -> Unit,
     canCompose: Boolean,
-    office: Boolean,
-    suggestions: Boolean,
-    onSuggestions: () -> Unit,
     onCompose: () -> Unit,
     onOpen: (String) -> Unit,
     onOpenDraft: (String) -> Unit,
@@ -272,13 +234,15 @@ private fun InboxList(
     back: () -> Unit,
     modifier: Modifier,
     queue: QueueSource,
+    /** The notice in the sheet: closing it asks the list again, for what is still unread. */
+    open: String?,
     composing: Boolean,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     Column(modifier.fillMaxSize().background(colors.bg)) {
         // 028 FR-033: the Messages segments are the header; the folders, settings and compose share one row, as in التواصل.
-        val folders = NoticeView.entries.filter { canCompose || it == NoticeView.Received || it == NoticeView.Archived }
+        val folders = NoticeView.entries.filter { canCompose || it == NoticeView.Received }
         MessagesFilterRow(
             filters = folders.map { MessagesFilter(it.name, stringResource(it.label)) } +
                 MessagesFilter(THREADS_FILTER, stringResource(R.string.inbox_threads)),
@@ -293,87 +257,14 @@ private fun InboxList(
         )
         // The drafts' data view scrolls by itself.
         if (view == NoticeView.Drafts) DraftsList(membership, queue, onOpenDraft, Modifier.weight(1f), refreshKey = composing)
-        else Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = space.s3),
-            verticalArrangement = Arrangement.spacedBy(space.s3),
-        ) {
-            if (context.role == "guardian") {
-                Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
-                    GuardianFilter(api, context.membershipId, child, onChild)
-                }
-            }
-            Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
-                key(view, child) {
-                    NoticeList(membership, view, child, context.settings.timezone, { onView(NoticeView.Received) }, onOpen)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GuardianFilter(api: KtorManbitnaApi, id: String, child: String?, onSelect: (String?) -> Unit) {
-    val actions = rememberInboxActions()
-    InboxLoad("children", actions, { api.children(id) }) { children, _ ->
-        if (children.isNotEmpty()) {
-            InboxHeading(R.string.inbox_filter_child)
-            InboxChoice(stringResource(R.string.inbox_all_children), child == null) { onSelect(null) }
-            children.forEach { option ->
-                InboxChoice(option.name, child == option.studentId) { onSelect(option.studentId) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NoticeList(
-    membership: InboxApi.Membership,
-    view: NoticeView,
-    child: String?,
-    timezone: String,
-    onReceived: () -> Unit,
-    open: (String) -> Unit,
-) {
-    val actions = rememberInboxActions()
-    val filter = child.takeUnless { view == NoticeView.Sent }
-    var additional by rememberKept("notices-more/${view.query}/$filter") { mutableStateOf<List<NoticeItem>>(emptyList()) }
-    var nextCursor by rememberKept("notices-next/${view.query}/$filter") { mutableStateOf<String?>(null) }
-    InboxLoad("notices/${view.query}/$filter", actions, {
-        membership.notices(view.query, filter).also { nextCursor = it.nextCursor }
-    }) { firstPage, _ ->
-        if (view == NoticeView.Received) InboxText(stringResource(R.string.inbox_unread, firstPage.unreadCount))
-        val items = (firstPage.items + additional).distinctBy { it.id }
-        if (items.isEmpty()) {
-            MbEmptyState(
-                stringResource(R.string.inbox_no_notices),
-                actionLabel = stringResource(R.string.inbox_back_to_received).takeIf { view != NoticeView.Received },
-                onAction = onReceived.takeIf { view != NoticeView.Received },
+        else key(view) {
+            RowsScreen(
+                queue, "notices", "/inbox/notices/print", stringResource(R.string.inbox_title), stringResource(R.string.inbox_no_notices),
+                Modifier.weight(1f),
+                initialView = "sent".takeIf { view == NoticeView.Sent },
+                refreshKey = open to composing,
+                onOpen = onOpen,
             )
-        } else MbListCard {
-            items.forEachIndexed { i, item ->
-                val summary = listOf(
-                    item.attribution.label,
-                    inboxDate(item.publishedAt, timezone),
-                    *noticeBadges(item).toTypedArray(),
-                    *if (view == NoticeView.Received && item.state == NoticeItem.State.NOT_OPENED) {
-                        arrayOf(stringResource(R.string.inbox_not_opened))
-                    } else emptyArray(),
-                    *item.classLabels.toTypedArray(),
-                ).joinToString(" · ")
-                MbListRow(
-                    item.summary, secondary = summary, icon = R.drawable.ic_mail, chevron = true,
-                    showDivider = i < items.lastIndex, onClick = { open(item.id) },
-                )
-            }
-        }
-        nextCursor?.let { cursor ->
-            InboxButton(R.string.inbox_more, !actions.busy) {
-                actions.run {
-                    val page = membership.notices(view.query, filter, cursor)
-                    additional = additional + page.items
-                    nextCursor = page.nextCursor
-                }
-            }
         }
     }
 }

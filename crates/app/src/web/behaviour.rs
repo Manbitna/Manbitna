@@ -735,7 +735,7 @@ async fn note_list(req: &Request<'_>, tr: Translator, state: &ListState, limit: 
                 id: r.id.to_string(),
                 name: row.pupil,
                 href: row.href,
-                second: format!("{kind} · {}", row.when),
+                second: if row.unread { format!("{kind} · {} · {}", row.when, tr.t("behaviour-unread")) } else { format!("{kind} · {}", row.when) },
                 cells,
                 testid: "bn-row".into(),
                 data_state: if r.withdrawn { "withdrawn".into() } else if r.unread { "unread".into() } else { String::new() },

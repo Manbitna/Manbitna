@@ -1,31 +1,38 @@
 package com.manbitna.app.admin.grants
 
+import com.manbitna.app.followup.LocalRows
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.ui.components.MbDataViewState
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataPhase
+import com.manbitna.app.ui.components.MbStatusKind
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -52,8 +59,9 @@ private val SENSITIVE_PERMISSIONS = listOf(
 
 /** Sensitive permission grants administration screen (feature 001 T078; US6, FR-017, FR-020, FR-025). */
 @Composable
-fun GrantsScreen(
+internal fun GrantsScreen(
     api: ManbitnaApi,
+    source: QueueSource,
     membershipId: String,
     modifier: Modifier = Modifier,
 ) {
@@ -64,6 +72,7 @@ fun GrantsScreen(
     var notice by remember { mutableStateOf<Int?>(null) }
     var failure by rememberKept("grants-failure") { mutableStateOf<Throwable?>(null) }
     var showCreate by remember { mutableStateOf(false) }
+    var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
     var revokeTarget by remember { mutableStateOf<Grant?>(null) }
 
     fun load() =
@@ -87,57 +96,40 @@ fun GrantsScreen(
         people.flatMap { p -> p.memberships.map { m -> m.membershipId to (p.displayName to m.role) } }.toMap()
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(MbTokens.Space.s4),
-        verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s3),
-    ) {
-        item(key = "header") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.grants_title), style = MaterialTheme.typography.titleMedium)
-                Button(onClick = { showCreate = true }) {
-                    Text(stringResource(R.string.grant_add))
-                }
+    val revoke = stringResource(R.string.grant_revoke)
+    LocalRows(
+        source, "/admin/grants/print", stringResource(R.string.grants_title), stringResource(R.string.grants_empty),
+        rows = grants.map { grant ->
+            val status = grant.state ?: if (grant.revokedAt == null) "active" else "revoked"
+            val holder = holders[grant.membershipId]?.let { (name, role) -> "$name (${roleLabel(role)})" } ?: stringResource(R.string.audit_actor_unknown)
+            MbDataRow(
+                grant.grantId, permissionLabel(grant.permission), listOfNotNull(holder, grant.reason).joinToString(" · "),
+                chip = when (status) {
+                    "expired" -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.grant_state_expired))
+                    "revoked" -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.grant_state_revoked))
+                    else -> MbDataChip(MbStatusKind.Present, stringResource(R.string.grant_state_active))
+                },
+                menu = if (status == "active" && grant.revokedAt == null) listOf(MbDataAction(revoke, R.drawable.ic_x, danger = true) { revokeTarget = grant }) else emptyList(),
+            )
+        },
+        modifier = modifier,
+        phase = when {
+            grants.isNotEmpty() -> MbDataPhase.Ready
+            failure != null -> MbDataPhase.Failed
+            loading -> MbDataPhase.Loading
+            else -> MbDataPhase.Ready
+        },
+        onRetry = { load() },
+        state = state,
+        onState = { state = it },
+        header = {
+            Column(Modifier.padding(vertical = MbTokens.Space.s3), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
+                MbButton(stringResource(R.string.grant_add), { showCreate = true }, variant = MbButtonVariant.Secondary, icon = R.drawable.ic_plus)
+                notice?.let { MbBanner(MbBannerKind.Success, stringResource(it)) }
+                failure?.let { MbBanner(MbBannerKind.Error, failureText(it)) }
             }
-        }
-        notice?.let { res -> item(key = "notice") { Text(stringResource(res), color = MaterialTheme.colorScheme.primary) } }
-        failure?.let { err -> item(key = "error") { Text(failureText(err), color = MaterialTheme.colorScheme.error) } }
-        if (loading && grants.isEmpty()) {
-            item(key = "loading") { CircularProgressIndicator() }
-        }
-        if (!loading && grants.isEmpty()) {
-            item(key = "empty") { Text(stringResource(R.string.grants_empty)) }
-        }
-        items(grants, key = { it.grantId }) { grant ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(MbTokens.Space.s4), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s1)) {
-                    Text(permissionLabel(grant.permission), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = holders[grant.membershipId]?.let { (name, role) -> "$name (${roleLabel(role)})" }
-                            ?: stringResource(R.string.audit_actor_unknown),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    grant.reason?.let { r -> Text(r, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    val stateRes = when (grant.state ?: if (grant.revokedAt == null) "active" else "revoked") {
-                        "expired" -> R.string.grant_state_expired
-                        "revoked" -> R.string.grant_state_revoked
-                        else -> R.string.grant_state_active
-                    }
-                    Text(
-                        text = stringResource(stateRes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (grant.revokedAt == null && grant.state != "revoked" && grant.state != "expired") {
-                        TextButton(onClick = { revokeTarget = grant }) {
-                            Text(stringResource(R.string.grant_revoke))
-                        }
-                    }
-                }
-            }
-        }
-    }
+        },
+    )
 
     if (showCreate) {
         CreateGrantDialog(
