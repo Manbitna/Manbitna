@@ -547,8 +547,8 @@ test.describe('004 US3: offline register island & service worker', () => {
             await officePage.goto(officePath);
             const history = officePage.getByTestId('correction-history-row').filter({ hasText: pupilName });
             await expect(history).toContainText(reason);
-            const officeRow = officePage.locator(`#pupil-${pupil}`);
-            await officeRow.locator('[data-sheet-open]').click();
+            const officeRow = officePage.getByTestId('row').filter({ hasText: pupilName });
+            await officeRow.locator(`a[href="#correct-${pupil}"]:visible`).first().click();
             const officeSheet = officePage.locator(`dialog#correct-${pupil}`);
             await expect(officeSheet).toBeVisible();
             const choose = officeSheet.locator('select[name="to_mark"]');
@@ -567,8 +567,8 @@ test.describe('004 US3: offline register island & service worker', () => {
             const officeReason = 'Correction vérifiée par le secrétariat';
             await officeSheet.locator('input[name="reason"]').fill(officeReason);
             await officeSheet.locator('button[type="submit"]').press('Enter');
-            await expect(officeRow).toHaveAttribute('data-effective-mark', 'late');
-            await expect(officeRow.locator('[role="status"]')).toBeVisible();
+            await expect(officeRow).toContainText('متأخر');
+            await expect(officePage.locator('.banner[role="status"]').filter({ hasText: pupilName })).toBeVisible();
             await expect(history.filter({ hasText: officeReason })).toHaveCount(1);
           });
         } finally {
