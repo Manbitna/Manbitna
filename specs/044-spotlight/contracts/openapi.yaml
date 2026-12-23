@@ -75,6 +75,7 @@ components:
               type: string
               description: |
                 Stage 2 adds session_change, cover_options, report_absence, payment_new and compose.
+                038 adds session_cancellation, the confirmation that cancels a dated session.
                 `query` keys: date (YYYY-MM-DD), student, mark (absent), amount (major units, as
                 typed, Western digits), groups (comma-separated ids), recipients (guardians,
                 students or both), staff and staffName (with report_absence: a coordinator may

@@ -30,6 +30,7 @@ internal fun ExtraSessionsDestination(
             onAdd = { open(extraSessionAddRoute()) },
             onEdit = { open(extraSessionEditRoute(it.sessionId, it.group.id)) },
             onOpenSession = { open(SchoolRoute(SchoolPage.Register, it.sessionId, it.group.id, it.date)) },
+            onCancel = { open(SchoolRoute(SchoolPage.SessionCancellation, it.sessionId)) },
             onOpenTypes = { open(SchoolRoute(SchoolPage.ExtraSessionTypes)) },
             onBack = back,
             modifier = modifier,

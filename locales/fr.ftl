@@ -4827,3 +4827,64 @@ spotlight-register-suggest = Noter l'absence de { $name } ?
 spotlight-register-suggest-hint = Rien n'est encore enregistré. Touchez « Absent » pour l'enregistrer.
 spotlight-register-already = L'absence de { $name } est déjà notée.
 spotlight-register-submitted = Cet appel est envoyé. Une correction demande un motif.
+
+# 038 amendment 2026-12-22: cancelling a session from anywhere (FR-047 to FR-062).
+presence-reason-session-cancelled = Séance annulée
+session-cancel-reason-teacher = Annulée par l'enseignant.
+session-cancel-action = Annuler la séance
+session-cancel-lead = Seule cette séance est annulée ; l'emploi du temps hebdomadaire ne change pas. Rien n'est enregistré avant la confirmation.
+session-cancel-why = Motif
+session-cancel-why-optional = Motif (facultatif)
+session-cancel-why-teacher-absence = Enseignant absent
+session-cancel-why-school = Imprévu à l'école
+session-cancel-why-few = Trop peu d'élèves
+session-cancel-why-other = Autre motif
+session-cancel-why-text = Écrivez le motif
+session-cancel-why-hint = N'écrivez aucun détail médical. Seuls la direction et l'enseignant le lisent.
+session-cancel-notify = Prévenir les parents de l'annulation
+session-cancel-notify-count =
+    { $count ->
+        [one] Un parent reçoit l'avis.
+       *[other] { $count } parents reçoivent l'avis.
+    }
+session-cancel-notify-once = Les parents appelés à venir ne reçoivent pas aussi cet avis.
+session-cancel-extra-note = Tous ceux qui ont été prévenus de cette séance supplémentaire sont avertis automatiquement de l'annulation.
+session-cancel-ended-note = L'heure de la séance est passée : rien n'est envoyé aux parents.
+session-cancel-office-alert = Des élèves sont peut-être déjà à l'école. La direction est alertée tout de suite pour appeler les parents.
+session-cancel-office-told = La direction est informée de l'annulation.
+session-cancel-confirm = Confirmer l'annulation
+session-cancel-open = Ouvrir la séance
+session-cancel-reason-required = Choisissez un motif.
+session-cancel-reason-text = Écrivez le motif en 3 à 280 caractères.
+session-cancel-refused-forbidden = Vous ne pouvez pas annuler cette séance. Un enseignant n'annule que ses propres séances ; la direction peut toutes les annuler.
+session-cancel-refused-call = Seule la direction peut appeler les parents.
+session-cancel-refused-cancelled = Cette séance est déjà annulée.
+session-cancel-refused-marks = Impossible d'annuler : le registre de la séance contient déjà des présences.
+session-cancel-refused-started = La séance a commencé. Contactez la direction.
+session-cancel-refused-closed = Cette séance ne peut plus être modifiée.
+session-cancel-refused-changed = Cette séance a changé depuis l'ouverture de la page. Vérifiez les détails et confirmez à nouveau.
+session-cancel-done = La séance est annulée.
+session-cancel-record-absence = Enregistrer l'absence de l'enseignant
+session-cancel-call = Demander aux parents de venir
+session-cancel-call-lead = Les parents des élèves mineurs de ce groupe sont priés de venir chercher leurs enfants.
+session-cancel-call-send = Envoyer la demande
+session-cancel-call-none = Aucun élève n'a besoin d'une demande.
+session-cancel-call-closed = Les parents ne peuvent pas être appelés pour cette séance maintenant.
+session-restore-action = Rétablir la séance
+session-restore-body = La séance a de nouveau lieu. L'enseignant et tous ceux qui ont reçu l'avis d'annulation sont prévenus.
+session-restore-open-request = La demande aux parents est toujours ouverte. Annulez-la si elle n'est plus utile.
+session-restore-done = La séance a de nouveau lieu.
+session-restore-clash = Impossible de rétablir la séance : sa salle, son enseignant ou son groupe est occupé à cette heure.
+session-cancel-slot-title = Annuler une séance de l'emploi du temps
+session-cancel-slot-lead = Choisissez la date de la séance à annuler. Le créneau hebdomadaire reste inchangé les autres semaines.
+session-cancel-slot-none = Ce créneau n'a aucune séance à venir.
+session-cancel-slot-continue = Continuer
+session-cancel-notice-title = La séance de « { $group } » est annulée
+session-cancel-notice-body = La séance du { $day } { $date } de { $start } à { $to } est annulée.
+session-cancel-notice-week = Les autres séances sont dans l'emploi du temps de la semaine.
+session-cancel-notice-restored-title = La séance de « { $group } » a finalement lieu
+session-cancel-notice-restored-body = La séance du { $day } { $date } de { $start } à { $to } a finalement lieu à son heure habituelle.
+session-cancel-card-word = Séance annulée
+session-cancel-card-status = Annulée par { $teacher } · { $reason }
+session-cancel-card-view = Voir la séance
+session-restore-open-request-action = Ouvrir la demande

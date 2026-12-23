@@ -6,8 +6,8 @@
 //! availability check sits under the room field and is re-run by htmx (`POST …/check`, `change delay:300ms`),
 //! redacted for a teacher (no room holder, only her own pupils). `POST …/extra-sessions` saves: the database
 //! re-runs the check, a block comes back on its field with every value kept, and a saved session returns to
-//! «جدولي» with the banner «أُضيفت الحصة، وأُبلغت الإدارة.». `…/{id}/edit`, `POST …/{id}` and `…/{id}/cancel`
-//! change or cancel a session she added, before it starts (the database decides).
+//! «جدولي» with the banner «أُضيفت الحصة، وأُبلغت الإدارة.». `…/{id}/edit` and `POST …/{id}`
+//! change a session she added (cancelling is 038's one confirmation), before it starts (the database decides).
 //!
 //! The form, the check fragment and the history block are shared with the direction's pages
 //! (`crate::web::office::extra_sessions`). Every write is `db::extra_sessions::*`; nothing here logs a
@@ -54,7 +54,6 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{t}/check"), post(check))
         .route(&format!("{t}/{{id}}/edit"), get(edit_form))
         .route(&format!("{t}/{{id}}"), post(save_edit))
-        .route(&format!("{t}/{{id}}/cancel"), post(cancel))
 }
 
 fn teacher_only(auth: &Auth, params: &HashMap<String, String>) -> Result<(), Problem> {
@@ -265,7 +264,7 @@ pub(crate) struct FormPage {
     /// The direction's add: «تأكيد التغيير» (live) and «حفظ المسودّة» (draft).
     pub office_new: bool,
     pub can_apply: bool,
-    pub cancel_action: String,
+    pub cancel_href: String,
     /// An edit: the session's history (T056), the teacher's view of it until it starts.
     pub history: Vec<HistoryLine>,
 }
@@ -349,7 +348,10 @@ pub(crate) async fn form_page(req: &Request<'_>, auth: &Auth, mode: Mode, typed:
         submit_label: tr.t(if mode.editing().is_some() { "extra-edit-submit" } else { "extra-submit" }),
         office_new: mode == Mode::OfficeNew,
         can_apply: mode == Mode::OfficeNew && may(actor, Action::PublishChanges),
-        cancel_action: mode.editing().map(|id| format!("{base}/{id}/cancel")).unwrap_or_default(),
+        cancel_href: mode
+            .editing()
+            .map(|id| crate::page::with_return(&crate::session_cancel::cancel_href(actor, id), &format!("{base}/{id}/edit")))
+            .unwrap_or_default(),
         history,
         title,
     })
@@ -569,35 +571,6 @@ async fn save_edit(auth: Auth, State(config): State<Config>, queue: Queue, Path(
     };
     drop(req);
     let req = auth.begin(&mut conn).await?;
-    let page = form_page(&req, &auth, Mode::TeacherEdit(id), &typed, refused.errors, Some(refused.banner)).await?;
-    Ok(no_store(render(refused.status, &page, &HeaderMap::new())?))
-}
-
-async fn cancel(auth: Auth, State(config): State<Config>, queue: Queue, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
-    teacher_only(&auth, &params)?;
-    let id = id_of(&auth, &params)?;
-    let f = Form::parse(&body);
-    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
-    let req = auth.begin(&mut conn).await?;
-    allow(&auth, &req.actor, Action::ViewOwnSchedule)?;
-    let tr = translator_for_actor(&req.actor);
-    let date = list::get_for(&req, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?.date;
-    let refused = match domain::extra_sessions::reason(Some(&f.text("reason"))) {
-        Err(key) => Shown { status: StatusCode::UNPROCESSABLE_ENTITY, errors: BTreeMap::new(), banner: tr.t(key) },
-        Ok(reason) => match edit::cancel(&req, Channel::Web, id, reason.as_deref()).await {
-            Ok(()) => {
-                let to = format!("{}?week={date}&notice=extra-cancelled", schedule_path(&req.actor));
-                let done = commit_for_announce(req, &auth).await?;
-                drop(conn);
-                announce_after(&db, &queue, done, (config.now_ms)()).await;
-                return Ok(see_other(&to));
-            }
-            Err(r) => shown_refusal(r, Viewer::Teacher, tr, &auth)?,
-        },
-    };
-    drop(req);
-    let req = auth.begin(&mut conn).await?;
-    let typed = typed_of_session(&req, &auth, id).await?;
     let page = form_page(&req, &auth, Mode::TeacherEdit(id), &typed, refused.errors, Some(refused.banner)).await?;
     Ok(no_store(render(refused.status, &page, &HeaderMap::new())?))
 }

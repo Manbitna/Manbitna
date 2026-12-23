@@ -449,6 +449,12 @@ pub enum ProblemCode {
     PresenceReasonRequired,
     PresenceSlotsInvalid,
     PresenceAnswerKindInvalid,
+    SessionCancelForbidden,
+    SessionCancelCallForbidden,
+    SessionAlreadyCancelled,
+    SessionStarted,
+    SessionChanged,
+    SessionCancelReasonRequired,
 }
 
 impl ProblemCode {
@@ -515,7 +521,7 @@ impl ProblemCode {
     ];
 
     /// The codes feature 038 adds (guardian presence requests).
-    pub const FEATURE_038: [ProblemCode; 7] = [
+    pub const FEATURE_038: [ProblemCode; 13] = [
         ProblemCode::PresenceNotHandler,
         ProblemCode::PresenceUrgentOpen,
         ProblemCode::PresenceClosed,
@@ -523,6 +529,12 @@ impl ProblemCode {
         ProblemCode::PresenceReasonRequired,
         ProblemCode::PresenceSlotsInvalid,
         ProblemCode::PresenceAnswerKindInvalid,
+        ProblemCode::SessionCancelForbidden,
+        ProblemCode::SessionCancelCallForbidden,
+        ProblemCode::SessionAlreadyCancelled,
+        ProblemCode::SessionStarted,
+        ProblemCode::SessionChanged,
+        ProblemCode::SessionCancelReasonRequired,
     ];
 
     /// The ledger refusal of a `db::tuition` problem code, if it is one of 006's.
@@ -613,6 +625,12 @@ impl ProblemCode {
             ProblemCode::PresenceReasonRequired => "presence_reason_required",
             ProblemCode::PresenceSlotsInvalid => "presence_slots_invalid",
             ProblemCode::PresenceAnswerKindInvalid => "presence_answer_kind_invalid",
+            ProblemCode::SessionCancelForbidden => "session_cancel_forbidden",
+            ProblemCode::SessionCancelCallForbidden => "session_cancel_call_forbidden",
+            ProblemCode::SessionAlreadyCancelled => "session_already_cancelled",
+            ProblemCode::SessionStarted => "session_started",
+            ProblemCode::SessionChanged => "session_changed",
+            ProblemCode::SessionCancelReasonRequired => "session_cancel_reason_required",
         }
     }
 
@@ -697,6 +715,12 @@ impl ProblemCode {
             ProblemCode::PresenceReasonRequired => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::PresenceSlotsInvalid => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::PresenceAnswerKindInvalid => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::SessionCancelForbidden => StatusCode::FORBIDDEN,
+            ProblemCode::SessionCancelCallForbidden => StatusCode::FORBIDDEN,
+            ProblemCode::SessionAlreadyCancelled => StatusCode::CONFLICT,
+            ProblemCode::SessionStarted => StatusCode::CONFLICT,
+            ProblemCode::SessionChanged => StatusCode::CONFLICT,
+            ProblemCode::SessionCancelReasonRequired => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
 
@@ -783,6 +807,12 @@ impl ProblemCode {
             ProblemCode::PresenceReasonRequired => "presence-problem-reason-required",
             ProblemCode::PresenceSlotsInvalid => "presence-problem-slots-invalid",
             ProblemCode::PresenceAnswerKindInvalid => "presence-problem-answer-invalid",
+            ProblemCode::SessionCancelForbidden => "session-cancel-refused-forbidden",
+            ProblemCode::SessionCancelCallForbidden => "session-cancel-refused-call",
+            ProblemCode::SessionAlreadyCancelled => "session-cancel-refused-cancelled",
+            ProblemCode::SessionStarted => "session-cancel-refused-started",
+            ProblemCode::SessionChanged => "session-cancel-refused-changed",
+            ProblemCode::SessionCancelReasonRequired => "session-cancel-reason-required",
         }
     }
 
@@ -1568,6 +1598,7 @@ mod tests {
         .chain(ProblemCode::FEATURE_003)
         .chain(ProblemCode::FEATURE_004)
         .chain(ProblemCode::FEATURE_006)
+        .chain(ProblemCode::FEATURE_038)
         {
             assert_ne!(tr.t(code.title_key()), code.title_key(), "{code:?}");
             let (t, b) = code.page_keys();

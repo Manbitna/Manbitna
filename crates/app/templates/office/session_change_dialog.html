@@ -1,7 +1,7 @@
 {% extends "layouts/app.html" %}
 {# Change one session, or add an extra one (feature 003 US5 T100; web-routes.md "One-off changes"; FR-014, FR-015):
    the dialog of the office as a page, so it works without JavaScript. The kind is chosen first (room, time,
-   teacher, cancel, restore; an extra session has none), then the values it needs, then the required reason of at
+   teacher; an extra session has none; cancelling is its own confirmation, 038 FR-047), then the values it needs, then the required reason of at
    least three characters (#35 wording). The change is only a draft: nothing is published until it is chosen on
    the drafts-to-publish page. A refusal comes back on the field it concerns (#40). #}
 {% import "components/inputs.html" as inputs %}
@@ -25,8 +25,9 @@
 </section>
 {% endif %}
 
+{% if !cancel_href.is_empty() %}<p><a class="btn" data-variant="danger" href="{{ cancel_href }}" data-testid="session-cancel-link">{{ tr.t("session-cancel-action") }}</a></p>{% endif %}
 {% if no_kinds %}
-{{ fb::banner("warning", tr.t("problem-session-not-editable")) }}
+{% if cancel_href.is_empty() %}{{ fb::banner("warning", tr.t("problem-session-not-editable")) }}{% endif %}
 {% else %}
 <section class="of-panel of-pad stack" aria-labelledby="chg-form-h" data-testid="change-form">
   <h2 class="t-heading" id="chg-form-h">{{ form_title }}</h2>

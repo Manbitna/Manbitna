@@ -11,6 +11,19 @@ Registered with the foundation; 038 adds no category, channel or card layout of 
 | `presence.urgent.cancelled` | office cancels an urgent request | saved recipients still linked | «طلبات الحضور العاجلة» | «أُلغي الطلب العاجل، لا حاجة للحضور.» (037 FR-017) |
 | `presence.non_urgent.sent` | non-urgent sent, or reminder while unanswered | saved recipients still linked | school notices (optional, 037 FR-018) | «لديك تنبيه جديد من {اسم المدرسة}.» |
 
+Added 2026-12-22 (037 FR-024), all with the body «لديك تنبيه جديد من {اسم المدرسة}.»:
+
+| Event key | Trigger | Recipients | Category | Opens |
+|---|---|---|---|---|
+| `session.cancelled.family` | cancelled with the notice ticked | guardians of FR-055 | school notices (optional) | the notice |
+| `session.restored.family` | session restored | guardians who received the first notice | school notices (optional) | the notice |
+| `session.cancelled.by_teacher` | a teacher cancels their own session | director and administrators | cover action (mandatory) | the dated session |
+| `session.changed_by_office` | the office cancels or restores a session | its teacher, and its substitute if covered, never the actor | cover action (mandatory) | the dated session |
+
+The two staff events travel as staff alerts with route `session` and the session's id; the card's action route
+is `session_cancellation`. Both open the session. Opening it calls
+`POST /m/{membershipId}/sessions/{id}/cancellation/seen` (the web does it when the page is rendered).
+
 Payload: school name, body key, opaque reference only (037 FR-005). Presentation: iPhone
 `time-sensitive`, Android channel «طلبات الحضور العاجلة» (037 FR-016). Demo: every event goes to the
 visitor's demo mailbox (FR-041). Idempotency key: `(request_id, event key, level or reminder n)`.
@@ -36,6 +49,7 @@ never «الرسائل» (005 FR-034, 037 FR-021). Ended access shows the safe u
 |---|---|---|---|
 | `presence_escalated` | first among urgent (027 FR-030) | request handlers | call logged or request closed |
 | `presence_urgent` | urgent, after escalated | request handlers | all pupils handed over or cancelled |
+| `session_cancelled_by_teacher` *(2026-12-22, FR-058)* | urgent when pupils may be at school, otherwise newest first | request handlers | guardians called, session opened by the direction, or its end time passes |
 | `presence_follow_up` | newest first with other cards | request handlers | answered, cancelled or closed |
 
 No card shows the reason.

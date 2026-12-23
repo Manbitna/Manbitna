@@ -85,6 +85,7 @@ pub mod web;
 pub mod extra_sessions;
 // 038 guardian presence request
 pub mod presence;
+pub mod session_cancel;
 // 040 behaviour notes
 pub mod behaviour;
 

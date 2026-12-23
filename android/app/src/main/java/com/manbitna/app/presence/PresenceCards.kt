@@ -13,6 +13,9 @@ internal val presenceAttentionRoutes: Map<String, AttentionDestination> = mapOf(
     "presence_tracking" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.PresenceRequest, id) },
     "presence_call" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.PresenceRequest, id) },
     "presence_group" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.PresenceGroup, id) },
+    // FR-058: a lesson its teacher cancelled (the card), and the staff alert of a cancelled or restored lesson.
+    "session_cancellation" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.SessionCancellation, id) },
+    "session" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.SessionCancellation, id) },
     // The staff-alert carrier's escalation push (`staffAlert.route`, id = requestId) opens office tracking.
     "presence_request" to AttentionDestination.Page { id -> SchoolRoute(SchoolPage.PresenceRequest, id) },
 )
@@ -21,5 +24,6 @@ internal val presenceAttentionRoutes: Map<String, AttentionDestination> = mapOf(
 internal val presenceAttentionIcons: Map<String, Int> = mapOf(
     "presence_urgent" to R.drawable.ic_triangle_alert,
     "presence_escalated" to R.drawable.ic_triangle_alert,
+    "session_cancelled_by_teacher" to R.drawable.ic_triangle_alert,
     "presence_follow_up" to R.drawable.ic_bell,
 )

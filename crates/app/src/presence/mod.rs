@@ -60,11 +60,11 @@ pub fn title(tr: Translator, r: &RequestView) -> String {
 }
 
 /// The guardian's in-app text of a group request (FR-010 preview).
-pub fn group_message(tr: Translator, place: Option<&str>) -> String {
+pub fn group_message(tr: Translator, why: Reason, place: Option<&str>) -> String {
     tr.t_args(
         "presence-group-message",
         &Args::new()
-            .str("reason", reason_label(tr, Reason::TeacherAbsent))
+            .str("reason", reason_label(tr, why))
             .str("place", waiting_place(tr, place)),
     )
 }
@@ -254,7 +254,8 @@ fn base_json(tr: Translator, fmt: &SchoolFormat, r: &RequestView, show_reason: b
     json!({
         "id": r.id, "viewer": viewer, "studentId": r.student_id, "studentName": r.student_name,
         "title": title(tr, r), "urgency": if r.urgent { "urgent" } else { "nonUrgent" },
-        "reason": reason.map(Reason::json), "reasonLabel": reason.map(|x| reason_label(tr, x)),
+        // Left out for `session_cancelled`: installed iPhone apps refuse an enum value they do not know (R18).
+        "reason": reason.filter(|r| *r != Reason::SessionCancelled).map(Reason::json), "reasonLabel": reason.map(|x| reason_label(tr, x)),
         "note": r.note, "waitingPlace": r.urgent.then(|| waiting_place(tr, r.waiting_place.as_deref())),
         "subject": r.subject, "message": r.message, "slots": slots_json(fmt, tr, r),
         "slotPolicy": r.slot_policy.map(SlotPolicy::json), "replyBy": r.reply_by.map(|d| d.to_string()),

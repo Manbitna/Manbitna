@@ -4647,6 +4647,12 @@ max-inline-size: none;
 flex-wrap: nowrap;
 gap: var(--mb-space-6);
 }
+@media (max-width: 75em) {
+.of-open .td-actions {
+flex-wrap: wrap;
+gap: 0 var(--mb-space-3);
+}
+}
 .of-table .of-link,
 .of-open .td-actions > a,
 .of-launch > a {
@@ -5614,6 +5620,16 @@ outline-offset: 1px;
 color: var(--mb-fg2);
 font-size: var(--mb-caption-size);
 line-height: var(--mb-caption-line);
+}
+.wg-cancel {
+position: absolute;
+inset-block-start: 0;
+inset-inline-end: 0;
+padding: var(--mb-space-1);
+color: inherit;
+}
+.radios:not(:has([value="other"]:checked)) + .sc-other {
+display: none;
 }
 .wg-range {
 display: flex;

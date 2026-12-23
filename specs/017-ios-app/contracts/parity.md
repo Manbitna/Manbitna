@@ -178,3 +178,4 @@ here, rendered from the server's HTML (research R13, spec FR-023).
 | P50 | PresenceRequest (guardian detail and answers; office tracking, calls, «سُلِّم») | G recipient; D, A | `presence/GuardianRequestScreen.kt`, `presence/OfficeTrackingScreen.kt` | 038 FR-013 to FR-017, FR-021, FR-024, FR-025 |
 | P51 | PresenceGroup (group tracking) | D, A | `presence/GroupTrackingScreen.kt` | 038 FR-021, FR-022 |
 | P52 | PresenceCompose (urgent and meeting) | D, A | `presence/OfficeComposeScreen.kt` | 038 FR-001 to FR-008 |
+| P53 | SessionCancellation (cancel, call the guardians, restore) | D, A, T (own) | `sessioncancel/SessionCancelScreen.kt` | 038 FR-047 to FR-061 |

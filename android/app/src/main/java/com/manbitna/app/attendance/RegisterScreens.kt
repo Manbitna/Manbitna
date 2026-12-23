@@ -229,7 +229,9 @@ fun RegisterScreen(
     onOpenStudent: ((String) -> Unit)? = null,
     /** `/me/scan-capabilities` allows scanning inside a register (028 T028). */
     scanAllowed: Boolean = true,
-    /** 039: the edit and cancel actions of an extra session that has not started (T058). */
+    /** 038 FR-052: cancel the lesson, or call the guardians and restore it once cancelled. */
+    sessionActions: (@Composable (String) -> Unit)? = null,
+    /** 039: the edit action of an extra session that has not started (T058). */
     extraActions: (@Composable (com.manbitna.app.api.SessionView) -> Unit)? = null,
     // 040 behaviour notes: the «ملاحظة» button on each row; null for roles that do not write notes.
     behaviour: BehaviourNotesApi? = null,
@@ -260,7 +262,7 @@ fun RegisterScreen(
     val waitingForUpcoming = early && loadUpcoming != null && !upcomingFailed
     if (reg == null) {
         upcoming?.takeIf { early }?.let {
-            UpcomingLessonContent(it, language, monthNames, onBack, modifier, onOpenStudent, extraActions)
+            UpcomingLessonContent(it, language, monthNames, onBack, modifier, onOpenStudent, sessionActions, extraActions)
             return
         }
         RegisterLoading(
@@ -271,6 +273,7 @@ fun RegisterScreen(
             // The school refused this register and marks made on this phone cannot be sent any more.
             unsendable = vm.syncState == SyncIndicatorState.NEEDS_DISCARD_CONFIRM && vm.unsentMarks > 0,
             onDiscard = { scope.launch { vm.discardUnsent() } },
+            actions = sessionActions?.takeIf { vm.problem?.code == "session_cancelled" }?.let { { it(sessionId) } },
         )
         return
     }
@@ -366,6 +369,8 @@ fun RegisterScreen(
         onNote = if (noteApi != null) ({ notePupil = it }) else null, // 040 behaviour notes
         noteCount = noteCount,
         onScanCard = if (canScanCards) ({ showScanner = true }) else null,
+        // A lesson with a mark cannot be cancelled: nothing is offered, nor asked.
+        sessionActions = sessionActions?.takeIf { vm.savedCopyAtMs == null && vm.marks.values.all { it == null } }?.let { { it(sessionId) } },
         reg = reg,
         marks = vm.marks,
         order = order,
@@ -527,6 +532,7 @@ private fun RegisterLoading(
     modifier: Modifier = Modifier,
     unsendable: Boolean = false,
     onDiscard: () -> Unit = {},
+    actions: (@Composable () -> Unit)? = null,
 ) {
     val space = LocalMbSpacing.current
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
@@ -555,6 +561,7 @@ private fun RegisterLoading(
         } else {
             MbSkeleton(rows = 4, modifier = Modifier.padding(space.s4))
         }
+        actions?.invoke()
     }
 }
 
@@ -586,6 +593,7 @@ fun RegisterContent(
     /** 044: the pupil to scroll to and mark, with "absent" suggested and [suggestion] said under the row (FR-014). */
     highlight: String? = null,
     suggestion: String? = null,
+    sessionActions: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -663,13 +671,16 @@ fun RegisterContent(
         },
     ) {
         item(key = "progress") {
-            MbRegisterProgress(
-                counts = counts,
-                markedOfTotal = markedOfTotal,
-                remaining = remainingLabel.takeIf { counts.unmarked > 0 },
-                words = words,
-                modifier = Modifier.padding(horizontal = space.s4).pullUp(PROGRESS_OVERLAP),
-            )
+            Column {
+                MbRegisterProgress(
+                    counts = counts,
+                    markedOfTotal = markedOfTotal,
+                    remaining = remainingLabel.takeIf { counts.unmarked > 0 },
+                    words = words,
+                    modifier = Modifier.padding(horizontal = space.s4).pullUp(PROGRESS_OVERLAP),
+                )
+                sessionActions?.invoke() // in this item, so [registerRowIndex] still finds a pupil's row
+            }
         }
         onScanCard?.let { scan ->
             item(key = "scan-card") {

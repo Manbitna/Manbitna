@@ -49,6 +49,7 @@ pub mod timetable;
 pub mod tuition;
 // 038 guardian presence request
 pub mod presence;
+pub mod session_cancel;
 // 040 behaviour notes
 pub mod behaviour;
 
@@ -83,6 +84,7 @@ pub fn routes() -> Router<Config> {
         .merge(extra_sessions::routes())
         // 038 guardian presence request
         .merge(presence::routes())
+        .merge(session_cancel::routes())
         // 040 behaviour notes
         .merge(behaviour::routes())
 }

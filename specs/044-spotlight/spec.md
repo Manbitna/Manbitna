@@ -106,6 +106,8 @@ A member can reach a common task without typing and can override the suggested c
 | Announcement or conversation | Open permitted item, view acknowledgements, reply through the existing channel |
 | School | Enrol pupil, invite staff, create group, publish notice, open authorised services including Messages, notifications, settings and finance |
 
+*Amended 2026-12-22 (038 FR-052)*: cancellation is also offered on a group and on a teacher, then asks which dated lesson. Teachers get it for lessons they may cancel (038 FR-049). It opens the cancel confirmation directly, not the change form.
+
 - **FR-006** Each action must have a localised verb, recognised synonyms, eligible target kinds, required information, availability rules, destination and confirmation behaviour. A new school workflow must declare its searchable entry or document why it cannot be launched here. Selecting an action with missing information opens the next relevant choice. Never ask again for an unambiguous valid value.
 - **FR-007** Accept names, actions, destinations and combinations in either order. Preserve entered spelling. Match with or without Arabic diacritics, tatweel, common alef, ya and ta marbuta variants and either digit set. Recognise school vocabulary and aliases including غايب / غياب / absence, خلاص / دفع / paiement and جدول / emploi du temps. Recognise attached prepositions in لأولياء without changing stored names.
 - **FR-008** Show a proposed correction for a single inserted, deleted, substituted or transposed letter in a word of at least four letters when no complete direct match exists. Label it and require explicit choice. Never correct numbers, identifiers, dates or amounts this way.

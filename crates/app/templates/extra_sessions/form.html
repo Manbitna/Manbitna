@@ -52,21 +52,6 @@
   </form>
 </section>
 {% if !history.is_empty() %}<section class="of-panel of-pad">{% call xb::history(history) %}{% endcall %}</section>{% endif %}
-{% if !cancel_action.is_empty() %}
-<section class="of-panel of-pad stack" aria-labelledby="xs-cancel-h" data-testid="extra-cancel">
-  <details class="xs-disclosure">
-    <summary><h2 class="t-heading" id="xs-cancel-h">{{ tr.t("extra-cancel-title") }}</h2></summary>
-    <form method="post" action="{{ cancel_action }}" class="stack form-body">
-      <p class="t-body">{{ tr.t("extra-cancel-lead") }}</p>
-      <div class="field" data-kind="textarea">
-        <label class="field-label" for="cancel-reason">{{ tr.t("extra-field-reason") }}</label>
-        <textarea class="field-input" id="cancel-reason" name="reason" rows="3" dir="auto" maxlength="500" aria-describedby="cancel-reason-help"></textarea>
-        {% call inputs::field_message("cancel-reason-help", "help", tr.t("extra-field-reason-hint")) %}{% endcall %}
-      </div>
-      <div class="xs-actions"><button class="btn" type="submit" data-variant="danger" data-fill="true" data-testid="extra-cancel-submit">{{ tr.t("extra-cancel-session") }}</button></div>
-    </form>
-  </details>
-</section>
-{% endif %}
+{% if !cancel_href.is_empty() %}<p><a class="btn" data-variant="danger" href="{{ cancel_href }}" data-testid="extra-cancel">{{ tr.t("session-cancel-action") }}</a></p>{% endif %}
 </div>
 {% endblock %}

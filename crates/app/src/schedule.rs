@@ -45,11 +45,13 @@ pub struct CellLinks {
     pub subjects: Option<SubjectLinks>,
     /// The session overlaps another one of the week (a student's week, feature 019 US1 scenario 3).
     pub overlap: bool,
+    /// «إلغاء الحصة» on the block (038 FR-052); empty when the viewer may not cancel it.
+    pub cancel: String,
 }
 
 impl From<String> for CellLinks {
     fn from(primary: String) -> Self {
-        Self { primary, subjects: None, overlap: false }
+        Self { primary, ..Self::default() }
     }
 }
 
@@ -164,7 +166,7 @@ pub fn week_grid_with_holidays(
                 .map(|v| {
                     let r = row(v, tr, fmt, "");
                     let mut marks = session_marks(v);
-                    let CellLinks { primary, subjects, overlap } = links(v);
+                    let CellLinks { primary, subjects, overlap, cancel } = links(v);
                     if overlap {
                         marks.push(SessionMark::Overlap);
                     }
@@ -191,6 +193,7 @@ pub fn week_grid_with_holidays(
                     GridSlot {
                         id: v.id.to_string(),
                         href: primary,
+                        cancel_href: cancel,
                         weekday,
                         title,
                         sub,
@@ -236,6 +239,9 @@ pub struct Row {
     /// Where the office changes this session; empty off the office pages.
     pub change_href: String,
     pub editable: bool,
+    /// 038 FR-052, FR-057: cancel the session, or call the guardians of a cancelled one.
+    pub cancel_href: String,
+    pub call_href: String,
     /// The office pages' own links (027 FR-007): the dated session page and the group's week, each
     /// carrying the page it is on as its return. Empty elsewhere.
     pub open_href: String,
@@ -284,7 +290,7 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
     let (chip_kind, chip_label) = match view.status.as_str() {
         "cancelled" => {
             match (view.cancel_reason.as_deref(), view.cancel_note.as_deref()) {
-                (Some("office"), Some(note)) => notes.push(tr.t_args("schedule-cancel-note", &Args::new().str("note", note.to_string()))),
+                (Some("office" | "teacher"), Some(note)) => notes.push(tr.t_args("schedule-cancel-note", &Args::new().str("note", note.to_string()))),
                 (Some("teacher_absence"), _) => notes.push(tr.t("schedule-cancel-absence")),
                 _ => {}
             }
@@ -392,6 +398,11 @@ impl RegisterIndex {
     }
 }
 
+/// The confirmation of an editable session (038 FR-052); it says why when it can no longer be cancelled.
+pub fn cancel_link(view: &SessionView, root: &str, here: &str) -> String {
+    if view.editable { crate::page::with_return(&format!("{root}/sessions/{}/cancel", view.id), here) } else { String::new() }
+}
+
 /// One session of an office page (Today, the search): the plain row plus its register state and the
 /// links to its dated page and its group's week, each with `here` (the page's own address, query
 /// included) as the return. `root` is `/s/{slug}/{role}`; `now_local` is the school's clock, which
@@ -402,8 +413,13 @@ pub fn office_row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, root: 
     row.open_href = crate::page::with_return(&format!("{root}/sessions/{}/register", view.id), here);
     row.group_href = crate::page::with_return(&format!("{root}/office/groups/{}/timetable?week={}", view.group_id, view.date), here);
     if view.status == "cancelled" {
+        let today = view.date == now_local.date() && view.date.and_time(view.end) > now_local;
+        if today && !view.is_holiday() {
+            row.call_href = crate::page::with_return(&format!("{root}/sessions/{}/call-guardians", view.id), here);
+        }
         return row;
     }
+    row.cancel_href = cancel_link(view, root, here);
     let started = view.date.and_time(view.start) <= now_local;
     match register {
         Some(RegisterInfo { state: RegisterState::Untouched, overdue }) if !started && !overdue => {
@@ -824,7 +840,12 @@ mod tests {
         v.room_name = Some("الغرفة ٢".into());
         let from = v.date - chrono::Duration::days(3);
         let links = SubjectLinks { group: Name::Hidden, teacher: Name::Link("/t".into()), room: Name::Plain };
-        let grid = week_grid(&[v.clone()], &[], from, v.date, None, "/week", tr, &fmt, |_| CellLinks { primary: "/change".into(), subjects: Some(links.clone()), overlap: true });
+        let grid = week_grid(&[v.clone()], &[], from, v.date, None, "/week", tr, &fmt, |_| CellLinks {
+            primary: "/change".into(),
+            subjects: Some(links.clone()),
+            overlap: true,
+            ..CellLinks::default()
+        });
         let day = grid.days.iter().find(|d| d.date_iso == v.date.to_string()).unwrap();
         // Two marks make the cell a count to open (015 FR-005): look there too.
         let slot = day.slots.iter().chain(day.overflow.iter().flat_map(|o| &o.slots)).next().unwrap();

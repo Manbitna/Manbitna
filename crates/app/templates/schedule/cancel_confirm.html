@@ -1,0 +1,62 @@
+{% extends "layouts/app.html" %}
+{# The one cancel confirmation (038 FR-047 to FR-058): the session, one reason, calling the guardians, the
+   families' notice. The same page calls the guardians after a cancellation (FR-057). Nothing is written
+   before its button. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% import "components/choices.html" as choices %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
+<section class="stack" aria-labelledby="sc-h" data-testid="session-cancel">
+  <h2 class="t-heading" id="sc-h">{{ what }}</h2>
+  {% if !teacher.is_empty() %}<p class="t-body"><bdi>{{ teacher }}</bdi></p>{% endif %}
+  {% if !open %}
+  <p><a class="btn" data-variant="secondary" href="{{ session_href }}" data-testid="btn-open-session">{{ tr.t("session-cancel-open") }}</a></p>
+  {% else %}
+  <p class="t-body">{{ lead }}</p>
+  <form method="post" action="{{ action }}" class="stack form-body" data-testid="session-cancel-form" novalidate>
+    {% if !calling %}
+    <input type="hidden" name="cancellation_id" value="{{ cancellation_id }}">
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <div class="stack" data-testid="session-cancel-reasons">
+      {% call choices::radio_group("reason", reason_label, reasons, reason, reason_error) %}{% endcall %}
+      {# Typed only with «سبب آخر»; without :has it is simply always shown. #}
+      <div class="field sc-other">
+        <label class="field-label" for="reason_text">{{ tr.t("session-cancel-why-text") }}</label>
+        <div class="field-wrap"><input class="field-input" id="reason_text" name="reason_text" type="text" maxlength="280" value="{{ reason_text }}" aria-describedby="reason_text_hint" dir="auto"></div>
+        <p class="field-help t-small" id="reason_text_hint">{{ tr.t("session-cancel-why-hint") }}</p>
+      </div>
+    </div>
+    {% endif %}
+    {% if let Some(p) = call %}
+    <div class="card stack" role="group" aria-label="{{ tr.t("presence-app-group-ask") }}" data-testid="presence-cover-option">
+      {% if !calling %}{% call choices::checkbox("ask_guardians", tr.t("presence-app-group-ask"), call_ticked) %}{% endcall %}{% endif %}
+      <p class="t-small" data-testid="presence-cover-counts">{{ p.pupils }}</p>
+      {% if !p.excluded.is_empty() %}<p class="t-small">{{ tr.t("presence-app-group-excluded") }}:</p><ul class="stack">{% for e in p.excluded %}<li class="t-small">{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="field">
+        <label class="field-label" for="waiting_place">{{ tr.t("presence-app-waiting-place") }}</label>
+        <div class="field-wrap"><input class="field-input" id="waiting_place" name="waiting_place" type="text" maxlength="80" value="{{ waiting_place }}" placeholder="{{ p.default_place }}" aria-describedby="waiting_place_hint" dir="auto"></div>
+        <p class="field-help t-small" id="waiting_place_hint">{{ tr.t("presence-app-waiting-place-hint") }}</p>
+      </div>
+      <p class="t-caption">{{ tr.t("presence-app-message-preview") }}</p>
+      <p class="t-body" data-testid="presence-cover-preview">{{ p.preview }}</p>
+    </div>
+    {% endif %}
+    {% if let Some(n) = notice %}
+    <div class="card stack" role="group" aria-label="{{ tr.t("session-cancel-notify") }}" data-testid="session-cancel-notice">
+      {% call choices::checkbox("notify", tr.t("session-cancel-notify"), notify_ticked) %}{% endcall %}
+      <p class="t-small">{{ guardians }}{% if call.is_some() %} {{ tr.t("session-cancel-notify-once") }}{% endif %}</p>
+      <p class="t-caption">{{ tr.t("presence-app-message-preview") }}</p>
+      <div class="t-body" data-testid="session-cancel-notice-preview">{% for l in n.lines() %}<p>{{ l }}</p>{% endfor %}</div>
+    </div>
+    {% endif %}
+    {% if !note.is_empty() %}{{ fb::banner(note_kind, note) }}{% endif %}
+    <div class="cluster">
+      <button class="btn" data-variant="{% if calling %}primary{% else %}danger-fill{% endif %}" type="submit" data-testid="btn-confirm-cancel">{{ submit }}</button>
+      <a class="btn" data-variant="secondary" href="{{ back_href }}" data-testid="btn-keep-session">{% if calling %}{{ tr.t("action-back") }}{% else %}{{ tr.t("cover-cancel-keep") }}{% endif %}</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

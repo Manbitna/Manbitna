@@ -90,6 +90,7 @@ internal fun ExtraSessionsScreen(
     onAdd: () -> Unit,
     onEdit: (ExtraSession) -> Unit,
     onOpenSession: (ExtraSession) -> Unit,
+    onCancel: (ExtraSession) -> Unit,
     onOpenTypes: () -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -201,6 +202,7 @@ internal fun ExtraSessionsScreen(
             onChanged = { attempt++ },
             onEdit = { sheet = null; onEdit(it) },
             onOpenSession = { sheet = null; onOpenSession(it) },
+            onCancel = { sheet = null; onCancel(it) },
             onDismiss = { sheet = null },
         )
     }

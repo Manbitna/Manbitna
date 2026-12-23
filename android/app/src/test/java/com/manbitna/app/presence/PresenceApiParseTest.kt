@@ -88,7 +88,7 @@ class PresenceApiParseTest {
         assertEquals("0b9e7f3c-1d2e-4f5a-8b6c-7d8e9f0a1b2c", presenceIdFromPath("/presence/0b9e7f3c-1d2e-4f5a-8b6c-7d8e9f0a1b2c"))
         assertNull(presenceIdFromPath("/presence/not-an-id"))
         assertNull(presenceIdFromPath("/inbox/open/0b9e7f3c-1d2e-4f5a-8b6c-7d8e9f0a1b2c"))
-        assertEquals(setOf("presence_tracking", "presence_call", "presence_group", "presence_request"), presenceAttentionRoutes.keys)
+        assertEquals(setOf("presence_tracking", "presence_call", "presence_group", "presence_request", "session_cancellation", "session"), presenceAttentionRoutes.keys)
         // An escalation push reaches the office's tracking page; a guardian could not open it as office tracking.
         val office = com.manbitna.app.home.SchoolAccess("director", emptySet())
         assertEquals(

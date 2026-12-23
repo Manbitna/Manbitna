@@ -49,6 +49,7 @@ pub mod privacy;
 pub mod well_known;
 // 038 guardian presence request
 pub mod presence;
+pub mod session_cancel;
 
 /// The routes of every page of feature 001.
 pub fn routes() -> Router<Config> {
@@ -82,6 +83,7 @@ pub fn routes() -> Router<Config> {
         .merge(progress::routes())
         // 038 guardian presence request
         .merge(presence::routes())
+        .merge(session_cancel::routes())
         // 040 behaviour notes
         .merge(behaviour::routes())
 }

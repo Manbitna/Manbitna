@@ -108,7 +108,11 @@ pub async fn detail_json(req: &db::context::Request<'_>, id: Uuid, viewer: Viewe
 }
 
 /// openapi `GroupPreview`.
-pub fn group_preview_json(tr: Translator, pupils: &[presence::GroupPupil]) -> Value {
+pub fn group_preview_json(
+    tr: Translator,
+    pupils: &[presence::GroupPupil],
+    why: domain::presence::Reason,
+) -> Value {
     let included: Vec<_> = pupils.iter().filter(|p| p.excluded.is_none()).collect();
     json!({
         "pupilCount": included.len(),
@@ -117,7 +121,7 @@ pub fn group_preview_json(tr: Translator, pupils: &[presence::GroupPupil]) -> Va
         "excluded": pupils.iter().filter_map(|p| p.excluded.map(|e| json!({
             "studentId": p.student_id, "name": p.name, "cause": e.json(), "causeLabel": tr.t(e.label_key()),
         }))).collect::<Vec<_>>(),
-        "messagePreview": words::group_message(tr, None),
+        "messagePreview": words::group_message(tr, why, None),
     })
 }
 
@@ -292,7 +296,10 @@ async fn group_preview(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<H
     let tr = translator_for_actor(&req.actor);
     let pupils = presence::group_preview(&req, session).await.map_err(|r| problem(&auth, r))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &group_preview_json(tr, &pupils)))
+    Ok(reply(
+        StatusCode::OK,
+        &group_preview_json(tr, &pupils, domain::presence::Reason::TeacherAbsent),
+    ))
 }
 
 async fn list(

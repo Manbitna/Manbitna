@@ -185,6 +185,39 @@ existing ones; **Modify** = changes existing code or text.
 `android/.../presence/**`, `ios/Manbitna/Pages/Presence/**`, `tools/seed/src/demo/presence.rs`,
 `tests/access/tests/presence.rs`, `crates/app/tests/presence_*.rs`.
 
+## Amendment 2026-12-22: cancel a session from anywhere
+
+**Scope**: stories 7 to 9, FR-047 to FR-064. Decisions in [research.md](research.md) R14 to R19.
+
+**Approach**: one server-side function cancels a session, whatever screen asked. It wraps what exists:
+`db::sessions::cancel` and `reinstate` (003), `db::cover::decide` when an undecided confirmed absence
+covers the session (004), and `db::presence::group_send` (038). Around it: one confirmation page, one JSON
+preview and confirm, one Spotlight target and one MCP tool. No new service or dependency.
+
+| Layer | Work | Main files |
+|---|---|---|
+| DB | One migration: `session_cancellations` (insert-only), presence reason `session_cancelled`, outbox kind for the families' notice | `migrations/` (number at merge), `crates/db/src/sessions.rs`, new `crates/db/src/session_cancel.rs` |
+| Domain | Who may cancel, what is offered to families, the 60-minute rule; pure functions with tests | new `crates/domain/src/session_cancel.rs`, `policy.rs` |
+| Web | Confirmation page shared by both roles, "call the guardians" after a cancellation, entry points of FR-052 | new `crates/app/src/web/session_cancel.rs`, `schedule.rs`, `web/office/{today,sessions,timetable}.rs`, `web/teacher/schedule.rs`, `web/office/attendance/{cover,registers}.rs` |
+| Notices | Queue consumer that creates the 005 notice, on the pattern of `crates/app/src/inbox/extra_sessions.rs` | new `crates/app/src/inbox/session_cancel.rs` |
+| Spotlight | `cancel-lesson` for teachers, on groups and staff, opening the confirmation | `crates/app/src/spotlight.rs` |
+| API, MCP | Preview, cancel, restore, call the guardians | new `crates/app/src/api/session_cancel.rs`, `crates/app/src/mcp/catalog.rs` |
+| Phones | The confirmation as a sheet, entry points | `android/.../sessioncancel/`, `ios/Manbitna/Pages/SessionCancel/` |
+
+**Constitution**: history is insert-only (IV); access is decided in one place and re-checked at confirm
+(III); new pushes are in 037's inventory (VII); the 60-minute rule is fixed in v1, so a school setting is
+not added until a school asks for one (VI, VIII).
+
+**Budgets**: the confirm writes in one transaction and leaves notices to the queue (10 ms CPU, 50
+subrequests). The page must work with **no new JavaScript**: the timetable editor page is already over its
+30 KB script budget in CI, and product CSS is at 26.8 of 27.0 KB. Block and slot menus use `<details>`, as
+the overlap block does today, and existing component styles.
+
+**Compatibility**: installed apps keep working. The 004 cover endpoint and the 003 draft-then-publish
+endpoints keep their behaviour, and the 003 `cancel` change kind stays accepted by the API.
+
+**Order**: DB and domain, then web, notices, Spotlight and API/MCP, then both phones in the same change.
+
 ## What cannot be verified locally
 
 - **G1 Arabic copy**: new terms and the three reasons need an Arabic-speaking school user (FR-042).

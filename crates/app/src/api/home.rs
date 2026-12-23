@@ -549,7 +549,18 @@ mod tests {
         let ours = spotlight_json(&answer);
         assert!(ours["validUntil"].as_str().is_some_and(|t| DateTime::parse_from_rfc3339(t).is_ok()), "{ours}");
         let (row, part) = (&ours["rows"][0], &ours["parts"][0]);
-        let screens = ["register", "student_timetable", "session_change", "cover_options", "report_absence", "payment_new", "compose", "student_guardians", "payers"];
+        let screens = [
+            "register",
+            "student_timetable",
+            "session_change",
+            "session_cancellation",
+            "cover_options",
+            "report_absence",
+            "payment_new",
+            "compose",
+            "student_guardians",
+            "payers",
+        ];
         let query_keys = ["date", "student", "mark", "amount", "groups", "recipients", "staff", "staffName", "absence"];
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../specs/044-spotlight/contracts/fixtures");
         let index: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("index.json")).unwrap()).unwrap();

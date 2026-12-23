@@ -18,7 +18,8 @@ struct UpcomingLessonView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 if let lesson { header(lesson) }
-                // 039 FR-025, FR-026: an extra session's facts, history, edit and cancel; nothing for another class.
+                SessionCancelEntry(context: context, sessionId: sessionId) // 038 FR-052
+                // 039 FR-025: an extra session's facts, history and edit; nothing for another class.
                 ExtraSessionPanel(context: context, sessionId: sessionId)
                 if lesson?.cancelled != true {
                     MbListCard {

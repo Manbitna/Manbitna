@@ -72,20 +72,6 @@ final class ExtraListModel {
         }
     }
 
-    func cancel(_ id: String, reason: String) async -> Bool {
-        do throws(APIError) {
-            let trimmed = reason.schedTrimmed
-            _ = try await service.cancel(id: id, reason: trimmed.isEmpty ? nil : trimmed)
-            notice = "extra-cancelled-banner"
-            await load()
-            if openId == id { await open(id) }
-            return true
-        } catch {
-            failure = error
-            return false
-        }
-    }
-
     func clearFailure() { failure = nil }
     func clearNotice() { notice = nil }
 }

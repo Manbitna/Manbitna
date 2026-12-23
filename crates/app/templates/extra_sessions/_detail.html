@@ -28,20 +28,8 @@
   <div class="xs-actions">
     {% if !d.seen_action.is_empty() %}<form method="post" action="{{ d.seen_action }}"><input type="hidden" name="back" value="{{ d.back }}"><button class="btn" type="submit" data-variant="primary" data-testid="extra-seen">{{ tr.t("extra-seen") }}</button></form>{% endif %}
     {% if !d.edit_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ d.edit_href }}" data-testid="extra-edit-link">{{ tr.t("extra-edit") }}</a>{% endif %}
+    {% if !d.cancel_href.is_empty() %}<a class="btn" data-variant="danger" href="{{ d.cancel_href }}" data-testid="extra-cancel">{{ tr.t("session-cancel-action") }}</a>{% endif %}
     <a class="btn" data-variant="quiet" href="{{ d.open_href }}" data-testid="extra-open-session">{{ tr.t("extra-open-session") }}</a>
   </div>
-  {% if !d.cancel_action.is_empty() %}
-  <details class="xs-disclosure" data-testid="extra-cancel">
-    <summary>{{ tr.t("extra-cancel-session") }}</summary>
-    <form method="post" action="{{ d.cancel_action }}" class="stack form-body"><input type="hidden" name="back" value="{{ d.back }}">
-      <p class="t-body">{{ tr.t("extra-cancel-lead") }}</p>
-      <div class="field" data-kind="textarea">
-        <label class="field-label" for="xs-cancel-reason">{{ tr.t("extra-field-reason") }}</label>
-        <textarea class="field-input" id="xs-cancel-reason" name="reason" rows="3" dir="auto" maxlength="500"></textarea>
-      </div>
-      <div class="xs-actions"><button class="btn" type="submit" data-variant="danger" data-fill="true" data-testid="extra-cancel-submit">{{ tr.t("extra-cancel-session") }}</button></div>
-    </form>
-  </details>
-  {% endif %}
 </article>
 {% endmacro %}

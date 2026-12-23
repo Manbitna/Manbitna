@@ -473,6 +473,12 @@ pub async fn family_week(tx: &impl GenericClient, person_id: Uuid, reach: Reach,
         }
     }
     week.holidays.dedup();
+    // 038 FR-050: why a session was cancelled is for the direction and its teacher, never for a family.
+    if !matches!(reach, Reach::Office) {
+        for s in &mut week.sessions {
+            s.cancel_note = None;
+        }
+    }
     Ok(Some(week))
 }
 

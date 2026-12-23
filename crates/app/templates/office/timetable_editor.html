@@ -70,6 +70,7 @@
   <div class="sheet-body">
     {% if s.readonly %}
     {{ content::details(&s.facts) }}
+    {% if !s.cancel_href.is_empty() %}<p><a class="btn" data-variant="danger" href="{{ s.cancel_href }}" data-testid="session-cancel-link">{{ tr.t("session-cancel-action") }}</a></p>{% endif %}
     {% else %}
     <form method="post" action="{{ s.form.action }}" class="stack form-body tt-form" novalidate>
       {% if !s.clashes.is_empty() %}

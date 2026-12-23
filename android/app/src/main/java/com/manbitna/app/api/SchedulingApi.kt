@@ -124,7 +124,6 @@ interface SchedulingApi {
     suspend fun getExtraSession(id: String): ExtraSessionDetail = error("Unavailable")
     /** Sends every field of [input] but the group (the session keeps its group); `teacher_id` only when set. */
     suspend fun editExtraSession(id: String, input: ExtraSessionInput): ExtraSession = error("Unavailable")
-    suspend fun cancelExtraSession(id: String, reason: String?): ExtraSession = error("Unavailable")
     suspend fun markExtraSessionSeen(id: String) { error("Unavailable") }
     suspend fun markAllExtraSessionsSeen() { error("Unavailable") }
     suspend fun listExtraSessionTypes(all: Boolean = false): List<SessionType> = error("Unavailable")
@@ -734,11 +733,6 @@ class HttpSchedulingApi(
 
     override suspend fun editExtraSession(id: String, input: ExtraSessionInput): ExtraSession =
         parseExtraSession(JSONObject(request("PATCH", "/extra-sessions/$id", extraSessionEditBody(input))))
-
-    override suspend fun cancelExtraSession(id: String, reason: String?): ExtraSession =
-        parseExtraSession(
-            JSONObject(request("POST", "/extra-sessions/$id/cancel", JSONObject().put("reason", reason?.trim()?.ifEmpty { null } ?: JSONObject.NULL))),
-        )
 
     override suspend fun markExtraSessionSeen(id: String) {
         request("POST", "/extra-sessions/$id/seen", JSONObject())

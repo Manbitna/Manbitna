@@ -33,6 +33,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case ExtraSessionForm, ExtraSessions, ExtraSessionTypes
     // 038: a presence request (id = its child item's notice): the guardian's detail or the office's tracking.
     case PresenceRequest, PresenceGroup, PresenceCompose
+    // 038: a dated session's cancel confirmation; after it, calling the guardians and restoring (id = session).
+    case SessionCancellation
     // 040 behaviour notes: the director's feed and a teacher's own notes; with an id, that note's detail.
     case BehaviourNotes, MyBehaviourNotes
     case NotificationCenter
@@ -69,7 +71,7 @@ struct SchoolRoute: Hashable, Codable, Sendable {
         case .FamilyThread, .StudentRecord, .EditStudent, .GuardianRecord, .ChildProfile, .StaffDetail,
              .GroupDetail, .Timetable, .MyAbsence, .OfficeAbsence, .ReportTeacherAbsence, .CoverHistory,
              .PupilAttendance, .CallGuardian, .Register, .ConversationDetail, .StudentProgress, .ChildItem: id != nil
-        case .PresenceRequest, .PresenceGroup, .PresenceCompose: id != nil
+        case .PresenceRequest, .PresenceGroup, .PresenceCompose, .SessionCancellation: id != nil
         default: true
         }
     }
@@ -142,6 +144,8 @@ struct SchoolAccess: Sendable, Equatable {
         // 038 FR-005: only the director and administrators handle requests (tracking); a guardian answers.
         case .PresenceRequest: office || role == "guardian"
         case .PresenceGroup, .PresenceCompose: office
+        // 038 FR-048, FR-049: which sessions, the school says on the page.
+        case .SessionCancellation: office || role == "teacher"
         }
     }
 

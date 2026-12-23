@@ -35,3 +35,10 @@
 - Push presentation (time-sensitive, high-importance channel) is named as behaviour, not as platform APIs.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
 - Amended 2026-12-20 (founder decision, Plannotator Inbox): office-home items from 038, 039 and 040 use one shared «يحتاج انتباهك» card list, defined in 027 FR-028 to FR-033 and shown on the phone by 033 FR-020. This spec adds its card types in FR-046 and drops its own office-home patterns; the «حصص اليوم» strip and badge (FR-023) stay.
+
+## Amendment 2026-12-22 (FR-047 to FR-064)
+
+- [x] The three open decisions were answered by the founder and recorded in Clarifications
+- [x] Every new requirement has a scenario, an edge case or a test task
+- [x] 003, 004, 037 and 044 carry a dated note where this amendment changes them
+- [x] Defaults confirmed by the founder (2026-12-22): no approval for a teacher's cancellation, no cancellation by a substitute, the list of reasons

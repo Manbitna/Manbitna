@@ -132,3 +132,49 @@ the gates that cannot be settled locally are listed at the end.
   delivery and authentication-required actions (needs a signed build).
 - **G4** Staging CPU, subrequests and queue operations for the group confirm and the escalation
   consumer (FR-045).
+
+## R14. One cancel function for every entry point *(2026-12-22)*
+
+- **Decision**: `db::session_cancel::cancel` decides the path. An undecided confirmed absence on the session:
+  004's cover decision `cancelled`. An extra session: 039's cancel. Otherwise: 003's cancel with reason
+  `office` or `teacher`. Each path then writes one `session_cancellations` row in the same transaction.
+- **Rationale**: the same action from a timetable and from the cover desk must leave the same state (FR-060).
+- **Alternatives**: a link from each screen to the flow that owns it (three different forms, the present
+  problem); draft then publish (two pages, and a teacher cannot publish).
+
+## R15. History in its own insert-only table
+
+- **Decision**: `session_cancellations` holds each cancellation and restoration with actor, channel, reason
+  and what families were sent. `sessions.cancel_reason` stays the cached state.
+- **Rationale**: the three paths keep their history in three places, and none records the notice choice.
+- **Alternatives**: columns on `session_changes` (cover decisions never write there).
+
+## R16. Who may cancel
+
+- **Decision**: a pure domain rule over facts read once: role, regular teacher on the date, assignment,
+  covered, started, ended, marks. The page, API, Spotlight and MCP all call it. Rules live in Rust; SQL
+  keeps tenant isolation.
+- A substitute is refused because the office arranged that cover and must hear of the problem directly.
+
+## R17. The families' notice
+
+- **Decision**: an outbox row written with the cancellation; the queue consumer creates one 005 notice for
+  the group's guardians, minus those of pupils in the group request. The key is the cancellation id, so a
+  repeated message creates nothing. A restoration sends a linked follow-up to the first notice's recipients.
+- **Rationale**: same shape as 039's notice, which is already built and tested.
+
+## R18. Presence reason "session cancelled" and installed apps
+
+- **Decision**: store `session_cancelled`. In the API, omit `reason` for it and send only `reasonLabel`.
+- **Rationale**: the iPhone client generated from the contract refuses an unknown enum value, so installed
+  apps would fail to open the request. Both apps already display `reasonLabel`, and `reason` is optional.
+- **Alternatives**: reuse `teacher_absent` (tells families something untrue); a new enum value (breaks
+  installed iPhone apps).
+
+## R19. Reaching the action from a timetable block
+
+- **Decision**: a block still opens the dated session page, where «إلغاء الحصة» is a visible button. On wide
+  screens a block also has a small menu with the action. A block that is too short shows no menu.
+- **Rationale**: two taps everywhere (SC-009), and a link inside a link is invalid HTML.
+- **Alternatives**: long press (not discoverable, no keyboard equivalent); a button on every block (does not
+  fit narrow blocks).

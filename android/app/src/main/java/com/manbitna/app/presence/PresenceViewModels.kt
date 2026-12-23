@@ -239,13 +239,13 @@ class GroupTrackingViewModel(private val api: PresenceApi, val groupId: String) 
 }
 
 /** The 004 cancel confirmation's group request option (FR-009 to FR-011): ticked by default. */
-class CoverPresenceOption(private val api: PresenceApi) : PresenceState() {
+class CoverPresenceOption(private val api: PresenceApi? = null) : PresenceState() {
+    /** The cover desk loads it here; the session's cancellation gets it with its own preview. */
     var preview by mutableStateOf<PresenceGroupPreview?>(null)
-        private set
     var ask by mutableStateOf(true)
     var waitingPlace by mutableStateOf("")
 
-    suspend fun load(sessionId: String): Boolean = run { preview = api.groupPreview(sessionId) }
+    suspend fun load(sessionId: String): Boolean = run { preview = api?.groupPreview(sessionId) }
 
     /** The body member the cancel sends: only once a preview was shown, so a failed preview never sends anything. */
     fun member(): Pair<Boolean, String?>? = preview?.let { ask to waitingPlace.trim().ifEmpty { null } }

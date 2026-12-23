@@ -1,6 +1,7 @@
 {% extends "layouts/task.html" %}
 {# Teacher & substitute register (004 US3/US7, 012 US2, 015 US1). #}
 {% import "components/navigation.html" as nav %}
+{% import "schedule/_session_actions.html" as sa %}
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% import "components/attendance.html" as att %}
@@ -57,6 +58,8 @@
 
   {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
   {# 040 (FR-003): notes queued offline and refusals at replay; static/js/behaviour-register.js fills it. #}
+  {% if !actions.cancel_href.is_empty() %}<div class="cluster">{% call sa::buttons(actions, tr) %}{% endcall %}</div>{% endif %}
+  {% call sa::notes(actions, tr) %}{% endcall %}
   <p class="banner" data-kind="warning" role="status" data-bn-queue data-session="{{ session_id }}" data-queued="{{ tr.t("behaviour-compose-queued") }}" data-refused="" hidden></p>
   {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
   {% if !suggested.message.is_empty() %}{{ fb::banner("info", suggested.message) }}{% endif %}
