@@ -20,10 +20,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "ar-rDZ-w411dp-h891dp-xxhdpi")
+// Real graphics: a click inside the card is tested against its rounded corners.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RegisterReceiptScreenTest {
     @get:Rule val rule = createComposeRule()
 
