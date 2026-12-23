@@ -108,8 +108,7 @@ Android and iPhone core (Phase 2):
 - (T012): iPhone has no in-app gallery and no snapshot library. Its gallery is the DEBUG
   `DataViewGallery.swift` previews plus a test that renders every state to PNG when `MB_SHOTS_DIR`
   is set. No iPhone golden images are committed.
-- (contracts "Android and iPhone"): the component hands print to the screen (`onPrint`).
-  Android's `PrintDocument` prints a URL or HTML, not PDF bytes, so the first screen that prints a
-  server PDF has to add that.
+- (contracts "Android and iPhone"): the component hands print to the screen (`onPrint`). The screen
+  fetches the PDF and gives it to `printPdf` on Android or `PrintedPDF` on iPhone, both from 045.
 - (contracts "Android and iPhone"): `bulk` is a list of actions, not one, because the
   drafts list needs publish and discard (FR-025). A danger action uses the danger button.

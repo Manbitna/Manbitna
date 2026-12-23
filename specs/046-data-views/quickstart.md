@@ -34,10 +34,36 @@ Accept `view`, the filters and `sort`; answer `views: [{key, count}]` and `total
 parameters working. Add a `POST …/print` with the state and `ids`. Update the OpenAPI file, run
 `ios/ManbitnaAPI/sync-contracts.sh`, and add the filters to the MCP tool if the list has one.
 
+On the phones the screen owns loading, filtering and printing; `MbDataView` only draws. For print,
+fetch the PDF and pass it to `printPdf` (`home/DirectoryPrint.kt`) or `PrintedPDF`
+(`Pages/Directories/DirectoryPrint.swift`).
+
 ## Also
 
 Strings in ar, fr and en (the shared ones are `dv-*`), demo rows for every view, and:
 
-- a case in `tests/access/tests/data_views.rs`: counts, rows, forged ids, a second school, a
+- a case in `tests/access/tests/data_views_<session>.rs`: counts, rows, forged ids, a second school, a
   teacher's reach, and the print's audit entry;
 - a handler test for views, filters, order and old addresses.
+
+## Limits and tests
+
+- A page ships at most 30 KB of compressed JavaScript (constitution). A list page is at 28.7 KB, or
+  29.4 KB with section tabs, so a list has no room for another script such as `toast.js` (1.3 KB).
+- Set `DATABASE_URL_OWNER` to a local Postgres before any test or seed command, and unset
+  `DATABASE_URL_APP`. A shell may already hold the address of a remote server.
+- These `app` tests fail without 046 and are not run in CI with a database:
+  `office_register_states_counts_submitter_and_corrections`,
+  `pupil_who_left_after_a_past_session_remains_in_its_roster`,
+  `the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms_that_work_without_javascript`,
+  `notification_categories_are_scoped_and_mandatory_categories_cannot_be_disabled`,
+  `office_homes_show_only_the_blocks_their_access_allows`,
+  `a_withdrawn_child_is_shown_with_the_not_enrolled_chip_and_history_only`,
+  `the_office_homes_list_the_enrolment_queue_at_most_twenty_with_the_reason_in_words`,
+  `cash_and_transfers_reconcile_with_the_reversal_negative_and_the_home_agrees`,
+  `a_code_signs_a_director_in_to_their_home_and_works_once`,
+  `homes_follow_the_role_and_the_grants`,
+  `staff_onboarding_recovers_without_recreating_or_requeuing_on_a_single_connection`.
+- In the browser suite, five phone specs fail when the desktop project ran first on the same database:
+  `attendance-offline:478`, `redesign/register:11`, `redesign/session-manage:11`,
+  `timetable/editor:33` and `timetable/index:35`. Run them on a fresh database.
