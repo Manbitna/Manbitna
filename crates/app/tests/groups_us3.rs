@@ -630,6 +630,13 @@ async fn the_teacher_pages_show_the_groups_taught_today_and_the_roster_by_name_o
     assert_eq!(page.status, StatusCode::OK);
     assert_eq!(page.body.matches(r#"data-testid="roster-row""#).count(), 25);
     assert!(page.body.contains("أمين بن علي") || page.body.contains("طالب ٠١"));
+    // 046: views narrow the roster, a search finds one name, and nobody matching leaves no row.
+    for view in ["repetition", "absent"] {
+        let narrowed = site.get(&format!("{TEACHER}/{}?view={view}&sort=-name", gid::SIDR_FIRST_A), &amina).await;
+        assert_eq!(narrowed.status, StatusCode::OK, "{}", narrowed.body);
+    }
+    let none = site.get(&format!("{TEACHER}/{}?q=zzz", gid::SIDR_FIRST_A), &amina).await;
+    assert_eq!(none.body.matches(r#"data-testid="roster-row""#).count(), 0);
     assert!(!page.body.contains("+213") && !page.body.contains("data-testid=\"add-form\"") && !page.body.contains("/enrolments/transfer"), "names only: no number, nothing to change");
     // Another group, even by its exact address, is a 403 with none of its data; so is an id that does not exist.
     let other = site.get(&format!("{TEACHER}/{}", gid::SIDR_SECOND_B), &amina).await;

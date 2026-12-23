@@ -9,3 +9,8 @@ pub fn owes(outstanding: i64) -> bool {
 pub fn opened(state: &str) -> bool {
     matches!(state, "opened" | "acknowledged")
 }
+
+/// Unexcused and excused days from which a pupil counts as repeatedly absent (029, 046).
+pub fn absent_twice(absences: u32) -> bool {
+    absences >= 2
+}

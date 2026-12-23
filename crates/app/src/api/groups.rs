@@ -30,6 +30,10 @@ use crate::Config;
 use crate::api::staff::{allow, object, problem_of, text};
 use crate::api::reply;
 use crate::auth::Auth;
+use crate::data_view::ListState;
+use crate::api::read_json;
+use crate::services::Services;
+use crate::web::teacher::groups as web;
 use crate::groups::{self, AssignForm, EndForm, EnrolForm, Failed, GroupForm, GroupUpdateForm, LoadError, TransferForm};
 use crate::http::{Db, Problem, ProblemCode, Surface, uuid_v7};
 use crate::page::translator_for_actor;
@@ -38,6 +42,8 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/groups"), get(list).post(create))
+        .route(&format!("{m}/groups/print"), post(print_list))
+        .route(&format!("{m}/groups/{{groupId}}/roster/print"), post(print_roster))
         .route(&format!("{m}/groups/{{groupId}}"), get(one).patch(change))
         .route(&format!("{m}/groups/{{groupId}}/archive"), post(archive))
         .route(&format!("{m}/groups/{{groupId}}/teachers"), get(teachers).post(assign))
@@ -430,12 +436,50 @@ async fn roster(
     let id = path_id(&params, "groupId", &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
+    // 046: the class roster as a list, for the teacher of the group today. Asked for by `view` only,
+    // so installed apps, which refuse keys they do not know, keep the names-only answer.
+    if query.contains_key("view") {
+        if req.actor.role != Role::Teacher {
+            return Err(auth.problem(ProblemCode::Forbidden));
+        }
+        let detail = groups::load(&req, id, None).await.map_err(|e| load_problem(e, &auth))?;
+        let state = ListState::parse(web::ROSTER, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        let (list, counts) = web::roster_list(&req, &auth, id, &state, None).await?;
+        let entries: Vec<Value> = list
+            .rows
+            .iter()
+            .map(|r| {
+                json!({ "student_id": r.id, "name": r.name,
+                    "absence": r.cells[1].text, "memorization": r.cells[2].text, "repetition": r.cells[3].text })
+            })
+            .collect();
+        let views: Vec<Value> = counts.iter().map(|(key, count)| json!({ "key": key, "count": count })).collect();
+        return Ok(reply(StatusCode::OK, &json!({ "group_id": id, "on": detail.on.to_string(), "entries": entries, "views": views, "total": list.rows.len() })));
+    }
     let on = date_param(&query, "on", &req, &auth)?;
     // The policy decides, on the date asked, from the database: the office always, a teacher only
     // while an assignment covers that date, nobody else.
     let detail = groups::load(&req, id, on).await.map_err(|e| load_problem(e, &auth))?;
     let entries: Vec<Value> = detail.roster.iter().map(|r| json!({ "student_id": r.student_id, "name": r.name })).collect();
     Ok(reply(StatusCode::OK, &json!({ "group_id": id, "on": detail.on.to_string(), "entries": entries })))
+}
+
+async fn print_list(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    web::groups_document(auth, &db, &services, &form).await
+}
+
+async fn print_roster(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = path_id(&params, "groupId", &auth)?;
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    web::roster_document(auth, &db, &services, id, &form).await
 }
 
 async fn student_enrolments(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {

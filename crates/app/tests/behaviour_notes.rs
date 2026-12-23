@@ -472,7 +472,11 @@ async fn history_tab_group_selection_and_export() {
 
     let group = site.get(TEACHER, &site.path("teacher", &format!("groups/{}", site.sidr.rows.group))).await;
     assert_eq!(group.status, StatusCode::OK, "{}", group.body);
-    assert!(group.body.contains("data-bn-select") && group.body.contains(&format!("name=\"students\" value=\"{student}\"")));
+    assert!(group.body.contains("/behaviour-note\"") && group.body.contains(&format!("name=\"id\" value=\"{student}\"")));
+    // 046: the ticked pupils open the compose page; an id outside today's roster is dropped.
+    let note = site.path("teacher", &format!("groups/{}/behaviour-note", site.sidr.rows.group));
+    let compose = site.post(TEACHER, &note, &format!("id={student}&id={}", uuid::Uuid::from_u128(7))).await;
+    assert_eq!(compose.status, StatusCode::SEE_OTHER, "{}", compose.body);
 
     let export = site.path("director", "behaviour-notes/export.csv");
     let csv = site.post(DIRECTOR, &export, "purpose=اجتماع+مجلس+القسم").await;

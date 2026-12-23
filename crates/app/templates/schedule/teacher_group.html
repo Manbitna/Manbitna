@@ -3,10 +3,11 @@
    pages"; FR-008, FR-021): names only, no number, no guardian. Reach is asked of the database on every
    request, so an assignment that ended removes this page the same day. #}
 {% import "components/content.html" as content %}
-{% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/week_grid.html" as wg %}
-{% block page_head %}<link rel="stylesheet" href="/css/behaviour.css"><script src="/js/behaviour.js" defer></script>{% endblock %}
+{% import "components/data-view.html" as dv %}
+{% import "components/actions.html" as actions %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", false, true) }}
 <section class="stack" aria-labelledby="facts-h">
@@ -21,21 +22,6 @@
   <p class="t-small" data-testid="roster-count">{{ count }}</p>
   <p class="t-small">{{ tr.t("groups-teacher-roster-help") }}</p>
   <p><a class="link" href="{{ roster_href }}" data-testid="group-progress-link">{{ tr.t("progress-roster") }}</a></p>
-  {% if names.is_empty() %}
-  {{ fb::empty(tr.t("sched-empty-roster"), "", "", "", "users") }}
-  {% else %}
-  {# 040 behaviour notes (FR-004): a GET form to the compose sheet with the ticked pupils. #}
-  <form method="get" action="{{ note_action }}" data-bn-select data-label="{{ note_label_tpl }}">
-  <input type="hidden" name="group" value="{{ group_id }}">
-  <input type="hidden" name="ret" value="{{ note_ret }}">
-  <div class="table-responsive-wrap">
-  <table class="table table-responsive">
-    <thead><tr><td class="table-select"></td><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("progress-lessons") }}</th></tr></thead>
-    <tbody>{% for n in names %}<tr data-testid="roster-row"><td class="table-select"><label class="table-check"><input type="checkbox" name="students" value="{{ n.student_id }}" aria-label="{{ n.name }}" data-testid="bn-select"></label></td><td><a class="cell-link link" href="{{ n.href }}" data-testid="roster-week"><bdi>{{ n.name }}</bdi></a></td><td><a class="cell-link link" href="{{ n.progress_href }}" data-testid="roster-progress">{{ tr.t("progress-open") }}</a></td></tr>{% endfor %}</tbody>
-  </table>
-  </div>
-  <div class="bn-select-bar"><button class="btn" data-variant="primary" type="submit" data-bn-select-submit data-testid="bn-note-selected"><svg class="icon icon-md" aria-hidden="true"><use href="#i-message-circle"/></svg><span class="btn-label">{{ note_label }}</span></button></div>
-  </form>
-  {% endif %}
+  {{ dv::data_view(list) }}
 </section>
 {% endblock %}

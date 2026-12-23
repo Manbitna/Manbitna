@@ -509,8 +509,8 @@ pub const TOOLS: &[ToolDef] = &[
         "group_roster_get",
         "/groups/{groupId}/roster",
         ["groupId"],
-        ["date"],
-        "Get the active student roster of a group on a given date (defaults to today)."
+        ["date", "view"],
+        "Get the active student roster of a group on a given date (defaults to today). A teacher may ask for a view (all, repetition, absent) of their class today."
     ),
     read_tool!(
         "student_enrolments_list",

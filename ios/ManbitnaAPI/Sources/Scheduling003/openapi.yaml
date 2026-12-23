@@ -954,6 +954,34 @@ paths:
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/groups/print:
+    post:
+      operationId: printMyGroups
+      tags:
+      - groups
+      summary: PDF of the selected rows, or of every row of the state (046). Teachers only.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
   /m/{membershipId}/groups/{groupId}:
     get:
       operationId: getGroup
@@ -1313,6 +1341,19 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: view
+        in: query
+        description: 'Teacher of the group today only (046): all, repetition or absent. Adds results, views and total.'
+        schema:
+          type: string
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: sort
+        in: query
+        schema:
+          type: string
       - name: 'on'
         in: query
         schema:
@@ -1328,6 +1369,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Roster'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/groups/{groupId}/roster/print:
+    post:
+      operationId: printGroupRoster
+      tags:
+      - groups
+      summary: PDF of the selected rows, or of every row of the state (046). Teachers only.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
         '403':
           $ref: '#/components/responses/Problem'
         '404':
@@ -3230,6 +3305,16 @@ components:
           format: uuid
         capacity_override_reason:
           type: [string, 'null']
+    ListPrint:
+      type: object
+      description: '046: the state of a list and the selection, every field optional.'
+      properties:
+        view: {type: string}
+        q: {type: string}
+        sort: {type: string}
+        filters: {type: object, additionalProperties: {type: string}}
+        ids: {type: array, items: {type: string, format: uuid}}
+        all: {type: boolean}
     Roster:
       type: object
       required:
@@ -3237,6 +3322,16 @@ components:
       - 'on'
       - entries
       properties:
+        views:
+          type: array
+          items:
+            type: object
+            required: [key, count]
+            properties:
+              key: {type: string}
+              count: {type: integer}
+        total:
+          type: integer
         group_id:
           type: string
           format: uuid
@@ -3255,6 +3350,12 @@ components:
                 type: string
                 format: uuid
               name:
+                type: string
+              absence:
+                type: string
+              memorization:
+                type: string
+              repetition:
                 type: string
     TimetableCreate:
       type: object

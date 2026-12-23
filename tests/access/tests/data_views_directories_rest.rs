@@ -199,3 +199,80 @@ async fn drafts_stay_with_their_author_and_recipients_with_the_sender() {
         assert!(!refused.body.contains(&name), "{who:?} {}", refused.status);
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_teacher_lists_prints_and_writes_about_their_own_classes_only() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let taught: Uuid = site
+        .db
+        .owner
+        .query_one(
+            "SELECT a.group_id FROM teaching_assignments a JOIN staff s ON s.school_id = a.school_id AND s.id = a.staff_id
+               JOIN memberships m ON m.school_id = s.school_id AND m.person_id = s.person_id
+              WHERE m.id = $1 AND a.starts_on <= current_date AND (a.ends_on IS NULL OR a.ends_on >= current_date) ORDER BY a.group_id LIMIT 1",
+            &[&Who::Amina.membership()],
+        )
+        .await
+        .expect("a class Amina teaches")
+        .get(0);
+    let pupils = |sql: &'static str| {
+        let site = &site;
+        async move {
+            let row = site
+                .db
+                .owner
+                .query_one(sql, &[&ids::SIDR, &taught])
+                .await
+                .unwrap();
+            (row.get::<_, Uuid>(0), row.get::<_, String>(1))
+        }
+    };
+    let (own, own_name) = pupils("SELECT s.id, coalesce(p.name_ar, p.name_latin) FROM group_enrolments e JOIN students s ON s.school_id = e.school_id AND s.id = e.student_id JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id WHERE e.school_id = $1 AND e.group_id = $2 AND (e.ends_on IS NULL OR e.ends_on >= current_date) ORDER BY 2 LIMIT 1").await;
+    let (other, other_name) = pupils("SELECT s.id, coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id WHERE s.school_id = $1 AND NOT EXISTS (SELECT 1 FROM group_enrolments e WHERE e.student_id = s.id AND e.group_id = $2) ORDER BY 2 LIMIT 1").await;
+
+    let groups = "/s/sidr/teacher/groups";
+    let roster = format!("{groups}/{taught}");
+    let list = site.web(Who::Amina, Method::GET, groups, None).await;
+    assert_eq!(list.status, StatusCode::OK, "{}", list.body);
+    assert!(table(&list.body).contains(&taught.to_string()));
+    let paper = post(&site, Who::Amina, &format!("{groups}/print"), &format!("id={taught}&id={}", new_id())).await;
+    assert!(paper.body.starts_with("%PDF-fake"), "{}", paper.body);
+    audit_of(&site, "my_groups").await;
+
+    let page = site.web(Who::Amina, Method::GET, &roster, None).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(table(&page.body).contains(&own_name) && !table(&page.body).contains(&other_name));
+    let print = format!("{roster}/print");
+    let paper = post(&site, Who::Amina, &print, &format!("id={own}&id={other}")).await;
+    let rows = printed(&paper.body);
+    assert!(rows.contains(&own_name) && !rows.contains(&other_name), "{rows}");
+    let entry = audit_of(&site, "class_roster").await;
+    assert!(!entry.contains(&own.to_string()) && !entry.contains(&taught.to_string()), "{entry}");
+
+    // The behaviour note opens the compose page with the pupils of this class only.
+    let note = format!("{roster}/behaviour-note");
+    let compose = post(&site, Who::Amina, &note, &format!("id={own}&id={other}")).await;
+    assert_eq!(compose.status, StatusCode::SEE_OTHER, "{}", compose.body);
+    let location = compose.headers.get("location").and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+    assert!(location.contains(&own.to_string()) && !location.contains(&other.to_string()), "{location}");
+
+    let progress = format!("{roster}/progress");
+    let paper = post(&site, Who::Director, &format!("/s/sidr/director/groups/{taught}/progress/print"), &format!("id={own}&id={other}")).await;
+    let rows = printed(&paper.body);
+    assert!(rows.contains(&own_name) && !rows.contains(&other_name), "{rows}");
+    audit_of(&site, "class_progress").await;
+
+    // Another teacher, a guardian, the office on the teacher's route and another school read none of it.
+    for who in [Who::Busy, Who::Karim, Who::Director, Who::NourDirector] {
+        for path in [&print, &note] {
+            let reply = post(&site, who, path, &format!("id={own}")).await;
+            assert!(!reply.body.contains(&own_name) && reply.status != StatusCode::SEE_OTHER, "{who:?} {path} {}", reply.status);
+        }
+        let reply = site.web(who, Method::GET, &roster, None).await;
+        assert!(!reply.body.contains(&own_name), "{who:?} {}", reply.status);
+    }
+    for who in [Who::Karim, Who::NourDirector] {
+        let reply = site.web(who, Method::GET, &progress.replace("/teacher/", "/director/"), None).await;
+        assert!(!reply.body.contains(&own_name), "{who:?} {}", reply.status);
+    }
+}
