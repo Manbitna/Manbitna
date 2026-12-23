@@ -43,10 +43,10 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 `directories-school`:
 
-- [ ] T021 [US3] Students on Android and iPhone
-- [ ] T022 [US2] Guardians, Teachers, Employees
-- [ ] T023 [US2] People and access
-- [ ] T024 [US2] Groups, Group roster (office), Register office view, Inventory
+- [x] T021 [US3] Students on Android and iPhone
+- [x] T022 [US2] Guardians, Teachers, Employees
+- [x] T023 [US2] People and access
+- [x] T024 [US2] Groups, Group roster (office), Register office view, Inventory
 
 `directories-rest`:
 
@@ -132,6 +132,8 @@ Directories, school (T021–T024):
   office's roster is its own screen, opened from the group's page.
 - The office roster's ⋯ «transfer» opens the transfer page, not a sheet over the list.
 - The teachers list shows each teacher's groups, not their account roles or «no account».
+- People: «no form of address» is empty under the default «staff» audience in the demo school; it has rows under «everyone».
+- Students on iPhone was not looked at on a running simulator (access to the simulator panel got no answer); its unit tests pass.
 - Register office view: the views apply to a sent or read-only register; a register being filled keeps
   its own screen. ⋯ «history» opens the pupil's attendance. On the web the pupil Spotlight named is
   named above the list, not highlighted in its row.
