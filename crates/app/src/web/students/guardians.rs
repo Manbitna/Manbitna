@@ -112,7 +112,8 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListSta
                     Some(n) => {
                         let number = arabic::digits::localise_digits(&domain::phone::display(&n.number_e164, &region), tr.digits);
                         let verified = n.verified_at.is_some();
-                        second.push(format!("\u{2066}{number}\u{2069}"));
+                        // First: a long line is cut at its end, and a cut phone number is useless.
+                        second.insert(0, format!("\u{2066}{number}\u{2069}"));
                         cells.push(Cell::ltr_text(number));
                         cells.push(Cell::chip(if verified { "present" } else { "unmarked" }, tr.t(if verified { "verified-chip-verified" } else { "verified-chip-unverified" })));
                         items.push(DvAction::link("phone", tr.t("students-action-call"), format!("tel:{}", n.number_e164)));

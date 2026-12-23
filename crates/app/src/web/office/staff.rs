@@ -395,16 +395,16 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
             DvRow { id: row.id.to_string(), name: view.name, href: view.href, cells, second, actions: RowActions { button: None, items }, day: None, selected: false }
         })
         .collect();
-    let mut name = list::column(tr, "name", "ui-col-name", 26);
+    let mut name = list::column(tr, "name", "ui-col-name", 20);
     name.column.sort = "ascending".into();
     let second = if teachers { "ui-col-group" } else { "ui-col-roles" };
     let columns = vec![
         name,
-        list::column(tr, "kind", "staff-kind-label", 14),
-        list::column(tr, "with", second, 20),
+        list::column(tr, "kind", "staff-kind-label", 10),
+        list::column(tr, "with", second, 16),
         DvColumn { optional: true, ..list::column(tr, "period", "ui-col-period", 20) },
-        DvColumn { trail: true, ..list::column(tr, "status", "ui-col-status", 14) },
-        DvColumn { optional: true, ..list::column(tr, "title", "staff-title-label", 0) },
+        DvColumn { trail: true, ..list::column(tr, "status", "ui-col-status", 10) },
+        DvColumn { optional: true, ..list::column(tr, "title", "staff-title-label", 10) },
     ];
     let kind = list::filter("kind", tr.t("staff-filter-kind"), StaffKind::ALL.iter().map(|k| (k.as_str().to_string(), tr.t(&format!("staff-kind-{}", k.as_str())))).collect());
     let on = Filter { date: true, ..list::filter("on", tr.t("staff-filter-on"), Vec::new()) };

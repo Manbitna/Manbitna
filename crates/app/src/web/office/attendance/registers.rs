@@ -396,9 +396,9 @@ fn register_listing(tr: Translator, actor: &Actor, view: &registers::RegisterVie
         ("absent", tr.t("register-view-absent"), count("absent")),
         ("late", tr.t("register-view-late"), count("late")),
     ];
-    let mut origin = list::column(tr, "origin", "register-origin-title", 22);
+    let mut origin = list::column(tr, "origin", "register-origin-title", 12);
     origin.optional = true;
-    let mut note = list::column(tr, "note", "records-correction-note", 22);
+    let mut note = list::column(tr, "note", "records-correction-note", 18);
     note.optional = true;
     list::Listing {
         id: "register",
@@ -408,9 +408,9 @@ fn register_listing(tr: Translator, actor: &Actor, view: &registers::RegisterVie
         views,
         filters: Vec::new(),
         columns: vec![
-            list::column(tr, "name", "records-pupil", 26),
-            list::column(tr, "status", "ui-col-status", 16),
-            list::column(tr, "recorded", "records-recorded-at", 14),
+            list::column(tr, "name", "records-pupil", 20),
+            list::column(tr, "status", "ui-col-status", 12),
+            list::column(tr, "recorded", "records-recorded-at", 12),
             origin,
             note,
         ],
