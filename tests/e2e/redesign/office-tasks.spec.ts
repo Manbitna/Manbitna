@@ -21,7 +21,7 @@ test.describe('027: group roster, messages and calendar', () => {
     const href = await page.locator('a[href*="/office/groups/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!).find((h) => /groups\/[0-9a-f-]{36}$/.test(h)));
     await page.goto(href!);
     await expect(page.getByTestId('group-roster')).toBeVisible();
-    await expect(page.getByTestId('roster-total')).toContainText(/[0-9٠-٩]/);
+    await expect(page.getByTestId('group-roster').getByTestId('data-view')).toHaveAttribute('data-total', /[0-9٠-٩]/);
     await expect(page.getByTestId('group-facts')).toBeVisible();
     await expect(page.getByTestId('group-timetable-link')).toHaveAttribute('href', /\/timetable$/);
     await expect(page.getByTestId('group-weekly-days')).not.toBeEmpty();
@@ -31,11 +31,11 @@ test.describe('027: group roster, messages and calendar', () => {
     expect(manageBox.y > rosterBox.y || manageBox.x !== rosterBox.x, 'manage panel is apart from the roster').toBe(true);
 
     // The name search swaps only the roster; a name that matches nobody gives the empty state.
-    const first = await page.getByTestId('roster-row').first().locator('bdi').first().innerText();
-    await page.locator('#q').fill(first.split(' ')[0]);
-    await expect(page.getByTestId('roster-row').first()).toContainText(first.split(' ')[0]);
-    await page.locator('#q').fill('لا أحد بهذا الاسم أبدًا');
-    await expect(page.getByTestId('roster-row')).toHaveCount(0);
+    const first = await page.getByTestId('row').first().locator('a.dv-id').innerText();
+    await page.getByTestId('group-roster').locator('input[type=search]').fill(first.split(' ')[0]);
+    await expect(page.getByTestId('row').first()).toContainText(first.split(' ')[0]);
+    await page.getByTestId('group-roster').locator('input[type=search]').fill('لا أحد بهذا الاسم أبدًا');
+    await expect(page.getByTestId('row')).toHaveCount(0);
   });
 
   test('messages: folders without settings, explained empty states, draft saved and reopened, review then edit', async ({ browser, baseURL }) => {
@@ -95,19 +95,20 @@ test.describe('027: group roster, messages and calendar', () => {
     await page.goto(`${ROOT}/office/groups`);
     const href = await page.locator('a[href*="/office/groups/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!).find((h) => /groups\/[0-9a-f-]{36}$/.test(h)));
     await page.goto(href!);
-    const before = await page.getByTestId('roster-row').count();
-    await page.getByTestId('roster-row').first().getByRole('link', { name: 'نقل' }).click();
-    const sheet = page.locator('dialog.action-sheet:visible');
-    const to = await sheet.locator('[name$="_to_group_id"] option').nth(1).getAttribute('value');
-    await sheet.locator('[name$="_to_group_id"]').selectOption(to!);
-    await sheet.locator('[name$="_reason"]').fill('مراجعة قبل النقل');
+    const before = await page.getByTestId('row').count();
+    await page.getByTestId('row').first().getByRole('button', { name: /إجراءات أخرى/ }).click();
+    await page.locator(':popover-open').getByRole('link', { name: 'نقل', exact: true }).click();
+    const sheet = page.getByTestId('transfer');
+    const to = await sheet.locator('[name$="to_group_id"] option').nth(1).getAttribute('value');
+    await sheet.locator('[name$="to_group_id"]').selectOption(to!);
+    await sheet.locator('[name$="reason"]').fill('مراجعة قبل النقل');
     await page.getByRole('button', { name: 'نقل الطالب' }).click();
     const review = page.getByTestId('enrolment-review');
     await expect(review).toBeVisible();
     await expect(review).toContainText('مراجعة قبل النقل');
     await expect(page.getByTestId('review-effect')).toContainText('تنتهي عضويته');
     await page.getByTestId('review-back').click();
-    await expect(page.getByTestId('roster-row')).toHaveCount(before);
+    await expect(page.getByTestId('row')).toHaveCount(before);
   });
 
   test('the group week shows its range, three labelled week buttons and only its own lessons', async ({ browser, baseURL }) => {

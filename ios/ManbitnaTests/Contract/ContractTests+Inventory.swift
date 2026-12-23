@@ -12,7 +12,7 @@ extension ContractTests {
             try await service.add(.init(number: options.next, quantity: 1, _type: "contract-test", roomId: nil, condition: .good, note: nil))
         }
         #expect(added == 1)
-        let page = try await read("listInventory") { try await service.list(retired: false, number: options.next, cursor: nil) }
+        let page = try await read("listInventory") { try await service.list(["q": String(options.next)], cursor: nil) }
         let item = try #require(page.items.first)
         let saved = try await read("updateInventoryItem") {
             try await service.save(item.id, .init(number: item.number, _type: "contract-test", roomId: nil, condition: .repair, note: "x"))

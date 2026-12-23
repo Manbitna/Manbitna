@@ -37,6 +37,9 @@ open class FakeStudentsApi : StudentsApi {
     private fun unimplemented(): ApiResult<Nothing> =
         ApiResult.Err(ApiProblem(title = "unimplemented", status = 500, code = "unimplemented"))
 
+    override fun listDirectory(membershipId: String, query: Map<String, String>): ApiResult<StudentPage> =
+        ApiResult.Ok(StudentPage(emptyList()))
+
     override fun listStudents(
         membershipId: String,
         q: String?,

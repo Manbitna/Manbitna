@@ -234,8 +234,10 @@ async fn the_template_holds_the_content_of_the_data_model() {
     assert_eq!(n("terms", "").await, 6, "three terms this year and three the year before");
     assert_eq!(n("programmes", "").await, 3, "full-time, Arabic and Qur'an");
     assert_eq!(n("rooms", "").await, 6, "six rooms");
-    assert_eq!(n("staff", "").await, 12, "twelve staff");
-    assert_eq!(n("groups", "").await, 8, "eight groups");
+    assert_eq!(n("staff", " AND (ends_on IS NULL OR ends_on > '2026-09-01')").await, 13, "thirteen staff");
+    assert_eq!(n("staff", "").await, 15, "and others for the staff views (046 FR-031)");
+    assert_eq!(n("groups", " AND archived_at IS NULL").await, 8, "eight groups");
+    assert_eq!(n("groups", " AND archived_at IS NOT NULL").await, 1, "and one archived (046 archived view)");
     assert_eq!(n("demo_personas", "").await, 7, "seven personas");
     // 020: three pupils with accounts, two checked in, and a guardian who is told.
     assert_eq!(n("memberships", " AND role = 'student' AND account_id IS NOT NULL").await, 4, "the persona, two classmates and the adult learner");
@@ -401,9 +403,9 @@ async fn the_template_fills_the_blocks_of_every_home() {
     // Each recipient has a path the product counts as live (a verified link to an enrolled child).
     assert_eq!(one("SELECT count(*) FROM inbox_recipients r WHERE r.school_id = $1 AND NOT EXISTS (SELECT FROM inbox_recipient_paths p WHERE p.school_id = $1 AND p.recipient_id = r.id)").await, 0);
 
-    // One contract ends 60 days after the anchor: the only one inside the director home's 120 days.
+    // Two contracts end inside the director home's 120 days: a teacher's and an employee's (046 FR-031).
     let ending: Vec<chrono::NaiveDate> = db.owner.query("SELECT ends_on FROM staff WHERE school_id = $1 AND ends_on > $2 AND ends_on <= $2 + 120 ORDER BY 1", &[&TEMPLATE, &anchor]).await.unwrap().iter().map(|r| r.get(0)).collect();
-    assert_eq!(ending, vec![days(60)]);
+    assert_eq!(ending, vec![days(60), days(91)]);
 
     // Every adult of the template has a form of address that agrees with the name; a child has none.
     assert_eq!(

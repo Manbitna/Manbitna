@@ -1,39 +1,21 @@
 {% extends "layouts/app.html" %}
-{# The groups of the school (feature 003 US3 T059; web-routes.md "Groups and rosters"; FR-008). One row
-   per group in the data table (#31, 012 FR-031): its label, programme and term, the teachers assigned
-   today, the roster size today against the capacity and a chip when it is full or archived. Filters for the term and the programme (#8) and a
-   search by label, a plain GET form. The office adds a group with a disclosure form (#4, #8), two
-   columns from 768 px and a sticky add button (012 FR-033); a refused form is shown open with its
-   message next to the field (#40). No phone number is ever here. #}
+{# The groups of the school (feature 003 US3 T059; web-routes.md "Groups and rosters"; FR-008) on the
+   one data view (046): active and archived, programme and year filters. The office adds a group with a
+   disclosure form; a refused form is shown open with its message next to the field. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
-{% import "components/choices.html" as choices %}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", tr.t("action-back"), "", false, true) }}
 {% if !stats.is_empty() %}{{ content::stat_row(stats) }}{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 {% if let Some(text) = pick_week %}<div data-testid="pick-week">{{ fb::banner("info", text) }}</div>{% endif %}
-<section class="stack" aria-labelledby="groups-h">
-  <h2 class="t-heading visually-hidden" id="groups-h">{{ title }}</h2>
-  <form method="get" action="{{ search_action }}" class="filter-bar" role="search" hx-get="{{ search_action }}" hx-trigger="input changed delay:250ms, change, search" hx-target="#group-rows" hx-select="#group-rows" hx-swap="outerHTML" hx-sync="this:replace">
-    {{ inputs::search("q", tr.t("groups-search-label"), "", "", q, tr.t("action-close")) }}
-    {% call inputs::select("year", tr.t("groups-field-year"), years, year) %}{% endcall %}
-    {% call inputs::select("programme", tr.t("groups-filter-programme"), programmes, programme) %}{% endcall %}
-    {% call choices::checkbox("archived", tr.t("groups-filter-archived"), include_archived, false, false, "", "1") %}{% endcall %}
-    {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
-  </form>
-  <div id="group-rows">
-    {% if table.is_empty() %}
-    {{ fb::empty(tr.t("sched-empty-groups"), "", "", "", "users") }}
-    {% else %}
-    {{ content::table(tr.t("groups-list-label"), columns, table, "", true) }}
-    {% endif %}
-  </div>
-</section>
+{{ dv::data_view(list) }}
 {% if manage %}
 {% call fb::sheet("new-group", tr.t("groups-add"), tr.t("action-close"), "action", create_open, search_action) %}
     <form method="post" action="{{ create.action }}" class="stack" novalidate data-testid="group-create">

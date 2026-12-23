@@ -43,10 +43,12 @@ use crate::people::{InviteInput, dispatch, invite, invite_error_message};
 use crate::render::SchoolFormat;
 use crate::services::Services;
 use crate::staff::{self, Detail, EndForm, LoadError, StaffForm, UpdateForm, WindowInput};
-use crate::ui::{Cell, Column, Detail as Fact, HeaderAction, TableRow};
+use crate::ui::{Cell, Detail as Fact, HeaderAction};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::students::common::{allow, chrome, date_cfg};
-use crate::web::{directory_print, no_store, render, see_other};
+use crate::data_view::{Action as DvAction, DvColumn, Filter, ListDef, ListState, Row as DvRow, RowActions};
+use crate::web::{directory_print, list, no_store, render, see_other};
+use domain::directories::{STAFF_VIEWS, staff_view};
 
 pub fn routes() -> Router<Config> {
     let staff = "/s/{slug}/{role}/office/staff";
@@ -254,7 +256,7 @@ pub fn contact_view(detail: &Detail, actor: &Actor) -> Option<ContactView> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The directory
+// The directory (046: the one data view)
 
 pub struct StaffRowView {
     pub name: String,
@@ -299,143 +301,152 @@ fn row_view(
 }
 
 /// The directory as the data table (009 #31, 012 FR-031); the phone list comes from the same rows.
-fn table(tr: Translator, rows: Vec<StaffRowView>) -> (Vec<Column>, Vec<TableRow>) {
-    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
-    let columns = ["ui-col-name", "ui-col-role", "ui-col-period", "ui-col-roles", "ui-col-group"].map(column).to_vec();
-    let rows = rows
-        .into_iter()
-        .map(|s| TableRow {
-            cells: vec![
-                Cell::link(s.name, s.href),
-                Cell { sub: s.title, ..Cell::plain(s.kind) },
-                Cell { chip_kind: s.chip_kind.into(), chip_label: s.chip_label, ..Cell::plain(s.dates) },
-                Cell::plain(s.roles),
-                Cell::plain(if s.groups.is_empty() { tr.t("ui-empty-cell") } else { s.groups }),
-            ],
-            testid: "staff-row".into(),
-            state: s.state.into(),
-            ..TableRow::default()
+fn def() -> ListDef<'static> {
+    ListDef {
+        views: &STAFF_VIEWS,
+        filters: &["kind", "on"],
+        sorts: &["name"],
+        aliases: &[("contractsEnding", "*", "view", "ending")],
+    }
+}
+
+/// The list's state from its address or its print form. A value the list does not know is dropped.
+pub(crate) fn state_of<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
+    let mut state = ListState::parse(def(), pairs);
+    if StaffKind::parse(state.filter("kind")).is_none() {
+        state.drop_filter("kind");
+    }
+    if domain::calendar::parse_date(state.filter("on")).is_err() {
+        state.drop_filter("on");
+    }
+    state
+}
+
+/// Every record of a state, up to the print's limit, with its current groups.
+pub(crate) async fn records(req: &db::context::Request<'_>, directory: Directory, state: &ListState) -> db::Result<Vec<(StaffRow, Vec<db::staff::GroupRef>)>> {
+    let mut query = db::staff::Query {
+        q: Some(state.q.clone()).filter(|q| !q.is_empty()),
+        kind: Some(state.filter("kind").to_owned()).filter(|k| !k.is_empty()),
+        active_on: domain::calendar::parse_date(state.filter("on")).ok(),
+        directory: Some(directory),
+        limit: db::search::MAX_PAGE_SIZE,
+        offset: 0,
+    };
+    let mut out = Vec::new();
+    loop {
+        let listed = staff::list(req, &query).await?;
+        let full = listed.len() as i64 == query.limit;
+        out.extend(listed);
+        if !full || out.len() > directory_print::MAX_ROWS {
+            break;
+        }
+        query.offset += query.limit;
+    }
+    if state.desc {
+        out.reverse();
+    }
+    Ok(out)
+}
+
+/// The view of a record: against the day the `on` filter names, else today.
+pub(crate) fn view_of(row: &StaffRow, state: &ListState, today: NaiveDate) -> &'static str {
+    let on = domain::calendar::parse_date(state.filter("on")).unwrap_or(today);
+    staff_view(row.starts_on, row.ends_on, on, i64::from(db::homes::CONTRACTS_WINDOW_DAYS))
+}
+
+/// The list of one directory. `every` keeps all views, as the 018 print of released apps does.
+async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Directory, state: &ListState, every: bool) -> db::Result<list::Listing> {
+    let actor = &req.actor;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let base = directory_path(actor, directory);
+    let today = actor.school.today;
+    let teachers = directory == Directory::Teachers;
+    let profile_base = office(actor);
+    let all = records(req, directory, state).await?;
+    let views = STAFF_VIEWS
+        .iter()
+        .map(|key| (*key, tr.t(&format!("staff-view-{key}")), all.iter().filter(|(row, _)| view_of(row, state, today) == *key).count() as i64))
+        .collect();
+    let rows = all
+        .iter()
+        .filter(|(row, _)| every || view_of(row, state, today) == state.view)
+        .map(|(row, groups)| {
+            let view = row_view(row, groups, &profile_base, tr, &fmt, today);
+            let mut cells = vec![Cell::plain(view.name.clone()), Cell::plain(view.kind.clone())];
+            if teachers {
+                let label = if view.groups.is_empty() { "–".to_string() } else { view.groups.clone() };
+                let href = groups.first().map(|g| format!("{}/groups/{}", profile_base.trim_end_matches("/staff"), g.id)).unwrap_or_default();
+                cells.push(Cell::link(label, href));
+            } else {
+                cells.push(Cell::plain(view.roles.clone()));
+            }
+            cells.push(Cell::plain(view.dates.clone()));
+            cells.push(if view.chip_label.is_empty() { Cell::plain("–") } else { Cell::chip(view.chip_kind, view.chip_label.clone()) });
+            cells.push(Cell::plain(view.title.clone()));
+            let second = [view.kind.as_str(), if teachers { &view.groups } else { &view.roles }]
+                .iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
+            let mut items = Vec::new();
+            if teachers {
+                items.push(DvAction::link("calendar", tr.t("staff-action-timetable"), format!("{}/timetable", view.href)));
+            }
+            if may(actor, Action::ManageStaff) && view.state != "ended" {
+                items.push(DvAction { danger: true, ..DvAction::link("log-out", tr.t("staff-end-title"), view.href.clone()) });
+            }
+            DvRow { id: row.id.to_string(), name: view.name, href: view.href, cells, second, actions: RowActions { button: None, items }, day: None, selected: false, ..Default::default() }
         })
         .collect();
-    (columns, rows)
-}
-
-#[derive(Template)]
-#[template(path = "office/staff.html")]
-#[allow(dead_code)]
-struct DirectoryPage {
-    /// 012 FR-031: the summary numbers above the list.
-    stats: Vec<crate::ui::Stat>,
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    title: String,
-    actions: Vec<HeaderAction>,
-    back_href: String,
-    notice: Option<String>,
-    search_action: String,
-    q: String,
-    kind: String,
-    kinds: Vec<Choice>,
-    on: String,
-    date_cfg: DateCfg,
-    columns: Vec<Column>,
-    table: Vec<TableRow>,
-    next_href: Option<String>,
-}
-
-/// The table body alone: what typing in the search box swaps in.
-#[derive(Template)]
-#[template(path = "office/staff/_rows.html")]
-#[allow(dead_code)]
-struct DirectoryRows {
-    tr: Translator,
-    columns: Vec<Column>,
-    table: Vec<TableRow>,
-    next_href: Option<String>,
+    let mut name = list::column(tr, "name", "ui-col-name", 20);
+    name.column.sort = "ascending".into();
+    let second = if teachers { "ui-col-group" } else { "ui-col-roles" };
+    let columns = vec![
+        name,
+        list::column(tr, "kind", "staff-kind-label", 10),
+        list::column(tr, "with", second, 16),
+        DvColumn { optional: true, ..list::column(tr, "period", "ui-col-period", 20) },
+        DvColumn { trail: true, ..list::column(tr, "status", "ui-col-status", 10) },
+        DvColumn { optional: true, ..list::column(tr, "title", "staff-title-label", 10) },
+    ];
+    let kind = list::filter("kind", tr.t("staff-filter-kind"), StaffKind::ALL.iter().map(|k| (k.as_str().to_string(), tr.t(&format!("staff-kind-{}", k.as_str())))).collect());
+    let on = Filter { date: true, ..list::filter("on", tr.t("staff-filter-on"), Vec::new()) };
+    Ok(list::Listing {
+        id: directory.as_str(),
+        title_key: directory_title(directory),
+        base,
+        search: Some(tr.t("staff-search-label")),
+        views,
+        filters: vec![kind, on],
+        columns,
+        rows,
+        paged: None,
+        empty: tr.t("staff-empty"),
+        bulk: Vec::new(),
+    })
 }
 
 async fn directory(
     auth: Auth,
-    Extension(db): Extension<Db>,
     headers: HeaderMap,
-    Query(query): Query<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewStaffDirectory)?;
-    let actor = &req.actor;
     let directory = directory_of(&auth);
-    let title_key = directory_title(directory);
-    let tr_title = crate::page::translator_for_actor(actor).t(title_key);
+    let tr_title = crate::page::translator_for_actor(&req.actor).t(directory_title(directory));
     let (tr, layout, shell) = chrome(&req, &auth, &tr_title).await?;
-    let fmt = SchoolFormat::new(&actor.school, tr);
-    let base = directory_path(actor, directory);
-    let profile_base = office(actor);
-
-    let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
-    let kind = query.get("kind").filter(|k| StaffKind::parse(k).is_some()).cloned().unwrap_or_default();
-    let on = query.get("on").map(|d| d.trim().to_string()).unwrap_or_default();
-    let on_date = domain::calendar::parse_date(&on).ok();
-    let today = actor.school.today;
-    let offset = directory_offset(query.get("cursor").map_or("", String::as_str), staff::PAGE_SIZE);
-    let listed = staff::list(
-        &req,
-        &db::staff::Query {
-            q: Some(q.clone()).filter(|q| !q.is_empty()),
-            kind: Some(kind.clone()).filter(|k| !k.is_empty()),
-            active_on: on_date,
-            directory: Some(directory),
-            limit: staff::PAGE_SIZE + 1,
-            offset,
-        },
-    )
-    .await
-    .map_err(|e| auth.internal(e))?;
-    let next_href = (listed.len() as i64 > staff::PAGE_SIZE).then(|| {
-        format!("{base}?q={}&kind={}&on={}&cursor={}", crate::forms::url_encode(&q),
-            crate::forms::url_encode(&kind), crate::forms::url_encode(&on), offset + staff::PAGE_SIZE)
-    });
-    let rows: Vec<StaffRowView> = listed.iter().take(staff::PAGE_SIZE as usize)
-        .map(|(row, groups)| row_view(row, groups, &profile_base, tr, &fmt, today)).collect();
-    let (columns, table) = table(tr, rows);
-
-    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
-        return Ok(no_store(render(StatusCode::OK, &DirectoryRows { tr, columns, table, next_href }, &HeaderMap::new())?));
-    }
-    let mut kinds = vec![Choice::new("", tr.t("staff-filter-all-kinds"))];
-    kinds.extend(kind_choices(tr));
-    let c = db::summaries::staff(&req.tx, today, directory).await.map_err(|e| auth.internal(e))?;
-    let n = |v: i64| fmt.digits(&v.to_string());
-    let stats = crate::ui::stats(tr, &[("staff-stat-active", n(c[0]), ""), ("staff-stat-limited", n(c[1]), ""), ("staff-stat-ending", n(c[2]), "late"), ("staff-stat-starting", n(c[3]), "")]);
-    let page = DirectoryPage {
-        stats,
-        layout,
-        tr,
-        shell,
-        title: tr.t(title_key),
-        actions: if may(actor, Action::ManageStaff) {
-            vec![HeaderAction { icon: "user-plus".into(), label: tr.t(add_label(directory)), href: format!("{base}/new") }]
-        } else {
-            Vec::new()
-        },
-        back_href: String::new(),
-        notice: query.get("notice").filter(|n| n.as_str() == "added").map(|_| tr.t("staff-notice-added")),
-        search_action: base,
-        q,
-        kind,
-        kinds,
-        on,
-        date_cfg: date_cfg(actor, tr),
-        columns,
-        table,
-        next_href,
+    let state = state_of(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let list = listing(&req, tr, directory, &state, false).await.map_err(|e| auth.internal(e))?;
+    let base = list.base.clone();
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let data = list::data_view(list, tr, &fmt, state, def().sorts);
+    let actions = if may(&req.actor, Action::ManageStaff) {
+        vec![HeaderAction { icon: "user-plus".into(), label: tr.t(add_label(directory)), href: format!("{base}/new") }]
+    } else {
+        Vec::new()
     };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
-}
-
-fn directory_offset(cursor: &str, batch_size: i64) -> i64 {
-    cursor.parse().ok().filter(|n| (0..=i64::MAX - batch_size).contains(n)).unwrap_or_default()
+    let notice = query.iter().any(|(k, v)| k == "notice" && v == "added").then(|| tr.t("staff-notice-added"));
+    list::respond(&headers, tr, layout, shell, actions, String::new(), notice, data)
 }
 
 async fn print(
@@ -445,56 +456,18 @@ async fn print(
     body: Bytes,
 ) -> Result<Response, Problem> {
     let directory = directory_of(&auth);
-    print_directory(auth, &db, &services, directory, &body).await
+    print_directory(auth, &db, &services, directory, &Form::parse(&body), false).await
 }
 
-/// The PDF of one staff directory; the web posts the form, the API (018) sends the same
-/// fields as a query string.
-pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::services::Services, directory: Directory, body: &[u8]) -> Result<Response, Problem> {
+/// The PDF of one staff directory. `every` ignores the view: the `GET` of 018 has none.
+pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::services::Services, directory: Directory, form: &Form, every: bool) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewStaffDirectory)?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let form = Form::parse(body);
-    let q = form.text("q");
-    let kind = form.text("kind");
-    let on = form.text("on");
-    let mut query = db::staff::Query {
-        q: Some(q.trim().to_owned()).filter(|q| !q.is_empty()),
-        kind: StaffKind::parse(&kind).map(|k| k.as_str().to_owned()),
-        active_on: domain::calendar::parse_date(&on).ok(),
-        directory: Some(directory),
-        limit: db::search::MAX_PAGE_SIZE,
-        offset: 0,
-    };
-    let mut rows: Vec<Vec<String>> = Vec::new();
-    let truncated = loop {
-        let listed = db::staff::directory::list(&req.tx, &query, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
-        rows.extend(listed.iter().map(|row| {
-            vec![
-                row.name(),
-                tr.t(&format!("staff-kind-{}", row.kind)),
-                row.title.clone().unwrap_or_default(),
-                dates_text(tr, &fmt, row),
-            ]
-        }));
-        let full = listed.len() as i64 == query.limit;
-        if !full || rows.len() >= directory_print::MAX_ROWS {
-            break full;
-        }
-        query.offset += query.limit;
-    };
-    let table = directory_print::Table {
-        kind: directory.as_str(),
-        title_key: directory_title(directory),
-        chips: (!q.trim().is_empty()).then(|| format!("{}: {}", tr.t("pdf-filtered"), q.trim())).into_iter().collect(),
-        columns: ["ui-col-name", "staff-kind-label", "staff-title-label", "ui-col-period"].map(|key| tr.t(key)).to_vec(),
-        rows,
-        truncated,
-        ..directory_print::Table::default()
-    };
-    directory_print::table(req, &auth, services, table).await
+    let state = state_of(list::posted(form));
+    let list = listing(&req, tr, directory, &state, every).await.map_err(|e| auth.internal(e))?;
+    list::print(list, req, &auth, services, tr, &state, form).await
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -144,20 +144,20 @@ async fn list(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String,
 
 async fn print_groups(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
     teacher_only(&auth, &params)?;
-    groups_document(auth, &db, &services, &Form::parse(&body)).await
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    groups_document(req, &auth, &services, &Form::parse(&body)).await
 }
 
 /// The teacher's own groups on paper; the caller has checked the role.
-pub(crate) async fn groups_document(auth: Auth, db: &Db, services: &Services, form: &Form) -> Result<Response, Problem> {
-    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
-    let req = auth.begin(&mut conn).await?;
-    allow(&auth, &req.actor, Action::ViewOwnSchedule)?;
+pub(crate) async fn groups_document(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    allow(auth, &req.actor, Action::ViewOwnSchedule)?;
     let state = ListState::parse(GROUPS, form.pairs().filter(|(k, _)| *k != "cursor"));
     let ids = listing::selection(form);
-    let list = group_list(&req, &auth, &state, ids.as_deref()).await?;
+    let list = group_list(&req, auth, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "my_groups", "groups-teacher-title", Vec::new(), ids.is_some());
-    listing::print(req, &auth, services, table).await
+    listing::print(req, auth, services, table).await
 }
 
 #[derive(Template)]
@@ -281,20 +281,20 @@ async fn note(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension
 async fn print_roster(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
     teacher_only(&auth, &params)?;
     let id = group_of(&auth, &params)?;
-    roster_document(auth, &db, &services, id, &Form::parse(&body)).await
-}
-
-pub(crate) async fn roster_document(auth: Auth, db: &Db, services: &Services, id: Uuid, form: &Form) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let detail = taught(&req, &auth, id).await?;
+    roster_document(req, &auth, &services, id, &Form::parse(&body)).await
+}
+
+pub(crate) async fn roster_document(req: Request<'_>, auth: &Auth, services: &Services, id: Uuid, form: &Form) -> Result<Response, Problem> {
+    let detail = taught(&req, auth, id).await?;
     let state = ListState::parse(ROSTER, form.pairs().filter(|(k, _)| *k != "cursor"));
     let ids = listing::selection(form);
-    let (list, _) = roster_list(&req, &auth, id, &state, ids.as_deref()).await?;
+    let (list, _) = roster_list(&req, auth, id, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let mut table = listing::printed(&list, &state, &fmt, "class_roster", "groups-roster-title", Vec::new(), ids.is_some());
     table.chips.insert(0, detail.group.label.clone());
-    listing::print(req, &auth, services, table).await
+    listing::print(req, auth, services, table).await
 }
 
 async fn one(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {

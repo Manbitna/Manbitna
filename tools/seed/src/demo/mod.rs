@@ -58,7 +58,7 @@ pub mod session_cancel;
 pub mod behaviour;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 23;
+pub const VERSION: i32 = 24;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -539,10 +539,10 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     }
     if let Some((id, membership, email, token)) = &r.invitation {
         tx.execute(
-            "INSERT INTO public.invitations (id, school_id, membership_id, email, token_hash, created_at, expires_at, created_by) \
-             VALUES ($1, $2, $3, $4::text::citext, $5, $6::text::timestamptz, $7::text::timestamptz, $8)",
+            "INSERT INTO public.invitations (id, school_id, membership_id, email, token_hash, created_at, expires_at, created_by, sent_at) \
+             VALUES ($1, $2, $3, $4::text::citext, $5, $6::text::timestamptz, $7::text::timestamptz, $8, $6::text::timestamptz)",
             &[id, &school, membership, email, &token_hash(token), &ts(ANCHOR - chrono::Duration::days(3), "09:00:00"),
-              &ts(ANCHOR + chrono::Duration::days(4), "09:00:00"), &r.director],
+              &ts(ANCHOR + chrono::Duration::days(8), "09:00:00"), &r.director],
         )
         .await?;
     }
@@ -712,6 +712,7 @@ mod tests {
             .map(|s| s.person)
             .chain(r.guardians.iter().map(|g| g.person))
             .chain(r.students.iter().filter(|s| s.adult).map(|s| s.person))
+            .chain(r.persons.iter().filter(|p| people::OUTSIDE.iter().any(|x| x.latin == p.name_latin)).map(|p| p.id))
             .collect();
         for p in &r.persons {
             if !adults.contains(&p.id) {

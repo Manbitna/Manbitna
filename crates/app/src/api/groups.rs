@@ -20,7 +20,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::context::Request;
-use db::groups::{EnrolmentRow, GroupQuery, GroupRow, TeacherRef};
+use db::groups::{EnrolmentRow, GroupRow, TeacherRef};
 use db::staff::directory::Assignment;
 use domain::{Action, Role};
 use serde_json::{Value, json};
@@ -31,9 +31,10 @@ use crate::api::staff::{allow, object, problem_of, text};
 use crate::api::reply;
 use crate::auth::Auth;
 use crate::data_view::ListState;
-use crate::api::read_json;
 use crate::services::Services;
-use crate::web::teacher::groups as web;
+use crate::web::list::ApiPrint;
+use crate::web::office::groups as office_groups;
+use crate::web::teacher::groups as teacher_groups;
 use crate::groups::{self, AssignForm, EndForm, EnrolForm, Failed, GroupForm, GroupUpdateForm, LoadError, TransferForm};
 use crate::http::{Db, Problem, ProblemCode, Surface, uuid_v7};
 use crate::page::translator_for_actor;
@@ -42,8 +43,7 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/groups"), get(list).post(create))
-        .route(&format!("{m}/groups/print"), post(print_list))
-        .route(&format!("{m}/groups/{{groupId}}/roster/print"), post(print_roster))
+        .route(&format!("{m}/groups/print"), post(print))
         .route(&format!("{m}/groups/{{groupId}}"), get(one).patch(change))
         .route(&format!("{m}/groups/{{groupId}}/archive"), post(archive))
         .route(&format!("{m}/groups/{{groupId}}/teachers"), get(teachers).post(assign))
@@ -52,6 +52,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/group-enrolments/transfer"), post(transfer))
         .route(&format!("{m}/group-enrolments/{{enrolmentId}}/end"), post(end_enrolment))
         .route(&format!("{m}/groups/{{groupId}}/roster"), get(roster))
+        .route(&format!("{m}/groups/{{groupId}}/roster/print"), post(print_roster))
         .route(&format!("{m}/students/{{studentId}}/enrolments"), get(student_enrolments))
 }
 
@@ -173,21 +174,46 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
             }),
         }
     };
-    let q = GroupQuery {
-        term_id: uuid("term_id")?,
-        academic_year_id: uuid("academic_year_id")?,
-        programme_id: uuid("programme_id")?,
-        q: query.get("q").cloned().filter(|q| !q.trim().is_empty()),
-        include_archived: query.get("include_archived").is_some_and(|v| v == "true" || v == "1") && groups::office(&req.actor),
-        taught_by_person: None,
-        limit: groups::PAGE_SIZE + 1,
-        offset,
-    };
-    let rows = groups::list(&req, q).await.map_err(|e| auth.internal(e))?;
-    let more = rows.len() as i64 > groups::PAGE_SIZE;
-    let items: Vec<Value> = rows.iter().take(groups::PAGE_SIZE as usize).map(|(g, t)| group_json(g, t)).collect();
-    let next = more.then(|| (offset + groups::PAGE_SIZE).to_string());
-    Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next })))
+    let (programme, year, term) = (uuid("programme_id")?, uuid("academic_year_id")?, uuid("term_id")?);
+    let text = |id: Option<Uuid>| id.map(|id| id.to_string()).unwrap_or_default();
+    let (programme, year, term) = (text(programme), text(year), text(term));
+    let get = |key: &str| query.get(key).map_or("", String::as_str);
+    let state = office_groups::list_state([
+        ("view", get("view")),
+        ("q", get("q")),
+        ("sort", get("sort")),
+        ("programme", programme.as_str()),
+        ("year", year.as_str()),
+        ("term", term.as_str()),
+    ]);
+    // `include_archived` without a view is the older clients' "both".
+    let both = get("view").is_empty() && matches!(get("include_archived"), "true" | "1") && groups::office(&req.actor);
+    let (rows, counts) = office_groups::records(&req, &state, both).await.map_err(|e| auth.internal(e))?;
+    let total = rows.len() as i64;
+    let items: Vec<Value> = rows.iter().skip(offset as usize).take(groups::PAGE_SIZE as usize).map(|(g, t)| group_json(g, t)).collect();
+    let next = (total > offset + groups::PAGE_SIZE).then(|| (offset + groups::PAGE_SIZE).to_string());
+    let mut views = vec![json!({ "key": "active", "count": counts[0] })];
+    if groups::office(&req.actor) {
+        views.push(json!({ "key": "archived", "count": counts[1] }));
+    }
+    Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next, "views": views, "total": total })))
+}
+
+async fn print(
+    auth: Auth,
+    Path(_): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let asked: ApiPrint = serde_json::from_slice(&body).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    office_or_teacher(&auth, &req)?;
+    if req.actor.role == Role::Teacher {
+        return teacher_groups::groups_document(req, &auth, &services, &asked.form(&[])).await;
+    }
+    office_groups::print_groups(req, &auth, &services, &asked.form(&["programme", "year", "term"])).await
 }
 
 async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
@@ -438,13 +464,10 @@ async fn roster(
     let req = auth.begin(&mut conn).await?;
     // 046: the class roster as a list, for the teacher of the group today. Asked for by `view` only,
     // so installed apps, which refuse keys they do not know, keep the names-only answer.
-    if query.contains_key("view") {
-        if req.actor.role != Role::Teacher {
-            return Err(auth.problem(ProblemCode::Forbidden));
-        }
+    if req.actor.role == Role::Teacher && query.contains_key("view") {
         let detail = groups::load(&req, id, None).await.map_err(|e| load_problem(e, &auth))?;
-        let state = ListState::parse(web::ROSTER, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-        let (list, counts) = web::roster_list(&req, &auth, id, &state, None).await?;
+        let state = ListState::parse(teacher_groups::ROSTER, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        let (list, counts) = teacher_groups::roster_list(&req, &auth, id, &state, None).await?;
         let entries: Vec<Value> = list
             .rows
             .iter()
@@ -460,13 +483,46 @@ async fn roster(
     // The policy decides, on the date asked, from the database: the office always, a teacher only
     // while an assignment covers that date, nobody else.
     let detail = groups::load(&req, id, on).await.map_err(|e| load_problem(e, &auth))?;
-    let entries: Vec<Value> = detail.roster.iter().map(|r| json!({ "student_id": r.student_id, "name": r.name })).collect();
-    Ok(reply(StatusCode::OK, &json!({ "group_id": id, "on": detail.on.to_string(), "entries": entries })))
-}
-
-async fn print_list(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
-    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
-    web::groups_document(auth, &db, &services, &form).await
+    // The views of the data view (046). Memberships are the office's: a teacher's detail holds none, so
+    // a teacher reads names only.
+    let on = detail.on;
+    let needle = query.get("q").map_or_else(String::new, |q| arabic::normalise(q));
+    let found = |name: &str| needle.is_empty() || arabic::normalise(name).contains(&needle);
+    let upcoming = |e: &&db::groups::EnrolmentRow| e.starts_on > on;
+    let ended = |e: &&db::groups::EnrolmentRow| e.ends_on.is_some_and(|end| end <= on);
+    // Without `view` the entries stay names only, as before.
+    let asked = query.contains_key("view");
+    let membership = |student: Uuid, name: &str, e: Option<&db::groups::EnrolmentRow>| {
+        let mut entry = json!({ "student_id": student, "name": name });
+        if let Some(e) = e.filter(|_| asked) {
+            entry["enrolment_id"] = json!(e.id);
+            entry["starts_on"] = json!(e.starts_on.to_string());
+            entry["ends_on"] = opt_date(e.ends_on);
+            entry["transferred"] = json!(e.transferred_from_id.is_some());
+            entry["ended_reason"] = json!(e.ended_reason.as_deref().filter(|_| e.ends_on.is_some()));
+            entry["override_reason"] = json!(e.capacity_override_reason);
+        }
+        entry
+    };
+    let entries: Vec<Value> = match query.get("view").map(String::as_str) {
+        Some("upcoming") => detail.history.iter().filter(upcoming).filter(|e| found(&e.student_name)).map(|e| membership(e.student_id, &e.student_name, Some(e))).collect(),
+        Some("ended") => detail.history.iter().filter(ended).filter(|e| found(&e.student_name)).map(|e| membership(e.student_id, &e.student_name, Some(e))).collect(),
+        _ => detail
+            .roster
+            .iter()
+            .filter(|r| found(&r.name))
+            .map(|r| membership(r.student_id, &r.name, detail.history.iter().find(|e| e.student_id == r.student_id && e.starts_on <= on && e.ends_on.is_none_or(|end| end > on))))
+            .collect(),
+    };
+    let mut views = vec![json!({ "key": "current", "count": detail.roster.len() })];
+    let joining = detail.history.iter().filter(upcoming).count();
+    if joining > 0 {
+        views.push(json!({ "key": "upcoming", "count": joining }));
+    }
+    if groups::office(&req.actor) {
+        views.push(json!({ "key": "ended", "count": detail.history.iter().filter(ended).count() }));
+    }
+    Ok(reply(StatusCode::OK, &json!({ "group_id": id, "on": on.to_string(), "total": entries.len(), "entries": entries, "views": views })))
 }
 
 async fn print_roster(
@@ -474,12 +530,17 @@ async fn print_roster(
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
     Extension(services): Extension<Services>,
-    headers: axum::http::HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let id = path_id(&params, "groupId", &auth)?;
-    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
-    web::roster_document(auth, &db, &services, id, &form).await
+    let asked: ApiPrint = serde_json::from_slice(&body).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    office_or_teacher(&auth, &req)?;
+    if req.actor.role == Role::Teacher {
+        return teacher_groups::roster_document(req, &auth, &services, id, &asked.form(&[])).await;
+    }
+    office_groups::print_roster(req, &auth, &services, id, &asked.form(&["on"])).await
 }
 
 async fn student_enrolments(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {

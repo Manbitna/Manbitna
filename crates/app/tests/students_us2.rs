@@ -517,7 +517,7 @@ async fn the_guardian_search_page_shows_numbers_only_with_the_grant() {
     assert_eq!(with.status, StatusCode::OK);
     assert!(with.body.contains("فاطمة بن علي") && with.body.contains("طالبان"));
     assert!(with.body.contains("0555 11 22 33"), "the number, with the grant");
-    assert!(with.body.contains(r#"<bdi class="student-number" dir="ltr">"#));
+    assert!(with.body.contains(r#"<bdi class="ltr">"#), "the number keeps its direction");
     let without = site.get(&format!("/s/sidr/administrator/guardians?q={}", enc("فاطمة")), &yusuf).await;
     assert!(without.body.contains("فاطمة بن علي") && without.body.contains("طالبان"), "{}", &without.body[without.body.find("directory-form").unwrap_or(0)..]);
     no_number(&without.body, "guardian search without the grant");

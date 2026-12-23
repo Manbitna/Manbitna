@@ -129,6 +129,8 @@ struct MbDataFilter: Identifiable {
     let label: String
     var choices: [MbOption] = []
     var date = false
+    /// What the empty choice says when it does not mean everything.
+    var any: String?
     var id: String { name }
 }
 
@@ -730,7 +732,7 @@ struct MbFilterFields: View {
         } else {
             MbSelect(
                 label: filter.label,
-                options: [MbOption(id: "", label: l10n.t("behaviour-filter-all"))] + filter.choices,
+                options: [MbOption(id: "", label: filter.any ?? l10n.t("behaviour-filter-all"))] + filter.choices,
                 selectedId: value, onSelect: set
             )
         }

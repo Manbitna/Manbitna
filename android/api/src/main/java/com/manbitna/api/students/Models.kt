@@ -144,6 +144,7 @@ data class StudentSummary(
     val viaGuardian: GuardianBrief? = null,
     val primaryGuardian: GuardianBrief? = null,
     val attention: List<Attention> = emptyList(),
+    val groups: List<String> = emptyList(),
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
@@ -151,6 +152,11 @@ data class StudentSummary(
 data class StudentPage(
     val items: List<StudentSummary>,
     val nextCursor: String? = null,
+    /** Each view of the list with its count (046). */
+    val views: List<Pair<String, Int>> = emptyList(),
+    val total: Int = items.size,
+    /** Id and label of each choice of the group filter, on the first page. */
+    val groupChoices: List<Pair<String, String>> = emptyList(),
 )
 
 data class LinkSettings(
@@ -351,6 +357,9 @@ data class GuardianSummary(
 data class GuardianPage(
     val items: List<GuardianSummary>,
     val nextCursor: String? = null,
+    /** Each view of the list with its count (046). */
+    val views: List<Pair<String, Int>> = emptyList(),
+    val total: Int = items.size,
 )
 
 data class GuardianChild(

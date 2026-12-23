@@ -181,6 +181,7 @@ internal fun SchedulingDestination(
     zone: ZoneId = ZoneId.systemDefault(),
     monthNames: String? = null,
     behaviour: com.manbitna.app.api.BehaviourNotesApi? = null, // 040 behaviour notes
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) }, // 046
 ) {
     val outstanding: suspend (String, String) -> List<OutstandingItemDto> = { from, to ->
         requireNotNull(attendance).listOutstandingRegisters(from, to).items
@@ -213,7 +214,10 @@ internal fun SchedulingDestination(
         SchoolPage.Staff, SchoolPage.Employees -> {
             val directory = if (route.page == SchoolPage.Staff) StaffDirectory.Teachers else StaffDirectory.Employees
             val vm = rememberScreenDraft("staff-$directory") { StaffViewModel(api, directory, canInvite = access.canInvite, canCreate = access.office) }
-            StaffDirectoryScreen(vm, { open(SchoolRoute(SchoolPage.StaffDetail, it)) }, back, modifier)
+            StaffDirectoryScreen(
+                vm, { open(SchoolRoute(SchoolPage.StaffDetail, it)) }, back, modifier, print = print,
+                onOpenWeek = { open(subjectWeek(SubjectKind.Teacher, it)) },
+            )
         }
         SchoolPage.StaffDetail, SchoolPage.OwnStaff -> {
             val vm = rememberKept("staff-detail", api) { StaffViewModel(api) }
@@ -226,7 +230,10 @@ internal fun SchedulingDestination(
         }
         SchoolPage.Groups -> {
             val vm = rememberScreenDraft("groups") { GroupsViewModel(api) }
-            GroupsListScreen(vm, !access.office, { open(SchoolRoute(SchoolPage.GroupDetail, it)) }, back, modifier)
+            GroupsListScreen(
+                vm, !access.office, { open(SchoolRoute(SchoolPage.GroupDetail, it)) }, back, modifier, print = print,
+                onOpenWeek = { open(subjectWeek(SubjectKind.Group, it)) },
+            )
         }
         SchoolPage.GroupDetail -> {
             val vm = rememberKept("group-detail", api) { GroupsViewModel(api) }
@@ -238,6 +245,7 @@ internal fun SchedulingDestination(
                 onAddExtra = { open(com.manbitna.app.extrasessions.extraSessionAddRoute(route.requiredId)) }
                     .takeIf { access.allows(SchoolPage.ExtraSessionForm) },
                 behaviour = behaviour?.takeIf { access.role == "teacher" || access.role == "director" }, // 040 behaviour notes
+                print = print,
                 searchStudents = if (!access.office) null else { query ->
                     val result = studentRequest { students.listStudents(membershipId, q = query, statuses = listOf(StudentStatus.Enrolled), limit = 25) }
                     when (result) {

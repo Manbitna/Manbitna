@@ -3,7 +3,7 @@
 //
 // A school of feature 002 has hundreds of students and guardians among its people, so the picker
 // is a search (a plain GET form that works without JavaScript) instead of a list of the page; the
-// people list holds 30 to a page and shows staff first. Runs against the devserver with a fresh
+// people list holds 25 to a page and shows staff first. Runs against the devserver with a fresh
 // seeded database. The director signs in through the shared cache (auth/support.ts). Fictional data.
 import { test, expect } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
@@ -11,7 +11,7 @@ import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 needsDatabase(test.skip);
 test.setTimeout(120_000);
 
-test('the picker searches by name, the list shows 30 staff to a page, and it works without JavaScript', async ({
+test('the picker searches by name, the list shows 25 staff to a page, and it works without JavaScript', async ({
   browser,
   baseURL,
 }, info) => {
@@ -37,11 +37,11 @@ test('the picker searches by name, the list shows 30 staff to a page, and it wor
 
   const page = await context.newPage();
 
-  // Default: staff, 30 to a page, a link to the next page; the picker offers 30 and says there are more.
+  // Default: staff, 25 to a page, a link to the next page; the picker offers 30 and says there are more.
   await page.goto('/s/sidr/director/admin/people');
-  await expect(page.locator('tr[data-person]')).toHaveCount(30);
-  await expect(page.locator('#show')).toHaveValue('staff');
-  await expect(page.locator('section a[href*="cursor=30"]')).toBeVisible();
+  await expect(page.locator('tr[data-testid=row]')).toHaveCount(25);
+  await expect(page.locator('.dv [name=show] option:checked').first()).toHaveText('الموظفون');
+  await expect(page.locator('.dv a[href*="cursor="]').first()).toBeVisible();
   expect(await page.locator('#person_id option').count()).toBe(31); // the placeholder and 30 people
   await page.locator('.band-actions a[href="#invite-person"]').click();
   await expect(page.locator('#invite-person .person-hint').first()).toContainText('حدّد البحث');
@@ -54,11 +54,11 @@ test('the picker searches by name, the list shows 30 staff to a page, and it wor
 
   // The family is not among the staff: the Benali and Bouzid children never drown the list.
   await page.goto('/s/sidr/director/admin/people?q=' + encodeURIComponent('سلمى بوزيد'));
-  await expect(page.locator('tr[data-person]')).toHaveCount(0);
+  await expect(page.locator('tr[data-testid=row]')).toHaveCount(0);
   await page.goto('/s/sidr/director/admin/people?show=students&q=' + encodeURIComponent('سلمى بوزيد'));
-  await expect(page.locator('tr[data-person]', { hasText: 'سلمى بوزيد' })).toHaveCount(1);
+  await expect(page.locator('tr[data-testid=row]', { hasText: 'سلمى بوزيد' })).toHaveCount(1);
   await page.goto('/s/sidr/director/admin/people?show=guardians&q=' + encodeURIComponent('بن علي'));
-  await expect(page.locator('tr[data-person]', { hasText: 'فاطمة بن علي' })).toHaveCount(1);
+  await expect(page.locator('tr[data-testid=row]', { hasText: 'فاطمة بن علي' })).toHaveCount(1);
 
   // The picker finds one person by name, with or without diacritics (crates/arabic), and offers only her.
   const search = (q: string, show = 'staff') =>

@@ -10,6 +10,9 @@ import com.manbitna.app.api.GroupSummary
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.api.SchedulingApi
 import com.manbitna.app.api.TeachingAssignment
+import com.manbitna.app.home.DataList
+import com.manbitna.app.api.NamedRef
+import kotlinx.coroutines.CancellationException
 
 /**
  * Thin state holder for US3 groups, teachers, rosters by date, enrolments, capacity override and transfers.
@@ -19,10 +22,34 @@ class GroupsViewModel(internal val api: SchedulingApi) {
         private set
     var groups by mutableStateOf<List<GroupSummary>>(emptyList())
         private set
+    /** The list on the data view (046). */
+    val data = DataList(api::groupsList)
+    var programmes by mutableStateOf<List<NamedRef>>(emptyList())
+        private set
+    var years by mutableStateOf<List<NamedRef>>(emptyList())
+        private set
+
+    /** The filter choices; a role that may not read the calendar simply has no filter. */
+    suspend fun loadFilters() {
+        programmes = quiet { api.listProgrammes(includeDisabled = false).map { NamedRef(it.id, it.name) } }
+        years = quiet { api.listAcademicYears().map { NamedRef(it.id, it.label) } }
+    }
+
+    private suspend fun quiet(read: suspend () -> List<NamedRef>): List<NamedRef> = try {
+        read()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        emptyList()
+    }
+
     var currentGroup by mutableStateOf<GroupSummary?>(null)
         private set
     var assignments by mutableStateOf<List<TeachingAssignment>>(emptyList())
         private set
+    /** The office's roster list (046), kept with the group. */
+    fun rosterList(groupId: String) = com.manbitna.app.home.DataList<com.manbitna.app.api.RosterEntry> { query, _ -> api.browseRoster(groupId, query) }
+
     var roster by mutableStateOf<GroupRoster?>(null)
         private set
     var rosterDate by mutableStateOf<String?>(null)

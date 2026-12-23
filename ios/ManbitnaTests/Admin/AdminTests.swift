@@ -137,7 +137,7 @@ struct AdminTests {
         #expect(await model.invite(personId: "p1", role: "teacher", grants: [], startsOn: " ", endsOn: nil))
         #expect(model.notice == .inviteQueued)
         #expect(model.recentInvitations.map(\.id) == ["i1"])
-        #expect(model.answered)
+        #expect(model.data.phase == .ready)
     }
 
     @Test func sendingAnInvitationAgainReplacesTheOldOne() async {
@@ -152,8 +152,10 @@ struct AdminTests {
     @Test func aBlankSearchAsksForEveryoneAndTextIsTrimmedBeforeItIsSent() async {
         let service = Service()
         let model = PeopleModel(service: service)
-        await model.load("  ")
-        await model.load("amina")
+        model.data.state.q = "  "
+        await model.data.load()
+        model.data.state.q = " amina "
+        await model.data.load()
         #expect(service.peopleCalls.map(\.query) == [nil, "amina"])
         #expect(" ".adminNilIfBlank == nil)
         #expect("  a ".adminNilIfBlank == "a")

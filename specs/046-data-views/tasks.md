@@ -43,10 +43,10 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 `directories-school`:
 
-- [ ] T021 [US3] Students on Android and iPhone
-- [ ] T022 [US2] Guardians, Teachers, Employees
-- [ ] T023 [US2] People and access
-- [ ] T024 [US2] Groups, Group roster (office), Register office view, Inventory
+- [x] T021 [US3] Students on Android and iPhone
+- [x] T022 [US2] Guardians, Teachers, Employees
+- [x] T023 [US2] People and access
+- [x] T024 [US2] Groups, Group roster (office), Register office view, Inventory
 
 `directories-rest`:
 
@@ -123,8 +123,6 @@ Directories rest (Phase 4, `directories-rest`):
   answers the whole statement when no `view` is given, so installed apps keep what they had. No MCP
   tool reads a guardian's statement.
 - The charge tables of the guardian's child page are not a list of this phase and keep the old table.
-- Notice drafts: the inventory's «Delete» is left out. The product has no way to delete a draft, and
-  none was added.
 - Notice recipients: the API sends `views` and `total` only when a `view` is asked for, because the
   installed apps refuse keys they do not know. The phones offer no sorting.
 - Class progress: web only. The API has no group progress and the phones have no such screen; none was
@@ -166,3 +164,28 @@ Queues (Phase 3):
   counts when the limit cut them. On phones only the footer total carries the «+», not the view counts.
 - At 390 px a row with both a status chip and a row button leaves little of the second line: the time
   or date leads it, and the rest is cut, most of all while selecting.
+
+Directories, school (T021–T024):
+
+- Phones have no «message the guardian» item under ⋯, and the web has no «message» item for staff.
+- Phones print student cards only when 30 or fewer are selected.
+- Guardians, groups and inventory load the whole list and filter it in the app (up to 1,000, 1,000
+  and 10,000 rows).
+- The guardians print shows phone numbers to a role that may see contacts, as its screen does.
+- People and access: ⋯ «invite» opens the invite dialog with
+  the person chosen; the stats row is gone; the audience stays as the filter `show`; the name column
+  does not sort; the phone chip shows the membership status.
+- Groups filter by academic year, not term (`term` is still accepted). The web keeps its stats row.
+  On phones the ⋯ holds the timetable only.
+- Inventory: «retire» opens the item's page.
+- The students search budget went from 5 to 7 statements: the phones' group names and the group
+  choices.
+- The group roster has a «joining later» view as well, shown when someone joins later. On phones the
+  office's roster is its own screen, opened from the group's page.
+- The office roster's ⋯ «transfer» opens the transfer page, not a sheet over the list.
+- The teachers list shows each teacher's groups, not their account roles or «no account».
+- People: «no form of address» is empty under the default «staff» audience in the demo school; it has rows under «everyone».
+- Students on iPhone was not looked at on a running simulator (access to the simulator panel got no answer); its unit tests pass.
+- Register office view: the views apply to a sent or read-only register; a register being filled keeps
+  its own screen. ⋯ «history» opens the pupil's attendance. On the web the pupil Spotlight named is
+  named above the list, not highlighted in its row.

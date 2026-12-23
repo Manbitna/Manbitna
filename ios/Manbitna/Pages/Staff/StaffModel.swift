@@ -28,11 +28,17 @@ final class StaffModel: Failing {
     let canCreate: Bool
     @ObservationIgnored private let service: any StaffService
 
+    /// The directory on the data view (046).
+    @ObservationIgnored private(set) var data: MbDataList<Sched.StaffMember>!
+
     init(service: any StaffService, directory: Sched.StaffDirectory? = nil, canInvite: Bool = false, canCreate: Bool = true) {
         self.service = service
         self.directoryFilter = directory
         self.canInvite = canInvite
         self.canCreate = canCreate
+        data = MbDataList { query, cursor in
+            try await service.staffPage(query.merging(["view": "current"]) { asked, _ in asked }, directory: directory, cursor: cursor)
+        }
     }
 
     var showPhoneBlock: Bool { detail?.phone != nil }
@@ -50,6 +56,10 @@ final class StaffModel: Failing {
         }) {
             answered = true
         }
+    }
+
+    func document(_ state: MbDataViewState) async throws(APIError) -> Data {
+        try await service.printStaff(state, directory: directoryFilter)
     }
 
     func loadDetail(id: String) async {

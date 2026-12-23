@@ -34,7 +34,7 @@
         <span>{{ f.label }}</span>
         {% if f.date %}<input type="date" dir="ltr" name="{{ f.name }}" value="{{ f.value }}">{% else %}
         <select name="{{ f.name }}">
-          <option value="">{{ v.tr.t("dv-all") }}</option>
+          <option value="">{% if f.any.is_empty() %}{{ v.tr.t("dv-all") }}{% else %}{{ f.any }}{% endif %}</option>
           {% for c in f.choices %}<option value="{{ c.0 }}"{% if c.0 == f.value %} selected{% endif %}>{{ c.1 }}</option>{% endfor %}
         </select>
         {% endif %}

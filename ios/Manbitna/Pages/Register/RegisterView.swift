@@ -31,10 +31,14 @@ struct RegisterPage: View {
         Group {
             if let model, let register = model.register, register.session.id == sessionId {
                 let canScanCards = register.canScanCards == true && register.can.write && model.savedCopyAt == nil
-                RegisterContent(
-                    model: model, register: register, context: context,
-                    onScanCard: canScanCards ? { openCardScanner($0) } : nil
-                )
+                if context.app.access?.office == true && !register.can.write {
+                    RegisterOfficeList(model: model, register: register, context: context)
+                } else {
+                    RegisterContent(
+                        model: model, register: register, context: context,
+                        onScanCard: canScanCards ? { openCardScanner($0) } : nil
+                    )
+                }
             } else if case .problem(let refusal) = model?.problem, refusal.code == "session_in_future" {
                 UpcomingLessonView(context: context, sessionId: sessionId)
             } else {
@@ -76,6 +80,90 @@ struct RegisterPage: View {
         Task { await model?.retrySend() }
     }
 
+}
+
+/// A sent or read-only register as the office reads it, on the data view (046): everyone, the absent, the late.
+/// The register is already on the phone, so the views and the search narrow it here.
+private struct RegisterOfficeList: View {
+    let model: RegisterModel
+    let register: RegisterSnapshot
+    let context: PageContext
+
+    @State private var list: MbDataList<RosterPupil>
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
+
+    init(model: RegisterModel, register: RegisterSnapshot, context: PageContext) {
+        self.model = model
+        self.register = register
+        self.context = context
+        _list = State(initialValue: MbDataList { query, _ in
+            let roster = model.register?.roster ?? []
+            let needle = query["q"] ?? ""
+            func marked(_ pupil: RosterPupil, _ view: String) -> Bool { view == "all" || pupil.mark?.rawValue == view }
+            let kept = roster.filter {
+                marked($0, query["view"] ?? "all") && (needle.isEmpty || $0.name.localizedCaseInsensitiveContains(needle))
+            }
+            let views = ["all", "absent", "late"].map { key in (key, roster.count { marked($0, key) }) }
+            return MbDataPage(items: kept, views: views, total: kept.count)
+        })
+    }
+
+    private var title: String {
+        let school = context.app.context?.school
+        let day = LocalDate(iso: register.session.sessionDate).map {
+            formatDayDate($0, language: l10n.language.rawValue, monthNames: school?.monthNames, digits: digits)
+        } ?? register.session.sessionDate
+        return "\(register.session.group.label) · \(day)"
+    }
+
+    var body: some View {
+        let words = registerWords(register.labels, l10n)
+        let names = Dictionary(register.roster.map { ($0.studentId, $0.name) }, uniquingKeysWith: { first, _ in first })
+        VStack(spacing: 0) {
+            MbTopBar(title: title, onBack: context.back)
+            ForEach(model.banners(
+                l10n: l10n, names: names,
+                onRetry: { Task { await model.retrySend() } }, onDiscard: { Task { await model.discardUnsent() } }
+            )) { banner in
+                MbBanner(kind: banner.kind, text: banner.text, actionLabel: banner.actionLabel, onAction: banner.onAction)
+                    .padding(.horizontal, Tokens.Space.s4)
+            }
+            MbDataListView(
+                list: list, rows: list.page.items.map { row($0, words) }, emptyText: l10n.t("records-no-pupils"),
+                views: list.page.views.map { MbViewTab(key: $0.key, label: l10n.t("register-view-\($0.key)"), count: $0.count) },
+                searchLabel: l10n.t("groups-roster-search"),
+                onOpen: context.app.access?.allows(.StudentRecord) == true
+                    ? { context.open(SchoolRoute(.StudentRecord, id: $0.id)) } : nil,
+                title: title,
+                document: { [attendance = context.app.api.attendance, membershipId = context.app.context?.membershipId ?? "",
+                             sessionId = register.session.id] state throws(APIError) in
+                    try await printRegister(attendance, membershipId: membershipId, sessionId: sessionId, state)
+                }
+            )
+        }
+        .background(theme.colors.bg)
+        .toolbar(.hidden, for: .navigationBar)
+        .task(id: register.roster) { await list.load() }
+    }
+
+    private func row(_ pupil: RosterPupil, _ words: MbAttendanceWords) -> MbDataRow {
+        let id = pupil.studentId
+        return MbDataRow(
+            id: id, title: pupil.name,
+            second: model.corrected.contains(id) ? l10n.t("register-corrected-flag") : "",
+            chip: pupil.mark.map { MbDataChip(kind: MbStatusKind(mark: $0.uiMark), label: words.label(of: $0.uiMark)) },
+            button: register.can.correct ? MbDataAction(label: l10n.t("register-correct-action"), icon: "pencil") {
+                context.open(SchoolRoute(.Correction, id: register.session.id, relatedId: id))
+            } : nil,
+            menu: context.app.access?.allows(.PupilAttendance) == true
+                ? [MbDataAction(label: l10n.t("pupil-attendance-title"), icon: "clipboard-check") {
+                    context.open(SchoolRoute(.PupilAttendance, id: id))
+                }]
+                : []
+        )
+    }
 }
 
 /// Task frame while the register loads, or with the reason it could not open. When the school refused the

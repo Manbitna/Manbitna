@@ -43,7 +43,6 @@ struct InboxChild: Equatable, Identifiable, Sendable {
 }
 
 enum InboxList: Equatable, Sendable {
-    case drafts
     case recipients(String)
 }
 
@@ -174,8 +173,6 @@ struct LiveInboxService: InboxService {
         )
         return try await API.run {
             let pdf = switch list {
-            case .drafts:
-                try await api.inbox.printInboxDrafts(path: .init(membershipId: membershipId), body: .json(body)).ok.body.pdf
             case .recipients(let id):
                 try await api.inbox.printInboxRecipientStatus(path: .init(membershipId: membershipId, noticeId: id), body: .json(body)).ok.body.pdf
             }

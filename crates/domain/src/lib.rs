@@ -8,6 +8,7 @@
 //! events it emits to 005 ([`events`]).
 //! Date ranges across the project are half-open `[starts_on, ends_on)`.
 
+pub mod directories;
 pub mod absence;
 pub mod amount_words;
 pub mod attendance;

@@ -146,6 +146,7 @@ fn filters_of(state: &ListState, spec: &Spec, items: &[Item]) -> Vec<Filter> {
                 choices: choices.into_iter().map(|(v, l)| (v.to_string(), l.to_string())).collect(),
                 value: state.filter(name).to_string(),
                 remove_href: state.without(&spec.base, name),
+                ..Default::default()
             }
         })
         .collect()

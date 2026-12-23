@@ -76,9 +76,38 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         r.numbers.push(Number { person: person.id, e164: format!("+2135550100{:02}", i + 1), verified: i % 3 != 2 });
         r.persons.push(person);
     }
+    for x in OUTSIDE {
+        r.persons.push(Person { id: ids.id(), name_ar: x.ar.to_string(), name_latin: x.latin.to_string(), form_of_address: Some("m") });
+    }
 }
 
+/// Stints for the views the other staff leave empty (046): an employee and a teacher who have left, and
+/// an employee whose contract ends soon. Kept out of `Rows::staff`, whose positions the other modules use.
+pub struct Outside {
+    pub ar: &'static str,
+    pub latin: &'static str,
+    title: &'static str,
+    teaching: bool,
+    ends: (i32, u32, u32),
+}
+
+pub const OUTSIDE: [Outside; 3] = [
+    Outside { ar: "جمال فرحات", latin: "Djamel Ferhat", title: "عون استقبال", teaching: false, ends: (2026, 6, 30) },
+    Outside { ar: "مراد شريف", latin: "Mourad Cherif", title: "معلّم رياضيات", teaching: true, ends: (2026, 6, 30) },
+    Outside { ar: "فريد قاسي", latin: "Farid Kaci", title: "حارس", teaching: false, ends: (2027, 2, 28) },
+];
+
 pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
+    for x in OUTSIDE {
+        let person = r.persons.iter().find(|p| p.name_latin == x.latin).expect("built with the staff");
+        let ends = day(x.ends.0, x.ends.1, x.ends.2);
+        tx.execute(
+            "INSERT INTO public.staff (id, school_id, person_id, kind, title, starts_on, ends_on, ended_reason, created_by, teaching) \
+             VALUES (app.uuid_v7(), $1, $2, 'regular'::public.staff_kind, $3, $4, $5, 'انتهى العقد', $6, $7)",
+            &[&SCHOOL, &person.id, &x.title, &day(2025, 9, 1), &ends, &r.director, &x.teaching],
+        )
+        .await?;
+    }
     for s in &r.staff {
         let reason: Option<&str> = s.ends_on.map(|_| FIXED_TERM_REASON);
         tx.execute(

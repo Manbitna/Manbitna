@@ -160,6 +160,8 @@ data class MbDataFilter(
     val label: String,
     val choices: List<MbOption> = emptyList(),
     val date: Boolean = false,
+    /** What the empty choice says when it does not mean everything. */
+    val any: String? = null,
 )
 
 enum class MbDataPhase { Ready, Loading, Failed }
@@ -741,7 +743,7 @@ internal fun FilterFields(
             if (filter.date) {
                 MbDatePicker(filter.label, value.takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }, { set(it.toString()) })
             } else {
-                MbSelect(listOf(MbOption("", all)) + filter.choices, value, set, filter.label)
+                MbSelect(listOf(MbOption("", filter.any ?: all)) + filter.choices, value, set, filter.label)
             }
         }
         if (sorts.isNotEmpty()) {

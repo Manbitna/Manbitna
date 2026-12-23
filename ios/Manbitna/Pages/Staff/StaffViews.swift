@@ -18,8 +18,8 @@ struct StaffDirectoryView: View {
 
     @State private var text = ""
     @State private var showAdd = false
-    @State private var printing = DirectoryPrintModel()
-    var printer: ((String) -> any DirectoryPrinting)?
+    var onOpenWeek: ((String) -> Void)?
+    var onFailure: (Error) -> Void = { _ in }
     @Environment(\.l10n) private var l10n
 
     init(model: StaffModel, monthNames: String?, selectionOnly: Bool = false, onOpen: @escaping (String) -> Void) {
@@ -30,6 +30,77 @@ struct StaffDirectoryView: View {
     }
 
     var body: some View {
+        if selectionOnly { oldList } else { directory }
+    }
+
+    /// The teachers or employees on the data view (046); choosing a teacher for an absence keeps the picker.
+    @ViewBuilder private var directory: some View {
+        if showAdd {
+            oldList
+        } else {
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                    FailureBanner(failure: model.failure) { model.failure = nil }
+                    if model.canCreate {
+                        MbButton(l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add"),
+                                 variant: .secondary, icon: "user-plus") { showAdd = true }
+                    }
+                    if model.notice == .added {
+                        MbBanner(kind: .info, text: l10n.t("staff-notice-added"))
+                    }
+                }
+                .padding(.horizontal, Tokens.Space.s4)
+                MbDataListView(
+                    list: model.data, rows: model.data.page.items.map(row), emptyText: l10n.t("staff-empty"), views: views,
+                    searchLabel: l10n.t("staff-search-label"), filters: filters, onOpen: { onOpen($0.id) },
+                    onFailure: onFailure, title: l10n.t(directoryTitleKey),
+                    document: { [model] state throws(APIError) in try await model.document(state) }
+                )
+            }
+        }
+    }
+
+    private var views: [MbViewTab] {
+        model.data.page.views.map { view in
+            let key = switch view.key {
+            case "ending": "staff-view-ending"
+            case "ended": "staff-view-ended"
+            default: "staff-view-current"
+            }
+            return MbViewTab(key: view.key, label: l10n.t(key), count: view.count)
+        }
+    }
+
+    private var filters: [MbDataFilter] {
+        [
+            MbDataFilter(name: "kind", label: l10n.t("staff-filter-kind"),
+                         choices: ["regular", "occasional", "external"].map { MbOption(id: $0, label: l10n.t(kindKey($0))) }),
+            MbDataFilter(name: "on", label: l10n.t("staff-filter-on"), date: true),
+        ]
+    }
+
+    private func row(_ member: Sched.StaffMember) -> MbDataRow {
+        let teachers = model.directoryFilter != .employees
+        let view = model.data.state.view ?? "current"
+        let detail = teachers ? member.groups.joined(separator: "، ") : member.title ?? ""
+        var chip: MbDataChip?
+        if view == "ending" { chip = MbDataChip(kind: .late, label: l10n.t("staff-leaving-chip")) }
+        if view == "ended" { chip = MbDataChip(kind: .neutral, label: l10n.t("staff-ended-chip")) }
+        var menu: [MbDataAction] = []
+        if teachers, let onOpenWeek {
+            menu.append(MbDataAction(label: l10n.t("staff-action-timetable"), icon: "calendar") { onOpenWeek(member.id) })
+        }
+        if model.canCreate && view != "ended" {
+            menu.append(MbDataAction(label: l10n.t("staff-end-title"), icon: "log-out", danger: true) { onOpen(member.id) })
+        }
+        return MbDataRow(
+            id: member.id, title: member.name,
+            second: [l10n.t(kindKey(member.kind)), detail].filter { !$0.isEmpty }.joined(separator: " · "),
+            chip: chip, menu: menu
+        )
+    }
+
+    private var oldList: some View {
         PageFormatReader(monthNames: monthNames) { format in
             SchedPage(padded: false) {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
@@ -44,27 +115,18 @@ struct StaffDirectoryView: View {
                             onOpen(id)
                         }
                     } else {
-                        FailureBanner(failure: model.failure ?? printing.failure, onRetry: {
+                        FailureBanner(failure: model.failure, onRetry: {
                             Task { await model.search(text) }
                         }) { model.failure = nil }
-                        if !selectionOnly && model.canCreate {
-                            MbButton(l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add"),
-                                     variant: .secondary, icon: "user-plus") { showAdd = true }
-                        }
                         NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
                         MbSearchField(label: l10n.t("staff-search-label"), query: $text, loading: model.loading)
-                        if let printer, !selectionOnly {
-                            MbButton(l10n.t("directory-print-action"), variant: .secondary, icon: "printer") {
-                                Task { await printing.run(printer(text), title: l10n.t(directoryTitleKey)) }
-                            }
-                            .disabled(printing.busy)
-                        }
                     }
                 }
                 .padding(.horizontal, Tokens.Space.s4)
                 if !showAdd { list(format) }
             }
             .mbLoad(id: text, owner: model, name: "directory") {
+                guard selectionOnly else { return true }
                 // Typing waits for a pause; the first load is at once.
                 if !text.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
                 guard !Task.isCancelled else { return false }

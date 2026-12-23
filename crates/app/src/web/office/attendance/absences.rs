@@ -340,7 +340,6 @@ pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, state: 
     // shortcut: the newest 200 of the period; a school with more narrows the dates.
     let (raw, cut) = absences::list(&req.tx, &ListFilter { from: day("from"), to: day("to"), limit: 200, ..Default::default() }).await?;
     let base = base_for(&req.actor);
-    let tz = &req.actor.school.timezone;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let items = raw
         .iter()

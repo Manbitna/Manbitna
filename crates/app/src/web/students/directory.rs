@@ -167,6 +167,7 @@ async fn filters_of(req: &db::context::Request<'_>, tr: Translator, state: &List
         label,
         choices,
         value: state.filter(name).to_string(),
+        any: String::new(),
         date: false,
         remove_href: state.without(base, name),
     };
@@ -485,6 +486,11 @@ async fn print_cards(
 /// `status` (`all` is every status, which no view of the web list is) and stays the office's alone.
 pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::services::Services, fields: &[u8], office_only: bool) -> Result<Response, Problem> {
     print_batch(auth, db, services, &Form::parse(fields), None, office_only).await
+}
+
+/// The cards of the API: the web's form fields.
+pub(crate) async fn print_student_cards(auth: Auth, db: &Db, services: &crate::services::Services, fields: &[u8]) -> Result<Response, Problem> {
+    print_batch(auth, db, services, &Form::parse(fields), Some(&services.settings.check_in_secret), true).await
 }
 
 /// The most ids of one selection.

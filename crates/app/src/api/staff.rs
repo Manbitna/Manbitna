@@ -29,6 +29,8 @@ use i18n::Translator;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
+use domain::directories::STAFF_VIEWS;
+
 use crate::Config;
 use crate::api::{read_json, reply};
 use crate::auth::Auth;
@@ -41,7 +43,7 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/staff"), get(list).post(create))
-        .route(&format!("{m}/staff/print"), get(print))
+        .route(&format!("{m}/staff/print"), get(print).post(print_selection))
         .route(&format!("{m}/staff/person-candidates"), get(person_candidates))
         .route(&format!("{m}/my/staff"), get(mine))
         .route(&format!("{m}/staff/{{staffId}}"), get(one).patch(change))
@@ -209,23 +211,60 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
             p
         })?),
     };
-    let rows = staff::list(
-        &req,
-        &db::staff::Query {
-            q: query.get("q").cloned().filter(|q| !q.trim().is_empty()),
-            kind,
-            active_on,
-            directory,
-            limit: staff::PAGE_SIZE + 1,
-            offset,
-        },
-    )
-    .await
+    // The same records, views and order as the web list (046). Without `view` every stint is listed, as before.
+    let mut pairs = Vec::new();
+    for name in ["q", "kind", "sort"] {
+        if let Some(value) = query.get(name) {
+            pairs.push((name, value.as_str()));
+        }
+    }
+    let on = active_on.map(|d| d.to_string());
+    if let Some(on) = &on {
+        pairs.push(("on", on.as_str()));
+    }
+    let state = crate::web::office::staff::state_of(pairs);
+    let teachers = directory.unwrap_or(db::staff::Directory::Teachers);
+    let all = match directory {
+        Some(_) => crate::web::office::staff::records(&req, teachers, &state).await,
+        // Both directories: the released apps' and the MCP tool's unfiltered list.
+        None => both(&req, &state).await,
+    }
     .map_err(|e| auth.internal(e))?;
-    let more = rows.len() as i64 > staff::PAGE_SIZE;
-    let items: Vec<Value> = rows.iter().take(staff::PAGE_SIZE as usize).map(|(row, groups)| summary_json(row, Some(groups))).collect();
-    let next = more.then(|| (offset + staff::PAGE_SIZE).to_string());
-    Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next })))
+    let today = req.actor.school.today;
+    let view_of = |row: &db::staff::StaffRow| crate::web::office::staff::view_of(row, &state, today);
+    let view = query.get("view").filter(|v| STAFF_VIEWS.contains(&v.as_str()));
+    let shown: Vec<_> = all.iter().filter(|(row, _)| view.is_none_or(|v| view_of(row) == v)).collect();
+    let size = staff::PAGE_SIZE as usize;
+    let skip = usize::try_from(offset).unwrap_or_default();
+    let items: Vec<Value> = shown.iter().skip(skip).take(size).map(|(row, groups)| summary_json(row, Some(groups))).collect();
+    let next = (skip + size < shown.len()).then(|| (skip + size).to_string());
+    let views: Vec<Value> = STAFF_VIEWS.iter().map(|key| json!({ "key": key, "count": all.iter().filter(|(row, _)| view_of(row) == *key).count() })).collect();
+    Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next, "views": views, "total": shown.len() })))
+}
+
+async fn both(req: &Request<'_>, state: &crate::data_view::ListState) -> db::Result<Vec<(db::staff::StaffRow, Vec<db::staff::GroupRef>)>> {
+    let mut all = crate::web::office::staff::records(req, db::staff::Directory::Teachers, state).await?;
+    all.extend(crate::web::office::staff::records(req, db::staff::Directory::Employees, state).await?);
+    all.sort_by(|a, b| a.0.name().cmp(&b.0.name()));
+    if state.desc {
+        all.reverse();
+    }
+    Ok(all)
+}
+
+/// `POST /staff/print?directory=` (046 FR-023): the selected records, or every result of the state.
+async fn print_selection(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    Query(query): Query<HashMap<String, String>>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let directory = query.get("directory").map_or(Some(db::staff::Directory::Teachers), |v| db::staff::Directory::parse(v))
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let body: crate::web::list::ApiPrint = read_json(&headers, &body)?;
+    crate::web::office::staff::print_directory(auth, &db, &services, directory, &body.form(&["kind", "on"]), false).await
 }
 
 async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>) -> Result<Response, Problem> {
@@ -518,5 +557,5 @@ pub async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services)
         .find(|(k, _)| k == "directory")
         .map_or(Some(db::staff::Directory::Teachers), |(_, v)| db::staff::Directory::parse(&v))
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-    crate::web::office::staff::print_directory(auth, &db, &services, directory, query.as_bytes()).await
+    crate::web::office::staff::print_directory(auth, &db, &services, directory, &crate::forms::Form::parse(query.as_bytes()), true).await
 }

@@ -32,6 +32,11 @@ import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataFilter
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbViewTab
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbFieldKind
@@ -64,7 +69,11 @@ private sealed interface InventoryMode {
  * list, the form and the item are states of it, and Back steps out of them before it leaves the page.
  */
 @Composable
-internal fun InventoryScreen(api: InventoryApi, modifier: Modifier = Modifier) {
+internal fun InventoryScreen(
+    api: InventoryApi,
+    modifier: Modifier = Modifier,
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) }, // 046
+) {
     var mode by remember { mutableStateOf<InventoryMode>(InventoryMode.List) }
     var version by rememberKept("inventory-version") { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf<Int?>(null) }
@@ -77,7 +86,10 @@ internal fun InventoryScreen(api: InventoryApi, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
         notice?.let { MbBanner(MbBannerKind.Success, stringResource(it), Modifier.padding(LocalMbSpacing.current.s4), onClose = { notice = null }) }
         when (val m = mode) {
-            InventoryMode.List -> InventoryList(api, version, onAdd = { mode = InventoryMode.Add }, onOpen = { mode = InventoryMode.Item(it) })
+            InventoryMode.List -> InventoryList(
+                api, version, print, onAdd = { mode = InventoryMode.Add }, onOpen = { mode = InventoryMode.Item(it) },
+                onEdit = { mode = InventoryMode.Edit(it) },
+            )
             InventoryMode.Add -> Loaded("options", { api.options() }) { options, _ ->
                 NoPull()
                 InventoryForm(options, null, onSubmit = { api.add(it) }) {
@@ -101,88 +113,79 @@ internal fun InventoryScreen(api: InventoryApi, modifier: Modifier = Modifier) {
 private fun conditionLabel(condition: String): String =
     stringResource(if (condition == "repair") R.string.inventory_condition_repair else R.string.inventory_condition_good)
 
+/** The numbered list on the data view (046): the states as views, a number search, room and type filters. */
 @Composable
-private fun InventoryList(api: InventoryApi, version: Int, onAdd: () -> Unit, onOpen: (String) -> Unit) {
-    val space = LocalMbSpacing.current
-    val digits = LocalMbDigits.current
-    var retired by rememberSaveable { mutableStateOf(false) }
-    var numberText by rememberSaveable { mutableStateOf("") }
-    val rows = rememberKept("inventory-rows") { androidx.compose.runtime.mutableStateListOf<InventoryItem>() }
-    var total by rememberKept("inventory-total") { mutableIntStateOf(0) }
-    var next by rememberKept("inventory-next") { mutableStateOf<String?>(null) }
-    var failure by rememberKept("inventory-failure") { mutableStateOf<Throwable?>(null) }
-    var loaded by rememberKept("inventory-loaded") { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val number = numberText.trim().toIntOrNull()
-
-    LoadEffect("inventory", retired, number, version, failed = { failure != null }) {
-        loaded = false
-        failure = null
-        try {
-            val page = api.list(retired, number, null)
-            rows.clear(); rows.addAll(page.items); total = page.total; next = page.nextCursor
-        } catch (c: CancellationException) {
-            throw c
-        } catch (e: Exception) {
-            failure = e
-        }
-        loaded = true
-    }
-    InventoryListView(
-        rows, total, loaded, failure, retired, { retired = it }, numberText, { numberText = it }, next != null, onAdd, onOpen,
-        onMore = {
-            scope.launch {
-                try {
-                    val page = api.list(retired, number, next)
-                    rows.addAll(page.items.filter { n -> rows.none { it.id == n.id } }); next = page.nextCursor
-                } catch (c: CancellationException) {
-                    throw c
-                } catch (e: Exception) {
-                    failure = e
-                }
-            }
-        },
-    )
-}
-
-/** The list with its filters; apart from the load so a snapshot can draw it from fixed data. */
-@Composable
-internal fun InventoryListView(
-    rows: List<InventoryItem>, total: Int, loaded: Boolean, failure: Throwable?,
-    retired: Boolean, onRetired: (Boolean) -> Unit, numberText: String, onNumber: (String) -> Unit,
-    hasMore: Boolean, onAdd: () -> Unit, onOpen: (String) -> Unit, onMore: () -> Unit,
+private fun InventoryList(
+    api: InventoryApi,
+    version: Int,
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray,
+    onAdd: () -> Unit,
+    onOpen: (String) -> Unit,
+    onEdit: (String) -> Unit,
 ) {
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
-    LazyColumn(Modifier.fillMaxSize()) {
-        item(key = "top") {
-            Column(Modifier.padding(horizontal = space.s4, vertical = space.s2), verticalArrangement = Arrangement.spacedBy(space.s2)) {
-                MbButton(stringResource(R.string.inventory_add), onAdd, Modifier.fillMaxWidth())
-                MbSegmented(
-                    options = listOf(MbOption("in", stringResource(R.string.inventory_state_service)), MbOption("out", stringResource(R.string.inventory_state_retired))),
-                    selectedId = if (retired) "out" else "in", onSelect = { onRetired(it == "out") },
-                )
-                MbTextField(numberText, { onNumber(it.filter(Char::isDigit).take(6)) }, stringResource(R.string.inventory_number), kind = MbFieldKind.Number)
-                if (loaded && failure == null) BasicText(digits.format(stringResource(R.string.inventory_count, total)), style = LocalMbType.current.small.copy(color = LocalMbColors.current.fg2))
-            }
+    val data = rememberKept("inventory-data", api) { DataList(api::browse) }
+    var options by rememberKept("inventory-options", api) { mutableStateOf<InventoryOptions?>(null) }
+    LaunchedEffect(version) {
+        options = try {
+            api.options()
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            options
         }
-        failure?.let { item(key = "failure") { MbBanner(MbBannerKind.Error, failureText(it), Modifier.padding(space.s4)) } }
-        if (loaded && failure == null && rows.isEmpty()) item(key = "empty") { MbEmptyState(stringResource(R.string.inventory_empty), Modifier.padding(space.s4)) }
-        items(rows, key = { it.id }) { item ->
-            MbListRow(
-                primary = "${isolate(digits.format(item.number))} · ${item.type}",
-                secondary = listOfNotNull(item.roomName ?: stringResource(R.string.inventory_no_room), item.note).joinToString(" · "),
-                trailing = {
-                    if (item.condition == "repair") MbStatusChip(MbStatusKind.Late, conditionLabel(item.condition))
-                },
-                onClick = { onOpen(item.id) },
-            )
+        if (version > 0) data.load()
+    }
+    val noRoom = stringResource(R.string.inventory_no_room)
+    val repair = stringResource(R.string.inventory_condition_repair)
+    val editLabel = stringResource(R.string.inventory_action_edit)
+    val retireLabel = stringResource(R.string.inventory_retire)
+    val rows = data.page.items.map { item: InventoryItem ->
+        MbDataRow(
+            id = item.id,
+            title = "${isolate(digits.format(item.number.toString()))} · ${item.type}",
+            second = listOfNotNull(item.roomName ?: noRoom, item.note).joinToString(" · "),
+            chip = if (item.condition == "repair") MbDataChip(MbStatusKind.Late, repair) else null,
+            menu = listOfNotNull(
+                MbDataAction(editLabel, R.drawable.ic_pencil) { if (item.retired) onOpen(item.id) else onEdit(item.id) },
+                // Retiring asks for a reason, on the item's page.
+                if (item.retired) null else MbDataAction(retireLabel, R.drawable.ic_circle_minus, danger = true) { onOpen(item.id) },
+            ),
+        )
+    }
+    val views = data.page.views.map { (key, count) ->
+        val label = when (key) {
+            "good" -> R.string.inventory_condition_good
+            "repair" -> R.string.inventory_condition_repair
+            "retired" -> R.string.inventory_state_retired
+            else -> R.string.inventory_state_service
         }
-        if (hasMore) {
-            item(key = "more") {
-                MbButton(stringResource(R.string.tuition_next_page), onMore, Modifier.padding(space.s4), variant = MbButtonVariant.Secondary)
-            }
-        }
+        MbViewTab(key, stringResource(label), count)
+    }
+    val filters = options?.let { offered ->
+        listOf(
+            MbDataFilter(
+                "room", stringResource(R.string.inventory_room),
+                listOf(MbOption("none", noRoom)) + offered.rooms.map { MbOption(it.id, listOfNotNull(it.name, it.campus).joinToString(" · ")) },
+            ),
+            MbDataFilter("type", stringResource(R.string.inventory_type), offered.types.map { MbOption(it, it) }),
+        )
+    }.orEmpty()
+    Column(Modifier.fillMaxSize()) {
+        MbButton(stringResource(R.string.inventory_add), onAdd, Modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s2))
+        DataListView(
+            name = "inventory-list",
+            list = data,
+            rows = rows,
+            emptyText = stringResource(R.string.inventory_empty),
+            print = { print("inventory/print", it) },
+            modifier = Modifier.weight(1f),
+            views = views,
+            searchLabel = stringResource(R.string.inventory_number),
+            filters = filters,
+            onOpen = { onOpen(it.id) },
+        )
     }
 }
 

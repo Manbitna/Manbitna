@@ -7,7 +7,6 @@ import SwiftUI
 struct PeopleAdminView: View {
     let kit: AdminKit
     @State private var model: PeopleModel
-    @State private var query = ""
     @State private var creating = false
     @State private var emailTarget: Admin.Person?
     @State private var inviteTarget: Admin.Person?
@@ -24,29 +23,24 @@ struct PeopleAdminView: View {
     }
 
     var body: some View {
-        SchedPage {
-            HStack(alignment: .bottom, spacing: Tokens.Space.s2) {
-                MbSearchField(label: l10n.t("people-search-label"), query: $query, loading: model.loading)
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                 MbButton(l10n.t("people-add")) { creating = true }
+                NoticeBanner(text: AdminWords.peopleNotice(model.notice, l10n), onClose: model.clearNotice)
+                AdminFailure(failure: model.failure, onClose: { model.failure = nil })
+                if !model.recentInvitations.isEmpty { invitations }
             }
-            NoticeBanner(text: AdminWords.peopleNotice(model.notice, l10n), onClose: model.clearNotice)
-            AdminFailure(failure: model.failure, onRetry: { Task { await model.load() } }, onClose: { model.failure = nil })
-            if !model.recentInvitations.isEmpty { invitations }
-            if !model.answered && model.failure == nil {
-                MbSkeleton()
-            } else if model.people.isEmpty && model.failure == nil && !model.loading {
-                MbEmptyState(text: l10n.t("people-empty"), icon: "users")
-                    .frame(maxWidth: .infinity, minHeight: 240)
-            }
-            ForEach(model.people) { person in card(person) }
+            .padding(.horizontal, Tokens.Space.s4)
+            MbDataListView(
+                list: model.data, rows: model.data.page.items.map(row), emptyText: l10n.t("people-empty"), views: views,
+                searchLabel: l10n.t("people-search-label"), filters: filters,
+                onOpen: { row in emailTarget = model.data.page.items.first { $0.id == row.id } },
+                onFailure: { if let failure = $0 as? APIError { model.failure = failure } },
+                title: l10n.t("people-title"),
+                document: { [service = kit.service] state throws(APIError) in try await service.printPeople(state) }
+            )
         }
-        // Back from a person's page reloads only after a change the app sent (028 FR-036).
-        .mbLoad(id: query, owner: model) {
-            if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
-            guard !Task.isCancelled else { return false }
-            await model.load(query)
-            return model.failure == nil
-        }
+        .background(theme.colors.bg)
         .mbBottomSheet(isPresented: $creating, title: l10n.t("person-form-title")) {
             CreatePersonSheet(model: model) { creating = false }
         }
@@ -94,32 +88,59 @@ struct PeopleAdminView: View {
         }
     }
 
-    // MARK: A person
+    // MARK: The list
 
-    private func card(_ person: Admin.Person) -> some View {
-        AdminCard {
-            AdminText(text: person.displayName, style: .title)
-            if person.hasEmail {
-                AdminText(text: mbLTRIsolate(person.email ?? ""), style: .small, muted: true)
-            } else {
-                // The office is told when the person has no email address, so no invitation can go out (US3).
-                AdminText(text: l10n.t("person-email-needed-hint"), style: .small, muted: true)
+    private var views: [MbViewTab] {
+        model.data.page.views.map { view in
+            let key = switch view.key {
+            case "without-email": "people-view-without-email"
+            case "address-unset": "people-view-address-unset"
+            case "invited": "people-view-invited"
+            default: "people-view-all"
             }
-            ForEach(person.memberships) { membership in
-                HStack(spacing: Tokens.Space.s2) {
-                    AdminText(text: AdminWords.membership(membership, l10n), style: .small)
-                    if membership.canManage {
-                        MbButton(l10n.t("membership-end-title"), variant: .quiet) {
-                            kit.context.open(SchoolRoute(.MembershipManage, id: person.id, relatedId: membership.id))
-                        }
-                    }
-                }
-            }
-            MbChipFlowLayout {
-                MbButton(l10n.t("field-email"), variant: .secondary) { emailTarget = person }
-                MbButton(l10n.t("invite-submit"), enabled: person.hasEmail) { inviteTarget = person }
-            }
+            return MbViewTab(key: view.key, label: l10n.t(key), count: view.count)
         }
+    }
+
+    private var filters: [MbDataFilter] {
+        [
+            MbDataFilter(
+                name: "show", label: l10n.t("people-filter-label"),
+                choices: ["guardians", "students", "all"].map { MbOption(id: $0, label: l10n.t("people-filter-\($0)")) },
+                any: l10n.t("people-filter-staff")
+            ),
+            MbDataFilter(
+                name: "role", label: l10n.t("invite-role-label"),
+                choices: AdminChoices.roles.map { MbOption(id: $0, label: AdminWords.role($0, l10n)) }
+            ),
+        ]
+    }
+
+    private func row(_ person: Admin.Person) -> MbDataRow {
+        var roles: [String] = []
+        for role in person.memberships.map({ AdminWords.role($0.role, l10n) }) where !roles.contains(role) { roles.append(role) }
+        // The office is told when the person has no email address, so no invitation can go out (US3).
+        roles.append(person.hasEmail ? mbLTRIsolate(person.email ?? "") : l10n.t("person-email-needed-hint"))
+        let current = person.memberships.first { $0.status == "active" }
+            ?? person.memberships.first { $0.status == "invited" } ?? person.memberships.first
+        var chip: MbDataChip?
+        if let current, let label = AdminWords.membershipStatus(current.status, l10n) {
+            let kind: MbStatusKind = current.status == "active" ? .present : current.status == "invited" ? .late : .neutral
+            chip = MbDataChip(kind: kind, label: label)
+        }
+        var menu = [MbDataAction(label: l10n.t("field-email"), icon: "pencil") { emailTarget = person }]
+        if person.hasEmail {
+            menu.append(MbDataAction(label: l10n.t("invite-submit"), icon: "mail") { inviteTarget = person })
+        }
+        let open = person.memberships.filter(\.canManage)
+        for membership in open {
+            let title = l10n.t("membership-end-title")
+            let label = open.count > 1 ? "\(title) · \(AdminWords.role(membership.role, l10n))" : title
+            menu.append(MbDataAction(label: label, icon: "log-out", danger: true) {
+                kit.context.open(SchoolRoute(.MembershipManage, id: person.id, relatedId: membership.id))
+            })
+        }
+        return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip, menu: menu)
     }
 }
 

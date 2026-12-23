@@ -1,5 +1,6 @@
 import Attendance004
 import Foundation
+import OpenAPIRuntime
 
 // The 004 calls of the register screens that are not the offline protocol (reads, corrections,
 // pupil history), through the app's generated client and its credentials. A `401` reaches
@@ -148,5 +149,21 @@ struct RegisterReader: Sendable {
         return body.attempts.map {
             ContactAttemptRow(id: $0.id, outcome: $0.outcome?.rawValue, startedBy: $0.startedBy, startedAt: WireTime.string($0.startedAt))
         }
+    }
+}
+
+/// The office's print of a register (046).
+func printRegister(
+    _ attendance: Attendance004.Client, membershipId: String, sessionId: String, _ state: MbDataViewState
+) async throws(APIError) -> Data {
+    let body = Components.Schemas.ListPrint(
+        view: state.view, q: state.q.isEmpty ? nil : state.q, filters: .init(additionalProperties: state.filters),
+        ids: Array(state.ids), all: state.all
+    )
+    return try await API.run {
+        let pdf = try await attendance.printRegister(
+            path: .init(membershipId: membershipId, sessionId: sessionId), body: .json(body)
+        ).ok.body.pdf
+        return try await Data(collecting: pdf, upTo: 16 << 20)
     }
 }

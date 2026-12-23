@@ -10,6 +10,8 @@ final class GroupsModel: Failing {
     var failure: APIError?
     private(set) var groups: [Sched.Group] = []
     private(set) var answered = false
+    private(set) var programmes: [MbOption] = []
+    private(set) var years: [MbOption] = []
     private(set) var current: Sched.Group?
     private(set) var assignments: [Sched.Assignment] = []
     private(set) var roster: Sched.Roster?
@@ -31,9 +33,33 @@ final class GroupsModel: Failing {
 
     @ObservationIgnored private let service: any GroupsService
 
+    /// The list on the data view (046).
+    @ObservationIgnored let data: MbDataList<Sched.Group>
+
     init(service: any GroupsService) {
         self.service = service
+        data = MbDataList { query, cursor in try await service.groupsList(query, cursor: cursor) }
     }
+
+    /// The office's roster list (046), and ending a membership from its row.
+    func rosterList(groupId: String) -> MbDataList<Sched.RosterRow> {
+        MbDataList { [service] query, _ in try await service.browseRoster(groupId: groupId, query: query) }
+    }
+
+    func rosterDocument(groupId: String, _ state: MbDataViewState) async throws(APIError) -> Data {
+        try await service.printRoster(groupId: groupId, state: state)
+    }
+
+    func endMembership(groupId: String, enrolmentId: String, on: String, reason: String) async -> Bool {
+        failure = nil
+        await attempt {
+            try await service.endEnrolment(id: enrolmentId, effectiveOn: on, reason: reason)
+            enrolments = try await service.enrolments(groupId: groupId)
+        }
+        return failure == nil
+    }
+
+    func loadFilters() async { (programmes, years) = await service.groupFilters() }
 
     func clearProblem() {
         failure = nil
@@ -41,6 +67,8 @@ final class GroupsModel: Failing {
     }
 
     func clearNotice() { notice = nil }
+
+    func document(_ state: MbDataViewState) async throws(APIError) -> Data { try await service.printGroups(state) }
 
     func loadGroups() async {
         if await attempt({ groups = try await service.listGroups(query: nil) }) { answered = true }

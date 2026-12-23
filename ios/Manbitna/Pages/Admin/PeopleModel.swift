@@ -40,40 +40,32 @@ func adminEndsBeforeStart(start: LocalDate?, end: LocalDate?) -> Bool {
 final class PeopleModel: Failing {
     var loading = false
     var failure: APIError?
-    private(set) var query = ""
-    private(set) var people: [Admin.Person] = []
     private(set) var recentInvitations: [Admin.Invitation] = []
     private(set) var notice: PeopleNotice?
-    /// The list has been asked for at least once, so "no people" is an answer and not a wait.
-    private(set) var answered = false
 
+    /// The list on the data view (046). The staff is the unfiltered audience; a role looks across all.
+    @ObservationIgnored let data: MbDataList<Admin.Person>
     @ObservationIgnored private let service: any AdminService
 
     init(service: any AdminService) {
         self.service = service
+        data = MbDataList { query, cursor in
+            var asked = query
+            if asked["show"] == nil && asked["role"] == nil { asked["show"] = "staff" }
+            return try await service.peopleList(asked, cursor: cursor)
+        }
     }
 
     func clearNotice() { notice = nil }
 
-    func load(_ text: String? = nil) async {
-        if let text { query = text }
-        await attempt { try await reload() }
-    }
-
-    private func reload() async throws {
-        let requested = query
-        let result = try await service.people(query: requested.adminNilIfBlank, cursor: nil).items
-        guard !Task.isCancelled, requested == query else { return }
-        people = result
-        answered = true
-    }
+    private func reload() async { await data.load() }
 
     @discardableResult
     func createPerson(nameAr: String, nameLatin: String, email: String) async -> Bool {
         notice = nil
         let ok = await attempt {
             _ = try await service.createPerson(nameAr: nameAr.adminNilIfBlank, nameLatin: nameLatin.adminNilIfBlank, email: email.adminNilIfBlank)
-            try await reload()
+            await reload()
         }
         if ok { notice = .personCreated }
         return ok
@@ -84,7 +76,7 @@ final class PeopleModel: Failing {
         notice = nil
         let ok = await attempt {
             _ = try await service.setEmail(personId: personId, email: email.adminNilIfBlank)
-            try await reload()
+            await reload()
         }
         if ok { notice = .saved }
         return ok
@@ -100,7 +92,7 @@ final class PeopleModel: Failing {
             ))
             notice = sent.status == "queued" ? .inviteQueued : .inviteSent
             recentInvitations = [sent] + recentInvitations.filter { $0.id != sent.id }
-            try await reload()
+            await reload()
         }
         return ok
     }
@@ -112,7 +104,7 @@ final class PeopleModel: Failing {
             let updated = try await service.revokeInvitation(id: id, reason: reason.trimmingCharacters(in: .whitespacesAndNewlines))
             notice = .inviteRevoked
             recentInvitations = recentInvitations.map { $0.id == updated.id ? updated : $0 }
-            try await reload()
+            await reload()
         }
     }
 
@@ -123,7 +115,7 @@ final class PeopleModel: Failing {
             let replacement = try await service.resendInvitation(id: id)
             notice = .inviteResent
             recentInvitations = [replacement] + recentInvitations.filter { $0.id != id }
-            try await reload()
+            await reload()
         }
     }
 }

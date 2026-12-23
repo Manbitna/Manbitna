@@ -11,6 +11,13 @@ use axum::routing::get;
 use axum::{Extension, Router};
 use chrono::{Duration, NaiveDate};
 use db::{contact, registers};
+use chrono::{DateTime, Utc};
+use crate::ui::Cell;
+use crate::data_view::{Action, DataView, Fragment, ListDef, ListState, Row, RowActions};
+use crate::forms::Form;
+use crate::services::Services;
+use crate::web::list;
+use db::context::Actor;
 use domain::attendance::{Mark, RegisterState, Scope};
 use i18n::Translator;
 use uuid::Uuid;
@@ -37,6 +44,7 @@ pub fn routes() -> Router<Config> {
             "/s/{slug}/{role}/sessions/{sessionId}/register",
             get(show_register_dispatch).post(submit_register_dispatch),
         )
+        .route("/s/{slug}/{role}/sessions/{sessionId}/register/print", axum::routing::post(print))
         .route("/s/{slug}/{role}/students/{studentId}/attendance", get(show_pupil))
 }
 
@@ -162,6 +170,8 @@ struct OfficeRegisterPage {
     exceptions: Vec<Exception>,
     unmarked_note: String,
     roster: Vec<OfficePupilRow>,
+    /// The sent or read-only register on the data view (046); `None` while it is being filled.
+    list: Option<DataView>,
     history: Vec<HistRow>,
 }
 
@@ -341,64 +351,91 @@ async fn show_register(
     ).await
 }
 
-/// The office's session page and register (screens.md view 10): one page whose task follows the state of the
-/// session, the register and the scan window.
-#[allow(clippy::too_many_arguments)]
-pub(crate) async fn render_register_page(
+// The office view of a register on the data view (046): everyone, the absent, the late.
+
+pub(crate) fn list_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> ListState {
+    ListState::parse(ListDef { views: &["all", "absent", "late"], filters: &[], sorts: &[], aliases: &[] }, pairs)
+}
+
+fn register_listing(tr: Translator, actor: &Actor, view: &registers::RegisterView, roster: &[OfficePupilRow], state: &ListState) -> list::Listing {
+    let session = view.session.id;
+    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
+    let submitted = view.status == RegisterState::Submitted;
+    let needle = arabic::normalise(&state.q);
+    let rows = roster
+        .iter()
+        .filter(|p| (state.view == "all" || p.mark == state.view) && (needle.is_empty() || arabic::normalise(&p.name).contains(&needle)))
+        .map(|p| {
+            let corrected = if p.corrected { tr.t("register-corrected-flag") } else { String::new() };
+            let note = [corrected.as_str(), p.correction_reason.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+            let origin = if p.origin.is_empty() { "–".to_string() } else { p.origin.clone() };
+            Row {
+                id: p.student_id.clone(),
+                name: p.name.clone(),
+                href: p.profile_href.clone(),
+                second: [p.mark_label.as_str(), note.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "),
+                cells: vec![
+                    Cell::plain(p.name.clone()),
+                    Cell::chip(&p.mark, p.mark_label.clone()),
+                    Cell::plain(p.recorded_at.clone()),
+                    Cell::plain(origin),
+                    Cell::plain(if note.is_empty() { "–".to_string() } else { note }),
+                ],
+                actions: RowActions {
+                    button: submitted.then(|| Action::link("pencil", tr.t("register-correct-action"), format!("#correct-{}", p.student_id))),
+                    items: vec![Action::link("clipboard-check", tr.t("pupil-attendance-title"), p.pupil_href.clone())],
+                },
+                day: None,
+                selected: false,
+                ..Default::default()
+            }
+        })
+        .collect();
+    let count = |mark: &str| roster.iter().filter(|p| p.mark == mark).count() as i64;
+    let views = vec![
+        ("all", tr.t("register-view-all"), roster.len() as i64),
+        ("absent", tr.t("register-view-absent"), count("absent")),
+        ("late", tr.t("register-view-late"), count("late")),
+    ];
+    let mut origin = list::column(tr, "origin", "register-origin-title", 12);
+    origin.optional = true;
+    let mut note = list::column(tr, "note", "records-correction-note", 18);
+    note.optional = true;
+    list::Listing {
+        id: "register",
+        title_key: "session-roster-title",
+        base: format!("{root}/sessions/{session}/register"),
+        search: Some(tr.t("groups-roster-search")),
+        views,
+        filters: Vec::new(),
+        columns: vec![
+            list::column(tr, "name", "records-pupil", 20),
+            list::column(tr, "status", "ui-col-status", 12),
+            list::column(tr, "recorded", "records-recorded-at", 12),
+            origin,
+            note,
+        ],
+        rows,
+        paged: None,
+        empty: tr.t("records-no-pupils"),
+        bulk: Vec::new(),
+    }
+}
+
+/// The session's register as the office reads it, row by row in the register's own order.
+async fn office_rows(
     req: &db::context::Request<'_>,
     auth: &Auth,
     view: &registers::RegisterView,
-    notice: Option<String>,
-    problem: Option<String>,
-    undo_ids: String,
-    correction: Option<CorrectionFeedback>,
-    corrected_id: String,
-    suggested: Suggested,
-    status: StatusCode,
-    headers: &HeaderMap,
-    review: bool,
-) -> Result<Response, Problem> {
+    hist: &[registers::CorrectionHistoryItem],
+) -> Result<Vec<OfficePupilRow>, Problem> {
     let session_id = view.session.id;
-    let hist = registers::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
     let origins = db::check_in::register_origins(req, session_id).await.map_err(|e| auth.internal(e))?;
-    let session_state = db::session_cancel::view(req, session_id).await.map_err(|e| auth.internal(e))?;
-    let scan = db::check_in::session_scan(req, session_id, view.server_time).await.map_err(|e| auth.internal(e))?;
-
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let words = attendance_words(&tr, &view.labels);
-    let slug = &req.actor.school.slug;
-    let root = school_path(slug, format_args!("/{}", req.actor.role.as_str()));
-    let scope_lbl = tr.t(if view.scope == Scope::Day { "register-scope-day" } else { "register-scope-session" });
-    let title = tr.t_args("session-title", &i18n::Args::new().str("group", view.session.group_label.clone()));
-    let time_range = fmt.digits(&format!("{}\u{2013}{}", view.session.start_time.format("%H:%M"), view.session.end_time.format("%H:%M")));
-    let date_label = fmt.date(view.session.session_date);
-    // The range is isolated left to right, so it reads 13:30–14:30 inside right-to-left text.
-    let sub = format!("{date_label}\u{3000}\u{2022}\u{3000}\u{2066}{time_range}\u{2069}");
-    let (tr, layout, shell) = chrome(req, auth, &title).await?;
-    // Where the page was opened from (027 FR-007): the back link names it and brings the same row into view;
-    // its entry stays selected in the navigation, and without one the page falls back to the late list.
-    let ret = auth.return_to(slug);
-    let shell = match &ret {
-        Some(r) => shell.at(&r.nav_path),
-        None => shell,
-    };
-    let back_href = match &ret {
-        Some(r) => format!("{}#row-{session_id}", r.href),
-        None => format!("{root}/registers/outstanding"),
-    };
-    let back_label = tr.t(ret.as_ref().map_or("action-back", |r| r.label_key));
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let latest: HashMap<_, _> = hist.iter().map(|c| (c.student_id, c.reason.as_str())).collect();
-    let mut counts: Vec<MarkCount> = ["present", "absent", "late", "excused", "unmarked"]
-        .into_iter()
-        .map(|kind| MarkCount {
-            kind,
-            label: Mark::parse(kind).map(|m| mark_label(&tr, &view.labels, m)).unwrap_or_else(|| words.unmarked.clone()),
-            value: 0,
-            formatted: String::new(),
-        })
-        .collect();
-
     // 040 behaviour notes (FR-002): directors only (the office register's other readers write no notes).
     let director = req.actor.role == domain::Role::Director;
     let notes = if director { crate::web::behaviour::lesson_counts(req, session_id).await } else { HashMap::new() };
@@ -408,9 +445,6 @@ pub(crate) async fn render_register_page(
         .map(|e| {
             let n = notes.get(&e.student_id).copied().unwrap_or(0);
             let m = e.mark.clone().unwrap_or_else(|| "unmarked".into());
-            if let Some(count) = counts.iter_mut().find(|c| c.kind == m) {
-                count.value += 1;
-            }
             let ml = Mark::parse(&m).map(|mk| mark_label(&tr, &view.labels, mk)).unwrap_or_else(|| words.unmarked.clone());
             let scanned = e.source.as_deref().is_some_and(|source| source.starts_with("check_in_"));
             let origin = match (scanned, origins.get(&e.student_id)) {
@@ -441,6 +475,71 @@ pub(crate) async fn render_register_page(
             }
         })
         .collect();
+    Ok(roster)
+}
+
+/// The office's session page and register (screens.md view 10): one page whose task follows the state of the
+/// session, the register and the scan window.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn render_register_page(
+    req: &db::context::Request<'_>,
+    auth: &Auth,
+    view: &registers::RegisterView,
+    notice: Option<String>,
+    problem: Option<String>,
+    undo_ids: String,
+    correction: Option<CorrectionFeedback>,
+    corrected_id: String,
+    suggested: Suggested,
+    status: StatusCode,
+    headers: &HeaderMap,
+    review: bool,
+) -> Result<Response, Problem> {
+    let session_id = view.session.id;
+    let hist = registers::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
+    let session_state = db::session_cancel::view(req, session_id).await.map_err(|e| auth.internal(e))?;
+    let scan = db::check_in::session_scan(req, session_id, view.server_time).await.map_err(|e| auth.internal(e))?;
+
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let words = attendance_words(&tr, &view.labels);
+    let slug = &req.actor.school.slug;
+    let root = school_path(slug, format_args!("/{}", req.actor.role.as_str()));
+    let scope_lbl = tr.t(if view.scope == Scope::Day { "register-scope-day" } else { "register-scope-session" });
+    let title = tr.t_args("session-title", &i18n::Args::new().str("group", view.session.group_label.clone()));
+    let time_range = fmt.digits(&format!("{}\u{2013}{}", view.session.start_time.format("%H:%M"), view.session.end_time.format("%H:%M")));
+    let date_label = fmt.date(view.session.session_date);
+    // The range is isolated left to right, so it reads 13:30–14:30 inside right-to-left text.
+    let sub = format!("{date_label}\u{3000}\u{2022}\u{3000}\u{2066}{time_range}\u{2069}");
+    let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    // Where the page was opened from (027 FR-007): the back link names it and brings the same row into view;
+    // its entry stays selected in the navigation, and without one the page falls back to the late list.
+    let ret = auth.return_to(slug);
+    let shell = match &ret {
+        Some(r) => shell.at(&r.nav_path),
+        None => shell,
+    };
+    let back_href = match &ret {
+        Some(r) => format!("{}#row-{session_id}", r.href),
+        None => format!("{root}/registers/outstanding"),
+    };
+    let back_label = tr.t(ret.as_ref().map_or("action-back", |r| r.label_key));
+    let mut counts: Vec<MarkCount> = ["present", "absent", "late", "excused", "unmarked"]
+        .into_iter()
+        .map(|kind| MarkCount {
+            kind,
+            label: Mark::parse(kind).map(|m| mark_label(&tr, &view.labels, m)).unwrap_or_else(|| words.unmarked.clone()),
+            value: 0,
+            formatted: String::new(),
+        })
+        .collect();
+
+    let roster = office_rows(req, auth, view, &hist).await?;
+    for row in &roster {
+        if let Some(count) = counts.iter_mut().find(|c| c.kind == row.mark) {
+            count.value += 1;
+        }
+    }
     for count in &mut counts {
         count.formatted = fmt.digits(&count.value.to_string());
     }
@@ -516,6 +615,16 @@ pub(crate) async fn render_register_page(
         String::new()
     };
 
+    let list = matches!(state, "submitted" | "readonly").then(|| {
+        let listed = list_state(auth.filters.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        list::data_view(register_listing(tr, &req.actor, view, &roster, &listed), tr, &fmt, listed, &[])
+    });
+    let fragment = headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request");
+    let list = match list {
+        Some(v) if fragment => return Ok(private_no_store(render(status, &Fragment { v }, headers)?)),
+        other => other,
+    };
+
     let page = OfficeRegisterPage {
         layout,
         tr,
@@ -572,9 +681,53 @@ pub(crate) async fn render_register_page(
         exceptions,
         unmarked_note,
         roster,
+        list,
         history,
     };
     Ok(private_no_store(render(status, &page, headers)?))
+}
+
+async fn print(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: axum::body::Bytes,
+) -> Result<Response, Problem> {
+    let session_id = params
+        .get("sessionId")
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !req.actor.role.is_office() {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    print_register(req, &auth, &services, session_id, now_utc(&config), &Form::parse(&body)).await
+}
+
+/// The web's and the API's print of a register: the session is named on the paper.
+pub(crate) async fn print_register(
+    req: db::context::Request<'_>,
+    auth: &Auth,
+    services: &Services,
+    session_id: Uuid,
+    now: DateTime<Utc>,
+    form: &Form,
+) -> Result<Response, Problem> {
+    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
+        .await
+        .map_err(|r| map_register_refusal(r, auth))?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let hist = registers::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
+    let roster = office_rows(&req, auth, &view, &hist).await?;
+    let state = list_state(list::posted(form));
+    let mut listing = register_listing(tr, &req.actor, &view, &roster, &state);
+    let title = format!("{} · {}", view.session.group_label, fmt.date(view.session.session_date));
+    listing.views.iter_mut().for_each(|v| v.1 = format!("{title} · {}", v.1));
+    list::print(listing, req, auth, services, tr, &state, form).await
 }
 
 async fn show_pupil(

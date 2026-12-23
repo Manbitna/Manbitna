@@ -13,7 +13,7 @@ use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::context::Actor;
 use db::invitations::{InvitationRecord, InvitationState};
-use db::persons::{PeopleQuery, PersonEntry};
+use db::persons::{PeopleFilter, PeopleQuery, PersonEntry};
 use domain::{Action, Permission, Role};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -29,6 +29,7 @@ use crate::people::{
     validate_person,
 };
 use crate::services::Services;
+use crate::web::list::ApiPrint;
 
 const PAGE_SIZE: i64 = 30;
 
@@ -36,6 +37,7 @@ pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/admin";
     Router::new()
         .route(&format!("{base}/people"), get(list).post(add_person))
+        .route(&format!("{base}/people/print"), post(print))
         .route(&format!("{base}/people/{{personId}}/email"), put(save_email))
         .route(&format!("{base}/invitations"), post(add_invitation))
         .route(&format!("{base}/invitations/{{invitationId}}/revoke"), post(revoke_invitation))
@@ -121,17 +123,46 @@ async fn list(
         audience: query.get("show").and_then(|s| db::persons::Audience::parse(s)).unwrap_or_default(),
         limit: PAGE_SIZE + 1,
         offset,
-        filter: None,
+        // The view of the list (046).
+        filter: query.get("view").and_then(|v| PeopleFilter::parse(v)),
     };
-    let mut entries = db::persons::list_people(&req.tx, &q).await.map_err(|e| auth.internal(e))?;
+    let (mut entries, counts) = db::persons::list_people_with_facets(&req.tx, &q).await.map_err(|e| auth.internal(e))?;
     let more = entries.len() as i64 > PAGE_SIZE;
     entries.truncate(PAGE_SIZE as usize);
+    let views = [("all", counts.all), ("without-email", counts.without_email), ("address-unset", counts.address_unset), ("invited", counts.invited)]
+        .into_iter()
+        .map(|(key, count)| json!({"key": key, "count": count}))
+        .collect::<Vec<_>>();
     let body = json!({
         "items": entries.iter().map(|p| person_json(&req.actor, p)).collect::<Vec<_>>(),
         "next_cursor": more.then(|| (offset + PAGE_SIZE).to_string()),
+        "views": views,
+        "total": match q.filter {
+            None => counts.all,
+            Some(PeopleFilter::WithoutEmail) => counts.without_email,
+            Some(PeopleFilter::AddressUnset) => counts.address_unset,
+            Some(PeopleFilter::Invited) => counts.invited,
+        },
     });
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
+}
+
+/// The PDF of the selected people, or of every result of the state (046 FR-023).
+async fn print(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ViewPeople)?;
+    let mut input: ApiPrint = read_json(&headers, &body)?;
+    // The API's list is about everyone unless asked otherwise.
+    input.filters.entry("show".to_string()).or_insert_with(|| "all".to_string());
+    crate::web::admin::people::print_people(req, &auth, &services, &input.form(&["show", "role"])).await
 }
 
 #[derive(Deserialize)]

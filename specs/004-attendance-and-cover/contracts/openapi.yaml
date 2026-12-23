@@ -42,6 +42,45 @@ tags:
   - name: settings
     description: Attendance settings and the cover coordinator.
 paths:
+  /m/{membershipId}/sessions/{sessionId}/register/print:
+    post:
+      operationId: printRegister
+      tags:
+      - registers
+      summary: Print the register as the office reads it (046)
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not allowed.
+        '429':
+          description: The document allowance is used up; try again shortly.
   /m/{membershipId}/registers/mine:
     get:
       tags: [registers]
@@ -83,6 +122,19 @@ paths:
       parameters:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/SessionId'
+        - name: view
+          in: query
+          required: false
+          description: Narrows the roster for the office's list (046) and adds `views` and `total`.
+          schema:
+            type: string
+            enum: [all, absent, late]
+        - name: q
+          in: query
+          required: false
+          description: With `view`, a part of the pupil's name.
+          schema:
+            type: string
       responses:
         '401':
           $ref: '#/components/responses/Problem'
@@ -338,7 +390,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ListSelection'
+              $ref: '#/components/schemas/ListPrint'
       responses:
         '200':
           description: The document.
@@ -365,7 +417,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ListSelection'
+              $ref: '#/components/schemas/ListPrint'
       responses:
         '200':
           description: How many rows it acted on.
@@ -395,7 +447,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ListSelection'
+              $ref: '#/components/schemas/ListPrint'
       responses:
         '200':
           description: The document.
@@ -589,7 +641,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ListSelection'
+              $ref: '#/components/schemas/ListPrint'
       responses:
         '200':
           description: The document.
@@ -671,7 +723,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ListSelection'
+              $ref: '#/components/schemas/ListPrint'
       responses:
         '200':
           description: The document.
@@ -883,7 +935,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ListSelection'
+              $ref: '#/components/schemas/ListPrint'
       responses:
         '200':
           description: The document.
@@ -1072,7 +1124,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ListSelection'
+              $ref: '#/components/schemas/ListPrint'
       responses:
         '200':
           description: The document.
@@ -1552,7 +1604,7 @@ components:
           type: string
         count:
           type: integer
-    ListSelection:
+    ListPrint:
       type: object
       description: The state of a list and the selection (046). Every field is optional.
       properties:
@@ -1813,6 +1865,18 @@ components:
       type: object
       required: [session, scope, status, revision, due_at, teacher_of_record, labels, roster, can, correction_window_ends_at, server_time]
       properties:
+        views:
+          type: array
+          items:
+            type: object
+            required: [key, count]
+            properties:
+              key:
+                type: string
+              count:
+                type: integer
+        total:
+          type: integer
         session:
           $ref: '#/components/schemas/SessionRef'
         scope:

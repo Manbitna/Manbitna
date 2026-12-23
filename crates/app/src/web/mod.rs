@@ -27,6 +27,7 @@ pub mod auth;
 pub mod context;
 pub mod conversations;
 pub(crate) mod directory_print;
+pub(crate) mod list;
 pub(crate) mod listing;
 pub mod family;
 pub mod finance;

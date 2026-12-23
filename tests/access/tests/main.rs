@@ -43,6 +43,7 @@ mod conversations;
 mod data_views;
 mod data_views_directories_rest;
 mod data_views_queues;
+mod data_views_directories_school;
 mod demo_copy;
 mod demo_dates;
 mod demo_erase;

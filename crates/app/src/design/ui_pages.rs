@@ -745,7 +745,7 @@ fn sample_list(id: &str, label: &str) -> DataView {
         search: Some((s("ابحث بالاسم"), String::new())),
         sort: String::new(),
         view: String::new(),
-        filters: vec![Filter { name: s("group"), label: s("المجموعة"), choices: vec![(s("a"), s("الأولى أ"))], value: String::new(), date: false, remove_href: s("#") }],
+        filters: vec![Filter { name: s("group"), label: s("المجموعة"), choices: vec![(s("a"), s("الأولى أ"))], value: String::new(), any: String::new(), date: false, remove_href: s("#") }],
         clear_href: s("#"),
         heading: String::new(),
         more: Vec::new(),

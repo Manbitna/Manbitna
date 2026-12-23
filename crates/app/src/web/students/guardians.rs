@@ -22,7 +22,7 @@ use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
 use domain::Action;
-use db::search::{Cursor, GuardianHit};
+use db::search::GuardianHit;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
@@ -37,129 +37,163 @@ use crate::ui_forms::Choice;
 use crate::layout::Layout;
 use crate::page::{Shell, display_name};
 use crate::students::{GuardianPage, guardian_directory};
-use crate::ui::HeaderAction;
-use crate::web::{no_store, render, see_other};
+use crate::data_view::{Action as DvAction, DvColumn, ListDef, ListState, Row as DvRow, RowActions};
+use crate::ui::{Cell, HeaderAction};
+use crate::web::{directory_print, list, no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
     let one = "/s/{slug}/{role}/guardians/{guardian_id}";
     Router::new()
         .route("/s/{slug}/{role}/guardians", get(index))
+        .route("/s/{slug}/{role}/guardians/print", axum::routing::post(print))
         .route(one, get(record_show).post(record_save))
         .route(&format!("{one}/number"), axum::routing::post(number_save))
         .route(&format!("{one}/verify"), axum::routing::post(verify_save))
 }
 
-/// One guardian row.
-pub struct GuardianRow {
-    pub id: Uuid,
-    /// The guardian's record (US4).
-    pub href: String,
-    pub name: String,
-    /// "طالبان", "طالب واحد": the number of current links.
-    pub children: String,
-    pub verified: bool,
-    pub verified_label: String,
-    /// The number in national form and the school's digit style; empty without `contact_visibility`.
-    pub number: String,
-    pub number_verified_label: String,
-    pub number_chip_kind: &'static str,
+const VIEWS: [&str; 2] = ["all", "unverified"];
+
+/// The number's state is contact data, so without `contact_visibility` there is one view.
+fn def(contact: bool) -> ListDef<'static> {
+    ListDef { views: if contact { &VIEWS } else { &VIEWS[..1] }, filters: &[], sorts: &["name"], aliases: &[] }
 }
 
-#[derive(Template)]
-#[template(path = "students/guardians_index.html")]
-#[allow(dead_code)]
-struct IndexPage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    title: String,
-    actions: Vec<HeaderAction>,
-    action: String,
-    q: String,
-    search_label: String,
-    contact: bool,
-    rows: Vec<GuardianRow>,
-    next_href: Option<String>,
-    empty_text: String,
-    empty_detail: String,
-}
-
-#[derive(Template)]
-#[template(path = "students/_guardian_rows.html")]
-struct RowsFragment {
-    tr: Translator,
-    contact: bool,
-    rows: Vec<GuardianRow>,
-    next_href: Option<String>,
-    empty_text: String,
-    empty_detail: String,
-}
-
-fn row_of(hit: &GuardianHit, tr: Translator, region: &str, contact: bool, base: &str) -> GuardianRow {
-    let (number, number_verified_label) = match (&hit.number, contact) {
-        (Some(n), true) => (
-            arabic::digits::localise_digits(&domain::phone::display(&n.number_e164, region), tr.digits),
-            tr.t(if n.verified_at.is_some() { "verified-chip-verified" } else { "verified-chip-unverified" }),
-        ),
-        _ => (String::new(), String::new()),
-    };
-    GuardianRow {
-        id: hit.guardian_id,
-        href: format!("{base}/{}", hit.guardian_id),
-        name: display_name(hit.name_ar.as_deref(), hit.name_latin.as_deref()),
-        children: tr.t_args("guardians-children-count", &Args::new().num("count", hit.children)),
-        verified: hit.identity_verified,
-        verified_label: tr.t(if hit.identity_verified { "guardians-identity-verified" } else { "guardians-identity-unverified" }),
-        number,
-        number_verified_label,
-        number_chip_kind: if hit.number.as_ref().is_some_and(|n| n.verified_at.is_some()) { "present" } else { "unmarked" },
+/// Every guardian matching `q`, up to the print's limit, and whether the caller sees numbers.
+// shortcut: reads the search page by page and filters here; a school past a thousand guardians needs
+// the view and the offset in `db::search::guardians`.
+pub(crate) async fn every_guardian(req: &db::context::Request<'_>, q: &str) -> db::Result<Option<(Vec<GuardianHit>, bool)>> {
+    let mut cursor = None;
+    let mut out = Vec::new();
+    loop {
+        let Some(GuardianPage { hits, next, contact }) = guardian_directory(req, q, cursor.as_ref(), Some(db::search::MAX_PAGE_SIZE)).await? else {
+            return Ok(None);
+        };
+        out.extend(hits);
+        match next {
+            Some(next) if out.len() <= directory_print::MAX_ROWS => cursor = Some(next),
+            _ => return Ok(Some((out, contact))),
+        }
     }
+}
+
+pub(crate) fn unverified(hit: &GuardianHit) -> bool {
+    hit.number.as_ref().is_some_and(|n| n.verified_at.is_none())
+}
+
+async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListState, hits: &[GuardianHit], contact: bool) -> list::Listing {
+    let actor = &req.actor;
+    let region = actor.school.phone_region.clone();
+    let base = school_path(&actor.school.slug, format_args!("/{}/guardians", actor.role.as_str()));
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let views = def(contact)
+        .views
+        .iter()
+        .map(|key| {
+            let count = if *key == "all" { hits.len() } else { hits.iter().filter(|h| unverified(h)).count() };
+            (*key, tr.t(&format!("guardians-view-{key}")), count as i64)
+        })
+        .collect();
+    let mut shown: Vec<&GuardianHit> = hits.iter().filter(|h| state.view == "all" || unverified(h)).collect();
+    if state.desc {
+        shown.reverse();
+    }
+    let rows = shown
+        .into_iter()
+        .map(|hit| {
+            let name = display_name(hit.name_ar.as_deref(), hit.name_latin.as_deref());
+            let href = format!("{base}/{}", hit.guardian_id);
+            let identity = tr.t(if hit.identity_verified { "guardians-identity-verified" } else { "guardians-identity-unverified" });
+            let children = tr.t_args("guardians-children-count", &Args::new().num("count", hit.children));
+            let mut cells = vec![Cell::plain(name.clone()), Cell::plain(fmt.digits(&hit.children.to_string())), Cell::plain(identity)];
+            let mut second = vec![children];
+            let mut items = Vec::new();
+            if contact {
+                match &hit.number {
+                    Some(n) => {
+                        let number = arabic::digits::localise_digits(&domain::phone::display(&n.number_e164, &region), tr.digits);
+                        let verified = n.verified_at.is_some();
+                        // First: a long line is cut at its end, and a cut phone number is useless.
+                        second.insert(0, format!("\u{2066}{number}\u{2069}"));
+                        cells.push(Cell::ltr_text(number));
+                        cells.push(Cell::chip(if verified { "present" } else { "unmarked" }, tr.t(if verified { "verified-chip-verified" } else { "verified-chip-unverified" })));
+                        items.push(DvAction::link("phone", tr.t("students-action-call"), format!("tel:{}", n.number_e164)));
+                        if !verified {
+                            items.push(DvAction::link("shield-check", tr.t("guardians-action-verify"), href.clone()));
+                        }
+                    }
+                    None => cells.extend([Cell::plain("–"), Cell::plain("–")]),
+                }
+            }
+            DvRow { id: hit.guardian_id.to_string(), name, href, cells, second: second.join(" · "), actions: RowActions { button: None, items }, day: None, selected: false, ..Default::default() }
+        })
+        .collect();
+    let mut columns = vec![
+        list::column(tr, "name", "ui-col-name", 26),
+        list::column(tr, "children", "guardians-col-children", 10),
+        list::column(tr, "identity", "guardians-col-identity", 20),
+    ];
+    columns[1].column.numeric = true;
+    if contact {
+        columns.push(list::column(tr, "number", "guardians-col-number", 20));
+        columns.push(DvColumn { trail: true, ..list::column(tr, "verified", "ui-col-status", 16) });
+    }
+    list::Listing {
+        id: "guardians",
+        title_key: "guardians-directory-title",
+        base,
+        search: Some(tr.t(if contact { "guardians-directory-search-label-contact" } else { "guardians-directory-search-label" })),
+        views,
+        filters: Vec::new(),
+        columns,
+        rows,
+        paged: None,
+        empty: tr.t("guardians-directory-empty"),
+        bulk: Vec::new(),
+    }
+}
+
+/// The state and the list of the caller, or the 403 page.
+async fn load(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, pairs: &[(&str, &str)]) -> Result<(ListState, list::Listing), Problem> {
+    let q = ListState::parse(def(true), pairs.iter().copied()).q;
+    let Some((hits, contact)) = every_guardian(req, &q).await.map_err(|e| auth.internal(e))? else {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    };
+    let state = ListState::parse(def(contact), pairs.iter().copied());
+    let list = listing(req, tr, &state, &hits, contact).await;
+    Ok((state, list))
 }
 
 async fn index(
     auth: Auth,
     headers: HeaderMap,
     Extension(db): Extension<Db>,
-    Query(query): Query<HashMap<String, String>>,
+    Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
-    let cursor = query.get("cursor").and_then(|c| Cursor::decode(c));
-    let Some(GuardianPage { hits, next, contact }) = guardian_directory(&req, &q, cursor.as_ref(), None).await.map_err(|e| auth.internal(e))? else {
-        return Err(auth.problem(ProblemCode::Forbidden));
-    };
-    let actor = req.actor.clone();
-    let (tr, layout, shell) = chrome(&req, &auth, &crate::page::translator_for_actor(&actor).t("guardians-directory-title")).await?;
-    let region = actor.school.phone_region.clone();
-    let action = school_path(&actor.school.slug, format_args!("/{}/guardians", actor.role.as_str()));
-    let rows: Vec<GuardianRow> = hits.iter().map(|h| row_of(h, tr, &region, contact, &action)).collect();
-    let next_href = next.map(|n| format!("{action}?q={}&cursor={}", crate::forms::url_encode(&q), n.encode()));
-    let (empty_text, empty_detail) = if q.is_empty() {
-        (tr.t("guardians-directory-empty"), String::new())
-    } else {
-        (tr.t_args("students-empty-query", &Args::new().str("q", q.clone())), tr.t("students-empty-hint"))
-    };
-    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
-        let fragment = RowsFragment { tr, contact, rows, next_href, empty_text, empty_detail };
-        return Ok(no_store(render(StatusCode::OK, &fragment, &headers)?));
-    }
-    let page = IndexPage {
-        layout,
-        tr,
-        shell,
-        title: tr.t("guardians-directory-title"),
-        actions: Vec::new(),
-        action,
-        q,
-        search_label: tr.t(if contact { "guardians-directory-search-label-contact" } else { "guardians-directory-search-label" }),
-        contact,
-        rows,
-        next_href,
-        empty_text,
-        empty_detail,
-    };
-    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let (state, list) = load(&req, &auth, tr, &query.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect::<Vec<_>>()).await?;
+    let (tr, layout, shell) = chrome(&req, &auth, &tr.t("guardians-directory-title")).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let data = list::data_view(list, tr, &fmt, state, &["name"]);
+    list::respond(&headers, tr, layout, shell, Vec::new(), String::new(), None, data)
+}
+
+async fn print(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    print_form(auth, &db, &services, &Form::parse(&body)).await
+}
+
+pub(crate) async fn print_form(auth: Auth, db: &Db, services: &crate::services::Services, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let (state, list) = load(&req, &auth, tr, &list::posted(form).collect::<Vec<_>>()).await?;
+    list::print(list, req, &auth, services, tr, &state, form).await
 }
 
 // ---------------------------------------------------------------------------------------------

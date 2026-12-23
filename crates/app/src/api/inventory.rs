@@ -12,7 +12,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::context::Request;
-use db::inventory::{self, Filter, Item, ItemInput, Refusal};
+use db::inventory::{self, Item, ItemInput, Refusal};
 use domain::Action;
 use domain::inventory as rules;
 use serde::Deserialize;
@@ -24,12 +24,15 @@ use crate::api::{read_json, reply};
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::page::{may, translator_for_actor};
-use crate::web::office::inventory::{PAGE, limited};
+use crate::services::Services;
+use crate::web::list::ApiPrint;
+use crate::web::office::inventory::{PAGE, VIEWS, limited, list_state, print_items, records};
 
 pub fn routes() -> Router<Config> {
     const I: &str = "/api/v1/m/{membershipId}/inventory";
     Router::new()
         .route(I, get(list).post(add))
+        .route(&format!("{I}/print"), post(print))
         .route(&format!("{I}/options"), get(options))
         .route(&format!("{I}/{{itemId}}"), get(show).put(update))
         .route(&format!("{I}/{{itemId}}/retire"), post(retire))
@@ -140,18 +143,35 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<std::col
         Some(c) => c.parse::<i64>().ok().filter(|o| *o > 0).ok_or_else(|| bad("cursor"))?,
         None => 0,
     };
-    let filter = Filter {
-        number,
-        room_id,
-        no_room: flag("noRoom"),
-        kind: q.get("type").map(|k| k.trim().to_string()).filter(|k| !k.is_empty()),
-        needs_repair,
-        retired: flag("retired"),
-    };
-    let (items, total) = inventory::list(&req.tx, &filter, PAGE, offset).await.map_err(|e| auth.internal(e))?;
+    let retired = flag("retired");
+    let view = q.get("view").map(String::as_str).filter(|v| !v.is_empty()).unwrap_or(if retired { "retired" } else { "service" });
+    if !VIEWS.contains(&view) {
+        return Err(bad("view"));
+    }
+    let number = number.map(|n| n.to_string()).unwrap_or_default();
+    let room = if flag("noRoom") { "none".to_string() } else { room_id.map(|r| r.to_string()).unwrap_or_default() };
+    let state = list_state([
+        ("view", view),
+        ("q", number.as_str()),
+        ("room", room.as_str()),
+        ("type", q.get("type").map_or("", |k| k.trim())),
+    ]);
+    let (mut items, counts) = records(&req, &state).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    if let Some(wanted) = needs_repair {
+        items.retain(|i| i.needs_repair == wanted);
+    }
+    let total = items.len() as i64;
     let next = (offset + PAGE < total).then(|| (offset + PAGE).to_string());
-    Ok(reply(StatusCode::OK, &json!({ "items": items.iter().map(item_json).collect::<Vec<_>>(), "total": total, "nextCursor": next })))
+    let items: Vec<Value> = items.iter().skip(offset as usize).take(PAGE as usize).map(item_json).collect();
+    let views: Vec<Value> = VIEWS.iter().zip(counts).map(|(key, count)| json!({ "key": key, "count": count })).collect();
+    Ok(reply(StatusCode::OK, &json!({ "items": items, "total": total, "nextCursor": next, "views": views })))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let asked: ApiPrint = serde_json::from_slice(&body).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    begin!(auth, db, conn, req);
+    print_items(req, &auth, &services, &asked.form(&["room", "type"])).await
 }
 
 async fn options(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {

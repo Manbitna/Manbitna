@@ -350,13 +350,14 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
     let fatima_auth = h.bearer_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
     let teacher_auth = h.bearer_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
 
-    // 1. Directory search (budget <= 5: 046 plan.md, one extra statement for all view counts)
+    // 1. Directory search (budget <= 7: 046 plan.md, one statement for all view counts; then the groups
+    // on each row and the group filter's choices on a first page)
     let (status, body, stmts) = h
         .call(Method::GET, &format!("/api/v1/m/{}/students?q=محمد", ids::MEMBERSHIP_SIDR_DIRECTOR), &director_auth, None)
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert!(!body["items"].as_array().unwrap().is_empty());
-    assert!(stmts <= 5, "directory search used {stmts} statements (budget <= 5)");
+    assert!(stmts <= 7, "directory search used {stmts} statements (budget <= 7)");
 
     // 2. Student record (budget <= 5) — director and teacher in reach
     let (status, body, stmts) = h

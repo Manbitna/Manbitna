@@ -6,9 +6,9 @@ import org.junit.Test
 
 class OpenApiContractTest {
     @Test
-    fun generatedContractCoversAll32OperationsFrom002OpenApiSpec() {
+    fun generatedContractCoversAll33OperationsFrom002OpenApiSpec() {
         val ops = OpenApi002Contract.OPERATIONS
-        assertEquals("002 OpenAPI contract must generate all 32 operations", 32, ops.size)
+        assertEquals("002 OpenAPI contract must generate all 34 operations", 34, ops.size)
         assertTrue(ops.contains(OpenApiOperation("GET", "/m/{membershipId}/students")))
         assertTrue(ops.contains(OpenApiOperation("POST", "/m/{membershipId}/students")))
         assertTrue(ops.contains(OpenApiOperation("POST", "/m/{membershipId}/students/print")))

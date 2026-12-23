@@ -39,6 +39,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(base, get(list).post(create))
         .route(&format!("{base}/print"), get(print).post(print_selection))
+        .route(&format!("{base}/print-cards"), axum::routing::post(print_cards))
         .route(&format!("{base}/{{studentId}}"), get(read).patch(patch))
         .route(&format!("{base}/{{studentId}}/status"), axum::routing::post(status))
         .route(&format!("{base}/{{studentId}}/history"), get(history))
@@ -487,12 +488,29 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let counts = crate::students::directory_counts(&req, &dq, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
     let DirectoryPage { hits, next, view } = crate::students::directory_narrowed(&req, &dq, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
     let next_cursor = next.map(|n| if descending { format!("o:{}", narrow.offset + hits.len() as i64) } else { n.encode() });
-    let body = json!({
-        "items": hits.iter().map(|h| hit_json(h, &view)).collect::<Vec<_>>(),
+    // The second line of the phone row names the pupil's groups; the first page brings the filter's choices.
+    let role = req.actor.role;
+    let grouped = role.is_office() || role == domain::Role::Teacher;
+    let ids: Vec<Uuid> = hits.iter().map(|h| h.student_id).collect();
+    let on = req.actor.school.today;
+    let groups = if grouped { db::search::student_groups(&req.tx, &ids, on).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
+    let items: Vec<Value> = hits.iter().map(|h| {
+        let mut item = hit_json(h, &view);
+        if let Some(mine) = groups.get(&h.student_id) {
+            item["groups"] = json!(mine.iter().map(|(_, label)| label).collect::<Vec<_>>());
+        }
+        item
+    }).collect();
+    let choices = if grouped && text.is_empty() { db::search::student_group_choices(&req.tx, crate::students::directory_scope(&req.actor), on).await.map_err(|e| auth.internal(e))? } else { Vec::new() };
+    let mut body = json!({
+        "items": items,
         "next_cursor": next_cursor,
         "views": views.iter().map(|key| json!({ "key": key, "count": view_count(&counts, key) })).collect::<Vec<_>>(),
         "total": counts.total,
     });
+    if grouped && text.is_empty() {
+        body["group_choices"] = json!(choices.iter().map(|(id, label)| json!({ "id": id, "label": label })).collect::<Vec<_>>());
+    }
     Ok(reply(StatusCode::OK, &body))
 }
 
@@ -542,6 +560,19 @@ async fn print_selection(
 ) -> Result<Response, Problem> {
     let fields = print_fields(read_json(&headers, &body)?);
     crate::web::students::directory::print_directory(auth, &db, &services, fields.as_bytes(), false).await
+}
+
+/// `POST /students/print-cards` (046 FR-025): the cards of the selection, one batch (30) at most; the
+/// phones offer it for no more than that. The office alone.
+async fn print_cards(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let fields = print_fields(read_json(&headers, &body)?) + "&batch=1";
+    crate::web::students::directory::print_student_cards(auth, &db, &services, fields.as_bytes()).await
 }
 
 // ---------------------------------------------------------------------------------------------

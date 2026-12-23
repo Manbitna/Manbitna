@@ -175,8 +175,8 @@ pub const TOOLS: &[ToolDef] = &[
         "guardians_list",
         "/guardians",
         [],
-        ["q", "cursor", "limit"],
-        "List or search guardians in the active school."
+        ["q", "view", "sort", "cursor", "limit"],
+        "List or search guardians in the active school. `view` is all or unverified (number not verified); `sort` is name or -name. Answers the count of each view and the total."
     ),
     read_tool!(
         "guardians_get",
@@ -363,8 +363,8 @@ pub const TOOLS: &[ToolDef] = &[
         "staff_list",
         "/staff",
         [],
-        ["q", "kind", "status", "cursor", "limit"],
-        "List or search teachers and employees in the school staff directory."
+        ["q", "kind", "status", "directory", "view", "sort", "cursor", "limit"],
+        "List or search teachers and employees in the school staff directory. `directory` is teachers or employees; `view` is current, ending (contract ending soon) or ended; `sort` is name or -name. Answers the count of each view and the total."
     ),
     read_tool!(
         "staff_get",
@@ -417,8 +417,8 @@ pub const TOOLS: &[ToolDef] = &[
         "groups_list",
         "/groups",
         [],
-        ["programme_id", "academic_year_id", "status", "q"],
-        "List student groups/classes with optional programme, academic year, status, or search filter."
+        ["programme_id", "academic_year_id", "view", "q", "sort", "include_archived"],
+        "List student groups/classes. view: active (default) or archived; optional programme, academic year, search and sort (name, -name); answers the counts of each view."
     ),
     read_tool!(
         "groups_get",
@@ -509,8 +509,8 @@ pub const TOOLS: &[ToolDef] = &[
         "group_roster_get",
         "/groups/{groupId}/roster",
         ["groupId"],
-        ["date", "view"],
-        "Get the active student roster of a group on a given date (defaults to today). A teacher may ask for a view (all, repetition, absent) of their class today."
+        ["on", "view", "q"],
+        "Get the active student roster of a group on a given date (defaults to today). The office may ask for a view: current, upcoming or ended; a teacher for a view of their class today: all, repetition or absent."
     ),
     read_tool!(
         "student_enrolments_list",
@@ -954,7 +954,7 @@ pub const TOOLS: &[ToolDef] = &[
         "register_get",
         "/sessions/{sessionId}/register",
         ["sessionId"],
-        [],
+        ["view", "q"],
         "Inspect a session's attendance register (status, entries, counts, submitter, corrections)."
     ),
     write_tool!(
@@ -1380,8 +1380,8 @@ pub const TOOLS: &[ToolDef] = &[
         "inventory_list",
         "/inventory",
         [],
-        ["q", "room_id", "condition", "status", "category"],
-        "List and filter numbered school equipment items."
+        ["number", "roomId", "noRoom", "type", "condition", "view"],
+        "List numbered school equipment items. view: service (default), good, repair or retired; optional number, room, type filters; answers the counts of each view."
     ),
     read_tool!(
         "inventory_get",
@@ -1430,8 +1430,8 @@ pub const TOOLS: &[ToolDef] = &[
         "admin_people_list",
         "/admin/people",
         [],
-        ["q", "role", "status"],
-        "List school people, active/invited/ended memberships, and pending invitations."
+        ["q", "view", "show", "role", "status", "cursor"],
+        "List school people, active/invited/ended memberships, and pending invitations. `view`: all, without-email, address-unset or invited, with a count of each; `show`: staff, guardians, students or all."
     ),
     write_tool!(
         "admin_person_create",

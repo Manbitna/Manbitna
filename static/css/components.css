@@ -1525,6 +1525,7 @@ margin: 0;
 .dv :is(th, td):last-child { padding-inline-end: 12px; }
 .dv col.dv-cck { inline-size: 56px; }
 .dv col.dv-cact { inline-size: 76px; }
+.dv table:has(.dv-act) col.dv-cact { inline-size: 168px; }
 .dv col[data-w="10"] { inline-size: 10%; }
 .dv col[data-w="12"] { inline-size: 12%; }
 .dv col[data-w="14"] { inline-size: 14%; }
