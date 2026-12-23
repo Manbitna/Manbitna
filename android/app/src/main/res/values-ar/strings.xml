@@ -1880,6 +1880,8 @@
     <string name="absence_confirmed_by">أكّده %1$s</string>
     <string name="absence_affected_title">الحصص المتأثرة</string>
     <string name="absence_affected_empty">لا توجد حصص متأثرة بهذه الفترة.</string>
+    <string name="absence_affected_none_open">كل الحصص المتأثرة تم القرار بشأنها.</string>
+    <string name="absence_affected_none_decided">لم يُتّخذ قرار لأي حصة متأثرة بعد.</string>
     <string name="absence_empty">لا توجد غيابات مسجّلة.</string>
     <string name="absence_saved_toast">تم تسجيل الغياب.</string>
     <string name="absence_confirmed_toast">تم تأكيد الغياب.</string>

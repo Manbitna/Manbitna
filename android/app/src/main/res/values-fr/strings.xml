@@ -1825,6 +1825,8 @@
     <string name="absence_confirmed_by">Confirmée par %1$s</string>
     <string name="absence_affected_title">Séances concernées</string>
     <string name="absence_affected_empty">Aucune séance concernée sur cette période.</string>
+    <string name="absence_affected_none_open">Toutes les séances concernées ont une décision.</string>
+    <string name="absence_affected_none_decided">Aucune séance concernée n’a encore de décision.</string>
     <string name="absence_empty">Aucune absence enregistrée.</string>
     <string name="absence_saved_toast">Absence enregistrée.</string>
     <string name="absence_confirmed_toast">Absence confirmée.</string>

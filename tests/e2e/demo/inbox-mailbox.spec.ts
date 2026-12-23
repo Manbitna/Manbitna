@@ -21,7 +21,7 @@ test('inbox push and fallback email appear in the publishing copy and reset clea
   await page.goto(`${inbox}/preferences`);
   await page.locator('button[name="enabled"][value="true"]').click();
   await page.goto(`${inbox}/drafts`);
-  await page.locator('form[action$="/drafts"] button[data-variant="primary"]').click();
+  await page.locator('form[method="post"][action$="/drafts"] > button').click();
   const text = 'هذا النص التجريبي خاص بصندوق المدرسة';
   await page.locator('#inbox-body').fill(text);
   const audience = page.locator('#inbox-audience');

@@ -125,7 +125,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   const counts = await page.locator('[data-count]').evaluateAll(nodes => nodes.reduce((total, node) => total + Number(node.getAttribute('data-value')), 0));
   expect(counts).toBe(await page.getByTestId('row').count());
   await shot('sent');
-  const opener = page.locator('a[data-sheet-open^="correct-"]').first();
+  const opener = page.locator('a[href^="#correct-"]:visible').first();
   await opener.focus();
   await page.keyboard.press('Enter');
   const dialog = page.locator('dialog.sheet:visible');
@@ -142,10 +142,10 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await form.locator('[name="reason"]').fill('قدّمت الأسرة عذرًا مكتوبًا');
   await form.locator('button[type="submit"]').click();
   await expect(page.getByTestId('register-history')).toContainText('قدّمت الأسرة عذرًا مكتوبًا');
-  await page.locator('a[data-sheet-open^="correct-"]').first().click();
+  await page.locator('a[href^="#correct-"]:visible').first().click();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog.sheet:visible')).toHaveCount(0);
-  await expect(page.locator('a[data-sheet-open^="correct-"]').first()).toBeFocused();
+  await expect(page.locator('a[href^="#correct-"]:visible').first()).toBeFocused();
   await paired(page);
   await shot('corrected');
   expect((await new AxeBuilder({ page }).include('main').analyze()).violations).toEqual([]);
@@ -160,16 +160,22 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await paired(page);
 
   await page.goto(`${base}/director/absences`);
-  const absences = await page.locator('tbody .dv-r a.dv-id').evaluateAll(links => links.map(link => link.getAttribute('href')!));
   await page.locator('tbody .dv-r a.dv-id').first().click();
   await expect(page.getByTestId('affected-sessions').locator('tbody .dv-r').first()).toBeVisible();
   await paired(page);
   await shot('affected');
-  await page.goto(absences[1]);
+  await page.goto(`${base}/director/absences?view=past`);
+  await page.locator('tbody .dv-r a.dv-id').last().click();
+  await expect(page.getByTestId('affected-sessions')).toContainText('كل الحصص المتأثرة تم القرار بشأنها.');
+  await page.getByTestId('affected-sessions').locator('a[href*="view=decided"]').click();
+  await expect(page).toHaveURL(/view=decided/);
   await paired(page);
   await page.getByTestId('affected-sessions').locator('tbody .dv-r a.dv-id').first().click();
   await expect(page.getByTestId('cover-options')).toBeVisible();
   await page.locator('.app-page .page-header a.hdr-btn').first().click();
+  // Only a decided class has a history.
+  await page.locator('main .dv a[href*="view=decided"]').first().click();
+  await expect(page).toHaveURL(/view=decided/);
   const coverRow = page.locator('tbody .dv-r').first();
   const historyHref = await coverRow.locator('a[href$="/history"]').getAttribute('href');
   const optionsHref = await coverRow.locator('a.dv-id').getAttribute('href');
@@ -252,7 +258,7 @@ test('013 correction sheet opens and closes without JavaScript', async ({ browse
   }
   expect(sent).not.toBe('');
   await page.goto(sent);
-  await page.locator('a[data-sheet-open^="correct-"]').first().click();
+  await page.locator('a[href^="#correct-"]:visible').first().click();
   await expect(page.locator('dialog.sheet:visible')).toHaveCount(1);
   const form = page.locator('dialog.sheet:visible form[action$="/corrections"]');
   await expect(form.locator('select')).toHaveValue('');
@@ -260,7 +266,7 @@ test('013 correction sheet opens and closes without JavaScript', async ({ browse
   await form.locator('[name="reason"]').fill('تصحيح نموذج دون جافاسكربت');
   await form.locator('button[type="submit"]').click();
   await expect(page.getByTestId('register-history')).toContainText('تصحيح نموذج دون جافاسكربت');
-  await page.locator('a[data-sheet-open^="correct-"]').first().click();
+  await page.locator('a[href^="#correct-"]:visible').first().click();
   await page.locator('dialog.sheet:visible [data-sheet-close]').click();
   await expect(page.locator('dialog.sheet:visible')).toHaveCount(0);
   await context.close();

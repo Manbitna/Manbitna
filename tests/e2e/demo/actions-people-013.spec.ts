@@ -39,7 +39,7 @@ test('013 director action sheets and directory match the approved desktop and ph
   await page.keyboard.press('Escape');
   await expect(add).toBeFocused();
   await page.goto(`${root}/admin/people?show=all`);
-  await expect(page.locator('.people-directory')).toHaveCount(1);
+  await expect(page.locator('main .dv')).toHaveCount(1);
   await shot(page, `people-${phone ? 'phone' : 'desktop'}`);
   const invite = page.locator('.band-actions a[href="#invite-person"]');
   await expect(invite).toBeInViewport();
@@ -48,7 +48,7 @@ test('013 director action sheets and directory match the approved desktop and ph
   await shot(page, `invite-${phone ? 'phone' : 'desktop'}`);
   await page.keyboard.press('Escape');
   for (const [label, tag] of [['بلا حساب', 'unlinked'], ['حساب مرتبط', 'linked']] as const) {
-    const row = page.locator('tr[data-testid=row]').filter({ has: page.locator('.people-access', { hasText: label }) }).first();
+    const row = page.locator('tr[data-testid=row]').filter({ hasText: label }).first();
     await row.locator('a.dv-id').click();
     await expect(page.locator('#person-editor')).toBeVisible();
     await expect(page.locator('#person-editor').getByRole('button', { name: 'حفظ التغييرات' })).toBeInViewport({ ratio: 1 });
@@ -85,7 +85,7 @@ test('013 French directory and editor retain LTR and enlarged text', async ({ br
   const root = new URL(page.url()).pathname.replace(/\/$/, '');
   await page.goto(`${root}/admin/people`);
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await page.locator('tr[data-testid=row]').first().locator('[data-person-edit]').last().click();
+  await page.locator('tr[data-testid=row]').first().locator('a.dv-id').click();
   await expect(page.locator('#person-editor')).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });

@@ -185,6 +185,52 @@
         }
       }
     },
+    "absence-affected-none-decided" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُتّخذ قرار لأي حصة متأثرة بعد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No affected session has a decision yet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune séance concernée n’a encore de décision."
+          }
+        }
+      }
+    },
+    "absence-affected-none-open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الحصص المتأثرة تم القرار بشأنها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every affected session has a decision."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les séances concernées ont une décision."
+          }
+        }
+      }
+    },
     "absence-affected-title" : {
       "extractionState" : "manual",
       "localizations" : {

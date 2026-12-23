@@ -1827,6 +1827,8 @@
     <string name="absence_confirmed_by">Confirmed by %1$s</string>
     <string name="absence_affected_title">Affected sessions</string>
     <string name="absence_affected_empty">No sessions are affected in this range.</string>
+    <string name="absence_affected_none_open">Every affected session has a decision.</string>
+    <string name="absence_affected_none_decided">No affected session has a decision yet.</string>
     <string name="absence_empty">No absences recorded.</string>
     <string name="absence_saved_toast">Absence recorded.</string>
     <string name="absence_confirmed_toast">Absence confirmed.</string>

@@ -60,7 +60,7 @@ test.describe('013 readable records', () => {
       if (await link.count()) {
         await link.click();
         await expect(page.getByTestId('register-state')).toBeVisible();
-        const opener = page.locator('a[data-sheet-open^="correct-"]').first();
+        const opener = page.locator('a[href^="#correct-"]:visible').first();
         if (await opener.count()) {
           await opener.click();
           await expect(page.locator('dialog.sheet:visible')).toHaveCount(1);

@@ -638,7 +638,13 @@ async fn render_detail(
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let state = ListState::parse(AFFECTED, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let list = queue::data_view(tr, &fmt, &state, &affected_spec(tr, format!("{}/{}", base_for(&req.actor), row.id)), &AFFECTED_SORTS, &affected_items(req, tr, row));
+    let items = affected_items(req, tr, row);
+    let mut spec = affected_spec(tr, format!("{}/{}", base_for(&req.actor), row.id));
+    if !items.is_empty() {
+        // Sessions are affected: this view of them alone is empty.
+        spec.empty = tr.t(if state.view == "todecide" { "absence-affected-none-open" } else { "absence-affected-none-decided" });
+    }
+    let list = queue::data_view(tr, &fmt, &state, &spec, &AFFECTED_SORTS, &items);
     // Only the list's own reload takes the list alone: a refused confirmation answers with the page.
     if status == StatusCode::OK && headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
         return Ok(private_no_store(render(status, &crate::data_view::Fragment { v: list }, headers)?));
