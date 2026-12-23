@@ -1,7 +1,6 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
-{% block page_head %}<script src="/js/tabs.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}

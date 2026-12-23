@@ -15,8 +15,7 @@ Students is the reference. Read `crates/app/src/web/students/directory.rs` next 
    steps in `data-view.css` (the CSP refuses `style`).
 4. Put the frequent action in `RowActions::button` and the rest under `items`. A write is a `post`
    action, so it works without JavaScript.
-5. The page is the page header and `dv::data_view(list)`, with `/js/data-view.js` in `page_head`, and `/js/tabs.js` beside it
-   when the page has section tabs. An
+5. The page is the page header and `dv::data_view(list)`, with `/js/data-view.js` in `page_head`. An
    `HX-Request` gets `Fragment { v }`, the list alone. Delete the old rows template.
 6. Call `counted()` so the footer says how many of the total are shown.
 

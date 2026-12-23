@@ -42,6 +42,9 @@ test.describe('027: group roster, messages and calendar', () => {
     const page = await office(browser, baseURL);
     await page.goto(`${ROOT}/inbox`);
     const folders = page.getByRole('navigation', { name: 'رسائل المدرسة' });
+    // On a phone the tabs that do not fit are under «المزيد» (046 FR-007).
+    const more = folders.locator('.tab-more summary');
+    if (await more.isVisible()) await more.click();
     for (const name of ['الوارد', 'المرسل', 'المسودات', 'المحادثات الخاصة', 'الأرشيف']) await expect(folders.getByRole('link', { name })).toBeVisible();
     await expect(folders.getByRole('link', { name: 'تفضيلات التنبيهات' })).toHaveCount(0);
     await expect(page.getByTestId('inbox-settings-links')).toBeVisible();

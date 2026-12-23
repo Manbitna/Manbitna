@@ -2,8 +2,6 @@
 // row does, the keyboard, a browser without JavaScript, three widths with axe, and WebKit for the
 // link stretched over a table row. It only reads the fixtures.
 import AxeBuilder from '@axe-core/playwright';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test, expect, webkit, type Cookie, type Page } from '@playwright/test';
 import { needsDatabase, sessionCookies, DIRECTOR } from './auth/support';
 
@@ -178,14 +176,4 @@ test('section tabs stay on one line, with the rest under «المزيد»', asyn
   await nav.locator('.tab-more summary').click();
   await expect(nav.locator('.tab-more .tab').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-});
-
-test('every page with section tabs loads the script that keeps them on one line', async () => {
-  const root = join(__dirname, '../../crates/app/templates');
-  const pages = readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .filter((f) => f.endsWith('.html') && !/^(components|design)/.test(f))
-    .map((f) => [f, readFileSync(join(root, f), 'utf8')])
-    .filter(([, html]) => html.includes('nav::tabs('));
-  expect(pages.length).toBeGreaterThan(0);
-  for (const [file, html] of pages) expect(html, file).toContain('/js/tabs.js');
 });

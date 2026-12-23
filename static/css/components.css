@@ -4090,6 +4090,10 @@ nav.tabs[data-fit] > .tab {
 flex: none;
 white-space: nowrap;
 }
+nav.tabs[data-fit="tight"] > .tab[data-selected] {
+flex: 0 1 auto;
+white-space: normal;
+}
 .tab-more {
 position: relative;
 flex: none;
@@ -4106,7 +4110,7 @@ position: absolute;
 z-index: calc(var(--mb-z-header) + 1);
 inset-inline-end: 0;
 display: grid;
-min-inline-size: 12rem;
+min-inline-size: min(12rem, 80vw);
 background-color: var(--mb-bg);
 border: var(--mb-hair) solid var(--mb-line);
 border-radius: var(--mb-radius-control);

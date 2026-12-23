@@ -1,5 +1,5 @@
 /* Section tabs on one line (046 FR-007): the ones that do not fit go under «المزيد». Without this
-   script they wrap, so nothing is ever out of reach. Every page with `nav::tabs` loads it. */
+   script they wrap, so nothing is ever out of reach. `nav::tabs` loads it. */
 (() => {
   const fit = () => document.querySelectorAll("nav.tabs").forEach((nav) => {
     const label = nav.closest("[data-more]")?.dataset.more;
@@ -20,6 +20,7 @@
       if (!nav.mbTabs[i].hasAttribute("data-selected")) more.lastChild.prepend(nav.mbTabs[i]);
     }
     more.hidden = !more.lastChild.childElementCount;
+    if (wide()) nav.dataset.fit = "tight";
   });
   // A nav changes height when its text grows, which no resize event says.
   const tabs = new ResizeObserver(fit);

@@ -378,6 +378,10 @@ pub fn measure(root: &Path) -> Result<Report, String> {
         };
         let (app_srcs, app_inline) = scripts_of(&inherited);
         let (mut srcs, mut inline) = scripts_of(&html);
+        // `nav::tabs` writes its own script tag, out of sight of the scan (046).
+        if html.contains("nav::tabs(") {
+            srcs.push("/js/tabs.js".into());
+        }
         srcs.splice(0..0, base_srcs.iter().chain(&app_srcs).cloned());
         inline.splice(0..0, base_inline.iter().chain(&app_inline).cloned());
         let mut bytes = 0;

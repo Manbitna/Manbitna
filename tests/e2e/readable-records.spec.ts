@@ -45,7 +45,8 @@ test.describe('013 readable records', () => {
           const root = document.documentElement;
           root.style.fontSize = `${parseFloat(getComputedStyle(root).fontSize) * 2}px`;
         });
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} 200%`).toBeLessThanOrEqual(2);
+        // Polled: the section tabs refit on the frame after the text grows (046 FR-007).
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), { message: `${path} 200%` }).toBeLessThanOrEqual(2);
         await context.close();
       }
     }
