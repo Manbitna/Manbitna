@@ -75,7 +75,8 @@ test('finance pickers refresh and clear as the query changes', async ({ browser,
   await page.fill('#q', '');
   await expect(page.locator('[data-testid="charge-student-results"]')).toHaveCount(0);
 
-  await page.goto(`${BASE}/payers`);
+  // Everyone: whether كريم owes anything depends on the test above.
+  await page.goto(`${BASE}/payers?view=all`);
   await page.fill('#dv-q-payers', 'كريم');
   await expect(page.locator('#dv-payers')).toContainText('كريم');
   await page.fill('#dv-q-payers', 'لايوجدمطابق');

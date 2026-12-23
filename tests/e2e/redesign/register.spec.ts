@@ -10,7 +10,7 @@ test.describe('027 US2: the office register', () => {
 
   test('mark, undo and refill, review, send, correct; the history keeps both', async ({ browser, baseURL }, info) => {
     const url = baseURL ?? 'http://localhost:8787';
-    await withOneOffRegister(browser, await (await browser.newContext({ baseURL: url })).newPage(), url, info.project.name === 'phone' ? '00:35' : '00:20', async ({ href, officeCookies }) => {
+    await withOneOffRegister(browser, await (await browser.newContext({ baseURL: url })).newPage(), url, info.project.name === 'phone' ? '01:05' : '00:20', async ({ href, officeCookies }) => {
       const ctx = await browser.newContext({ ...info.project.use, baseURL: url });
       await ctx.addCookies(officeCookies!);
       const page = await ctx.newPage();

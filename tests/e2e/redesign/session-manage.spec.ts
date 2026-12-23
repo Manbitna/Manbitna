@@ -10,7 +10,7 @@ test.describe('027 US2: session management', () => {
 
   test('cancelling needs a reason, shows on the session page, and a stale page is refused', async ({ browser, baseURL }, info) => {
     const url = baseURL ?? 'http://localhost:8787';
-    const start = info.project.name === 'phone' ? '00:05' : '00:35';
+    const start = info.project.name === 'phone' ? '00:50' : '00:35';
     await withOneOffRegister(browser, await (await browser.newContext({ baseURL: url })).newPage(), url, start, async ({ href, officeCookies }) => {
       const id = href.match(/sessions\/([0-9a-f-]+)\/register/)![1];
       const director = '/s/nour/director';

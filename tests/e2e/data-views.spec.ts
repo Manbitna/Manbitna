@@ -161,6 +161,21 @@ for (const width of [1280, 768, 390]) {
   });
 }
 
+test('letters typed as the results arrive are searched too', async ({ page }) => {
+  await open(page);
+  // `afterSwap` is the moment htmx has replaced the bar and does not listen to the new one yet.
+  await page.evaluate(() => {
+    const type = (text: string) => {
+      const q = document.querySelector<HTMLInputElement>('#dv-q-students')!;
+      q.value = text;
+      q.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    document.addEventListener('htmx:afterSwap', () => type('zzzz'), { once: true });
+    type('aaaa');
+  });
+  await expect(page).toHaveURL(/[?&]q=zzzz/);
+});
+
 test('section tabs stay on one line, with the rest under «المزيد»', async ({ page }) => {
   await page.context().addCookies(director);
   await page.setViewportSize({ width: 390, height: 800 });

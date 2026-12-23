@@ -141,6 +141,14 @@
       const failed = e.detail.elt.closest?.("[data-dv]")?.querySelector(".dv-failed");
       if (failed) failed.hidden = false;
     });
-  document.addEventListener("htmx:afterSettle", init);
+  // htmx drops letters typed while the results replace the bar: search again when the field moved on.
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    const q = e.target.matches(".dv-bar") && e.target.elements.q;
+    if (q) q.dataset.sent = q.value;
+  });
+  document.addEventListener("htmx:afterSettle", () => {
+    init();
+    all(document, ".dv-bar [data-sent]").forEach((q) => q.value !== q.dataset.sent && q.form.requestSubmit());
+  });
   init();
 })();
