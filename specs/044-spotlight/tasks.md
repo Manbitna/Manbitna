@@ -78,3 +78,7 @@ Files: `ios/`.
 ## Close (after all tracks)
 - [ ] T042 `cargo run -p tokens -- parity`, same top row and values on all clients for stories 2–4 (SC-002, SC-005), timing check (SC-003)
 - [ ] T043 `specs/README.md` status, quickstart walk, Arabic copy review, pull request
+
+## Fixes
+- [x] T044 [I] Scrolling the results reopened the keyboard and lost the field: field outside the scroll view,
+  a drag closes the keyboard; regression test `SpotlightKeyboardTests` (FR-003)
