@@ -1,19 +1,11 @@
 {% extends "ops/base.html" %}
 {# The people of a school under a support grant (feature 001 T080, T081, FR-022): read only, names and
    roles, no contact data. Every request is audited in the school. #}
-{% import "components/content.html" as content %}
+{% import "components/data-view.html" as dv %}
+{% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
 {% block ops_page %}
 <a class="btn" data-variant="quiet" href="{{ back_href }}">{{ back_label }}</a>
 {{ fb::banner("info", banner) }}
-{% if people.is_empty() %}{{ fb::empty(empty_text) }}{% else %}<p class="t-small">{{ count }}</p>{% endif %}
-<ul class="rows" data-testid="people">
-  {% for p in people %}
-  {{ content::row(p.name, p.roles) }}
-  {% endfor %}
-</ul>
-<div class="cluster">
-  {% if let Some(start) = previous %}<a class="btn" data-variant="secondary" rel="prev" href="?offset={{ start }}">{{ tr.t("ops-people-previous") }}</a>{% endif %}
-  {% if let Some(start) = next %}<a class="btn" data-variant="secondary" rel="next" href="?offset={{ start }}">{{ tr.t("ops-people-next") }}</a>{% endif %}
-</div>
+<div data-testid="people">{{ dv::data_view(list) }}</div>
 {% endblock %}

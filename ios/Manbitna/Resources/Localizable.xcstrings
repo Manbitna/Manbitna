@@ -52154,71 +52154,48 @@
         }
       }
     },
-    "ops-people-next" : {
+    "ops-people-roles" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الصفحة التالية"
+            "value" : "الأدوار"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Next page"
+            "value" : "Roles"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Page suivante"
+            "value" : "Rôles"
           }
         }
       }
     },
-    "ops-people-previous" : {
+    "ops-people-search" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الصفحة السابقة"
+            "value" : "ابحث بالاسم"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Previous page"
+            "value" : "Search by name"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Page précédente"
-          }
-        }
-      }
-    },
-    "ops-people-range" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عرض %1$@ إلى %2$@ من أصل %3$@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Showing %1$@ to %2$@ of %3$@ people."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personnes %1$@ à %2$@ sur %3$@."
+            "value" : "Rechercher par nom"
           }
         }
       }
@@ -52426,6 +52403,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Métadonnées des écoles uniquement. Les dossiers d'une école n'apparaissent ici qu'avec un accès de support accordé par l'école."
+          }
+        }
+      }
+    },
+    "ops-schools-search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث باسم المدرسة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search for a school"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher une école"
           }
         }
       }

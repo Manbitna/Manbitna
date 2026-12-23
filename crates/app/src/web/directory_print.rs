@@ -156,7 +156,6 @@ async fn finish(req: Request<'_>, auth: &Auth, services: &Services, html: String
 }
 
 /// The product's own mark in place of a school's letterhead, for the operator console (046 FR-028).
-#[allow(dead_code)] // the operator lists of 046 wave 2 print with it
 pub(crate) fn operator_head(mut head: Head) -> Head {
     head.school = "منبتنا · Manbitna".to_string();
     head.running_school = head.school.clone();

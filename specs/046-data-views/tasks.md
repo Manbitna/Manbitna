@@ -54,7 +54,7 @@ Tick a task only when its check passes. Each session works on its own phase and 
 - [x] T026 [US2] Notice drafts, Notice recipients
 - [x] T027 [US4] My groups, Class roster with the behaviour note for selected pupils, Class progress (FR-025)
 - [x] T028 [US4] Statement
-- [ ] T029 [US2] Schools, School people, Usage (web only)
+- [x] T029 [US2] Schools, School people, Usage (web only)
 
 ## Phase 5: Day lists (session `day-lists`, wave 2)
 
@@ -131,4 +131,9 @@ Directories rest (Phase 4, `directories-rest`):
   added. The older «incomplete», «homework» and «absent» choices stay as a filter beside the views.
 - My groups and Class roster: the phones offer no sorting, and their ⋯ has no «Progress» entry (they
   have no class progress screen). The API adds results and views only when `view` is asked for.
+- Operator lists (Schools, School people, Usage): a support access is a read-only transaction and the
+  console has no school, so their documents add no browser time to the usage count, and no
+  `directory.printed` entry is written. A School people print shows in the school's trail as one more
+  `support.access`. Both need a new SQL function. Usage rows have no «Status» view and Schools no
+  status view: `contracts/lists.md` gives them none.
 

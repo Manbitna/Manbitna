@@ -923,6 +923,9 @@
     <string name="ops_schools_title">المدارس</string>
     <string name="ops_schools_intro">بيانات تعريفية عن المدارس فقط. لا تظهر هنا سجلّات المدارس إلا بوصول دعم تمنحه المدرسة.</string>
     <string name="ops_schools_empty">لا توجد مدارس.</string>
+    <string name="ops_schools_search">ابحث باسم المدرسة</string>
+    <string name="ops_people_search">ابحث بالاسم</string>
+    <string name="ops_people_roles">الأدوار</string>
     <string name="ops_status_provisioning">قيد الإعداد</string>
     <string name="ops_status_active">نشطة</string>
     <string name="ops_status_suspended">موقوفة</string>
@@ -939,9 +942,6 @@
     <string name="ops_people_title">أشخاص المدرسة</string>
     <string name="ops_people_banner">وصول دعم بغرض: %1$s. ينتهي في %2$s. يُسجَّل كل طلب في سجلّ تدقيق المدرسة.</string>
     <string name="ops_people_empty">لا يوجد أشخاص في هذه المدرسة.</string>
-    <string name="ops_people_range">عرض %1$s إلى %2$s من أصل %3$s.</string>
-    <string name="ops_people_previous">الصفحة السابقة</string>
-    <string name="ops_people_next">الصفحة التالية</string>
     <string name="android_report_my_absence">الإبلاغ عن غيابي</string>
     <string name="android_family_records">ملفات الأبناء</string>
     <string name="android_my_school_record">ملفّي المدرسي</string>

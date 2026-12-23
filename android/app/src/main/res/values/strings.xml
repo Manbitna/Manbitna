@@ -891,6 +891,9 @@
     <string name="ops_schools_title">Schools</string>
     <string name="ops_schools_intro">School metadata only. A school\'s records appear here only under a support grant that the school gives.</string>
     <string name="ops_schools_empty">No schools.</string>
+    <string name="ops_schools_search">Search for a school</string>
+    <string name="ops_people_search">Search by name</string>
+    <string name="ops_people_roles">Roles</string>
     <string name="ops_status_provisioning">Being set up</string>
     <string name="ops_status_active">Active</string>
     <string name="ops_status_suspended">Suspended</string>
@@ -2350,9 +2353,6 @@
     <string name="family_today_detail">%1$s session · %2$s</string>
     <string name="family_today_not_published">Today’s attendance is not published yet</string>
     <string name="family_today_no_class">No classes today.</string>
-    <string name="ops_people_range">Showing %1$s to %2$s of %3$s people.</string>
-    <string name="ops_people_previous">Previous page</string>
-    <string name="ops_people_next">Next page</string>
     <string name="android_report_my_absence">Report my absence</string>
     <string name="android_family_records">My children’s records</string>
     <string name="android_my_school_record">My school record</string>

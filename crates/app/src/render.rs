@@ -61,6 +61,11 @@ pub struct SchoolFormat {
 }
 
 impl SchoolFormat {
+    /// The operator console, outside any school: the operator's digits, Gregorian dates, UTC.
+    pub fn console(tr: Translator) -> SchoolFormat {
+        SchoolFormat { digits: tr.digits, months: MonthNames::Maghreb, calendar: CalendarDisplay::Gregorian, zone: Tz::UTC, lang: tr.lang, translator: tr }
+    }
+
     /// The settings of a school row, for a page in the language of `tr`. A value the code does not
     /// know (it cannot be stored, but an old row is possible) falls back to the Algerian defaults:
     /// Western digits, Maghreb months, Gregorian, `Africa/Algiers`.

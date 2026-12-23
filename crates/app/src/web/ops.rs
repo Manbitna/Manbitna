@@ -21,13 +21,13 @@ use arabic::digits::localise_digits;
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{Days, NaiveDate};
 use db::operator::{
-    FirstInvitation, NewFirstInvitation, NewSchool, OperatorSchool, begin_console, begin_school_access, schools,
+    FirstInvitation, NewFirstInvitation, NewSchool, OperatorSchool, SchoolAccess, begin_console, begin_school_access, schools,
 };
 use db::persons::{PeopleQuery, list_people_with_facets};
 use i18n::{Args, Translator};
@@ -36,6 +36,10 @@ use uuid::Uuid;
 use crate::Config;
 use crate::account::{Session, layout_for_account};
 use crate::auth::{Token, clear_session_cookie};
+use crate::data_view::{Action as RowAction, DataView, DvColumn, Filter, ListDef, ListState, Row, RowActions};
+use crate::pdf::{self, PdfError};
+use crate::render::SchoolFormat;
+use crate::web::{directory_print, listing};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::jobs::quota_date;
@@ -56,11 +60,14 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route("/ops", get(to_console))
         .route("/ops/", get(schools_page))
+        .route("/ops/print", post(print_schools))
         .route("/ops/usage", get(usage_page))
+        .route("/ops/usage/print", post(print_usage))
         .route("/ops/schools/new", get(new_school).post(create_school))
         .route("/ops/schools/{school_id}", get(school_page))
         .route("/ops/schools/{school_id}/invite", post(resend_first))
         .route("/ops/schools/{school_id}/people", get(people_page))
+        .route("/ops/schools/{school_id}/people/print", post(print_people))
         .route("/ops/sign-out", post(sign_out))
 }
 
@@ -128,7 +135,7 @@ macro_rules! ops_page {
     };
 }
 
-ops_page!(SchoolsPage, "ops/schools.html", { intro: String, empty_text: String, schools: Vec<SchoolRow> });
+ops_page!(SchoolsPage, "ops/schools.html", { intro: String, list: DataView });
 ops_page!(SchoolPage, "ops/school.html", {
     back_label: String, details: Vec<Detail>, records_href: Option<String>, records_label: String, no_grant: String,
     invitation: Option<FirstInvitation>, invitation_details: Vec<Detail>, resend_action: String,
@@ -137,14 +144,8 @@ ops_page!(SchoolPage, "ops/school.html", {
 ops_page!(ProvisionPage, "ops/provision.html", {
     values: ProvisionValues, errors: SetupErrors, timezones: Vec<crate::ui_forms::Choice>,
 });
-ops_page!(PeoplePage, "ops/people.html", {
-    back_href: String, back_label: String, banner: String, people: Vec<PersonRow>, empty_text: String,
-    count: String, previous: Option<i64>, next: Option<i64>,
-});
-ops_page!(UsagePage, "ops/usage.html", {
-    intro: String, alerts: Vec<String>, caption: String, columns: Vec<Column>, rows: Vec<TableRow>, empty_text: String,
-    demo: Option<DemoUsage>,
-});
+ops_page!(PeoplePage, "ops/people.html", { back_href: String, back_label: String, banner: String, list: DataView });
+ops_page!(UsagePage, "ops/usage.html", { intro: String, alerts: Vec<String>, list: DataView, demo: Option<DemoUsage> });
 
 /// The anonymous counts of a demo deployment (feature 010 FR-016): live copies, and copies created,
 /// erased and refused per day. `None` in every build without the demo.
@@ -157,17 +158,21 @@ pub struct DemoUsage {
     pub empty_text: String,
 }
 
-pub struct SchoolRow {
-    pub name: String,
-    pub secondary: String,
-    pub href: String,
-    pub chip_kind: String,
-    pub chip_label: String,
+const SCHOOLS: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name"], aliases: &[] };
+const PEOPLE: ListDef<'static> = ListDef { views: &[], filters: &["school"], sorts: &["default", "name"], aliases: &[] };
+const USAGE: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default"], aliases: &[] };
+
+fn found(text: &str, q: &str) -> bool {
+    arabic::normalise(text).contains(&arabic::normalise(q))
 }
 
-pub struct PersonRow {
-    pub name: String,
-    pub roles: String,
+fn sort_rows(rows: &mut [Row], state: &ListState) {
+    if state.sort == "name" {
+        rows.sort_by(|a, b| a.name.cmp(&b.name));
+        if state.desc {
+            rows.reverse();
+        }
+    }
 }
 
 macro_rules! build {
@@ -279,7 +284,7 @@ fn provision_page(
         values: values, errors: errors,
         timezones: domain::settings::SUPPORTED_TIMEZONES.iter().map(|z| crate::ui_forms::Choice::new(*z, *z)).collect(),
     });
-    Ok(no_store(render(status, &page, &axum::http::HeaderMap::new())?))
+    Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
 async fn new_school(session: Session, Extension(db): Extension<Db>) -> Result<Response, Box<Problem>> {
@@ -526,47 +531,117 @@ async fn refused(session: &Session, client: &db::tokio_postgres::Client) -> Prob
     }
 }
 
-async fn schools_page(session: Session, Extension(db): Extension<Db>) -> Result<Response, Box<Problem>> {
+/// Every school of the platform, metadata only: the rows of the state, or of the selection.
+async fn school_list(session: &Session, db: &Db, state: &ListState, ids: Option<&[Uuid]>) -> Result<DataView, Box<Problem>> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
     let Some(console) =
         begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
-        return Err(refused(&session, &conn).await.into());
+        return Err(refused(session, &conn).await.into());
     };
-    let list = schools(&console.tx, None).await.map_err(|e| session.internal(e))?;
+    let found_schools = schools(&console.tx, None).await.map_err(|e| session.internal(e))?;
     console.commit().await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
-    let rows = list
+    let mut list = listing::empty_list(tr, "ops-schools", tr.t("ops-schools-title"), "/ops/".into(), state, tr.t("ops-schools-empty"));
+    list.print = "/ops/print".into();
+    list.search = Some((tr.t("ops-schools-search"), state.q.clone()));
+    list.columns = vec![
+        listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, "/ops/"),
+        DvColumn { optional: true, ..listing::column(tr, "slug", "ops-school-detail-slug", 20) },
+        DvColumn { trail: true, ..listing::column(tr, "status", "ops-school-detail-status", 18) },
+        DvColumn { optional: true, ..listing::column(tr, "support", "ops-school-detail-support", 30) },
+    ];
+    list.rows = found_schools
         .iter()
+        .filter(|s| listing::chosen(ids, s.school_id) && (found(&school_name(s), &state.q) || found(&s.slug, &state.q)))
         .map(|s| {
-            let (chip_kind, chip_label) = match s.support_grant_ends_at {
-                Some(ends) => {
-                    ("present".to_string(), tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))))
-                }
-                None => (String::new(), String::new()),
-            };
-            SchoolRow {
+            let support = s.support_grant_ends_at.map_or(String::new(), |ends| tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))));
+            let status = status_text(tr, &s.status);
+            let href = format!("/ops/schools/{}", s.school_id);
+            Row {
+                id: s.school_id.to_string(),
                 name: school_name(s),
-                secondary: format!("{} · {}", status_text(tr, &s.status), s.slug),
-                href: format!("/ops/schools/{}", s.school_id),
-                chip_kind,
-                chip_label,
+                second: [s.slug.clone(), support.clone()].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · "),
+                cells: vec![Cell::plain(school_name(s)), Cell::ltr_text(s.slug.clone()), Cell::plain(status), Cell::plain(support)],
+                actions: RowActions {
+                    button: None,
+                    items: s.support_grant_ends_at.map(|_| RowAction::link("users", tr.t("ops-school-records"), format!("{href}/people"))).into_iter().collect(),
+                },
+                href,
+                testid: "school-row".into(),
+                ..Row::default()
             }
         })
         .collect();
+    sort_rows(&mut list.rows, state);
+    Ok(list)
+}
+
+async fn schools_page(session: Session, headers: HeaderMap, Query(query): Query<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Box<Problem>> {
+    let state = ListState::parse(SCHOOLS, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let list = school_list(&session, &db, &state, None).await?;
+    let tr = session.translator;
+    let list = listing::paged(list, &state, &SchoolFormat::console(tr));
+    if listing::wants_list(&headers) {
+        return Ok(listing::fragment(list, &headers)?);
+    }
     let mut chrome = shell(&session, "schools", tr.t("ops-schools-title"));
     chrome.no_actions.push(HeaderAction {
         icon: "plus".into(),
         label: tr.t("ops-setup-title"),
         href: "/ops/schools/new".into(),
     });
-    let page = build!(SchoolsPage, chrome, {
-        intro: tr.t("ops-schools-intro"),
-        empty_text: tr.t("ops-schools-empty"),
-        schools: rows,
+    let page = build!(SchoolsPage, chrome, { intro: tr.t("ops-schools-intro"), list: list });
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn print_schools(session: Session, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Box<Problem>> {
+    let form = Form::parse(&body);
+    let state = ListState::parse(SCHOOLS, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(&form);
+    let list = school_list(&session, &db, &state, ids.as_deref()).await?;
+    let table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_schools", "ops-schools-title", Vec::new(), ids.is_some());
+    // shortcut: a document outside any school is not counted in browser time; a count needs a new SQL function.
+    let done = services.pdf.render(&document(&session, table)?).await.map_err(|e| pdf_problem(&session, e))?;
+    Ok(pdf::file(done.bytes, "ops_schools"))
+}
+
+/// A console document, under the product's mark in place of a school's letterhead (046 FR-028).
+fn document(session: &Session, table: directory_print::Table) -> Result<String, Box<Problem>> {
+    let tr = session.translator;
+    let fmt = SchoolFormat::console(tr);
+    let rtl = tr.lang.dir() == "rtl";
+    let palette = &design::PALETTES[0];
+    let footer = tr.t_args("pdf-footer", &Args::new().str("name", "Manbitna").str("at", utc(chrono::Utc::now(), tr)));
+    let head = directory_print::operator_head(pdf::Head {
+        lang: tr.lang.code(),
+        dir: tr.lang.dir(),
+        start: if rtl { "right" } else { "left" },
+        end: if rtl { "left" } else { "right" },
+        school: String::new(),
+        contact: String::new(),
+        logo: String::new(),
+        main: palette.light.main,
+        second: palette.light.second,
+        fonts: pdf::fonts(),
+        running_school: String::new(),
+        footer: pdf::css_string(&footer),
+        page_word: pdf::css_string(&tr.t("pdf-page")),
+        digits: if matches!(fmt.digits, arabic::digits::DigitSystem::Latn) { "decimal" } else { "arabic-indic" },
     });
-    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
+    directory_print::document(head, tr, |n| fmt.digits(n), table).map_err(|e| Box::new(session.internal(e)))
+}
+
+fn pdf_problem(session: &Session, error: PdfError) -> Box<Problem> {
+    Box::new(match error {
+        PdfError::Failed(cause) => session.internal(cause),
+        PdfError::Busy => {
+            let mut problem = session.problem(ProblemCode::RateLimited).with_page_body("pdf-busy");
+            problem.retry_after = Some(10);
+            problem
+        }
+    })
 }
 
 fn school_id(session: &Session, params: &HashMap<String, String>) -> Result<Uuid, Box<Problem>> {
@@ -644,74 +719,126 @@ async fn render_school(
         invitation: invitation, invitation_details: invitation_details, resend_action: format!("/ops/schools/{id}/invite"),
         corrected_email: corrected_email, email_error: email_error, problem: problem,
     });
-    Ok(no_store(render(status, &page, &axum::http::HeaderMap::new())?))
+    Ok(no_store(render(status, &page, &HeaderMap::new())?))
+}
+
+/// The people of one school under a support grant: the list, the grant's words, and the access the
+/// read opened (audited once per request). Refused, and not audited, without a grant in force.
+async fn people_list<'c>(
+    session: &Session,
+    conn: &'c mut db::tokio_postgres::Client,
+    id: Uuid,
+    state: &ListState,
+    ids: Option<&[Uuid]>,
+) -> Result<(SchoolAccess<'c>, DataView), Box<Problem>> {
+    let tr = session.translator;
+    // The schools this operator may read today, for the filter.
+    let Some(console) = begin_console(conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))? else {
+        return Err(refused(session, conn).await.into());
+    };
+    let readable = schools(&console.tx, None).await.map_err(|e| session.internal(e))?;
+    console.commit().await.map_err(|e| session.internal(e))?;
+    // One call: one `support.access` audit event for this request.
+    let Some(access) = begin_school_access(conn, &session.token.hash(), id, session.request_id).await.map_err(|e| session.internal(e))? else {
+        return Err(Box::new(session.problem(ProblemCode::Forbidden)));
+    };
+    let page = PeopleQuery { limit: directory_print::MAX_ROWS as i64 + 1, ..PeopleQuery::default() };
+    let (people, _) = list_people_with_facets(&access.tx, &page).await.map_err(|e| session.internal(e))?;
+    let base = format!("/ops/schools/{id}/people");
+    let mut list = listing::empty_list(tr, "ops-people", tr.t("ops-people-title"), base.clone(), state, tr.t("ops-people-empty"));
+    list.search = Some((tr.t("ops-people-search"), state.q.clone()));
+    list.filters = vec![Filter {
+        name: "school".into(),
+        label: tr.t("ops-nav-schools"),
+        choices: readable.iter().filter(|s| s.support_grant_ends_at.is_some()).map(|s| (s.school_id.to_string(), school_name(s))).collect(),
+        value: id.to_string(),
+        remove_href: base.clone(),
+    }];
+    list.columns = vec![
+        listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, &base),
+        DvColumn { trail: true, ..listing::column(tr, "roles", "ops-people-roles", 34) },
+    ];
+    list.rows = people
+        .iter()
+        .filter(|p| listing::chosen(ids, p.person_id))
+        .filter_map(|p| {
+            let name = display_name(p.name_ar.as_deref(), p.name_latin.as_deref());
+            let roles = p.memberships.iter().map(|m| tr.t(m.role.message_key())).collect::<Vec<_>>().join("، ");
+            found(&name, &state.q).then(|| Row {
+                id: p.person_id.to_string(),
+                name: name.clone(),
+                second: roles.clone(),
+                cells: vec![Cell::plain(name), Cell::plain(roles)],
+                testid: "person-row".into(),
+                ..Row::default()
+            })
+        })
+        .collect();
+    sort_rows(&mut list.rows, state);
+    Ok((access, list))
 }
 
 async fn people_page(
     session: Session,
+    headers: HeaderMap,
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
     Extension(db): Extension<Db>,
 ) -> Result<Response, Box<Problem>> {
     let id = school_id(&session, &params)?;
+    // The school filter picks another school's own page: one school is ever read at a time.
+    if let Some(other) = query.get("school").and_then(|v| Uuid::parse_str(v).ok()).filter(|other| *other != id) {
+        return Ok(crate::web::see_other(&format!("/ops/schools/{other}/people")));
+    }
+    let state = ListState::parse(PEOPLE, query.iter().filter(|(k, _)| *k != "school").map(|(k, v)| (k.as_str(), v.as_str())));
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    // One call: one `support.access` audit event for this request. Refused (and not audited) without a
-    // grant in force.
-    let Some(access) = begin_school_access(&mut conn, &session.token.hash(), id, session.request_id)
-        .await
-        .map_err(|e| session.internal(e))?
-    else {
-        return Err(refused(&session, &conn).await.into());
-    };
-    const LIMIT: i64 = 50;
-    let offset = query
-        .get("offset")
-        .map(|v| v.parse::<u32>())
-        .transpose()
-        .map_err(|_| session.problem(ProblemCode::ValidationFailed))?
-        .map_or(0, i64::from);
-    let page = PeopleQuery { limit: LIMIT, offset, ..PeopleQuery::default() };
-    let (people, facets) = list_people_with_facets(&access.tx, &page).await.map_err(|e| session.internal(e))?;
+    let (access, list) = people_list(&session, &mut conn, id, &state, None).await?;
     let (purpose, ends_at) = (access.purpose.clone(), access.ends_at);
     access.commit().await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
-    if offset > 0 && people.is_empty() {
-        let last = (facets.all.saturating_sub(1) / LIMIT) * LIMIT;
-        return Ok(no_store(crate::web::see_other(&format!("/ops/schools/{id}/people?offset={last}"))));
+    let list = listing::paged(list, &state, &SchoolFormat::console(tr));
+    if listing::wants_list(&headers) {
+        return Ok(listing::fragment(list, &headers)?);
     }
-    let count = tr.t_args(
-        "ops-people-range",
-        &Args::new().num("first", offset + 1).num("last", offset + people.len() as i64).num("total", facets.all),
-    );
-    let rows = people
-        .iter()
-        .map(|p| PersonRow {
-            name: display_name(p.name_ar.as_deref(), p.name_latin.as_deref()),
-            roles: p.memberships.iter().map(|m| tr.t(m.role.message_key())).collect::<Vec<_>>().join("، "),
-        })
-        .collect();
     let page = build!(PeoplePage, shell(&session, "schools", tr.t("ops-people-title")), {
         back_href: format!("/ops/schools/{id}"),
         back_label: tr.t("ops-back"),
-        banner: tr.t_args(
-            "ops-people-banner",
-            &Args::new().str("purpose", purpose).str("time", utc(ends_at, tr)),
-        ),
-        people: rows,
-        empty_text: tr.t("ops-people-empty"),
-        count: count,
-        previous: (offset > 0).then(|| (offset - LIMIT).max(0)),
-        next: (offset + LIMIT < facets.all).then_some(offset + LIMIT),
+        banner: tr.t_args("ops-people-banner", &Args::new().str("purpose", purpose).str("time", utc(ends_at, tr))),
+        list: list,
     });
-    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
-async fn usage_page(
+async fn print_people(
     session: Session,
-    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
 ) -> Result<Response, Box<Problem>> {
+    let id = school_id(&session, &params)?;
+    let form = Form::parse(&body);
+    let state = ListState::parse(PEOPLE, form.pairs().filter(|(k, _)| *k != "cursor" && *k != "school"));
+    let ids = listing::selection(&form);
+    let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let (access, list) = people_list(&session, &mut conn, id, &state, ids.as_deref()).await?;
+    let table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_people", "ops-people-title", Vec::new(), ids.is_some());
+    let done = services.pdf.render(&document(&session, table)?).await.map_err(|e| pdf_problem(&session, e))?;
+    // Support access is a read-only transaction: the school's trail holds this print as its `support.access`.
+    // shortcut: no `directory.printed` entry and no browser-time count; both need a new SQL function.
+    access.commit().await.map_err(|e| session.internal(e))?;
+    Ok(pdf::file(done.bytes, "ops_people"))
+}
+
+/// The latest figure of each metric as a list, with the alerts above it and the demo's counts.
+async fn usage_list(
+    session: &Session,
+    config: &Config,
+    db: &Db,
+    state: &ListState,
+    ids: Option<&[Uuid]>,
+) -> Result<(DataView, Vec<String>, Option<DemoUsage>), Box<Problem>> {
     let today: NaiveDate = quota_date((config.now_ms)());
     let from = today.checked_sub_days(Days::new(WINDOW_DAYS as u64)).unwrap_or(today);
     let to = today.checked_add_days(Days::new(1)).unwrap_or(today);
@@ -719,7 +846,7 @@ async fn usage_page(
     let Some(console) =
         begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
-        return Err(refused(&session, &conn).await.into());
+        return Err(refused(session, &conn).await.into());
     };
     let figures = db::usage::usage_summary(&console.tx, from, to).await.map_err(|e| session.internal(e))?;
     #[cfg(feature = "demo")]
@@ -743,9 +870,21 @@ async fn usage_page(
             )
         })
         .collect();
-    let rows = gauges
+    let mut list = listing::empty_list(tr, "ops-usage", tr.t("ops-usage-title"), "/ops/usage".into(), state, tr.t("ops-usage-none"));
+    list.columns = vec![
+        listing::column(tr, "metric", "ops-usage-col-metric", 30),
+        listing::column(tr, "day", "ops-usage-col-day", 16),
+        DvColumn { trail: true, ..listing::numeric(listing::column(tr, "value", "ops-usage-col-value", 14)) },
+        DvColumn { optional: true, ..listing::numeric(listing::column(tr, "limit", "ops-usage-col-limit", 14)) },
+        DvColumn { optional: true, ..listing::numeric(listing::column(tr, "percent", "ops-usage-col-percent", 12)) },
+        DvColumn { optional: true, ..listing::column(tr, "status", "ops-usage-col-status", 14) },
+    ];
+    list.rows = gauges
         .iter()
-        .map(|g| {
+        .enumerate()
+        // A metric has no id of its own: its place in the fixed set stands for one.
+        .filter_map(|(i, g)| listing::chosen(ids, Uuid::from_u128(i as u128 + 1)).then_some((i, g)))
+        .map(|(i, g)| {
             let (day, value, percent, status) = match g.latest {
                 Some((day, value)) => (
                     localise_digits(&day.to_string(), tr.digits),
@@ -755,37 +894,57 @@ async fn usage_page(
                 ),
                 None => (String::new(), String::new(), String::new(), tr.t("ops-usage-none")),
             };
-            TableRow {
-                cells: vec![
-                    Cell::plain(tr.t(metric_key(g.metric))),
-                    Cell::ltr_text(day),
-                    Cell::ltr_text(value),
-                    Cell::ltr_text(num(g.limit)),
-                    Cell::plain(percent),
-                    Cell::plain(status),
-                ],
-                ..TableRow::default()
+            let metric = tr.t(metric_key(g.metric));
+            Row {
+                id: Uuid::from_u128(i as u128 + 1).to_string(),
+                name: metric.clone(),
+                second: [day.clone(), percent.clone(), status.clone()].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · "),
+                cells: vec![Cell::plain(metric), Cell::ltr_text(day), Cell::ltr_text(value), Cell::ltr_text(num(g.limit)), Cell::plain(percent), Cell::plain(status)],
+                testid: "usage-row".into(),
+                ..Row::default()
             }
         })
         .collect();
-    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
+    Ok((list, alerts, demo))
+}
+
+async fn usage_page(
+    session: Session,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Box<Problem>> {
+    let state = ListState::parse(USAGE, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let (list, alerts, demo) = usage_list(&session, &config, &db, &state, None).await?;
+    let tr = session.translator;
+    let list = listing::paged(list, &state, &SchoolFormat::console(tr));
+    if listing::wants_list(&headers) {
+        return Ok(listing::fragment(list, &headers)?);
+    }
     let page = build!(UsagePage, shell(&session, "usage", tr.t("ops-usage-title")), {
         intro: tr.t("ops-usage-intro"),
         alerts: alerts,
-        caption: tr.t("ops-usage-title"),
-        columns: vec![
-            column("ops-usage-col-metric"),
-            column("ops-usage-col-day"),
-            column("ops-usage-col-value"),
-            column("ops-usage-col-limit"),
-            column("ops-usage-col-percent"),
-            column("ops-usage-col-status"),
-        ],
-        rows: rows,
-        empty_text: tr.t("ops-usage-none"),
+        list: list,
         demo: demo,
     });
-    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn print_usage(
+    session: Session,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
+) -> Result<Response, Box<Problem>> {
+    let form = Form::parse(&body);
+    let state = ListState::parse(USAGE, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(&form);
+    let (list, _, _) = usage_list(&session, &config, &db, &state, ids.as_deref()).await?;
+    let table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_usage", "ops-usage-title", Vec::new(), ids.is_some());
+    let done = services.pdf.render(&document(&session, table)?).await.map_err(|e| pdf_problem(&session, e))?;
+    Ok(pdf::file(done.bytes, "ops_usage"))
 }
 
 /// The demo's anonymous counts as the operator reads them: how many copies are alive now, and the
