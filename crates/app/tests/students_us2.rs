@@ -378,7 +378,7 @@ async fn the_directory_is_arabic_and_rtl_pages_by_25_finds_by_every_spelling_and
     assert!(page.body.contains(r#"dir="rtl""#));
     assert!(page.header("cache-control").contains("no-store"));
     // A plain GET form enhanced with htmx, the views (046 FR-003) and, for the office, the attention filter.
-    assert!(page.body.contains("input changed delay:250ms from:#dv-q-students") && page.body.contains(r#"method="get""#));
+    assert!(page.body.contains("input delay:250ms from:#dv-q-students") && page.body.contains(r#"method="get""#));
     assert!(page.body.contains("view=archived") && page.body.contains(r#"name="guardian""#));
     assert_eq!(rows(&page.body), 25, "one page is 25 rows");
     assert!(page.body.contains("عرض المزيد") && page.body.contains("cursor="), "the next page is a plain link");

@@ -216,7 +216,7 @@ pub struct DvColumn {
     pub optional: bool,
     /// Stays at the end of the phone row (a status chip or an amount).
     pub trail: bool,
-    /// Percent of the width; 0 leaves it to the table.
+    /// Percent of the width: a step data-view.css knows (the CSP refuses `style`); 0 leaves it to the table.
     pub width: u8,
 }
 

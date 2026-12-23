@@ -15,13 +15,13 @@
     <button type="button" class="dv-nav is-e" tabindex="-1" aria-hidden="true" data-nav="-1"><svg class="icon icon-md" data-mirror="true"><use href="#i-chevron-right"/></svg></button>
   </div>
   {% endif %}
-  <form class="dv-bar" method="get" action="{{ v.action }}" role="search" hx-get="{{ v.action }}" hx-target="#dv-{{ v.id }}" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-trigger="submit, input changed delay:250ms from:#dv-q-{{ v.id }}">
+  <form class="dv-bar" method="get" action="{{ v.action }}" role="search" hx-get="{{ v.action }}" hx-target="#dv-{{ v.id }}" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-trigger="submit, input delay:250ms from:#dv-q-{{ v.id }}">
     {% if !v.view.is_empty() %}<input type="hidden" name="view" value="{{ v.view }}">{% endif %}
     {% if !v.sort.is_empty() %}<input type="hidden" name="sort" value="{{ v.sort }}">{% endif %}
     {% if let Some(s) = v.search %}
     <div class="dv-search">
       <svg class="icon icon-md" aria-hidden="true"><use href="#i-search"/></svg>
-      <input type="search" id="dv-q-{{ v.id }}" name="q" value="{{ s.1 }}" placeholder="{{ s.0 }}" aria-label="{{ s.0 }}" autocomplete="off" maxlength="80">
+      <input type="search" id="dv-q-{{ v.id }}" name="q" value="{{ s.1 }}" placeholder="{{ s.0 }}" aria-label="{{ s.0 }}" autocomplete="off" maxlength="80" hx-preserve="true">
     </div>
     {% endif %}
     {% if !v.filters.is_empty() %}
@@ -80,7 +80,7 @@
     <caption class="visually-hidden">{{ v.label }}</caption>
     <colgroup>
       <col class="dv-cck">
-      {% for c in v.columns %}<col{% if c.optional %} class="c-opt"{% endif %}{% if c.width > 0 %} style="width:{{ c.width }}%"{% endif %}>{% endfor %}
+      {% for c in v.columns %}<col{% if c.optional %} class="c-opt"{% endif %}{% if c.width > 0 %} data-w="{{ c.width }}"{% endif %}>{% endfor %}
       {% if v.has_actions() %}<col class="dv-cact">{% endif %}
     </colgroup>
     <thead role="rowgroup">
