@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="{{ head.lang }}" dir="{{ head.dir }}">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}{% endblock %}</title>
+<style>
+{{ head.fonts|safe }}
+:root{--main:{{ head.main }};--second:{{ head.second }}}
+{% include "print/doc.css" %}
+{% block page_css %}
+@page{size:A4;margin:14mm 14mm 16mm;font-family:'IBM Plex Sans Arabic';
+  @top-{{ head.start }}{content:"{{ head.running_school|safe }}";font-family:'IBM Plex Sans Arabic';font-size:8pt;color:#575044}
+  @bottom-{{ head.start }}{content:"{{ head.footer|safe }}";font-family:'IBM Plex Sans Arabic';font-size:7.5pt;color:#575044}
+  @bottom-{{ head.end }}{content:"{{ head.page_word|safe }} " counter(page, {{ head.digits }}) " / " counter(pages, {{ head.digits }});font-family:'IBM Plex Sans Arabic';font-size:7.5pt;color:#575044}}
+@page:first{@top-{{ head.start }}{content:none}}
+{% endblock %}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><symbol id="school" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22.5" fill="#fff" stroke="{{ head.second }}" stroke-width="2"/><path d="M24 36V22" stroke="{{ head.main }}" stroke-width="2.5" fill="none"/><path d="M24 24C14 24 12 16 12 14c8-1 12 3 12 10zM24 22c0-8 5-12 12-11 0 7-5 11-12 11z" fill="{{ head.main }}"/></symbol></svg>
+{% block body %}{% endblock %}
+</body>
+</html>

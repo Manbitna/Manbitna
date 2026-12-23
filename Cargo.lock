@@ -3122,6 +3122,7 @@ dependencies = [
  "tower-service",
  "uuid",
  "wasm-bindgen",
+ "web-sys",
  "worker 0.9.0",
 ]
 

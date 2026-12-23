@@ -688,7 +688,7 @@ async fn history(
 }
 
 /// `GET /students/print?q&status&attention&cursor` (018 FR-004): the same audited print document as
-/// the web `POST …/students/print`, as `text/html`.
-pub async fn print(auth: Auth, Extension(db): Extension<Db>, uri: axum::http::Uri) -> Result<Response, Problem> {
-    crate::web::students::directory::print_directory(auth, &db, uri.query().unwrap_or("").as_bytes()).await
+/// the web `POST …/students/print`, as a PDF (045).
+pub async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, uri: axum::http::Uri) -> Result<Response, Problem> {
+    crate::web::students::directory::print_directory(auth, &db, &services, uri.query().unwrap_or("").as_bytes()).await
 }

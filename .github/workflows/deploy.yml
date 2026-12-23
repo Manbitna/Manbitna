@@ -220,7 +220,7 @@ jobs:
         env:
           GIT_REVISION: ${{ github.sha }}
         run: |
-          tools/deploy/render-wrangler.sh "$RUNNER_TEMP/outputs.json" > wrangler.jsonc
+          ASSETS_DIR="$RUNNER_TEMP/web-build/static" tools/deploy/render-wrangler.sh "$RUNNER_TEMP/outputs.json" > wrangler.jsonc
           if grep -q '"binding": "EMAIL_QUEUE"' wrangler.jsonc; then
             echo "demo wrangler.jsonc must not bind EMAIL_QUEUE (010 FR-012)" >&2
             exit 1
@@ -240,6 +240,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Stage the minified static assets (as production does)
+        run: tools/deploy/build-static.sh "$RUNNER_TEMP/web-build"
 
       - name: wrangler deploy (demo code, static assets, custom domain)
         run: npx --yes wrangler@"$WRANGLER_VERSION" deploy --config wrangler.jsonc

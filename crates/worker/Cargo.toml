@@ -28,6 +28,8 @@ serde_json = "1"
 uuid = { version = "1", default-features = false }
 tower-service = "0.3"
 console_error_panic_hook = "0.1"
+# 045: the Response of the Browser Run binding.
+web-sys = { version = "0.3", features = ["Headers", "Response"] }
 serde-wasm-bindgen = "0.6"
 wasm-bindgen = "0.2"
 tokio = { version = "1", features = ["io-util", "macros", "sync"] }

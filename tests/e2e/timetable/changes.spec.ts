@@ -32,7 +32,17 @@ async function expectRtl(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), 'no horizontal scroll').toBe(false);
 }
 
-test('V13 the director moves a session to another room and cancels another, and publishes both together in under three minutes', async ({ browser, baseURL, page }, info) => {
+/** Cancels the one session of `group` on `date` from the sessions list, with a typed reason. */
+async function cancelSession(page: Page, date: string, group: string, reason: string) {
+  await page.goto(`${SESSIONS}?from=${date}&from_to=${date}&group=${group}`);
+  await page.getByTestId('session-cancel-link').first().click();
+  await page.locator('input[name=reason][value=other]').check();
+  await page.locator('input[name=reason_text]').fill(reason);
+  await page.getByTestId('btn-confirm-cancel').click();
+  await expect(page.locator('.banner').first()).toContainText('أُلغيت الحصة');
+}
+
+test('V13 the director moves a session to another room and cancels another, and publishes the change, all in under three minutes', async ({ browser, baseURL, page }, info) => {
   const port = portOf(baseURL);
   const phone = info.project.name === 'phone';
   await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
@@ -59,14 +69,13 @@ test('V13 the director moves a session to another room and cancels another, and 
     // --- the drafts count shows on the sessions page
     expect(await draftsCount(page, day)).toBe(waiting + 1);
 
-    // --- the cancel
-    await openChange(page, day, QURAN);
-    await draftChange(page, 'إلغاء الحصة', {}, 'المعلّم في مهمة رسمية');
-    expect(await draftsCount(page, day)).toBe(waiting + 2);
-    // Nothing is published yet: the sessions are as they were.
+    // --- the cancel, from the list's row: one confirmation that applies at once, with no draft (038 FR-047)
+    await cancelSession(page, day, QURAN, 'المعلّم في مهمة رسمية');
+    expect(await draftsCount(page, day)).toBe(waiting + 1);
+    // The room change is not published yet: that session is as it was.
     await expect(page.locator('[data-testid=session-row]', { hasText: 'الأولى أ' })).not.toContainText('معدّلة');
 
-    // --- both are published together, as one publication, after a preview that says who is affected
+    // --- the change is published, after a preview that says who is affected
     await publishAll(page);
     await expect(page.getByTestId('publication')).toBeVisible();
     await expect(page.getByTestId('publication-progress')).toHaveAttribute('data-state', 'done');
@@ -80,17 +89,20 @@ test('V13 the director moves a session to another room and cancels another, and 
     await expect(quran).toHaveAttribute('data-status', 'cancelled');
     await expect(quran).toContainText('ملغاة');
     await expect(quran.getByTestId('session-note')).toContainText('المعلّم في مهمة رسمية');
-    // The two published drafts no longer wait.
+    // The published draft no longer waits.
     expect(await draftsCount(page, day)).toBe(waiting);
     await page.goto(`${SESSIONS}?from=${day}&from_to=${day}`);
-    expect(Date.now() - started, 'SC-002: both changes published in under three minutes').toBeLessThan(180_000);
+    expect(Date.now() - started, 'SC-002: both changes applied in under three minutes').toBeLessThan(180_000);
 
     // --- put back: the room is changed back, the cancel is restored (a published change is never edited)
     await openChange(page, day, FIRST_A);
     await draftChange(page, 'تغيير الغرفة', { room_id: ROOM_1 }, 'عادت الغرفة المعتادة');
-    await openChange(page, day, QURAN);
-    await draftChange(page, 'إعادة الحصة', {}, 'عاد المعلّم');
     await publishAll(page);
+    // A cancellation is restored from the session's own page, also at once (038 FR-059).
+    await page.goto(`${SESSIONS}?from=${day}&from_to=${day}&group=${QURAN}`);
+    await page.getByTestId('session-open').first().click();
+    await page.getByTestId('session-restore').click();
+    await expect(page.locator('.banner').first()).toContainText('عادت الحصة');
     await page.goto(`${SESSIONS}?from=${day}&from_to=${day}`);
     await expect(page.locator('[data-testid=session-row]', { hasText: 'حلقة القرآن' })).toHaveAttribute('data-status', 'scheduled');
     await expect(page.locator('[data-testid=session-row]', { hasText: 'الأولى أ' }).getByTestId('session-note')).toHaveCount(0);

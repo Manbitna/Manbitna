@@ -236,6 +236,7 @@ impl BudgetHarness {
             logos: Arc::new(NoLogos),
             code_limiter: Arc::new(NoLimiter),
             background: Arc::new(NoBackground),
+            pdf: std::sync::Arc::new(app::pdf::FakePdf),
         };
         let app = router(Config::default())
             .layer(axum::Extension(Db::new(ProxySource(proxy.clone()))))

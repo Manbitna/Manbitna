@@ -103,10 +103,10 @@ test.describe('027 US3: entrance scanner page', () => {
     await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
     // A real card QR, as the office prints it.
     const printed = await ctx.request.post('/s/sidr/director/students/print-cards', {
-      form: { q: 'عمر' },
+      form: { q: 'عمر', batch: '1' },
       headers: { 'sec-fetch-site': 'same-origin' },
     });
-    const card = /class="student-card-code" src="(data:image\/svg\+xml;base64,[^"]+)"/.exec(await printed.text());
+    const card = /class="qr" src="(data:image\/svg\+xml;base64,[^"]+)"/.exec(await printed.text());
     expect(card, 'a printed card with a QR').not.toBeNull();
     const page = await ctx.newPage();
     await page.addInitScript((src) => {

@@ -72,6 +72,7 @@ async fn site() -> Option<Site> {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let queue = MemoryTimetableQueue::default();
     let shared: TimetableQueue = Arc::new(queue.clone());

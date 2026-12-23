@@ -37,6 +37,7 @@ mod events;
 mod limits;
 mod live;
 mod obs;
+mod pdf;
 #[cfg(not(feature = "demo"))]
 mod push;
 mod queue;

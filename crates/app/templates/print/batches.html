@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{# More cards than one PDF holds (045): one button per batch of the same filtered list. #}
+{% block page %}
+<div class="stack">
+  <h1 class="t-heading">{{ title }}</h1>
+  {% for b in batches %}
+  <form method="post" action="{{ action }}" target="_blank">
+    {% for (key, value) in filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <input type="hidden" name="batch" value="{{ b.0 }}">
+    <button class="btn" data-variant="secondary" type="submit">{{ b.1 }}</button>
+  </form>
+  {% endfor %}
+  <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
+</div>
+{% endblock %}

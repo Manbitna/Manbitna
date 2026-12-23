@@ -234,3 +234,8 @@ Law 18-07 gate is settled.
 
 FR-007, FR-008 and SC-004 are retired; FR-010–013 and SC-006 replace them. See the
 [data model](data-model.md) and [validation walkthrough](quickstart.md).
+
+## Amendment (2026-12-23): server PDFs
+
+Since [feature 045](../045-printable-documents/spec.md) the progress report and certificate are printed from a PDF the server builds, not from
+a web page. Where this spec describes a printable web page or HTML document, 045 applies.

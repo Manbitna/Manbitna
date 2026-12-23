@@ -1,0 +1,16 @@
+{% extends "print/base.html" %}
+{# An earned recognition on paper: the school and this one pupil (029 FR-030, SC-005). #}
+{% block title %}{{ label }}{% endblock %}
+{% block page_css %}@page{size:A4 landscape;margin:10mm}{% endblock %}
+{% block body %}
+<article class="cert">
+  {% if head.logo.is_empty() %}<svg class="mark"><use href="#school"/></svg>{% else %}<img class="mark" src="{{ head.logo }}" alt="">{% endif %}
+  <div class="school"><bdi>{{ head.school }}</bdi></div>
+  <h1>{{ label }}</h1>
+  <p class="award">{{ award }}</p>
+  <p>{{ to }}</p>
+  <p class="name"><bdi>{{ title }}</bdi></p>
+  <p>{{ period }}</p>
+  <div class="signs"><div>{{ signature }}</div><div>{{ signature }}</div></div>
+</article>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "print/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+{% include "print/letterhead.html" %}
+<div class="title"><h1>{{ title }}</h1>{% for chip in chips %}<span class="chip"><bdi>{{ chip }}</bdi></span>{% endfor %}</div>
+{% if rows.is_empty() %}<p>{{ empty }}</p>{% else %}
+<table>
+  <thead><tr><th class="n">#</th>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for row in rows %}<tr><td class="n">{{ loop.index }}</td>{% for cell in row %}<td><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+{% if !note.is_empty() %}<p class="sub">{{ note }}</p>{% endif %}
+{% endblock %}

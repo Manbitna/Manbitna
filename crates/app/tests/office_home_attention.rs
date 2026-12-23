@@ -119,6 +119,7 @@ async fn site_with(with_provider: bool) -> Option<Site> {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let provider = TestProvider::default();
     let mut app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services));

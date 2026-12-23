@@ -1,0 +1,19 @@
+{% extends "print/base.html" %}
+{# One pupil's report on one A4 page (029 FR-004, SC-003). #}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+{% include "print/letterhead.html" %}
+<div class="title"><h1><bdi>{{ title }}</bdi></h1><span class="chip">{{ period }}</span></div>
+<div class="stats">{% for l in lines %}<div class="stat"><span>{{ l.label }}</span><b><bdi>{{ l.current }}</bdi></b>{% if !previous_label.is_empty() %}<small>{{ previous_label }}: <bdi>{{ l.previous }}</bdi></small>{% endif %}</div>{% endfor %}</div>
+{% if attendance %}
+<h2>{{ tr.t("progress-absence") }}</h2>
+{% if absences.is_empty() %}<p>{{ tr.t("progress-no-absence") }}</p>{% else %}<ul>{% for a in absences %}<li>{{ a.0 }} · {{ a.1 }}</li>{% endfor %}</ul>{% if !more_absences.is_empty() %}<p class="sub">{{ more_absences }}</p>{% endif %}{% endif %}
+{% endif %}
+<h2>{{ tr.t("progress-lessons") }}</h2>
+{% if lessons.is_empty() %}<p>{{ tr.t("progress-empty") }}</p>{% else %}<ul>{% for l in lessons %}<li>{{ l }}</li>{% endfor %}</ul>{% if !more_lessons.is_empty() %}<p class="sub">{{ more_lessons }}</p>{% endif %}{% endif %}
+{% if let Some(n) = note %}
+<h2>{{ tr.t("progress-note") }}</h2>
+<div class="note">{% if !n.feedback.is_empty() %}<p dir="auto">{{ n.feedback }}</p>{% endif %}{% if !n.home_activity.is_empty() %}<p dir="auto"><b>{{ tr.t("progress-home-activity") }}:</b> {{ n.home_activity }}</p>{% endif %}</div>
+{% endif %}
+<div class="signs"><div>{{ tr.t("pdf-signature") }}</div><div>{{ tr.t("pdf-signature") }}</div></div>
+{% endblock %}

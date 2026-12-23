@@ -320,3 +320,8 @@ uses fictional data. The «نموذج تجريبي» mark belongs only to the sa
 - Late fees and automatic penalties are out of scope for the pilot.
 - Sibling discounts and a registration fee were not specified; if the school uses them, they are
   recorded as approved discounts and as a separate charge.
+
+## Amendment (2026-12-23): server PDFs
+
+Since [feature 045](../045-printable-documents/spec.md) receipts are printed from a PDF the server builds, not from
+a web page. Where this spec describes a printable web page or HTML document, 045 applies.

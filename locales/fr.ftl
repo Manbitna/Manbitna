@@ -4828,6 +4828,18 @@ spotlight-register-suggest-hint = Rien n'est encore enregistré. Touchez « Abse
 spotlight-register-already = L'absence de { $name } est déjà notée.
 spotlight-register-submitted = Cet appel est envoyé. Une correction demande un motif.
 
+# Feature 045: printable documents.
+ops-metric-browser-ms = Temps navigateur (ms)
+ops-metric-pdf-refused = Documents refusés, quota épuisé
+pdf-busy = Impossible de préparer le document pour le moment. Réessayez dans un instant.
+pdf-footer = Document interne · imprimé par : { $name } · { $at }
+pdf-page = Page
+pdf-receipt-school-copy = Copie pour l’école
+pdf-signature = Signature
+pdf-filtered = Sélection
+pdf-truncated = Liste longue : les { $count } premiers sont imprimés.
+pdf-cards-batch = Lot de cartes
+
 # 038 amendment 2026-12-22: cancelling a session from anywhere (FR-047 to FR-062).
 presence-reason-session-cancelled = Séance annulée
 session-cancel-reason-teacher = Annulée par l'enseignant.

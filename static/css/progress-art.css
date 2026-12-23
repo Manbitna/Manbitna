@@ -18,8 +18,3 @@
 .progress-tip { --art-tip: #f9f2de; --art-tip-fg: #684918; }
 .progress-medal { --art-medal: #fbeec4; --art-medal-fg: #9a6b17; }
 
-/* A recognition on paper: the double gold frame and two corner diamonds of the design. */
-.progress-certificate { --art-gold: #cfab5c; --art-gold-light: #f4d28c; --art-corner: #12574d; --art-paper: #fffaf0; --art-medal: #fbeec4; --art-medal-fg: #9a6b17; position: relative; overflow: hidden; border: 6px double var(--art-gold); background-color: var(--art-paper); color: var(--art-corner); text-align: center; print-color-adjust: exact; }
-.progress-certificate::before, .progress-certificate::after { content: ''; position: absolute; inline-size: 9rem; block-size: 9rem; border-radius: 20%; transform: rotate(45deg); background-color: var(--art-corner); box-shadow: 0 0 0 5px var(--art-gold-light), 0 0 0 8px var(--art-corner); }
-.progress-certificate::before { inset-block-start: -4.5rem; inset-inline-start: -4.5rem; }
-.progress-certificate::after { inset-block-end: -4.5rem; inset-inline-end: -4.5rem; }

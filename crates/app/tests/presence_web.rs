@@ -14,6 +14,19 @@ use db::tokio_postgres::Client;
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
+use app::mail::{DevMailer, EmailQueue, Mailer, QueueError, QueuedInvitation, render_invitation};
+
+struct InlineQueue(DevMailer);
+
+impl EmailQueue for InlineQueue {
+    fn enqueue<'a>(&'a self, m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            let email = render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string())).map_err(|e| QueueError(e.to_string()))?;
+            self.0.send(&email).await.map_err(|e| QueueError(e.to_string()))
+        })
+    }
+}
+
 struct FromTestDb(Arc<TestDb>);
 struct TestConnection(Client);
 
@@ -187,6 +200,19 @@ async fn group_tracking_print_and_today_strip() {
     req.commit().await.unwrap();
     let db = Arc::new(db);
     let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    // The collection list is a PDF (045), so this router needs the services.
+    let mailer = app::mail::DevMailer::new(|_| {});
+    let router = router.layer(axum::Extension(app::services::Services {
+        settings: app::services::Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
+        mailer: Arc::new(mailer.clone()),
+        inbox: None,
+        invitations: app::mail::InvitationSender::new(Arc::new(InlineQueue(mailer)), app::mail::Quota::default()),
+        profile_photos: None,
+        logos: Arc::new(app::services::MemoryLogoStore::default()),
+        code_limiter: Arc::new(app::services::Unlimited),
+        background: Arc::new(app::services::Inline),
+        pdf: Arc::new(app::pdf::FakePdf),
+    }));
     let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let teacher = session(&db, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
 
@@ -196,7 +222,7 @@ async fn group_tracking_print_and_today_strip() {
     assert!(page.contains("presence-group-summary") && page.contains("مكتب الإدارة"));
     let (st, print) = get(&router, &format!("{group}/print"), &director).await;
     assert_eq!(st, StatusCode::OK);
-    assert!(print.contains("presence-print-page") && !print.contains("غياب الأستاذ وإلغاء الحصة"), "print shows the reason");
+    assert!(print.starts_with("%PDF") && !print.contains("غياب الأستاذ وإلغاء الحصة"), "print shows the reason");
     let printed: i64 = db
         .owner
         .query_one("SELECT count(*) FROM presence_request_events WHERE kind = 'printed'", &[])

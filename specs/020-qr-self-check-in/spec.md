@@ -123,3 +123,8 @@ without accounts participate. Physical card handling and replacement remain with
 Feature 024 supplies private student portraits for the printed cards.
 
 > **Extended by 027** (delegated staff with a `card_scanning` grant, automatic register resolution at the entrance, web cameras): FR-001, FR-005 and FR-017 above still govern the scoped scan; the entrance mode is specified in `specs/027-office-redesign`.
+
+## Amendment (2026-12-23): server PDFs
+
+Since [feature 045](../045-printable-documents/spec.md) student cards are printed from a PDF the server builds, not from
+a web page. Where this spec describes a printable web page or HTML document, 045 applies.

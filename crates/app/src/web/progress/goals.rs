@@ -6,7 +6,6 @@ use std::collections::HashMap;
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
@@ -24,11 +23,8 @@ use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
-use crate::layout::Layout;
-use crate::page::{Shell, display_name};
 use crate::render::SchoolFormat;
-use crate::web::students::common::chrome;
-use crate::web::{no_store, render, see_other};
+use crate::web::see_other;
 
 pub(super) fn routes() -> Router<Config> {
     Router::new()
@@ -141,20 +137,18 @@ async fn save(
 }
 
 #[derive(Template)]
-#[template(path = "progress/certificate.html")]
-#[allow(dead_code)]
+#[template(path = "print/certificate.html")]
 struct CertificatePage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
+    head: crate::pdf::Head,
     title: String,
-    school: String,
+    label: String,
+    to: String,
     award: String,
     period: String,
-    back_href: String,
+    signature: String,
 }
 
-async fn certificate(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
+async fn certificate(auth: Auth, db: Db, services: crate::services::Services, params: HashMap<String, String>, query: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
     let student = student_of(&auth, &params)?;
     let not_found = || auth.problem(ProblemCode::NotFound);
     let award = params.get("award").and_then(|a| Award::parse(a)).ok_or_else(not_found)?;
@@ -165,7 +159,7 @@ async fn certificate(auth: Auth, db: Db, params: HashMap<String, String>, query:
     }
     let subject = subject(&req, &auth, student).await?;
     let actor = &req.actor;
-    let (tr, layout, shell) = chrome(&req, &auth, &subject.name).await?;
+    let tr = crate::page::translator_for_actor(actor);
     let fmt = SchoolFormat::new(&actor.school, tr);
     let periods = Periods::load(&req, tr, &fmt, &query).await.map_err(|e| auth.internal(e))?;
     let both = periods.both();
@@ -176,35 +170,40 @@ async fn certificate(auth: Auth, db: Db, params: HashMap<String, String>, query:
     if !earned.awards.contains(&award) {
         return Err(not_found());
     }
-    let report = href(&actor.school.slug, actor.role, student);
-    let kept = periods.query();
     let page = CertificatePage {
-        layout,
-        tr,
-        shell,
+        head: crate::pdf::head(&req, &services).await,
         title: subject.name,
-        school: display_name(Some(&actor.school.name_ar), actor.school.name_latin.as_deref()),
+        label: tr.t("progress-certificate"),
+        to: tr.t("progress-certificate-to"),
         award: tr.t(&format!("progress-award-{}", award.as_str())),
         period: periods.current.as_ref().map(|p| p.label.clone()).unwrap_or_default(),
-        back_href: if kept.is_empty() { report } else { format!("{report}?{kept}") },
+        signature: tr.t("pdf-signature"),
     };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    let html = page.render().map_err(|e| auth.internal(e))?;
+    let bytes = match crate::pdf::render(&req, &services, &html).await {
+        Ok(bytes) => bytes,
+        Err(error) => return Err(crate::pdf::refuse(&auth, req, error).await),
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(crate::pdf::file(bytes, "certificate"))
 }
 
 async fn staff_certificate(
     auth: Auth,
     Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    certificate(auth, db, params, query, false).await
+    certificate(auth, db, services, params, query, false).await
 }
 
 async fn family_certificate(
     auth: Auth,
     Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    certificate(auth, db, params, query, true).await
+    certificate(auth, db, services, params, query, true).await
 }

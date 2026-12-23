@@ -103,6 +103,8 @@ pub struct Services {
     pub profile_photos: Option<Arc<dyn LogoStore>>,
     pub code_limiter: Arc<dyn RateLimiter>,
     pub background: Arc<dyn Background>,
+    /// Printable documents (045). Returns a document to its requester; sends nothing to anyone.
+    pub pdf: Arc<dyn crate::pdf::PdfRenderer>,
 }
 
 #[cfg(feature = "demo")]
@@ -112,7 +114,7 @@ impl Services {
     /// adds a port (005's push, 004's alerts) does not compile until it is listed here, and the
     /// demo test then fails until a demo implementation is wired for it.
     pub fn outbound(&self) -> Vec<(&'static str, bool)> {
-        let Services { settings: _, mailer, inbox, invitations, logos: _, profile_photos: _, code_limiter: _, background: _ } = self;
+        let Services { settings: _, mailer, inbox, invitations, logos: _, profile_photos: _, code_limiter: _, background: _, pdf: _ } = self;
         vec![
             ("mailer", mailer.is_demo()),
             ("invitation queue", invitations.queue().is_demo()),

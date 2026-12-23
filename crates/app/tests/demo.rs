@@ -79,6 +79,7 @@ async fn site_with(settings: Settings) -> Option<Site> {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let config = Config { now_ms: clock, ..Config::default() };
     let app = router(config)

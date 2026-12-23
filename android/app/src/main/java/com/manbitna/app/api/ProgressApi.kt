@@ -99,7 +99,7 @@ interface ProgressApi {
     suspend fun absences(studentId: String, period: String, on: String?): ProgressAbsences
     suspend fun map(studentId: String, memorization: Boolean, hizb: Int?, period: String, on: String?): ProgressMap
     /** The one-pupil A4 document the web prints. */
-    suspend fun printable(studentId: String, period: String, on: String?): String
+    suspend fun printable(studentId: String, period: String, on: String?): ByteArray
 }
 
 class HttpProgressApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : ProgressApi {
@@ -120,7 +120,7 @@ class HttpProgressApi(baseUrl: String, membershipId: String, token: String, lang
         )
 
     override suspend fun printable(studentId: String, period: String, on: String?) =
-        http.getHtml("/students/$studentId/progress/print", "period" to period, "on" to on)
+        http.getPdf("/students/$studentId/progress/print", "period" to period, "on" to on)
 }
 
 private fun parsePeriod(o: JSONObject) =

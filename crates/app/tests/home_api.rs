@@ -69,6 +69,7 @@ async fn site() -> Option<Site> {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services));
     Some(Site { app, db })
@@ -467,8 +468,12 @@ async fn the_office_prints_each_directory_with_a_bearer_and_it_is_audited() {
     for path in ["students/print", "staff/print", "staff/print?directory=employees&q=a"] {
         let r = site.api(Method::GET, &format!("/api/v1/m/{m}/{path}"), &t, None).await;
         assert_eq!(r.status, StatusCode::OK, "{path}: {}", r.body);
-        assert!(r.header("content-type").starts_with("text/html"), "{path}");
+        assert!(r.header("content-type").starts_with("application/pdf"), "{path}");
         assert!(r.body.contains("dir=\"rtl\""), "{path}");
+        if path == "students/print" {
+            assert!(r.body.contains("تاريخ الميلاد") && r.body.contains("كريم"), "birth date and guardian names");
+            assert!(!r.body.contains("+213"), "names only, never a phone number");
+        }
     }
     assert_eq!(printed().await, before + 3);
     let bad = site.api(Method::GET, &format!("/api/v1/m/{m}/staff/print?directory=nope"), &t, None).await;

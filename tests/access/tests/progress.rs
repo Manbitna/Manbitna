@@ -505,7 +505,7 @@ async fn the_apps_read_progress_with_the_webs_access_rules() {
     assert_eq!((map["juz"].as_array().unwrap().len(), map["hizb"].as_u64()), (30, Some(3)));
     assert!(!map["licence"].as_str().unwrap().is_empty(), "FR-019");
     let print = site.api(Who::Director, Method::GET, &format!("/students/{PUPIL}/progress/print"), None).await;
-    assert!(print.headers["content-type"].to_str().unwrap().starts_with("text/html"));
+    assert!(print.headers["content-type"].to_str().unwrap().starts_with("application/pdf"));
 
     // A guardian whose link receives no attendance reads no absences, and the report says so.
     site.db

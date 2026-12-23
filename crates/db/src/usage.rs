@@ -11,11 +11,13 @@ use tokio_postgres::types::Type;
 use crate::{Error, Result};
 
 /// Metrics the table accepts (a CHECK constraint enforces the same list).
-pub const METRICS: [&str; 4] = [
+pub const METRICS: [&str; 6] = [
     "worker_requests",
     "hyperdrive_queries",
     "emails_sent",
     "queue_ops",
+    "browser_ms",
+    "pdf_refused",
 ];
 
 /// One day's figure for one metric.
@@ -46,6 +48,14 @@ pub async fn record_usage(
                 (&value, Type::INT8),
             ],
         )
+        .await?;
+    Ok(())
+}
+
+/// `app.record_pdf_usage` (045 FR-009): counts one document of the current school request.
+pub async fn record_pdf_usage(client: &impl GenericClient, browser_ms: i64, refused: bool) -> Result<()> {
+    client
+        .query_typed("SELECT app.record_pdf_usage($1, $2)", &[(&browser_ms, Type::INT8), (&refused, Type::BOOL)])
         .await?;
     Ok(())
 }

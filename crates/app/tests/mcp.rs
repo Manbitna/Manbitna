@@ -74,6 +74,7 @@ async fn site() -> Option<Site> {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let app = router(Config::default())
         .layer(axum::Extension(services))
@@ -353,6 +354,7 @@ async fn school_subdomain_allows_account_mcp_tokens_and_scoped_mcp_endpoint() {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let app = router_for_origin(Config::default(), &origin)
         .layer(axum::Extension(services))
@@ -753,6 +755,7 @@ mod behaviour_notes_040 {
             logos: Arc::new(MemoryLogoStore::default()),
             code_limiter: Arc::new(Unlimited),
             background: Arc::new(Inline),
+            pdf: std::sync::Arc::new(app::pdf::FakePdf),
         };
         let app = router(Config::default())
             .layer(axum::Extension(events))
@@ -987,6 +990,7 @@ mod behaviour_notes_040_demo {
             logos: Arc::new(MemoryLogoStore::default()),
             code_limiter: Arc::new(Unlimited),
             background: Arc::new(Inline),
+            pdf: std::sync::Arc::new(app::pdf::FakePdf),
         };
         let queue = Arc::new(InboxQueue::default());
         let events: app::jobs::EventsQueue = queue.clone();

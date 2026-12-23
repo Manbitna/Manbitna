@@ -438,14 +438,19 @@ fn directory_offset(cursor: &str, batch_size: i64) -> i64 {
     cursor.parse().ok().filter(|n| (0..=i64::MAX - batch_size).contains(n)).unwrap_or_default()
 }
 
-async fn print(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+async fn print(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let directory = directory_of(&auth);
-    print_directory(auth, &db, directory, &body).await
+    print_directory(auth, &db, &services, directory, &body).await
 }
 
-/// The print batch of one staff directory; the web posts the form, the API (018) sends the same
+/// The PDF of one staff directory; the web posts the form, the API (018) sends the same
 /// fields as a query string.
-pub(crate) async fn print_directory(auth: Auth, db: &Db, directory: Directory, body: &[u8]) -> Result<Response, Problem> {
+pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::services::Services, directory: Directory, body: &[u8]) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewStaffDirectory)?;
@@ -455,36 +460,40 @@ pub(crate) async fn print_directory(auth: Auth, db: &Db, directory: Directory, b
     let q = form.text("q");
     let kind = form.text("kind");
     let on = form.text("on");
-    let offset = directory_offset(&form.text("cursor"), directory_print::BATCH_SIZE);
-    let query = db::staff::Query {
+    let mut query = db::staff::Query {
         q: Some(q.trim().to_owned()).filter(|q| !q.is_empty()),
         kind: StaffKind::parse(&kind).map(|k| k.as_str().to_owned()),
         active_on: domain::calendar::parse_date(&on).ok(),
         directory: Some(directory),
-        limit: directory_print::BATCH_SIZE + 1,
-        offset,
+        limit: db::search::MAX_PAGE_SIZE,
+        offset: 0,
     };
-    let listed = db::staff::directory::list(&req.tx, &query, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
-    let more = listed.len() as i64 > directory_print::BATCH_SIZE;
-    let rows = listed.iter().take(directory_print::BATCH_SIZE as usize).map(|row| {
-        vec![
-            row.name(),
-            tr.t(&format!("staff-kind-{}", row.kind)),
-            row.title.clone().unwrap_or_default(),
-            dates_text(tr, &fmt, row),
-        ]
-    }).collect();
-    let batch = directory_print::Batch {
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    let truncated = loop {
+        let listed = db::staff::directory::list(&req.tx, &query, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
+        rows.extend(listed.iter().map(|row| {
+            vec![
+                row.name(),
+                tr.t(&format!("staff-kind-{}", row.kind)),
+                row.title.clone().unwrap_or_default(),
+                dates_text(tr, &fmt, row),
+            ]
+        }));
+        let full = listed.len() as i64 == query.limit;
+        if !full || rows.len() >= directory_print::MAX_ROWS {
+            break full;
+        }
+        query.offset += query.limit;
+    };
+    let table = directory_print::Table {
         kind: directory.as_str(),
         title_key: directory_title(directory),
-        directory: directory_path(&req.actor, directory),
-        filters: vec![("q", q), ("kind", kind), ("on", on)],
-        next: more.then(|| (offset + directory_print::BATCH_SIZE).to_string()),
+        filter: q,
         columns: ["ui-col-name", "staff-kind-label", "staff-title-label", "ui-col-period"].map(|key| tr.t(key)).to_vec(),
         rows,
-        cards: None,
+        truncated,
     };
-    directory_print::prepare(req, &auth, batch).await
+    directory_print::table(req, &auth, services, table).await
 }
 
 // ---------------------------------------------------------------------------------------------

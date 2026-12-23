@@ -4828,6 +4828,18 @@ spotlight-register-suggest-hint = Nothing is recorded yet. Tap "Absent" to recor
 spotlight-register-already = { $name } is already marked absent.
 spotlight-register-submitted = This register is submitted. A correction needs a reason.
 
+# Feature 045: printable documents.
+ops-metric-browser-ms = Browser time (ms)
+ops-metric-pdf-refused = Documents refused, allowance used up
+pdf-busy = The document could not be prepared just now. Try again shortly.
+pdf-footer = Internal document · printed by { $name } · { $at }
+pdf-page = Page
+pdf-receipt-school-copy = School copy
+pdf-signature = Signature
+pdf-filtered = Selection
+pdf-truncated = Long list: the first { $count } are printed.
+pdf-cards-batch = Card batch
+
 # 038 amendment 2026-12-22: cancelling a session from anywhere (FR-047 to FR-062).
 presence-reason-session-cancelled = Session cancelled
 session-cancel-reason-teacher = Cancelled by the teacher.

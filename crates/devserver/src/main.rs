@@ -568,6 +568,53 @@ fn check_in_secret() -> String {
     std::env::var("CHECK_IN_SECRET").unwrap_or_else(|_| "fictional-local-check-in-secret".into())
 }
 
+/// Printable documents on a developer machine (045): a local Chrome, `CHROME_BIN` or the usual paths.
+/// Without one the person reads that printing is unavailable.
+struct LocalChrome;
+
+impl app::pdf::PdfRenderer for LocalChrome {
+    fn render<'a>(&'a self, html: &'a str) -> BoxFuture<'a, Result<app::pdf::Rendered, app::pdf::PdfError>> {
+        let html = html.to_owned();
+        Box::pin(async move {
+            tokio::task::spawn_blocking(move || chrome_pdf(&html))
+                .await
+                .map_err(|e| app::pdf::PdfError::Failed(e.to_string()))?
+        })
+    }
+}
+
+fn pdf_renderer() -> Arc<dyn app::pdf::PdfRenderer> {
+    if std::env::var("PDF_FAKE").is_ok_and(|v| v == "1") { Arc::new(app::pdf::FakePdf) } else { Arc::new(LocalChrome) }
+}
+
+fn chrome_pdf(html: &str) -> Result<app::pdf::Rendered, app::pdf::PdfError> {
+    use app::pdf::PdfError;
+    let chrome = std::env::var("CHROME_BIN").ok().or_else(|| {
+        ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"]
+            .into_iter()
+            .find(|p| std::path::Path::new(p).exists())
+            .map(String::from)
+    });
+    let Some(chrome) = chrome else { return Err(PdfError::Busy) };
+    let started = std::time::Instant::now();
+    let name = app::http::random_bytes::<8>().iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let dir = std::env::temp_dir().join(format!("manbitna-pdf-{name}"));
+    let fail = |e: std::io::Error| PdfError::Failed(e.to_string());
+    std::fs::create_dir(&dir).map_err(fail)?;
+    let result = (|| {
+        std::fs::write(dir.join("in.html"), html).map_err(fail)?;
+        std::process::Command::new(chrome)
+            .args(["--headless=new", "--disable-gpu", "--no-pdf-header-footer"])
+            .arg(format!("--print-to-pdf={}", dir.join("out.pdf").display()))
+            .arg(format!("file://{}", dir.join("in.html").display()))
+            .output()
+            .map_err(fail)?;
+        std::fs::read(dir.join("out.pdf")).map_err(fail)
+    })();
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(app::pdf::Rendered { bytes: result?, browser_ms: started.elapsed().as_millis() as u32 })
+}
+
 #[cfg(feature = "demo")]
 fn services(port: &str, db: Db, logos: PathBuf) -> Services {
     let pepper = std::env::var("OTP_PEPPER").unwrap_or_else(|_| {
@@ -585,6 +632,7 @@ fn services(port: &str, db: Db, logos: PathBuf) -> Services {
         logos: Arc::new(DirLogoStore(logos)),
         code_limiter: code_limiter(),
         background: Arc::new(app::services::Inline),
+        pdf: pdf_renderer(),
     }
 }
 
@@ -625,6 +673,7 @@ fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
         logos: Arc::new(DirLogoStore(logos)),
         code_limiter: code_limiter(),
         background: Arc::new(app::services::Inline),
+        pdf: pdf_renderer(),
     }
 }
 

@@ -18,11 +18,11 @@ paths:
         - {name: q, in: query, schema: {type: string, maxLength: 200}}
         - {name: status, in: query, schema: {type: string}, description: "Same values as the web directory filter; empty means active."}
         - {name: attention, in: query, schema: {type: string}}
-        - {name: cursor, in: query, schema: {type: string}, description: "Continuation taken from the previous document."}
       responses:
-        '200': {description: Printable document., content: {text/html: {schema: {type: string}}}}
+        '200': {description: PDF document., content: {application/pdf: {schema: {type: string, format: binary}}}}
         '401': {description: Not signed in.}
         '403': {description: Not an office role.}
+        '429': {description: The document allowance is used up; try again shortly. Nothing is recorded.}
   /m/{membershipId}/staff/print:
     get:
       operationId: printStaffDirectory
@@ -32,9 +32,9 @@ paths:
         - {name: q, in: query, schema: {type: string, maxLength: 200}}
         - {name: kind, in: query, schema: {type: string}}
         - {name: on, in: query, schema: {type: string, format: date}, description: "Only staff active on this school-local date."}
-        - {name: cursor, in: query, schema: {type: string}}
       responses:
-        '200': {description: Printable document., content: {text/html: {schema: {type: string}}}}
+        '200': {description: PDF document., content: {application/pdf: {schema: {type: string, format: binary}}}}
         '401': {description: Not signed in.}
         '403': {description: Not allowed to view the staff directory.}
         '422': {description: Unknown directory.}
+        '429': {description: The document allowance is used up; try again shortly. Nothing is recorded.}
