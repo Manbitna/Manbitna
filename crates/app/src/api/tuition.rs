@@ -214,11 +214,15 @@ fn follow_json(r: &reads::FollowRow) -> Value {
 async fn view_answer(req: &db::context::Request<'_>, q: &HashMap<String, String>) -> Result<Value, db::tuition::TuitionError> {
     use crate::web::finance::follow_up as list;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let (items, rows) = list::load(req, tr, false, None).await?;
     let state = crate::data_view::ListState::parse(list::DEF, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let mut answer = crate::queue::answer(&state, &list::spec(tr, String::new()), &items, q, |id| rows.iter().find(|r| r.key == id).map(follow_json));
+    let limit = q.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(100).clamp(1, 200);
+    let offset = q.get("cursor").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+    let found = list::load(req, tr, &state, (false, None), None, i64::try_from(offset).unwrap_or(i64::MAX), limit).await?;
+    let page: Vec<Value> = found.page.rows.iter().map(follow_json).collect();
+    let next = (offset.saturating_add(page.len()) < found.paged.total).then(|| (offset + page.len()).to_string());
+    let mut answer = crate::queue::answer_of(&list::spec(tr, String::new()), page, next, found.paged.total, &found.paged.counts, &found.choices);
     let money = crate::web::finance::Money::of(&req.actor, tr);
-    answer["totals"] = list::totals(tr, &money, &state, &items, &rows, None).into_iter().map(|(label, amount, text)| json!({"label": label, "amount": amount, "text": text})).collect();
+    answer["totals"] = list::totals(tr, &money, &state, &found.page).into_iter().map(|(label, amount, text)| json!({"label": label, "amount": amount, "text": text})).collect();
     answer["nextCursor"] = answer["next_cursor"].clone();
     Ok(answer)
 }
@@ -248,7 +252,6 @@ async fn charges(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashM
         name: q.get("q").map(|v| arabic::normalise(&v.chars().take(80).collect::<String>())).filter(|v| !v.is_empty()),
         by_student: false,
         after: q.get("cursor").map(|c| crate::tuition::parse_after(c).ok_or_else(|| invalid(&auth, "cursor"))).transpose()?,
-        limit: None,
     };
     let page = reads::follow_up(&req.tx, req.actor.school.today, &filter).await.map_err(|e| refused(&auth, e))?;
     let items: Vec<Value> = page

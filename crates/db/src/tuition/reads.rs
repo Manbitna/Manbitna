@@ -460,8 +460,6 @@ pub struct FollowUpFilter {
     pub payer: Option<Uuid>,
     /// The last row of the previous page: its overdue amount, row id and payer.
     pub after: Option<(i64, Uuid, Uuid)>,
-    /// Rows to return instead of one page: the data view counts and filters all of them (046).
-    pub limit: Option<usize>,
 }
 
 /// One row: a charge, or (by student) a student's charges billed to one payer.
@@ -564,7 +562,7 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
         None => (None, None, None),
     };
     // One row more than a page, to know whether there is a next one.
-    let size = f.limit.unwrap_or(FOLLOW_UP_PAGE);
+    let size = FOLLOW_UP_PAGE;
     let limit = size as i64 + 1;
     let rows = tx
         .query_typed(
@@ -615,6 +613,175 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
     if rows.len() > size {
         page.next = page.rows.last().map(|r| (r.overdue_amount, r.key, r.payer_guardian_id));
     }
+    Ok(page)
+}
+
+/// What the follow-up data view asks for (046): its view, search, filters, order, selection and page.
+#[derive(Clone, Debug, Default)]
+pub struct FollowView {
+    pub by_student: bool,
+    pub programme: Option<Uuid>,
+    /// `overdue`, `month`, `paid` or `all`.
+    pub view: String,
+    /// Already normalised with `crates/arabic`; empty for none.
+    pub search: String,
+    pub month: Option<NaiveDate>,
+    /// The group shown on the row.
+    pub group: Option<Uuid>,
+    /// `student` or `amount`; anything else is the most overdue first.
+    pub sort: String,
+    pub desc: bool,
+    pub ids: Option<Vec<Uuid>>,
+    pub offset: i64,
+    pub limit: i64,
+}
+
+/// One page of the view, with what was counted and summed over every charge, not the page.
+#[derive(Clone, Debug, Default)]
+pub struct FollowViewPage {
+    pub rows: Vec<FollowRow>,
+    /// Rows of `all`, `overdue`, `month` and `paid` under the search and the filters.
+    pub all: i64,
+    pub overdue_count: i64,
+    pub month_count: i64,
+    pub paid_count: i64,
+    /// Sums over the view (and the selection): integer minor units.
+    pub outstanding: i64,
+    pub overdue: i64,
+    pub paid: i64,
+    /// The months and groups the caller's rows hold, whatever the filters.
+    pub months: Vec<NaiveDate>,
+    pub groups: Vec<(Uuid, String)>,
+}
+
+/// Rows with their names, shown group, and whether the search and filters keep them.
+/// `$1` day, `$2` by pupil, `$3` programme, `$4` search, `$5` month, `$6` group, `$7` view, `$8` ids.
+const FOLLOW_VIEW: &str = "\
+    WITH f AS ( \
+        SELECT b.* FROM app.tuition_charge_balances($1) b \
+         WHERE $3::uuid IS NULL OR EXISTS (SELECT FROM group_enrolments e JOIN groups gr ON gr.id = e.group_id \
+                    WHERE e.student_id = b.student_id AND gr.programme_id = $3 \
+                    AND e.starts_on <= coalesce(b.next_due_on, b.period_month, $1) \
+                    AND (e.ends_on IS NULL OR coalesce(b.next_due_on, b.period_month, $1) < e.ends_on)) \
+    ), r AS ( \
+        SELECT CASE WHEN $2 THEN f.student_id ELSE f.charge_id END AS key, f.student_id, f.payer_guardian_id AS payer, \
+               min(f.period_month) AS period_month, min(f.next_due_on) AS next_due, \
+               sum(f.adjusted_amount)::bigint AS adjusted, sum(f.paid_amount)::bigint AS paid, \
+               sum(f.outstanding)::bigint AS outstanding, sum(f.overdue_amount)::bigint AS overdue, \
+               CASE WHEN bool_or(f.status = 'overdue') THEN 'overdue' WHEN bool_or(f.status = 'due') THEN 'due' \
+                    WHEN bool_or(f.status = 'paid') THEN 'paid' ELSE 'waived' END AS status, \
+               count(*) AS charges, (array_agg(f.fee_schedule_id))[1] AS schedule, min(f.description) AS description \
+          FROM f GROUP BY 1, 2, 3 \
+    ), n AS ( \
+        SELECT r.*, coalesce(sp.name_ar, sp.name_latin, '') AS student_name, coalesce(pp.name_ar, pp.name_latin, '') AS payer_name, \
+               sp.name_search AS student_search, pp.name_search AS payer_search, grp.id AS group_id, coalesce(grp.label, '') AS group_label \
+          FROM r \
+          JOIN students s ON s.id = r.student_id JOIN persons sp ON sp.id = s.person_id \
+          JOIN guardians g ON g.id = r.payer JOIN persons pp ON pp.id = g.person_id \
+          LEFT JOIN LATERAL ( \
+               SELECT gr.id, gr.label FROM group_enrolments e JOIN groups gr ON gr.id = e.group_id \
+                 LEFT JOIN fee_schedules fs ON fs.id = r.schedule \
+                WHERE e.student_id = r.student_id AND e.starts_on <= coalesce(r.next_due, r.period_month, $1) \
+                  AND (e.ends_on IS NULL OR coalesce(r.next_due, r.period_month, $1) < e.ends_on) \
+                ORDER BY (gr.id = fs.group_id) DESC NULLS LAST, gr.label, gr.id LIMIT 1) grp ON true \
+    ), x AS ( \
+        SELECT n.*, \
+               coalesce(($4 = '' OR strpos(n.student_search, $4) > 0 OR strpos(n.payer_search, $4) > 0) \
+                        AND ($5::date IS NULL OR n.period_month = $5) AND ($6::uuid IS NULL OR n.group_id = $6), false) AS kept, \
+               coalesce(n.outstanding > 0 AND date_trunc('month', n.next_due) = date_trunc('month', $1::date), false) AS in_month \
+          FROM n \
+    ), v AS ( \
+        SELECT x.*, x.kept AND CASE $7 WHEN 'overdue' THEN x.status = 'overdue' WHEN 'paid' THEN x.status = 'paid' \
+                                    WHEN 'month' THEN x.in_month ELSE true END \
+                      AND ($8::uuid[] IS NULL OR x.key = ANY($8)) AS shown \
+          FROM x \
+    ) ";
+
+/// The follow-up as a data view (046 T019): counts, sums and one page, all in SQL.
+pub async fn follow_view(tx: &impl GenericClient, on: NaiveDate, q: &FollowView) -> TuitionResult<FollowViewPage> {
+    let params: [(&(dyn tokio_postgres::types::ToSql + Sync), Type); 8] = [
+        (&on, Type::DATE),
+        (&q.by_student, Type::BOOL),
+        (&q.programme, Type::UUID),
+        (&q.search, Type::TEXT),
+        (&q.month, Type::DATE),
+        (&q.group, Type::UUID),
+        (&q.view, Type::TEXT),
+        (&q.ids, Type::UUID_ARRAY),
+    ];
+    let totals = format!(
+        "{FOLLOW_VIEW} SELECT count(*) FILTER (WHERE kept), count(*) FILTER (WHERE kept AND status = 'overdue'), \
+                count(*) FILTER (WHERE kept AND in_month), count(*) FILTER (WHERE kept AND status = 'paid'), \
+                coalesce(sum(outstanding) FILTER (WHERE shown), 0)::bigint, coalesce(sum(overdue) FILTER (WHERE shown), 0)::bigint, \
+                coalesce(sum(paid) FILTER (WHERE shown), 0)::bigint, \
+                coalesce(array_agg(DISTINCT period_month) FILTER (WHERE period_month IS NOT NULL), '{{}}'), \
+                coalesce(jsonb_agg(DISTINCT jsonb_build_array(group_id, group_label)) FILTER (WHERE group_id IS NOT NULL), '[]') \
+           FROM v"
+    );
+    let r = tx.query_typed(&totals, &params).await?;
+    let r = &r[0];
+    let groups: serde_json::Value = r.get(8);
+    let mut page = FollowViewPage {
+        all: r.get(0),
+        overdue_count: r.get(1),
+        month_count: r.get(2),
+        paid_count: r.get(3),
+        outstanding: r.get(4),
+        overdue: r.get(5),
+        paid: r.get(6),
+        months: r.get(7),
+        groups: groups.as_array().into_iter().flatten().filter_map(|g| Some((g[0].as_str()?.parse().ok()?, g[1].as_str()?.to_string()))).collect(),
+        rows: Vec::new(),
+    };
+    let order = match (q.sort.as_str(), q.desc) {
+        ("student", false) => "student_search, key, payer",
+        ("student", true) => "student_search DESC, key DESC, payer DESC",
+        ("amount", false) => "outstanding, key, payer",
+        ("amount", true) => "outstanding DESC, key DESC, payer DESC",
+        _ => "overdue DESC, key, payer",
+    };
+    let rows = format!(
+        "{FOLLOW_VIEW}, p AS (SELECT * FROM v WHERE shown ORDER BY {order} LIMIT $9 OFFSET $10) \
+         SELECT p.key, p.student_id, p.student_name, p.payer, p.payer_name, p.group_label, p.period_month, p.next_due, p.adjusted, \
+                p.paid, p.outstanding, p.overdue, p.status, p.charges, p.description, rc.id, p.group_id \
+           FROM p \
+           LEFT JOIN LATERAL ( \
+                SELECT r.id FROM payment_allocations pa \
+                  JOIN receipt_lines rl ON rl.allocation_id = pa.id \
+                  JOIN receipts r ON r.id = rl.receipt_id \
+                  JOIN payments py ON py.id = pa.payment_id \
+                 WHERE NOT $2 AND pa.charge_id = p.key AND pa.amount > 0 \
+                   AND NOT EXISTS (SELECT FROM payments rev WHERE rev.reverses_id = py.id) \
+                 ORDER BY py.received_on DESC, py.created_at DESC, r.number DESC LIMIT 1) rc ON true \
+          ORDER BY {order}"
+    );
+    let mut with_page = params.to_vec();
+    with_page.push((&q.limit, Type::INT8));
+    with_page.push((&q.offset, Type::INT8));
+    page.rows = tx
+        .query_typed(&rows, &with_page)
+        .await?
+        .iter()
+        .map(|r| FollowRow {
+            key: r.get(0),
+            student_id: r.get(1),
+            student: r.get(2),
+            payer_guardian_id: r.get(3),
+            payer: r.get(4),
+            group: r.get(5),
+            period_month: r.get(6),
+            next_due_on: r.get(7),
+            adjusted_amount: r.get(8),
+            paid_amount: r.get(9),
+            outstanding: r.get(10),
+            overdue_amount: r.get(11),
+            status: r.get(12),
+            charges: r.get(13),
+            description: r.get(14),
+            receipt_id: r.get(15),
+            group_id: r.get(16),
+        })
+        .collect();
     Ok(page)
 }
 

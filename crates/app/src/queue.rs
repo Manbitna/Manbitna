@@ -22,7 +22,7 @@ use crate::web::directory_print::{self, MAX_ROWS, Table};
 use crate::web::{render};
 
 /// The rows of one web page of a list.
-const PAGE: usize = 50;
+pub(crate) const PAGE: usize = 50;
 
 /// One record of a queue, as the caller may see it.
 #[derive(Clone, Debug, Default)]
@@ -154,11 +154,29 @@ fn columns_of(state: &ListState, spec: &Spec, sorts: &[&str]) -> Vec<DvColumn> {
 pub fn data_view(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, sorts: &[&str], items: &[Item]) -> DataView {
     let all = kept(state, items);
     let offset = usize::try_from(state.offset()).unwrap_or(0).min(all.len());
-    let rows: Vec<Row> = all.iter().skip(offset).take(PAGE).map(|i| Row { id: i.id.to_string(), ..i.row.clone() }).collect();
-    let next_href = (offset + rows.len() < all.len()).then(|| state.with_cursor(&spec.base, &format!("o:{}", offset + rows.len())));
+    let page = all.iter().skip(offset).take(PAGE).copied().collect();
+    let paged = Paged { offset, total: all.len(), counts: counts(state, items, &spec.views) };
+    view_of(tr, fmt, state, spec, sorts, page, paged, items)
+}
+
+/// What a list paged in SQL knows about the rows it does not hand over.
+pub struct Paged {
+    /// Where the page starts.
+    pub offset: usize,
+    /// The rows of the state, on every page.
+    pub total: usize,
+    /// `(view key, count)` of every view, under the search and the filters.
+    pub counts: Vec<(&'static str, i64)>,
+}
+
+/// The data view of a page already cut; `choices` are the rows whose filter values the bar offers.
+pub fn view_of(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, sorts: &[&str], page: Vec<&Item>, paged: Paged, choices: &[Item]) -> DataView {
+    let Paged { offset, total, counts } = paged;
+    let rows: Vec<Row> = page.iter().map(|i| Row { id: i.id.to_string(), ..i.row.clone() }).collect();
+    let next_href = (offset + rows.len() < total).then(|| state.with_cursor(&spec.base, &format!("o:{}", offset + rows.len())));
     let mut state = state.clone();
     state.cursor = None;
-    let views = counts(&state, items, &spec.views)
+    let views = counts
         .into_iter()
         .zip(&spec.views)
         .map(|((key, count), (_, label))| ViewTab { label: label.clone(), count: fmt.digits(&count.to_string()), href: state.with_view(&spec.base, key), selected: key == state.view })
@@ -182,11 +200,11 @@ pub fn data_view(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, sp
         search: spec.search_label.clone().map(|label| (label, state.q.clone())),
         print: format!("{}/print", spec.base),
         views,
-        filters: filters_of(&state, spec, items),
+        filters: filters_of(&state, spec, choices),
         columns: columns_of(&state, spec, sorts),
         rows,
         totals: Vec::new(),
-        total: all.len() as i64,
+        total: total as i64,
         total_text: String::new(),
         count_text: String::new(),
         next_href,
@@ -204,10 +222,15 @@ pub(crate) fn table(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState,
     let mut rows = chosen(state, items, ids);
     let truncated = rows.len() > MAX_ROWS;
     rows.truncate(MAX_ROWS);
+    table_of(tr, fmt, state, spec, rows, truncated, ids.is_some(), items)
+}
+
+/// The printed document of rows already chosen; `truncated` says the list is cut.
+pub(crate) fn table_of(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, rows: Vec<&Item>, truncated: bool, selected: bool, choices: &[Item]) -> Table {
     let view = spec.views.iter().find(|(key, _)| *key == state.view).map(|(_, l)| l.as_str()).unwrap_or_default();
     let columns = columns_of(state, spec, &spec.columns.iter().map(|c| c.0).collect::<Vec<_>>());
-    let mut chips = state.chips(tr, view, &filters_of(state, spec, items), &columns, &fmt.digits(&rows.len().to_string()));
-    if ids.is_some() {
+    let mut chips = state.chips(tr, view, &filters_of(state, spec, choices), &columns, &fmt.digits(&rows.len().to_string()));
+    if selected {
         chips.insert(0, tr.t("dv-chip-selected"));
     }
     Table {
@@ -220,7 +243,7 @@ pub(crate) fn table(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState,
             .map(|i| i.row.cells.iter().map(|c| if c.chip_kind.is_empty() { c.text.clone() } else { c.chip_label.clone() }).collect())
             .collect(),
         filters: state.filters_in_use().iter().map(|f| f.to_string()).collect(),
-        selected: ids.is_some(),
+        selected,
         truncated,
         ..Table::default()
     }
@@ -287,12 +310,17 @@ pub fn answer(
     let offset = query.get("cursor").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
     let page: Vec<_> = kept.iter().skip(offset).take(limit).filter_map(|i| raw(i.id)).collect();
     let next = (offset.saturating_add(page.len()) < kept.len()).then(|| (offset + page.len()).to_string());
+    answer_of(spec, page, next, kept.len(), &counts(state, items, &spec.views), items)
+}
+
+/// The API answer of a page already cut.
+pub fn answer_of(spec: &Spec, page: Vec<serde_json::Value>, next: Option<String>, total: usize, counts: &[(&'static str, i64)], choices: &[Item]) -> serde_json::Value {
     let names: Vec<&str> = spec.filters.iter().map(|f| f.0).collect();
     serde_json::json!({
         "items": page,
-        "views": views_json(&counts(state, items, &spec.views)),
-        "filters": filters_json(items, &names),
-        "total": kept.len(),
+        "views": views_json(counts),
+        "filters": filters_json(choices, &names),
+        "total": total,
         "next_cursor": next,
     })
 }

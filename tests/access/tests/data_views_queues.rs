@@ -484,3 +484,43 @@ async fn import_rows_views_count_the_batch_and_refuse_others() {
     let other = site.web_with(Who::Director, Method::GET, &format!("/s/sidr/director/students/import/{}/rows", new_id()), &htmx, None).await;
     assert_eq!(other.status, StatusCode::NOT_FOUND, "{}", other.body);
 }
+
+/// More charges than one page: the counts, the sums and the second page cover every one of them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fee_follow_up_counts_and_sums_every_charge_not_the_page() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let before = site.api(Who::Director, Method::GET, "/tuition/charges?view=all&limit=1", None).await.json();
+    let before_total = before["total"].as_i64().unwrap();
+    let before_sum = before["totals"][0]["amount"].as_i64().unwrap();
+    for n in 0..60_i64 {
+        let month = format!("{}-{:02}-01", 2015 + n / 12, n % 12 + 1);
+        let made = site
+            .api(
+                Who::Director,
+                Method::POST,
+                "/tuition/charges",
+                Some(json!({ "studentId": seed::students::ids::STUDENT_AMINE, "payerId": seed::students::ids::GUARDIAN_KARIM, "kind": "tuition", "description": "fictional", "periodMonth": month, "amount": 100 + n, "dueOn": month })),
+            )
+            .await;
+        assert!(made.status.is_success(), "{} {}", made.status, made.body);
+    }
+    let (total, sum) = (before_total + 60, before_sum + (0..60).map(|n| 100 + n).sum::<i64>());
+    let first = site.api(Who::Director, Method::GET, "/tuition/charges?view=all&limit=50&sort=amount", None).await.json();
+    assert_eq!(first["total"], total, "{first}");
+    assert_eq!(first["totals"][0]["amount"], sum, "{first}");
+    let all = first["views"].as_array().unwrap().iter().find(|v| v["key"] == "all").unwrap();
+    assert_eq!(all["count"], total);
+    let cursor = first["nextCursor"].as_str().unwrap();
+    let second = site.api(Who::Director, Method::GET, &format!("/tuition/charges?view=all&limit=50&sort=amount&cursor={cursor}"), None).await.json();
+    assert_eq!(second["items"].as_array().unwrap().len() as i64, total - 50, "{second}");
+    assert_eq!(second["totals"][0]["amount"], sum, "the second page shows the same total");
+    assert!(second["nextCursor"].is_null());
+    let ids: std::collections::HashSet<&str> = first["items"].as_array().unwrap().iter().chain(second["items"].as_array().unwrap()).map(|i| i["id"].as_str().unwrap()).collect();
+    assert_eq!(ids.len() as i64, total, "no row twice, none missing");
+
+    let base = "/s/sidr/director/finance/tuition";
+    let page = site.web(Who::Director, Method::GET, &format!("{base}?view=all&cursor=o:50"), None).await;
+    assert_eq!(table(&page.body).matches("data-testid=\"row\"").count() as i64, total - 50);
+    let print = post(&site, Who::Director, &format!("{base}/print"), "view=all").await;
+    assert_eq!(printed(&print).matches("<tr").count() as i64, total + 1, "every row and the total line");
+}

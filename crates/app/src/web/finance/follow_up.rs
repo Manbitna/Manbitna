@@ -29,6 +29,7 @@ use crate::data_view::{Action as RowAction, ListDef, ListState, Row, RowActions}
 use crate::forms::Form;
 use crate::queue::{self, Item, Spec};
 use crate::ui::Cell;
+use crate::web::directory_print::MAX_ROWS;
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
@@ -84,37 +85,59 @@ pub(crate) fn spec(tr: Translator, base: String) -> Spec {
     }
 }
 
-/// Every charge (or pupil and payer, for `by=student`) with the views it belongs to.
-pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, by_student: bool, programme: Option<uuid::Uuid>) -> Result<(Vec<Item>, Vec<reads::FollowRow>), TuitionError> {
+/// One page of the view as list items, with everything counted and summed in SQL.
+pub(crate) struct Loaded {
+    pub items: Vec<Item>,
+    pub page: reads::FollowViewPage,
+    /// One item per filter choice, for the bar.
+    pub choices: Vec<Item>,
+    pub paged: queue::Paged,
+}
+
+/// The rows of `state`: `limit` of them from `offset`, cut to the selected `ids`.
+pub(crate) async fn load(
+    req: &db::context::Request<'_>,
+    tr: Translator,
+    state: &ListState,
+    (by_student, programme): (bool, Option<uuid::Uuid>),
+    ids: Option<Vec<uuid::Uuid>>,
+    offset: i64,
+    limit: usize,
+) -> Result<Loaded, TuitionError> {
     let today = req.actor.school.today;
-    // shortcut: the 2000 most overdue rows; a school with more needs counting and paging in SQL.
-    let filter = reads::FollowUpFilter { by_student, programme, limit: Some(2000), ..Default::default() };
-    let rows = reads::follow_up(&req.tx, today, &filter).await?.rows;
+    // A filter value that cannot be read matches nothing.
+    let month = Some(state.filter("month")).filter(|v| !v.is_empty()).map(|v| format!("{v}-01").parse().unwrap_or(chrono::NaiveDate::MIN));
+    let group = Some(state.filter("group")).filter(|v| !v.is_empty()).map(|v| v.parse().unwrap_or(uuid::Uuid::nil()));
+    let query = reads::FollowView {
+        by_student,
+        programme,
+        view: state.view.clone(),
+        search: arabic::normalise::normalise(&state.q),
+        month,
+        group,
+        sort: state.sort.clone(),
+        desc: state.desc,
+        ids,
+        offset,
+        limit: limit as i64,
+    };
+    let page = reads::follow_view(&req.tx, today, &query).await?;
     let money = Money::of(&req.actor, tr);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let b = base(&req.actor);
     let can_record = may(&req.actor, Action::RecordTuition);
     let month_name = |d: chrono::NaiveDate| format!("{} {}", fmt.month_name(d.month()), fmt.digits(&d.year().to_string()));
-    let items = rows
+    let choice = |filters| Item { filters, ..Item::default() };
+    let choices = page
+        .months
+        .iter()
+        .map(|m| choice(vec![("month", month_value(*m), month_name(*m))]))
+        .chain(page.groups.iter().map(|(id, label)| choice(vec![("group", id.to_string(), label.clone())])))
+        .collect();
+    let items = page
+        .rows
         .iter()
         .map(|r| {
-            let mut views = vec!["all"];
-            if r.status == "overdue" {
-                views.push("overdue");
-            }
-            if r.status == "paid" {
-                views.push("paid");
-            }
-            if r.outstanding > 0 && r.next_due_on.is_some_and(|d| (d.year(), d.month()) == (today.year(), today.month())) {
-                views.push("month");
-            }
-            let mut filters = Vec::new();
-            if let Some(m) = r.period_month {
-                filters.push(("month", month_value(m), month_name(m)));
-            }
-            if let Some(id) = r.group_id {
-                filters.push(("group", id.to_string(), r.group.clone()));
-            }
             let due = r.next_due_on.map(|d| fmt.date(d)).unwrap_or_else(|| r.period_month.map(month_name).unwrap_or_default());
             let payer = format!("{b}/payers/{}", r.payer_guardian_id);
             let href = if by_student { payer.clone() } else { format!("{b}/charges/{}", r.key) };
@@ -127,10 +150,6 @@ pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, by_stud
             };
             Item {
                 id: r.key,
-                views,
-                filters,
-                search: format!("{} {}", r.student, r.payer),
-                sort: vec![("student", r.student.clone()), ("amount", format!("{:020}", r.outstanding))],
                 amount: r.outstanding,
                 row: Row {
                     name: r.student.clone(),
@@ -142,25 +161,28 @@ pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, by_stud
                         Cell::ltr_text(money.show(r.outstanding)),
                         Cell::chip(status_chip(&r.status), tr.t(&format!("tuition-status-{}", r.status))),
                     ],
-                    second: format!("{} · {due} · {}", r.payer, money.show(r.outstanding)),
+                    // The amount and the date first: a long name is what a narrow row cuts.
+                    second: format!("{} · {due} · {}", money.show(r.outstanding), r.payer),
                     actions: RowActions { button, items: vec![RowAction::link("wallet", tr.t("tuition-open-account"), payer)] },
                     ..Row::default()
                 },
+                ..Item::default()
             }
         })
         .collect();
-    Ok((items, rows))
+    let counts = vec![("overdue", page.overdue_count), ("month", page.month_count), ("paid", page.paid_count), ("all", page.all)];
+    let total = counts.iter().find(|c| c.0 == state.view).map_or(page.all, |c| c.1) as usize;
+    let paged = queue::Paged { offset: usize::try_from(offset).unwrap_or(0).min(total), total, counts };
+    Ok(Loaded { items, page, choices, paged })
 }
 
-/// The line of totals of what the state shows: integers, summed here.
-pub(crate) fn totals(tr: Translator, money: &Money<'_>, state: &ListState, items: &[Item], rows: &[reads::FollowRow], ids: Option<&[uuid::Uuid]>) -> Vec<(String, i64, String)> {
-    let shown: std::collections::HashSet<uuid::Uuid> = queue::chosen(state, items, ids).iter().map(|i| i.id).collect();
-    let sum = |amount: fn(&reads::FollowRow) -> i64| rows.iter().filter(|r| shown.contains(&r.key)).map(amount).sum::<i64>();
+/// The line of totals of what the state shows.
+pub(crate) fn totals(tr: Translator, money: &Money<'_>, state: &ListState, page: &reads::FollowViewPage) -> Vec<(String, i64, String)> {
     let line = |key: &str, v: i64| (tr.t(key), v, money.show(v));
     if state.view == "paid" {
-        vec![line("tuition-paid-amount", sum(|r| r.paid_amount))]
+        vec![line("tuition-paid-amount", page.paid)]
     } else {
-        vec![line("tuition-outstanding", sum(|r| r.outstanding)), line("tuition-summary-overdue", sum(|r| r.overdue_amount))]
+        vec![line("tuition-outstanding", page.outstanding), line("tuition-summary-overdue", page.overdue)]
     }
 }
 
@@ -182,11 +204,11 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, headers: HeaderMap, Quer
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let b = base(&req.actor);
     let pairs = || q.iter().map(|(k, v)| (k.as_str(), v.as_str()));
-    let (by_student, programme) = old_params(pairs());
-    let (items, rows) = load(&req, tr, by_student, programme).await.map_err(|e| auth.internal(e))?;
     let state = ListState::parse(DEF, pairs());
-    let mut data = queue::data_view(tr, &fmt, &state, &spec(tr, b), &SORTS, &items);
-    data.totals = totals(tr, &money, &state, &items, &rows, None).into_iter().map(|t| (t.0, t.2)).collect();
+    let found = load(&req, tr, &state, old_params(pairs()), None, state.offset(), queue::PAGE).await.map_err(|e| auth.internal(e))?;
+    let line = totals(tr, &money, &state, &found.page);
+    let mut data = queue::view_of(tr, &fmt, &state, &spec(tr, b), &SORTS, found.items.iter().collect(), found.paged, &found.choices);
+    data.totals = line.into_iter().map(|t| (t.0, t.2)).collect();
     let frame = queue::Frame { actions: f.actions, tabs: f.tabs, notice: f.notice, problem: f.problem, ..Default::default() };
     queue::respond(&req, &auth, &headers, data, "tuition-followup-title", frame).await
 }
@@ -203,12 +225,14 @@ pub(crate) async fn print_list(auth: Auth, db: &Db, services: &crate::services::
     let money = Money::of(&req.actor, tr);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let pairs = || form.pairs().filter(|(k, _)| *k != "cursor");
-    let (by_student, programme) = old_params(pairs());
-    let (items, rows) = load(&req, tr, by_student, programme).await.map_err(|e| auth.internal(e))?;
     let state = ListState::parse(DEF, pairs());
     let ids = queue::selection(form);
-    let mut table = queue::table(tr, &fmt, &state, &spec(tr, String::new()), &items, ids.as_deref());
-    let sum = totals(tr, &money, &state, &items, &rows, ids.as_deref()).remove(0);
+    let selected = ids.is_some();
+    let found = load(&req, tr, &state, old_params(pairs()), ids, 0, MAX_ROWS).await.map_err(|e| auth.internal(e))?;
+    // Unselected rows are not counted by a view, so a cut list is one that fills the limit and has more.
+    let truncated = found.items.len() == MAX_ROWS && (selected || found.paged.total > MAX_ROWS);
+    let mut table = queue::table_of(tr, &fmt, &state, &spec(tr, String::new()), found.items.iter().collect(), truncated, selected, &found.choices);
+    let sum = totals(tr, &money, &state, &found.page).remove(0);
     table.total = vec![sum.0, String::new(), String::new(), sum.2, String::new()];
     crate::web::directory_print::table(req, &auth, services, table).await
 }
