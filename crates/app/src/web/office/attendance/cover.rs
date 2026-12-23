@@ -552,7 +552,7 @@ async fn history_list(req: &db::context::Request<'_>, session_id: Uuid, state: &
     Ok(list)
 }
 
-async fn history(
+pub(crate) async fn history(
     auth: Auth,
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,

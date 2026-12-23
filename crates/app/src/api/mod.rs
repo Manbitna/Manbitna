@@ -40,6 +40,7 @@ pub mod home;
 pub mod inbox;
 mod notification_center;
 pub mod inventory;
+mod lists;
 pub mod suggestions;
 pub mod registers;
 pub mod schedule;
@@ -58,6 +59,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .merge(auth::routes())
         .merge(context::routes())
+        .merge(lists::routes())
         .merge(family::routes())
         .merge(crate::profile_photos::api_routes())
         .merge(admin::routes())

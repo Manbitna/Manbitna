@@ -115,3 +115,52 @@ async fn personal_lists_and_a_childs_records_stay_with_their_reader() {
         printed(&reply);
     }
 }
+
+/// The apps read the same lists as rows, under the same rules (openapi `ListRows`).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_apps_read_the_same_lists_as_rows() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let child = sids::STUDENT_AMINE;
+    let lists = [
+        (Who::Director, "audit".to_string()),
+        (Who::Director, "imports".into()),
+        (Who::Director, "notices".into()),
+        (Who::Director, "threads".into()),
+        (Who::Director, "notifications".into()),
+        (Who::Director, "behaviour-notes".into()),
+        (Who::Director, format!("students/{child}/lessons")),
+        (Who::Director, format!("students/{child}/absences")),
+        (Who::Amina, "my-absences".into()),
+        (Who::Fatima, format!("children/{child}/attendance")),
+        (Who::Fatima, format!("students/{child}/lessons")),
+        (Who::Fatima, format!("students/{child}/absences")),
+        (Who::Omar, "my-attendance".into()),
+    ];
+    for (who, list) in lists {
+        let reply = site.api(who, Method::GET, &format!("/lists/{list}"), None).await;
+        assert_eq!(reply.status, StatusCode::OK, "{list} {}", reply.body);
+        let page: serde_json::Value = serde_json::from_str(&reply.body).unwrap();
+        let total = page["total"].as_i64().unwrap();
+        assert!(page["items"].as_array().unwrap().len() as i64 <= total, "{list}");
+        let views = page["views"].as_array().unwrap();
+        assert!(views.is_empty() || views.iter().filter(|v| v["key"] == "").count() == 1, "{list}: only the default view has no key");
+        assert!(page["filters"].as_array().unwrap().iter().all(|f| !f["label"].as_str().unwrap().is_empty()), "{list}");
+    }
+    let audit = site.api(Who::Director, Method::GET, "/lists/audit", None).await;
+    let audit: serde_json::Value = serde_json::from_str(&audit.body).unwrap();
+    assert!(!audit["items"][0]["title"].as_str().unwrap().is_empty());
+    for (who, list) in [
+        (Who::Amina, "audit".to_string()),
+        (Who::Amina, "imports".into()),
+        (Who::Amina, "notifications".into()),
+        (Who::Omar, "my-absences".into()),
+        (Who::Khadija, format!("children/{child}/attendance")),
+        (Who::Khadija, format!("students/{child}/lessons")),
+        (Who::AminaGuardian, format!("students/{child}/absences")),
+        (Who::NourDirector, format!("students/{child}/lessons")),
+        (Who::Fatima, format!("sessions/{}/cover", new_id())),
+    ] {
+        let reply = site.api(who, Method::GET, &format!("/lists/{list}"), None).await;
+        assert!(reply.status.is_client_error(), "{list} {}", reply.status);
+    }
+}

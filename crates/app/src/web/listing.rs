@@ -212,7 +212,39 @@ pub(crate) fn wants_list(headers: &HeaderMap) -> bool {
     headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request")
 }
 
+/// Set by the API's list routes (`api::lists`) on their own requests: the list is answered as rows.
+pub(crate) const ROWS: &str = "x-list-rows";
+
+/// The list as openapi `ListRows`: what a phone row shows, with the views and filters in words.
+fn rows_json(list: &DataView) -> serde_json::Value {
+    let query = |href: &str, name: &str| Form::parse(href.split_once('?').map_or("", |(_, q)| q).as_bytes()).text(name).to_string();
+    let rows = list.rows.iter().map(|r| {
+        let chip = r.cells.iter().find(|c| !c.chip_kind.is_empty());
+        serde_json::json!({
+            "id": r.id, "title": r.name, "second": r.second, "day": r.day.as_ref().map(|d| &d.0), "state": r.data_state,
+            "chip_kind": chip.map(|c| &c.chip_kind), "chip_label": chip.map(|c| &c.chip_label),
+        })
+    });
+    let count = |text: &str| arabic::digits::fold_digits(text).chars().filter(char::is_ascii_digit).collect::<String>().parse::<i64>().ok();
+    serde_json::json!({
+        "items": rows.collect::<Vec<_>>(),
+        // The default view is not in its address, so its key is empty. Some views have no count.
+        "views": list.views.iter().map(|v| serde_json::json!({ "key": query(&v.href, "view"), "label": v.label, "count": count(&v.count) })).collect::<Vec<_>>(),
+        "filters": list.filters.iter().map(|f| serde_json::json!({
+            "name": f.name, "label": f.label, "date": f.date,
+            "choices": f.choices.iter().map(|(value, label)| serde_json::json!({ "value": value, "label": label })).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+        "search": list.search.as_ref().map(|s| &s.0),
+        "total": list.total,
+        "truncated": list.total_text.ends_with('+'),
+        "next_cursor": list.next_href.as_deref().map(|href| query(href, "cursor")),
+    })
+}
+
 pub(crate) fn fragment(list: DataView, headers: &HeaderMap) -> Result<Response, Problem> {
+    if headers.contains_key(ROWS) {
+        return Ok(crate::api::reply(StatusCode::OK, &rows_json(&list)));
+    }
     Ok(no_store(render(StatusCode::OK, &Fragment { v: list }, headers)?))
 }
 

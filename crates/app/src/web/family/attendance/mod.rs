@@ -148,7 +148,7 @@ fn student_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Pro
     params.get("studentId").and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
-async fn child_attendance(
+pub(crate) async fn child_attendance(
     auth: Auth,
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
@@ -177,7 +177,7 @@ async fn child_attendance(
     respond(&req, &auth, student_id, &state, today, back, &headers).await
 }
 
-async fn my_attendance(
+pub(crate) async fn my_attendance(
     auth: Auth,
     State(config): State<Config>,
     Query(query): Query<Vec<(String, String)>>,

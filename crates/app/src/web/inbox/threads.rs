@@ -133,7 +133,7 @@ fn optional_id(raw: Option<&str>, auth: &Auth) -> Result<Option<Uuid>, Problem> 
         .transpose()
 }
 
-async fn list(
+pub(crate) async fn list(
     auth: Auth,
     Extension(db): Extension<Db>,
     State(cfg): State<Config>,

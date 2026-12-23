@@ -895,6 +895,155 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuditPage'
+  # 046: the web lists as rows for the apps. A list filter is a query parameter of its name.
+  /m/{membershipId}/lists/audit:
+    get:
+      operationId: listAuditRows
+      tags: [lists]
+      summary: Audit log rows; filters person_id, action, from, to (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/imports:
+    get:
+      operationId: listImportRows
+      tags: [lists]
+      summary: Student import batches (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/notices:
+    get:
+      operationId: listNoticeRows
+      tags: [lists]
+      summary: Notices of the caller (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/threads:
+    get:
+      operationId: listThreadRows
+      tags: [lists]
+      summary: Private threads of the caller (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/notifications:
+    get:
+      operationId: listNotificationRows
+      tags: [lists]
+      summary: Alerts of the direction (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/behaviour-notes:
+    get:
+      operationId: listBehaviourNoteRows
+      tags: [lists]
+      summary: Behaviour notes the caller may read (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/my-absences:
+    get:
+      operationId: listMyAbsenceRows
+      tags: [lists]
+      summary: A teacher's own absences (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/my-attendance:
+    get:
+      operationId: listMyAttendanceRows
+      tags: [lists]
+      summary: A pupil's own attendance (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/children/{studentId}/attendance:
+    get:
+      operationId: listChildAttendanceRows
+      tags: [lists]
+      summary: Attendance of a guardian's child (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: studentId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/sessions/{sessionId}/cover:
+    get:
+      operationId: listCoverRows
+      tags: [lists]
+      summary: Cover decisions of a session (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/students/{student_id}/lessons:
+    get:
+      operationId: listLessonRows
+      tags: [lists]
+      summary: Recitation log of a pupil; filters period, on, date (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: student_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
+  /m/{membershipId}/lists/students/{student_id}/absences:
+    get:
+      operationId: listMissedDayRows
+      tags: [lists]
+      summary: Missed days of a pupil; filters period, on (046)
+      parameters:
+      - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: student_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The rows, content: {application/json: {schema: {$ref: '#/components/schemas/ListRows'}}}}
   /m/{membershipId}/admin/audit/print:
     post:
       operationId: printAuditEvents
@@ -1045,6 +1194,55 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    ListRows:
+      type: object
+      description: One page of a list, as the phone draws it (046). Labels are in the reader's language.
+      required: [items, views, filters, total, truncated]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, title, second, state]
+            properties:
+              id: {type: string}
+              title: {type: string}
+              second: {type: string}
+              day: {type: [string, 'null']}
+              state: {type: string}
+              chip_kind: {type: [string, 'null']}
+              chip_label: {type: [string, 'null']}
+        views:
+          type: array
+          description: The default view has an empty key.
+          items:
+            type: object
+            required: [key, label, count]
+            properties:
+              key: {type: string}
+              label: {type: string}
+              count: {type: [integer, 'null']}
+        filters:
+          type: array
+          items:
+            type: object
+            required: [name, label, date, choices]
+            properties:
+              name: {type: string}
+              label: {type: string}
+              date: {type: boolean}
+              choices:
+                type: array
+                items:
+                  type: object
+                  required: [value, label]
+                  properties:
+                    value: {type: string}
+                    label: {type: string}
+        search: {type: [string, 'null']}
+        total: {type: integer}
+        truncated: {type: boolean}
+        next_cursor: {type: [string, 'null']}
     ListPrint:
       type: object
       description: The state of a list and the selection (046). Every field is optional.

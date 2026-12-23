@@ -179,7 +179,7 @@ async fn listing(req: &Request<'_>, tr: Translator, state: &ListState, limit: i6
     Ok(view)
 }
 
-async fn page(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Vec<(String, String)>>, headers: HeaderMap) -> Result<Response, Problem> {
+pub(crate) async fn page(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Vec<(String, String)>>, headers: HeaderMap) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if !may(&req.actor, Action::ViewAudit) {

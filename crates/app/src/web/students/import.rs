@@ -445,7 +445,7 @@ pub(crate) async fn print_imports(req: Request<'_>, auth: &Auth, services: &Serv
     listing::print_rows(req, auth, services, list, &state, "imports", "import-history-title", form).await
 }
 
-async fn index(auth: Auth, headers: HeaderMap, Query(query): Query<Vec<(String, String)>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+pub(crate) async fn index(auth: Auth, headers: HeaderMap, Query(query): Query<Vec<(String, String)>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ImportStudents)?;
@@ -454,11 +454,14 @@ async fn index(auth: Auth, headers: HeaderMap, Query(query): Query<Vec<(String, 
         Ok(b) => b,
         Err(f) => return failure_page(&auth, tr, f),
     };
+    let state = ListState::parse(listing::PLAIN, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let history = listing::paged(history_list(&req, tr, &batches, &state), &state, &SchoolFormat::new(&req.actor.school, tr));
+    if listing::wants_list(&headers) {
+        return listing::fragment(history, &headers);
+    }
     let (title, ..) = (tr.t("import-title"),);
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let open = batches.iter().find(|b| is_open(b)).map(|b| history_row(&req, tr, b));
-    let state = ListState::parse(listing::PLAIN, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let history = listing::paged(history_list(&req, tr, &batches, &state), &state, &SchoolFormat::new(&req.actor.school, tr));
     let with_phone = may(&req.actor, Action::ChangeContactNumber);
     let page = IndexPage {
         layout,

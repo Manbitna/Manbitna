@@ -235,7 +235,7 @@ async fn notice_list(req: &Request<'_>, tr: Translator, state: &ListState, limit
     Ok(list)
 }
 
-async fn list(
+pub(crate) async fn list(
     auth: Auth,
     Extension(db): Extension<Db>,
     State(cfg): State<Config>,

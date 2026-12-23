@@ -677,7 +677,8 @@ async fn show(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMa
     let student = student_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if family != (req.actor.role == Role::Guardian) {
+    // The apps have one address for both.
+    if family != (req.actor.role == Role::Guardian) && !headers.contains_key(listing::ROWS) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let subject = subject(&req, &auth, student).await?;
@@ -709,7 +710,8 @@ async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, query: Ha
     let student = student_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if family != (req.actor.role == Role::Guardian) {
+    // The apps have one address for both.
+    if family != (req.actor.role == Role::Guardian) && !headers.contains_key(listing::ROWS) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let subject = subject(&req, &auth, student).await?;
@@ -794,7 +796,7 @@ struct AbsencesPage {
     period_json: serde_json::Value,
 }
 
-async fn staff_absences(
+pub(crate) async fn staff_absences(
     auth: Auth,
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
@@ -814,7 +816,7 @@ async fn family_absences(
     absences(auth, db, params, query, headers, true).await
 }
 
-async fn staff_page(
+pub(crate) async fn staff_page(
     auth: Auth,
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,

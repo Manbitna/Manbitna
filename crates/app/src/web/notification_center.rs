@@ -85,7 +85,7 @@ async fn listing_of(req: &db::context::Request<'_>, tr: Translator, state: &List
     Ok(list)
 }
 
-async fn show(
+pub(crate) async fn show(
     auth: Auth, Extension(db): Extension<Db>, State(cfg): State<Config>, Query(query): Query<Vec<(String, String)>>, headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
