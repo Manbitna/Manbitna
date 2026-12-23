@@ -1,5 +1,8 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -212,7 +215,11 @@ fun MbIconButton(
                     .align(Alignment.TopEnd)
                     .padding(top = 4.dp, end = 4.dp),
             ) {
-                MbBadge(count = badgeCount)
+                // The icon does not grow with the text, so neither does the badge: grown, it covers the icon.
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1f))) {
+                    MbBadge(count = badgeCount)
+                }
             }
         } else if (showBadgeDot) {
             Box(

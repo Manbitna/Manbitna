@@ -3,12 +3,12 @@ import SwiftUI
 
 /// Every state of the data view (046), with fictional pupils and classes, as Android `DataViewDemo`.
 enum DataViewDemo: String, CaseIterable {
-    case directory, queue, days, filtered, selecting, selectedAll, empty, noMatch, loading, failed
+    case directory, queue, days, filtered, selecting, selectedAll, empty, noMatch, loading, failed, drafts
 
     var state: MbDataViewState {
         switch self {
         case .filtered: MbDataViewState(filters: ["group": "g1", "guardian": "none"])
-        case .selecting: MbDataViewState(ids: ["s1", "s3"], selecting: true)
+        case .selecting, .drafts: MbDataViewState(ids: ["s1", "s3"], selecting: true)
         case .selectedAll: MbDataViewState(all: true, selecting: true)
         case .noMatch: MbDataViewState(q: "زياد")
         default: MbDataViewState()
@@ -89,7 +89,9 @@ struct DataViewDemoScreen: View {
             sorts: DataViewDemo.sorts,
             phase: demo == .loading ? .loading : demo == .failed ? .failed : .ready,
             onOpen: { _ in },
-            bulk: MbDataAction(label: "طباعة البطاقات", icon: "users"),
+            bulk: demo == .drafts
+                ? [MbDataAction(label: "نشر", icon: "send"), MbDataAction(label: "حذف المسودات", icon: "trash-2", danger: true)]
+                : [MbDataAction(label: "طباعة البطاقات", icon: "users")],
             onPrint: {}
         )
         .padding(.vertical, Tokens.Space.s2)

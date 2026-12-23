@@ -184,7 +184,7 @@ struct MbDataView<Header: View>: View {
     var onLoadMore: () -> Void = {}
     /// Nil when rows do not open.
     var onOpen: ((MbDataRow) -> Void)?
-    var bulk: MbDataAction?
+    var bulk: [MbDataAction]
     /// Results the sheet's pending choice would give; nil hides the number.
     var draftCount: Int?
     var onDraftChange: (MbDataViewState) -> Void = { _ in }
@@ -316,8 +316,8 @@ struct MbDataView<Header: View>: View {
                     state = state.selectAll()
                 }
             }
-            if let bulk {
-                MbButton(bulk.label, variant: .secondary, icon: bulk.icon, enabled: count > 0, action: bulk.action)
+            ForEach(Array(bulk.enumerated()), id: \.offset) { _, item in
+                MbButton(item.label, variant: item.danger ? .danger : .secondary, icon: item.icon, enabled: count > 0, action: item.action)
             }
             MbIconButton(icon: "printer", label: l10n.t("mobile-data-view-print-selected"), enabled: count > 0, action: onPrint)
             MbIconButton(icon: "x", label: l10n.t("mobile-data-view-unselect")) { state = state.leaveSelection() }
@@ -494,7 +494,7 @@ extension MbDataView where Header == EmptyView {
         state: Binding<MbDataViewState>, rows: [MbDataRow], total: Int, emptyText: String,
         views: [MbViewTab] = [], searchLabel: String? = nil, filters: [MbDataFilter] = [], sorts: [MbOption] = [],
         phase: MbDataPhase = .ready, onRetry: @escaping () -> Void = {}, loadingMore: Bool = false,
-        onLoadMore: @escaping () -> Void = {}, onOpen: ((MbDataRow) -> Void)? = nil, bulk: MbDataAction? = nil,
+        onLoadMore: @escaping () -> Void = {}, onOpen: ((MbDataRow) -> Void)? = nil, bulk: [MbDataAction] = [],
         draftCount: Int? = nil, onDraftChange: @escaping (MbDataViewState) -> Void = { _ in },
         onPrint: @escaping () -> Void
     ) {
@@ -576,7 +576,8 @@ struct MbViewTabs: View {
         return Button(action: action) {
             MbIconImage(name: start ? "chevron-left" : "chevron-right", size: Tokens.Size.iconMd, color: theme.colors.mainText)
                 .padding(.horizontal, Tokens.Space.s1)
-                .frame(width: 64, height: Tokens.Size.touchTarget, alignment: start ? .leading : .trailing)
+                .frame(width: 64, alignment: start ? .leading : .trailing)
+                .frame(maxHeight: .infinity)
                 .background(LinearGradient(
                     stops: [.init(color: raised, location: 0.45), .init(color: raised.opacity(0), location: 1)],
                     startPoint: fromLeft ? .leading : .trailing, endPoint: fromLeft ? .trailing : .leading

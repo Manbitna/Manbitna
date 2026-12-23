@@ -49,6 +49,7 @@ class DataViewShotsTest {
     @Test fun noMatch() = state(DataViewDemo.NoMatch)
     @Test fun loading() = state(DataViewDemo.Loading)
     @Test fun failed() = state(DataViewDemo.Failed)
+    @Test fun drafts() = state(DataViewDemo.Drafts)
 
     @Test fun menuSheet() = snap("menu_sheet") {
         val row = demoRows(DataViewDemo.Directory).first()

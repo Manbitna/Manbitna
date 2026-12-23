@@ -93,3 +93,5 @@ Add a line here when a list cannot follow `contracts/lists.md`, with the reason.
 - apps-core (contracts "Android and iPhone"): the component hands print to the screen (`onPrint`).
   Android's `PrintDocument` prints a URL or HTML, not PDF bytes, so the first screen that prints a
   server PDF has to add that.
+- apps-core (contracts "Android and iPhone"): `bulk` is a list of actions, not one, because the
+  drafts list needs publish and discard (FR-025). A danger action uses the danger button.

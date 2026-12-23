@@ -46,6 +46,7 @@ enum class DataViewDemo(val labelAr: String, val state: MbDataViewState = MbData
     NoMatch("لا نتائج", MbDataViewState(q = "زياد")),
     Loading("تحميل"),
     Failed("خطأ"),
+    Drafts("مسودات", MbDataViewState(ids = setOf("s1", "s3"), selecting = true)),
 }
 
 val demoViews = listOf(
@@ -113,7 +114,11 @@ fun DataViewDemoScreen(demo: DataViewDemo, modifier: Modifier = Modifier) {
             else -> MbDataPhase.Ready
         },
         onOpen = {},
-        bulk = MbDataAction("طباعة البطاقات", R.drawable.ic_users) {},
+        bulk = if (demo == DataViewDemo.Drafts) {
+            listOf(MbDataAction("نشر", R.drawable.ic_send) {}, MbDataAction("حذف المسودات", R.drawable.ic_trash_2, danger = true) {})
+        } else {
+            listOf(MbDataAction("طباعة البطاقات", R.drawable.ic_users) {})
+        },
     )
 }
 

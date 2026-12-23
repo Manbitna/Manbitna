@@ -1,5 +1,7 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -191,7 +193,7 @@ fun MbDataView(
     onLoadMore: () -> Unit = {},
     /** Null when rows do not open. */
     onOpen: ((MbDataRow) -> Unit)? = null,
-    bulk: MbDataAction? = null,
+    bulk: List<MbDataAction> = emptyList(),
     /** Results the sheet's pending choice would give; null hides the number. */
     draftCount: Int? = null,
     onDraftChange: (MbDataViewState) -> Unit = {},
@@ -360,9 +362,10 @@ private fun BoxScope.MoreViews(atStart: Boolean, @DrawableRes icon: Int, onClick
     val fade = listOf(colors.raised, colors.raised, Color.Transparent)
     Box(
         Modifier
-            .align(if (atStart) Alignment.CenterStart else Alignment.CenterEnd)
+            .matchParentSize()
+            .wrapContentWidth(if (atStart) Alignment.Start else Alignment.End)
             .width(64.dp)
-            .height(space.touchTarget)
+            .fillMaxHeight()
             .background(Brush.horizontalGradient(if (fromLeft) fade else fade.reversed()))
             .clickable(onClick = onClick)
             .clearAndSetSemantics {}
@@ -434,7 +437,7 @@ private fun DataBar(
 private fun SelectionBar(
     state: MbDataViewState,
     total: Int,
-    bulk: MbDataAction?,
+    bulk: List<MbDataAction>,
     onStateChange: (MbDataViewState) -> Unit,
     onPrint: () -> Unit,
 ) {
@@ -460,8 +463,9 @@ private fun SelectionBar(
                 variant = MbButtonVariant.Secondary,
             )
         }
-        if (bulk != null) {
-            MbButton(bulk.label, bulk.onClick, variant = MbButtonVariant.Secondary, icon = bulk.icon, enabled = count > 0)
+        bulk.forEach { action ->
+            val variant = if (action.danger) MbButtonVariant.Danger else MbButtonVariant.Secondary
+            MbButton(action.label, action.onClick, variant = variant, icon = action.icon, enabled = count > 0)
         }
         MbIconButton(R.drawable.ic_printer, stringResource(R.string.mobile_data_view_print_selected), onPrint, enabled = count > 0)
         MbIconButton(R.drawable.ic_x, stringResource(R.string.mobile_data_view_unselect), { onStateChange(state.leaveSelection()) })
