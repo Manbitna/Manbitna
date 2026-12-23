@@ -137,3 +137,8 @@ Queues (Phase 3):
 - Import rows: views and footer only. No search (rows are paged by row number in SQL), so there is no bar. On the web the views need no script.
 - Possible duplicates: footer only (the list has no views or filters). Its total counts up to 100 pairs.
 - Suggestions: a director's and a sender's lists are both the data view; the sender's opens on all.
+- Lists read with a row limit (late registers, absent pupils, teacher absences, drafts, suggestions,
+  presence requests, possible duplicates) say «200+» (duplicates «100+») in the footer and the view
+  counts when the limit cut them. On phones only the footer total carries the «+», not the view counts.
+- At 390 px a row with both a status chip and a row button leaves little of the second line: the time
+  or date leads it, and the rest is cut, most of all while selecting.
