@@ -52,7 +52,7 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 - [x] T025 [US2] Choose payer, Payer account, Charge details
 - [x] T026 [US2] Notice drafts, Notice recipients
-- [ ] T027 [US4] My groups, Class roster with the behaviour note for selected pupils, Class progress (FR-025)
+- [x] T027 [US4] My groups, Class roster with the behaviour note for selected pupils, Class progress (FR-025)
 - [x] T028 [US4] Statement
 - [ ] T029 [US2] Schools, School people, Usage (web only)
 
@@ -127,3 +127,8 @@ Directories rest (Phase 4, `directories-rest`):
   none was added.
 - Notice recipients: the API sends `views` and `total` only when a `view` is asked for, because the
   installed apps refuse keys they do not know. The phones offer no sorting.
+- Class progress: web only. The API has no group progress and the phones have no such screen; none was
+  added. The older «incomplete», «homework» and «absent» choices stay as a filter beside the views.
+- My groups and Class roster: the phones offer no sorting, and their ⋯ has no «Progress» entry (they
+  have no class progress screen). The API adds results and views only when `view` is asked for.
+
