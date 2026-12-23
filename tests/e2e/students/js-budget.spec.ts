@@ -10,8 +10,7 @@ import { needsDatabase, sessionCookies } from '../auth/support';
 const ROOT = resolve(__dirname, '../../..');
 const IMPORT_JS = join(ROOT, 'static/js/import.js');
 const MAX_IMPORT_JS_GZIP = 6 * 1024;
-// Raised from 30 KB by 046: the section tabs' «المزيد» is in ui.js, which every page loads.
-const MAX_PAGE_JS_GZIP = 31 * 1024;
+const MAX_PAGE_JS_GZIP = 30 * 1024;
 const rows = (page: Page) => page.locator('#dv-students tbody tr:visible');
 
 function walkHtml(dir: string): string[] {
@@ -29,7 +28,7 @@ test('static/js/import.js is at most 6 KB compressed and referenced only by the 
   const gz = gzipSync(raw, { level: 6 }).length;
   expect(gz, `import.js gzip size ${gz} B exceeds ${MAX_IMPORT_JS_GZIP} B`).toBeLessThanOrEqual(MAX_IMPORT_JS_GZIP);
 
-  // Confirm total page JS on the import page (htmx + app layout scripts + import.js) stays within the page budget.
+  // Confirm total page JS on the import page (htmx + app layout scripts + import.js) stays within 30 KB gzip.
   const pageScripts = ['static/js/htmx.min.js', 'static/js/ui.js', 'static/js/forms.js', 'static/js/import.js'];
   const totalGz = pageScripts.reduce((sum, rel) => sum + gzipSync(readFileSync(join(ROOT, rel)), { level: 6 }).length, 0);
   expect(totalGz, `import page total JS ${totalGz} B exceeds ${MAX_PAGE_JS_GZIP} B`).toBeLessThanOrEqual(MAX_PAGE_JS_GZIP);

@@ -205,32 +205,6 @@
   });
   init(document);
 
-  // 046 FR-007: section tabs stay on one line; the ones that do not fit go under «المزيد». Without this
-  // script they wrap, so nothing is ever out of reach.
-  const fit = () => document.querySelectorAll("nav.tabs").forEach((nav) => {
-    const label = nav.closest("[data-more]")?.dataset.more;
-    if (!label) return;
-    nav.mbTabs ||= [...nav.querySelectorAll(".tab")];
-    let more = nav.querySelector(".tab-more");
-    if (!more) {
-      more = document.createElement("details");
-      more.className = "tab-more";
-      more.innerHTML = '<summary class="tab"></summary><div></div>';
-      more.firstChild.textContent = label;
-    }
-    nav.dataset.fit = "";
-    nav.append(...nav.mbTabs, more);
-    more.hidden = false;
-    const wide = () => [...nav.children].reduce((w, c) => w + c.offsetWidth, 0) > nav.clientWidth;
-    for (let i = nav.mbTabs.length - 1; i >= 0 && wide(); i--) {
-      if (!nav.mbTabs[i].hasAttribute("data-selected")) more.lastChild.prepend(nav.mbTabs[i]);
-    }
-    more.hidden = !more.lastChild.childElementCount;
-  });
-  // A nav changes height when its text grows, which no resize event says.
-  const tabs = new ResizeObserver(fit);
-  document.querySelectorAll("nav.tabs").forEach((nav) => tabs.observe(nav));
-
   // A form names the page it was sent from, so a list keeps its filters even after a refusal, whose page
   // has the form's address and not the list's (013 FR-036, http.rs `sent_from`). Attributes, not properties:
   // a field named "action" hides the property.

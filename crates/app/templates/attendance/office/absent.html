@@ -4,6 +4,7 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
+{% block page_head %}<script src="/js/tabs.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), date_label, true) }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}

@@ -64,7 +64,9 @@ pub const BASE_LAYOUT: &str = "crates/app/templates/layouts/base.html";
 pub const APP_LAYOUT: &str = "crates/app/templates/layouts/app.html";
 /// Product pages that load an island of their own, measured like the `/design` pages (base layout,
 /// app layout, the page's own scripts): feature 002's import pages carry `import.js`, 003's timetable editor `timetable-grid.js`.
-pub const PRODUCT_PAGES: [(&str, &str); 11] = [
+pub const PRODUCT_PAGES: [(&str, &str); 12] = [
+    // The data view (046): the same scripts on every list.
+    ("/students (046)", "crates/app/templates/students/index.html"),
     ("/students/new", "crates/app/templates/students/new.html"),
     ("/office/staff/new", "crates/app/templates/office/staff_new.html"),
     ("/students/import", "crates/app/templates/students/import_index.html"),
