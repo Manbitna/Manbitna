@@ -404,3 +404,56 @@ async fn possible_duplicates_show_their_footer_to_those_who_review_them_only() {
     assert!(!site.web(Who::Amina, Method::GET, "/s/sidr/teacher/students/duplicates", None).await.status.is_success());
     assert!(!site.api(Who::Amina, Method::GET, "/student-duplicates", None).await.status.is_success());
 }
+
+/// Every queue's views, filters and order through its handler, and the addresses from before 046.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn old_addresses_open_their_view_and_filters_and_order_narrow_the_rows() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let shown = |body: &str| body.split("name=\"view\" value=\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or("").to_string();
+    // (address, the view it opens; "" is the list's first view)
+    for (path, view) in [
+        ("registers/outstanding?range=today", ""),
+        ("registers/outstanding?from=2026-01-01", "week"),
+        ("registers/outstanding", ""),
+        ("cover?date=2026-01-05", ""),
+        ("absences?view=past&from=2026-01-01&to=2026-01-31", "past"),
+        ("absences?view=nonsense", ""),
+        ("presence?state=closed", "closed"),
+        ("finance/tuition?status=due", "month"),
+        ("finance/tuition?status=paid", "paid"),
+        ("finance/tuition?status=waived", "all"),
+        ("finance/tuition?status=overdue", ""),
+        ("suggestions?state=answered", "answered"),
+        ("inbox/drafts?sort=text", ""),
+    ] {
+        let page = site.web(Who::Director, Method::GET, &format!("/s/sidr/director/{path}"), None).await;
+        assert_eq!(page.status, StatusCode::OK, "{path}: {}", page.body);
+        assert!(page.body.contains("data-testid=\"data-view\""), "{path}");
+        assert_eq!(shown(&page.body), view, "{path}");
+    }
+
+    let mut ids = Vec::new();
+    for (amount, month) in [(1_000, "2020-01-01"), (9_000, "2020-02-01")] {
+        let made = site
+            .api(
+                Who::Director,
+                Method::POST,
+                "/tuition/charges",
+                Some(json!({ "studentId": seed::students::ids::STUDENT_AMINE, "payerId": seed::students::ids::GUARDIAN_KARIM, "kind": "tuition", "description": "fictional", "periodMonth": month, "amount": amount, "dueOn": month })),
+            )
+            .await;
+        assert!(made.status.is_success(), "{} {}", made.status, made.body);
+        ids.push(made.json()["id"].as_str().unwrap().to_string());
+    }
+    let order = |query: &'static str| {
+        let site = &site;
+        async move { site.api(Who::Director, Method::GET, &format!("/tuition/charges?{query}"), None).await.json() }
+    };
+    let first = |list: &serde_json::Value| list["items"][0]["id"].as_str().unwrap().to_string();
+    assert_eq!(first(&order("view=all&sort=amount").await), ids[0]);
+    assert_eq!(first(&order("view=all&sort=-amount").await), ids[1]);
+    let january = order("view=all&month=2020-01").await;
+    assert_eq!(january["total"], 1, "{january}");
+    assert_eq!(first(&january), ids[0]);
+    assert_eq!(january["views"].as_array().unwrap().len(), 4, "{january}");
+}
