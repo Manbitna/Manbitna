@@ -68,6 +68,12 @@ fun GroupsListScreen(
 
     LoadEffect("groups", vm) { if (!vm.loadGroups()) markFailed() }
 
+    // 046: a teacher's classes are one data view.
+    if (teacherMode) {
+        MyGroupsScreen(vm, onOpenGroup, onBack, modifier)
+        return
+    }
+
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
             title = stringResource(if (teacherMode) R.string.groups_teacher_title else R.string.groups_title),
@@ -144,6 +150,11 @@ fun GroupDetailScreen(
     // 040 behaviour notes: tick pupils and write one note for each (FR-004, FR-009); null hides the ticks.
     behaviour: com.manbitna.app.api.BehaviourNotesApi? = null,
 ) {
+    // 046: a teacher's class is one data view.
+    if (teacherMode) {
+        ClassRosterScreen(vm, groupId, onBack, modifier, onOpenStudent, onOpenWeek, onAddExtra, behaviour)
+        return
+    }
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()

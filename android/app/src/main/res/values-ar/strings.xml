@@ -1169,6 +1169,7 @@
     <string name="groups_choose">اختر…</string>
     <string name="groups_teachers_label">المعلّمون</string>
     <string name="groups_count_plain">%1$d طالبًا</string>
+    <string name="groups_col_students">التلاميذ</string>
     <string name="groups_count_of">%1$d من %2$s</string>
     <string name="groups_full_chip">ممتلئة</string>
     <string name="groups_archived_chip">مؤرشفة</string>
@@ -3180,6 +3181,8 @@
     <string name="progress_certificate_to">تُمنح إلى</string>
     <string name="progress_notice_goals">تم حفظ الأهداف.</string>
     <string name="progress_filter_homework">تمارين غير مسلَّمة</string>
+    <string name="progress_view_attention">يحتاج إلى متابعة</string>
+    <string name="progress_view_repetition">تكرار ناقص</string>
     <string name="progress_homework">الواجبات المنزلية</string>
     <string name="progress_homework_empty">لا واجبات في هذه الفترة.</string>
     <string name="progress_outstanding">لم تُسلَّم</string>

@@ -1127,6 +1127,7 @@
     <string name="groups_choose">Choisir…</string>
     <string name="groups_teachers_label">Enseignants</string>
     <string name="groups_count_plain">%1$d élèves</string>
+    <string name="groups_col_students">Élèves</string>
     <string name="groups_count_of">%1$d sur %2$s</string>
     <string name="groups_full_chip">Complet</string>
     <string name="groups_archived_chip">Archivé</string>
@@ -3119,6 +3120,8 @@
     <string name="progress_certificate_to">Décerné à</string>
     <string name="progress_notice_goals">Objectifs enregistrés.</string>
     <string name="progress_filter_homework">Devoirs manquants</string>
+    <string name="progress_view_attention">À suivre</string>
+    <string name="progress_view_repetition">Répétition incomplète</string>
     <string name="progress_homework">Devoirs</string>
     <string name="progress_homework_empty">Aucun devoir sur cette période.</string>
     <string name="progress_outstanding">À rendre</string>

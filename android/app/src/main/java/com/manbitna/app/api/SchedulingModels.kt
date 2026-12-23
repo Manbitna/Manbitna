@@ -178,12 +178,20 @@ data class GroupEnrolment(
     val capacityOverrideReason: String? = null,
 )
 
-data class RosterEntry(val studentId: String, val name: String)
+data class RosterEntry(
+    val studentId: String,
+    val name: String,
+    /** This month's results, as words: only in a teacher's class roster (046). */
+    val absence: String = "",
+    val memorization: String = "",
+)
 
 data class GroupRoster(
     val groupId: String,
     val on: String,
     val entries: List<RosterEntry>,
+    /** Count of each view of a teacher's class roster (046). */
+    val views: Map<String, Int> = emptyMap(),
 )
 
 // ── US4: Timetables ──────────────────────────────────────────────────────────

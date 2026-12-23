@@ -31722,6 +31722,29 @@
         }
       }
     },
+    "groups-col-students" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التلاميذ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Students"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élèves"
+          }
+        }
+      }
+    },
     "groups-count-of" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -67848,6 +67871,29 @@
         }
       }
     },
+    "progress-view-attention" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتاج إلى متابعة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs attention"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À suivre"
+          }
+        }
+      }
+    },
     "progress-view-change" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -67867,6 +67913,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer l’affichage"
+          }
+        }
+      }
+    },
+    "progress-view-repetition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكرار ناقص"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Missing repetition"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répétition incomplète"
           }
         }
       }
