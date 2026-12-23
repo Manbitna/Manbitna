@@ -125,6 +125,22 @@ async fn late_registers_count_filter_print_and_remind_only_what_the_office_may_s
     assert_eq!(printed(&all).matches("<tr").count() as i64, count("week"));
 
     // Remind: the chosen one, once; a forged id reminds nobody.
+    // Nothing chosen reminds nobody: an empty or unreadable body, and a form with no ticked row.
+    for body in [None, Some(json!({})), Some(json!("not a selection")), Some(json!({ "view": "week", "ids": [] })), Some(json!({ "ids": ["junk"] }))] {
+        let refused = site.api(Who::Director, Method::POST, "/registers/outstanding/remind", body.clone()).await;
+        assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{body:?}: {}", refused.body);
+    }
+    let base = "/s/sidr/director/registers/outstanding";
+    for form in ["", "view=week&all=", "%%%"] {
+        let back = post(&site, Who::Director, &format!("{base}/remind"), form).await;
+        assert_eq!(back.status, StatusCode::SEE_OTHER, "{form:?}: {}", back.body);
+        let location = back.headers["location"].to_str().unwrap().to_string();
+        assert!(location.contains("problem=dv-nothing-selected"), "{location}");
+        assert!(site.web(Who::Director, Method::GET, &location, None).await.body.contains("لم يُحدَّد أي سطر"), "{location}");
+    }
+    let queued: i64 = site.db.owner.query_one("SELECT count(*) FROM attendance_outbox WHERE kind = 'register.reminder'", &[]).await.unwrap().get(0);
+    assert_eq!(queued, 0);
+
     let sent = site.api(Who::Director, Method::POST, "/registers/outstanding/remind", Some(json!({ "view": "week", "ids": [new_id()] }))).await;
     assert_eq!(sent.json()["reminded"], 0, "{}", sent.body);
     let sent = post(&site, Who::Director, &format!("{base}/remind"), &format!("view=week&id={now}")).await;
@@ -307,6 +323,12 @@ async fn drafts_are_the_senders_own_and_bulk_publish_rechecks_every_one() {
     let draft = list.split("name=\"id\" value=\"").nth(1).expect("a draft row").split('"').next().unwrap().to_string();
     let save = site.web(Who::Director, Method::GET, &format!("{base}/{draft}"), None).await;
     assert_eq!(save.status, StatusCode::OK);
+
+    // No ticked row publishes nothing and says so.
+    let none = post(&site, Who::Director, &format!("{base}/publish-selected"), "").await;
+    assert_eq!(none.status, StatusCode::SEE_OTHER, "{}", none.body);
+    assert_eq!(none.headers["location"].to_str().unwrap(), format!("{base}?none=1"));
+    assert!(site.web(Who::Director, Method::GET, &format!("{base}?none=1"), None).await.body.contains("لم يُحدَّد أي سطر"));
 
     // Nothing to say yet: the confirmation names it and offers nothing to send.
     let empty = post(&site, Who::Director, &format!("{base}/publish-selected"), &format!("id={draft}")).await;

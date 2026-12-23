@@ -12,6 +12,7 @@
   <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-new-draft") }}</button>
 </form>
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+{% if let Some(msg) = problem %}{{ fb::banner("warning", msg) }}{% endif %}
 {{ dv::data_view(list) }}
 {% include "inbox/_settings.html" %}
 </div>

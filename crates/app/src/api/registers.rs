@@ -618,6 +618,11 @@ async fn remind_outstanding(auth: Auth, State(config): State<Config>, Extension(
     let req = auth.begin(&mut conn).await?;
     let form = crate::queue::print_form(&body);
     let sent = crate::web::office::attendance::outstanding::remind_chosen(&req, &auth, &config, &form).await?;
+    let Some(sent) = sent else {
+        let mut problem = auth.problem(ProblemCode::ValidationFailed);
+        problem.errors.insert("ids".to_string(), auth.translator.t("dv-nothing-selected"));
+        return Err(problem);
+    };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &json!({ "reminded": sent })))
 }

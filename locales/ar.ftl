@@ -5119,3 +5119,4 @@ tuition-col-due = تاريخ الاستحقاق
 suggestions-search = ابحث في الاقتراحات
 suggestions-open-one = افتح الاقتراح
 import-filter-ready = جاهزة
+dv-nothing-selected = لم يُحدَّد أي سطر، فلم يُنفَّذ شيء.

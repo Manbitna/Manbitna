@@ -103,6 +103,15 @@ pub fn selection(form: &Form) -> Option<Vec<Uuid>> {
     (form.text("all") != "1" && !posted.is_empty()).then(|| posted.iter().take(MAX_ROWS).filter_map(|id| Uuid::parse_str(id).ok()).collect())
 }
 
+/// What a bulk action was asked to work on: `Some(None)` for `all=1`, the readable ids otherwise, and
+/// `None` when nothing was chosen. Unlike a print, an action never reads "nothing" as "everything".
+pub fn action_selection(form: &Form) -> Option<Option<Vec<Uuid>>> {
+    if form.text("all") == "1" {
+        return Some(None);
+    }
+    selection(form).filter(|ids| !ids.is_empty()).map(Some)
+}
+
 /// The rows a print or a bulk action works on: those of the state, cut to the selection.
 pub fn chosen<'a>(state: &'a ListState, items: &'a [Item], ids: Option<&[Uuid]>) -> Vec<&'a Item> {
     let mut out = kept(state, items);
@@ -393,5 +402,10 @@ mod tests {
         assert_eq!(selection(&Form::parse(b"id=x")), Some(Vec::new()));
         assert_eq!(selection(&Form::parse(b"all=1&id=x")), None);
         assert_eq!(selection(&print_form(br#"{"ids":["junk"],"filters":{"all":"1"}}"#)), Some(Vec::new()));
+        for body in [&b""[..], b"{", b"{}", br#"{"ids":[]}"#, br#"{"ids":["junk"]}"#, br#"{"all":"yes"}"#] {
+            assert_eq!(action_selection(&print_form(body)), None, "{body:?}");
+        }
+        assert_eq!(action_selection(&Form::parse(b"view=week&all=")), None, "no row ticked");
+        assert_eq!(action_selection(&print_form(br#"{"all":true}"#)), Some(None));
     }
 }

@@ -294,6 +294,7 @@ struct DraftList {
     command: Uuid,
     list: crate::data_view::DataView,
     notice: Option<String>,
+    problem: Option<String>,
     settings: Vec<Tab>,
 }
 
@@ -323,6 +324,7 @@ async fn drafts(
     }
     let number = |name: &str| q.iter().find(|(k, _)| k == name).and_then(|(_, v)| v.parse::<i64>().ok());
     let notice = number("sent").zip(number("of")).map(|(sent, of)| tr.t_args("inbox-drafts-sent", &Args::new().num("sent", sent).num("total", of)));
+    let problem = number("none").map(|_| tr.t("dv-nothing-selected"));
     let page = DraftList {
         layout,
         tr,
@@ -335,6 +337,7 @@ async fn drafts(
         settings: settings_links(&req.actor, tr),
         list,
         notice,
+        problem,
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))

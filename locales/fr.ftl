@@ -4995,3 +4995,4 @@ tuition-col-due = Échéance
 suggestions-search = Chercher une suggestion
 suggestions-open-one = Ouvrir la suggestion
 import-filter-ready = Prêtes
+dv-nothing-selected = Aucune ligne sélectionnée : rien n'a été fait.

@@ -207,7 +207,7 @@ async fn show(
         // A view of today's sessions, not a tab of its own (046 FR-008).
         tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "today"),
         notice,
-        problem: asked("problem").filter(|k| k.starts_with("problem-")).map(|k| tr.t(k)),
+        problem: asked("problem").filter(|k| k.starts_with("problem-") || *k == "dv-nothing-selected").map(|k| tr.t(k)),
         ..Frame::default()
     };
     queue::respond(&req, &auth, &headers, list, "outstanding-title", frame).await
@@ -233,7 +233,7 @@ pub(crate) async fn print_list(auth: Auth, config: &Config, db: &Db, services: &
 
 /// Reminds the teachers of the selected rows of a state. Each register is found again through the
 /// list's own query and checked by itself; one already reminded, submitted or out of reach is left.
-pub(crate) async fn remind_chosen(req: &Request<'_>, auth: &Auth, config: &Config, form: &Form) -> Result<usize, Problem> {
+pub(crate) async fn remind_chosen(req: &Request<'_>, auth: &Auth, config: &Config, form: &Form) -> Result<Option<usize>, Problem> {
     if !req.actor.role.is_office() {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
@@ -242,7 +242,7 @@ pub(crate) async fn remind_chosen(req: &Request<'_>, auth: &Auth, config: &Confi
     let tr = crate::page::translator_for_actor(&req.actor);
     let state = state_of(form.pairs().filter(|(k, _)| *k != "cursor"));
     let (items, _) = load(req, tr, &state, now).await.map_err(|e| auth.internal(e))?;
-    let ids = queue::selection(form);
+    let Some(ids) = queue::action_selection(form) else { return Ok(None) };
     let chosen = queue::chosen(&state, &items, ids.as_deref()).into_iter().filter(|i| i.views.contains(&"unreminded")).take(MAX_BULK);
     let mut sent = 0;
     for item in chosen {
@@ -256,7 +256,7 @@ pub(crate) async fn remind_chosen(req: &Request<'_>, auth: &Auth, config: &Confi
             Err(refusal) => return Err(crate::api::registers::map_register_refusal(refusal, auth)),
         }
     }
-    Ok(sent)
+    Ok(Some(sent))
 }
 
 async fn remind_selected(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
@@ -268,7 +268,11 @@ async fn remind_selected(auth: Auth, State(config): State<Config>, Extension(db)
     let back = state_of(form.pairs()).href(&base);
     req.commit().await.map_err(|e| auth.internal(e))?;
     let join = if back.contains('?') { '&' } else { '?' };
-    Ok(private_no_store(see_other(&format!("{back}{join}notice=outstanding-bulk-reminded&n={sent}"))))
+    let said = match sent {
+        Some(sent) => format!("notice=outstanding-bulk-reminded&n={sent}"),
+        None => "problem=dv-nothing-selected".to_string(),
+    };
+    Ok(private_no_store(see_other(&format!("{back}{join}{said}"))))
 }
 
 async fn remind(

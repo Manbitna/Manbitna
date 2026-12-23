@@ -381,6 +381,8 @@ paths:
           $ref: '#/components/responses/Problem'
         '403':
           $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
   /m/{membershipId}/registers/awaiting-release/print:
     post:
       tags: [registers]

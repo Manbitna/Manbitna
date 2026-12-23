@@ -4476,4 +4476,5 @@
     <string name="suggestions_search">Chercher une suggestion</string>
     <string name="suggestions_open_one">Ouvrir la suggestion</string>
     <string name="import_filter_ready">Prêtes</string>
+    <string name="dv_nothing_selected">Aucune ligne sélectionnée : rien n\'a été fait.</string>
 </resources>

@@ -23593,6 +23593,29 @@
         }
       }
     },
+    "dv-nothing-selected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُحدَّد أي سطر، فلم يُنفَّذ شيء."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No row is selected, so nothing was done."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune ligne sélectionnée : rien n'a été fait."
+          }
+        }
+      }
+    },
     "dv-print" : {
       "extractionState" : "manual",
       "localizations" : {

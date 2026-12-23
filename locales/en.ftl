@@ -4995,3 +4995,4 @@ tuition-col-due = Due date
 suggestions-search = Search suggestions
 suggestions-open-one = Open the suggestion
 import-filter-ready = Ready
+dv-nothing-selected = No row is selected, so nothing was done.

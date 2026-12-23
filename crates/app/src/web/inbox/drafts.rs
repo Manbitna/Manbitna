@@ -138,12 +138,15 @@ async fn confirm(auth: Auth, State(cfg): State<Config>, Extension(db): Extension
     if !composer(&req.actor) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
+    // Nothing chosen publishes nothing: back to the list, which says why.
+    let Some(ids) = queue::action_selection(&form) else {
+        return Ok(no_store(see_other(&format!("{}/drafts?none=1", base(&req.actor)))));
+    };
     let tr0 = crate::page::translator_for_actor(&req.actor);
     let title = tr0.t("inbox-drafts-confirm-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let (items, drafts) = load(&req, tr).await.map_err(|e| problem(&auth, e))?;
     let state = ListState::parse(DEF, form.pairs().filter(|(k, _)| *k != "cursor"));
-    let ids = queue::selection(&form);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let mut out = Vec::new();
     for item in queue::chosen(&state, &items, ids.as_deref()).into_iter().take(MAX_BULK) {

@@ -4584,4 +4584,5 @@
     <string name="suggestions_search">ابحث في الاقتراحات</string>
     <string name="suggestions_open_one">افتح الاقتراح</string>
     <string name="import_filter_ready">جاهزة</string>
+    <string name="dv_nothing_selected">لم يُحدَّد أي سطر، فلم يُنفَّذ شيء.</string>
 </resources>
